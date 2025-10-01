@@ -8,20 +8,51 @@ export default defineNuxtConfig({
   // https://nuxt.com/modules
   modules: [
     '@nuxthub/core',
+    '@nuxt/fonts',
+    '@nuxt/ui',
     '@nuxt/eslint'
   ],
+  css: ['~/assets/css/main.css'],
+  ui: {
+    fonts: false,
+  },
+  fonts: {
+    provider: 'google',
+    defaults: {
+      weights: [400, 600],
+      styles: ['normal'],
+      subsets: ['latin'],
+    },
+    families: [
+      { name: 'Outfit' },
+      { name: 'IBM Plex Sans' },
+    ],
+  },
   hub: {
     database: true,
     kv: true,
     blob: true,
     cache: true,
   },
+  experimental: {
+    payloadExtraction: true,
+    defaults: {
+      nuxtLink: {
+        prefetchOn: 'interaction',
+      },
+    },
+  },
   nitro: {
+    compressPublicAssets: true,
     experimental: {
-      // Enable Server API documentation within NuxtHub
-      openAPI: true
-    }
+      openAPI: false,
+    },
+  },
+  $development: {
+    hub: {
+      remote: 'preview',
+    },
   },
   // Development
-  devtools: { enabled: true },
+  devtools: false,
 })

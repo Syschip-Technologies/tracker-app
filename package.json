@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@nuxt/eslint": "^1.4.1",
+    "@nuxt/fonts": "^0.11.4",
+    "@nuxt/ui": "^3.3.0",
     "@nuxthub/core": "^0.9.0",
-    "nuxt": "^3.17.5"
+    "nuxt": "^4.0.0"
   },
   "devDependencies": {
     "@nuxt/eslint-config": "^1.4.1",
@@ -26,9 +28,11 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "@parcel/watcher",
+      "@tailwindcss/oxide",
       "esbuild",
       "sharp",
       "unrs-resolver",
+      "vue-demi",
       "workerd"
     ]
   }
