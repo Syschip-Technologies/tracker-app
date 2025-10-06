@@ -1,0 +1,51 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --font-sans: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --ui-radius: 0.5rem;
+}
+
+:root {
+  color-scheme: light;
+  --ui-bg: #f8fafc;
+  --ui-bg-muted: #eef2ff;
+  --ui-border: #e2e8f0;
+  --ui-text: #0f172a;
+  --ui-text-muted: #64748b;
+  --ui-text-highlighted: #0b1120;
+  --ui-primary: #7a5aff;
+  --ui-primary-foreground: #f8f7ff;
+  --ui-secondary: #16a34a;
+  --ui-danger: #ef4444;
+  --ui-warning: #facc15;
+  --ui-success: #22c55e;
+}
+
+.dark {
+  color-scheme: dark;
+  --ui-bg: #0f172a;
+  --ui-bg-muted: #1e293b;
+  --ui-border: #273449;
+  --ui-text: #e2e8f0;
+  --ui-text-muted: #94a3b8;
+  --ui-text-highlighted: #f8fafc;
+  --ui-primary: #bba8ff;
+  --ui-primary-foreground: #1c133a;
+  --ui-secondary: #38d977;
+  --ui-danger: #f87171;
+  --ui-warning: #facc15;
+  --ui-success: #4ade80;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "liga", "kern";
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+
+:is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-display);
+}

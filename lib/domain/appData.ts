@@ -1,0 +1,44 @@
+import { z } from 'zod';
+
+export const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, 'Date must be YYYY-MM-DD');
+export const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime()).optional().nullable();
+
+export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
+
+export const habitIdSchema = z.string().min(1);
+
+export const habitSchema = z.object({
+  id: habitIdSchema,
+  title: z.string().min(1),
+  startDate: dateKeySchema,
+  completedAt: dateKeySchema.optional().nullable(),
+  description: z.string().optional().nullable(),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema
+});
+
+export const dayEntrySchema = z.object({
+  date: dateKeySchema,
+  text: z.string().default(''),
+  diaryEntry: z.string().optional().nullable(),
+  color: dayColorSchema,
+  completedHabits: z.array(habitIdSchema).default([]),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema
+});
+
+export const appDataSchema = z.object({
+  version: z.literal(1).default(1),
+  days: z.array(dayEntrySchema),
+  habits: z.array(habitSchema)
+});
+
+export type DateKey = z.infer<typeof dateKeySchema>;
+export type DayColor = z.infer<typeof dayColorSchema>;
+export type Habit = z.infer<typeof habitSchema>;
+export type DayEntry = z.infer<typeof dayEntrySchema>;
+export type AppData = z.infer<typeof appDataSchema>;
+
+export const appDataUpsertSchema = appDataSchema.extend({
+  version: z.literal(1).default(1)
+});
