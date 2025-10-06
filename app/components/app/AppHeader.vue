@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import { useColorMode } from '#imports';
+import SaveIndicator from '~/components/app/SaveIndicator.vue';
+import OptionsModal from '~/components/app/OptionsModal.vue';
+import { useViewTab } from '~/composables/useViewTab';
+import { useSaveStatus } from '~/composables/useSaveStatus';
+
+const emit = defineEmits<{
+  (e: 'open-drawer'): void
+}>();
+
+const options = [
+  { value: 'diary', label: 'Diary' },
+  { value: 'habits', label: 'Habits' }
+] as const;
+
+type TabKey = typeof options[number]['value'];
+
+const { tab, setTab } = useViewTab();
+const { status } = useSaveStatus();
+const colorMode = useColorMode();
+const optionsModalOpen = ref(false);
+
+const tabModel = computed<TabKey>({
+  get: () => tab.value,
+  set: (value) => {
+    if (tab.value !== value) {
+      setTab(value);
+    }
+  }
+});
+</script>
+
+<template>
+  <header class="sticky top-0 z-20 border-b border-default/70 bg-default/90 backdrop-blur-xl transition-all duration-300 ease-in-out">
+    <div class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <UButton
+          variant="ghost"
+          color="neutral"
+          class="rounded-full"
+          icon="i-lucide-menu"
+          aria-label="Open view options"
+          @click="emit('open-drawer')"
+        />
+        <h1 class="font-display text-md font-semibold tracking-tight">Tracker</h1>
+      </div>
+
+      <div class="flex justify-center">
+        <div class="rounded-full border border-default/60 bg-muted/70 p-1 shadow-sm backdrop-blur-md flex gap-1">
+          <UButton
+            v-for="option in options"
+            :key="option.value"
+            :variant="tabModel === option.value ? 'solid' : 'ghost'"
+            color="primary"
+            :class="[
+              'rounded-full px-3 py-1 text-sm font-medium',
+              tabModel === option.value ? 'hover:bg-transparent' : ''
+            ]"
+            size="xs"
+            @click="tabModel = option.value"
+          >
+            {{ option.label }}
+          </UButton>
+        </div>
+      </div>
+
+      <div class="flex min-w-[180px] items-center justify-end gap-3">
+        <SaveIndicator :status="status" />
+        <UPopover :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
+          <UButton
+            variant="ghost"
+            color="neutral"
+            class="rounded-full"
+            icon="i-lucide-settings"
+            aria-label="Open settings menu"
+          />
+          <template #content>
+            <div class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-sm font-medium text-[var(--ui-text)]">Theme</span>
+              <UButtonGroup size="xs" class="rounded-full bg-muted/60 p-0.5">
+                <UButton
+                  :variant="colorMode.preference === 'light' ? 'solid' : 'ghost'"
+                  color="neutral"
+                  icon="i-lucide-sun"
+                  :class="[
+                    'rounded-l-full rounded-r-none px-2.5 py-1.5 hover:bg-transparent',
+                    colorMode.preference === 'light'
+                      ? 'bg-white text-slate-900'
+                      : 'text-muted'
+                  ]"
+                  aria-label="Set light theme"
+                  @click="colorMode.preference = 'light'"
+                />
+                <UButton
+                  :variant="colorMode.preference === 'dark' ? 'solid' : 'ghost'"
+                  color="neutral"
+                  icon="i-lucide-moon-star"
+                  :class="[
+                    'rounded-r-full rounded-l-none px-2.5 py-1.5 hover:bg-transparent',
+                    colorMode.preference === 'dark'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-muted'
+                  ]"
+                  aria-label="Set dark theme"
+                  @click="colorMode.preference = 'dark'"
+                />
+              </UButtonGroup>
+            </div>
+            <div class="px-4 py-3 border-t border-default">
+              <UButton
+                variant="ghost"
+                color="neutral"
+                icon="i-lucide-sliders-horizontal"
+                class="w-full justify-start"
+                @click="optionsModalOpen = true"
+              >
+                Options
+              </UButton>
+            </div>
+          </template>
+        </UPopover>
+      </div>
+    </div>
+
+    <OptionsModal v-model:is-open="optionsModalOpen" />
+  </header>
+</template>

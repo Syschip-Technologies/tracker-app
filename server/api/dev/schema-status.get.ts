@@ -1,0 +1,56 @@
+import { expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
+
+type TableStatus = {
+  name: string;
+  exists: boolean;
+  columns: string[];
+  missingColumns: string[];
+  extraColumns: string[];
+};
+
+type SchemaStatus = {
+  hasTables: boolean;
+  matches: boolean;
+  tables: TableStatus[];
+};
+
+export default defineEventHandler(async (): Promise<SchemaStatus> => {
+  const db = hubDatabase();
+
+  const tableRows = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+  ).all();
+
+  const existingNames = new Set<string>(
+    (tableRows.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? []
+  );
+
+  const tables: TableStatus[] = [];
+
+  for (const tableName of expectedTables) {
+    const tableKey = tableName as string;
+    const expectedColumns: string[] = [...expectedSchema[tableName].columns];
+    const pragma = await db.prepare(`PRAGMA table_info(${tableKey})`).all();
+    const columns = (pragma.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? [];
+
+    const missingColumns = expectedColumns.filter((col) => !columns.includes(col));
+    const extraColumns = columns.filter((col) => !expectedColumns.includes(col));
+
+    tables.push({
+      name: tableKey,
+      exists: existingNames.has(tableKey),
+      columns,
+      missingColumns,
+      extraColumns
+    });
+  }
+
+  const hasTables = tables.every((table) => table.exists);
+  const matches = hasTables && tables.every((table) => table.missingColumns.length === 0 && table.extraColumns.length === 0);
+
+  return {
+    hasTables,
+    matches,
+    tables
+  };
+});
