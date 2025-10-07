@@ -23,6 +23,11 @@ export default defineEventHandler(async (event) => {
   const patch = PatchSchema.parse(body);
   const saved = await upsertDayEntry(date, patch);
 
+  // Ensure response isn't cached by any intermediary
+  setResponseHeader(event, 'Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  setResponseHeader(event, 'Pragma', 'no-cache');
+  setResponseHeader(event, 'Expires', '0');
+
   // If deleted, return 204 No Content; otherwise return the saved entry
   if (saved === null) {
     event.node.res.statusCode = 204;
@@ -31,4 +36,3 @@ export default defineEventHandler(async (event) => {
 
   return saved;
 });
-

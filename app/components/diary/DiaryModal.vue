@@ -57,24 +57,14 @@ const open = computed({
 
 // Parse date for display
 const dateInfo = computed(() => {
-  try {
-    const [year, month, day] = props.dateKey.split('-').map(v => parseInt(v, 10));
-    const dateObj = new Date(year ?? 2024, (month ?? 1) - 1, day ?? 1);
-    return {
-      weekday: dateObj.toLocaleDateString('en-US', { weekday: 'long' }),
-      monthName: dateObj.toLocaleDateString('en-US', { month: 'long' }),
-      dayNum: day ?? 1,
-      year: year ?? 2024
-    };
-  } catch (err) {
-    // Fallback for invalid date
-    return {
-      weekday: 'Unknown',
-      monthName: 'Unknown',
-      dayNum: 1,
-      year: 2024
-    };
-  }
+  const [year, month, day] = props.dateKey.split('-').map(v => parseInt(v, 10));
+  const dateObj = new Date(year ?? 2024, (month ?? 1) - 1, day ?? 1);
+  return {
+    weekday: dateObj.toLocaleDateString('en-US', { weekday: 'long' }),
+    monthName: dateObj.toLocaleDateString('en-US', { month: 'long' }),
+    dayNum: day,
+    year
+  };
 });
 
 // Mood options with Nuxt UI color types

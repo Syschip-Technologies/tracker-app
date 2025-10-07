@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { useViewTab } from '~/composables/useViewTab';
 import { useSaveStatus } from '~/composables/useSaveStatus';
 import { useDiaryData } from '~/composables/useDiaryData';
 import { getMonthDays, monthLabel, todayKey } from '~/utils/dates';
 import DiaryCard from '~/components/diary/DiaryCard.vue';
 import DiaryModal from '~/components/diary/DiaryModal.vue';
-import { useViewPreference } from '~/composables/useViewPreference';
+import DiaryWeekFlowRow from '~/components/diary/WeekFlowRow.vue';
 
 // Client-only rendering for diary to avoid SSR width issues
 definePageMeta({ ssr: false });
@@ -17,21 +17,11 @@ const { mode, showMonthFlowWeekSeparator, diaryLayout } = useViewPreference();
 const isMonthFlowLayout = computed(() => diaryLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => diaryLayout.value === 'calendar');
 const isWeekFlowLayout = computed(() => diaryLayout.value === 'week-flow');
-const {
-  data: diaryData,
-  loadData,
-  getDay,
-  upsertDay,
-  loading: diaryLoading,
-  error: diaryError
-} = useDiaryData();
+const { data, loading, dataReady, loadData, getDay, upsertDay } = useDiaryData();
 
 const today = todayKey();
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
-const saving = ref(false);
-const currentMonthRef = ref<HTMLElement | null>(null);
-const ready = ref(false);
 
 const MONTH_START_YEAR = 2025;
 const MONTH_START_MONTH = 8;
@@ -64,13 +54,9 @@ const months = computed(() => {
     const filteredDays = days.filter(dateKey => {
       const entry = getDay(dateKey);
       const hasText = (entry?.text ?? '').trim().length > 0;
-      const hasDiary = (entry?.diaryEntry ?? '').trim().length > 0;
-      const hasHabits = (entry?.completedHabits?.length ?? 0) > 0;
-      const hasAny = hasText || hasDiary || hasHabits;
       const isToday = dateKey === today;
       const isPast = dateKey < today;
-      // Restore: show empty past days too
-      return hasAny || isToday || isPast;
+      return hasText || isToday || isPast;
     });
 
     let visibleDays: typeof days;
@@ -79,7 +65,6 @@ const months = computed(() => {
     } else if (todayBeforeStart) {
       visibleDays = [...days];
     } else {
-      // Restore: include days up to today even if empty, for timeline feel
       visibleDays = days.filter(dateKey => dateKey <= today);
     }
 
@@ -88,12 +73,11 @@ const months = computed(() => {
       year,
       label: monthLabel(year, month),
       days,
-      visibleDays,
-      isCurrent: year === todayYear && month === todayMonth
+      visibleDays
     };
   });
 
-  // Return in chronological order (oldest first)
+  // Show oldest first, newest (current month) at bottom
   return asc;
 });
 
@@ -178,101 +162,29 @@ const weeksByMonth = computed(() => {
   });
 });
 
-// Utilities for scroll behavior
-const SPACER_ID = 'diary-bottom-spacer';
-
-const scrollToCurrentMonth = (aligned: boolean) => {
-  if (!import.meta.client) return;
-  const target = currentMonthRef.value;
-  if (!target) return;
-
-  if (aligned) {
-    const header = document.querySelector('header') as HTMLElement | null;
-    const headerHeight = header?.getBoundingClientRect().height || 0;
-    const visualGap = 16; // small breathing room below header
-
-    // Get the month title element for precise positioning
-    const titleEl = target.querySelector('h2') as HTMLElement | null;
-    const scrollEl = titleEl ?? target;
-
-    // Wait for DOM to be ready, then calculate exact scroll position and spacer
-    requestAnimationFrame(() => {
-      const elementTop = scrollEl.getBoundingClientRect().top;
-      const currentScroll = window.scrollY || window.pageYOffset;
-      
-      // Calculate target scroll position
-      const targetScroll = currentScroll + elementTop - headerHeight - visualGap;
-
-      // Calculate exact spacer needed to prevent over-scrolling
-      const viewportHeight = window.innerHeight;
-      const documentHeight = document.documentElement.scrollHeight;
-      const requiredDocHeight = targetScroll + viewportHeight;
-      const spacerNeeded = Math.max(0, requiredDocHeight - documentHeight);
-
-      // Add or update spacer with exact height
-      let spacer = document.getElementById(SPACER_ID);
-      if (!spacer) {
-        spacer = document.createElement('div');
-        spacer.id = SPACER_ID;
-        spacer.style.width = '100%';
-        const main = document.querySelector('main');
-        if (main) main.appendChild(spacer);
-        else document.body.appendChild(spacer);
-      }
-      spacer.style.height = `${spacerNeeded}px`;
-
-      // Scroll to position
-      window.scrollTo({
-        top: Math.max(0, targetScroll),
-        behavior: 'smooth'
-      });
-    });
-  } else {
-    // Full view mode - remove spacer immediately to avoid extra space at bottom
-    const spacer = document.getElementById(SPACER_ID);
-    if (spacer && spacer.parentElement) {
-      spacer.parentElement.removeChild(spacer);
-    }
-    
-    // Simple scroll to current month at top without adding extra scrollable space
-    // Use requestAnimationFrame to ensure spacer removal is complete
-    requestAnimationFrame(() => {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }
-};
-
-const scheduleScroll = (aligned: boolean, delay = 300) => {
-  if (!import.meta.client) return;
-  window.setTimeout(() => {
-    scrollToCurrentMonth(aligned);
-  }, delay);
-};
-
-const handleOpenDayModal = (event: any) => {
-  const dateKey = event.detail?.dateKey;
-  if (dateKey) {
-    handleCardClick(dateKey);
-  }
-};
-
-// Setup on mount
+// Load data on mount
 onMounted(async () => {
-  try {
-    await loadData();
-  } finally {
-    ready.value = true;
+  await loadData();
+  
+  // Scroll to bottom (current month) if mode is 'recent'
+  if (mode.value === 'recent') {
+    await nextTick();
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'smooth'
+    });
   }
-
-  // Listen for open-day-modal event from sidebar
-  window.addEventListener('open-day-modal', handleOpenDayModal);
-
-  await nextTick();
-  scheduleScroll(mode.value === 'current', 120);
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener('open-day-modal', handleOpenDayModal);
+// Watch for layout changes and scroll to bottom if mode is 'recent'
+watch(diaryLayout, async () => {
+  if (mode.value === 'recent') {
+    await nextTick();
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'smooth'
+    });
+  }
 });
 
 // Save status simulation
@@ -286,91 +198,55 @@ const handleCardClick = (dateKey: string) => {
   modalOpen.value = true;
 };
 
-const handleModalClose = async () => {
-  if (saving.value) {
-    let attempts = 0;
-    while (saving.value && attempts < 50) {
-      await new Promise(resolve => setTimeout(resolve, 100));
-      attempts++;
-    }
-  }
+const handleModalClose = () => {
   modalOpen.value = false;
   selectedEntry.value = null;
 };
 
 const handleModalSave = async (patch: any) => {
-  if (!selectedEntry.value) return;
-
-  try {
-    saving.value = true;
+  if (selectedEntry.value) {
     setStatus('Saving…');
-    const entryKey = selectedEntry.value;
-    await upsertDay(entryKey, patch);
-    setStatus('Saved');
-    selectedEntry.value = null;
-  } catch (err) {
-    setStatus('Error saving');
-    throw err;
-  } finally {
-    saving.value = false;
+    try {
+      await upsertDay(selectedEntry.value, patch);
+      setStatus('Saved');
+    } catch (err) {
+      setStatus('Error saving');
+      console.error('Failed to save:', err);
+    }
   }
 };
 
 const activeTab = computed(() => tab.value);
-
-// React to preference changes with delay for card measurements
-watch(mode, async (val) => {
-  if (!ready.value) return;
-  // If switching to full view, immediately remove spacer
-  if (val === 'none') {
-    const spacer = document.getElementById(SPACER_ID);
-    if (spacer && spacer.parentElement) {
-      spacer.parentElement.removeChild(spacer);
-    }
-  }
-  
-  // Wait for DOM updates and card remeasurements before scrolling
-  await nextTick();
-  scheduleScroll(val === 'current', 300);
-});
-
-watch(diaryLayout, async () => {
-  if (!ready.value) return;
-  await nextTick();
-  scheduleScroll(mode.value === 'current', 200);
-});
 </script>
 
 <template>
-  <section v-if="activeTab === 'diary'" class="-mt-6 pb-0 sm:-mt-8">
+  <section v-if="activeTab === 'diary'" class="-mt-6 pb-6 sm:-mt-8">
     <ClientOnly>
-      <template v-if="ready">
-        <div class="-mx-3 sm:-mx-8 lg:-mx-12">
-          <UAlert v-if="diaryError" color="error" variant="soft" class="mb-4 mx-3 sm:mx-8 lg:mx-12">
-            {{ diaryError }}
-          </UAlert>
-          <!-- Months stacked vertically -->
-          <div v-if="isMonthFlowLayout" class="space-y-8">
+      <div v-if="!dataReady" class="flex items-center justify-center py-12">
+        <p class="text-muted">Loading diary…</p>
+      </div>
+      <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
+        <!-- Month Flow Layout -->
+        <div v-if="isMonthFlowLayout" class="space-y-8">
           <div
             v-for="month in months"
             :key="`${month.year}-${month.month}`"
-            :ref="month.isCurrent ? (el) => currentMonthRef = el as HTMLElement : undefined"
             class="space-y-4"
           >
             <!-- Month header -->
             <h2 class="text-lg font-semibold text-default">
-              {{ month.label }}
+              {{ month.label }} {{ month.year }}
             </h2>
             
             <!-- Cards expanding horizontally -->
             <div class="flex flex-wrap gap-2 items-stretch">
               <template v-for="(dateKey, index) in month.visibleDays" :key="dateKey">
-                <!-- Week divider before Monday (if not first day) -->
+                <!-- Week divider before Monday (if enabled and not first day) -->
                 <div
                   v-if="showMonthFlowWeekSeparator && index > 0 && new Date(dateKey).getDay() === 1"
                   class="mx-1 flex items-center self-stretch"
                 >
-                  <div class="w-[2.5px] h-[75%] bg-gray-300 dark:bg-gray-400" />
+                  <div class="w-[2.5px] h-[70%] bg-gray-300 dark:bg-gray-400" />
                 </div>
                 <DiaryCard
                   :date-key="dateKey"
@@ -383,18 +259,19 @@ watch(diaryLayout, async () => {
           </div>
         </div>
 
+        <!-- Calendar Layout -->
         <div v-else-if="isCalendarLayout" class="space-y-8">
           <div
             v-for="month in weeksByMonth"
             :key="`${month.year}-${month.month}`"
-            :ref="month.isCurrent ? (el) => currentMonthRef = el as HTMLElement : undefined"
             class="space-y-4"
           >
             <!-- Month header -->
             <h2 class="text-lg font-semibold text-default">
-              {{ month.label }}
+              {{ month.label }} {{ month.year }}
             </h2>
 
+            <!-- Weekday headers -->
             <div class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-center gap-x-2 px-1 text-[11px] font-medium uppercase tracking-wide text-muted">
               <div></div>
               <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
@@ -402,6 +279,7 @@ watch(diaryLayout, async () => {
               </span>
             </div>
 
+            <!-- Week rows -->
             <div v-if="month.weeks.length > 0" class="space-y-3">
               <div
                 v-for="week in month.weeks"
@@ -431,15 +309,16 @@ watch(diaryLayout, async () => {
             </div>
           </div>
         </div>
+
+        <!-- Week Flow Layout -->
         <div v-else class="space-y-8">
           <div
             v-for="month in weeksByMonth"
             :key="`${month.year}-${month.month}`"
-            :ref="month.isCurrent ? (el) => currentMonthRef = el as HTMLElement : undefined"
             class="space-y-4"
           >
             <h2 class="text-lg font-semibold text-default">
-              {{ month.label }}
+              {{ month.label }} {{ month.year }}
             </h2>
 
             <div v-if="month.weeks.length > 0" class="space-y-3">
@@ -460,21 +339,13 @@ watch(diaryLayout, async () => {
       </div>
 
       <!-- Diary Entry Modal -->
-        <DiaryModal
-          v-model:is-open="modalOpen"
-          :date-key="selectedEntry || today"
-          :entry="selectedEntry ? getDay(selectedEntry) : undefined"
-          @close="handleModalClose"
-          @save="handleModalSave"
-        />
-      </template>
-      <template v-else>
-        <div class="flex items-center justify-center py-12">
-          <p class="text-muted">
-            {{ diaryLoading ? 'Loading diary…' : 'Preparing diary view…' }}
-          </p>
-        </div>
-      </template>
+      <DiaryModal
+        v-model:is-open="modalOpen"
+        :date-key="selectedEntry || today"
+        :entry="selectedEntry ? getDay(selectedEntry) : undefined"
+        @close="handleModalClose"
+        @save="handleModalSave"
+      />
 
       <template #fallback>
         <div class="flex items-center justify-center py-12">

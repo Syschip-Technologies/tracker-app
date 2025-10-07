@@ -31,7 +31,7 @@ const EMPTY_CARD_MIN = 54;
 const HORIZONTAL_PADDING = 12; // Reserve space on left and right to match other views
 const EXPANSION_ALLOWANCE = 240;
 const MIN_CONTENT_WIDTH = 48;
-const WEEK_SLOT_COUNT = 7; // Always calculate widths as if full week for consistency
+const DAYS_IN_WEEK = 7; // Always calculate widths as if full week for consistency
 
 const lineCount = ref<number>(MIN_LINES);
 const rowRef = ref<HTMLDivElement | null>(null);
@@ -109,10 +109,6 @@ const updateSizingForLines = (lines: number) => {
   const actualDaysInWeek = props.week.days.length;
   const totalGap = Math.max(0, (actualDaysInWeek - 1) * GAP_SIZE_PX);
   const availableForCards = Math.max(0, containerWidth - totalGap);
-  const baselineSlotWidth = Math.max(
-    MIN_CONTENT_WIDTH,
-    Math.floor(availableForCards / WEEK_SLOT_COUNT)
-  );
 
   const counts = props.week.days.reduce(
     (acc, dateKey) => {
@@ -137,67 +133,57 @@ const updateSizingForLines = (lines: number) => {
     return;
   }
 
+  // If week is entirely empty, keep cards at a consistent compact width.
   if (contentCount === 0) {
-    const emptyBaseline = Math.floor(availableForCards / Math.max(WEEK_SLOT_COUNT, actualDaysInWeek));
-    const emptyCap = Math.max(EMPTY_CARD_MIN, Math.min(EMPTY_CARD_TARGET, emptyBaseline));
+    const sharedWidth = Math.floor(availableForCards / DAYS_IN_WEEK);
+    const emptyCap = Math.max(EMPTY_CARD_MIN, Math.min(EMPTY_CARD_TARGET, sharedWidth));
     emptyWidth.value = emptyCap;
     baseWidth.value = TWO_LINE_TARGET_WIDTH;
     maxWidth.value = TWO_LINE_TARGET_WIDTH;
     return;
   }
 
-  let emptyWidthCandidate = Math.min(EMPTY_CARD_TARGET, baselineSlotWidth);
+  // Initial guess for empty card width prioritizes the target but adapts to available space.
+  let emptyWidthCandidate = Math.min(
+    EMPTY_CARD_TARGET,
+    Math.floor(availableForCards / DAYS_IN_WEEK)
+  );
   emptyWidthCandidate = Math.max(EMPTY_CARD_MIN, emptyWidthCandidate);
 
-  if (emptyCount > 0) {
-    const minEmptyTotal = emptyCount * EMPTY_CARD_MIN;
-    const availableAfterMinEmpty = Math.max(0, availableForCards - minEmptyTotal);
-    const maxContentShare = Math.floor(availableAfterMinEmpty / Math.max(contentCount, 1));
+  let remainingForContent = Math.max(0, availableForCards - (emptyCount * emptyWidthCandidate));
 
-    if (maxContentShare > baselineSlotWidth) {
-      const targetContentShare = Math.min(MAX_CARD_WIDTH, maxContentShare);
-      const targetEmptyTotal = Math.max(
-        minEmptyTotal,
-        availableForCards - targetContentShare * contentCount
-      );
-      const emptyWidthForTarget = Math.floor(targetEmptyTotal / Math.max(emptyCount, 1));
-      emptyWidthCandidate = Math.max(
-        EMPTY_CARD_MIN,
-        Math.min(emptyWidthCandidate, emptyWidthForTarget)
-      );
-    }
-  }
-
-  let remainingForContent = Math.max(0, availableForCards - emptyCount * emptyWidthCandidate);
-
-  const minRequiredForContent = contentCount * MIN_CONTENT_WIDTH;
+  // If content cards cannot reach minimum space, reclaim width from empties down to their minimum.
+  const minRequiredForContent = contentCount > 0 ? contentCount * MIN_CONTENT_WIDTH : 0;
   if (remainingForContent < minRequiredForContent && emptyCount > 0) {
     const reclaimed = Math.max(
       0,
       Math.floor((availableForCards - minRequiredForContent) / emptyCount)
     );
     emptyWidthCandidate = Math.max(EMPTY_CARD_MIN, Math.min(emptyWidthCandidate, reclaimed));
-    remainingForContent = Math.max(0, availableForCards - emptyCount * emptyWidthCandidate);
+    remainingForContent = Math.max(0, availableForCards - (emptyCount * emptyWidthCandidate));
   }
 
-  let perContentShare = Math.floor(remainingForContent / Math.max(contentCount, 1));
+  let perContentShare = contentCount > 0
+    ? Math.floor(remainingForContent / contentCount)
+    : Math.floor(availableForCards / DAYS_IN_WEEK);
+
   if (!Number.isFinite(perContentShare) || perContentShare <= 0) {
-    perContentShare = MIN_CONTENT_WIDTH;
+    perContentShare = Math.max(MIN_CONTENT_WIDTH, Math.floor(availableForCards / Math.max(contentCount, 1)));
   }
+
+  const sharedSlotWidth = Math.max(MIN_CONTENT_WIDTH, Math.floor(availableForCards / DAYS_IN_WEEK));
 
   let base = Math.min(perContentShare, MAX_CARD_WIDTH);
-  base = Math.min(base, baselineSlotWidth);
+  base = Math.max(base, sharedSlotWidth);
   base = Math.max(MIN_CONTENT_WIDTH, base);
 
   const allowExpansion = lines === MIN_LINES;
 
-  const extraBudget = Math.max(0, remainingForContent - base * contentCount);
-  let allowedExpansion = 0;
-  if (allowExpansion && extraBudget > 0 && contentCount > 0) {
-    const perCardExtra = Math.floor(extraBudget / contentCount);
-    const expansionCap = Math.min(EXPANSION_ALLOWANCE, Math.max(0, MAX_CARD_WIDTH - base));
-    allowedExpansion = Math.min(perCardExtra, expansionCap);
-  }
+  const extraBudget = Math.max(0, remainingForContent - (base * contentCount));
+  const allowedExpansion = Math.min(
+    Math.max(0, MAX_CARD_WIDTH - base),
+    Math.max(EXPANSION_ALLOWANCE, extraBudget)
+  );
 
   emptyWidth.value = emptyWidthCandidate;
   baseWidth.value = base;
