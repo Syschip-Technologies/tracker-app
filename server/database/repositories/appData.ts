@@ -2,15 +2,12 @@ import { db } from '../client';
 import { dayHabits, days, habits } from '../schema';
 import { eq } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
-import { appDataUpsertSchema, dayEntrySchema, habitSchema, type DayEntry } from '~~/lib/domain/appData';
+import { appDataUpsertSchema, dayEntrySchema, habitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
 
 const nowIso = () => new Date().toISOString();
 
 function parseAppData(payload: unknown) {
-  if (!payload || typeof payload !== 'object') {
-    throw new Error('Invalid payload: expected object, received ' + typeof payload);
-  }
   const parsed = appDataUpsertSchema.parse(payload);
   return parsed;
 }
@@ -126,30 +123,11 @@ export async function saveAppData(payload: unknown) {
   }
 
   for (const day of parsed.days) {
-    const textValue = (day.text ?? '').trim();
-    const diaryValue = (day.diaryEntry ?? '').trim();
-    const uniqueHabitIds = Array.from(new Set(day.completedHabits ?? []))
-      .filter((habitId) => validHabitIds.has(habitId));
-
-    const hasContent = textValue.length > 0 || diaryValue.length > 0 || uniqueHabitIds.length > 0;
-
-    if (!hasContent) {
-      await db.delete(dayHabits)
-        .where(eq(dayHabits.dayDate, day.date))
-        .run();
-
-      await db.delete(days)
-        .where(eq(days.date, day.date))
-        .run();
-
-      continue;
-    }
-
     await db.insert(days)
       .values({
         date: day.date,
-        text: textValue,
-        diaryEntry: diaryValue || null,
+        text: day.text ?? '',
+        diaryEntry: day.diaryEntry ?? null,
         color: day.color,
         createdAt: day.createdAt ?? now,
         updatedAt: day.updatedAt ?? now
@@ -157,8 +135,8 @@ export async function saveAppData(payload: unknown) {
       .onConflictDoUpdate({
         target: days.date,
         set: {
-          text: textValue,
-          diaryEntry: diaryValue || null,
+          text: day.text ?? '',
+          diaryEntry: day.diaryEntry ?? null,
           color: day.color,
           updatedAt: day.updatedAt ?? now
         }
@@ -168,6 +146,9 @@ export async function saveAppData(payload: unknown) {
     await db.delete(dayHabits)
       .where(eq(dayHabits.dayDate, day.date))
       .run();
+
+    const uniqueHabitIds = Array.from(new Set(day.completedHabits ?? []))
+      .filter((habitId) => validHabitIds.has(habitId));
 
     if (uniqueHabitIds.length > 0) {
       const links = uniqueHabitIds.map((habitId) => ({ dayDate: day.date, habitId }));
@@ -179,51 +160,53 @@ export async function saveAppData(payload: unknown) {
   }
 }
 
-// Upsert a single day entry with partial fields. Returns the saved DayEntry or null if deleted.
-export async function upsertDayEntry(date: string, patch: Partial<DayEntry>): Promise<DayEntry | null> {
+export async function upsertDayEntry(dateKey: string, patch: Partial<any>) {
   const now = nowIso();
 
-  // Fetch existing day (if any) and all habit ids once
-  const [existing, habitRows] = await Promise.all([
-    db.select().from(days).where(eq(days.date, date)).get(),
-    db.select({ id: habits.id }).from(habits)
-  ]);
+  const existingDayResult = await db.select().from(days).where(eq(days.date, dateKey)).all();
+  const existingDay = (existingDayResult as { results?: DayRow[] | null })?.results?.[0];
+  const habitLinkResult = await db
+    .select({ habitId: dayHabits.habitId })
+    .from(dayHabits)
+    .where(eq(dayHabits.dayDate, dateKey))
+    .all();
+  const existingHabitLinks = (habitLinkResult as { results?: Array<{ habitId: string }> | null })?.results ?? [];
 
-  const validHabitIds = new Set(habitRows.map((h) => h.id));
+  // Resolve final values combining existing entry with patch
+  const textValue = (patch.text ?? existingDay?.text ?? '').trim();
+  const diaryValue = (patch.diaryEntry ?? existingDay?.diaryEntry ?? '').trim();
+  const colorValue = patch.color ?? existingDay?.color ?? 'neutral';
 
-  const textValue = (patch.text ?? existing?.text ?? '').trim();
-  const diaryValue = (patch.diaryEntry ?? existing?.diaryEntry ?? '').trim();
-  const colorValue = patch.color ?? existing?.color ?? 'neutral';
-
-  // Determine habit links treatment
-  let hasHabitLinks = false;
-  let newHabitLinks: Array<{ dayDate: string; habitId: string }> | undefined;
-  if (patch.completedHabits !== undefined) {
-    const uniqueHabitIds = Array.from(new Set(patch.completedHabits))
-      .filter((habitId) => validHabitIds.has(habitId));
-    hasHabitLinks = uniqueHabitIds.length > 0;
-    newHabitLinks = uniqueHabitIds.map((habitId) => ({ dayDate: date, habitId }));
+  // Build completed habits list
+  let completedHabitsFinal: string[];
+  if (Array.isArray(patch.completedHabits)) {
+    const habitResult = await db.select({ id: habits.id }).from(habits).all();
+    const validHabitIds = new Set((habitResult as { results?: Array<{ id: string }> | null })?.results?.map((habit) => habit.id) ?? []);
+    completedHabitsFinal = Array.from(
+      new Set(patch.completedHabits.filter((id): id is string => typeof id === 'string' && validHabitIds.has(id)))
+    );
   } else {
-    // Leave as-is; check if existing has links
-    const count = await db.select().from(dayHabits).where(eq(dayHabits.dayDate, date)).all();
-    hasHabitLinks = count.length > 0;
+    completedHabitsFinal = existingHabitLinks.map((link) => link.habitId);
   }
 
-  const hasContent = textValue.length > 0 || diaryValue.length > 0 || hasHabitLinks;
+  const hasContent =
+    textValue.length > 0 ||
+    diaryValue.length > 0 ||
+    completedHabitsFinal.length > 0 ||
+    colorValue !== 'neutral';
 
   if (!hasContent) {
-    // Delete all traces for this day
-    await db.delete(dayHabits).where(eq(dayHabits.dayDate, date)).run();
-    await db.delete(days).where(eq(days.date, date)).run();
+    await db.delete(dayHabits).where(eq(dayHabits.dayDate, dateKey)).run();
+    await db.delete(days).where(eq(days.date, dateKey)).run();
     return null;
   }
 
-  const createdAtValue = existing?.createdAt ?? now;
-  const updatedAtValue = now;
+  const createdAtValue = existingDay?.createdAt ?? now;
+  const updatedAtValue = patch.updatedAt ?? now;
 
   await db.insert(days)
     .values({
-      date,
+      date: dateKey,
       text: textValue,
       diaryEntry: diaryValue || null,
       color: colorValue,
@@ -241,23 +224,20 @@ export async function upsertDayEntry(date: string, patch: Partial<DayEntry>): Pr
     })
     .run();
 
-  if (newHabitLinks) {
-    // Replace links only if caller provided them
-    await db.delete(dayHabits).where(eq(dayHabits.dayDate, date)).run();
-    if (newHabitLinks.length > 0) {
-      await db.insert(dayHabits).values(newHabitLinks).onConflictDoNothing().run();
-    }
+  await db.delete(dayHabits).where(eq(dayHabits.dayDate, dateKey)).run();
+
+  if (completedHabitsFinal.length > 0) {
+    const links = completedHabitsFinal.map((habitId) => ({ dayDate: dateKey, habitId }));
+    await db.insert(dayHabits).values(links).onConflictDoNothing().run();
   }
 
-  return {
-    date,
+  return dayEntrySchema.parse({
+    date: dateKey,
     text: textValue,
     diaryEntry: diaryValue || null,
     color: colorValue,
-    completedHabits: newHabitLinks
-      ? newHabitLinks.map((l) => l.habitId)
-      : (await db.select({ habitId: dayHabits.habitId }).from(dayHabits).where(eq(dayHabits.dayDate, date))).map(r => r.habitId),
+    completedHabits: completedHabitsFinal,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue
-  } satisfies DayEntry;
+  });
 }

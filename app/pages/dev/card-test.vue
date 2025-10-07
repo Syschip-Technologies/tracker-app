@@ -12,7 +12,7 @@ const cards = ref([
   { id: 3, text: 'This is a medium length text' },
   { id: 4, text: 'This is a much longer text that should expand the card significantly to show the dynamic width behavior' },
   { id: 5, text: '' },
-  { id: 6, text: 'Another card' },
+  { id: 6, text: 'Another card sdf' },
   { id: 7, text: '' },
   { id: 8, text: 'Test card with some content to see wrapping' },
 ]);

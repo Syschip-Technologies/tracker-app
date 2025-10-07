@@ -7,6 +7,10 @@ const props = defineProps<{
   dateKey: string;
   entry?: DayEntry;
   isToday: boolean;
+  // layout: 'default' | 'fill' (fill is used by calendar grid to allow equal column widths)
+  layout?: 'default' | 'fill';
+  // whether to show the weekday label in compact/grid view
+  showWeekday?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -25,6 +29,7 @@ const dayNum = day;
 // Get entry data
 const color = computed<DayColor>(() => props.entry?.color ?? 'neutral');
 const text = computed(() => props.entry?.text ?? '');
+const showWeekday = computed(() => (props.showWeekday === undefined ? true : props.showWeekday));
 
 // Calculate dynamic width for card
 const textRef = computed(() => text.value);
@@ -99,18 +104,34 @@ const cardWidth = computed(() => {
   return Math.max(width.value, emptyStateWidth.value);
 });
 
-const cardStyle = computed(() => ({
-  width: `${cardWidth.value}px`,
-  minHeight: '100px'
-}));
+// For calendar grid (layout === 'fill') we should NOT set an inline width so CSS grid
+// can control equal column widths. Instead provide a computed minHeight that defaults
+// to two lines of content and allows vertical expansion.
+const defaultFontSize = 14; // px (matches useTextWidth fontSize)
+const defaultLineHeight = 1.5;
+const contentLinesDefault = 2;
+const contentHeightDefault = contentLinesDefault * defaultFontSize * defaultLineHeight; // px
+const headerArea = 28; // approximate header height (day number + weekday)
+const verticalPadding = 24; // padding inside card
 
-const todayClasses = computed(() => {
-  // Only show purple "today" styling when the color is neutral
-  if (props.isToday && color.value === 'neutral') {
-    return 'ring-2 ring-primary/50 dark:ring-primary/70 bg-primary/10 dark:bg-primary/20 dark:shadow-primary/20';
+const fillMinHeight = Math.round(contentHeightDefault + headerArea + verticalPadding);
+
+const cardStyle = computed(() => {
+  if (props.layout === 'fill') {
+    return {
+      minHeight: `${Math.max(80, fillMinHeight)}px`
+    };
   }
-  return '';
+
+  return {
+    width: `${cardWidth.value}px`,
+    minHeight: '100px'
+  };
 });
+
+const todayClasses = computed(() =>
+  props.isToday ? 'ring-2 ring-primary/50 bg-primary/10' : ''
+);
 </script>
 
 <template>

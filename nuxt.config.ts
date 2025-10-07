@@ -49,8 +49,6 @@ export default defineNuxtConfig({
       openAPI: false,
     },
   },
-  // Route-level caching: handled per-handler in code (avoid wrapping PUT)
-  routeRules: {},
   $development: {
     hub: {
       remote: 'preview',
