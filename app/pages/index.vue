@@ -235,7 +235,7 @@ const activeTab = computed(() => tab.value);
           >
             <!-- Month header -->
             <h2 class="text-lg font-semibold text-default">
-              {{ month.label }} {{ month.year }}
+              {{ month.label }}
             </h2>
             
             <!-- Cards expanding horizontally -->
@@ -252,6 +252,7 @@ const activeTab = computed(() => tab.value);
                   :date-key="dateKey"
                   :entry="getDay(dateKey)"
                   :is-today="dateKey === today"
+                  :show-weekday="true"
                   @click="handleCardClick(dateKey)"
                 />
               </template>
@@ -268,7 +269,7 @@ const activeTab = computed(() => tab.value);
           >
             <!-- Month header -->
             <h2 class="text-lg font-semibold text-default">
-              {{ month.label }} {{ month.year }}
+              {{ month.label }}
             </h2>
 
             <!-- Weekday headers -->
@@ -318,7 +319,7 @@ const activeTab = computed(() => tab.value);
             class="space-y-4"
           >
             <h2 class="text-lg font-semibold text-default">
-              {{ month.label }} {{ month.year }}
+              {{ month.label }}
             </h2>
 
             <div v-if="month.weeks.length > 0" class="space-y-3">

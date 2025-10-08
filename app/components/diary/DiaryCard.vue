@@ -11,6 +11,12 @@ const props = defineProps<{
   layout?: 'default' | 'fill';
   // whether to show the weekday label in compact/grid view
   showWeekday?: boolean;
+  // sizing hints from parent (WeekFlowRow)
+  baseWidth?: number;
+  emptyWidth?: number;
+  maxWidth?: number;
+  maxLines?: number;
+  calculatedWidth?: number;
 }>();
 
 const emit = defineEmits<{
@@ -30,23 +36,31 @@ const dayNum = day;
 const color = computed<DayColor>(() => props.entry?.color ?? 'neutral');
 const text = computed(() => props.entry?.text ?? '');
 const showWeekday = computed(() => (props.showWeekday === undefined ? true : props.showWeekday));
+const headerLabel = computed(() => {
+  const dayLabel = String(dayNum);
+  if (!showWeekday.value) {
+    return dayLabel;
+  }
+  return `${dayLabel} | ${weekdayShort}`;
+});
 
 // Calculate dynamic width for card
 const textRef = computed(() => text.value);
+const effectiveMaxLines = props.maxLines ?? 3;
+
 const { width } = useTextWidth({
   text: textRef,
   fontSize: '14px',
   fontFamily: 'Outfit, sans-serif',
   lineHeight: 1.5,
   padding: 32,
-  emptyWidth: 70,
-  baseWidth: 150,
-  maxLines: 3,
-  maxWidth: 720
+  emptyWidth: props.emptyWidth ?? 70,
+  baseWidth: props.baseWidth ?? 150,
+  maxLines: effectiveMaxLines,
+  maxWidth: props.maxWidth ?? 720
 });
 
 const headerPadding = 24; // px total horizontal padding (p-3)
-const headerGap = 8; // matches gap between header elements
 
 const measureHeaderText = (() => {
   let canvas: HTMLCanvasElement | null = null;
@@ -73,16 +87,7 @@ const measureHeaderText = (() => {
   };
 })();
 
-const headerWidthFor = (dayLabel: string, weekdayLabel: string) => {
-  const left = measureHeaderText(dayLabel);
-  const right = measureHeaderText(weekdayLabel);
-  return left + right + headerGap + headerPadding;
-};
-
-const headerWidth = computed(() => {
-  const dayLabel = String(dayNum);
-  return headerWidthFor(dayLabel, weekdayShort);
-});
+const headerWidth = computed(() => measureHeaderText(headerLabel.value) + headerPadding);
 
 const emptyStateWidth = computed(() => {
   return Math.max(70, headerWidth.value);
@@ -97,11 +102,24 @@ const colorClasses: Record<DayColor, string> = {
 };
 
 const cardWidth = computed(() => {
-  const trimmed = text.value.trim();
-  if (!trimmed) {
-    return emptyStateWidth.value;
+  if (typeof props.calculatedWidth === 'number') {
+    return props.calculatedWidth;
   }
-  return Math.max(width.value, emptyStateWidth.value);
+  const trimmed = text.value.trim();
+  const emptyW = props.emptyWidth ?? emptyStateWidth.value;
+  const baseW = props.baseWidth ?? headerWidth.value;
+  const maxW = props.maxWidth ?? 720;
+
+  if (!trimmed) {
+    return emptyW;
+  }
+
+  // measured width for current maxLines (provided by parent)
+  const measured = Math.max(width.value, emptyStateWidth.value);
+
+  // default to base width (1/7th share). If content needs more, expand up to maxWidth.
+  const desired = Math.max(baseW, Math.min(measured, maxW));
+  return Math.max(desired, emptyW);
 });
 
 // For calendar grid (layout === 'fill') we should NOT set an inline width so CSS grid
@@ -116,6 +134,14 @@ const verticalPadding = 24; // padding inside card
 
 const fillMinHeight = Math.round(contentHeightDefault + headerArea + verticalPadding);
 
+const lineCountForHeight = computed(() => props.maxLines ?? contentLinesDefault);
+
+const computedMinHeight = computed(() => {
+  const lines = lineCountForHeight.value;
+  const contentHeight = lines * defaultFontSize * defaultLineHeight;
+  return Math.max(100, Math.round(contentHeight + headerArea + verticalPadding));
+});
+
 const cardStyle = computed(() => {
   if (props.layout === 'fill') {
     return {
@@ -125,7 +151,7 @@ const cardStyle = computed(() => {
 
   return {
     width: `${cardWidth.value}px`,
-    minHeight: '100px'
+    minHeight: `${computedMinHeight.value}px`
   };
 });
 
@@ -149,15 +175,14 @@ const todayClasses = computed(() =>
     @click="emit('click')"
   >
     <!-- Card header -->
-    <div class="flex items-center justify-between gap-2 pb-2">
-      <div class="flex items-center gap-2">
-        <span class="text-xs font-medium text-gray-600 dark:text-gray-300">{{ dayNum }}</span>
-      </div>
-      <span class="text-xs font-medium text-gray-600 dark:text-gray-300">{{ weekdayShort }}</span>
+    <div class="flex items-center justify-start gap-2 pb-2">
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-300">
+        {{ headerLabel }}
+      </span>
     </div>
 
     <!-- Entry text -->
-    <div v-if="text" class="text-sm text-default leading-relaxed">
+    <div v-if="text" class="text-sm text-default leading-relaxed break-normal hyphens-none">
       {{ text }}
     </div>
 
