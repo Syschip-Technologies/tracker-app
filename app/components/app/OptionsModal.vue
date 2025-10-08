@@ -102,7 +102,7 @@ const open = computed({
                       :items="[
                         { label: 'Calendar', value: 'calendar' },
                         { label: 'Month Flow', value: 'month-flow' },
-                        { label: 'Week Rows', value: 'week-flow' }
+                        { label: 'Week Flow', value: 'week-flow' }
                       ]"
                       @update:model-value="(val) => setDiaryLayout(val as DiaryLayout)"
                     />

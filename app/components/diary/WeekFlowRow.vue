@@ -28,9 +28,13 @@ const MAX_CARD_WIDTH = 640;
 const TWO_LINE_TARGET_WIDTH = 156; // target width that comfortably fits two lines
 const EMPTY_CARD_TARGET = 72;
 const EMPTY_CARD_MIN = 54;
-const HORIZONTAL_PADDING = 12; // Reserve space on left and right to match other views
-const EXPANSION_ALLOWANCE = 240;
+const HORIZONTAL_PADDING = 24; // Reserve space on left and right to match other views
 const MIN_CONTENT_WIDTH = 48;
+const HEADER_MIN_WIDTH = 70;
+const MIN_CARD_WIDTH = Math.max(MIN_CONTENT_WIDTH, HEADER_MIN_WIDTH);
+const CARD_TEXT_PADDING = 24;
+const TEXT_EDGE_BUFFER = 12;
+const FONT_SPEC = '14px Outfit, sans-serif';
 const DAYS_IN_WEEK = 7; // Always calculate widths as if full week for consistency
 
 const lineCount = ref<number>(MIN_LINES);
@@ -39,7 +43,9 @@ const containerRef = ref<HTMLDivElement | null>(null);
 const baseWidth = ref<number>(TWO_LINE_TARGET_WIDTH);
 const emptyWidth = ref<number>(EMPTY_CARD_TARGET);
 const maxWidth = ref<number>(MAX_CARD_WIDTH);
+const calculatedWidths = ref<Record<string, number>>({});
 let resizeObserver: ResizeObserver | null = null;
+let logicalOverflow = false;
 
 let measuring = false;
 let queuedMeasurement = false;
@@ -53,10 +59,104 @@ const isEntryEmpty = (entry?: DayEntry | null) => {
   return text.length === 0 && diary.length === 0 && habits === 0;
 };
 
-const fitsWithinRow = () => {
-  const row = rowRef.value;
-  if (!row) return true;
-  return row.scrollWidth <= row.clientWidth + WIDTH_TOLERANCE;
+const fitsWithinRow = () => !logicalOverflow;
+
+let measureCanvas: HTMLCanvasElement | null = null;
+let measureContext: CanvasRenderingContext2D | null = null;
+let spaceWidth = 4;
+
+const ensureMeasureContext = () => {
+  if (!import.meta.client) {
+    return null;
+  }
+
+  if (!measureCanvas) {
+    measureCanvas = document.createElement('canvas');
+  }
+
+  if (!measureContext && measureCanvas) {
+    measureContext = measureCanvas.getContext('2d');
+    if (measureContext) {
+      measureContext.font = FONT_SPEC;
+      spaceWidth = measureContext.measureText(' ').width || 4;
+    }
+  }
+
+  return measureContext;
+};
+
+const calculateLinesForWidth = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number) => {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return 1;
+  }
+
+  if (maxWidth <= 0) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  const words = trimmed.split(/\s+/);
+  let lines = 1;
+  let currentWidth = 0;
+
+  for (const word of words) {
+    if (!word) {
+      continue;
+    }
+
+    const wordWidth = ctx.measureText(word).width;
+
+    if (wordWidth > maxWidth) {
+      return Number.POSITIVE_INFINITY;
+    }
+
+    if (currentWidth === 0) {
+      currentWidth = wordWidth;
+      continue;
+    }
+
+    if (currentWidth + spaceWidth + wordWidth <= maxWidth) {
+      currentWidth += spaceWidth + wordWidth;
+    } else {
+      lines++;
+      currentWidth = wordWidth;
+    }
+  }
+
+  return lines;
+};
+
+const measureContentWidth = (text: string, lines: number) => {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return MIN_CARD_WIDTH;
+  }
+
+  const ctx = ensureMeasureContext();
+  if (!ctx) {
+    return Math.max(MIN_CARD_WIDTH, Math.min(TWO_LINE_TARGET_WIDTH, MAX_CARD_WIDTH));
+  }
+
+  ctx.font = FONT_SPEC;
+
+  let left = MIN_CARD_WIDTH;
+  let right = MAX_CARD_WIDTH;
+  let best = MAX_CARD_WIDTH;
+
+  while (left <= right) {
+    const mid = Math.floor((left + right) / 2);
+  const available = Math.max(0, mid - CARD_TEXT_PADDING - TEXT_EDGE_BUFFER);
+    const neededLines = calculateLinesForWidth(ctx, trimmed, available);
+
+    if (neededLines <= lines) {
+      best = mid;
+      right = mid - 1;
+    } else {
+      left = mid + 1;
+    }
+  }
+
+  return Math.max(MIN_CARD_WIDTH, Math.min(best, MAX_CARD_WIDTH));
 };
 
 const applyLineCount = async (value: number) => {
@@ -110,86 +210,127 @@ const updateSizingForLines = (lines: number) => {
   const totalGap = Math.max(0, (actualDaysInWeek - 1) * GAP_SIZE_PX);
   const availableForCards = Math.max(0, containerWidth - totalGap);
 
-  const counts = props.week.days.reduce(
-    (acc, dateKey) => {
-      const entry = props.getDay(dateKey);
-      if (isEntryEmpty(entry)) {
-        acc.empty += 1;
-      } else {
-        acc.content += 1;
-      }
-      return acc;
-    },
-    { empty: 0, content: 0 }
-  );
-
-  const emptyCount = counts.empty;
-  const contentCount = counts.content;
-
   if (availableForCards <= 0) {
-    baseWidth.value = TWO_LINE_TARGET_WIDTH;
-    emptyWidth.value = EMPTY_CARD_TARGET;
+    calculatedWidths.value = props.week.days.reduce<Record<string, number>>((acc, dateKey) => {
+      acc[dateKey] = MIN_CARD_WIDTH;
+      return acc;
+    }, {});
+    baseWidth.value = MIN_CARD_WIDTH;
+    emptyWidth.value = MIN_CARD_WIDTH;
     maxWidth.value = MAX_CARD_WIDTH;
+    logicalOverflow = true;
     return;
   }
 
-  // If week is entirely empty, keep cards at a consistent compact width.
-  if (contentCount === 0) {
-    const sharedWidth = Math.floor(availableForCards / DAYS_IN_WEEK);
-    const emptyCap = Math.max(EMPTY_CARD_MIN, Math.min(EMPTY_CARD_TARGET, sharedWidth));
-    emptyWidth.value = emptyCap;
-    baseWidth.value = TWO_LINE_TARGET_WIDTH;
-    maxWidth.value = TWO_LINE_TARGET_WIDTH;
-    return;
+  let emptyCount = 0;
+  let contentCount = 0;
+  const entryCache: Record<string, DayEntry | undefined> = {};
+
+  for (const dateKey of props.week.days) {
+    const entry = props.getDay(dateKey);
+    entryCache[dateKey] = entry;
+    if (!entry || isEntryEmpty(entry)) {
+      emptyCount += 1;
+    } else {
+      contentCount += 1;
+    }
   }
 
-  // Initial guess for empty card width prioritizes the target but adapts to available space.
   let emptyWidthCandidate = Math.min(
     EMPTY_CARD_TARGET,
     Math.floor(availableForCards / DAYS_IN_WEEK)
   );
   emptyWidthCandidate = Math.max(EMPTY_CARD_MIN, emptyWidthCandidate);
 
-  let remainingForContent = Math.max(0, availableForCards - (emptyCount * emptyWidthCandidate));
+  const sharedSlotWidth = Math.max(MIN_CARD_WIDTH, Math.floor(availableForCards / Math.max(DAYS_IN_WEEK, 1)));
 
-  // If content cards cannot reach minimum space, reclaim width from empties down to their minimum.
-  const minRequiredForContent = contentCount > 0 ? contentCount * MIN_CONTENT_WIDTH : 0;
-  if (remainingForContent < minRequiredForContent && emptyCount > 0) {
-    const reclaimed = Math.max(
-      0,
-      Math.floor((availableForCards - minRequiredForContent) / emptyCount)
-    );
-    emptyWidthCandidate = Math.max(EMPTY_CARD_MIN, Math.min(emptyWidthCandidate, reclaimed));
-    remainingForContent = Math.max(0, availableForCards - (emptyCount * emptyWidthCandidate));
+  if (contentCount === 0) {
+    const widthMap = props.week.days.reduce<Record<string, number>>((acc, dateKey) => {
+      acc[dateKey] = Math.max(HEADER_MIN_WIDTH, emptyWidthCandidate);
+      return acc;
+    }, {});
+    calculatedWidths.value = widthMap;
+    emptyWidth.value = Math.max(HEADER_MIN_WIDTH, emptyWidthCandidate);
+    baseWidth.value = Math.max(MIN_CARD_WIDTH, Math.floor(availableForCards / Math.max(actualDaysInWeek, 1)));
+    maxWidth.value = MAX_CARD_WIDTH;
+    logicalOverflow = false;
+    return;
   }
 
-  let perContentShare = contentCount > 0
-    ? Math.floor(remainingForContent / contentCount)
-    : Math.floor(availableForCards / DAYS_IN_WEEK);
+  const widthsMap: Record<string, number> = {};
+  let totalMeasured = 0;
+  const growableKeys: string[] = [];
 
-  if (!Number.isFinite(perContentShare) || perContentShare <= 0) {
-    perContentShare = Math.max(MIN_CONTENT_WIDTH, Math.floor(availableForCards / Math.max(contentCount, 1)));
+  for (const dateKey of props.week.days) {
+    const entry = entryCache[dateKey];
+
+    if (!entry || isEntryEmpty(entry)) {
+      widthsMap[dateKey] = Math.max(HEADER_MIN_WIDTH, emptyWidthCandidate);
+      totalMeasured += widthsMap[dateKey];
+      continue;
+    }
+
+    let measuredWidth = measureContentWidth(entry.text ?? '', lines);
+    if (lines === MIN_LINES) {
+      measuredWidth = Math.max(sharedSlotWidth, measuredWidth);
+    }
+    const widthValue = Math.max(MIN_CARD_WIDTH, measuredWidth);
+    widthsMap[dateKey] = widthValue;
+    totalMeasured += widthValue;
+    if (widthValue < MAX_CARD_WIDTH - 0.5) {
+      growableKeys.push(dateKey);
+    }
   }
 
-  const sharedSlotWidth = Math.max(MIN_CONTENT_WIDTH, Math.floor(availableForCards / DAYS_IN_WEEK));
+  // Distribute any leftover space across growable content cards when the row already needs extra height.
+  const shouldFillRow = lines > MIN_LINES;
+  let remaining = Math.max(0, availableForCards - totalMeasured);
+  if (shouldFillRow && remaining > 0 && growableKeys.length > 0) {
+    let activeKeys = [...growableKeys];
+    let consumedTotal = 0;
 
-  let base = Math.min(perContentShare, MAX_CARD_WIDTH);
-  base = Math.max(base, sharedSlotWidth);
-  base = Math.max(MIN_CONTENT_WIDTH, base);
+    while (remaining > 0 && activeKeys.length > 0) {
+      const perCard = remaining / activeKeys.length;
+      let consumedThisPass = 0;
+      const stillGrowable: string[] = [];
 
-  const allowExpansion = lines === MIN_LINES;
+      for (const key of activeKeys) {
+        const currentWidth = widthsMap[key];
+        if (currentWidth === undefined) {
+          continue;
+        }
+        const cap = Math.max(0, MAX_CARD_WIDTH - currentWidth);
+        if (cap <= 0) {
+          continue;
+        }
+        const add = Math.min(cap, perCard);
+        if (add > 0) {
+          const nextWidth = currentWidth + add;
+          widthsMap[key] = nextWidth;
+          consumedThisPass += add;
+          if (MAX_CARD_WIDTH - nextWidth > 0.5) {
+            stillGrowable.push(key);
+          }
+        }
+      }
 
-  const extraBudget = Math.max(0, remainingForContent - (base * contentCount));
-  const allowedExpansion = Math.min(
-    Math.max(0, MAX_CARD_WIDTH - base),
-    Math.max(EXPANSION_ALLOWANCE, extraBudget)
-  );
+      if (consumedThisPass <= 0.0001) {
+        break;
+      }
 
-  emptyWidth.value = emptyWidthCandidate;
-  baseWidth.value = base;
-  maxWidth.value = allowExpansion
-    ? Math.min(MAX_CARD_WIDTH, base + allowedExpansion)
-    : base;
+      consumedTotal += consumedThisPass;
+      remaining = Math.max(0, remaining - consumedThisPass);
+      activeKeys = stillGrowable;
+    }
+
+    totalMeasured += consumedTotal;
+  }
+
+  calculatedWidths.value = widthsMap;
+  emptyWidth.value = Math.max(HEADER_MIN_WIDTH, emptyWidthCandidate);
+  baseWidth.value = sharedSlotWidth;
+  maxWidth.value = MAX_CARD_WIDTH;
+  logicalOverflow = (totalMeasured + totalGap) > (containerWidth + WIDTH_TOLERANCE);
 };
 
 const scheduleMeasurement = (reset: boolean) => {
@@ -309,9 +450,11 @@ const handleClick = (dateKey: string) => {
         :date-key="dateKey"
         :entry="props.getDay(dateKey)"
         :is-today="dateKey === props.today"
+        :show-weekday="true"
         :base-width="baseWidth"
         :empty-width="emptyWidth"
         :max-width="maxWidth"
+        :calculated-width="calculatedWidths[dateKey]"
         :max-lines="lineCount"
         @click="handleClick(dateKey)"
       />
