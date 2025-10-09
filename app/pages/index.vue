@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { useViewTab } from '~/composables/useViewTab';
 import { useSaveStatus } from '~/composables/useSaveStatus';
+import { useViewPreference } from '~/composables/useViewPreference';
 import { useDiaryData } from '~/composables/useDiaryData';
 import { getMonthDays, monthLabel, todayKey } from '~/utils/dates';
 import DiaryCard from '~/components/diary/DiaryCard.vue';
@@ -22,6 +23,33 @@ const { data, loading, dataReady, loadData, getDay, upsertDay } = useDiaryData()
 const today = todayKey();
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
+const pendingGoToDay = ref<string | null>(null);
+
+const handleCardClick = (dateKey: string) => {
+  selectedEntry.value = dateKey;
+  modalOpen.value = true;
+};
+
+const openDayFromSidebar = (dateKey: string) => {
+  const normalized = dateKey.trim();
+  if (!normalized) {
+    return;
+  }
+
+  if (!dataReady.value) {
+    pendingGoToDay.value = normalized;
+    return;
+  }
+
+  handleCardClick(normalized);
+};
+
+const handleGoToDayEvent = (event: Event) => {
+  const detail = (event as CustomEvent<string>).detail;
+  if (typeof detail === 'string') {
+    openDayFromSidebar(detail);
+  }
+};
 
 const MONTH_START_YEAR = 2025;
 const MONTH_START_MONTH = 8;
@@ -164,6 +192,10 @@ const weeksByMonth = computed(() => {
 
 // Load data on mount
 onMounted(async () => {
+  if (import.meta.client) {
+    window.addEventListener('diary:go-to-day', handleGoToDayEvent as EventListener);
+  }
+
   await loadData();
   
   // Scroll to bottom (current month) if mode is 'recent'
@@ -173,6 +205,12 @@ onMounted(async () => {
       top: document.documentElement.scrollHeight,
       behavior: 'smooth'
     });
+  }
+});
+
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('diary:go-to-day', handleGoToDayEvent as EventListener);
   }
 });
 
@@ -187,16 +225,18 @@ watch(diaryLayout, async () => {
   }
 });
 
+watch(dataReady, (ready) => {
+  if (ready && pendingGoToDay.value) {
+    handleCardClick(pendingGoToDay.value);
+    pendingGoToDay.value = null;
+  }
+});
+
 // Save status simulation
 watch(tab, () => {
   setStatus('Saving…');
   setTimeout(() => setStatus('Saved'), 400);
 });
-
-const handleCardClick = (dateKey: string) => {
-  selectedEntry.value = dateKey;
-  modalOpen.value = true;
-};
 
 const handleModalClose = () => {
   modalOpen.value = false;

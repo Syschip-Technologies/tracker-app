@@ -5,6 +5,7 @@ import SaveIndicator from '~/components/app/SaveIndicator.vue';
 import { useViewTab } from '~/composables/useViewTab';
 import { useSaveStatus } from '~/composables/useSaveStatus';
 
+const props = defineProps<{ sidebarOpen?: boolean }>();
 const emit = defineEmits<{
   (e: 'toggle-drawer'): void
   (e: 'open-settings'): void
@@ -49,7 +50,7 @@ const openOptions = () => {
           variant="ghost"
           color="neutral"
           class="rounded-full"
-          icon="i-lucide-menu"
+          :icon="props.sidebarOpen ? 'i-lucide-panel-left-close' : 'i-lucide-panel-left-open'"
           aria-label="Toggle view options"
           @click="emit('toggle-drawer')"
         />

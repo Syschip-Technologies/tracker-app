@@ -54,7 +54,7 @@ const { width } = useTextWidth({
   fontFamily: 'Outfit, sans-serif',
   lineHeight: 1.5,
   padding: 32,
-  emptyWidth: props.emptyWidth ?? 70,
+  emptyWidth: props.emptyWidth ?? 72,
   baseWidth: props.baseWidth ?? 150,
   maxLines: effectiveMaxLines,
   maxWidth: props.maxWidth ?? 720
@@ -90,7 +90,7 @@ const measureHeaderText = (() => {
 const headerWidth = computed(() => measureHeaderText(headerLabel.value) + headerPadding);
 
 const emptyStateWidth = computed(() => {
-  return Math.max(70, headerWidth.value);
+  return Math.max(74, headerWidth.value);
 });
 
 // Color class mapping
