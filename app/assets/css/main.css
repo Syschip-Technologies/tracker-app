@@ -11,10 +11,11 @@
   color-scheme: light;
   --ui-bg: #f8fafc;
   --ui-bg-muted: #eef2ff;
-  --ui-border: #e2e8f0;
+  --ui-border: #cbd5e1;
   --ui-text: #0f172a;
   --ui-text-muted: #64748b;
   --ui-text-highlighted: #0b1120;
+  --ui-text-section-title: #7a5aff;
   --ui-primary: #7a5aff;
   --ui-primary-foreground: #f8f7ff;
   --ui-secondary: #16a34a;
@@ -31,6 +32,7 @@
   --ui-text: #e2e8f0;
   --ui-text-muted: #94a3b8;
   --ui-text-highlighted: #f8fafc;
+  --ui-text-section-title: #bba8ff;
   --ui-primary: #bba8ff;
   --ui-primary-foreground: #1c133a;
   --ui-secondary: #38d977;

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { todayKey } from '~/utils/dates';
+import { useViewTab } from '~/composables/useViewTab';
+import { useHabitsManager } from '~/composables/useHabitsManager';
 
 const isOpen = defineModel<boolean>('open', { default: false });
 
@@ -17,11 +19,32 @@ const maxDate = todayKey();
 
 const canOpenDay = computed(() => specificDay.value.trim().length > 0);
 
+const { tab } = useViewTab();
+const isDiaryTab = computed(() => tab.value === 'diary');
+const isHabitsTab = computed(() => tab.value === 'habits');
+
+const { open: openHabitsManager } = useHabitsManager();
+
+const handleEditHabits = () => {
+  openHabitsManager();
+};
+
 const handleOpenDay = () => {
-  if (canOpenDay.value && props.onOpenDay) {
-    props.onOpenDay(specificDay.value);
-    specificDay.value = '';
+  if (!canOpenDay.value) {
+    return;
   }
+
+  const target = specificDay.value;
+
+  if (props.onOpenDay) {
+    props.onOpenDay(target);
+  }
+
+  if (import.meta.client) {
+    window.dispatchEvent(new CustomEvent('diary:go-to-day', { detail: target }));
+  }
+
+  specificDay.value = '';
 };
 </script>
 
@@ -51,40 +74,64 @@ const handleOpenDay = () => {
     </template>
 
     <template #body>
-      <!-- Year selector (UI only) -->
-      <section class="space-y-2">
-        <h4 class="text-sm font-medium text-muted-foreground">Year</h4>
-        <USelect
-          v-model="selectedYear"
-          :items="years"
-          option-attribute="label"
-          value-attribute="value"
-          class="w-full"
-        />
-      </section>
-
-      <div class="my-4 border-t border-default/60" />
-
-      <!-- Edit specific day (UI only) -->
-      <section class="space-y-2">
-        <h4 class="text-sm font-medium text-muted-foreground">Edit Specific Day</h4>
-        <div class="flex items-center gap-2">
-          <UInput
-            v-model="specificDay"
-            type="date"
+      <div v-if="isDiaryTab" class="space-y-4">
+        <!-- Year selector (UI only) -->
+        <section class="space-y-2">
+          <h4 class="text-sm font-medium text-muted-foreground">Year</h4>
+          <USelect
+            v-model="selectedYear"
+            :items="years"
+            option-attribute="label"
+            value-attribute="value"
+            size="sm"
             class="w-full"
-            :max="maxDate"
           />
+        </section>
+
+        <div class="my-4 border-t border-default/60" />
+
+        <!-- Go to specific day -->
+        <section class="space-y-2">
+          <h4 class="text-sm font-medium text-muted-foreground">Go to Day</h4>
+          <div class="flex items-center gap-2">
+            <UInput
+              v-model="specificDay"
+              type="date"
+              size="sm"
+              class="w-full"
+              :max="maxDate"
+            />
+            <UButton
+              color="primary"
+              variant="soft"
+              size="sm"
+              icon="i-lucide-arrow-right"
+              :disabled="!canOpenDay"
+              aria-label="Go to selected day"
+              @click="handleOpenDay"
+            />
+          </div>
+        </section>
+      </div>
+
+      <div v-else-if="isHabitsTab" class="space-y-4">
+        <section class="space-y-3">
+          <h4 class="text-sm font-medium text-muted-foreground">Habits</h4>
+          <p class="text-sm text-muted">
+            Launch the Habit Manager to organize active and archived habits.
+          </p>
           <UButton
             color="primary"
             variant="soft"
-            icon="i-lucide-corner-down-right"
-            :disabled="!canOpenDay"
-            aria-label="Open day editor"
-            @click="handleOpenDay"
-          />
-        </div>
-      </section>
+            size="sm"
+            icon="i-lucide-list-checks"
+            block
+            @click="handleEditHabits"
+          >
+            Edit Habits
+          </UButton>
+        </section>
+      </div>
     </template>
   </USlideover>
 </template>
