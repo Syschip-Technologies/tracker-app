@@ -87,7 +87,7 @@ const openOptions = () => {
             <div class="space-y-1 p-1 w-full">
               <div class="flex items-center justify-between gap-4 px-3 py-2">
                 <span class="text-sm font-medium text-[var(--ui-text)]">Theme</span>
-                <UButtonGroup size="xs" class="rounded-full bg-muted/60 p-0.5">
+                <UFieldGroup size="xs" class="rounded-full bg-muted/60 p-0.5">
                   <UButton
                     :variant="colorMode.preference === 'light' ? 'solid' : 'ghost'"
                     color="neutral"
@@ -114,7 +114,7 @@ const openOptions = () => {
                     aria-label="Set dark theme"
                     @click="colorMode.preference = 'dark'"
                   />
-                </UButtonGroup>
+                </UFieldGroup>
               </div>
               <div class="border-t border-default/60 my-1" />
                   <UButton

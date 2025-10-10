@@ -21,6 +21,8 @@
   --ui-secondary: #16a34a;
   --ui-danger: #ef4444;
   --ui-warning: #facc15;
+  --ui-warning-bg: #fef3c7;
+  --ui-warning-border: #f59e0b;
   --ui-success: #22c55e;
 }
 
@@ -38,6 +40,8 @@
   --ui-secondary: #38d977;
   --ui-danger: #f87171;
   --ui-warning: #facc15;
+  --ui-warning-bg: #1e293b;
+  --ui-warning-border: #facc15;
   --ui-success: #4ade80;
 }
 
