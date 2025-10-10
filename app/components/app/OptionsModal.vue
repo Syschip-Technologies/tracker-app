@@ -12,6 +12,14 @@ const emit = defineEmits<{
   close: [];
 }>();
 
+// Auth-related
+const supabase = useSupabaseClient()
+const user = useSupabaseUser()
+const toast = useToast()
+const signingOut = ref(false)
+const { resendVerificationEmail, isEmailVerificationRequired } = useEmailVerificationToast()
+const resendingEmail = ref(false)
+
 const activeCategory = ref<string>('general');
 
 const categories = [
@@ -46,6 +54,49 @@ const open = computed({
     emit('update:open', value);
   }
 });
+
+const handleSignOut = async () => {
+  signingOut.value = true;
+  
+  try {
+    const { error } = await supabase.auth.signOut();
+    
+    if (error) throw error;
+    
+    // Close the modal
+    handleClose();
+    
+    // Show success toast
+    toast.add({
+      title: 'Signed out successfully',
+      description: 'You have been signed out of your account',
+      color: 'success',
+      icon: 'i-lucide-check-circle',
+    });
+    
+    // Redirect to login page
+    await navigateTo('/login');
+    
+  } catch (error: any) {
+    toast.add({
+      title: 'Sign out failed',
+      description: error.message || 'Failed to sign out. Please try again.',
+      color: 'error',
+      icon: 'i-lucide-x-circle',
+    });
+  } finally {
+    signingOut.value = false;
+  }
+};
+
+const handleResendVerification = async () => {
+  resendingEmail.value = true;
+  try {
+    await resendVerificationEmail();
+  } finally {
+    resendingEmail.value = false;
+  }
+};
 </script>
 
 <template>
@@ -140,9 +191,64 @@ const open = computed({
             </div>
 
             <div v-else-if="activeCategory === 'account'">
-              <div class="space-y-3">
-                <h4 class="text-sm font-semibold text-default">Account Settings</h4>
-                <p class="text-sm text-muted">Account settings coming soon...</p>
+              <div class="space-y-6">
+                <div class="space-y-3">
+                  <h4 class="text-sm font-semibold text-default">Account Settings</h4>
+                  
+                  <!-- User Info -->
+                  <div v-if="user" class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
+                    <div class="flex items-center justify-between gap-4">
+                      <p class="text-sm font-medium text-default">Signed in as</p>
+                    </div>
+                    <p class="text-sm text-muted">{{ user.email }}</p>
+                    <p v-if="user.email_confirmed_at" class="text-xs text-muted flex items-center gap-1">
+                      <UIcon name="i-lucide-check-circle" class="h-3 w-3 text-success" />
+                      Email verified
+                    </p>
+                    <p v-else class="text-xs text-warning flex items-center gap-1">
+                      <UIcon name="i-lucide-alert-circle" class="h-3 w-3" />
+                      Email not verified
+                    </p>
+                  </div>
+
+                  <!-- Email Verification -->
+                  <div v-if="isEmailVerificationRequired" class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
+                    <div class="flex items-center justify-between gap-4">
+                      <div>
+                        <p class="text-sm font-medium text-default">Email Verification</p>
+                        <p class="text-xs text-muted">Please verify your email address</p>
+                      </div>
+                      <UButton
+                        color="warning"
+                        variant="outline"
+                        size="sm"
+                        :loading="resendingEmail"
+                        @click="handleResendVerification"
+                      >
+                        Resend Email
+                      </UButton>
+                    </div>
+                  </div>
+
+                  <!-- Sign Out -->
+                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
+                    <div class="flex items-center justify-between gap-4">
+                      <div>
+                        <p class="text-sm font-medium text-default">Sign Out</p>
+                        <p class="text-xs text-muted">Sign out of your account</p>
+                      </div>
+                      <UButton
+                        color="error"
+                        variant="outline"
+                        size="sm"
+                        :loading="signingOut"
+                        @click="handleSignOut"
+                      >
+                        Sign Out
+                      </UButton>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

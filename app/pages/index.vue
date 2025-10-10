@@ -10,7 +10,11 @@ import DiaryModal from '~/components/diary/DiaryModal.vue';
 import DiaryWeekFlowRow from '~/components/diary/WeekFlowRow.vue';
 
 // Client-only rendering for diary to avoid SSR width issues
-definePageMeta({ ssr: false });
+// Use auth middleware and default layout to show email verification banner
+definePageMeta({ 
+  middleware: 'auth',
+  ssr: false 
+});
 
 const { tab } = useViewTab();
 const { setStatus } = useSaveStatus();

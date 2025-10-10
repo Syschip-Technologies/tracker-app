@@ -10,7 +10,8 @@ export default defineNuxtConfig({
     '@nuxthub/core',
     '@nuxt/fonts',
     '@nuxt/ui',
-    '@nuxt/eslint'
+    '@nuxt/eslint',
+    '@nuxtjs/supabase'
   ],
   css: ['~/assets/css/main.css'],
   ui: {
@@ -34,12 +35,27 @@ export default defineNuxtConfig({
     blob: true,
     cache: true,
   },
+  supabase: {
+    redirect: false,
+    cookieOptions: {
+      maxAge: 60 * 60 * 24 * 7, // 1 week
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    },
+    clientOptions: {
+      auth: {
+        detectSessionInUrl: true,
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    },
+  },
   experimental: {
     buildCache: false,
     payloadExtraction: true,
     defaults: {
       nuxtLink: {
-        prefetchOn: 'interaction',
+        prefetchOn: { interaction: true },
       },
     },
   },
