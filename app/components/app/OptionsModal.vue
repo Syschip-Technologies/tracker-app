@@ -17,8 +17,6 @@ const supabase = useSupabaseClient()
 const user = useSupabaseUser()
 const toast = useToast()
 const signingOut = ref(false)
-const { resendVerificationEmail, isEmailVerificationRequired } = useEmailVerificationToast()
-const resendingEmail = ref(false)
 
 const activeCategory = ref<string>('general');
 
@@ -57,15 +55,25 @@ const open = computed({
 
 const handleSignOut = async () => {
   signingOut.value = true;
-  
+
   try {
+    // Sign out from Supabase
     const { error } = await supabase.auth.signOut();
-    
+
     if (error) throw error;
-    
+
+    // Clear any cached data
+    if (import.meta.client) {
+      // Clear localStorage items related to auth
+      const keysToRemove = Object.keys(localStorage).filter(key =>
+        key.includes('supabase') || key.includes('auth')
+      );
+      keysToRemove.forEach(key => localStorage.removeItem(key));
+    }
+
     // Close the modal
     handleClose();
-    
+
     // Show success toast
     toast.add({
       title: 'Signed out successfully',
@@ -73,10 +81,12 @@ const handleSignOut = async () => {
       color: 'success',
       icon: 'i-lucide-check-circle',
     });
-    
-    // Redirect to login page
-    await navigateTo('/login');
-    
+
+    // Use window.location for hard redirect to ensure clean state
+    if (import.meta.client) {
+      window.location.href = '/login';
+    }
+
   } catch (error: any) {
     toast.add({
       title: 'Sign out failed',
@@ -84,17 +94,7 @@ const handleSignOut = async () => {
       color: 'error',
       icon: 'i-lucide-x-circle',
     });
-  } finally {
     signingOut.value = false;
-  }
-};
-
-const handleResendVerification = async () => {
-  resendingEmail.value = true;
-  try {
-    await resendVerificationEmail();
-  } finally {
-    resendingEmail.value = false;
   }
 };
 </script>
@@ -209,25 +209,6 @@ const handleResendVerification = async () => {
                       <UIcon name="i-lucide-alert-circle" class="h-3 w-3" />
                       Email not verified
                     </p>
-                  </div>
-
-                  <!-- Email Verification -->
-                  <div v-if="isEmailVerificationRequired" class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <div>
-                        <p class="text-sm font-medium text-default">Email Verification</p>
-                        <p class="text-xs text-muted">Please verify your email address</p>
-                      </div>
-                      <UButton
-                        color="warning"
-                        variant="outline"
-                        size="sm"
-                        :loading="resendingEmail"
-                        @click="handleResendVerification"
-                      >
-                        Resend Email
-                      </UButton>
-                    </div>
                   </div>
 
                   <!-- Sign Out -->

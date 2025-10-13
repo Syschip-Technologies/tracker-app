@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue';
 import { z } from 'zod';
 
 definePageMeta({
@@ -10,8 +11,9 @@ const user = useSupabaseUser();
 const route = useRoute();
 const toast = useToast();
 
-watch(user, () => {
-  if (user.value) {
+watch(user, (newUser) => {
+  if (newUser) {
+    console.log('User authenticated, redirecting to home:', newUser.email);
     navigateTo('/');
   }
 }, { immediate: true });
@@ -112,36 +114,59 @@ const handleSignIn = async (event: any) => {
 };
 
 const handleSignUp = async (event: any) => {
-  // Clear all previous error and success states
   error.value = '';
   forgotPasswordError.value = '';
   success.value = '';
   loading.value = true;
 
   try {
-    const { email, password } = event.data;
+    const parsed = signUpSchema.safeParse(event?.data ?? {});
+    if (!parsed.success) {
+      error.value = parsed.error.issues.map((issue) => issue.message).join('\n');
+      return;
+    }
+
+    const { email, password } = parsed.data;
 
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/confirm`,
+        emailRedirectTo: `${window.location.origin}/confirm`
       },
     });
 
     if (signUpError) throw signUpError;
 
-    // Check if email confirmation is required
-    if (signUpData?.user && !signUpData.user.email_confirmed_at) {
-      // User was created but needs email verification - redirect to home with banner
-      navigateTo('/');
-    } else if (signUpData?.user?.email_confirmed_at) {
-      // Auto-confirmed (e.g., when email confirmation is disabled in Supabase)
-      navigateTo('/');
+    console.log('Signup result:', {
+      user: signUpData?.user?.email,
+      userId: signUpData?.user?.id,
+      hasSession: !!signUpData?.session,
+      userMetadata: signUpData?.user?.user_metadata
+    });
+
+    // With email confirmation ENABLED, signUp() automatically sends confirmation email
+    // and returns user but NO session. Redirect to confirm page for verification.
+    if (signUpData?.user && !signUpData?.session) {
+      console.log('User signed up - email confirmation required. Redirecting to verification page...');
+
+      // Store email in sessionStorage for the confirm page
+      sessionStorage.setItem('pendingVerificationEmail', email);
+
+      // Redirect to confirm page with source indicator
+      navigateTo('/confirm?source=signup');
+      return;
+    }
+
+    // Fallback for unexpected states
+    if (signUpData?.session) {
+      // Email confirmation is disabled - user is auto-logged in
+      console.log('User signed up with session - email confirmation is disabled');
     } else {
       success.value = 'Account created! Check your email to verify.';
     }
   } catch (err: any) {
+    console.error('Signup error:', err);
     error.value = err.message || 'Failed to sign up';
   } finally {
     loading.value = false;

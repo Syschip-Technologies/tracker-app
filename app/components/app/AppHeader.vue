@@ -21,8 +21,11 @@ type TabKey = typeof options[number]['value'];
 const { tab, setTab } = useViewTab();
 const { status } = useSaveStatus();
 const colorMode = useColorMode();
+const supabase = useSupabaseClient();
+const toast = useToast();
 
 const isPopoverOpen = ref(false);
+const signingOut = ref(false);
 
 const tabModel = computed<TabKey>({
   get: () => tab.value,
@@ -38,6 +41,49 @@ const openOptions = () => {
   emit('open-settings');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('open-options-modal'));
+  }
+};
+
+const handleSignOut = async () => {
+  signingOut.value = true;
+  isPopoverOpen.value = false;
+
+  try {
+    // Sign out from Supabase
+    const { error } = await supabase.auth.signOut();
+
+    if (error) throw error;
+
+    // Clear any cached data
+    if (import.meta.client) {
+      // Clear localStorage items related to auth
+      const keysToRemove = Object.keys(localStorage).filter(key =>
+        key.includes('supabase') || key.includes('auth')
+      );
+      keysToRemove.forEach(key => localStorage.removeItem(key));
+    }
+
+    // Show success toast
+    toast.add({
+      title: 'Signed out successfully',
+      description: 'You have been signed out of your account',
+      color: 'success',
+      icon: 'i-lucide-check-circle',
+    });
+
+    // Use window.location for hard redirect to ensure clean state
+    if (import.meta.client) {
+      window.location.href = '/login';
+    }
+
+  } catch (error: any) {
+    toast.add({
+      title: 'Sign out failed',
+      description: error.message || 'Failed to sign out. Please try again.',
+      color: 'error',
+      icon: 'i-lucide-x-circle',
+    });
+    signingOut.value = false;
   }
 };
 </script>
@@ -80,8 +126,8 @@ const openOptions = () => {
             variant="ghost"
             color="neutral"
             class="rounded-full"
-            icon="i-lucide-settings"
-            aria-label="Open settings menu"
+            icon="i-lucide-circle-user"
+            aria-label="Open profile menu"
           />
             <template #content>
             <div class="space-y-1 p-1 w-full">
@@ -126,6 +172,19 @@ const openOptions = () => {
                     @click="openOptions"
                   >
                     Options
+                  </UButton>
+              <div class="border-t border-default/60 my-1" />
+                  <UButton
+                    variant="ghost"
+                    color="neutral"
+                    block
+                    class="justify-start"
+                    icon="i-lucide-log-out"
+                    :loading="signingOut"
+                    :disabled="signingOut"
+                    @click="handleSignOut"
+                  >
+                    Sign Out
                   </UButton>
             </div>
           </template>
