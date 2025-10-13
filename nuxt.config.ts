@@ -37,6 +37,11 @@ export default defineNuxtConfig({
   },
   supabase: {
     redirect: false,
+    redirectOptions: {
+      login: '/login',
+      callback: '/confirm',
+      exclude: [],
+    },
     cookieOptions: {
       maxAge: 60 * 60 * 24 * 7, // 1 week
       sameSite: 'lax',
@@ -44,6 +49,7 @@ export default defineNuxtConfig({
     },
     clientOptions: {
       auth: {
+        flowType: 'pkce',
         detectSessionInUrl: true,
         persistSession: true,
         autoRefreshToken: true,
