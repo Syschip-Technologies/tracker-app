@@ -2,49 +2,91 @@
 import { z } from 'zod';
 
 definePageMeta({
-  layout: false
+  layout: false,
+  ssr: false
 });
 
 const supabase = useSupabaseClient();
-const user = useSupabaseUser();
-const route = useRoute();
+const toast = useToast();
+
+// Use unified auth flow composable
+const {
+  authError,
+  linkState,
+  checkUrlErrors,
+  setError,
+  clearError,
+  toastSuccess
+} = useAuthFlow();
 
 const loading = ref(false);
-const error = ref('');
+const formError = ref(''); // Form-specific errors (validation, update failures)
 const success = ref(false);
+const validatingLink = ref(true); // Show loading state while waiting for PASSWORD_RECOVERY event
 
-// Check if we have a valid recovery session
-const hasRecoveryToken = computed(() => {
-  return !!(route.query.type === 'recovery' || route.hash.includes('type=recovery'));
+const LINK_TIMEOUT_MS = 5 * 60 * 1000;
+let linkTimeout: ReturnType<typeof setTimeout> | null = null;
+
+// Display error - combines link errors and form errors
+const displayError = computed(() => {
+  if (formError.value) return formError.value;
+  if (authError.value) return authError.value.message;
+  return '';
 });
 
-// Prevent direct URL access - must come from password reset email
-if (!hasRecoveryToken.value && !user.value) {
-  navigateTo('/login');
-}
+// Display link error separately for the invalid link UI
+const displayLinkError = computed(() => {
+  return authError.value?.type === 'link' ? authError.value.message : '';
+});
 
-// Password validation schema
+// Note: link state management handled by useAuthFlow composable
+const formReady = computed(() => linkState.value === 'valid');
+
+// Password validation schema - matches login.vue implementation
 const updatePasswordSchema = z.object({
-  password: z.string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-    .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-    .regex(/[0-9]/, 'Password must contain at least one number'),
-  confirmPassword: z.string(),
+  password: z.preprocess(
+    (val) => val || '',
+    z.string()
+      .min(1, 'Password is required')
+      .min(8, 'Password must be at least 8 characters')
+      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+      .regex(/[0-9]/, 'Password must contain at least one number')
+  ),
+  confirmPassword: z.preprocess(
+    (val) => val || '',
+    z.string().min(1, 'Please confirm your password')
+  ),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Passwords do not match',
   path: ['confirmPassword'],
 });
+
+const clearLinkTimeout = () => {
+  if (linkTimeout) {
+    clearTimeout(linkTimeout);
+    linkTimeout = null;
+  }
+};
+
+const startLinkTimeout = () => {
+  clearLinkTimeout();
+  linkTimeout = setTimeout(() => {
+    if (success.value) return;
+    setError('This password reset link has expired. Request a new reset email to continue.', 'link');
+    clearLinkTimeout();
+  }, LINK_TIMEOUT_MS);
+};
 
 const fields = [
   {
     name: 'password',
     type: 'password',
     label: 'New Password',
-    placeholder: 'Min 8 chars, uppercase, lowercase, number',
+    placeholder: 'Enter your new password',
   },
   {
-    name: 'confirmPassword',
+    name: 'confirmPassword', 
     type: 'password',
     label: 'Confirm New Password',
     placeholder: 'Confirm your new password',
@@ -52,112 +94,178 @@ const fields = [
 ];
 
 const handleUpdatePassword = async (event: any) => {
+  if (!formReady.value) {
+    setError('This password reset link is no longer valid. Request a new reset email to continue.', 'link');
+    return;
+  }
+
   loading.value = true;
-  error.value = '';
+  formError.value = '';
+  clearError();
 
   try {
     const { password } = event.data;
+    console.log('Attempting to update password...');
 
-    const { error: updateError } = await supabase.auth.updateUser({
+    const { data, error: updateError } = await supabase.auth.updateUser({
       password,
     });
 
+    console.log('UpdateUser response:', { data, error: updateError });
+
     if (updateError) throw updateError;
 
-    success.value = true;
+    if (data?.user) {
+      console.log('Password updated successfully for user:', data.user.id);
+      success.value = true;
+      clearLinkTimeout();
+      
+      toast.add({
+        title: 'Password updated',
+        description: 'Your password has been successfully updated',
+        color: 'success',
+        icon: 'i-lucide-check-circle',
+      });
 
-    // Redirect to login after 2 seconds
-    setTimeout(() => {
-      navigateTo('/login');
-    }, 2000);
+      // Redirect after short delay
+      setTimeout(() => {
+        console.log('Redirecting to home page...');
+        navigateTo('/');
+      }, 2000);
+    } else {
+      console.error('No user data returned from updateUser');
+      throw new Error('Failed to update password - no user data returned');
+    }
   } catch (err: any) {
-    error.value = err.message || 'Failed to update password';
+    console.error('Password update error:', err);
+    formError.value = err.message || 'Failed to update password';
   } finally {
     loading.value = false;
   }
 };
 
-// Handle auth state changes for PASSWORD_RECOVERY event
-onMounted(() => {
-  const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-    if (event === 'PASSWORD_RECOVERY') {
-      // User is in password recovery mode, can proceed
-    } else if (event === 'SIGNED_OUT') {
-      // If signed out during this flow, redirect to login
-      navigateTo('/login');
-    }
-  });
+let authSubscription: { unsubscribe: () => void } | null = null;
 
-  onUnmounted(() => {
-    authListener.subscription.unsubscribe();
-  });
+// Password recovery validation
+// With PKCE flow, Supabase creates a session when user clicks the reset link
+// The PASSWORD_RECOVERY event might fire before our component mounts, so we can't rely on it
+// Instead, we check if user has an active session - if they do, they can update their password
+onMounted(async () => {
+  console.log('UpdatePassword page mounted');
+  
+  // Check for URL errors first
+  checkUrlErrors('password-reset');
+
+  // Check if user already has a session (from password recovery flow)
+  const { data: { session } } = await supabase.auth.getSession();
+  
+  console.log('Current session:', session ? 'exists' : 'none');
+  console.log('Session user:', session?.user?.email);
+
+  if (session) {
+    // User has a session and landed on /update-password page
+    // This is a valid password recovery flow - allow password update
+    console.log('Password recovery session detected - allowing password update');
+    linkState.value = 'valid';
+    validatingLink.value = false;
+    clearError();
+    startLinkTimeout();
+  } else {
+    // No session - listen for PASSWORD_RECOVERY event in case it's about to fire
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      console.log('Auth state change during password recovery:', event);
+      if (event === 'PASSWORD_RECOVERY') {
+        // User is in password recovery mode, can proceed
+        linkState.value = 'valid';
+        clearError();
+        validatingLink.value = false;
+        startLinkTimeout();
+      } else if (event === 'SIGNED_OUT') {
+        // If signed out during this flow, redirect to login
+        clearLinkTimeout();
+        navigateTo('/login');
+      }
+    });
+    authSubscription = authListener.subscription;
+
+    // Give Supabase time to fire PASSWORD_RECOVERY event
+    // If no event fires and no session within 2 seconds, link is expired
+    setTimeout(() => {
+      validatingLink.value = false;
+      if (linkState.value !== 'valid' && !authError.value) {
+        setError('This password reset link is invalid or has expired. Request a new reset email to continue.', 'link');
+      }
+    }, 2000);
+
+  }
+});
+
+onUnmounted(() => {
+  authSubscription?.unsubscribe();
+  authSubscription = null;
+  clearLinkTimeout();
 });
 </script>
 
 <template>
-  <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
-    <div class="w-full max-w-sm">
-      <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold text-default mb-2">Reset Password</h1>
-        <p class="text-sm text-muted">Enter your new password below</p>
+    <div class="min-h-screen bg-default text-default flex items-center justify-center p-4">
+    <div class="w-full max-w-sm space-y-8">
+      <div class="space-y-2 text-center">
+        <h1 class="text-3xl font-bold text-default">Reset Password</h1>
+        <p class="text-sm text-muted">Choose a new password to secure your account.</p>
       </div>
 
       <UCard class="w-full">
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="subtle"
-          :title="error"
-          class="mb-4"
-        />
+        <div v-if="validatingLink" class="flex items-center justify-center py-12">
+          <div class="flex flex-col items-center gap-3">
+            <UIcon name="i-lucide-circle-dashed" class="h-7 w-7 text-primary animate-spin" />
+            <p class="text-sm text-muted">Validating reset link…</p>
+          </div>
+        </div>
 
-        <UAlert
-          v-if="success"
-          color="success"
-          variant="subtle"
-          title="Password updated successfully!"
-          description="Redirecting to login..."
-          class="mb-4"
-        />
+        <div v-else class="space-y-4">
+          <UAlert
+            v-if="displayLinkError && !success"
+            color="error"
+            variant="subtle"
+            :title="displayLinkError"
+          />
 
-        <UForm
-          v-if="!success"
-          :schema="updatePasswordSchema"
-          @submit="handleUpdatePassword"
-          class="space-y-4"
-        >
-          <UFormField
-            v-for="field in fields"
-            :key="field.name"
-            :name="field.name"
-            :label="field.label"
+          <UAlert
+            v-if="displayError && !displayLinkError"
+            color="error"
+            variant="subtle"
+            :title="displayError"
+          />
+
+          <UAlert
+            v-if="success"
+            color="success"
+            variant="subtle"
+            title="Password updated!"
+            description="You're all set—redirecting you now."
+          />
+
+          <div
+            v-if="!success && !formReady"
+            class="rounded-lg border border-default/60 bg-default/40 p-4 space-y-3 text-center"
           >
-            <UInput
-              :type="field.type"
-              :placeholder="field.placeholder"
-              :disabled="loading"
-            />
-          </UFormField>
+            <h3 class="text-sm font-semibold text-default">Link expired</h3>
+            <p class="text-sm text-muted">
+              Request a fresh reset email from the login screen to try again.
+            </p>
+            <UButton color="primary" block @click="navigateTo('/login')">
+              Back to login
+            </UButton>
+          </div>
 
-          <UButton
-            type="submit"
-            block
-            :loading="loading"
-            :disabled="loading"
-          >
-            Update Password
-          </UButton>
-        </UForm>
-
-        <div v-if="!success" class="mt-6 text-center">
-          <UButton
-            variant="link"
-            color="neutral"
-            size="sm"
-            to="/login"
-          >
-            Back to login
-          </UButton>
+          <UAuthForm
+            v-if="!success && formReady"
+            :fields="fields"
+            :schema="updatePasswordSchema"
+            :submit="{ label: 'Update Password', loading }"
+            @submit="handleUpdatePassword"
+          />
         </div>
       </UCard>
     </div>

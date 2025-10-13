@@ -4,6 +4,7 @@ import { useColorMode } from '#imports';
 import SaveIndicator from '~/components/app/SaveIndicator.vue';
 import { useViewTab } from '~/composables/useViewTab';
 import { useSaveStatus } from '~/composables/useSaveStatus';
+import { useSignOut } from '~/composables/useSignOut';
 
 const props = defineProps<{ sidebarOpen?: boolean }>();
 const emit = defineEmits<{
@@ -21,11 +22,8 @@ type TabKey = typeof options[number]['value'];
 const { tab, setTab } = useViewTab();
 const { status } = useSaveStatus();
 const colorMode = useColorMode();
-const supabase = useSupabaseClient();
-const toast = useToast();
-
 const isPopoverOpen = ref(false);
-const signingOut = ref(false);
+const { signOut, signingOut } = useSignOut();
 
 const tabModel = computed<TabKey>({
   get: () => tab.value,
@@ -45,46 +43,9 @@ const openOptions = () => {
 };
 
 const handleSignOut = async () => {
-  signingOut.value = true;
   isPopoverOpen.value = false;
 
-  try {
-    // Sign out from Supabase
-    const { error } = await supabase.auth.signOut();
-
-    if (error) throw error;
-
-    // Clear any cached data
-    if (import.meta.client) {
-      // Clear localStorage items related to auth
-      const keysToRemove = Object.keys(localStorage).filter(key =>
-        key.includes('supabase') || key.includes('auth')
-      );
-      keysToRemove.forEach(key => localStorage.removeItem(key));
-    }
-
-    // Show success toast
-    toast.add({
-      title: 'Signed out successfully',
-      description: 'You have been signed out of your account',
-      color: 'success',
-      icon: 'i-lucide-check-circle',
-    });
-
-    // Use window.location for hard redirect to ensure clean state
-    if (import.meta.client) {
-      window.location.href = '/login';
-    }
-
-  } catch (error: any) {
-    toast.add({
-      title: 'Sign out failed',
-      description: error.message || 'Failed to sign out. Please try again.',
-      color: 'error',
-      icon: 'i-lucide-x-circle',
-    });
-    signingOut.value = false;
-  }
+  await signOut();
 };
 </script>
 

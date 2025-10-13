@@ -1,0 +1,110 @@
+import { AuthApiError, AuthError, AuthSessionMissingError } from '@supabase/supabase-js'
+import { useRouter, useSupabaseClient, useToast, navigateTo } from '#imports'
+
+type SignOutOutcome = 'success' | 'noop' | 'error'
+
+const SAFE_API_ERROR_CODES = new Set([401, 403, 404])
+
+const clearClientAuthState = () => {
+  if (!import.meta.client) {
+    return
+  }
+
+  try {
+    const keysToRemove = Object.keys(localStorage).filter((key) =>
+      key.toLowerCase().includes('supabase') || key.toLowerCase().includes('auth')
+    )
+
+    for (const key of keysToRemove) {
+      localStorage.removeItem(key)
+    }
+  } catch (error) {
+    console.warn('Failed to clear local auth cache', error)
+  }
+}
+
+export const useSignOut = () => {
+  const supabase = useSupabaseClient()
+  const toast = useToast()
+  const router = useRouter()
+
+  const signingOut = ref(false)
+
+  const redirectToLogin = async () => {
+    if (process.client) {
+      try {
+        await router.replace('/login')
+      } catch {
+        window.location.href = '/login'
+      }
+    } else {
+      await navigateTo('/login')
+    }
+  }
+
+  const handleExpectedError = (error: AuthError | null): boolean => {
+    if (!error) {
+      return true
+    }
+
+    if (error instanceof AuthSessionMissingError) {
+      return true
+    }
+
+    if (error instanceof AuthApiError && SAFE_API_ERROR_CODES.has(error.status ?? 0)) {
+      return true
+    }
+
+    return false
+  }
+
+  const signOut = async (): Promise<SignOutOutcome> => {
+    if (signingOut.value) {
+      return 'noop'
+    }
+
+    signingOut.value = true
+
+    try {
+      const sessionResult = await supabase.auth.getSession()
+      if (!sessionResult.data.session) {
+        clearClientAuthState()
+        await redirectToLogin()
+        return 'success'
+      }
+
+      const result = await supabase.auth.signOut()
+      if (!handleExpectedError(result.error)) {
+        throw result.error
+      }
+
+      clearClientAuthState()
+
+      toast.add({
+        title: 'Signed out successfully',
+        description: 'You have been signed out of your account',
+        color: 'success',
+        icon: 'i-lucide-check-circle',
+      })
+
+      await redirectToLogin()
+      return 'success'
+    } catch (error: any) {
+      console.error('Sign out failed', error)
+      toast.add({
+        title: 'Sign out failed',
+        description: error?.message ?? 'Failed to sign out. Please try again.',
+        color: 'error',
+        icon: 'i-lucide-x-circle',
+      })
+      return 'error'
+    } finally {
+      signingOut.value = false
+    }
+  }
+
+  return {
+    signOut,
+    signingOut,
+  }
+}

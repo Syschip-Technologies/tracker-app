@@ -9,7 +9,9 @@ definePageMeta({
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const route = useRoute();
-const toast = useToast();
+
+// Use unified auth flow composable
+const { authError, checkUrlErrors, cleanUrl, toastSuccess } = useAuthFlow();
 
 watch(user, (newUser) => {
   if (newUser) {
@@ -29,12 +31,20 @@ watchEffect(() => {
 });
 
 const loading = ref(false);
-const error = ref('');
+const error = ref(''); // Form errors (validation, sign in failures)
 const success = ref('');
 
 const currentEmail = ref('');
-const forgotPasswordError = ref('');
+const forgotPasswordError = ref(''); // Specific error for forgot password flow
 const signInForm = useTemplateRef<any>('signInForm');
+
+// Computed error message - combines URL errors and form errors
+const displayError = computed(() => {
+  // Prioritize form errors over URL errors
+  if (error.value) return error.value;
+  if (authError.value) return authError.value.message;
+  return '';
+});
 
 // Handler to update email and clear forgot password error
 const handleEmailUpdate = (val: any) => {
@@ -107,7 +117,24 @@ const handleSignIn = async (event: any) => {
 
     if (signInError) throw signInError;
   } catch (err: any) {
-    error.value = err.message || 'Failed to sign in';
+    console.error('Sign in error:', err);
+    
+    const errorMessage = err.message || '';
+    const errorCode = err.code || '';
+    
+    // Handle specific sign-in errors
+    if (errorMessage.toLowerCase().includes('invalid login credentials') ||
+        errorMessage.toLowerCase().includes('invalid email or password') ||
+        errorMessage.toLowerCase().includes('email not confirmed')) {
+      error.value = 'Invalid email or password. Please check your credentials.';
+    } else if (errorMessage.toLowerCase().includes('email not confirmed')) {
+      error.value = 'Please check your email and confirm your account before signing in.';
+    } else if (errorMessage.toLowerCase().includes('too many requests') ||
+               errorMessage.toLowerCase().includes('rate limit')) {
+      error.value = 'Too many login attempts. Please wait a moment and try again.';
+    } else {
+      error.value = errorMessage || 'Failed to sign in';
+    }
   } finally {
     loading.value = false;
   }
@@ -128,11 +155,18 @@ const handleSignUp = async (event: any) => {
 
     const { email, password } = parsed.data;
 
+    // Note: We'll detect existing users after the signup attempt
+    // Supabase doesn't provide a direct way to check user existence to prevent enumeration
+
+    // Attempt signup with metadata for custom email verification tracking
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/confirm`
+        emailRedirectTo: `${window.location.origin}/confirm`,
+        data: {
+          email_verified: false
+        }
       },
     });
 
@@ -142,13 +176,46 @@ const handleSignUp = async (event: any) => {
       user: signUpData?.user?.email,
       userId: signUpData?.user?.id,
       hasSession: !!signUpData?.session,
-      userMetadata: signUpData?.user?.user_metadata
+      userMetadata: signUpData?.user?.user_metadata,
+      createdAt: signUpData?.user?.created_at,
+      emailConfirmedAt: signUpData?.user?.email_confirmed_at,
+      lastSignInAt: signUpData?.user?.last_sign_in_at
     });
 
-    // With email confirmation ENABLED, signUp() automatically sends confirmation email
-    // and returns user but NO session. Redirect to confirm page for verification.
+    // Check if this is actually an existing user
+    // For existing users trying to signup, Supabase behavior:
+    // 1. Returns user object but no session
+    // 2. Does NOT send confirmation email
+    // 3. User created_at will be from the past (not now)
     if (signUpData?.user && !signUpData?.session) {
-      console.log('User signed up - email confirmation required. Redirecting to verification page...');
+      const user = signUpData.user;
+      const now = new Date();
+      const createdAt = new Date(user.created_at || '');
+      const timeDiffMinutes = (now.getTime() - createdAt.getTime()) / (1000 * 60);
+      
+      console.log('User creation time check:', {
+        now: now.toISOString(),
+        createdAt: createdAt.toISOString(),
+        diffMinutes: timeDiffMinutes,
+        hasLastSignIn: !!user.last_sign_in_at,
+        emailConfirmed: !!user.email_confirmed_at
+      });
+      
+      // If user was created more than 2 minutes ago, it's definitely an existing user
+      // OR if they have a last_sign_in_at (indicates previous activity)
+      // OR if their email is already confirmed (existing verified user)
+      if (timeDiffMinutes > 2 || user.last_sign_in_at || user.email_confirmed_at) {
+        console.log('Detected existing user attempting signup');
+        error.value = 'This email is already registered. Please sign in instead or use a different email.';
+        
+        // Auto-switch to sign in tab and pre-fill email
+        setTimeout(() => {
+          suggestSignIn(email);
+        }, 1500);
+        return;
+      }
+      
+      console.log('New user signup - email confirmation required. Redirecting to verification page...');
 
       // Store email in sessionStorage for the confirm page
       sessionStorage.setItem('pendingVerificationEmail', email);
@@ -167,7 +234,59 @@ const handleSignUp = async (event: any) => {
     }
   } catch (err: any) {
     console.error('Signup error:', err);
-    error.value = err.message || 'Failed to sign up';
+    console.error('Error message:', err.message);
+    console.error('Error code:', err.code);
+    console.error('Error status:', err.status);
+
+    // Handle different types of signup errors
+    const errorMessage = err.message || '';
+    const errorCode = err.code || '';
+    const errorStatus = err.status;
+    
+    // Get email from the parsed data if available
+    const parsed = signUpSchema.safeParse(event?.data ?? {});
+    const userEmail = parsed.success ? parsed.data.email : '';
+    
+    // Check for duplicate email errors - Supabase common error patterns
+    if (errorStatus === 422 ||
+        errorMessage.toLowerCase().includes('user already registered') ||
+        errorMessage.toLowerCase().includes('already been registered') ||  
+        errorMessage.toLowerCase().includes('user with this email already exists') ||
+        errorMessage.toLowerCase().includes('email already exists') ||
+        errorMessage.toLowerCase().includes('email address not authorized') ||
+        errorMessage.toLowerCase().includes('user already exists') ||
+        errorMessage.toLowerCase().includes('duplicate') ||
+        errorCode === 'user_already_exists' ||
+        errorCode === 'email_already_exists' ||
+        errorCode === 'signup_disabled') {
+      
+      // Show specific message with action to switch to sign in
+      error.value = 'This email is already registered. Please sign in instead or use a different email.';
+      
+      // Auto-switch to sign in tab and pre-fill email
+      if (userEmail) {
+        setTimeout(() => {
+          suggestSignIn(userEmail);
+        }, 1500); // Give user time to read the error message first
+      }
+      
+    } else if (errorMessage.toLowerCase().includes('invalid email') || 
+               errorMessage.toLowerCase().includes('email format')) {
+      error.value = 'Please enter a valid email address.';
+    } else if (errorMessage.toLowerCase().includes('password') && 
+               (errorMessage.toLowerCase().includes('weak') || 
+                errorMessage.toLowerCase().includes('strength'))) {
+      error.value = 'Password is too weak. Please choose a stronger password.';
+    } else if (errorMessage.toLowerCase().includes('rate limit') ||
+               errorMessage.toLowerCase().includes('too many requests')) {
+      error.value = 'Too many signup attempts. Please wait a moment and try again.';
+    } else if (errorMessage.toLowerCase().includes('email not confirmed') ||
+               errorMessage.toLowerCase().includes('email confirmation')) {
+      error.value = 'Please check your email and confirm your account before signing in.';
+    } else {
+      // For any other errors, show the original message but make it user-friendly
+      error.value = errorMessage || 'Failed to sign up. Please try again.';
+    }
   } finally {
     loading.value = false;
   }
@@ -222,12 +341,10 @@ const handleForgotPassword = async () => {
     if (resetError) throw resetError;
 
     // Show toast notification
-    toast.add({
-      title: 'Password reset email sent',
-      description: 'Check your email for the reset link',
-      color: 'success',
-      icon: 'i-lucide-check-circle',
-    });
+    toastSuccess(
+      'Password reset requested',
+      'If an account exists with this email, you will receive a password reset link'
+    );
   } catch (err: any) {
     error.value = err.message || 'Failed to send reset email';
   } finally {
@@ -321,6 +438,36 @@ watch(activeTab, () => {
   forgotPasswordError.value = '';
   currentEmail.value = '';
 });
+
+const handleGuestAccess = () => {
+  navigateTo('/?demo=true');
+};
+
+// Helper to switch tabs and show helpful message
+const suggestSignIn = (email: string) => {
+  if (activeTab.value !== 0) {
+    activeTab.value = 0; // Switch to sign in tab
+    
+    // Pre-fill the email in sign in form if possible
+    setTimeout(() => {
+      if (signInForm.value?.state) {
+        const formState = signInForm.value.state as Record<string, any>;
+        formState.email = email;
+        currentEmail.value = email;
+      }
+    }, 100);
+  }
+};
+
+// Check for URL errors on mount
+onMounted(() => {
+  checkUrlErrors('login');
+
+  // Clean URL if there were errors
+  if (authError.value) {
+    cleanUrl('/login');
+  }
+});
 </script>
 
 <template>
@@ -351,10 +498,19 @@ watch(activeTab, () => {
         </template>
 
         <UAlert
-          v-if="error"
+          v-if="displayError"
           color="error"
           variant="subtle"
-          :title="error"
+          :title="displayError"
+          :actions="displayError.includes('already registered') && activeTab === 1 ? [
+            {
+              label: 'Switch to Sign In',
+              color: 'primary',
+              variant: 'outline',
+              size: 'sm',
+              onClick: () => { activeTab = 0 }
+            }
+          ] : undefined"
           class="mb-4"
         />
 
@@ -410,6 +566,25 @@ watch(activeTab, () => {
           </div>
         </Transition>
       </UCard>
+
+      <!-- Guest Account Section -->
+      <UAlert
+        color="neutral"
+        variant="outline"
+        class="mt-4"
+        icon="i-lucide-eye"
+        title="Try without signing up"
+        description="Explore the app with sample data to see how it works."
+        :actions="[
+          {
+            label: 'Continue as Guest',
+            color: 'neutral',
+            variant: 'soft',
+            size: 'sm',
+            onClick: handleGuestAccess
+          }
+        ]"
+      />
     </div>
   </div>
 </template>
