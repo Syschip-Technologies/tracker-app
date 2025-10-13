@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useViewPreference } from '~/composables/useViewPreference';
+import { useSignOut } from '~/composables/useSignOut';
 import type { ViewMode, DiaryLayout } from '~/composables/useViewPreference';
 
 const props = defineProps<{
@@ -13,10 +14,8 @@ const emit = defineEmits<{
 }>();
 
 // Auth-related
-const supabase = useSupabaseClient()
 const user = useSupabaseUser()
-const toast = useToast()
-const signingOut = ref(false)
+const { signOut, signingOut } = useSignOut()
 
 const activeCategory = ref<string>('general');
 
@@ -54,48 +53,8 @@ const open = computed({
 });
 
 const handleSignOut = async () => {
-  signingOut.value = true;
-
-  try {
-    // Sign out from Supabase
-    const { error } = await supabase.auth.signOut();
-
-    if (error) throw error;
-
-    // Clear any cached data
-    if (import.meta.client) {
-      // Clear localStorage items related to auth
-      const keysToRemove = Object.keys(localStorage).filter(key =>
-        key.includes('supabase') || key.includes('auth')
-      );
-      keysToRemove.forEach(key => localStorage.removeItem(key));
-    }
-
-    // Close the modal
-    handleClose();
-
-    // Show success toast
-    toast.add({
-      title: 'Signed out successfully',
-      description: 'You have been signed out of your account',
-      color: 'success',
-      icon: 'i-lucide-check-circle',
-    });
-
-    // Use window.location for hard redirect to ensure clean state
-    if (import.meta.client) {
-      window.location.href = '/login';
-    }
-
-  } catch (error: any) {
-    toast.add({
-      title: 'Sign out failed',
-      description: error.message || 'Failed to sign out. Please try again.',
-      color: 'error',
-      icon: 'i-lucide-x-circle',
-    });
-    signingOut.value = false;
-  }
+  handleClose(); // Close modal before signing out
+  await signOut(); // useSignOut handles everything: toast, cleanup, redirect
 };
 </script>
 
@@ -201,14 +160,6 @@ const handleSignOut = async () => {
                       <p class="text-sm font-medium text-default">Signed in as</p>
                     </div>
                     <p class="text-sm text-muted">{{ user.email }}</p>
-                    <p v-if="user.email_confirmed_at" class="text-xs text-muted flex items-center gap-1">
-                      <UIcon name="i-lucide-check-circle" class="h-3 w-3 text-success" />
-                      Email verified
-                    </p>
-                    <p v-else class="text-xs text-warning flex items-center gap-1">
-                      <UIcon name="i-lucide-alert-circle" class="h-3 w-3" />
-                      Email not verified
-                    </p>
                   </div>
 
                   <!-- Sign Out -->

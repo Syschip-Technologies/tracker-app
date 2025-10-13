@@ -126,17 +126,22 @@ const fetchUserData = async () => {
 
 // Refresh user data (for button)
 const refreshUserData = async () => {
+  if (isRefreshing.value) return
+
   isRefreshing.value = true
+  sessionStatus.value = 'checking...'
 
   try {
     await fetchUserData()
-
-    // Small delay to show loading state
-    await new Promise(resolve => setTimeout(resolve, 300))
+  } catch (error) {
+    console.error('Failed to refresh user data:', error)
   } finally {
     isRefreshing.value = false
   }
 }
+
+// Store auth listener subscription for cleanup
+let authSubscription: any = null
 
 // Listen to auth state changes
 onMounted(() => {
@@ -144,7 +149,7 @@ onMounted(() => {
   fetchUserData()
 
   // Listen for auth changes
-  const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+  const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
     console.log('Auth state changed:', event, session?.user?.email || 'No user')
 
     if (event === 'SIGNED_OUT') {
@@ -152,8 +157,9 @@ onMounted(() => {
       sessionStatus.value = 'none'
       updateTimestamp()
     } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-      // Fetch fresh user data
-      await fetchUserData()
+      fetchUserData().catch((error) => {
+        console.error('Failed to update user after auth event:', error)
+      })
     } else if (event === 'INITIAL_SESSION') {
       currentUser.value = session?.user || null
       sessionStatus.value = session ? 'active' : 'none'
@@ -161,9 +167,16 @@ onMounted(() => {
     }
   })
 
-  // Cleanup on unmount
-  onUnmounted(() => {
-    authListener.subscription.unsubscribe()
-  })
+  // Store subscription for cleanup
+  authSubscription = authListener.subscription
+})
+
+// Cleanup on unmount
+onUnmounted(() => {
+  if (authSubscription) {
+    authSubscription.unsubscribe()
+    authSubscription = null
+    console.log('Auth listener unsubscribed')
+  }
 })
 </script>

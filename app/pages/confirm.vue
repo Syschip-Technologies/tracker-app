@@ -8,42 +8,38 @@ definePageMeta({
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const route = useRoute();
-const toast = useToast();
+
+// Use unified auth flow composable
+const { authError, checkUrlErrors, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
+
+// Check if this is a password recovery link - redirect immediately to update-password
+if (route.query.type === 'recovery' || route.hash.includes('type=recovery')) {
+  navigateTo({
+    path: '/update-password',
+    query: route.query,
+    hash: route.hash,
+  });
+}
 
 // Determine verification mode
 const isFromSignup = computed(() => route.query.source === 'signup');
 const isFromLink = computed(() => !!(route.query.token_hash || route.query.code));
+const isRecoveryFlow = computed(() =>
+  route.query.type === 'recovery' || route.hash.includes('type=recovery')
+);
+const recoveryRedirectTarget = computed(() =>
+  (route.query.redirectTo as string) || '/update-password'
+);
 
 // State management
 const isProcessing = ref(false);
 const isVerified = ref(false);
-const error = ref('');
 const email = ref('');
 const otpCode = ref('');
 const loading = ref(false);
 
-// Rate limiting for resend
-const resendCount = ref(0);
-const maxResendAttempts = 5;
-const resendCooldown = ref(0);
-const canResend = computed(() => resendCount.value < maxResendAttempts && resendCooldown.value === 0);
-
-// Cooldown timer
-let cooldownInterval: NodeJS.Timeout | null = null;
-
-const startCooldown = (seconds: number) => {
-  resendCooldown.value = seconds;
-
-  if (cooldownInterval) clearInterval(cooldownInterval);
-
-  cooldownInterval = setInterval(() => {
-    resendCooldown.value--;
-    if (resendCooldown.value <= 0) {
-      if (cooldownInterval) clearInterval(cooldownInterval);
-      cooldownInterval = null;
-    }
-  }, 1000);
-};
+// Display error - use authError from composable
+const displayError = computed(() => authError.value?.message || '');
 
 // OTP validation schema
 const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
@@ -52,12 +48,12 @@ const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
 const verifyOtp = async () => {
   const validation = otpSchema.safeParse(otpCode.value);
   if (!validation.success) {
-    error.value = validation.error.issues[0]?.message || 'Invalid OTP format';
+    setError(validation.error.issues[0]?.message || 'Invalid OTP format', 'form');
     return;
   }
 
   loading.value = true;
-  error.value = '';
+  clearError();
 
   try {
     const { data, error: verifyError } = await supabase.auth.verifyOtp({
@@ -71,57 +67,20 @@ const verifyOtp = async () => {
     if (data.session) {
       isVerified.value = true;
 
-      toast.add({
-        title: 'Email verified',
-        description: 'Your email has been successfully verified',
-        color: 'success',
-        icon: 'i-lucide-check-circle',
-      });
+      if (isRecoveryFlow.value) {
+        toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
+        navigateTo(recoveryRedirectTarget.value);
+      } else {
+        toastSuccess('Email verified', 'Your email has been successfully verified');
 
-      // Redirect after short delay
-      setTimeout(() => {
-        navigateTo('/');
-      }, 1500);
+        // Redirect after short delay
+        setTimeout(() => {
+          navigateTo('/');
+        }, 1500);
+      }
     }
   } catch (err: any) {
-    error.value = err.message || 'Failed to verify OTP';
-  } finally {
-    loading.value = false;
-  }
-};
-
-// Resend verification email
-const resendVerification = async () => {
-  if (!canResend.value) return;
-
-  loading.value = true;
-  error.value = '';
-
-  try {
-    const { error: resendError } = await supabase.auth.resend({
-      type: 'signup',
-      email: email.value,
-      options: {
-        emailRedirectTo: `${window.location.origin}/confirm`,
-      }
-    });
-
-    if (resendError) throw resendError;
-
-    resendCount.value++;
-
-    // Increase cooldown with each attempt: 30s, 60s, 90s, 120s, 150s
-    const cooldownSeconds = Math.min(30 * resendCount.value, 150);
-    startCooldown(cooldownSeconds);
-
-    toast.add({
-      title: 'Verification email sent',
-      description: 'Check your email for the verification link and code',
-      color: 'success',
-      icon: 'i-lucide-mail',
-    });
-  } catch (err: any) {
-    error.value = err.message || 'Failed to resend verification email';
+    setError(err.message || 'Failed to verify OTP', 'form');
   } finally {
     loading.value = false;
   }
@@ -145,16 +104,16 @@ const handleLinkVerification = async () => {
         isVerified.value = true;
         isProcessing.value = false;
 
-        toast.add({
-          title: 'Email verified',
-          description: 'Your email has been successfully verified',
-          color: 'success',
-          icon: 'i-lucide-check-circle',
-        });
+        if (isRecoveryFlow.value) {
+          toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
+          navigateTo(recoveryRedirectTarget.value);
+        } else {
+          toastSuccess('Email verified', 'Your email has been successfully verified');
 
-        // Wait 3 seconds then redirect
-        await new Promise(resolve => setTimeout(resolve, 3000));
-        navigateTo('/');
+          // Wait 3 seconds then redirect
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          navigateTo('/');
+        }
       }
     }
     // Handle PKCE code exchange
@@ -194,15 +153,15 @@ const handleLinkVerification = async () => {
         isVerified.value = true;
         isProcessing.value = false;
 
-        toast.add({
-          title: 'Email verified',
-          description: 'Your email has been successfully verified',
-          color: 'success',
-          icon: 'i-lucide-check-circle',
-        });
+        if (isRecoveryFlow.value) {
+          toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
+          navigateTo(recoveryRedirectTarget.value);
+        } else {
+          toastSuccess('Email verified', 'Your email has been successfully verified');
 
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        navigateTo('/');
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          navigateTo('/');
+        }
       } else {
         // PKCE exchange failed - email might be confirmed but no session
         // User should sign in manually
@@ -211,14 +170,18 @@ const handleLinkVerification = async () => {
       }
     }
   } catch (err: any) {
-    error.value = err.message || 'Invalid or expired verification link';
+    setError(err.message || 'Invalid or expired verification link', 'link');
     isProcessing.value = false;
   }
 };
 
 // Handle auth state changes
 watch(user, async (newUser) => {
-  if (newUser && !error.value && !isFromSignup.value) {
+  if (newUser && !authError.value && !isFromSignup.value) {
+    if (isRecoveryFlow.value) {
+      navigateTo(recoveryRedirectTarget.value);
+      return;
+    }
     // User authenticated via link - redirect
     const redirectTo = (route.query.redirectTo as string) || '/';
     navigateTo(redirectTo);
@@ -227,6 +190,9 @@ watch(user, async (newUser) => {
 
 // Initialize on mount
 onMounted(async () => {
+  // Check for URL errors first
+  checkUrlErrors('verification');
+
   // Get email from sessionStorage (set during signup)
   const storedEmail = sessionStorage.getItem('pendingVerificationEmail');
   if (storedEmail) {
@@ -240,20 +206,32 @@ onMounted(async () => {
 
   // If no email is available and from signup, redirect back to login
   if (isFromSignup.value && !email.value) {
-    toast.add({
-      title: 'Session expired',
-      description: 'Please sign up again',
-      color: 'error',
-    });
+    toastError('Session expired', 'Please sign up again');
     navigateTo('/login?tab=signup');
+  }
+
+  // Listen for auth state changes - if user verifies email on another device and signs in
+  // this page should automatically redirect to home
+  if (isFromSignup.value) {
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      // User signed in (verified email on another device and logged in)
+      if (event === 'SIGNED_IN' && session) {
+        toastSuccess('Email verified', 'Redirecting to your dashboard...');
+
+        // Short delay then redirect
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        navigateTo('/');
+      }
+    });
+
+    onUnmounted(() => {
+      authListener.subscription.unsubscribe();
+    });
   }
 });
 
 // Cleanup
 onUnmounted(() => {
-  if (cooldownInterval) {
-    clearInterval(cooldownInterval);
-  }
   sessionStorage.removeItem('pendingVerificationEmail');
 });
 </script>
@@ -267,7 +245,7 @@ onUnmounted(() => {
           <div class="flex items-center gap-3">
             <div v-if="isProcessing" class="animate-spin h-5 w-5 border-2 border-primary border-t-transparent rounded-full" />
             <UIcon
-              v-else-if="error"
+              v-else-if="displayError"
               name="i-lucide-x-circle"
               class="h-5 w-5 text-error"
             />
@@ -278,7 +256,7 @@ onUnmounted(() => {
             />
             <h1 class="text-xl font-semibold">
               {{
-                error ? 'Verification Failed' :
+                displayError ? 'Verification Failed' :
                 isVerified ? 'Verified!' :
                 'Verifying...'
               }}
@@ -287,10 +265,10 @@ onUnmounted(() => {
         </template>
 
         <UAlert
-          v-if="error"
+          v-if="displayError"
           color="error"
           variant="subtle"
-          :title="error"
+          :title="displayError"
           class="mb-4"
         />
 
@@ -303,36 +281,18 @@ onUnmounted(() => {
         </p>
 
         <!-- Action options for errors -->
-        <div v-if="error" class="mt-4 space-y-3">
+        <div v-if="displayError" class="mt-4 space-y-3">
           <p class="text-sm text-muted">
-            {{ error.includes('expired') || error.includes('used')
-              ? 'Your email is already verified. Please sign in with your password.'
-              : 'Need a new verification link?' }}
+            Please return to the login page to try again.
           </p>
 
-          <!-- Show sign in button if link was already used -->
+          <!-- Show sign in button -->
           <UButton
-            v-if="error.includes('expired') || error.includes('used')"
             @click="navigateTo('/login')"
             block
             color="primary"
           >
             Go to Sign In
-          </UButton>
-
-          <!-- Show resend button for other errors if email is available -->
-          <UButton
-            v-else-if="email"
-            :loading="loading"
-            :disabled="!canResend || loading"
-            @click="resendVerification"
-            block
-          >
-            {{
-              resendCooldown > 0 ? `Wait ${resendCooldown}s` :
-              resendCount >= maxResendAttempts ? 'Max attempts reached' :
-              'Resend verification link'
-            }}
           </UButton>
         </div>
       </UCard>
@@ -340,95 +300,98 @@ onUnmounted(() => {
       <!-- Signup verification variant (dual verification: link + OTP) -->
       <UCard v-else-if="isFromSignup" class="w-full">
         <template #header>
-          <div class="flex flex-col gap-2">
-            <div class="flex items-center gap-3">
-              <UIcon name="i-lucide-mail-check" class="h-6 w-6 text-primary" />
+          <div class="flex items-center gap-3">
+            <UIcon name="i-lucide-mail-check" class="h-6 w-6 text-primary flex-shrink-0" />
+            <div class="flex flex-col gap-1">
               <h1 class="text-2xl font-bold">Verify Your Email</h1>
+              <p class="text-sm text-muted">
+                We've sent a verification email to <span class="font-medium text-default">{{ email }}</span>
+              </p>
             </div>
-            <p class="text-sm text-muted">
-              We've sent a verification email to <span class="font-medium text-default">{{ email }}</span>
-            </p>
           </div>
         </template>
 
         <UAlert
-          v-if="error"
+          v-if="displayError"
           color="error"
           variant="subtle"
-          :title="error"
+          :title="displayError"
           class="mb-6"
         />
 
-        <!-- Resend button -->
-        <div class="mb-6 flex items-center justify-between">
-          <p class="text-sm text-muted">
-            Didn't receive the email?
-          </p>
-          <UButton
-            variant="outline"
-            size="sm"
-            :loading="loading"
-            :disabled="!canResend || loading"
-            @click="resendVerification"
-          >
-            {{
-              resendCooldown > 0 ? `Resend (${resendCooldown}s)` :
-              resendCount >= maxResendAttempts ? 'Max attempts' :
-              'Resend email'
-            }}
-          </UButton>
-        </div>
-
-        <!-- Dual verification options -->
-        <div class="grid md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-[var(--ui-border)]">
+        <!-- Dual verification options with OR divider -->
+        <div class="relative grid md:grid-cols-[1fr_auto_1fr] gap-8 md:gap-12">
           <!-- Left: Click link instruction -->
-          <div class="space-y-3 pb-6 md:pb-0 md:pr-6">
-            <div class="flex items-center gap-2 mb-3">
-              <UIcon name="i-lucide-link" class="h-5 w-5 text-primary" />
-              <h3 class="font-semibold">Option 1: Click the Link</h3>
+          <div class="space-y-4">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <UIcon name="i-lucide-link" class="h-5 w-5" />
+              </div>
+              <h3 class="text-lg font-semibold">Click the Link</h3>
             </div>
-            <p class="text-sm text-muted">
+            <p class="text-sm text-muted leading-relaxed">
               Open your email and click the verification link to instantly verify your account.
             </p>
-            <div class="p-3 bg-muted/30 rounded-lg">
-              <p class="text-xs text-muted">
-                💡 Tip: Check your spam folder if you don't see the email
-              </p>
+            <div class="p-4 bg-muted/30 rounded-lg border border-[var(--ui-border)]">
+              <div class="flex gap-3">
+                <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <UIcon name="i-lucide-lightbulb" class="h-4 w-4" />
+                </div>
+                <p class="text-xs text-muted leading-relaxed">
+                  Check your spam or promotions folder if you don't see the email in your inbox
+                </p>
+              </div>
             </div>
           </div>
 
+          <!-- Center: OR divider -->
+          <div class="hidden md:flex flex-col items-center justify-between py-4">
+            <div class="w-px flex-1 bg-[var(--ui-border)]"></div>
+            <span class="py-1 text-xs font-medium tracking-wide text-muted">OR</span>
+            <div class="w-px flex-1 bg-[var(--ui-border)]"></div>
+          </div>
+
+          <!-- Mobile OR divider -->
+          <div class="md:hidden flex items-center gap-4 -my-2">
+            <div class="flex-1 h-px bg-[var(--ui-border)]"></div>
+            <span class="text-xs font-semibold uppercase tracking-[0.3em] text-muted">or</span>
+            <div class="flex-1 h-px bg-[var(--ui-border)]"></div>
+          </div>
+
           <!-- Right: OTP entry -->
-          <div class="space-y-3 pt-6 md:pt-0 md:pl-6">
-            <div class="flex items-center gap-2 mb-3">
-              <UIcon name="i-lucide-key-round" class="h-5 w-5 text-primary" />
-              <h3 class="font-semibold">Option 2: Enter Code</h3>
+          <div class="space-y-4">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <UIcon name="i-lucide-key-round" class="h-5 w-5" />
+              </div>
+              <h3 class="text-lg font-semibold">Enter the Code</h3>
             </div>
-            <p class="text-sm text-muted mb-3">
+            <p class="text-sm text-muted leading-relaxed mb-4">
               Enter the 6-digit verification code from your email:
             </p>
             <UInput
               v-model="otpCode"
               type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
               placeholder="000000"
               maxlength="6"
               :disabled="loading || isVerified"
-              class="text-center text-2xl font-mono tracking-widest"
+              size="xl"
+              class="[&_input]:text-center [&_input]:text-2xl [&_input]:font-mono [&_input]:tracking-[0.5em] [&_input]:pl-4"
               @keyup.enter="verifyOtp"
             />
             <UButton
               :loading="loading"
               :disabled="otpCode.length !== 6 || loading || isVerified"
               @click="verifyOtp"
+              size="lg"
               block
             >
+              <UIcon name="i-lucide-check-circle" class="mr-2" />
               Verify Code
             </UButton>
           </div>
-        </div>
-
-        <!-- Rate limit info -->
-        <div v-if="resendCount > 0" class="mt-4 text-xs text-muted text-center">
-          {{ resendCount }}/{{ maxResendAttempts }} resend attempts used
         </div>
       </UCard>
 

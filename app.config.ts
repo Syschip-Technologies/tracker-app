@@ -2,6 +2,9 @@ export default defineAppConfig({
   ui: {
     primary: 'tracker',
     gray: 'slate',
+    icons: {
+      loading: 'i-lucide-circle-dashed'
+    },
     colors: {
       tracker: {
         50: '#f5f4ff',
