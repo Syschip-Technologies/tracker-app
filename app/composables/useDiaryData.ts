@@ -2,6 +2,7 @@ import { ref, computed } from 'vue';
 import type { AppData, DayEntry } from '../../lib/domain/appData';
 
 export function useDiaryData() {
+  const supabase = useSupabaseClient();
   const createEmptyState = (): AppData => ({
     version: 1,
     days: [],
@@ -10,7 +11,9 @@ export function useDiaryData() {
 
   const data = ref<AppData>(createEmptyState());
 
-  const loading = ref(false);
+  const loading = ref(false); // only used for initial load skeleton
+  const initialLoaded = ref(false);
+  let inFlight: Promise<void> | null = null;
   const error = ref<string | null>(null);
 
   // Retry helper with exponential backoff for transient network failures
@@ -60,10 +63,15 @@ export function useDiaryData() {
   }
 
   // Load data from API with retry logic
-  const loadData = async () => {
-    loading.value = true;
+  // Cookie-based API auth; no Authorization headers needed
+
+  const loadData = async (opts: { silent?: boolean } = {}) => {
+    if (inFlight) return inFlight;
+    const silent = !!opts.silent && initialLoaded.value;
+    if (!silent) loading.value = true;
     error.value = null;
-    try {
+    const p = (async () => {
+      try {
       const response = await retryWithBackoff(
         () => $fetch('/api/app-data', { query: { ts: Date.now() } }),
         {
@@ -76,14 +84,29 @@ export function useDiaryData() {
       );
       data.value = response as AppData;
       error.value = null;
+      initialLoaded.value = true;
     } catch (e: any) {
       const message = e?.message || 'Failed to load data';
       error.value = `${message} (after retries)`;
       console.error('[useDiaryData] Load failed after all retries:', e);
     } finally {
-      loading.value = false;
-    }
+      if (!silent) loading.value = false;
+      inFlight = null;
+    }})();
+    inFlight = p;
+    await p;
   };
+
+  // Re-fetch data on auth events (e.g., after token restoration / sign-in)
+  if (import.meta.client) {
+    supabase.auth.onAuthStateChange(async (event) => {
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        try {
+          await loadData({ silent: true });
+        } catch {}
+      }
+    });
+  }
 
   // Save all data (batch) — reserved for dev tools
   const saveData = async (updatedData: AppData) => {
@@ -184,7 +207,8 @@ export function useDiaryData() {
         const res = await retryWithBackoff(
           () => $fetch.raw(`/api/day/${dateKey}`, {
             method: 'PUT',
-            body: patch
+            body: patch,
+            
           }),
           {
             maxRetries: 2,
@@ -216,7 +240,7 @@ export function useDiaryData() {
     }
   };
 
-  const dataReady = computed(() => !loading.value);
+  const dataReady = computed(() => initialLoaded.value);
 
   return {
     data: computed(() => data.value),

@@ -90,17 +90,17 @@ const handleSignOut = async () => {
             icon="i-lucide-circle-user"
             aria-label="Open profile menu"
           />
-            <template #content>
-            <div class="space-y-1 p-1 w-full">
-              <div class="flex items-center justify-between gap-4 px-3 py-2">
-                <span class="text-sm font-medium text-[var(--ui-text)]">Theme</span>
+          <template #content>
+            <div class="w-56 space-y-1 p-2">
+              <div class="flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted/40">
+                <span class="font-medium text-[var(--ui-text)]">Theme</span>
                 <UFieldGroup size="xs" class="rounded-full bg-muted/60 p-0.5">
                   <UButton
                     :variant="colorMode.preference === 'light' ? 'solid' : 'ghost'"
                     color="neutral"
                     icon="i-lucide-sun"
                     :class="[
-                      'rounded-l-full rounded-r-none px-2.5 py-1.5 hover:bg-transparent',
+                      'rounded-l-full rounded-r-none px-2 py-1 hover:bg-transparent',
                       colorMode.preference === 'light'
                         ? 'bg-white text-slate-900'
                         : 'text-muted'
@@ -113,7 +113,7 @@ const handleSignOut = async () => {
                     color="neutral"
                     icon="i-lucide-moon-star"
                     :class="[
-                      'rounded-r-full rounded-l-none px-2.5 py-1.5 hover:bg-transparent',
+                      'rounded-r-full rounded-l-none px-2 py-1 hover:bg-transparent',
                       colorMode.preference === 'dark'
                         ? 'bg-slate-900 text-white'
                         : 'text-muted'
@@ -123,30 +123,30 @@ const handleSignOut = async () => {
                   />
                 </UFieldGroup>
               </div>
-              <div class="border-t border-default/60 my-1" />
-                  <UButton
-                    variant="ghost"
-                    color="neutral"
-                    block
-                    class="justify-start"
-                    icon="i-lucide-settings-2"
-                    @click="openOptions"
-                  >
-                    Options
-                  </UButton>
-              <div class="border-t border-default/60 my-1" />
-                  <UButton
-                    variant="ghost"
-                    color="neutral"
-                    block
-                    class="justify-start"
-                    icon="i-lucide-log-out"
-                    :loading="signingOut"
-                    :disabled="signingOut"
-                    @click="handleSignOut"
-                  >
-                    Sign Out
-                  </UButton>
+
+              <UButton
+                variant="ghost"
+                color="neutral"
+                block
+                class="w-full justify-start rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/40"
+                icon="i-lucide-settings-2"
+                @click="openOptions"
+              >
+                Options
+              </UButton>
+
+              <UButton
+                variant="ghost"
+                color="neutral"
+                block
+                class="w-full justify-start rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/40"
+                icon="i-lucide-log-out"
+                :loading="signingOut"
+                :disabled="signingOut"
+                @click="handleSignOut"
+              >
+                Sign Out
+              </UButton>
             </div>
           </template>
         </UPopover>

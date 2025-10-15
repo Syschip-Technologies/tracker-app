@@ -1,6 +1,6 @@
 import { db } from '../client';
 import { dayHabits, days, habits } from '../schema';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, habitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
@@ -16,45 +16,57 @@ type HabitRow = InferSelectModel<typeof habits>;
 type DayRow = InferSelectModel<typeof days>;
 type DayHabitRow = InferSelectModel<typeof dayHabits>;
 
-export async function fetchAppData(): Promise<AppData> {
+export async function fetchAppData(userId: string): Promise<AppData> {
   try {
     const [dayRows, habitRows, dayHabitRows] = await Promise.all([
-      db.select().from(days),
-      db.select().from(habits),
-      db.select().from(dayHabits)
+      db.select().from(days).where(eq(days.userId, userId)),
+      db.select().from(habits).where(eq(habits.userId, userId)),
+      db.select().from(dayHabits).where(eq(dayHabits.userId, userId))
     ]) as [DayRow[], HabitRow[], DayHabitRow[]];
 
-  const completedMap = new Map<string, string[]>();
-  for (const row of dayHabitRows) {
-    if (!completedMap.has(row.dayDate)) {
-      completedMap.set(row.dayDate, []);
+    const completedMap = new Map<string, string[]>();
+    for (const row of dayHabitRows) {
+      if (!completedMap.has(row.dayDate)) {
+        completedMap.set(row.dayDate, []);
+      }
+      completedMap.get(row.dayDate)!.push(row.habitId);
     }
-    completedMap.get(row.dayDate)!.push(row.habitId);
-  }
 
-  const dayEntries = dayRows.map((row) =>
-    dayEntrySchema.parse({
-      date: row.date,
-      text: row.text,
-      diaryEntry: row.diaryEntry,
-      color: row.color,
-      completedHabits: completedMap.get(row.date) ?? [],
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt
-    })
-  );
+    const dayEntries: AppData['days'] = [];
+    for (const row of dayRows) {
+      const result = dayEntrySchema.safeParse({
+        date: row.date,
+        text: row.text,
+        diaryEntry: row.diaryEntry,
+        color: row.color,
+        completedHabits: completedMap.get(row.date) ?? [],
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt
+      });
+      if (result.success) {
+        dayEntries.push(result.data);
+      } else {
+        console.warn('[appData] Skipping invalid day row', row.date, result.error.message);
+      }
+    }
 
-  const habitEntries = habitRows.map((row) =>
-    habitSchema.parse({
-      id: row.id,
-      title: row.title,
-      startDate: row.startDate,
-      completedAt: row.completedAt,
-      description: row.description,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt
-    })
-  );
+    const habitEntries: AppData['habits'] = [];
+    for (const row of habitRows) {
+      const result = habitSchema.safeParse({
+        id: row.id,
+        title: row.title,
+        startDate: row.startDate,
+        completedAt: row.completedAt,
+        description: row.description,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt
+      });
+      if (result.success) {
+        habitEntries.push(result.data);
+      } else {
+        console.warn('[appData] Skipping invalid habit row', row.id, result.error.message);
+      }
+    }
 
     return { version: 1, days: dayEntries, habits: habitEntries };
   }
@@ -65,7 +77,7 @@ export async function fetchAppData(): Promise<AppData> {
   }
 }
 
-export async function saveAppData(payload: unknown) {
+export async function saveAppData(userId: string, payload: unknown) {
   const parsed = parseAppData(payload);
   const validHabitIds = new Set(parsed.habits.map((habit) => habit.id));
   const now = nowIso();
@@ -81,10 +93,11 @@ export async function saveAppData(payload: unknown) {
           completedAt: habit.completedAt ?? null,
           description: habit.description ?? null,
           createdAt: habit.createdAt ?? now,
-          updatedAt: habit.updatedAt ?? now
+          updatedAt: habit.updatedAt ?? now,
+          userId
         })
         .onConflictDoUpdate({
-          target: habits.id,
+          target: [habits.userId, habits.id],
           set: {
             title: habit.title,
             startDate: habit.startDate,
@@ -107,10 +120,11 @@ export async function saveAppData(payload: unknown) {
         completedAt: habit.completedAt ?? null,
         description: habit.description ?? null,
         createdAt: habit.createdAt ?? now,
-        updatedAt: habit.updatedAt ?? now
+        updatedAt: habit.updatedAt ?? now,
+        userId
       })
       .onConflictDoUpdate({
-        target: habits.id,
+        target: [habits.userId, habits.id],
         set: {
           title: habit.title,
           startDate: habit.startDate,
@@ -130,10 +144,11 @@ export async function saveAppData(payload: unknown) {
         diaryEntry: day.diaryEntry ?? null,
         color: day.color,
         createdAt: day.createdAt ?? now,
-        updatedAt: day.updatedAt ?? now
+        updatedAt: day.updatedAt ?? now,
+        userId
       })
       .onConflictDoUpdate({
-        target: days.date,
+        target: [days.userId, days.date],
         set: {
           text: day.text ?? '',
           diaryEntry: day.diaryEntry ?? null,
@@ -144,31 +159,31 @@ export async function saveAppData(payload: unknown) {
       .run();
 
     await db.delete(dayHabits)
-      .where(eq(dayHabits.dayDate, day.date))
+      .where(and(eq(dayHabits.dayDate, day.date), eq(dayHabits.userId, userId)))
       .run();
 
     const uniqueHabitIds = Array.from(new Set(day.completedHabits ?? []))
       .filter((habitId) => validHabitIds.has(habitId));
 
     if (uniqueHabitIds.length > 0) {
-      const links = uniqueHabitIds.map((habitId) => ({ dayDate: day.date, habitId }));
+      const links = uniqueHabitIds.map((habitId) => ({ dayDate: day.date, habitId, userId }));
       await db.insert(dayHabits)
         .values(links)
-        .onConflictDoNothing()
+        .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
         .run();
     }
   }
 }
 
-export async function upsertDayEntry(dateKey: string, patch: Partial<any>) {
+export async function upsertDayEntry(userId: string, dateKey: string, patch: Partial<any>) {
   const now = nowIso();
 
-  const existingDayResult = await db.select().from(days).where(eq(days.date, dateKey)).all();
+  const existingDayResult = await db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all();
   const existingDay = (existingDayResult as { results?: DayRow[] | null })?.results?.[0];
   const habitLinkResult = await db
     .select({ habitId: dayHabits.habitId })
     .from(dayHabits)
-    .where(eq(dayHabits.dayDate, dateKey))
+    .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
     .all();
   const existingHabitLinks = (habitLinkResult as { results?: Array<{ habitId: string }> | null })?.results ?? [];
 
@@ -180,7 +195,7 @@ export async function upsertDayEntry(dateKey: string, patch: Partial<any>) {
   // Build completed habits list
   let completedHabitsFinal: string[];
   if (Array.isArray(patch.completedHabits)) {
-    const habitResult = await db.select({ id: habits.id }).from(habits).all();
+    const habitResult = await db.select({ id: habits.id }).from(habits).where(eq(habits.userId, userId)).all();
     const validHabitIds = new Set((habitResult as { results?: Array<{ id: string }> | null })?.results?.map((habit) => habit.id) ?? []);
     completedHabitsFinal = Array.from(
       new Set(patch.completedHabits.filter((id): id is string => typeof id === 'string' && validHabitIds.has(id)))
@@ -196,8 +211,8 @@ export async function upsertDayEntry(dateKey: string, patch: Partial<any>) {
     colorValue !== 'neutral';
 
   if (!hasContent) {
-    await db.delete(dayHabits).where(eq(dayHabits.dayDate, dateKey)).run();
-    await db.delete(days).where(eq(days.date, dateKey)).run();
+    await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
+    await db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).run();
     return null;
   }
 
@@ -211,10 +226,11 @@ export async function upsertDayEntry(dateKey: string, patch: Partial<any>) {
       diaryEntry: diaryValue || null,
       color: colorValue,
       createdAt: createdAtValue,
-      updatedAt: updatedAtValue
+      updatedAt: updatedAtValue,
+      userId
     })
     .onConflictDoUpdate({
-      target: days.date,
+      target: [days.userId, days.date],
       set: {
         text: textValue,
         diaryEntry: diaryValue || null,
@@ -224,11 +240,14 @@ export async function upsertDayEntry(dateKey: string, patch: Partial<any>) {
     })
     .run();
 
-  await db.delete(dayHabits).where(eq(dayHabits.dayDate, dateKey)).run();
+  await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
 
   if (completedHabitsFinal.length > 0) {
-    const links = completedHabitsFinal.map((habitId) => ({ dayDate: dateKey, habitId }));
-    await db.insert(dayHabits).values(links).onConflictDoNothing().run();
+    const links = completedHabitsFinal.map((habitId) => ({ dayDate: dateKey, habitId, userId }));
+    await db.insert(dayHabits)
+      .values(links)
+      .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
+      .run();
   }
 
   return dayEntrySchema.parse({

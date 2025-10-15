@@ -1,6 +1,7 @@
 import { getRouterParam, readBody, createError } from 'h3';
 import { z } from 'zod';
 import { upsertDayEntry } from '~~/server/database/repositories/appData';
+import { serverSupabaseUser } from '#supabase/server';
 
 const PatchSchema = z.object({
   text: z.string().optional(),
@@ -10,6 +11,10 @@ const PatchSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
+  const claims = await serverSupabaseUser(event);
+  if (!claims) {
+    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
+  }
   const date = getRouterParam(event, 'date');
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
@@ -21,7 +26,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const patch = PatchSchema.parse(body);
-  const saved = await upsertDayEntry(date, patch);
+  const uid = (claims as any)?.sub || (claims as any)?.id;
+  const saved = await upsertDayEntry(uid, date, patch);
 
   // Ensure response isn't cached by any intermediary
   setResponseHeader(event, 'Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

@@ -8,7 +8,8 @@ export const habits = sqliteTable('habits', {
   completedAt: text('completed_at'),
   description: text('description'),
   createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull()
+  updatedAt: text('updated_at').notNull(),
+  userId: text('user_id')
 });
 
 export const days = sqliteTable('days', {
@@ -17,12 +18,14 @@ export const days = sqliteTable('days', {
   diaryEntry: text('diary_entry'),
   color: text('color').notNull(),
   createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull()
+  updatedAt: text('updated_at').notNull(),
+  userId: text('user_id')
 });
 
 export const dayHabits = sqliteTable('day_habits', {
   dayDate: text('day_date').notNull(),
-  habitId: text('habit_id').notNull()
+  habitId: text('habit_id').notNull(),
+  userId: text('user_id')
 }, (table) => ({
   pk: primaryKey({ columns: [table.dayDate, table.habitId] })
 }));
