@@ -27,6 +27,7 @@ const isFromLink = computed(() => !!(route.query.token_hash || route.query.code)
 const isRecoveryFlow = computed(() =>
   route.query.type === 'recovery' || route.hash.includes('type=recovery')
 );
+const isOAuthFlow = computed(() => !!route.query.code && !isRecoveryFlow.value);
 const recoveryRedirectTarget = computed(() =>
   (route.query.redirectTo as string) || '/update-password'
 );
@@ -86,6 +87,20 @@ const verifyOtp = async () => {
   }
 };
 
+// Helper to finish and close popup if applicable
+const finishAndCloseIfPopup = async () => {
+  try {
+    if (typeof window !== 'undefined' && window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: 'supabase:auth:oauth', status: 'success' }, window.location.origin);
+      // Small delay to ensure cookies/session propagation
+      await new Promise((r) => setTimeout(r, 300));
+      window.close();
+      return true;
+    }
+  } catch {}
+  return false;
+};
+
 // Handle link-based verification
 const handleLinkVerification = async () => {
   isProcessing.value = true;
@@ -108,11 +123,12 @@ const handleLinkVerification = async () => {
           toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
           navigateTo(recoveryRedirectTarget.value);
         } else {
+          // Email verification via token_hash
           toastSuccess('Email verified', 'Your email has been successfully verified');
-
-          // Wait 3 seconds then redirect
-          await new Promise(resolve => setTimeout(resolve, 3000));
-          navigateTo('/');
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          if (!(await finishAndCloseIfPopup())) {
+            navigateTo('/');
+          }
         }
       }
     }
@@ -157,10 +173,14 @@ const handleLinkVerification = async () => {
           toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
           navigateTo(recoveryRedirectTarget.value);
         } else {
-          toastSuccess('Email verified', 'Your email has been successfully verified');
-
-          await new Promise(resolve => setTimeout(resolve, 2000));
-          navigateTo('/');
+          // For OAuth PKCE success: avoid "Email verified" toast
+          if (!isOAuthFlow.value) {
+            toastSuccess('Email verified', 'Your email has been successfully verified');
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          }
+          if (!(await finishAndCloseIfPopup())) {
+            navigateTo('/');
+          }
         }
       } else {
         // PKCE exchange failed - email might be confirmed but no session
