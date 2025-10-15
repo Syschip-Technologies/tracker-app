@@ -149,21 +149,17 @@ onMounted(() => {
   fetchUserData()
 
   // Listen for auth changes
-  const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-    console.log('Auth state changed:', event, session?.user?.email || 'No user')
+  const { data: authListener } = supabase.auth.onAuthStateChange(async (event) => {
+    console.log('Auth state changed:', event)
 
     if (event === 'SIGNED_OUT') {
       currentUser.value = null
       sessionStatus.value = 'none'
       updateTimestamp()
-    } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+    } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION') {
       fetchUserData().catch((error) => {
         console.error('Failed to update user after auth event:', error)
       })
-    } else if (event === 'INITIAL_SESSION') {
-      currentUser.value = session?.user || null
-      sessionStatus.value = session ? 'active' : 'none'
-      updateTimestamp()
     }
   })
 

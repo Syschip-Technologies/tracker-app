@@ -42,6 +42,7 @@ export default defineNuxtConfig({
       callback: '/confirm',
       exclude: [],
     },
+    useSsrCookies: true,
     cookieOptions: {
       maxAge: 60 * 60 * 24 * 7, // 1 week
       sameSite: 'lax',

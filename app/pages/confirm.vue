@@ -66,6 +66,15 @@ const verifyOtp = async () => {
     if (verifyError) throw verifyError;
 
     if (data.session) {
+      // Ensure session is persisted in this window (only if we have refresh token)
+      try {
+        if (data.session.refresh_token) {
+          await supabase.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token
+          });
+        }
+      } catch {}
       isVerified.value = true;
 
       if (isRecoveryFlow.value) {
@@ -116,6 +125,15 @@ const handleLinkVerification = async () => {
       if (verifyError) throw verifyError;
 
       if (data.session) {
+        // Ensure session is persisted in this window
+        try {
+          if (data.session.refresh_token) {
+            await supabase.auth.setSession({
+              access_token: data.session.access_token,
+              refresh_token: data.session.refresh_token
+            });
+          }
+        } catch {}
         isVerified.value = true;
         isProcessing.value = false;
 
@@ -166,6 +184,15 @@ const handleLinkVerification = async () => {
 
       // Check final session status
       if (session) {
+        // Ensure session is persisted in this window
+        try {
+          if (session.refresh_token) {
+            await supabase.auth.setSession({
+              access_token: session.access_token,
+              refresh_token: session.refresh_token
+            });
+          }
+        } catch {}
         isVerified.value = true;
         isProcessing.value = false;
 

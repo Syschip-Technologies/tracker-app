@@ -73,12 +73,28 @@ export const useSignOut = () => {
         return 'success'
       }
 
-      const result = await supabase.auth.signOut()
-      if (!handleExpectedError(result.error)) {
-        throw result.error
+      // Fast local sign-out to avoid network hangs
+      try {
+        await supabase.auth.signOut({ scope: 'local' as any })
+      } catch {}
+
+      // Best-effort global revoke with a short timeout
+      try {
+        const revoke = supabase.auth.signOut()
+        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('revoke-timeout')), 1500))
+        await Promise.race([revoke, timeout])
+      } catch (err: any) {
+        if (!handleExpectedError(err)) {
+          console.warn('Global sign-out error (ignored):', err?.message || err)
+        }
       }
 
       clearClientAuthState()
+
+      // Clear server cookies as well
+      try {
+        await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'SIGNED_OUT' } })
+      } catch {}
 
       toast.add({
         title: 'Signed out successfully',
