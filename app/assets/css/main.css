@@ -2,12 +2,13 @@
 @import "@nuxt/ui";
 
 @theme {
-  --font-sans: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --ui-radius: 0.5rem;
 }
 
 :root {
+  /* Font families - defined here so they can be overridden at runtime */
+  --font-sans: 'Source Sans Pro', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   color-scheme: light;
   --ui-bg: #f8fafc;
   --ui-bg-muted: #eef2ff;
@@ -55,3 +56,15 @@ body {
 :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--font-display);
 }
+
+/* Month accordion headers and counters use title font */
+.month-accordion-header,
+.month-accordion-counter {
+  font-family: var(--font-display);
+}
+
+/* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
+/* These utility classes ensure @font-face rules are generated for all font options */
+.font-ibm-plex-sans { font-family: 'IBM Plex Sans', sans-serif; }
+.font-outfit { font-family: 'Outfit', sans-serif; }
+.font-source-sans-pro { font-family: 'Source Sans Pro', sans-serif; }

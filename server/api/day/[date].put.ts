@@ -1,7 +1,7 @@
-import { getRouterParam, readBody, createError } from 'h3';
 import { z } from 'zod';
 import { upsertDayEntry } from '~~/server/database/repositories/appData';
 import { serverSupabaseUser } from '#supabase/server';
+// getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
   text: z.string().optional(),

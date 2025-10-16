@@ -13,6 +13,16 @@ export default defineNuxtConfig({
     '@nuxt/eslint',
     '@nuxtjs/supabase'
   ],
+  // Ensure auto-import works with Nuxt 4 app/ directory layout
+  components: [
+    {
+      path: '~/components',
+      pathPrefix: false
+    }
+  ],
+  imports: {
+    dirs: ['app/composables', 'app/utils']
+  },
   css: ['~/assets/css/main.css'],
   ui: {
     fonts: false,
@@ -25,8 +35,9 @@ export default defineNuxtConfig({
       subsets: ['latin'],
     },
     families: [
-      { name: 'Outfit' },
       { name: 'IBM Plex Sans' },
+      { name: 'Outfit' },
+      { name: 'Source Sans Pro' },
     ],
   },
   hub: {

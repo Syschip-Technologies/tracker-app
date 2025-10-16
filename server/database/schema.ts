@@ -48,3 +48,9 @@ export const dayHabitsRelations = relations(dayHabits, ({ one }) => ({
     references: [habits.id]
   })
 }));
+
+export const userPreferences = sqliteTable('user_preferences', {
+  userId: text('user_id').primaryKey(),
+  prefs: text('prefs').notNull(),
+  updatedAt: text('updated_at').notNull()
+});

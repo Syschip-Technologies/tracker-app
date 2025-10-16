@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useTextWidth } from '~/composables/useTextWidth';
 
 // Dev-only: ensure first paint is on client so cards size correctly without SSR flash
 definePageMeta({ ssr: false });

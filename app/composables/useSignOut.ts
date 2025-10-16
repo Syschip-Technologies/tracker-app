@@ -1,5 +1,4 @@
 import { AuthApiError, AuthError, AuthSessionMissingError } from '@supabase/supabase-js'
-import { useRouter, useSupabaseClient, useToast, navigateTo } from '#imports'
 
 type SignOutOutcome = 'success' | 'noop' | 'error'
 

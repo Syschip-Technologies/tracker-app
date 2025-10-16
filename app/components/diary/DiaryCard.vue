@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useTextWidth } from '~/composables/useTextWidth';
 import type { DayEntry, DayColor } from '../../../lib/domain/appData';
 
 const props = defineProps<{

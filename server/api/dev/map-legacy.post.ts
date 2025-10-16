@@ -1,6 +1,6 @@
-import { readBody } from 'h3';
 import { db } from '~~/server/database/client';
 import { sql } from 'drizzle-orm';
+// readBody is auto-imported
 
 /**
  * One-time mapping endpoint to backfill user_id for legacy rows.

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useTextWidth } from '~/composables/useTextWidth';
 
 const props = defineProps<{
   cardId: number;

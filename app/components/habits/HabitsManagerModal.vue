@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useHabitsManager } from '~/composables/useHabitsManager';
-import { useAddHabit } from '~/composables/useAddHabit';
-import AddHabitModal from '~/components/habits/AddHabitModal.vue';
 
 const emit = defineEmits<{
   'add-habit': []

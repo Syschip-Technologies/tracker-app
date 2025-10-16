@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
 import type { DayEntry, DayColor } from '../../../lib/domain/appData';
 
 const props = defineProps<{

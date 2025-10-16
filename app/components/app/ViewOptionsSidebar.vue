@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { todayKey } from '~/utils/dates';
-import { useViewTab } from '~/composables/useViewTab';
-import { useHabitsManager } from '~/composables/useHabitsManager';
 
 const isOpen = defineModel<boolean>('open', { default: false });
 

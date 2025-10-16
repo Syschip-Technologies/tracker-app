@@ -1,12 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useColorMode } from '#imports';
-import SaveIndicator from '~/components/app/SaveIndicator.vue';
-import { useViewTab } from '~/composables/useViewTab';
-import { useSaveStatus } from '~/composables/useSaveStatus';
-import { useSignOut } from '~/composables/useSignOut';
 
-const props = defineProps<{ sidebarOpen?: boolean }>();
+const props = withDefaults(defineProps<{ sidebarOpen?: boolean }>(), {
+  sidebarOpen: false
+});
 const emit = defineEmits<{
   (e: 'toggle-drawer'): void
   (e: 'open-settings'): void
@@ -21,7 +17,7 @@ type TabKey = typeof options[number]['value'];
 
 const { tab, setTab } = useViewTab();
 const { status } = useSaveStatus();
-const colorMode = useColorMode();
+const { theme, setTheme } = useUserPreferences();
 const isPopoverOpen = ref(false);
 const { signOut, signingOut } = useSignOut();
 
@@ -96,30 +92,30 @@ const handleSignOut = async () => {
                 <span class="font-medium text-[var(--ui-text)]">Theme</span>
                 <UFieldGroup size="xs" class="rounded-full bg-muted/60 p-0.5">
                   <UButton
-                    :variant="colorMode.preference === 'light' ? 'solid' : 'ghost'"
+                    :variant="theme === 'light' ? 'solid' : 'ghost'"
                     color="neutral"
                     icon="i-lucide-sun"
                     :class="[
                       'rounded-l-full rounded-r-none px-2 py-1 hover:bg-transparent',
-                      colorMode.preference === 'light'
+                      theme === 'light'
                         ? 'bg-white text-slate-900'
                         : 'text-muted'
                     ]"
                     aria-label="Set light theme"
-                    @click="colorMode.preference = 'light'"
+                    @click="setTheme('light')"
                   />
                   <UButton
-                    :variant="colorMode.preference === 'dark' ? 'solid' : 'ghost'"
+                    :variant="theme === 'dark' ? 'solid' : 'ghost'"
                     color="neutral"
                     icon="i-lucide-moon-star"
                     :class="[
                       'rounded-r-full rounded-l-none px-2 py-1 hover:bg-transparent',
-                      colorMode.preference === 'dark'
+                      theme === 'dark'
                         ? 'bg-slate-900 text-white'
                         : 'text-muted'
                     ]"
                     aria-label="Set dark theme"
-                    @click="colorMode.preference = 'dark'"
+                    @click="setTheme('dark')"
                   />
                 </UFieldGroup>
               </div>
