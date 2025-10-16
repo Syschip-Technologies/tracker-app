@@ -1,4 +1,4 @@
-# NuxtHub Starter Template
+# NuxtHub Starter
 
 This starter lets you get started with [NuxtHub](https://hub.nuxt.com) in seconds.
 
