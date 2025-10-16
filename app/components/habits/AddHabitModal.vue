@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useAddHabit } from '~/composables/useAddHabit';
-import { todayKey } from '~/utils/dates';
 
 const emit = defineEmits<{
   save: [habit: any]

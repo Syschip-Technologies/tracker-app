@@ -1,4 +1,3 @@
-import { readBody } from 'h3';
 import { saveAppData } from '~~/server/database/repositories/appData';
 import { serverSupabaseUser } from '#supabase/server';
 

@@ -1,5 +1,3 @@
-import { ref, watch, onMounted, nextTick } from 'vue';
-
 /**
  * Composable to measure text width for dynamic card sizing with smart wrapping
  */

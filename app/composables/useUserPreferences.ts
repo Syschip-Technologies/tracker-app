@@ -1,0 +1,292 @@
+import { useDebounceFn } from '@vueuse/core';
+import {
+  userPreferencesSchema,
+  type UserPreferences,
+  type ViewMode,
+  type DiaryLayout,
+  type ThemePreference,
+  type BodyFont,
+  type TitleFont
+} from '~~/lib/domain/userPreferences';
+
+const LOCAL_CACHE_KEY = 'tracker.user.preferences.v1';
+
+const defaultPreferences = userPreferencesSchema.parse({});
+
+const readLocalCache = (): { prefs: UserPreferences; updatedAt: string | null } | null => {
+  if (!import.meta.client) {
+    return null;
+  }
+
+  try {
+    const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { prefs?: unknown; updatedAt?: unknown };
+    const prefs = userPreferencesSchema.parse(parsed.prefs ?? {});
+    const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
+    return { prefs, updatedAt };
+  } catch (error) {
+    console.warn('[useUserPreferences] Failed to read local cache', error);
+    return null;
+  }
+};
+
+const writeLocalCache = (prefs: UserPreferences, updatedAt: string | null) => {
+  if (!import.meta.client) {
+    return;
+  }
+  try {
+    localStorage.setItem(
+      LOCAL_CACHE_KEY,
+      JSON.stringify({ prefs, updatedAt })
+    );
+  } catch (error) {
+    console.warn('[useUserPreferences] Failed to write local cache', error);
+  }
+};
+
+export function useUserPreferences() {
+  const colorMode = import.meta.client ? useColorMode() : { preference: 'system' as const };
+  const user = useSupabaseUser();
+
+  const state = useState<UserPreferences>('user.preferences.state', () => ({
+    ...defaultPreferences
+  }));
+
+  const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
+  const isHydrated = useState<boolean>('user.preferences.hydrated', () => false);
+  const isFetching = useState<boolean>('user.preferences.fetching', () => false);
+  const isSaving = useState<boolean>('user.preferences.saving', () => false);
+  const isApplying = useState<boolean>('user.preferences.applying', () => false);
+  const isDirty = useState<boolean>('user.preferences.dirty', () => false);
+
+  const fontMap: Record<BodyFont | TitleFont, string> = {
+    'ibm-plex-sans': 'IBM Plex Sans',
+    'outfit': 'Outfit',
+    'source-sans-pro': 'Source Sans Pro'
+  };
+
+  const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
+    if (!import.meta.client) return;
+
+    const bodyFontFamily = `'${fontMap[bodyFont]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+    const titleFontFamily = `'${fontMap[titleFont]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+
+    document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
+    document.documentElement.style.setProperty('--font-display', titleFontFamily);
+  };
+
+  const applyPreferences = (prefs: Partial<UserPreferences>, options: { updatedAt?: string | null } = {}) => {
+    isApplying.value = true;
+    const merged = userPreferencesSchema.parse({
+      ...defaultPreferences,
+      ...state.value,
+      ...prefs
+    });
+
+    state.value = merged;
+    if (Object.prototype.hasOwnProperty.call(options, 'updatedAt')) {
+      manualUpdatedAt.value = options.updatedAt ?? null;
+    }
+    isDirty.value = false;
+
+    if (import.meta.client) {
+      if (typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== merged.theme) {
+        colorMode.preference = merged.theme;
+      }
+      applyFonts(merged.bodyFont, merged.titleFont);
+      writeLocalCache(merged, manualUpdatedAt.value);
+    }
+
+    queueMicrotask(() => {
+      isApplying.value = false;
+    });
+  };
+
+  if (import.meta.client && !isHydrated.value) {
+    const cached = readLocalCache();
+    if (cached) {
+      applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+    }
+    isHydrated.value = true;
+  }
+
+  let fetchPromise: Promise<void> | null = null;
+
+  const pushPreferences = async (prefs: UserPreferences) => {
+    if (!user.value) {
+      return;
+    }
+    isSaving.value = true;
+    try {
+      const response = await $fetch<{ prefs: UserPreferences; updatedAt: string }>('/api/preferences', {
+        method: 'PUT',
+        body: prefs
+      });
+      applyPreferences(response.prefs, { updatedAt: response.updatedAt });
+    } catch (error) {
+      console.error('[useUserPreferences] Failed to persist preferences', error);
+    } finally {
+      isSaving.value = false;
+    }
+  };
+
+  const loadFromServer = async () => {
+    if (!user.value || isFetching.value) {
+      return fetchPromise ?? Promise.resolve();
+    }
+
+    isFetching.value = true;
+    const localSnapshot = import.meta.client ? readLocalCache() : null;
+
+    fetchPromise = (async () => {
+      try {
+        const response = await $fetch<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
+
+        if (!response.updatedAt && localSnapshot?.prefs) {
+          applyPreferences(localSnapshot.prefs, { updatedAt: localSnapshot.updatedAt ?? null });
+          await pushPreferences(state.value);
+          return;
+        }
+
+        const responseUpdatedAt = response.updatedAt;
+        const localUpdatedAt = manualUpdatedAt.value;
+        if (
+          responseUpdatedAt &&
+          localUpdatedAt &&
+          responseUpdatedAt <= localUpdatedAt &&
+          isDirty.value
+        ) {
+          if (user.value) {
+            await pushPreferences(state.value);
+          }
+          return;
+        }
+
+        applyPreferences(response.prefs, { updatedAt: response.updatedAt });
+      } catch (error) {
+        console.error('[useUserPreferences] Failed to load preferences', error);
+      } finally {
+        isFetching.value = false;
+        fetchPromise = null;
+      }
+    })();
+
+    return fetchPromise;
+  };
+
+  if (import.meta.client) {
+    watch(
+      () => user.value?.id,
+      (uid) => {
+        if (!uid) return;
+        loadFromServer();
+      },
+      { immediate: true }
+    );
+  }
+
+  const schedulePersist = useDebounceFn(() => {
+    if (!import.meta.client) {
+      return;
+    }
+    const stamp = manualUpdatedAt.value ?? new Date().toISOString();
+    manualUpdatedAt.value = stamp;
+    writeLocalCache(state.value, stamp);
+    if (user.value) {
+      pushPreferences(state.value);
+    }
+  }, 600);
+
+  watch(
+    state,
+    () => {
+      if (isApplying.value) return;
+      const stamp = new Date().toISOString();
+      manualUpdatedAt.value = stamp;
+      isDirty.value = true;
+      schedulePersist();
+    },
+    { deep: true }
+  );
+
+  if (import.meta.client && typeof colorMode === 'object' && 'preference' in colorMode) {
+    watch(
+      () => colorMode.preference,
+      (preference) => {
+        if (!preference || isApplying.value) return;
+        if (state.value.theme !== preference) {
+          state.value = {
+            ...state.value,
+            theme: preference as ThemePreference
+          };
+        }
+      }
+    );
+  }
+
+  const setMode = (value: ViewMode) => {
+    if (state.value.mode === value) return;
+    state.value = { ...state.value, mode: value };
+  };
+
+  const setDiaryLayout = (value: DiaryLayout) => {
+    if (state.value.diaryLayout === value) return;
+    state.value = { ...state.value, diaryLayout: value };
+  };
+
+  const setMonthFlowWeekSeparator = (value: boolean) => {
+    if (state.value.showMonthFlowWeekSeparator === value) return;
+    state.value = { ...state.value, showMonthFlowWeekSeparator: value };
+  };
+
+  const setExpandMonthsWithData = (value: boolean) => {
+    if (state.value.expandMonthsWithData === value) return;
+    state.value = { ...state.value, expandMonthsWithData: value };
+  };
+
+  const setTheme = (value: ThemePreference) => {
+    if (state.value.theme === value) return;
+    state.value = { ...state.value, theme: value };
+    if (import.meta.client && typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== value) {
+      colorMode.preference = value;
+    }
+  };
+
+  const setBodyFont = (value: BodyFont) => {
+    if (state.value.bodyFont === value) return;
+    state.value = { ...state.value, bodyFont: value };
+    if (import.meta.client) {
+      applyFonts(value, state.value.titleFont);
+    }
+  };
+
+  const setTitleFont = (value: TitleFont) => {
+    if (state.value.titleFont === value) return;
+    state.value = { ...state.value, titleFont: value };
+    if (import.meta.client) {
+      applyFonts(state.value.bodyFont, value);
+    }
+  };
+
+  return {
+    mode: computed(() => state.value.mode),
+    diaryLayout: computed(() => state.value.diaryLayout),
+    showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
+    expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
+    theme: computed(() => state.value.theme),
+    bodyFont: computed(() => state.value.bodyFont),
+    titleFont: computed(() => state.value.titleFont),
+    loading: computed(() => isFetching.value),
+    saving: computed(() => isSaving.value),
+    lastSyncedAt: computed(() => manualUpdatedAt.value),
+    refresh: loadFromServer,
+    setMode,
+    setDiaryLayout,
+    setMonthFlowWeekSeparator,
+    setExpandMonthsWithData,
+    setTheme,
+    setBodyFont,
+    setTitleFont
+  };
+}

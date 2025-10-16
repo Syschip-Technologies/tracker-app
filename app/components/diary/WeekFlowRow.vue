@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue';
-import DiaryCard from '~/components/diary/DiaryCard.vue';
+// DiaryCard is auto-imported
 import type { DayEntry } from '../../../lib/domain/appData';
 
 type WeekMeta = {

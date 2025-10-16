@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { useViewPreference } from '~/composables/useViewPreference';
-import { useSignOut } from '~/composables/useSignOut';
-import type { ViewMode, DiaryLayout } from '~/composables/useViewPreference';
+import type { ViewMode, DiaryLayout, ThemePreference, BodyFont, TitleFont } from '~~/lib/domain/userPreferences';
 
 const props = defineProps<{
   open: boolean;
@@ -32,12 +29,48 @@ const {
   showMonthFlowWeekSeparator,
   setMonthFlowWeekSeparator,
   diaryLayout,
-  setDiaryLayout
-} = useViewPreference();
+  setDiaryLayout,
+  expandMonthsWithData,
+  setExpandMonthsWithData,
+  theme,
+  setTheme,
+  bodyFont,
+  setBodyFont,
+  titleFont,
+  setTitleFont
+} = useUserPreferences();
+
+const bodyFontOptions = [
+  { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
+  { label: 'Outfit', value: 'outfit' },
+  { label: 'Source Sans Pro', value: 'source-sans-pro' }
+];
+
+const titleFontOptions = [
+  { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
+  { label: 'Outfit', value: 'outfit' },
+  { label: 'Source Sans Pro', value: 'source-sans-pro' }
+];
 
 const monthFlowWeekDividers = computed({
   get: () => showMonthFlowWeekSeparator.value,
   set: value => setMonthFlowWeekSeparator(value)
+});
+
+const expandMonthsDefault = computed({
+  get: () => expandMonthsWithData.value,
+  set: value => setExpandMonthsWithData(value)
+});
+
+// Bridge USelect v-model to our preference setters to avoid update glitches
+const bodyFontModel = computed<BodyFont>({
+  get: () => bodyFont.value as BodyFont,
+  set: (val) => setBodyFont(val)
+});
+
+const titleFontModel = computed<TitleFont>({
+  get: () => titleFont.value as TitleFont,
+  set: (val) => setTitleFont(val)
 });
 
 const handleClose = () => {
@@ -92,9 +125,59 @@ const handleSignOut = async () => {
             </div>
 
             <div v-else-if="activeCategory === 'appearance'">
-              <div class="space-y-3">
-                <h4 class="text-sm font-semibold text-default">Appearance</h4>
-                <p class="text-sm text-muted">Theme and appearance options coming soon...</p>
+              <div class="space-y-6">
+                <div class="space-y-3">
+                  <h4 class="text-sm font-semibold text-default">Appearance</h4>
+                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
+                    <div class="flex items-center justify-between gap-4">
+                      <div>
+                        <p class="text-sm font-medium text-default">Theme</p>
+                        <p class="text-xs text-muted">Match system, or force light or dark.</p>
+                      </div>
+                    </div>
+                    <URadioGroup
+                      :model-value="theme"
+                      :items="[
+                        { label: 'Match System', value: 'system' },
+                        { label: 'Light', value: 'light' },
+                        { label: 'Dark', value: 'dark' }
+                      ]"
+                      @update:model-value="(val) => setTheme(val as ThemePreference)"
+                    />
+                  </div>
+
+                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
+                    <div class="flex items-center justify-between gap-4">
+                      <div>
+                        <p class="text-sm font-medium text-default">Body Font</p>
+                        <p class="text-xs text-muted">Font for body text and general content.</p>
+                      </div>
+                    </div>
+                    <USelect
+                      v-model="bodyFontModel"
+                      :items="bodyFontOptions"
+                      value-key="value"
+                      label-key="label"
+                      class="w-full"
+                    />
+                  </div>
+
+                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
+                    <div class="flex items-center justify-between gap-4">
+                      <div>
+                        <p class="text-sm font-medium text-default">Title Font</p>
+                        <p class="text-xs text-muted">Font for headings, month names, and counters.</p>
+                      </div>
+                    </div>
+                    <USelect
+                      v-model="titleFontModel"
+                      :items="titleFontOptions"
+                      value-key="value"
+                      label-key="label"
+                      class="w-full"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -136,6 +219,16 @@ const handleSignOut = async () => {
                     <div class="flex items-center justify-between gap-4">
                       <p class="text-sm font-medium text-default">Month Flow dividers</p>
                       <USwitch v-model="monthFlowWeekDividers" />
+                    </div>
+                  </div>
+
+                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
+                    <div class="flex items-center justify-between gap-4">
+                      <div>
+                        <p class="text-sm font-medium text-default">Expand months with data</p>
+                        <p class="text-xs text-muted">Open non-empty months by default.</p>
+                      </div>
+                      <USwitch v-model="expandMonthsDefault" />
                     </div>
                   </div>
                 </div>

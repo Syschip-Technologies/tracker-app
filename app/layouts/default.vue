@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import HabitsManagerModal from '~/components/habits/HabitsManagerModal.vue';
 
 const isSidebarOpen = ref(false);
 const isOptionsModalOpen = ref(false);
@@ -28,10 +26,10 @@ if (import.meta.client) {
       @toggle-drawer="toggleOptions" 
       @open-settings="openSettingsModal"
     />
-    <AppViewOptionsSidebar
+    <ViewOptionsSidebar
       v-model:open="isSidebarOpen"
     />
-    <AppOptionsModal
+    <OptionsModal
       v-model:open="isOptionsModalOpen"
     />
     <HabitsManagerModal />

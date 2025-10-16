@@ -1,4 +1,3 @@
-import { ref, computed } from 'vue';
 import type { AppData, DayEntry } from '../../lib/domain/appData';
 
 export function useDiaryData() {
