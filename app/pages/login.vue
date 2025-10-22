@@ -15,7 +15,7 @@ const { authError, checkUrlErrors, cleanUrl, toastSuccess } = useAuthFlow();
 watch(user, (newUser) => {
   if (newUser) {
     console.log('User authenticated, redirecting to home:', newUser.email);
-    navigateTo('/');
+  navigateTo('/app');
   }
 }, { immediate: true });
 
@@ -469,7 +469,7 @@ watch(activeTab, () => {
 });
 
 const handleGuestAccess = () => {
-  navigateTo('/?demo=true');
+  navigateTo('/app?demo=true');
 };
 
 // Check for URL errors on mount
@@ -496,7 +496,7 @@ onMounted(() => {
         oauthPopup = null;
         oauthLoading.value = false;
         // Session cookies should be set by now; navigate home
-        navigateTo('/');
+      navigateTo('/app');
       }
     } catch {}
   };

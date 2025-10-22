@@ -88,7 +88,8 @@ const measureHeaderText = (() => {
 const headerWidth = computed(() => measureHeaderText(headerLabel.value) + headerPadding);
 
 const emptyStateWidth = computed(() => {
-  return Math.max(74, headerWidth.value);
+  // Tighter default for empty cards, but never smaller than header label width
+  return Math.max(64, headerWidth.value);
 });
 
 // Color class mapping
@@ -162,7 +163,7 @@ const todayClasses = computed(() =>
   <div
     :style="cardStyle"
     :class="[
-      'diary-card p-3 cursor-pointer transition-all duration-200',
+      'diary-card p-3 box-border cursor-pointer transition-all duration-200',
       'shadow-sm hover:shadow-md hover:-translate-y-1',
       'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
       'border border-black/5 dark:border-white/10',

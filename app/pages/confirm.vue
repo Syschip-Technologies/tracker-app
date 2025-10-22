@@ -85,7 +85,7 @@ const verifyOtp = async () => {
 
         // Redirect after short delay
         setTimeout(() => {
-          navigateTo('/');
+          navigateTo('/app');
         }, 1500);
       }
     }
@@ -145,7 +145,7 @@ const handleLinkVerification = async () => {
           toastSuccess('Email verified', 'Your email has been successfully verified');
           await new Promise(resolve => setTimeout(resolve, 1500));
           if (!(await finishAndCloseIfPopup())) {
-            navigateTo('/');
+            navigateTo('/app');
           }
         }
       }
@@ -267,7 +267,7 @@ onMounted(async () => {
 
         // Short delay then redirect
         await new Promise(resolve => setTimeout(resolve, 1500));
-        navigateTo('/');
+        navigateTo('/app');
       }
     });
 
