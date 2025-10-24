@@ -32,3 +32,4 @@ CLAUDE.md
 .roo
 .claude
 .vscode
+build-state-diff.patch
