@@ -97,7 +97,7 @@ const handleSignOut = async () => {
                     icon="i-lucide-sun"
                     :class="[
                       'rounded-l-full rounded-r-none px-2 py-1 hover:bg-transparent',
-                      theme === 'light' ? 'bg-default text-default' : 'text-muted'
+                      theme === 'light' ? 'bg-default text-black' : 'text-muted'
                     ]"
                     aria-label="Set light theme"
                     @click="setTheme('light')"
@@ -108,7 +108,7 @@ const handleSignOut = async () => {
                     icon="i-lucide-moon-star"
                     :class="[
                       'rounded-r-full rounded-l-none px-2 py-1 hover:bg-transparent',
-                      theme === 'dark' ? 'bg-inverted text-inverted' : 'text-muted'
+                      theme === 'dark' ? 'bg-default text-white' : 'text-muted'
                     ]"
                     aria-label="Set dark theme"
                     @click="setTheme('dark')"

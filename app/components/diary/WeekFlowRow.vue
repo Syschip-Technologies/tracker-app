@@ -32,7 +32,8 @@ const EMPTY_CARD_TARGET = 64;
 const EMPTY_CARD_MIN = 52;
 const HORIZONTAL_PADDING = 24; // Reserve space on left and right to match other views
 const MIN_CONTENT_WIDTH = 48;
-const HEADER_MIN_WIDTH = 70;
+const HEADER_MIN_WIDTH = 74;
+const HEADER_PAD = 24; // px padding used around header text (matches DiaryCard/MonthFlow)
 const MIN_CARD_WIDTH = Math.max(MIN_CONTENT_WIDTH, HEADER_MIN_WIDTH);
 const CARD_TEXT_PADDING = 24;
 const TEXT_EDGE_BUFFER = 12;
@@ -50,6 +51,34 @@ const getWeekdayIndex = (dateKey: string) => {
   const date = parseDateKeyToUTC(dateKey);
   const day = date.getUTCDay();
   return (day + 6) % 7;
+};
+
+const getHeaderFontSpec = () => {
+  // Use the same font stack as content but at 12px for header label
+  if (!import.meta.client) return '12px Outfit, sans-serif';
+  try {
+    const css = getComputedStyle(document.documentElement).getPropertyValue('--font-sans')?.trim();
+    if (css && css.length > 0) {
+      return `12px ${css}`;
+    }
+  } catch {}
+  return '12px Outfit, sans-serif';
+};
+
+const headerMinWidthForDate = (dateKey: string): number => {
+  // Build label: "D | Wed" to match DiaryCard header
+  const [y, m, d] = dateKey.split('-').map(n => parseInt(n, 10));
+  const date = new Date(y || 1970, (m || 1) - 1, d || 1);
+  const weekdayShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][date.getDay()] ?? 'Sun';
+  const label = `${d ?? 1} | ${weekdayShort}`;
+  const ctx = ensureMeasureContext();
+  if (!ctx) return HEADER_MIN_WIDTH;
+  // Temporarily set header font size for measurement
+  const prev = ctx.font;
+  ctx.font = getHeaderFontSpec();
+  const w = Math.ceil(ctx.measureText(label).width + HEADER_PAD);
+  ctx.font = prev;
+  return Math.max(HEADER_MIN_WIDTH, w);
 };
 
 const slotKeys = computed<string[]>(() => {
@@ -231,7 +260,8 @@ const computeTightWidths = (lines: number, availableForCards: number) => {
 
   for (const key of keys) {
     if (String(key).startsWith('__ghost_')) {
-      const ghostWidth = Math.max(EMPTY_CARD_MIN, Math.min(EMPTY_CARD_TARGET, emptyWidthCandidate));
+      // Use a sensible header minimum for ghost (no date), aligned with monthflow
+      const ghostWidth = Math.max(HEADER_MIN_WIDTH, Math.min(EMPTY_CARD_TARGET, emptyWidthCandidate));
       widthMap[key] = ghostWidth;
       meta[key] = { kind: 'ghost', min: ghostWidth, max: MAX_CARD_WIDTH };
       totalWidth += ghostWidth;
@@ -240,7 +270,9 @@ const computeTightWidths = (lines: number, availableForCards: number) => {
 
     const entry = props.getDay(key);
     if (!entry || isEntryEmpty(entry)) {
-      const emptyWidthValue = Math.max(HEADER_MIN_WIDTH, emptyWidthCandidate);
+      // Align empty card width with monthflow: use measured header min width per date
+      const headerMin = headerMinWidthForDate(key);
+      const emptyWidthValue = Math.max(headerMin, emptyWidthCandidate);
       widthMap[key] = emptyWidthValue;
       meta[key] = { kind: 'empty', min: emptyWidthValue, max: MAX_CARD_WIDTH };
       totalWidth += emptyWidthValue;
