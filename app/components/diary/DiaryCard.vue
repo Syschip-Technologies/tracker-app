@@ -94,10 +94,10 @@ const emptyStateWidth = computed(() => {
 
 // Color class mapping
 const colorClasses: Record<DayColor, string> = {
-  red: 'bg-red-100 text-red-900 dark:bg-red-500/40 dark:text-red-50',
-  yellow: 'bg-yellow-100 text-amber-900 dark:bg-yellow-400/60 dark:text-amber-50',
-  green: 'bg-green-100 text-emerald-900 dark:bg-green-500/40 dark:text-emerald-50',
-  neutral: 'bg-gray-100 text-gray-900 dark:bg-gray-800/90 dark:text-gray-50'
+  red: 'bg-[var(--diary-red-bg)] text-[var(--diary-red-fg)]',
+  yellow: 'bg-[var(--diary-yellow-bg)] text-[var(--diary-yellow-fg)]',
+  green: 'bg-[var(--diary-green-bg)] text-[var(--diary-green-fg)]',
+  neutral: 'bg-[var(--diary-neutral-bg)] text-[var(--diary-neutral-fg)]'
 };
 
 const cardWidth = computed(() => {
@@ -175,7 +175,7 @@ const todayClasses = computed(() =>
   >
     <!-- Card header -->
     <div class="flex items-center justify-start gap-2 pb-2">
-      <span class="text-xs font-medium text-gray-600 dark:text-gray-300">{{ headerLabel }}</span>
+      <span class="text-xs font-medium text-muted">{{ headerLabel }}</span>
     </div>
 
     <!-- Entry text -->

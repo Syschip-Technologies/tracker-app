@@ -49,8 +49,8 @@
   /* Diary card tokens (light) */
   --diary-red-bg: var(--color-red-100);
   --diary-red-fg: var(--color-red-900);
-  --diary-yellow-bg: var(--color-amber-100);
-  --diary-yellow-fg: var(--color-amber-900);
+  --diary-yellow-bg: var(--color-yellow-100);
+  --diary-yellow-fg: var(--color-yellow-900);
   --diary-green-bg: var(--color-emerald-100);
   --diary-green-fg: var(--color-emerald-900);
   --diary-neutral-bg: var(--ui-bg-muted);
@@ -75,16 +75,16 @@
   --ui-border: var(--ui-color-neutral-800);
 
   --ui-text: var(--ui-color-neutral-200);
-  --ui-text-muted: var(--ui-color-neutral-400);
+  --ui-text-muted: var(--ui-color-neutral-300);
   --ui-text-toned: var(--ui-color-neutral-300);
   --ui-text-highlighted: var(--color-white);
 
   /* Diary card tokens (dark) */
-  --diary-red-bg: var(--color-red-400);
+  --diary-red-bg: var(--color-red-900);
   --diary-red-fg: var(--color-red-50);
-  --diary-yellow-bg: var(--color-amber-400);
-  --diary-yellow-fg: var(--color-amber-50);
-  --diary-green-bg: var(--color-emerald-400);
+  --diary-yellow-bg: rgb(253 199 0 / 0.6); /* yellow-500 */
+  --diary-yellow-fg: var(--color-yellow-50);
+  --diary-green-bg: var(--color-emerald-800);
   --diary-green-fg: var(--color-emerald-50);
   --diary-neutral-bg: var(--ui-bg-muted);
   --diary-neutral-fg: var(--ui-text);

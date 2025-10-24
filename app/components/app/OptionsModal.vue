@@ -114,15 +114,15 @@ const handleSignOut = async () => {
 
         <div class="flex h-[360px]">
           <!-- Sidebar navigation -->
-          <nav class="w-36 flex-shrink-0 border-r border-gray-200 dark:border-gray-800 pr-6 space-y-0.5">
+          <nav class="w-36 flex-shrink-0 border-r border-default pr-6 space-y-0.5">
             <button
               v-for="category in categories"
               :key="category.value"
               :class="[
                 'w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors',
                 activeCategory === category.value
-                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100'
-                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50'
+                  ? 'bg-muted text-default'
+                  : 'text-muted hover:bg-muted/60'
               ]"
               @click="activeCategory = category.value"
             >
