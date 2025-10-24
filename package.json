@@ -33,17 +33,12 @@
   },
   "packageManager": "pnpm@10.12.1",
   "pnpm": {
-    "onlyBuiltDependencies": [
-      "@parcel/watcher",
-      "@tailwindcss/oxide",
-      "esbuild",
-      "sharp",
-      "unrs-resolver",
-      "vue-demi",
-      "workerd"
-    ],
     "overrides": {
-      "unplugin-vue-components>chokidar": "^4.0.0"
+      "rollup": "4.52.3",
+      "@rollup/plugin-commonjs": "28.0.6",
+      "@rollup/plugin-node-resolve": "16.0.1",
+      "nitropack": "2.12.6",
+      "@nuxt/vite-builder": "4.1.2"
     }
   }
 }
