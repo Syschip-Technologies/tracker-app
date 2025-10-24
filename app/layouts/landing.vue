@@ -1,9 +1,6 @@
 <script setup lang="ts">
 // Unified theme control: use Nuxt Color Mode (applies `.dark` and persists)
 
-const appConfig = useAppConfig()
-console.log('APP CONFIG (runtime):', appConfig?.ui?.colors)
-
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
 const toggleTheme = () => {
