@@ -6,6 +6,10 @@ export default defineNuxtConfig({
   future: { compatibilityVersion: 4 },
   // Nuxt Modules
   // https://nuxt.com/modules
+  alias: {
+    'node:path': 'pathe',
+    path: 'pathe',
+  },
   modules: [
     '@nuxthub/core',
     '@nuxt/fonts',
@@ -82,6 +86,40 @@ export default defineNuxtConfig({
     compressPublicAssets: true,
     experimental: {
       openAPI: false,
+    },
+    preset: 'cloudflare-module',
+    externals: {
+      // Don’t inline these into the Worker bundle
+      external: [
+        'picomatch',
+        'micromatch',
+        'anymatch',
+        'globby',
+        'fast-glob',
+        '@parcel/watcher',
+        '@parcel/watcher-wasm',
+        'chokidar',
+        'mime'
+      ]
+    },
+    rollupConfig: {
+      // Belt and suspenders — keep them external at Rollup level too
+      external: [
+        'picomatch',
+        'micromatch',
+        'anymatch',
+        'globby',
+        'fast-glob',
+        '@parcel/watcher',
+        '@parcel/watcher-wasm',
+        'chokidar',
+        'mime'
+      ]
+    }
+  },
+  vite: {
+    ssr: {
+      noExternal: ['picomatch', 'mime'],
     },
   },
   $development: {

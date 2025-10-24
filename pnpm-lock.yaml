@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  unplugin-vue-components>chokidar: ^4.0.0
+
 importers:
 
   .:
