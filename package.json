@@ -41,6 +41,9 @@
       "unrs-resolver",
       "vue-demi",
       "workerd"
-    ]
+    ],
+    "overrides": {
+      "unplugin-vue-components>chokidar": "^4.0.0"
+    }
   }
 }
