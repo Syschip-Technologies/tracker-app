@@ -7,8 +7,10 @@ useSeoMeta({
 
 <template>
   <UApp :toaster="{ position: 'bottom-right' }">
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <Body>
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </Body>
   </UApp>
 </template>

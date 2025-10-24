@@ -43,14 +43,17 @@ const {
 const bodyFontOptions = [
   { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
   { label: 'Outfit', value: 'outfit' },
-  { label: 'Source Sans Pro', value: 'source-sans-pro' }
+  { label: 'Source Sans Pro', value: 'source-sans-pro' },
+  { label: 'Figtree', value: 'figtree' }
 ];
 
 const titleFontOptions = [
   { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
   { label: 'Outfit', value: 'outfit' },
-  { label: 'Source Sans Pro', value: 'source-sans-pro' }
+  { label: 'Source Sans Pro', value: 'source-sans-pro' },
+  { label: 'Figtree', value: 'figtree' }
 ];
+
 
 const monthFlowWeekDividers = computed({
   get: () => showMonthFlowWeekSeparator.value,
@@ -73,6 +76,7 @@ const titleFontModel = computed<TitleFont>({
   set: (val) => setTitleFont(val)
 });
 
+
 const handleClose = () => {
   emit('update:open', false);
   emit('close');
@@ -92,186 +96,151 @@ const handleSignOut = async () => {
 </script>
 
 <template>
-  <UModal v-model:open="open" size="2xl">
+  <UModal v-model:open="open" :ui="{ content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-4xl max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)] rounded-lg shadow-lg ring ring-default overflow-hidden' }">
     <template #content>
-      <UCard>
-        <div class="flex gap-6">
-          <!-- Sidebar navigation -->
-          <div class="w-40 flex-shrink-0 space-y-1">
+      <UCard class="w-full">
+        <template #header>
+          <div class="flex items-center justify-between px-2">
+            <h2 class="text-xl font-semibold">Settings</h2>
             <UButton
+              color="gray"
+              variant="ghost"
+              icon="i-lucide-x"
+              size="sm"
+              @click="handleClose"
+            />
+          </div>
+        </template>
+
+        <div class="flex h-[360px]">
+          <!-- Sidebar navigation -->
+          <nav class="w-36 flex-shrink-0 border-r border-gray-200 dark:border-gray-800 pr-6 space-y-0.5">
+            <button
               v-for="category in categories"
               :key="category.value"
-              :variant="activeCategory === category.value ? 'soft' : 'ghost'"
-              color="neutral"
-              size="sm"
-              block
-              class="justify-start text-sm"
+              :class="[
+                'w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                activeCategory === category.value
+                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100'
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50'
+              ]"
               @click="activeCategory = category.value"
             >
               {{ category.label }}
-            </UButton>
-          </div>
-
-          <!-- Vertical divider -->
-          <div class="w-px bg-gray-200 dark:bg-gray-700" />
+            </button>
+          </nav>
 
           <!-- Content area -->
-          <div class="flex-1 min-h-[300px]">
-            <div v-if="activeCategory === 'general'">
-              <div class="space-y-3">
-                <h4 class="text-sm font-semibold text-default">General Settings</h4>
-                <p class="text-sm text-muted">General settings coming soon...</p>
-              </div>
+          <div class="flex-1 pl-8 pr-2 overflow-y-auto">
+            <div v-if="activeCategory === 'general'" class="max-w-4xl">
+              <h3 class="text-lg font-semibold mb-6">General</h3>
+              <div class="text-sm text-gray-500">General settings coming soon...</div>
             </div>
 
             <div v-else-if="activeCategory === 'appearance'">
-              <div class="space-y-6">
-                <div class="space-y-3">
-                  <h4 class="text-sm font-semibold text-default">Appearance</h4>
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <div>
-                        <p class="text-sm font-medium text-default">Theme</p>
-                        <p class="text-xs text-muted">Match system, or force light or dark.</p>
-                      </div>
-                    </div>
-                    <URadioGroup
-                      :model-value="theme"
-                      :items="[
-                        { label: 'Match System', value: 'system' },
-                        { label: 'Light', value: 'light' },
-                        { label: 'Dark', value: 'dark' }
-                      ]"
-                      @update:model-value="(val) => setTheme(val as ThemePreference)"
-                    />
-                  </div>
+              <h3 class="text-lg font-semibold mb-4">Appearance</h3>
+              <div class="divide-y divide-default/20">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Theme</label>
+                  <URadioGroup
+                    :model-value="theme"
+                    orientation="horizontal"
+                    :items="[
+                      { label: 'System', value: 'system' },
+                      { label: 'Light', value: 'light' },
+                      { label: 'Dark', value: 'dark' }
+                    ]"
+                    @update:model-value="(val) => setTheme(val as ThemePreference)"
+                  />
+                </div>
 
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <div>
-                        <p class="text-sm font-medium text-default">Body Font</p>
-                        <p class="text-xs text-muted">Font for body text and general content.</p>
-                      </div>
-                    </div>
-                    <USelect
-                      v-model="bodyFontModel"
-                      :items="bodyFontOptions"
-                      value-key="value"
-                      label-key="label"
-                      class="w-full"
-                    />
-                  </div>
+                
 
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <div>
-                        <p class="text-sm font-medium text-default">Title Font</p>
-                        <p class="text-xs text-muted">Font for headings, month names, and counters.</p>
-                      </div>
-                    </div>
-                    <USelect
-                      v-model="titleFontModel"
-                      :items="titleFontOptions"
-                      value-key="value"
-                      label-key="label"
-                      class="w-full"
-                    />
-                  </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Body Font</label>
+                  <USelect
+                    v-model="bodyFontModel"
+                    :items="bodyFontOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-48"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Title Font</label>
+                  <USelect
+                    v-model="titleFontModel"
+                    :items="titleFontOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-48"
+                  />
                 </div>
               </div>
             </div>
 
             <div v-else-if="activeCategory === 'view'">
-              <div class="space-y-6">
-                <div class="space-y-3">
-                  <h4 class="text-sm font-semibold text-default">Diary</h4>
+              <h3 class="text-lg font-semibold mb-4">View</h3>
+              <div class="divide-y divide-default/20">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Diary Layout</label>
+                  <URadioGroup
+                    :model-value="diaryLayout"
+                    orientation="horizontal"
+                    :items="[
+                      { label: 'Calendar', value: 'calendar' },
+                      { label: 'Month Flow', value: 'month-flow' },
+                      { label: 'Week Flow', value: 'week-flow' }
+                    ]"
+                    @update:model-value="(val) => setDiaryLayout(val as DiaryLayout)"
+                  />
+                </div>
 
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <p class="text-sm font-medium text-default">Layout</p>
-                    </div>
-                    <URadioGroup
-                      :model-value="diaryLayout"
-                      :items="[
-                        { label: 'Calendar', value: 'calendar' },
-                        { label: 'Month Flow', value: 'month-flow' },
-                        { label: 'Week Flow', value: 'week-flow' }
-                      ]"
-                      @update:model-value="(val) => setDiaryLayout(val as DiaryLayout)"
-                    />
-                  </div>
-                  
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <p class="text-sm font-medium text-default">Default scroll</p>
-                    </div>
-                    <URadioGroup
-                      :model-value="mode"
-                      :items="[
-                        { label: 'Most Recent', value: 'recent' },
-                        { label: 'No Scroll', value: 'none' }
-                      ]"
-                      @update:model-value="(val) => setMode(val as ViewMode)"
-                    />
-                  </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Default Scroll</label>
+                  <URadioGroup
+                    :model-value="mode"
+                    orientation="horizontal"
+                    :items="[
+                      { label: 'Most Recent', value: 'recent' },
+                      { label: 'No Scroll', value: 'none' }
+                    ]"
+                    @update:model-value="(val) => setMode(val as ViewMode)"
+                  />
+                </div>
 
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <p class="text-sm font-medium text-default">Month Flow dividers</p>
-                      <USwitch v-model="monthFlowWeekDividers" />
-                    </div>
-                  </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Month Flow Dividers</label>
+                  <USwitch v-model="monthFlowWeekDividers" />
+                </div>
 
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <div>
-                        <p class="text-sm font-medium text-default">Expand months with data</p>
-                        <p class="text-xs text-muted">Open non-empty months by default.</p>
-                      </div>
-                      <USwitch v-model="expandMonthsDefault" />
-                    </div>
-                  </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Expand Months with Data</label>
+                  <USwitch v-model="expandMonthsDefault" />
                 </div>
               </div>
             </div>
 
-            <div v-else-if="activeCategory === 'data'">
-              <div class="space-y-3">
-                <h4 class="text-sm font-semibold text-default">Data Management</h4>
-                <p class="text-sm text-muted">Data management options coming soon...</p>
-              </div>
-            </div>
+            <div v-else-if="activeCategory === 'account'" class="max-w-5xl">
+              <h3 class="text-lg font-semibold mb-4">Account</h3>
+              <div class="divide-y divide-default/20">
+                <div v-if="user" class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Email</label>
+                  <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>
+                </div>
 
-            <div v-else-if="activeCategory === 'account'">
-              <div class="space-y-6">
-                <div class="space-y-3">
-                  <h4 class="text-sm font-semibold text-default">Account Settings</h4>
-                  
-                  <!-- User Info -->
-                  <div v-if="user" class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <p class="text-sm font-medium text-default">Signed in as</p>
-                    </div>
-                    <p class="text-sm text-muted">{{ user.email }}</p>
-                  </div>
-
-                  <!-- Sign Out -->
-                  <div class="space-y-2 rounded-lg border border-default/60 bg-default/40 p-4">
-                    <div class="flex items-center justify-between gap-4">
-                      <div>
-                        <p class="text-sm font-medium text-default">Sign Out</p>
-                        <p class="text-xs text-muted">Sign out of your account</p>
-                      </div>
-                      <UButton
-                        color="error"
-                        variant="outline"
-                        size="sm"
-                        :loading="signingOut"
-                        @click="handleSignOut"
-                      >
-                        Sign Out
-                      </UButton>
-                    </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Sign Out</label>
+                  <div class="flex justify-start">
+                    <UButton
+                      color="error"
+                      variant="outline"
+                      :loading="signingOut"
+                      @click="handleSignOut"
+                    >
+                      Sign Out
+                    </UButton>
                   </div>
                 </div>
               </div>

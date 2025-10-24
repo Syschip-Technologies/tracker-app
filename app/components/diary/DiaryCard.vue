@@ -175,9 +175,7 @@ const todayClasses = computed(() =>
   >
     <!-- Card header -->
     <div class="flex items-center justify-start gap-2 pb-2">
-      <span class="text-xs font-medium text-gray-600 dark:text-gray-300">
-        {{ headerLabel }}
-      </span>
+      <span class="text-xs font-medium text-gray-600 dark:text-gray-300">{{ headerLabel }}</span>
     </div>
 
     <!-- Entry text -->

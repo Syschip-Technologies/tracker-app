@@ -64,9 +64,6 @@ const toggleMonth = (y: number, m: number) => {
   if (!meta) {
     return;
   }
-  if (meta.year === todayYear && meta.month === todayMonth) {
-    return;
-  }
 
   const currentState = expandedMonths.value.has(key);
   const nextState = !currentState;
@@ -208,10 +205,6 @@ watch(
     overrides.forEach((_value, key) => {
       const meta = nextMap.get(key);
       if (!meta) {
-        overrides.delete(key);
-        return;
-      }
-      if (meta.year === todayYear && meta.month === todayMonth) {
         overrides.delete(key);
         return;
       }
