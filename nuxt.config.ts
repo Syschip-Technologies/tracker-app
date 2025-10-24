@@ -88,36 +88,17 @@ export default defineNuxtConfig({
       openAPI: false,
     },
     preset: 'cloudflare-module',
-    externals: {
-      // Don’t inline these into the Worker bundle
-      external: [
-        'picomatch',
-        'micromatch',
-        'anymatch',
-        'globby',
-        'fast-glob',
-        '@parcel/watcher',
-        '@parcel/watcher-wasm',
-        'chokidar',
-      ]
+    alias: {
+      'node:path': 'pathe',
+      path: 'pathe'
     },
-    rollupConfig: {
-      // Belt and suspenders — keep them external at Rollup level too
-      external: [
-        'picomatch',
-        'micromatch',
-        'anymatch',
-        'globby',
-        'fast-glob',
-        '@parcel/watcher',
-        '@parcel/watcher-wasm',
-        'chokidar',
-      ]
+    externals: {
+      inline: ['picomatch', 'mime']
     }
   },
   vite: {
     ssr: {
-      noExternal: ['picomatch'],
+      noExternal: ['picomatch', 'mime'],
     },
   },
   $development: {

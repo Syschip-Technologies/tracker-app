@@ -530,7 +530,7 @@ onMounted(() => {
               :class="[
                 'flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
                 activeTab === index
-                  ? 'bg-primary text-black shadow-sm'
+                  ? 'bg-[var(--ui-primary)] text-[var(--ui-primary-foreground)] shadow-sm'
                   : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
               ]"
               @click="activeTab = index"
