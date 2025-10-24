@@ -17,16 +17,31 @@
         <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.24"/>
         </filter>
 
-        <!-- Squircle path generator: approximated using superellipse (p=4) -->
-        <path id="squircle" d="M128,16
-        C190,16 240,66 240,128
-        C240,190 190,240 128,240
-        C66,240 16,190 16,128
-        C16,66 66,16 128,16Z"/>
+        <!-- Accurate squircle using superellipse approximation (closed path) -->
+        <path id="accurate-squircle" d="M128,8
+        C156.8,8 183.2,10.4 203.6,19.2
+        C224,28 241.2,43.2 246.4,67.2
+        C248,77.6 248,88.8 248,128
+        C248,167.2 248,178.4 246.4,188.8
+        C241.2,212.8 224,228 203.6,236.8
+        C183.2,245.6 156.8,248 128,248
+        C99.2,248 72.8,245.6 52.4,236.8
+        C32,228 14.8,212.8 9.6,188.8
+        C8,178.4 8,167.2 8,128
+        C8,88.8 8,77.6 9.6,67.2
+        C14.8,43.2 32,28 52.4,19.2
+        C72.8,10.4 99.2,8 128,8Z"/>
+
+        <!-- Clip path to ensure a perfect squircle background -->
+        <clipPath id="squircle-clip" clipPathUnits="userSpaceOnUse">
+          <use href="#accurate-squircle" />
+        </clipPath>
     </defs>
 
-    <!-- Squircle badge with flat background color -->
-    <use href="#squircle" fill="#bba8ff"/>
+    <!-- Squircle badge background (clipped rect for crisp edges) -->
+    <g clip-path="url(#squircle-clip)">
+      <rect x="0" y="0" width="256" height="256" fill="#7a5aff"/>
+    </g>
 
     <!-- Bars group (white blocks, slightly larger, nudged top-left) -->
     <g filter="url(#shadow)" fill="#ffffff" transform="translate(-6,-6)">

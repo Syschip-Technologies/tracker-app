@@ -26,18 +26,22 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   ui: {
     fonts: false,
+    theme: {
+      colors: ['primary', 'neutral'],
+    }
   },
   fonts: {
     provider: 'google',
     defaults: {
-      weights: [400, 600],
+      weights: [400, 500, 600],
       styles: ['normal'],
       subsets: ['latin'],
     },
     families: [
       { name: 'IBM Plex Sans' },
-      { name: 'Outfit' },
+      { name: 'Figtree' },
       { name: 'Source Sans Pro' },
+      { name: 'Outfit' },
     ],
   },
   hub: {

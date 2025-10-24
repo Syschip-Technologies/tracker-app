@@ -3,8 +3,8 @@ import { z } from 'zod';
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
 export const diaryLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
-export const bodyFontSchema = z.enum(['ibm-plex-sans', 'outfit', 'source-sans-pro']);
-export const titleFontSchema = z.enum(['ibm-plex-sans', 'outfit', 'source-sans-pro']);
+export const bodyFontSchema = z.enum(['ibm-plex-sans', 'outfit', 'source-sans-pro', 'figtree']);
+export const titleFontSchema = z.enum(['ibm-plex-sans', 'outfit', 'source-sans-pro', 'figtree']);
 
 export const userPreferencesSchema = z.object({
   diaryLayout: diaryLayoutSchema.default('calendar'),

@@ -9,9 +9,9 @@ import {
   type TitleFont
 } from '~~/lib/domain/userPreferences';
 
-const LOCAL_CACHE_KEY = 'tracker.user.preferences.v1';
+const LOCAL_CACHE_KEY = 'tracker.user.preferences.v2';
 
-const defaultPreferences = userPreferencesSchema.parse({});
+const schemaDefaults = userPreferencesSchema.parse({});
 
 const readLocalCache = (): { prefs: UserPreferences; updatedAt: string | null } | null => {
   if (!import.meta.client) {
@@ -48,9 +48,12 @@ const writeLocalCache = (prefs: UserPreferences, updatedAt: string | null) => {
 export function useUserPreferences() {
   const colorMode = import.meta.client ? useColorMode() : { preference: 'system' as const };
   const user = useSupabaseUser();
+  const baseDefaults: UserPreferences = {
+    ...schemaDefaults
+  };
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
-    ...defaultPreferences
+    ...baseDefaults
   }));
 
   const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
@@ -63,7 +66,8 @@ export function useUserPreferences() {
   const fontMap: Record<BodyFont | TitleFont, string> = {
     'ibm-plex-sans': 'IBM Plex Sans',
     'outfit': 'Outfit',
-    'source-sans-pro': 'Source Sans Pro'
+    'source-sans-pro': 'Source Sans Pro',
+    'figtree': 'Figtree'
   };
 
   const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
@@ -76,10 +80,12 @@ export function useUserPreferences() {
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
   };
 
+  // Removed dynamic neutral remap; app uses neutral palette from app.config only
+
   const applyPreferences = (prefs: Partial<UserPreferences>, options: { updatedAt?: string | null } = {}) => {
     isApplying.value = true;
     const merged = userPreferencesSchema.parse({
-      ...defaultPreferences,
+      ...baseDefaults,
       ...state.value,
       ...prefs
     });
@@ -95,8 +101,10 @@ export function useUserPreferences() {
         colorMode.preference = merged.theme;
       }
       applyFonts(merged.bodyFont, merged.titleFont);
+      // no dynamic neutral remap
       writeLocalCache(merged, manualUpdatedAt.value);
     }
+    // server: no remap
 
     queueMicrotask(() => {
       isApplying.value = false;
@@ -269,6 +277,8 @@ export function useUserPreferences() {
     }
   };
 
+  // removed setNeutralColor
+
   return {
     mode: computed(() => state.value.mode),
     diaryLayout: computed(() => state.value.diaryLayout),
@@ -277,6 +287,7 @@ export function useUserPreferences() {
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
+    // neutralColor removed
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
     lastSyncedAt: computed(() => manualUpdatedAt.value),

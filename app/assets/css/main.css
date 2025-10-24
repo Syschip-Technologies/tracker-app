@@ -1,56 +1,78 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
+
+
 @theme {
-  --ui-radius: 0.5rem;
+  --ui-radius: 0.4rem;
 }
 
 :root {
-  /* Font families - defined here so they can be overridden at runtime */
+  /* Font families - define once; colors fall back to Nuxt UI tokens */
   --font-sans: 'Source Sans Pro', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  color-scheme: light;
-  --ui-bg: #f8fafc;
-  --ui-bg-muted: #eef2ff;
-  --ui-border: #cbd5e1;
-  --ui-text: #0f172a;
-  --ui-text-muted: #64748b;
-  --ui-text-highlighted: #0b1120;
-  --ui-text-section-title: #7a5aff;
-  --ui-primary: #7a5aff;
-  --ui-primary-foreground: #f8f7ff;
-  --ui-secondary: #16a34a;
-  --ui-danger: #ef4444;
-  --ui-warning: #facc15;
-  --ui-warning-bg: #fef3c7;
-  --ui-warning-border: #f59e0b;
-  --ui-success: #22c55e;
-}
+  --font-display: 'Figtree', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-title: var(--font-display);
 
+  /* Light mode tokens — soften surfaces, increase text/border contrast */
+  color-scheme: light;
+  /* Slightly toned default background to reduce glare */
+  --ui-bg: var(--ui-color-neutral-50);
+  --ui-bg-muted: var(--ui-color-neutral-100);
+  --ui-bg-elevated: var(--color-white);
+  --ui-border: var(--ui-color-neutral-200);
+
+  --ui-text: var(--ui-color-neutral-900);
+  --ui-text-muted: var(--ui-color-neutral-600);
+  --ui-text-toned: var(--ui-color-neutral-700);
+  --ui-text-highlighted: var(--ui-color-neutral-950);
+
+  /* Brand mapping: original purple on light */
+  --ui-primary: #7a5aff;
+  --ui-primary-foreground: var(--color-white);
+
+  --ui-secondary: var(--ui-color-secondary-600, #16a34a);
+  --ui-danger: var(--ui-color-error-600, #ef4444);
+  --ui-warning: var(--ui-color-warning-600, #f59e0b);
+  --ui-warning-bg: var(--ui-color-warning-50, #fef3c7);
+  --ui-warning-border: var(--ui-color-warning-400, #f59e0b);
+  --ui-success: var(--ui-color-success-600, #16a34a);
+}
 .dark {
   color-scheme: dark;
-  --ui-bg: #0f172a;
-  --ui-bg-muted: #1e293b;
-  --ui-border: #273449;
-  --ui-text: #e2e8f0;
-  --ui-text-muted: #94a3b8;
-  --ui-text-highlighted: #f8fafc;
-  --ui-text-section-title: #bba8ff;
+  --ui-bg: var(--ui-color-neutral-900);
+  --ui-bg-muted: var(--ui-color-neutral-800);
+  --ui-bg-elevated: var(--ui-color-neutral-800);
+  --ui-border: var(--ui-color-neutral-800);
+
+  --ui-text: var(--ui-color-neutral-200);
+  --ui-text-muted: var(--ui-color-neutral-400);
+  --ui-text-toned: var(--ui-color-neutral-300);
+  --ui-text-highlighted: var(--color-white);
+
+  /* Brand mapping: lighter shade on dark */
   --ui-primary: #bba8ff;
-  --ui-primary-foreground: #1c133a;
-  --ui-secondary: #38d977;
-  --ui-danger: #f87171;
-  --ui-warning: #facc15;
-  --ui-warning-bg: #1e293b;
-  --ui-warning-border: #facc15;
-  --ui-success: #4ade80;
+  --ui-primary-foreground: var(--ui-color-neutral-950);
+
+  --ui-secondary: var(--ui-color-secondary-400, #38d977);
+  --ui-danger: var(--ui-color-error-400, #f87171);
+  --ui-warning: var(--ui-color-warning-400, #facc15);
+  --ui-warning-bg: var(--ui-color-neutral-800);
+  --ui-warning-border: var(--ui-color-warning-400, #facc15);
+  --ui-success: var(--ui-color-success-400, #4ade80);
 }
+
+/* Removed landing-specific theme classes. Color Mode controls `.dark` globally. */
 
 body {
   font-family: var(--font-sans);
   font-feature-settings: "liga", "kern";
-  background: var(--ui-bg);
-  color: var(--ui-text);
+  /* background: var(--ui-bg);
+  color: var(--ui-text); */
+}
+
+/* Landing page uses Outfit as body font */
+.landing-layout {
+  font-family: 'Outfit', sans-serif;
 }
 
 :is(h1, h2, h3, h4, h5, h6) {
@@ -66,5 +88,25 @@ body {
 /* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
 /* These utility classes ensure @font-face rules are generated for all font options */
 .font-ibm-plex-sans { font-family: 'IBM Plex Sans', sans-serif; }
+.font-figtree { font-family: 'Figtree', sans-serif; }
+.font-source-sans-pro { font-family: 'Source Sans Pro', sans-serif; } */
 .font-outfit { font-family: 'Outfit', sans-serif; }
-.font-source-sans-pro { font-family: 'Source Sans Pro', sans-serif; }
+
+/*
+  Status color utilities bound to design tokens
+  Reason: Tailwind doesn't include semantic palettes like `success|warning|error` by default,
+  so classes like `bg-success-500` or `text-error` don’t render. Map them to our tokens so
+  small indicators and badges work consistently in light/dark.
+*/
+.bg-success-500 { background-color: var(--ui-success) !important; }
+.bg-warning-500 { background-color: var(--ui-warning) !important; }
+.bg-error-500   { background-color: var(--ui-danger) !important; }
+
+.text-success { color: var(--ui-success) !important; }
+.text-warning { color: var(--ui-warning) !important; }
+.text-error   { color: var(--ui-danger) !important; }
+
+/* Support Nuxt UI soft variant background utilities like `bg-success/10` */
+.bg-success\/10 { background-color: color-mix(in srgb, var(--ui-success) 10%, transparent) !important; }
+.bg-warning\/10 { background-color: color-mix(in srgb, var(--ui-warning) 10%, transparent) !important; }
+.bg-error\/10   { background-color: color-mix(in srgb, var(--ui-danger) 10%, transparent) !important; }
