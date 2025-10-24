@@ -99,7 +99,6 @@ export default defineNuxtConfig({
         '@parcel/watcher',
         '@parcel/watcher-wasm',
         'chokidar',
-        'mime'
       ]
     },
     rollupConfig: {
@@ -113,13 +112,12 @@ export default defineNuxtConfig({
         '@parcel/watcher',
         '@parcel/watcher-wasm',
         'chokidar',
-        'mime'
       ]
     }
   },
   vite: {
     ssr: {
-      noExternal: ['picomatch', 'mime'],
+      noExternal: ['picomatch'],
     },
   },
   $development: {
