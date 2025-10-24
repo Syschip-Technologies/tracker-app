@@ -1,30 +1,24 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-
-
+/* Theme customizations */
 @theme {
-  --ui-radius: 0.5rem;
+  --ui-radius: 0.4rem;
 }
 
 /* Custom palettes (static) */
 @theme static {
-  /* Black palette tuned to current surfaces
-     - 50/100 pair well with light mode bg/ui-bg-muted
-     - 800/900 pair well with dark mode bg/ui-bg-muted */
-  /* Soften light tints to reduce glare */
-  --color-black-50:  #f3f3f5;
-  --color-black-100: #e9eaee;
-  --color-black-200: #dfe1e6;
-  --color-black-300: #c7cad2;
-  --color-black-400: #9ea2af;
-  --color-black-500: #797d8a;
-  --color-black-600: #5a5e6c;
+  --color-black-50:  #F0F0F0;
+  --color-black-100: #E9EAEE;
+  --color-black-200: #DFE1E6;
+  --color-black-300: #C7CAD2;
+  --color-black-400: #9EA2AF;
+  --color-black-500: #797D8A;
+  --color-black-600: #5A5E6C;
   --color-black-700: #444856;
-  /* Deepen dark shades for clearer depth while keeping readability */
-  --color-black-800: #21242b;
+  --color-black-800: #21242B;
   --color-black-900: #121418;
-  --color-black-950: #0e1014;
+  --color-black-950: #0E1014;
 }
 
 :root {
@@ -33,30 +27,29 @@
   --font-display: 'Figtree', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-title: var(--font-display);
 
-  /* Light mode tokens — soften surfaces, increase text/border contrast */
   color-scheme: light;
-  /* Slightly toned default background to reduce glare */
-  --ui-bg: var(--ui-color-neutral-50);
-  --ui-bg-muted: var(--ui-color-neutral-100);
-  --ui-bg-elevated: var(--color-white);
-  --ui-border: var(--ui-color-neutral-200);
 
+  /* background and surface tokens (light) */
+  --ui-bg: var(--color-neutral-50) ;       
+  --ui-bg-muted: var(--color-neutral-100);     
+  --ui-bg-elevated: var(--color-neutral-200);
+  --ui-border: var(--ui-color-neutral-300);
   --ui-text: var(--ui-color-neutral-900);
   --ui-text-muted: var(--ui-color-neutral-600);
   --ui-text-toned: var(--ui-color-neutral-700);
   --ui-text-highlighted: var(--ui-color-neutral-950);
 
   /* Diary card tokens (light) */
-  --diary-red-bg: var(--color-orange-100);
+  --diary-red-bg: var(--color-orange-300);
   --diary-red-fg: var(--color-orange-900);
-  --diary-yellow-bg: var(--color-yellow-100);
+  --diary-yellow-bg: var(--color-yellow-200);
   --diary-yellow-fg: var(--color-yellow-900);
-  --diary-green-bg: var(--color-emerald-100);
+  --diary-green-bg: var(--color-green-300);
   --diary-green-fg: var(--color-emerald-900);
   --diary-neutral-bg: var(--ui-bg-muted);
   --diary-neutral-fg: var(--ui-text);
 
-  /* Brand mapping: original purple on light */
+  /* Brand mapping */
   --ui-primary: var(--ui-color-primary-500);
   --ui-primary-foreground: var(--color-white);
 
@@ -69,11 +62,12 @@
 }
 .dark {
   color-scheme: dark;
+
+  /* background and surface tokens (dark) */
   --ui-bg: var(--ui-color-neutral-900);
   --ui-bg-muted: var(--ui-color-neutral-800);
   --ui-bg-elevated: var(--ui-color-neutral-800);
   --ui-border: var(--ui-color-neutral-800);
-
   --ui-text: var(--ui-color-neutral-200);
   --ui-text-muted: var(--ui-color-neutral-300);
   --ui-text-toned: var(--ui-color-neutral-300);
@@ -101,13 +95,10 @@
   --ui-success: var(--ui-color-success-400);
 }
 
-/* Removed landing-specific theme classes. Color Mode controls `.dark` globally. */
 
 body {
   font-family: var(--font-sans);
   font-feature-settings: "liga", "kern";
-  /* background: var(--ui-bg);
-  color: var(--ui-text); */
 }
 
 /* Landing page uses Outfit as body font */
@@ -126,7 +117,6 @@ body {
 }
 
 /* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
-/* These utility classes ensure @font-face rules are generated for all font options */
 .font-ibm-plex-sans { font-family: 'IBM Plex Sans', sans-serif; }
 .font-figtree { font-family: 'Figtree', sans-serif; }
 .font-source-sans-pro { font-family: 'Source Sans Pro', sans-serif; } */
