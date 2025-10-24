@@ -155,7 +155,7 @@ const cardStyle = computed(() => {
 });
 
 const todayClasses = computed(() =>
-  props.isToday ? 'ring-2 ring-primary/50 bg-primary/10' : ''
+  props.isToday ? 'ring-2 ring-primary/50' : ''
 );
 </script>
 

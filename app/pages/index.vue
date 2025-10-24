@@ -1,7 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'landing', ssr: true });
 
-const landingTheme = useState<'light' | 'dark'>('landing.theme', () => 'light');
+// Use global color mode so theme-aware accents work with the main toggle
+const colorMode = useColorMode()
 
 const slides = ['Diary', 'Habits', 'Timeline'] as const
 const carouselIndex = ref<number>(0)
@@ -12,12 +13,11 @@ const wordIndex = ref(0)
 const currentWord = computed(() => rotatingWords[wordIndex.value])
 const wordColor = computed(() => {
   const w = currentWord.value
-  const theme = landingTheme.value
-  const pick = (light: string, dark: string) => (theme === 'dark' ? dark : light)
-  if (w === 'Life') return pick('text-primary', 'text-primary')
-  if (w === 'Habits') return pick('text-emerald-600', 'text-emerald-400')
-  if (w === 'Journal') return pick('text-sky-600', 'text-sky-400')
-  return pick('text-amber-600', 'text-amber-400')
+  const isDark = colorMode.value === 'dark'
+  if (w === 'Life') return 'text-primary'
+  if (w === 'Habits') return isDark ? 'text-emerald-400' : 'text-emerald-600'
+  if (w === 'Journal') return isDark ? 'text-sky-400' : 'text-sky-600'
+  return isDark ? 'text-amber-400' : 'text-amber-600'
 })
 
 let wordTimer: ReturnType<typeof setInterval> | null = null
@@ -40,7 +40,7 @@ const features = [
   { title: 'Habit streaks', body: 'Build consistency and celebrate wins.', icon: 'i-lucide-flame' },
   { title: 'Week / Month / Calendar', body: 'See your days from every angle.', icon: 'i-lucide-calendar-range' },
   { title: 'Smart autosave', body: 'Edits persist instantly and safely.', icon: 'i-lucide-cloud-lightning' },
-  { title: 'Private by default', body: 'Local‑first mindset with sync when needed.', icon: 'i-lucide-shield-check' },
+  // Removed by request from hero copy
   { title: 'Export / backup', body: 'Keep ownership with simple backups.', icon: 'i-lucide-archive' }
 ]
 </script>

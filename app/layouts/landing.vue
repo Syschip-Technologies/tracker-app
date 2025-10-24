@@ -1,15 +1,10 @@
 <script setup lang="ts">
-// Unified theme control: use Nuxt Color Mode (applies `.dark` and persists)
-
+// Use global color mode so theme toggles behave consistently
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
 const toggleTheme = () => {
   colorMode.preference = isDark.value ? 'light' : 'dark'
 }
-const links = [
-  { label: 'App', to: '/app' },
-  { label: 'Pricing', to: '/pricing' }
-]
 const footerLinks = {
   product: [
     { label: 'App', to: '/app' },
@@ -27,16 +22,18 @@ const footerLinks = {
     <!-- Top Nav -->
     <header class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
       <UContainer class="py-3">
-        <div class="grid grid-cols-2 items-center font-display space-between w-full">
+        <div class="grid grid-cols-3 items-center font-display w-full">
           <!-- Left: Logo -->
           <div class="flex items-center gap-2">
             <Logo class="h-7 w-7" />
-            <span class="font-medium text-lg sm:text-xl" style="font-family: var(--font-display)">Tracker</span>
+            <span class="font-medium text-xl sm:text-2xl" style="font-family: var(--font-display)">Tracker</span>
           </div>
+          <!-- Center: (removed App/Pricing nav) -->
+          <div></div>
           <!-- Right: Auth -->
           <div class="flex items-center justify-end gap-2 text-base">
             <UButton to="/login" color="neutral" variant="ghost" size="md" class="font-display">Log in</UButton>
-            <UButton to="/login?mode=signup" color="primary" size="md" class="font-display">Sign up</UButton>
+            <UButton to="/login?tab=signup" color="primary" size="md" class="font-display">Sign up</UButton>
             <UButton
               :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
               variant="ghost"
