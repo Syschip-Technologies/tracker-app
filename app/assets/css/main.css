@@ -4,7 +4,27 @@
 
 
 @theme {
-  --ui-radius: 0.4rem;
+  --ui-radius: 0.5rem;
+}
+
+/* Custom palettes (static) */
+@theme static {
+  /* Black palette tuned to current surfaces
+     - 50/100 pair well with light mode bg/ui-bg-muted
+     - 800/900 pair well with dark mode bg/ui-bg-muted */
+  /* Soften light tints to reduce glare */
+  --color-black-50:  #f3f3f5;
+  --color-black-100: #e9eaee;
+  --color-black-200: #dfe1e6;
+  --color-black-300: #c7cad2;
+  --color-black-400: #9ea2af;
+  --color-black-500: #797d8a;
+  --color-black-600: #5a5e6c;
+  --color-black-700: #444856;
+  /* Deepen dark shades for clearer depth while keeping readability */
+  --color-black-800: #21242b;
+  --color-black-900: #121418;
+  --color-black-950: #0e1014;
 }
 
 :root {
@@ -26,16 +46,26 @@
   --ui-text-toned: var(--ui-color-neutral-700);
   --ui-text-highlighted: var(--ui-color-neutral-950);
 
+  /* Diary card tokens (light) */
+  --diary-red-bg: var(--color-red-100);
+  --diary-red-fg: var(--color-red-900);
+  --diary-yellow-bg: var(--color-amber-100);
+  --diary-yellow-fg: var(--color-amber-900);
+  --diary-green-bg: var(--color-emerald-100);
+  --diary-green-fg: var(--color-emerald-900);
+  --diary-neutral-bg: var(--ui-bg-muted);
+  --diary-neutral-fg: var(--ui-text);
+
   /* Brand mapping: original purple on light */
-  --ui-primary: #7a5aff;
+  --ui-primary: var(--ui-color-primary-500);
   --ui-primary-foreground: var(--color-white);
 
-  --ui-secondary: var(--ui-color-secondary-600, #16a34a);
-  --ui-danger: var(--ui-color-error-600, #ef4444);
-  --ui-warning: var(--ui-color-warning-600, #f59e0b);
-  --ui-warning-bg: var(--ui-color-warning-50, #fef3c7);
-  --ui-warning-border: var(--ui-color-warning-400, #f59e0b);
-  --ui-success: var(--ui-color-success-600, #16a34a);
+  --ui-secondary: var(--ui-color-secondary-600);
+  --ui-danger: var(--ui-color-error-600);
+  --ui-warning: var(--ui-color-warning-600);
+  --ui-warning-bg: var(--ui-color-warning-50);
+  --ui-warning-border: var(--ui-color-warning-400);
+  --ui-success: var(--ui-color-success-600);
 }
 .dark {
   color-scheme: dark;
@@ -49,16 +79,26 @@
   --ui-text-toned: var(--ui-color-neutral-300);
   --ui-text-highlighted: var(--color-white);
 
+  /* Diary card tokens (dark) */
+  --diary-red-bg: var(--color-red-400);
+  --diary-red-fg: var(--color-red-50);
+  --diary-yellow-bg: var(--color-amber-400);
+  --diary-yellow-fg: var(--color-amber-50);
+  --diary-green-bg: var(--color-emerald-400);
+  --diary-green-fg: var(--color-emerald-50);
+  --diary-neutral-bg: var(--ui-bg-muted);
+  --diary-neutral-fg: var(--ui-text);
+
   /* Brand mapping: lighter shade on dark */
-  --ui-primary: #bba8ff;
+  --ui-primary: var(--ui-color-primary-400);
   --ui-primary-foreground: var(--ui-color-neutral-950);
 
-  --ui-secondary: var(--ui-color-secondary-400, #38d977);
-  --ui-danger: var(--ui-color-error-400, #f87171);
-  --ui-warning: var(--ui-color-warning-400, #facc15);
+  --ui-secondary: var(--ui-color-secondary-400);
+  --ui-danger: var(--ui-color-error-400);
+  --ui-warning: var(--ui-color-warning-400);
   --ui-warning-bg: var(--ui-color-neutral-800);
-  --ui-warning-border: var(--ui-color-warning-400, #facc15);
-  --ui-success: var(--ui-color-success-400, #4ade80);
+  --ui-warning-border: var(--ui-color-warning-400);
+  --ui-success: var(--ui-color-success-400);
 }
 
 /* Removed landing-specific theme classes. Color Mode controls `.dark` globally. */
@@ -91,22 +131,3 @@ body {
 .font-figtree { font-family: 'Figtree', sans-serif; }
 .font-source-sans-pro { font-family: 'Source Sans Pro', sans-serif; } */
 .font-outfit { font-family: 'Outfit', sans-serif; }
-
-/*
-  Status color utilities bound to design tokens
-  Reason: Tailwind doesn't include semantic palettes like `success|warning|error` by default,
-  so classes like `bg-success-500` or `text-error` don’t render. Map them to our tokens so
-  small indicators and badges work consistently in light/dark.
-*/
-.bg-success-500 { background-color: var(--ui-success) !important; }
-.bg-warning-500 { background-color: var(--ui-warning) !important; }
-.bg-error-500   { background-color: var(--ui-danger) !important; }
-
-.text-success { color: var(--ui-success) !important; }
-.text-warning { color: var(--ui-warning) !important; }
-.text-error   { color: var(--ui-danger) !important; }
-
-/* Support Nuxt UI soft variant background utilities like `bg-success/10` */
-.bg-success\/10 { background-color: color-mix(in srgb, var(--ui-success) 10%, transparent) !important; }
-.bg-warning\/10 { background-color: color-mix(in srgb, var(--ui-warning) 10%, transparent) !important; }
-.bg-error\/10   { background-color: color-mix(in srgb, var(--ui-danger) 10%, transparent) !important; }
