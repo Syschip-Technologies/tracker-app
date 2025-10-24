@@ -19,6 +19,7 @@
     "@nuxtjs/supabase": "^2.0.1",
     "drizzle-orm": "^0.44.7",
     "lucide-vue-next": "^0.546.0",
+    "mime": "^4.1.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
