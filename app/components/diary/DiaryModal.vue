@@ -66,7 +66,7 @@ const dateInfo = computed(() => {
   };
 });
 
-// Mood options with Nuxt UI color types
+// Mood options with Nuxt UI color names (two-tone: soft vs solid)
 const moodOptions: Array<{ value: DayColor; label: string; color: 'error' | 'warning' | 'success' }> = [
   { value: 'red', label: 'Challenging', color: 'error' },
   { value: 'yellow', label: 'Okay', color: 'warning' },

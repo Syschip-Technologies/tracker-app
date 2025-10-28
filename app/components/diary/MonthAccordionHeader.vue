@@ -19,22 +19,32 @@ const emit = defineEmits<{
 }>();
 
 const counterChips = computed(() => ([
-  {
-    key: 'green',
-    value: props.counts.green,
-    classes: 'bg-green-500/15 text-green-600 dark:text-green-300'
-  },
-  {
-    key: 'yellow',
-    value: props.counts.yellow,
-    classes: 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-  },
-  {
-    key: 'red',
-    value: props.counts.red,
-    classes: 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
-  }
+  { key: 'green', value: props.counts.green },
+  { key: 'yellow', value: props.counts.yellow },
+  { key: 'red', value: props.counts.red }
 ]));
+
+const moodStyle = (key: string) => {
+  if (key === 'green') {
+    return {
+      backgroundColor: 'var(--diary-green-bg)',
+      color: 'var(--diary-green-fg)'
+    } as Record<string, string>;
+  }
+  if (key === 'yellow') {
+    return {
+      backgroundColor: 'var(--diary-yellow-bg)',
+      color: 'var(--diary-yellow-fg)'
+    } as Record<string, string>;
+  }
+  if (key === 'red') {
+    return {
+      backgroundColor: 'var(--diary-red-bg)',
+      color: 'var(--diary-red-fg)'
+    } as Record<string, string>;
+  }
+  return {} as Record<string, string>;
+};
 
 const handleClick = () => {
   emit('toggle');
@@ -72,11 +82,9 @@ const handleClick = () => {
       <span
         v-for="chip in counterChips"
         :key="chip.key"
-        class="month-accordion-counter inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-opacity"
-        :class="[
-          chip.classes,
-          chip.value === 0 ? 'opacity-60' : ''
-        ]"
+        class="month-accordion-counter inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-opacity backdrop-blur-[2px]"
+        :style="moodStyle(chip.key)"
+        :class="chip.value === 0 ? 'opacity-60' : ''"
       >
         {{ chip.value }}
       </span>
