@@ -24,7 +24,7 @@
 :root {
   /* Font families - define once; colors fall back to Nuxt UI tokens */
   --font-sans: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Figtree', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-title: var(--font-display);
 
   color-scheme: light;

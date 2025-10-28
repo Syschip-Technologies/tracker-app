@@ -5,13 +5,13 @@ const props = defineProps<{ status: string }>();
 const indicator = computed(() => {
   switch (props.status) {
     case 'Saved':
-      return { label: 'Saved', dot: 'bg-success-500' };
+      return { label: 'Saved', colorVar: 'var(--ui-success)' };
     case 'Saving…':
-      return { label: 'Saving…', dot: 'bg-warning-500' };
+      return { label: 'Saving…', colorVar: 'var(--ui-warning)' };
     case 'Error saving':
-      return { label: 'Error saving', dot: 'bg-error-500' };
+      return { label: 'Error saving', colorVar: 'var(--ui-danger)' };
     default:
-      return { label: props.status, dot: 'bg-warning-500' };
+      return { label: props.status, colorVar: 'var(--ui-warning)' };
   }
 });
 </script>
@@ -29,7 +29,7 @@ const indicator = computed(() => {
         padding: 'px-3 py-1'
       }"
     >
-      <span :class="['h-2 w-2 rounded-full', indicator.dot]" />
+      <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: indicator.colorVar }" />
       <span>{{ indicator.label }}</span>
     </UBadge>
   </div>

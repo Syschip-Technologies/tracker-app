@@ -6,7 +6,7 @@ export default defineAppConfig({
     colors: {
       neutral: 'black',
       primary: 'violet',
-      secondary: 'indigo'
+      secondary: 'indigo',
     },
     button: {
       defaultVariants: {

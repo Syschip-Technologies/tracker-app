@@ -31,6 +31,35 @@ const tabModel = computed<TabKey>({
   }
 });
 
+// UTabs items from header options
+const tabItems = computed(() => options.map(o => ({ label: o.label, value: o.value })));
+
+// Equal-width tabs matching the widest label
+const tabMinWidth = ref<number>(0);
+
+function computeTabMinWidth() {
+  if (!import.meta.client) return;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  // Match UTabs trigger text size and font
+  const root = getComputedStyle(document.documentElement);
+  const fontFamily = (root.getPropertyValue('--font-sans') || 'Outfit, sans-serif').trim();
+  ctx.font = `14px ${fontFamily}`; // text-sm ~= 14px
+  let max = 0;
+  for (const o of options) {
+    const w = Math.ceil(ctx.measureText(o.label).width);
+    if (w > max) max = w;
+  }
+  const horizontalPadding = 24; // px-3 left + px-3 right
+  const fudge = 4; // small buffer so text never clips
+  tabMinWidth.value = max + horizontalPadding + fudge;
+}
+
+onMounted(() => {
+  computeTabMinWidth();
+});
+
 const openOptions = () => {
   isPopoverOpen.value = false;
   emit('open-settings');
@@ -62,19 +91,22 @@ const handleSignOut = async () => {
       </div>
 
       <div class="flex justify-center">
-        <div class="rounded-full border border-default/60 bg-muted/70 p-1 shadow-sm backdrop-blur-md flex gap-1">
-          <UButton
-            v-for="option in options"
-            :key="option.value"
-            :variant="tabModel === option.value ? 'solid' : 'ghost'"
-            color="primary"
-            class="rounded-full px-3 py-1 text-sm font-medium"
-            size="xs"
-            @click="tabModel = option.value"
-          >
-            {{ option.label }}
-          </UButton>
-        </div>
+        <UTabs
+          v-model="tabModel"
+          :items="tabItems"
+          :content="false"
+          color="primary"
+          variant="pill"
+          size="xs"
+          :ui="{
+            list: 'eq-tabs rounded-full border border-default/60 bg-muted/70 p-1 shadow-sm backdrop-blur-md gap-1 flex-nowrap',
+            trigger: 'rounded-full px-3 py-1 text-sm font-medium justify-center',
+            // rectangular-ish active fill instead of pill by reducing rounding
+            indicator: 'rounded-md'
+          }"
+          class="flex items-center"
+          :style="tabMinWidth ? { '--tab-min-w': tabMinWidth + 'px' } : undefined"
+        />
       </div>
 
       <div class="flex min-w-[180px] items-center justify-end gap-3">
@@ -147,3 +179,12 @@ const handleSignOut = async () => {
     </div>
   </header>
 </template>
+
+<style>
+/* Equal-width UTabs triggers using the largest label width */
+.eq-tabs [role="tab"] {
+  width: var(--tab-min-w);
+  flex: 0 0 var(--tab-min-w);
+  justify-content: center;
+}
+</style>
