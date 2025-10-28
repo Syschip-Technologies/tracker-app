@@ -62,6 +62,8 @@ export function useUserPreferences() {
   const isSaving = useState<boolean>('user.preferences.saving', () => false);
   const isApplying = useState<boolean>('user.preferences.applying', () => false);
   const isDirty = useState<boolean>('user.preferences.dirty', () => false);
+  // Monotonic sequence to guard against out-of-order server responses
+  const writeSeq = useState<number>('user.preferences.writeSeq', () => 0);
 
   const fontMap: Record<string, string> = {
     'ibm-plex-sans': 'IBM Plex Sans',
@@ -127,17 +129,31 @@ export function useUserPreferences() {
     if (!user.value) {
       return;
     }
+    // Capture sequence for this request and mark saving state for the latest write
+    const seq = ++writeSeq.value;
     isSaving.value = true;
     try {
       const response = await $fetch<{ prefs: UserPreferences; updatedAt: string }>('/api/preferences', {
         method: 'PUT',
         body: prefs
       });
-      applyPreferences(response.prefs, { updatedAt: response.updatedAt });
+      // Ignore stale/out-of-order responses
+      if (seq !== writeSeq.value) {
+        return;
+      }
+      // Trust local state as source of truth; only update server timestamp and cache
+      manualUpdatedAt.value = response.updatedAt;
+      isDirty.value = false;
+      if (import.meta.client) {
+        writeLocalCache(state.value, manualUpdatedAt.value);
+      }
     } catch (error) {
       console.error('[useUserPreferences] Failed to persist preferences', error);
     } finally {
-      isSaving.value = false;
+      // Only clear saving if this was the latest write
+      if (seq === writeSeq.value) {
+        isSaving.value = false;
+      }
     }
   };
 
@@ -161,13 +177,9 @@ export function useUserPreferences() {
 
         const responseUpdatedAt = response.updatedAt;
         const localUpdatedAt = manualUpdatedAt.value;
-        if (
-          responseUpdatedAt &&
-          localUpdatedAt &&
-          responseUpdatedAt <= localUpdatedAt &&
-          isDirty.value
-        ) {
-          if (user.value) {
+        // If server snapshot is older than our local edits, prefer local and optionally re-push
+        if (responseUpdatedAt && localUpdatedAt && responseUpdatedAt < localUpdatedAt) {
+          if (user.value && isDirty.value) {
             await pushPreferences(state.value);
           }
           return;

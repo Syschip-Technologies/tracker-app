@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DayEntry } from '~/lib/domain/appData';
 
-type Item = { dateKey: string; width: number; lines: number };
+type Item = { kind: 'card' | 'divider'; dateKey?: string; width: number; lines: number };
 
 const props = defineProps<{
   days: string[];
@@ -26,6 +26,10 @@ const CARD_TEXT_PADDING = 24; // horizontal text area padding inside card
 const TEXT_EDGE_BUFFER = 12;  // small buffer for edges
 const WIDTH_TOLERANCE = 2;
 const HEADER_PAD = 24;
+const DIVIDER_WIDTH = 10; // visual separator spacing budget (includes line + side padding)
+
+// preference: whether to show week (Mon/Sun) dividers in Month Flow
+const { showMonthFlowWeekSeparator } = useUserPreferences();
 
 const containerRef = ref<HTMLDivElement | null>(null);
 let canvas: HTMLCanvasElement | null = null;
@@ -141,8 +145,10 @@ function recomputeTightRow(items: Item[], targetWidth: number, gap: number, base
   const budget = Math.max(0, targetWidth - totalGaps);
 
   // initialize all to base lines
-  let lines = items.map(() => base);
-  let widths = items.map((it, i) => widthForLines(it.dateKey, textsByKey[it.dateKey] || '', lines[i]));
+  let lines = items.map((it) => (it.kind === 'card' ? base : 0));
+  let widths = items.map((it, i) => it.kind === 'card'
+    ? widthForLines(it.dateKey!, textsByKey[it.dateKey!] || '', lines[i])
+    : it.width);
 
   const sum = () => widths.reduce((a, b) => a + b, 0);
   let current = sum();
@@ -152,15 +158,16 @@ function recomputeTightRow(items: Item[], targetWidth: number, gap: number, base
     let bestIdx = -1;
     let bestDelta = 0; // amount we could reduce by adding one line
     for (let i = 0; i < items.length; i++) {
+      if (items[i].kind !== 'card') continue;
       if (lines[i] >= maxL) continue;
       const wNow = widths[i];
-      const wNext = widthForLines(items[i].dateKey, textsByKey[items[i].dateKey] || '', lines[i] + 1);
+      const wNext = widthForLines(items[i].dateKey!, textsByKey[items[i].dateKey!] || '', lines[i] + 1);
       const delta = wNow - wNext; // positive means reduction
       if (delta > bestDelta + 0.25) { bestDelta = delta; bestIdx = i; }
     }
     if (bestIdx === -1 || bestDelta <= 0.25) break; // cannot reduce meaningfully
     lines[bestIdx] += 1;
-    widths[bestIdx] = widthForLines(items[bestIdx].dateKey, textsByKey[items[bestIdx].dateKey] || '', lines[bestIdx]);
+    widths[bestIdx] = widthForLines(items[bestIdx].dateKey!, textsByKey[items[bestIdx].dateKey!] || '', lines[bestIdx]);
     current = sum();
   }
 
@@ -178,6 +185,29 @@ function recomputeTightRow(items: Item[], targetWidth: number, gap: number, base
     items[i].lines = lines[i];
   }
   return items;
+}
+
+function isMonday(dateKey: string): boolean {
+  const [y, m, d] = dateKey.split('-').map(n => parseInt(n, 10));
+  const date = new Date(y, (m ?? 1) - 1, d ?? 1);
+  // JS: 0=Sun, 1=Mon
+  return date.getDay() === 1;
+}
+
+function isSunday(dateKey: string): boolean {
+  const [y, m, d] = dateKey.split('-').map(n => parseInt(n, 10));
+  const date = new Date(y, (m ?? 1) - 1, d ?? 1);
+  return date.getDay() === 0;
+}
+
+function shouldInsertDivider(row: Item[], nextDateKey: string): boolean {
+  if (!showMonthFlowWeekSeparator.value) return false;
+  if (row.length === 0) return false;
+  if (!isMonday(nextDateKey)) return false;
+  // Ensure last item isn't already a divider
+  const last = row[row.length - 1];
+  if (!last || last.kind === 'divider') return false;
+  return true;
 }
 
 function buildRows() {
@@ -200,11 +230,22 @@ function buildRows() {
     const hmin = headerMinWidth(dateKey, true);
 
     const minW = Math.max(hmin, minWidthForLines(text, base));
-    const need = (row.length === 0 ? 0 : GAP.value) + minW;
+    const insertDivider = shouldInsertDivider(row, dateKey);
+    const need = (row.length === 0 ? 0 : GAP.value)
+      + (insertDivider ? (DIVIDER_WIDTH + GAP.value) : 0)
+      + minW;
 
     if (used + need <= containerWidth || row.length === 0) {
-      row.push({ dateKey, width: minW, lines: base });
-      used += need;
+      if (insertDivider) {
+        // account: if row not empty, one gap precedes divider
+        const gapBeforeDivider = row.length === 0 ? 0 : GAP.value;
+        row.push({ kind: 'divider', width: DIVIDER_WIDTH, lines: 0 });
+        used += gapBeforeDivider + DIVIDER_WIDTH;
+      }
+      // add the card; one gap before it always now (divider or previous card exists)
+      const gapBeforeCard = row.length === 0 ? 0 : GAP.value;
+      row.push({ kind: 'card', dateKey, width: minW, lines: base });
+      used += gapBeforeCard + minW;
     } else {
       // Try to force-fit into this row by allowing more lines (up to max)
       const gapForCard = row.length === 0 ? 0 : GAP.value;
@@ -213,15 +254,36 @@ function buildRows() {
       if (leftover > 0) {
         for (let l = base + 1; l <= maxL; l++) {
           const w = Math.max(hmin, minWidthForLines(text, l));
-          if (w <= leftover) { forced = { dateKey, width: w, lines: l }; break; }
+          if (w <= leftover) { forced = { kind: 'card', dateKey, width: w, lines: l }; break; }
         }
       }
       if (forced) {
-        row.push(forced);
+        // Try to include divider if enabled and space allows
+        const canInsertDivider = shouldInsertDivider(row, dateKey);
+        if (canInsertDivider) {
+          const extraForDivider = DIVIDER_WIDTH + GAP.value; // divider width + extra gap after divider
+          if (forced.width + extraForDivider <= leftover) {
+            // Insert divider then card
+            const gapBeforeDivider = row.length === 0 ? 0 : GAP.value;
+            row.push({ kind: 'divider', width: DIVIDER_WIDTH, lines: 0 });
+            used += gapBeforeDivider + DIVIDER_WIDTH;
+
+            const gapBeforeCard = row.length === 0 ? 0 : GAP.value;
+            row.push(forced);
+            used += gapBeforeCard + forced.width;
+          } else {
+            // Not enough space for divider; add just the card
+            row.push(forced);
+            used += gapForCard + forced.width;
+          }
+        } else {
+          row.push(forced);
+          used += gapForCard + forced.width;
+        }
       } else {
         // Close current row, start new with this card
         out.push(row);
-        row = [{ dateKey, width: minW, lines: base }];
+        row = [{ kind: 'card', dateKey, width: minW, lines: base }];
         used = minW;
         continue;
       }
@@ -233,6 +295,26 @@ function buildRows() {
   }
 
   if (row.length > 0) out.push(row);
+
+  // Append divider at end of rows that end on Sunday when the next row starts on Monday
+  if (showMonthFlowWeekSeparator.value) {
+    for (let r = 0; r < out.length - 1; r++) {
+      const current = out[r];
+      const next = out[r + 1];
+      const lastCardIdx = [...current].reverse().findIndex(it => it.kind === 'card');
+      const lastIdx = lastCardIdx === -1 ? -1 : (current.length - 1 - lastCardIdx);
+      const firstNextCard = next.find(it => it.kind === 'card');
+      if (lastIdx >= 0 && firstNextCard?.dateKey) {
+        const lastCard = current[lastIdx] as Item;
+        if (lastCard.kind === 'card' && isSunday(lastCard.dateKey!) && isMonday(firstNextCard.dateKey)) {
+          const alreadyDivider = current[current.length - 1]?.kind === 'divider';
+          if (!alreadyDivider) {
+            current.push({ kind: 'divider', width: DIVIDER_WIDTH, lines: 0 });
+          }
+        }
+      }
+    }
+  }
 
   // Recompute each non-final row for a tight fit across the whole row width
   for (let r = 0; r < out.length; r++) {
@@ -254,7 +336,7 @@ function scaleRowWidthsToFill(
   const total = widths.reduce((a, b) => a + b, 0);
   if (total <= 0) return widths;
 
-  const maxCap = widths.map(w => Math.max(w, Math.min(MAX_CARD_WIDTH, Math.round(w * 1.2))));
+  const maxCap = widths.map((w, i) => items[i].kind === 'card' ? Math.max(w, Math.min(MAX_CARD_WIDTH, Math.round(w * 1.2))) : w);
   const scaled: number[] = [];
   let roundedTotal = 0;
 
@@ -284,7 +366,9 @@ function scaleRowWidthsToFill(
           changed = true;
         }
       } else {
-        const minW = Math.max(headerMinWidth(items[i].dateKey, true), minWidthForLines(textsByKey[items[i].dateKey] || '', 1));
+        const minW = items[i].kind === 'card'
+          ? Math.max(headerMinWidth(items[i].dateKey!, true), minWidthForLines(textsByKey[items[i].dateKey!] || '', 1))
+          : widths[i];
         if (scaled[i] > minW) {
           scaled[i] -= 1;
           diff += 1;
@@ -318,6 +402,7 @@ onMounted(() => {
 
 watch(() => props.days.slice(), () => scheduleBuild());
 watch(() => props.getDay, () => scheduleBuild());
+watch(() => showMonthFlowWeekSeparator.value, () => scheduleBuild());
 </script>
 
 <template>
@@ -328,18 +413,27 @@ watch(() => props.getDay, () => scheduleBuild());
       class="flex flex-nowrap items-stretch"
       :style="{ columnGap: GAP + 'px' }"
     >
-      <DiaryCard
-        v-for="item in row"
-        :key="item.dateKey"
-        class="flex-shrink-0"
-        :date-key="item.dateKey"
-        :entry="getDay(item.dateKey)"
-        :is-today="item.dateKey === today"
-        :show-weekday="true"
-        :max-lines="item.lines"
-        :calculated-width="Math.round(item.width)"
-        @click="emit('open-day', item.dateKey)"
-      />
+      <template v-for="(item, iIdx) in row" :key="item.kind === 'divider' ? `div-${rIdx}-${iIdx}` : (item.dateKey || `c-${rIdx}-${iIdx}`)">
+        <div
+          v-if="item.kind === 'divider'"
+          class="flex-shrink-0 flex items-center"
+          :style="{ width: Math.round(item.width) + 'px' }"
+          aria-hidden="true"
+        >
+          <div class="mx-auto" style="width:2.5px; height:70%; background-color: var(--ui-color-neutral-600);"></div>
+        </div>
+        <DiaryCard
+          v-else
+          class="flex-shrink-0"
+          :date-key="item.dateKey!"
+          :entry="getDay(item.dateKey!)"
+          :is-today="item.dateKey === today"
+          :show-weekday="true"
+          :max-lines="item.lines"
+          :calculated-width="Math.round(item.width)"
+          @click="emit('open-day', item.dateKey!)"
+        />
+      </template>
     </div>
   </div>
 </template>
