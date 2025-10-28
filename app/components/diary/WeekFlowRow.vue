@@ -342,11 +342,15 @@ const scaleWidthsToFill = (
   const empties = keys.filter(k => meta[k]?.kind !== 'content');
 
   const isShortLastWeek = isLastWeekOfMonth.value && n < DAYS_IN_WEEK;
+  // Also treat the current (active) week with future days missing (< 7 visible)
+  // as a short week that should NOT expand to fill the row. Keep content tight
+  // and allocate the remaining space to virtual empties.
+  const isShortActiveWeek = isActiveWeek.value && n < DAYS_IN_WEEK;
 
   // If all content fits within base7: keep equal base widths
   const allContentFitsBase = contents.every(k => (tightWidths[k] ?? MIN_CARD_WIDTH) <= base7);
 
-  if (isShortLastWeek) {
+  if (isShortLastWeek || isShortActiveWeek) {
     if (allContentFitsBase) {
       const eq: Record<string, number> = {};
       for (const k of keys) eq[k] = base7;

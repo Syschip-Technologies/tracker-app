@@ -9,6 +9,8 @@ definePageMeta({
 });
 
 const { tab } = useViewTab();
+const route = useRoute();
+const showChild = computed(() => import.meta.client ? (route.path.startsWith('/app/') && route.path !== '/app') : false);
 const { setStatus } = useSaveStatus();
 const {
   mode,
@@ -393,6 +395,11 @@ const activeTab = computed(() => tab.value);
         <p class="text-muted">Loading diary…</p>
       </div>
       <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
+        <!-- Render child views under /app/* with KeepAlive -->
+        <KeepAlive>
+          <NuxtPage v-if="showChild" />
+        </KeepAlive>
+        <template v-if="!showChild">
         <!-- Month Flow Layout -->
         <div v-if="isMonthFlowLayout" class="space-y-8">
         <div
@@ -500,6 +507,7 @@ const activeTab = computed(() => tab.value);
             </div>
           </div>
         </div>
+        </template>
       </div>
 
       <!-- Diary Entry Modal -->

@@ -100,9 +100,10 @@ const handleSignOut = async () => {
           size="xs"
           :ui="{
             list: 'eq-tabs rounded-full border border-default/60 bg-muted/70 p-1 shadow-sm backdrop-blur-md gap-1 flex-nowrap',
-            trigger: 'rounded-full px-3 py-1 text-sm font-medium justify-center',
+            // Make text color flip immediately; keep indicator animation slower
+            trigger: 'rounded-full px-3 py-1 text-sm font-medium justify-center transition-none data-[state=active]:text-inverted data-[state=inactive]:text-default',
             // rectangular-ish active fill instead of pill by reducing rounding
-            indicator: 'rounded-md'
+            indicator: 'rounded-md transition-[translate,width] duration-300'
           }"
           class="flex items-center"
           :style="tabMinWidth ? { '--tab-min-w': tabMinWidth + 'px' } : undefined"

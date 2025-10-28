@@ -8,8 +8,8 @@
 
 /* Custom palettes (static) */
 @theme static {
-  --color-black-50:  #F0F0F0;
-  --color-black-100: #E9EAEE;
+  --color-black-50:  #FAFAFA;  /* lighter near-white, not pure white */
+  --color-black-100: #F3F4F6;  /* soft neutral light */
   --color-black-200: #DFE1E6;
   --color-black-300: #C7CAD2;
   --color-black-400: #9EA2AF;
