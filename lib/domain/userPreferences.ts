@@ -3,8 +3,9 @@ import { z } from 'zod';
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
 export const diaryLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
-export const bodyFontSchema = z.enum(['ibm-plex-sans', 'outfit', 'source-sans-pro', 'figtree']);
-export const titleFontSchema = z.enum(['ibm-plex-sans', 'outfit', 'source-sans-pro', 'figtree']);
+const coerceFont = (v: unknown) => (v === 'source-sans-pro' ? 'source-sans-3' : v);
+export const bodyFontSchema = z.preprocess(coerceFont, z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree']));
+export const titleFontSchema = z.preprocess(coerceFont, z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree']));
 
 export const userPreferencesSchema = z.object({
   diaryLayout: diaryLayoutSchema.default('calendar'),
@@ -12,7 +13,7 @@ export const userPreferencesSchema = z.object({
   showMonthFlowWeekSeparator: z.boolean().default(false),
   expandMonthsWithData: z.boolean().default(false),
   theme: themePreferenceSchema.default('system'),
-  bodyFont: bodyFontSchema.default('source-sans-pro'),
+  bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit')
 });
 
