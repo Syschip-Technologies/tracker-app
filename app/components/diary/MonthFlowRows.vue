@@ -95,9 +95,10 @@ function minWidthForLines(text: string, lines: number): number {
   // For empty content, defer to header minimum width only
   if (!t) return 0;
   const mctx = ensureCtx(getTextFontSpec(), true);
-  if (!mctx) return 156;
+  if (!mctx) return 64;
   // binary search width where measured lines <= lines
-  let left = MIN_CARD_WIDTH;
+  // allow contraction below previous card min width as long as 3-line fit is preserved
+  let left = 32;
   let right = MAX_CARD_WIDTH;
   let best = MAX_CARD_WIDTH;
   while (left <= right) {
@@ -107,7 +108,7 @@ function minWidthForLines(text: string, lines: number): number {
     if (need <= lines) { best = mid; right = mid - 1; }
     else left = mid + 1;
   }
-  return Math.max(MIN_CARD_WIDTH, best);
+  return best;
 }
 
 const rows = ref<Item[][]>([]);
