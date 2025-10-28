@@ -10,7 +10,8 @@ const emit = defineEmits<{
 
 const options = [
   { value: 'diary', label: 'Diary' },
-  { value: 'habits', label: 'Habits' }
+  { value: 'habits', label: 'Habits' },
+  { value: 'milestones', label: 'Milestones' }
 ] as const;
 
 type TabKey = typeof options[number]['value'];

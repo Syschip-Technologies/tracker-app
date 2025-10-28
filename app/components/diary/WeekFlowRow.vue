@@ -100,6 +100,30 @@ const slotKeys = computed<string[]>(() => {
   return base;
 });
 
+// Only show ghost placeholders for the first week of the month; never for the last week
+const isFirstWeekOfMonth = computed(() => {
+  const days = props.week.days || [];
+  return days.some((dk) => {
+    const parts = dk.split('-').map(n => parseInt(n, 10));
+    return (parts[2] || 0) === 1;
+  });
+});
+
+const isLastWeekOfMonth = computed(() => {
+  const days = props.week.days || [];
+  if (days.length === 0) return false;
+  const [y, m] = days[0].split('-').map(n => parseInt(n, 10));
+  const lastDay = new Date(y || 1970, (m || 1), 0).getDate();
+  return days.some((dk) => {
+    const d = parseInt(dk.split('-')[2] || '0', 10);
+    return d === lastDay;
+  });
+});
+
+const isActiveWeek = computed(() => props.week.days?.includes(props.today) ?? false);
+
+const showGhosts = computed(() => isFirstWeekOfMonth.value && !isLastWeekOfMonth.value && !isActiveWeek.value);
+
 const lineCount = ref<number>(MIN_LINES);
 let resizeTimeout: number | null = null;
 const rowRef = ref<HTMLDivElement | null>(null);
@@ -260,28 +284,34 @@ const computeTightWidths = (lines: number, availableForCards: number) => {
 
   for (const key of keys) {
     if (String(key).startsWith('__ghost_')) {
-      // Use a sensible header minimum for ghost (no date), aligned with monthflow
-      const ghostWidth = Math.max(HEADER_MIN_WIDTH, Math.min(EMPTY_CARD_TARGET, emptyWidthCandidate));
-      widthMap[key] = ghostWidth;
-      meta[key] = { kind: 'ghost', min: ghostWidth, max: MAX_CARD_WIDTH };
-      totalWidth += ghostWidth;
+      if (showGhosts.value) {
+        const ghostWidth = Math.max(HEADER_MIN_WIDTH, Math.min(EMPTY_CARD_TARGET, emptyWidthCandidate));
+        widthMap[key] = ghostWidth;
+        // Allow ghosts to shrink down to header min but never expand beyond their initial width
+        meta[key] = { kind: 'ghost', min: HEADER_MIN_WIDTH, max: ghostWidth };
+        totalWidth += ghostWidth;
+      } else {
+        widthMap[key] = 0;
+        meta[key] = { kind: 'ghost', min: 0, max: 0 };
+      }
       continue;
     }
 
     const entry = props.getDay(key);
+    const headerMin = headerMinWidthForDate(key);
     if (!entry || isEntryEmpty(entry)) {
-      // Align empty card width with monthflow: use measured header min width per date
-      const headerMin = headerMinWidthForDate(key);
+      // Empty card width starts at header minimum or average share, can shrink to headerMin
       const emptyWidthValue = Math.max(headerMin, emptyWidthCandidate);
       widthMap[key] = emptyWidthValue;
-      meta[key] = { kind: 'empty', min: emptyWidthValue, max: MAX_CARD_WIDTH };
+      meta[key] = { kind: 'empty', min: headerMin, max: MAX_CARD_WIDTH };
       totalWidth += emptyWidthValue;
       continue;
     }
 
     const measuredWidth = Math.max(MIN_CARD_WIDTH, measureContentWidth(entry.text ?? '', lines));
     widthMap[key] = measuredWidth;
-    meta[key] = { kind: 'content', min: measuredWidth, max: MAX_CARD_WIDTH };
+    // Content may shrink down to header minimum; expansion capped by MAX_CARD_WIDTH
+    meta[key] = { kind: 'content', min: headerMin, max: MAX_CARD_WIDTH };
     totalWidth += measuredWidth;
   }
 
@@ -299,11 +329,25 @@ const scaleWidthsToFill = (
   availableForCards: number
 ) => {
   const keys = slotKeys.value;
+  const nonGhost = keys.filter((key) => meta[key]?.kind !== 'ghost');
   const scaled: Record<string, number> = {};
   const originalTotal = keys.reduce((sum, key) => sum + (tightWidths[key] ?? 0), 0);
 
   if (originalTotal <= 0) {
     return tightWidths;
+  }
+
+  // Per-card cap to avoid extreme stretching, similar to month flow logic
+  const caps: Record<string, number> = {};
+  for (const key of keys) {
+    const original = tightWidths[key] ?? MIN_CARD_WIDTH;
+    if ((meta[key]?.kind ?? 'content') === 'ghost') {
+      // Ghosts never expand beyond their initial width
+      caps[key] = original;
+    } else {
+      const cap = Math.min(MAX_CARD_WIDTH, Math.round(original * 1.2));
+      caps[key] = Math.max(original, cap);
+    }
   }
 
   const factor = availableForCards / originalTotal;
@@ -312,8 +356,9 @@ const scaleWidthsToFill = (
   for (const key of keys) {
     const original = tightWidths[key] ?? MIN_CARD_WIDTH;
     const info = meta[key] ?? { kind: 'content', min: original, max: MAX_CARD_WIDTH };
+    let maxCap = Math.min(info.max, caps[key] ?? info.max);
     let value = original * factor;
-    value = Math.max(info.min, Math.min(info.max, value));
+    value = Math.max(info.min, Math.min(maxCap, value));
     const rounded = Math.max(1, Math.round(value));
     scaled[key] = rounded;
     roundedTotal += rounded;
@@ -321,7 +366,7 @@ const scaleWidthsToFill = (
 
   let diff = Math.round(availableForCards - roundedTotal);
   if (diff !== 0) {
-    const nonGhost = keys.filter((key) => meta[key]?.kind !== 'ghost');
+    // Prefer adjusting non-ghost cards; avoid expanding ghosts
     const candidates = nonGhost.length > 0 ? nonGhost : keys;
     let guard = 0;
     while (diff !== 0 && guard < 500) {
@@ -332,30 +377,23 @@ const scaleWidthsToFill = (
       for (const key of iterate) {
         const info = meta[key] ?? { kind: 'content', min: tightWidths[key] ?? MIN_CARD_WIDTH, max: MAX_CARD_WIDTH };
         const current = scaled[key] ?? info.min;
+        const cap = meta[key]?.kind !== 'ghost' ? (caps[key] ?? info.max) : info.max;
         if (direction > 0) {
-          const headroom = info.max - current;
-          if (headroom <= 0) {
-            continue;
-          }
+          const headroom = Math.min(info.max, cap) - current;
+          if (headroom <= 0) continue;
           scaled[key] = current + 1;
           diff -= 1;
           changed = true;
         } else {
           const reducible = current - info.min;
-          if (reducible <= 0) {
-            continue;
-          }
+          if (reducible <= 0) continue;
           scaled[key] = current - 1;
           diff += 1;
           changed = true;
         }
-        if (diff === 0) {
-          break;
-        }
+        if (diff === 0) break;
       }
-      if (!changed) {
-        break;
-      }
+      if (!changed) break;
     }
   }
 
@@ -384,7 +422,8 @@ const ensureRowFits = async (reset: boolean) => {
 
     const rawRowWidth = row.clientWidth ?? row.getBoundingClientRect().width ?? 0;
     const containerWidth = Math.max(0, rawRowWidth - (HORIZONTAL_PADDING * 2));
-    const totalGap = Math.max(0, (DAYS_IN_WEEK - 1) * GAP_SIZE_PX);
+  const renderedCount = showGhosts.value ? DAYS_IN_WEEK : Math.max(0, props.week.days.length);
+  const totalGap = Math.max(0, (Math.max(0, renderedCount - 1)) * GAP_SIZE_PX);
     const availableForCards = Math.max(0, containerWidth - totalGap);
 
     if (availableForCards <= 0) {
@@ -411,10 +450,8 @@ const ensureRowFits = async (reset: boolean) => {
     lineCount.value = lines;
     const fitsTightly = tight.totalWidth <= availableForCards + WIDTH_TOLERANCE;
 
-    let finalWidths = { ...tight.widthMap };
-    if (fitsTightly && lines > MIN_LINES) {
-      finalWidths = scaleWidthsToFill(tight.widthMap, tight.meta, availableForCards);
-    }
+    // Always scale to fit/fill exactly the available width.
+    let finalWidths = scaleWidthsToFill(tight.widthMap, tight.meta, availableForCards);
 
     const finalSum = Object.values(finalWidths).reduce((acc, value) => acc + value, 0);
 
@@ -598,7 +635,12 @@ const handleClick = (dateKey: string) => {
           :max-lines="lineCount"
           @click="handleClick(key)"
         />
-        <div v-else :style="{ width: (calculatedWidths[key] || EMPTY_CARD_MIN) + 'px', minHeight: '80px' }" class="flex-shrink-0 box-border rounded-md border border-dashed border-default/40 bg-default/10" aria-hidden="true" />
+        <div
+          v-else-if="showGhosts"
+          :style="{ width: (calculatedWidths[key] || EMPTY_CARD_MIN) + 'px', minHeight: '80px', borderColor: 'var(--ui-ghost-outline)' }"
+          class="flex-shrink-0 box-border rounded-md border border-dashed bg-default/10"
+          aria-hidden="true"
+        />
       </template>
     </div>
   </div>

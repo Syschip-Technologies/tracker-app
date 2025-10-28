@@ -8,14 +8,11 @@ definePageMeta({
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const route = useRoute();
+const toast = useToast();
 
-// Use unified auth flow composable
-const { authError, checkUrlErrors, cleanUrl, toastSuccess } = useAuthFlow();
-
-watch(user, (newUser) => {
-  if (newUser) {
-    console.log('User authenticated, redirecting to home:', newUser.email);
-  navigateTo('/app');
+watch(user, () => {
+  if (user.value) {
+    navigateTo('/app');
   }
 }, { immediate: true });
 
@@ -30,23 +27,12 @@ watchEffect(() => {
 });
 
 const loading = ref(false);
-const error = ref(''); // Form errors (validation, sign in failures)
+const error = ref('');
 const success = ref('');
 
 const currentEmail = ref('');
-const forgotPasswordError = ref(''); // Specific error for forgot password flow
+const forgotPasswordError = ref('');
 const signInForm = useTemplateRef<any>('signInForm');
-const oauthLoading = ref(false);
-let oauthPopup: Window | null = null;
-let oauthCheckInterval: number | null = null;
-
-// Computed error message - combines URL errors and form errors
-const displayError = computed(() => {
-  // Prioritize form errors over URL errors
-  if (error.value) return error.value;
-  if (authError.value) return authError.value.message;
-  return '';
-});
 
 // Handler to update email and clear forgot password error
 const handleEmailUpdate = (val: any) => {
@@ -119,43 +105,22 @@ const handleSignIn = async (event: any) => {
 
     if (signInError) throw signInError;
   } catch (err: any) {
-    console.error('Sign in error:', err);
-    
-    const errorMessage = err.message || '';
-    const errorCode = err.code || '';
-    
-    // Handle specific sign-in errors
-    if (errorMessage.toLowerCase().includes('invalid login credentials') ||
-        errorMessage.toLowerCase().includes('invalid email or password')) {
-      error.value = 'Invalid email or password. Check your credentials or sign up if you don\'t have an account.';
-    } else if (errorMessage.toLowerCase().includes('too many requests') ||
-               errorMessage.toLowerCase().includes('rate limit')) {
-      error.value = 'Too many login attempts. Please wait a moment and try again.';
-    } else {
-      error.value = errorMessage || 'Failed to sign in';
-    }
+    error.value = err.message || 'Failed to sign in';
   } finally {
     loading.value = false;
   }
 };
 
 const handleSignUp = async (event: any) => {
+  // Clear all previous error and success states
   error.value = '';
   forgotPasswordError.value = '';
   success.value = '';
   loading.value = true;
 
   try {
-    const parsed = signUpSchema.safeParse(event?.data ?? {});
-    if (!parsed.success) {
-      error.value = parsed.error.issues.map((issue) => issue.message).join('\n');
-      return;
-    }
+    const { email, password } = event.data;
 
-    const { email, password } = parsed.data;
-
-    // Attempt signup - Supabase handles duplicate detection securely
-    // Returns same response structure for new and existing users (anti-enumeration)
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
@@ -164,113 +129,19 @@ const handleSignUp = async (event: any) => {
       },
     });
 
-    const duplicateSignupDetected = !!signUpError && (
-      // Common duplicate wordings
-      ['already registered', 'already exists', 'already been registered'].some((m) =>
-        (signUpError.message || '').toLowerCase().includes(m)
-      )
-      // Or a generic 400 without obvious validation keywords
-      || (
-        (signUpError as any).status === 400 &&
-        !/(password|weak|format|invalid|rate limit|disabled)/i.test(signUpError.message || '')
-      )
-    );
-
-    if (duplicateSignupDetected) {
-      console.log('Existing account detected on signup - sending magic link instead of creating a new user');
-
-      const { error: otpError } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          shouldCreateUser: false,
-          emailRedirectTo: `${window.location.origin}/confirm`,
-        },
-      });
-
-      if (otpError) {
-        console.error('Failed to send magic link for existing user:', otpError);
-        throw otpError;
-      }
-
-      sessionStorage.setItem('pendingVerificationEmail', email);
-      navigateTo('/confirm?source=signup');
-      return;
-    }
-
     if (signUpError) throw signUpError;
 
-    console.log('Signup result:', {
-      user: signUpData?.user?.email,
-      userId: signUpData?.user?.id,
-      hasSession: !!signUpData?.session,
-      createdAt: signUpData?.user?.created_at,
-      emailConfirmedAt: signUpData?.user?.email_confirmed_at,
-    });
-
-    // Handle response based on email confirmation settings
-    if (signUpData?.user && !signUpData?.session) {
-      // At this point Supabase may have:
-      // - created a new (unverified) user, or
-      // - returned a faux user for a duplicate signup (anti-enumeration)
-      // To reliably support "existing account gets magic link", try OTP with shouldCreateUser=false.
-      // If the user is new or unverified, GoTrue typically rejects with a descriptive error; we ignore it.
-
-      try {
-        const { error: otpAttemptError } = await supabase.auth.signInWithOtp({
-          email,
-          options: {
-            shouldCreateUser: false,
-            emailRedirectTo: `${window.location.origin}/confirm`,
-          },
-        });
-
-        if (!otpAttemptError) {
-          console.log('Magic link dispatched (existing confirmed account).');
-        } else {
-          // Common cases we intentionally ignore to avoid leaking existence:
-          // - user not found
-          // - email not confirmed yet
-          // - rate limits
-          console.log('OTP attempt skipped (non-existing or unverified):', otpAttemptError.message || otpAttemptError.name);
-        }
-      } catch (otpUnexpectedErr) {
-        console.warn('Unexpected OTP attempt error:', otpUnexpectedErr);
-      }
-      
-      // Always redirect to confirm page regardless of user status (prevents enumeration)
-      console.log('Redirecting to confirmation page - same flow for all users');
-      
-      // Store email in sessionStorage for the confirm page
-      sessionStorage.setItem('pendingVerificationEmail', email);
-
-      // Redirect to confirmation page - same UI for new and existing users
-      navigateTo('/confirm?source=signup');
-      return;
-    }
-
-  } catch (err: any) {
-    console.error('Signup error:', err);
-
-    // Handle signup errors with user-friendly messages
-    const errorMessage = err.message || '';
-
-    if (errorMessage.toLowerCase().includes('invalid email') ||
-        errorMessage.toLowerCase().includes('email format')) {
-      error.value = 'Please enter a valid email address.';
-    } else if (errorMessage.toLowerCase().includes('password') &&
-               (errorMessage.toLowerCase().includes('weak') ||
-                errorMessage.toLowerCase().includes('strength'))) {
-      error.value = 'Password is too weak. Please choose a stronger password.';
-    } else if (errorMessage.toLowerCase().includes('rate limit') ||
-               errorMessage.toLowerCase().includes('too many requests')) {
-      error.value = 'Too many signup attempts. Please wait a moment and try again.';
-    } else if (errorMessage.toLowerCase().includes('signup') &&
-               errorMessage.toLowerCase().includes('disabled')) {
-      error.value = 'Signups are currently disabled. Please contact support.';
+    // Check if email confirmation is required
+    if (signUpData?.user && !signUpData.user.email_confirmed_at) {
+      success.value = 'Success! Check your email to verify your account before signing in.';
+    } else if (signUpData?.user?.email_confirmed_at) {
+      // Auto-confirmed (e.g., when email confirmation is disabled in Supabase)
+      success.value = 'Account created successfully! You can now sign in.';
     } else {
-      // Generic error message - don't reveal specific account information
-      error.value = errorMessage || 'Failed to sign up. Please try again.';
+      success.value = 'Account created! Check your email to verify.';
     }
+  } catch (err: any) {
+    error.value = err.message || 'Failed to sign up';
   } finally {
     loading.value = false;
   }
@@ -325,10 +196,12 @@ const handleForgotPassword = async () => {
     if (resetError) throw resetError;
 
     // Show toast notification
-    toastSuccess(
-      'Password reset requested',
-      'If an account exists with this email, you will receive a password reset link'
-    );
+    toast.add({
+      title: 'Password reset email sent',
+      description: 'Check your email for the reset link',
+      color: 'success',
+      icon: 'i-lucide-check-circle',
+    });
   } catch (err: any) {
     error.value = err.message || 'Failed to send reset email';
   } finally {
@@ -341,72 +214,26 @@ const handleGoogleSignIn = async () => {
   error.value = '';
   forgotPasswordError.value = '';
   success.value = '';
-  // Do not toggle global form loading for OAuth flows
-  oauthLoading.value = true;
+  loading.value = true;
 
   try {
-    const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/confirm`,
-        queryParams: { prompt: 'select_account' },
-        skipBrowserRedirect: true
       },
     });
 
     if (oauthError) throw oauthError;
-
-    if (data?.url) {
-      const w = 480;
-      const h = 640;
-      const dualScreenLeft = window.screenLeft !== undefined ? window.screenLeft : (window as any).screenX;
-      const dualScreenTop = window.screenTop !== undefined ? window.screenTop : (window as any).screenY;
-      const width = window.innerWidth || document.documentElement.clientWidth || screen.width;
-      const height = window.innerHeight || document.documentElement.clientHeight || screen.height;
-      const left = dualScreenLeft + (width - w) / 2;
-      const top = dualScreenTop + (height - h) / 2;
-      oauthPopup = window.open(
-        data.url,
-        'oauth-google',
-        `scrollbars=yes,toolbar=0,location=0,status=0,menubar=0,width=${w},height=${h},top=${top},left=${left}`
-      );
-
-      // If popup was blocked, fallback to full redirect
-      if (!oauthPopup) {
-        oauthLoading.value = false;
-        window.location.href = data.url;
-        return;
-      }
-
-      // Poll popup closed to reset loading state
-      oauthCheckInterval = window.setInterval(() => {
-        try {
-          if (!oauthPopup || oauthPopup.closed) {
-            if (oauthCheckInterval) {
-              clearInterval(oauthCheckInterval);
-              oauthCheckInterval = null;
-            }
-            oauthPopup = null;
-            oauthLoading.value = false;
-          }
-        } catch {
-          // ignore cross-origin while popup navigates
-        }
-      }, 500);
-    }
   } catch (err: any) {
     error.value = err.message || 'Failed to sign in with Google';
-    oauthLoading.value = false;
+    loading.value = false;
   }
 };
 
 const tabs = [
-  {
-    label: 'Sign In',
-  },
-  {
-    label: 'Sign Up',
-  },
+  { label: 'Log in' },
+  { label: 'Sign up' }
 ];
 
 const signInFields = computed(() => [
@@ -422,7 +249,6 @@ const signInFields = computed(() => [
     type: 'password' as const,
     label: 'Password',
     placeholder: 'Enter your password',
-    // We'll handle forgot password link separately in template
   },
 ]);
 
@@ -447,7 +273,7 @@ const signUpFields = [
   },
 ];
 
-const providers = computed(() => [
+const providers = [
   {
     label: 'Google',
     icon: 'i-simple-icons-google',
@@ -455,11 +281,9 @@ const providers = computed(() => [
     variant: 'subtle' as const,
     size: 'lg' as const,
     class: 'py-3',
-    loading: oauthLoading.value,
-    disabled: oauthLoading.value,
     onClick: handleGoogleSignIn,
   },
-]);
+];
 
 watch(activeTab, () => {
   error.value = '';
@@ -468,49 +292,14 @@ watch(activeTab, () => {
   currentEmail.value = '';
 });
 
-const handleGuestAccess = () => {
-  navigateTo('/app?demo=true');
-};
-
-// Check for URL errors on mount
-onMounted(() => {
-  checkUrlErrors('login');
-
-  // Clean URL if there were errors
-  if (authError.value) {
-    cleanUrl('/login');
-  }
-
-  // Listen for OAuth completion from popup
-  const onMessage = async (e: MessageEvent) => {
-    try {
-      if (e.origin !== window.location.origin) return;
-      if (e.data && e.data.type === 'supabase:auth:oauth' && e.data.status === 'success') {
-        if (oauthCheckInterval) {
-          clearInterval(oauthCheckInterval);
-          oauthCheckInterval = null;
-        }
-        if (oauthPopup && !oauthPopup.closed) {
-          try { oauthPopup.close(); } catch {}
-        }
-        oauthPopup = null;
-        oauthLoading.value = false;
-        // Session cookies should be set by now; navigate home
-      navigateTo('/app');
-      }
-    } catch {}
-  };
-  window.addEventListener('message', onMessage);
-
-  onUnmounted(() => {
-    window.removeEventListener('message', onMessage);
-    if (oauthCheckInterval) {
-      clearInterval(oauthCheckInterval);
-      oauthCheckInterval = null;
+function tryDemo() {
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('demoMode', '1');
     }
-    oauthPopup = null;
-  });
-});
+  } catch {}
+  navigateTo('/app?demo=1');
+}
 </script>
 
 <template>
@@ -530,7 +319,7 @@ onMounted(() => {
               :class="[
                 'flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
                 activeTab === index
-                  ? 'bg-[var(--ui-primary)] text-[var(--ui-primary-foreground)] shadow-sm'
+                  ? 'bg-primary text-[var(--ui-primary-foreground)] shadow-sm ring ring-inset ring-primary/40'
                   : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
               ]"
               @click="activeTab = index"
@@ -541,10 +330,10 @@ onMounted(() => {
         </template>
 
         <UAlert
-          v-if="displayError"
+          v-if="error"
           color="error"
           variant="subtle"
-          :title="displayError"
+          :title="error"
           class="mb-4"
         />
 
@@ -565,23 +354,22 @@ onMounted(() => {
           leave-from-class="opacity-100 translate-y-0"
           leave-to-class="opacity-0 -translate-y-1"
         >
-          <div v-if="activeTab === 0" key="signin" class="space-y-3">
+          <div v-if="activeTab === 0" key="signin" class="space-y-4">
             <UAuthForm
               ref="signInForm"
               :fields="signInFields"
               :providers="providers"
               :schema="signInSchema"
-              :submit="{ label: 'Sign In', loading }"
+              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid' }"
               @submit="handleSignIn"
               @update:model-value="handleEmailUpdate"
             />
 
-            <div class="flex justify-end -mt-1">
+            <div class="flex justify-end -mt-2">
               <UButton
                 variant="link"
                 color="primary"
                 size="sm"
-                class="px-0 h-auto font-medium"
                 :disabled="loading"
                 @click="handleForgotPassword"
               >
@@ -595,37 +383,25 @@ onMounted(() => {
               :fields="signUpFields"
               :providers="providers"
               :schema="signUpSchema"
-              :submit="{ label: 'Create Account', loading }"
+              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'solid' }"
               @submit="handleSignUp"
             />
           </div>
         </Transition>
+
       </UCard>
 
-      <!-- Guest Account Section -->
-      <UCard
-        class="mt-4"
-        :ui="{ body: 'p-4' }"
-      >
-        <div class="flex items-center justify-between gap-4">
-          <div class="flex items-center gap-3 flex-1">
-            <UIcon
-              name="i-lucide-eye"
-              class="h-6 w-6 text-primary flex-shrink-0"
-            />
-            <div>
-              <p class="text-sm font-medium text-default">Try Demo</p>
-              <p class="text-sm text-muted">Explore with sample data</p>
-            </div>
+      <!-- Independent Demo Card (simple, no slot dividers) -->
+      <UCard class="w-full mt-4">
+        <div class="flex items-start gap-3">
+          <UIcon name="i-lucide-flask-conical" class="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+          <div class="flex-1">
+            <h3 class="font-semibold mb-1">Try Demo</h3>
+            <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
+            <UButton color="primary" variant="soft" trailing-icon="i-lucide-arrow-right" size="sm" @click="tryDemo">
+              Load Demo
+            </UButton>
           </div>
-          <UButton
-            color="neutral"
-            variant="soft"
-            size="md"
-            @click="handleGuestAccess"
-          >
-            Enter
-          </UButton>
         </div>
       </UCard>
     </div>

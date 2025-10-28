@@ -103,8 +103,7 @@ export async function saveAppData(userId: string, payload: unknown) {
             startDate: habit.startDate,
             completedAt: habit.completedAt ?? null,
             description: habit.description ?? null,
-            updatedAt: habit.updatedAt ?? now,
-            userId
+            updatedAt: habit.updatedAt ?? now
           }
         })
         .run();
@@ -131,8 +130,7 @@ export async function saveAppData(userId: string, payload: unknown) {
           startDate: habit.startDate,
           completedAt: habit.completedAt ?? null,
           description: habit.description ?? null,
-          updatedAt: habit.updatedAt ?? now,
-          userId
+          updatedAt: habit.updatedAt ?? now
         }
       })
       .run();
@@ -155,8 +153,7 @@ export async function saveAppData(userId: string, payload: unknown) {
           text: day.text ?? '',
           diaryEntry: day.diaryEntry ?? null,
           color: day.color,
-          updatedAt: day.updatedAt ?? now,
-          userId
+          updatedAt: day.updatedAt ?? now
         }
       })
       .run();
@@ -238,8 +235,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
         text: textValue,
         diaryEntry: diaryValue || null,
         color: colorValue,
-        updatedAt: updatedAtValue,
-        userId
+        updatedAt: updatedAtValue
       }
     })
     .run();

@@ -40,12 +40,12 @@
   --ui-text-highlighted: var(--ui-color-neutral-950);
 
   /* Diary card tokens (light) */
-  --diary-red-bg: var(--color-orange-300);
+  --diary-red-bg: var(--color-red-300);
   --diary-red-fg: var(--color-orange-900);
-  --diary-yellow-bg: var(--color-yellow-200);
-  --diary-yellow-fg: var(--color-yellow-900);
+  --diary-yellow-bg: var(--color-orange-200);
+  --diary-yellow-fg: var(--color-orange-900);
   --diary-green-bg: var(--color-green-300);
-  --diary-green-fg: var(--color-emerald-900);
+  --diary-green-fg: var(--color-green-900);
   --diary-neutral-bg: var(--ui-bg-muted);
   --diary-neutral-fg: var(--ui-text);
 
@@ -59,6 +59,8 @@
   --ui-warning-bg: var(--ui-color-warning-50);
   --ui-warning-border: var(--ui-color-warning-400);
   --ui-success: var(--ui-color-success-600);
+  /* Ghost placeholder outline (light) */
+  --ui-ghost-outline: var(--ui-color-neutral-300);
 }
 .dark {
   color-scheme: dark;
@@ -67,18 +69,19 @@
   --ui-bg-muted: var(--ui-color-neutral-800);
   --ui-bg-elevated: var(--ui-color-neutral-800);
   --ui-border: var(--ui-color-neutral-800);
-  --ui-text: var(--ui-color-neutral-200);
-  --ui-text-muted: var(--ui-color-neutral-300);
+  --ui-text: var(--ui-color-neutral-50);
+  --ui-text-muted: var(--ui-color-neutral-200);
   --ui-text-toned: var(--ui-color-neutral-300);
   --ui-text-highlighted: var(--color-white);
 
   /* Diary card tokens (dark) */
-  --diary-red-bg: var(--color-orange-900);
-  --diary-red-fg: var(--color-red-50);
-  --diary-yellow-bg: rgb(253 199 0 / 0.7); /* yellow-500 */
-  --diary-yellow-fg: var(--color-yellow-50);
-  --diary-green-bg: var(--color-emerald-800);
-  --diary-green-fg: var(--color-emerald-50);
+  --diary-red-bg: var(--color-red-900);
+  --diary-red-fg: var(--color-red-100);
+  --diary-yellow-bg: rgb(255 160 0 / 0.5); /* yellow-500 */
+  /* --diary-yellow-bg: rgb(253 199 0 / 0.55); yellow-500 */
+  --diary-yellow-fg: var(--color-orange-100);
+  --diary-green-bg: var(--color-green-800);
+  --diary-green-fg: var(--color-green-100);
   --diary-neutral-bg: var(--ui-bg-muted);
   --diary-neutral-fg: var(--ui-text);
 
@@ -92,6 +95,8 @@
   --ui-warning-bg: var(--ui-color-neutral-800);
   --ui-warning-border: var(--ui-color-warning-400);
   --ui-success: var(--ui-color-success-400);
+  /* Ghost placeholder outline (dark) */
+  --ui-ghost-outline: var(--ui-color-neutral-800);
 }
 
 

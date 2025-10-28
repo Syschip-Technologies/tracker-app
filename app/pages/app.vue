@@ -519,7 +519,7 @@ const activeTab = computed(() => tab.value);
     </ClientOnly>
   </section>
 
-  <section v-else class="flex min-h-[calc(100vh-200px)] items-center justify-center px-4 py-12">
+  <section v-else-if="activeTab === 'habits'" class="flex min-h-[calc(100vh-200px)] items-center justify-center px-4 py-12">
     <UCard class="w-full max-w-2xl space-y-3">
       <template #header>
         <h1 class="font-display text-xl font-semibold tracking-tight">
@@ -528,6 +528,19 @@ const activeTab = computed(() => tab.value);
       </template>
       <p class="text-sm leading-relaxed text-muted">
         Once the habit board is migrated, this area will host the calendar grid, streak counters, and habit manager actions.
+      </p>
+    </UCard>
+  </section>
+
+  <section v-else-if="activeTab === 'milestones'" class="flex min-h-[calc(100vh-200px)] items-center justify-center px-4 py-12">
+    <UCard class="w-full max-w-2xl space-y-3">
+      <template #header>
+        <h1 class="font-display text-xl font-semibold tracking-tight">
+          Milestones view coming soon
+        </h1>
+      </template>
+      <p class="text-sm leading-relaxed text-muted">
+        This area will showcase your key achievements, goals reached, and significant moments in your tracking journey.
       </p>
     </UCard>
   </section>
