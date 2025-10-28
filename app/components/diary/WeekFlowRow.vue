@@ -29,7 +29,7 @@ const GAP_SIZE_PX = 8; // Tailwind gap-2
 const MAX_CARD_WIDTH = 640;
 const TWO_LINE_TARGET_WIDTH = 156; // target width that comfortably fits two lines
 const EMPTY_CARD_TARGET = 64;
-const EMPTY_CARD_MIN = 52;
+const EMPTY_CARD_MIN = 32; // shaved by ~20px to start empties tighter
 const HORIZONTAL_PADDING = 24; // Reserve space on left and right to match other views
 const MIN_CONTENT_WIDTH = 48;
 const HEADER_MIN_WIDTH = 74;
@@ -285,14 +285,15 @@ const computeTightWidths = (lines: number, availableForCards: number) => {
   for (const key of keys) {
     if (String(key).startsWith('__ghost_')) {
       if (showGhosts.value) {
-        const ghostWidth = Math.max(HEADER_MIN_WIDTH, Math.min(EMPTY_CARD_TARGET, emptyWidthCandidate));
-        widthMap[key] = ghostWidth;
-        // Allow ghosts to shrink down to header min but never expand beyond their initial width
-        meta[key] = { kind: 'ghost', min: HEADER_MIN_WIDTH, max: ghostWidth };
-        totalWidth += ghostWidth;
+        // Treat ghost as empty card with the same min/expansion behavior
+        const headerMin = HEADER_MIN_WIDTH;
+        const emptyMin = Math.max(headerMin, EMPTY_CARD_MIN);
+        widthMap[key] = emptyMin;
+        meta[key] = { kind: 'empty', min: headerMin, max: MAX_CARD_WIDTH };
+        totalWidth += emptyMin;
       } else {
         widthMap[key] = 0;
-        meta[key] = { kind: 'ghost', min: 0, max: 0 };
+        meta[key] = { kind: 'empty', min: 0, max: 0 };
       }
       continue;
     }
@@ -300,8 +301,8 @@ const computeTightWidths = (lines: number, availableForCards: number) => {
     const entry = props.getDay(key);
     const headerMin = headerMinWidthForDate(key);
     if (!entry || isEntryEmpty(entry)) {
-      // Empty card width starts at header minimum or average share, can shrink to headerMin
-      const emptyWidthValue = Math.max(headerMin, emptyWidthCandidate);
+      // Start empty cards from the minimum possible width (headerMin or shaved EMPTY_CARD_MIN)
+      const emptyWidthValue = Math.max(headerMin, EMPTY_CARD_MIN);
       widthMap[key] = emptyWidthValue;
       meta[key] = { kind: 'empty', min: headerMin, max: MAX_CARD_WIDTH };
       totalWidth += emptyWidthValue;
@@ -326,72 +327,59 @@ const computeTightWidths = (lines: number, availableForCards: number) => {
 const scaleWidthsToFill = (
   tightWidths: Record<string, number>,
   meta: Record<string, CardMeta>,
-  availableForCards: number
+  availableForCards: number,
+  containerWidth: number
 ) => {
   const keys = slotKeys.value;
-  const nonGhost = keys.filter((key) => meta[key]?.kind !== 'ghost');
-  const scaled: Record<string, number> = {};
-  const originalTotal = keys.reduce((sum, key) => sum + (tightWidths[key] ?? 0), 0);
+  const scaled: Record<string, number> = { ...tightWidths };
+  const total = keys.reduce((s, k) => s + (tightWidths[k] ?? 0), 0);
+  let extra = Math.round(availableForCards - total);
+  if (extra === 0) return scaled;
 
-  if (originalTotal <= 0) {
-    return tightWidths;
-  }
+  const empties = keys.filter(k => meta[k]?.kind === 'empty');
+  const contents = keys.filter(k => meta[k]?.kind === 'content');
 
-  // Per-card cap to avoid extreme stretching, similar to month flow logic
-  const caps: Record<string, number> = {};
-  for (const key of keys) {
-    const original = tightWidths[key] ?? MIN_CARD_WIDTH;
-    if ((meta[key]?.kind ?? 'content') === 'ghost') {
-      // Ghosts never expand beyond their initial width
-      caps[key] = original;
-    } else {
-      const cap = Math.min(MAX_CARD_WIDTH, Math.round(original * 1.2));
-      caps[key] = Math.max(original, cap);
+  // empty cards can expand up to 1/7th of the canonical row width (based on 7 days)
+  const canonicalAvailable = Math.max(0, containerWidth - (DAYS_IN_WEEK - 1) * GAP_SIZE_PX);
+  const perEmptyCap = Math.floor(canonicalAvailable / DAYS_IN_WEEK);
+
+  if (extra > 0 && empties.length > 0) {
+    let guard = 0;
+    while (extra > 0 && guard < 20000) {
+      guard++;
+      let changed = false;
+      for (const e of empties) {
+        const info = meta[e]!;
+        const cap = Math.min(info.max, perEmptyCap);
+        const current = scaled[e] ?? info.min;
+        if (current < cap) {
+          scaled[e] = current + 1;
+          extra -= 1;
+          changed = true;
+          if (extra === 0) break;
+        }
+      }
+      if (!changed) break;
     }
   }
 
-  const factor = availableForCards / originalTotal;
-  let roundedTotal = 0;
+  // Do not expand content beyond tight fit (keep content tight)
 
-  for (const key of keys) {
-    const original = tightWidths[key] ?? MIN_CARD_WIDTH;
-    const info = meta[key] ?? { kind: 'content', min: original, max: MAX_CARD_WIDTH };
-    let maxCap = Math.min(info.max, caps[key] ?? info.max);
-    let value = original * factor;
-    value = Math.max(info.min, Math.min(maxCap, value));
-    const rounded = Math.max(1, Math.round(value));
-    scaled[key] = rounded;
-    roundedTotal += rounded;
-  }
-
-  let diff = Math.round(availableForCards - roundedTotal);
-  if (diff !== 0) {
-    // Prefer adjusting non-ghost cards; avoid expanding ghosts
-    const candidates = nonGhost.length > 0 ? nonGhost : keys;
+  // Defensive: if we somehow exceeded budget, shrink empties first
+  if (extra < 0) {
     let guard = 0;
-    while (diff !== 0 && guard < 500) {
-      guard += 1;
-      const direction = diff > 0 ? 1 : -1;
-      const iterate = direction > 0 ? candidates : [...candidates].reverse();
+    while (extra < 0 && guard < 20000) {
+      guard++;
       let changed = false;
-      for (const key of iterate) {
-        const info = meta[key] ?? { kind: 'content', min: tightWidths[key] ?? MIN_CARD_WIDTH, max: MAX_CARD_WIDTH };
-        const current = scaled[key] ?? info.min;
-        const cap = meta[key]?.kind !== 'ghost' ? (caps[key] ?? info.max) : info.max;
-        if (direction > 0) {
-          const headroom = Math.min(info.max, cap) - current;
-          if (headroom <= 0) continue;
-          scaled[key] = current + 1;
-          diff -= 1;
+      for (const e of empties) {
+        const info = meta[e]!;
+        const current = scaled[e] ?? info.min;
+        if (current > info.min) {
+          scaled[e] = current - 1;
+          extra += 1;
           changed = true;
-        } else {
-          const reducible = current - info.min;
-          if (reducible <= 0) continue;
-          scaled[key] = current - 1;
-          diff += 1;
-          changed = true;
+          if (extra === 0) break;
         }
-        if (diff === 0) break;
       }
       if (!changed) break;
     }
@@ -451,7 +439,7 @@ const ensureRowFits = async (reset: boolean) => {
     const fitsTightly = tight.totalWidth <= availableForCards + WIDTH_TOLERANCE;
 
     // Always scale to fit/fill exactly the available width.
-    let finalWidths = scaleWidthsToFill(tight.widthMap, tight.meta, availableForCards);
+    let finalWidths = scaleWidthsToFill(tight.widthMap, tight.meta, availableForCards, containerWidth);
 
     const finalSum = Object.values(finalWidths).reduce((acc, value) => acc + value, 0);
 
