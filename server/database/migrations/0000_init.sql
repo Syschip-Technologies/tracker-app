@@ -31,8 +31,9 @@ CREATE TABLE IF NOT EXISTS day_habits (
   habit_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
   PRIMARY KEY (user_id, day_date, habit_id),
-  FOREIGN KEY (day_date) REFERENCES days(date) ON DELETE CASCADE,
-  FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE
+  -- Scope foreign keys to composite keys to enforce user scoping
+  FOREIGN KEY (user_id, day_date) REFERENCES days(user_id, date) ON DELETE CASCADE,
+  FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS user_preferences (
@@ -45,4 +46,3 @@ CREATE TABLE IF NOT EXISTS user_preferences (
 CREATE INDEX IF NOT EXISTS idx_days_date ON days(date);
 CREATE INDEX IF NOT EXISTS idx_day_habits_day_date ON day_habits(day_date);
 CREATE INDEX IF NOT EXISTS idx_day_habits_habit_id ON day_habits(habit_id);
-

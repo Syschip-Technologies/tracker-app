@@ -4,7 +4,6 @@
 --          Preserves existing data.
 
 PRAGMA foreign_keys=OFF;
-BEGIN TRANSACTION;
 
 -- 1) Create new days table with composite primary key
 CREATE TABLE IF NOT EXISTS __days_new (
@@ -20,7 +19,10 @@ CREATE TABLE IF NOT EXISTS __days_new (
 
 -- 2) Migrate existing rows, keeping current user_id where present
 --    If any legacy rows have NULL user_id, assign a placeholder to preserve data.
-INSERT INTO __days_new (date, text, diary_entry, color, created_at, updated_at, user_id)
+-- Clear any partial copy from a previous attempt
+DELETE FROM __days_new;
+
+INSERT OR IGNORE INTO __days_new (date, text, diary_entry, color, created_at, updated_at, user_id)
 SELECT date, text, diary_entry, color, created_at, updated_at, COALESCE(user_id, 'legacy')
 FROM days;
 
@@ -31,6 +33,4 @@ ALTER TABLE __days_new RENAME TO days;
 -- 4) Helpful secondary index (safe if added previously)
 CREATE INDEX IF NOT EXISTS idx_days_date ON days(date);
 
-COMMIT;
 PRAGMA foreign_keys=ON;
-
