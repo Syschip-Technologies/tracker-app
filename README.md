@@ -4,7 +4,7 @@ This starter lets you get started with [NuxtHub](https://hub.nuxt.com) in second
 
 - [Documentation](https://hub.nuxt.com)
 
-## Features
+## Features 
 
 - Image upload with [`hubBlob()`](http://hub.nuxt.com/docs/storage/blob)
 - Save chat messages with [`hubDatabase()`](http://hub.nuxt.com/docs/storage/database)
