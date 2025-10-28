@@ -43,14 +43,14 @@ const {
 const bodyFontOptions = [
   { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
   { label: 'Outfit', value: 'outfit' },
-  { label: 'Source Sans 3', value: 'source-sans-pro' },
+  { label: 'Source Sans 3', value: 'source-sans-3' },
   { label: 'Figtree', value: 'figtree' }
 ];
 
 const titleFontOptions = [
   { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
   { label: 'Outfit', value: 'outfit' },
-  { label: 'Source Sans 3', value: 'source-sans-pro' },
+  { label: 'Source Sans 3', value: 'source-sans-3' },
   { label: 'Figtree', value: 'figtree' }
 ];
 

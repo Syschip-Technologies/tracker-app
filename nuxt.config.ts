@@ -49,7 +49,7 @@ export default defineNuxtConfig({
     database: true,
     kv: true,
     blob: true,
-    cache: true,
+    cache: true
   },
   supabase: {
     redirect: false,
@@ -73,6 +73,12 @@ export default defineNuxtConfig({
       },
     },
   },
+  // In local development, target the Preview environment DB by default
+  $development: {
+    hub: {
+      remote: 'true'
+    }
+  },
   experimental: {
     buildCache: false,
     payloadExtraction: true,
@@ -93,17 +99,12 @@ export default defineNuxtConfig({
       path: 'pathe'
     },
     externals: {
-      inline: ['picomatch', 'mime']
+      inline: ['picomatch']
     }
   },
   vite: {
     ssr: {
-      noExternal: ['picomatch', 'mime'],
-    },
-  },
-  $development: {
-    hub: {
-      remote: 'preview',
+      noExternal: ['picomatch'],
     },
   },
   // Development

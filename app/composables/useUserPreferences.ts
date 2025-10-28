@@ -63,18 +63,20 @@ export function useUserPreferences() {
   const isApplying = useState<boolean>('user.preferences.applying', () => false);
   const isDirty = useState<boolean>('user.preferences.dirty', () => false);
 
-  const fontMap: Record<BodyFont | TitleFont, string> = {
+  const fontMap: Record<string, string> = {
     'ibm-plex-sans': 'IBM Plex Sans',
     'outfit': 'Outfit',
     'source-sans-3': 'Source Sans 3',
+    // Back-compat: map old value to new family name
+    'source-sans-pro': 'Source Sans 3',
     'figtree': 'Figtree'
   };
 
   const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
 
-    const bodyFontFamily = `'${fontMap[bodyFont]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
-    const titleFontFamily = `'${fontMap[titleFont]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+    const bodyFontFamily = `'${fontMap[String(bodyFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+    const titleFontFamily = `'${fontMap[String(titleFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
 
     document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
