@@ -23,7 +23,7 @@
 
 :root {
   /* Font families - define once; colors fall back to Nuxt UI tokens */
-  --font-sans: 'Source Sans Pro', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-display: 'Figtree', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-title: var(--font-display);
 
@@ -118,5 +118,5 @@ body {
 /* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
 .font-ibm-plex-sans { font-family: 'IBM Plex Sans', sans-serif; }
 .font-figtree { font-family: 'Figtree', sans-serif; }
-.font-source-sans-pro { font-family: 'Source Sans Pro', sans-serif; }
+.font-source-sans-3 { font-family: 'Source Sans 3', sans-serif; }
 .font-outfit { font-family: 'Outfit', sans-serif; }

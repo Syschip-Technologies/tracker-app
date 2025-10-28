@@ -66,7 +66,7 @@ export function useUserPreferences() {
   const fontMap: Record<BodyFont | TitleFont, string> = {
     'ibm-plex-sans': 'IBM Plex Sans',
     'outfit': 'Outfit',
-    'source-sans-pro': 'Source Sans Pro',
+    'source-sans-3': 'Source Sans 3',
     'figtree': 'Figtree'
   };
 
