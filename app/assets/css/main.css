@@ -3,7 +3,7 @@
 
 /* Theme customizations */
 @theme {
-  --ui-radius: 0.4rem;
+  --ui-radius: 0.5rem;
 }
 
 /* Custom palettes (static) */
@@ -15,7 +15,7 @@
   --color-black-400: #9EA2AF;
   --color-black-500: #797D8A;
   --color-black-600: #5A5E6C;
-  --color-black-700: #444856;
+  --color-black-700: #2C303E;
   --color-black-800: #21242B;
   --color-black-900: #121418;
   --color-black-950: #0E1014;

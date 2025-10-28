@@ -330,62 +330,115 @@ const scaleWidthsToFill = (
   availableForCards: number,
   containerWidth: number
 ) => {
-  const keys = slotKeys.value;
-  const scaled: Record<string, number> = { ...tightWidths };
-  const total = keys.reduce((s, k) => s + (tightWidths[k] ?? 0), 0);
-  let extra = Math.round(availableForCards - total);
-  if (extra === 0) return scaled;
+  // Visible cards in this row
+  const keys = slotKeys.value.filter(k => !String(k).startsWith('__ghost_') || showGhosts.value);
+  const n = keys.length;
+  if (n === 0) return {};
 
-  const empties = keys.filter(k => meta[k]?.kind === 'empty');
-  const contents = keys.filter(k => meta[k]?.kind === 'content');
-
-  // empty cards can expand up to 1/7th of the canonical row width (based on 7 days)
   const canonicalAvailable = Math.max(0, containerWidth - (DAYS_IN_WEEK - 1) * GAP_SIZE_PX);
-  const perEmptyCap = Math.floor(canonicalAvailable / DAYS_IN_WEEK);
+  const base7 = Math.floor(canonicalAvailable / DAYS_IN_WEEK);
 
-  if (extra > 0 && empties.length > 0) {
+  const contents = keys.filter(k => meta[k]?.kind === 'content');
+  const empties = keys.filter(k => meta[k]?.kind !== 'content');
+
+  const isShortLastWeek = isLastWeekOfMonth.value && n < DAYS_IN_WEEK;
+
+  // If all content fits within base7: keep equal base widths
+  const allContentFitsBase = contents.every(k => (tightWidths[k] ?? MIN_CARD_WIDTH) <= base7);
+
+  if (isShortLastWeek) {
+    if (allContentFitsBase) {
+      const eq: Record<string, number> = {};
+      for (const k of keys) eq[k] = base7;
+      return eq;
+    }
+
+    // Build 7-slot virtual layout (include ghost slots) and shrink empties (visible + virtual) to satisfy content
+    type Slot = { id: string | null; kind: 'content' | 'empty'; min: number; width: number };
+    const slots: Slot[] = [];
+    // Visible content
+    for (const k of contents) {
+      const minW = Math.max(meta[k]?.min ?? MIN_CARD_WIDTH, tightWidths[k] ?? MIN_CARD_WIDTH);
+      slots.push({ id: k, kind: 'content', min: minW, width: minW });
+    }
+    // Visible empties start at base7
+    for (const k of empties) {
+      const minW = meta[k]?.min ?? MIN_CARD_WIDTH;
+      slots.push({ id: k, kind: 'empty', min: minW, width: base7 });
+    }
+    // Virtual empties for missing days (never rendered)
+    const missing = DAYS_IN_WEEK - n;
+    for (let i = 0; i < missing; i++) {
+      const minW = Math.max(HEADER_MIN_WIDTH, EMPTY_CARD_MIN);
+      slots.push({ id: null, kind: 'empty', min: minW, width: base7 });
+    }
+
+    // Now shrink empties equally until total equals canonicalAvailable
+    let sum = slots.reduce((s, s0) => s + s0.width, 0);
+    let need = sum - canonicalAvailable;
     let guard = 0;
-    while (extra > 0 && guard < 20000) {
+    while (need > 0 && guard < 50000) {
       guard++;
       let changed = false;
-      for (const e of empties) {
-        const info = meta[e]!;
-        const cap = Math.min(info.max, perEmptyCap);
-        const current = scaled[e] ?? info.min;
-        if (current < cap) {
-          scaled[e] = current + 1;
-          extra -= 1;
+      for (const s of slots) {
+        if (need <= 0) break;
+        if (s.kind !== 'empty') continue;
+        if (s.width > s.min) {
+          s.width -= 1;
+          need -= 1;
           changed = true;
-          if (extra === 0) break;
         }
       }
       if (!changed) break;
     }
+    // Map back only visible cards
+    const out: Record<string, number> = {};
+    for (const s of slots) if (s.id) out[s.id] = Math.max(s.min, Math.floor(s.width));
+    return out;
   }
 
-  // Do not expand content beyond tight fit (keep content tight)
+  // Non-last rows (or last rows with 7 days): equal base if content fits, else proportional fill to exactly target width
+  if (allContentFitsBase) {
+    const eq: Record<string, number> = {};
+    for (const k of keys) eq[k] = base7;
+    return eq;
+  }
 
-  // Defensive: if we somehow exceeded budget, shrink empties first
-  if (extra < 0) {
-    let guard = 0;
-    while (extra < 0 && guard < 20000) {
-      guard++;
-      let changed = false;
-      for (const e of empties) {
-        const info = meta[e]!;
-        const current = scaled[e] ?? info.min;
-        if (current > info.min) {
-          scaled[e] = current - 1;
-          extra += 1;
-          changed = true;
-          if (extra === 0) break;
-        }
-      }
-      if (!changed) break;
+  // Proportional fill across visible cards to fill availableForCards exactly
+  const minMap: Record<string, number> = {};
+  for (const k of keys) minMap[k] = Math.max(meta[k]?.min ?? MIN_CARD_WIDTH, tightWidths[k] ?? MIN_CARD_WIDTH);
+  const sumMin = keys.reduce((s, k) => s + minMap[k], 0);
+  if (sumMin >= availableForCards) {
+    return minMap;
+  }
+  const desired: { k: string; want: number; max: number }[] = keys.map(k => ({
+    k,
+    want: (minMap[k] * availableForCards) / sumMin,
+    max: meta[k]?.max ?? MAX_CARD_WIDTH
+  }));
+  const out: Record<string, number> = {};
+  let acc = 0;
+  const residuals: { k: string; frac: number }[] = [];
+  for (const { k, want, max } of desired) {
+    const clipped = Math.min(want, max);
+    const base = Math.floor(clipped);
+    out[k] = base;
+    acc += base;
+    residuals.push({ k, frac: clipped - base });
+  }
+  let remainder = availableForCards - acc;
+  residuals.sort((a, b) => b.frac - a.frac);
+  let idx = 0;
+  while (remainder > 0 && idx < residuals.length) {
+    const k = residuals[idx].k;
+    if (out[k] < (meta[k]?.max ?? MAX_CARD_WIDTH)) {
+      out[k] += 1;
+      remainder -= 1;
     }
+    idx++;
+    if (idx >= residuals.length && remainder > 0) idx = 0;
   }
-
-  return scaled;
+  return out;
 };
 
 const ensureRowFits = async (reset: boolean) => {
