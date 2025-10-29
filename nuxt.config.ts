@@ -43,6 +43,7 @@ export default defineNuxtConfig({
       { name: 'Figtree' },
       { name: 'Source Sans 3' },
       { name: 'Outfit' },
+      { name: 'Inter' },
     ],
   },
   hub: {

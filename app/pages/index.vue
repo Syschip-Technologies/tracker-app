@@ -60,8 +60,8 @@ const features = [
         </h1>
         <p class="text-muted mt-4 max-w-prose">A beautifully crafted tracker for what matters - habits, milestones, journal entries and more.</p>
         <div class="mt-6 flex gap-3">
-          <UButton color="primary" size="md" to="/login">Start Free</UButton>
-          <UButton color="neutral" variant="ghost" size="md" to="/pricing">Browse Plans</UButton>
+          <UButton color="primary" variant="solid" size="md" to="/login">Start Free</UButton>
+          <UButton color="primary" variant="soft" size="md" to="/pricing">Browse Plans</UButton>
         </div>
       </div>
       <div>
@@ -71,6 +71,7 @@ const features = [
             v-model="carouselIndex"
             size="md"
             variant="link"
+            color="primary"
           />
         </div>
         <UCard class="mt-3 overflow-hidden">

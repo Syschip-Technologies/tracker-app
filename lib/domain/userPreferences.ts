@@ -4,8 +4,14 @@ export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
 export const diaryLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
 const coerceFont = (v: unknown) => (v === 'source-sans-pro' ? 'source-sans-3' : v);
-export const bodyFontSchema = z.preprocess(coerceFont, z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree']));
-export const titleFontSchema = z.preprocess(coerceFont, z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree']));
+export const bodyFontSchema = z.preprocess(
+  coerceFont,
+  z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree', 'inter', 'geist'])
+);
+export const titleFontSchema = z.preprocess(
+  coerceFont,
+  z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree', 'inter', 'geist'])
+);
 
 export const userPreferencesSchema = z.object({
   diaryLayout: diaryLayoutSchema.default('calendar'),

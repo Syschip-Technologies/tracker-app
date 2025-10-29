@@ -32,8 +32,8 @@ const footerLinks = {
           <div></div>
           <!-- Right: Auth -->
           <div class="flex items-center justify-end gap-2 text-base">
-            <UButton to="/login" color="neutral" variant="ghost" size="md" class="font-display">Log in</UButton>
-            <UButton to="/login?tab=signup" color="primary" size="md" class="font-display">Sign up</UButton>
+            <UButton to="/login" color="primary" variant="soft" size="md" class="font-display">Log in</UButton>
+            <UButton to="/login?tab=signup" color="primary" variant="solid" size="md" class="font-display">Sign up</UButton>
             <UButton
               :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
               variant="ghost"
