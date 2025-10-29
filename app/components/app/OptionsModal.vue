@@ -37,7 +37,9 @@ const {
   bodyFont,
   setBodyFont,
   titleFont,
-  setTitleFont
+  setTitleFont,
+  neutralPalette,
+  setNeutralPalette
 } = useUserPreferences();
 
 const bodyFontOptions = [
@@ -78,6 +80,19 @@ const bodyFontModel = computed<BodyFont>({
 const titleFontModel = computed<TitleFont>({
   get: () => titleFont.value as TitleFont,
   set: (val) => setTitleFont(val)
+});
+
+const neutralPaletteOptions = [
+  { label: 'Neutral', value: 'neutral' },
+  { label: 'Slate', value: 'slate' },
+  { label: 'Gray', value: 'gray' },
+  { label: 'Zinc', value: 'zinc' },
+  { label: 'Stone', value: 'stone' }
+];
+
+const neutralPaletteModel = computed({
+  get: () => neutralPalette.value,
+  set: (val) => setNeutralPalette(val as any)
 });
 
 
@@ -179,6 +194,15 @@ const handleSignOut = async () => {
                     value-key="value"
                     label-key="label"
                     class="w-48"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Dark Theme Color Mode</label>
+                  <URadioGroup
+                    v-model="neutralPaletteModel"
+                    orientation="horizontal"
+                    :items="neutralPaletteOptions"
                   />
                 </div>
               </div>

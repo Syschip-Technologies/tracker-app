@@ -4,7 +4,7 @@ export default defineAppConfig({
       loading: 'i-lucide-circle-dashed'
     },
     colors: {
-      neutral: 'black',
+      neutral: 'neutral',
       primary: 'violet',
       secondary: 'indigo',
     },
