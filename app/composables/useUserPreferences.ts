@@ -6,7 +6,8 @@ import {
   type DiaryLayout,
   type ThemePreference,
   type BodyFont,
-  type TitleFont
+  type TitleFont,
+  type NeutralPalette
 } from '~~/lib/domain/userPreferences';
 
 const LOCAL_CACHE_KEY = 'tracker.user.preferences.v2';
@@ -86,7 +87,14 @@ export function useUserPreferences() {
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
   };
 
-  // Removed dynamic neutral remap; app uses neutral palette from app.config only
+  const applyNeutralPalette = (palette: NeutralPalette) => {
+    if (!import.meta.client) return;
+    const app = useAppConfig() as any;
+    const isDark = (colorMode as any)?.value === 'dark';
+    const target = isDark ? palette : 'neutral';
+    if (!app.ui) app.ui = {};
+    app.ui.colors = { ...(app.ui.colors || {}), neutral: target };
+  };
 
   const applyPreferences = (prefs: Partial<UserPreferences>, options: { updatedAt?: string | null } = {}) => {
     isApplying.value = true;
@@ -107,7 +115,7 @@ export function useUserPreferences() {
         colorMode.preference = merged.theme;
       }
       applyFonts(merged.bodyFont, merged.titleFont);
-      // no dynamic neutral remap
+      applyNeutralPalette(merged.neutralPalette);
       writeLocalCache(merged, manualUpdatedAt.value);
     }
     // server: no remap
@@ -236,16 +244,17 @@ export function useUserPreferences() {
 
   if (import.meta.client && typeof colorMode === 'object' && 'preference' in colorMode) {
     watch(
-      () => colorMode.preference,
-      (preference) => {
-        if (!preference || isApplying.value) return;
-        if (state.value.theme !== preference) {
-          state.value = {
-            ...state.value,
-            theme: preference as ThemePreference
-          };
+      () => (colorMode as any).value,
+      (mode) => {
+        if (!mode || isApplying.value) return;
+        // Keep theme state and re-apply neutral palette scoped to dark only
+        const pref = (colorMode as any).preference as ThemePreference | undefined;
+        if (pref && state.value.theme !== pref) {
+          state.value = { ...state.value, theme: pref };
         }
-      }
+        applyNeutralPalette(state.value.neutralPalette);
+      },
+      { immediate: true }
     );
   }
 
@@ -293,6 +302,14 @@ export function useUserPreferences() {
     }
   };
 
+  const setNeutralPalette = (value: NeutralPalette) => {
+    if (state.value.neutralPalette === value) return;
+    state.value = { ...state.value, neutralPalette: value };
+    if (import.meta.client) {
+      applyNeutralPalette(value);
+    }
+  };
+
   // removed setNeutralColor
 
   return {
@@ -303,6 +320,7 @@ export function useUserPreferences() {
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
+    neutralPalette: computed(() => state.value.neutralPalette),
     // neutralColor removed
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
@@ -314,6 +332,7 @@ export function useUserPreferences() {
     setExpandMonthsWithData,
     setTheme,
     setBodyFont,
-    setTitleFont
+    setTitleFont,
+    setNeutralPalette
   };
 }

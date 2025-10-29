@@ -12,6 +12,7 @@ export const titleFontSchema = z.preprocess(
   coerceFont,
   z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree', 'inter', 'geist'])
 );
+export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 
 export const userPreferencesSchema = z.object({
   diaryLayout: diaryLayoutSchema.default('calendar'),
@@ -20,7 +21,8 @@ export const userPreferencesSchema = z.object({
   expandMonthsWithData: z.boolean().default(false),
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
-  titleFont: titleFontSchema.default('outfit')
+  titleFont: titleFontSchema.default('outfit'),
+  neutralPalette: neutralPaletteSchema.default('neutral')
 });
 
 export const userPreferencesPatchSchema = userPreferencesSchema.partial();
@@ -30,4 +32,5 @@ export type ViewMode = z.infer<typeof viewModeSchema>;
 export type DiaryLayout = z.infer<typeof diaryLayoutSchema>;
 export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
+export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;

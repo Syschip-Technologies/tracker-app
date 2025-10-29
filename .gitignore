@@ -33,3 +33,5 @@ CLAUDE.md
 .claude
 .vscode
 build-state-diff.patch
+database.sql
+/markdowner
