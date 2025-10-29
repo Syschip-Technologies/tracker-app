@@ -71,7 +71,9 @@ export function useUserPreferences() {
     'source-sans-3': 'Source Sans 3',
     // Back-compat: map old value to new family name
     'source-sans-pro': 'Source Sans 3',
-    'figtree': 'Figtree'
+    'figtree': 'Figtree',
+    'inter': 'Inter',
+    'geist': 'Geist'
   };
 
   const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
