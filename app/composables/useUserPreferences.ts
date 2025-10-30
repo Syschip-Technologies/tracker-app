@@ -268,6 +268,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, diaryLayout: value };
   };
 
+  const setSidebarPinned = (value: boolean) => {
+    if (state.value.sidebarPinned === value) return;
+    state.value = { ...state.value, sidebarPinned: value };
+  };
+
   const setMonthFlowWeekSeparator = (value: boolean) => {
     if (state.value.showMonthFlowWeekSeparator === value) return;
     state.value = { ...state.value, showMonthFlowWeekSeparator: value };
@@ -317,6 +322,7 @@ export function useUserPreferences() {
     diaryLayout: computed(() => state.value.diaryLayout),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
+    sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
@@ -328,6 +334,7 @@ export function useUserPreferences() {
     refresh: loadFromServer,
     setMode,
     setDiaryLayout,
+    setSidebarPinned,
     setMonthFlowWeekSeparator,
     setExpandMonthsWithData,
     setTheme,
