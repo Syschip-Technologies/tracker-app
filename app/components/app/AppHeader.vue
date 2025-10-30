@@ -66,17 +66,54 @@ const toggleIconClick = () => {
   setPinned(true);
 };
 
-const crumb = computed(() => {
-  const p = route.path;
-  if (p.startsWith('/app/habits')) return 'Habits';
-  if (p.startsWith('/app/milestones')) return 'Milestones';
-  return 'Diary';
-});
+const currentPath = ref(route.path);
 
-const breadcrumbItems = computed(() => [
-  { label: 'Tracker', to: '/app' },
-  { label: crumb.value, to: crumb.value === 'Diary' ? '/app' : `/app/${crumb.value.toLowerCase()}` }
-]);
+if (import.meta.client) {
+  watch(
+    () => route.path,
+    (path) => { currentPath.value = path; },
+    { immediate: true, flush: 'sync' }
+  );
+}
+
+const formatSegment = (segment: string) => segment
+  .split(/[-_]/g)
+  .filter(Boolean)
+  .map(part => part.slice(0, 1).toUpperCase() + part.slice(1))
+  .join(' ');
+
+const breadcrumbItems = computed(() => {
+  const rawPath = currentPath.value || '/app';
+  const normalized = rawPath.replace(/\/+$/, '') || '/app';
+
+  if (normalized === '/app') {
+    return [{ label: 'Tracker', to: '/app' }];
+  }
+
+  const knownLabels: Record<string, string> = {
+    diary: 'Diary',
+    habits: 'Habits',
+    milestones: 'Milestones'
+  };
+
+  const segments = normalized.replace(/^\/+/, '').split('/');
+  const crumbs: Array<{ label: string; to: string }> = [];
+  let accumulator = '';
+
+  segments.forEach((segment, index) => {
+    accumulator += `/${segment}`;
+
+    if (index === 0) {
+      crumbs.push({ label: 'Tracker', to: accumulator });
+      return;
+    }
+
+    const label = knownLabels[segment] ?? formatSegment(segment);
+    crumbs.push({ label, to: accumulator });
+  });
+
+  return crumbs;
+});
 
 const menuOpen = ref(false);
 const openOptionsModal = () => {
@@ -114,11 +151,11 @@ const handleSignOut = async () => {
       <UBreadcrumb
         :items="breadcrumbItems"
         class="font-display text-base leading-tight flex items-center"
-        :ui="{ list: 'flex items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight', linkLabel: 'text-base leading-tight' }"
+        :ui="{ list: 'flex items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight', linkLabel: 'text-base leading-tight',}"
       >
-        <template #separator>
-          <span class="mx-1">&gt;</span>
-        </template>
+    <template #separator>
+      <UIcon name="i-lucide-chevron-right" />
+    </template>
       </UBreadcrumb>
 
       <div class="ml-auto">

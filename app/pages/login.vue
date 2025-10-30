@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
 
 definePageMeta({
@@ -12,7 +13,7 @@ const toast = useToast();
 
 watch(user, () => {
   if (user.value) {
-    navigateTo('/app');
+    navigateTo('/app', { replace: true });
   }
 }, { immediate: true });
 
@@ -33,6 +34,44 @@ const success = ref('');
 const currentEmail = ref('');
 const forgotPasswordError = ref('');
 const signInForm = useTemplateRef<any>('signInForm');
+let oauthPopupMonitor: number | null = null;
+
+const handleAuthMessage = (event: MessageEvent) => {
+  if (event.origin !== window.location.origin) {
+    return;
+  }
+
+  const payload = event.data as { type?: string; status?: string; message?: string } | undefined;
+  if (payload?.type !== 'supabase:auth:oauth') {
+    return;
+  }
+
+  loading.value = false;
+  if (oauthPopupMonitor) {
+    clearInterval(oauthPopupMonitor);
+    oauthPopupMonitor = null;
+  }
+
+  if (payload.status === 'success') {
+    navigateTo('/app', { replace: true });
+  } else if (payload.status === 'error' && payload.message) {
+    error.value = payload.message;
+  } else {
+    error.value = 'Sign-in was cancelled. Please try again.';
+  }
+};
+
+onMounted(() => {
+  if (process.client) {
+    window.addEventListener('message', handleAuthMessage);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (process.client) {
+    window.removeEventListener('message', handleAuthMessage);
+  }
+});
 
 // Handler to update email and clear forgot password error
 const handleEmailUpdate = (val: any) => {
@@ -104,6 +143,8 @@ const handleSignIn = async (event: any) => {
     });
 
     if (signInError) throw signInError;
+
+    await navigateTo('/app', { replace: true });
   } catch (err: any) {
     error.value = err.message || 'Failed to sign in';
   } finally {
@@ -217,17 +258,57 @@ const handleGoogleSignIn = async () => {
   loading.value = true;
 
   try {
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+    const redirectTo = `${window.location.origin}/confirm`;
+    const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/confirm`,
-      },
+        redirectTo,
+        skipBrowserRedirect: true
+      }
     });
 
     if (oauthError) throw oauthError;
+
+    if (!data?.url) {
+      throw new Error('Unable to start Google sign-in. Please try again.');
+    }
+
+    const width = 480;
+    const height = 620;
+    const left = window.screenX + Math.max(0, (window.outerWidth - width) / 2);
+    const top = window.screenY + Math.max(0, (window.outerHeight - height) / 2);
+
+    const popup = window.open(
+      data.url,
+      'tracker-auth-popup',
+      `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,status=no`
+    );
+
+    if (!popup) {
+      throw new Error('Please allow pop-ups to continue with Google sign-in.');
+    }
+
+    popup.focus();
+
+    if (oauthPopupMonitor) {
+      clearInterval(oauthPopupMonitor);
+    }
+    oauthPopupMonitor = window.setInterval(() => {
+      if (popup.closed) {
+        if (oauthPopupMonitor) {
+          clearInterval(oauthPopupMonitor);
+          oauthPopupMonitor = null;
+        }
+        loading.value = false;
+      }
+    }, 600);
   } catch (err: any) {
     error.value = err.message || 'Failed to sign in with Google';
     loading.value = false;
+    if (oauthPopupMonitor) {
+      clearInterval(oauthPopupMonitor);
+      oauthPopupMonitor = null;
+    }
   }
 };
 

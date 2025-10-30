@@ -96,13 +96,12 @@ const verifyOtp = async () => {
   }
 };
 
-// Helper to finish and close popup if applicable
-const finishAndCloseIfPopup = async () => {
+// Helper to notify parent window (if this page opened in a popup) and close it
+const notifyPopupAndClose = async (status: 'success' | 'error', message?: string) => {
   try {
     if (typeof window !== 'undefined' && window.opener && !window.opener.closed) {
-      window.opener.postMessage({ type: 'supabase:auth:oauth', status: 'success' }, window.location.origin);
-      // Small delay to ensure cookies/session propagation
-      await new Promise((r) => setTimeout(r, 300));
+      window.opener.postMessage({ type: 'supabase:auth:oauth', status, message }, window.location.origin);
+      await new Promise((resolve) => setTimeout(resolve, 300));
       window.close();
       return true;
     }
@@ -144,7 +143,7 @@ const handleLinkVerification = async () => {
           // Email verification via token_hash
           toastSuccess('Email verified', 'Your email has been successfully verified');
           await new Promise(resolve => setTimeout(resolve, 1500));
-          if (!(await finishAndCloseIfPopup())) {
+          if (!(await notifyPopupAndClose('success'))) {
             navigateTo('/app');
           }
         }
@@ -205,8 +204,8 @@ const handleLinkVerification = async () => {
             toastSuccess('Email verified', 'Your email has been successfully verified');
             await new Promise(resolve => setTimeout(resolve, 1500));
           }
-          if (!(await finishAndCloseIfPopup())) {
-            navigateTo('/');
+          if (!(await notifyPopupAndClose('success'))) {
+            navigateTo('/app');
           }
         }
       } else {
@@ -217,8 +216,10 @@ const handleLinkVerification = async () => {
       }
     }
   } catch (err: any) {
-    setError(err.message || 'Invalid or expired verification link', 'link');
+    const message = err.message || 'Invalid or expired verification link';
+    setError(message, 'link');
     isProcessing.value = false;
+    await notifyPopupAndClose('error', message);
   }
 };
 
@@ -230,7 +231,7 @@ watch(user, async (newUser) => {
       return;
     }
     // User authenticated via link - redirect
-    const redirectTo = (route.query.redirectTo as string) || '/';
+    const redirectTo = (route.query.redirectTo as string) || '/app';
     navigateTo(redirectTo);
   }
 }, { immediate: true });
@@ -239,6 +240,10 @@ watch(user, async (newUser) => {
 onMounted(async () => {
   // Check for URL errors first
   checkUrlErrors('verification');
+
+  if (authError.value?.message) {
+    await notifyPopupAndClose('error', authError.value.message);
+  }
 
   // Get email from sessionStorage (set during signup)
   const storedEmail = sessionStorage.getItem('pendingVerificationEmail');
