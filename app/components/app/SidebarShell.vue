@@ -174,13 +174,23 @@ const current = computed(() => {
 
 // Optimistic highlight on click to avoid perceived lag until route updates
 const pendingView = ref<string | null>(null);
-watch(() => route.path, () => {
-  // Clear optimistic highlight when navigation completes
-  pendingView.value = null;
-  // Clear note: no separate tab sync; route is the source of truth.
-});
+
+watch(current, () => {
+  if (pendingView.value !== null) {
+    pendingView.value = null;
+  }
+}, { flush: 'sync' });
 
 // (moved declarations above)
+
+const activeView = computed(() => pendingView.value ?? current.value);
+const viewButtonClass = (view: string) => {
+  const base = 'justify-start transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
+  if (activeView.value === view) {
+    return `${base} hover:bg-primary-600 hover:text-white dark:hover:bg-primary-500`;
+  }
+  return `${base} text-default dark:text-default hover:bg-primary/12 hover:text-primary-900 dark:hover:bg-white/10 dark:hover:text-white`;
+};
 
 const sidebarStyle = computed(() => {
   const width = `${sidebarWidth.value}px`;
@@ -275,36 +285,36 @@ watch([autoCollapse, sidebarWidth], () => {
         <div class="flex flex-col gap-1">
           <UButton
             label="Home"
-            :variant="(pendingView ?? current)==='home' ? 'solid' : 'ghost'"
-            color="primary"
-            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            :variant="activeView === 'home' ? 'solid' : 'ghost'"
+            :color="activeView === 'home' ? 'primary' : 'neutral'"
+            :class="viewButtonClass('home')"
             size="md"
             to="/app"
             @click="pendingView='home'"
           />
           <UButton
             label="Diary"
-            :variant="(pendingView ?? current)==='diary' ? 'solid' : 'ghost'"
-            color="primary"
-            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            :variant="activeView === 'diary' ? 'solid' : 'ghost'"
+            :color="activeView === 'diary' ? 'primary' : 'neutral'"
+            :class="viewButtonClass('diary')"
             size="md"
             to="/app/diary"
             @click="pendingView='diary'"
           />
           <UButton
             label="Habits"
-            :variant="(pendingView ?? current)==='habits' ? 'solid' : 'ghost'"
-            color="primary"
-            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            :variant="activeView === 'habits' ? 'solid' : 'ghost'"
+            :color="activeView === 'habits' ? 'primary' : 'neutral'"
+            :class="viewButtonClass('habits')"
             size="md"
             to="/app/habits"
             @click="pendingView='habits'"
           />
           <UButton
             label="Milestones"
-            :variant="(pendingView ?? current)==='milestones' ? 'solid' : 'ghost'"
-            color="primary"
-            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            :variant="activeView === 'milestones' ? 'solid' : 'ghost'"
+            :color="activeView === 'milestones' ? 'primary' : 'neutral'"
+            :class="viewButtonClass('milestones')"
             size="md"
             to="/app/milestones"
             @click="pendingView='milestones'"
