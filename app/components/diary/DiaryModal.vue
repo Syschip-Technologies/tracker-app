@@ -66,12 +66,34 @@ const dateInfo = computed(() => {
   };
 });
 
-// Mood options with Nuxt UI color names (two-tone: soft vs solid)
-const moodOptions: Array<{ value: DayColor; label: string; color: 'error' | 'warning' | 'success' }> = [
-  { value: 'red', label: 'Challenging', color: 'error' },
-  { value: 'yellow', label: 'Okay', color: 'warning' },
-  { value: 'green', label: 'Great', color: 'success' }
+// Mood options mapped to diary design tokens (see main.css: --diary-*-bg/fg and --diary-*-badge)
+const moodOptions: Array<{ value: DayColor; label: string }> = [
+  { value: 'red', label: 'Challenging' },
+  { value: 'yellow', label: 'Okay' },
+  { value: 'green', label: 'Great' }
 ];
+
+const tokenMap: Record<Exclude<DayColor, 'neutral'>, { bg: string; fg: string }> = {
+  red: { bg: 'var(--diary-red-badge)', fg: 'var(--diary-red-fg)' },
+  yellow: { bg: 'var(--diary-yellow-badge)', fg: 'var(--diary-yellow-fg)' },
+  green: { bg: 'var(--diary-green-badge)', fg: 'var(--diary-green-fg)' }
+} as const;
+
+function selectedStyle(v: DayColor) {
+  if (v === 'neutral') {
+    return { backgroundColor: 'var(--diary-neutral-bg)', color: 'var(--diary-neutral-fg)' } as const;
+  }
+  const t = tokenMap[v];
+  return { backgroundColor: t.bg, color: t.fg } as const;
+}
+
+function outlineStyle(v: DayColor) {
+  if (v === 'neutral') {
+    return { color: 'var(--diary-neutral-fg)', '--tw-ring-color': 'var(--diary-neutral-bg)' } as any;
+  }
+  const t = tokenMap[v];
+  return { color: t.fg, '--tw-ring-color': t.bg } as any;
+}
 
 // Sync local state whenever entry, date, or open state changes
 watch(
@@ -144,9 +166,11 @@ watch(
             <UButton
               v-for="option in moodOptions"
               :key="option.value"
-              :variant="color === option.value ? 'solid' : 'soft'"
-              :color="option.color"
+              :variant="color === option.value ? 'solid' : 'outline'"
+              color="neutral"
               size="sm"
+              class="rounded-full"
+              :style="color === option.value ? selectedStyle(option.value) : outlineStyle(option.value)"
               @click="selectColor(option.value)"
             >
               {{ option.label }}

@@ -1,0 +1,393 @@
+<script setup lang="ts">
+const props = withDefaults(defineProps<{
+  // start expanded as per spec
+  defaultAutoCollapse?: boolean
+}>(), {
+  defaultAutoCollapse: false
+});
+
+const router = useRouter();
+const route = useRoute();
+
+// Sidebar behavior
+const autoCollapse = ref<boolean>(props.defaultAutoCollapse);
+const open = ref<boolean>(!autoCollapse.value);
+
+// Measure width from longest label (no wrap) with padding
+const labels = ['Tracker', 'Diary', 'Habits', 'Milestones', 'Change Layout', 'Other Options', 'Edit Habits', 'Add Habit', 'Theme', 'Settings', 'Sign Out'];
+const basePadding = 24; // px per side padding applied to container
+const rowGutter = 6; // not used directly but kept for semantics
+const sidebarWidth = ref<number>(180);
+
+function measureTextWidth(text: string, font = '16px var(--font-sans)') {
+  if (!import.meta.client) return text.length * 8;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return text.length * 8;
+  // Pull the resolved font-sans stack for accuracy
+  const css = getComputedStyle(document.documentElement).getPropertyValue('--font-sans')?.trim();
+  ctx.font = `16px ${css || 'Outfit, sans-serif'}`;
+  return Math.ceil(ctx.measureText(text).width);
+}
+
+function recomputeWidth() {
+  const extras: Record<string, number> = {
+    'Tracker': 56, // logo + collapse button space
+    'Change Layout': 28, // trailing chevron and spacing
+    'Other Options': 28, // trailing chevron and spacing
+    'Theme': 96, // inline toggle group width allowance
+    'Settings': 0,
+    'Sign Out': 0,
+    'Diary': 0,
+    'Habits': 0,
+    'Milestones': 0,
+    'Edit Habits': 0,
+    'Add Habit': 0
+  };
+  const widths = labels.map(l => measureTextWidth(l) + (extras[l] || 0));
+  const max = Math.max(...widths, 80);
+  sidebarWidth.value = Math.ceil(max + basePadding * 2);
+}
+
+onMounted(() => {
+  recomputeWidth();
+  if (import.meta.client) {
+    const openFromHeader = () => {
+      if (!autoCollapse.value) return;
+      cancelHeaderCloseTimers();
+      headerHoverOpen.value = true;
+      if (!open.value) open.value = true;
+    };
+    const closeFromHeader = () => {
+      if (!autoCollapse.value) return;
+      scheduleHeaderClose();
+    };
+    const pinFromHeader = () => {
+      cancelHeaderCloseTimers();
+      autoCollapse.value = false;
+      headerHoverOpen.value = false;
+      open.value = true;
+    };
+    const autoFromHeader = () => {
+      cancelHeaderCloseTimers();
+      autoCollapse.value = true;
+      headerHoverOpen.value = false;
+      open.value = false;
+    };
+    window.addEventListener('sidebar:hover-open', openFromHeader);
+    window.addEventListener('sidebar:hover-leave', closeFromHeader);
+    window.addEventListener('sidebar:pin', pinFromHeader);
+    window.addEventListener('sidebar:autocollapse', autoFromHeader);
+    onBeforeUnmount(() => {
+      window.removeEventListener('sidebar:hover-open', openFromHeader);
+      window.removeEventListener('sidebar:hover-leave', closeFromHeader);
+      window.removeEventListener('sidebar:pin', pinFromHeader);
+      window.removeEventListener('sidebar:autocollapse', autoFromHeader);
+      cancelHeaderCloseTimers();
+    });
+  }
+});
+
+// Edge trigger hover and sidebar hover state
+const edgeHovering = ref(false);
+const sidebarHovering = ref(false);
+// Track if open was triggered from header hover
+const headerHoverOpen = ref(false);
+let headerCloseTimer: ReturnType<typeof setTimeout> | null = null;
+let headerAfterCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+const headerAnchored = computed(() => headerHoverOpen.value || headerCloseTimer !== null || headerAfterCloseTimer !== null);
+
+function cancelHeaderCloseTimers() {
+  if (headerCloseTimer) {
+    clearTimeout(headerCloseTimer);
+    headerCloseTimer = null;
+  }
+  if (headerAfterCloseTimer) {
+    clearTimeout(headerAfterCloseTimer);
+    headerAfterCloseTimer = null;
+  }
+}
+
+function scheduleHeaderClose() {
+  cancelHeaderCloseTimers();
+  headerCloseTimer = setTimeout(() => {
+    if (sidebarHovering.value || layoutPopoverOpen.value || otherOptionsPopoverOpen.value) {
+      headerCloseTimer = null;
+      return;
+    }
+    edgeHovering.value = false;
+    open.value = false;
+    headerAfterCloseTimer = setTimeout(() => {
+      headerHoverOpen.value = false;
+      headerAfterCloseTimer = null;
+    }, 380);
+    headerCloseTimer = null;
+  }, 120);
+}
+// View-specific popovers open state (declare before any watchers/computeds use them)
+const layoutPopoverOpen = ref(false);
+const otherOptionsPopoverOpen = ref(false);
+function onEnterEdge() {
+  if (!autoCollapse.value) return;
+  // If we opened from header hover, keep anchored under header and ignore edge recenter
+  if (headerAnchored.value) return;
+  edgeHovering.value = true;
+  open.value = true;
+}
+function onEnterSidebar() {
+  sidebarHovering.value = true;
+  if (headerCloseTimer) {
+    clearTimeout(headerCloseTimer);
+    headerCloseTimer = null;
+  }
+}
+function onLeaveSidebar() {
+  sidebarHovering.value = false;
+  if (!autoCollapse.value) return;
+  if (layoutPopoverOpen.value || otherOptionsPopoverOpen.value) return;
+  edgeHovering.value = false;
+  if (headerHoverOpen.value) {
+    scheduleHeaderClose();
+    return;
+  }
+  open.value = false;
+}
+
+// When popovers close from outside clicks, collapse the sidebar if auto-collapsed and not hovered
+const anyPopoverOpen = computed(() => layoutPopoverOpen.value || otherOptionsPopoverOpen.value);
+watch(anyPopoverOpen, (isOpen) => {
+  if (!isOpen && autoCollapse.value && !sidebarHovering.value) {
+    open.value = false;
+  }
+});
+
+// View navigation and active state
+const current = computed(() => {
+  const p = route.path;
+  if (p.startsWith('/app/habits')) return 'habits';
+  if (p.startsWith('/app/milestones')) return 'milestones';
+  return 'diary';
+});
+
+// Optimistic highlight on click to avoid perceived lag until route updates
+const pendingView = ref<string | null>(null);
+watch(() => route.path, () => {
+  // Clear optimistic highlight when navigation completes
+  pendingView.value = null;
+  // Global tab state is already synced by useViewTab's own route watcher.
+});
+
+// (moved declarations above)
+
+const sidebarStyle = computed(() => {
+  const width = `${sidebarWidth.value}px`;
+  const position = 'fixed';
+  const top = autoCollapse.value
+    ? (headerAnchored.value ? 'var(--app-header-h, 48px)' : '50%')
+    : 'var(--app-header-h, 48px)';
+  const transform = autoCollapse.value && !headerAnchored.value ? 'translateY(-50%)' : 'none';
+  const bottom = autoCollapse.value ? 'auto' : '0';
+  const minHeight = autoCollapse.value ? '66vh' : undefined;
+  const backgroundColor = autoCollapse.value
+    ? 'var(--app-sidebar-bg)'
+    : 'color-mix(in srgb, var(--app-sidebar-bg) 92%, transparent)';
+
+  return {
+    width,
+    position,
+    top,
+    transform,
+    bottom,
+    minHeight,
+    backgroundColor
+  } as Record<string, string | undefined>;
+});
+
+// Theme + settings + view preferences
+const {
+  diaryLayout,
+  setDiaryLayout,
+  showMonthFlowWeekSeparator,
+  setMonthFlowWeekSeparator,
+  expandMonthsWithData,
+  setExpandMonthsWithData
+} = useUserPreferences();
+
+// Habits actions
+const { open: openHabitsManager } = useHabitsManager();
+
+// share pinned/width with layout so it can push content
+const { setPinned, setWidth } = useSidebarState();
+watch([autoCollapse, sidebarWidth], () => {
+  setPinned(!autoCollapse.value);
+  setWidth(sidebarWidth.value);
+}, { immediate: true });
+
+// open Options modal via global event
+</script>
+
+<template>
+  <!-- Edge trigger when autoCollapse is true and sidebar closed -->
+  <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-40">
+    <!-- subtle visible handle -->
+    <div
+      class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-sm"
+      @mouseenter="onEnterEdge"
+      aria-label="Open sidebar"
+    />
+    <!-- wider invisible hover strip covering ~2/3 viewport height -->
+    <div
+      class="absolute top-[16.666%] h-[66vh] w-6 bg-transparent cursor-pointer"
+      @mouseenter="onEnterEdge"
+      aria-hidden="true"
+    />
+  </div>
+
+  <!-- Sidebar container -->
+  <div
+    class="fixed left-0 z-40"
+    :class="[autoCollapse ? 'pointer-events-auto' : 'top-0 bottom-0']"
+    @mouseenter="onEnterSidebar"
+    @mouseleave="onLeaveSidebar"
+  >
+    <Transition name="sidebar-fade" mode="out-in">
+    <div
+      v-show="open || !autoCollapse"
+      :class="[
+        'border border-default shadow-sm rounded-r-sm',
+        autoCollapse ? '' : 'backdrop-blur-md'
+      ]"
+      :style="sidebarStyle"
+    >
+      <div class="p-3 space-y-2">
+
+        <!-- Section: Views -->
+        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
+          <div class="h-px flex-1 bg-neutral-600/40" />
+          <span class="px-2 font-semibold">Views</span>
+          <div class="h-px flex-1 bg-neutral-600/40" />
+        </div>
+
+        <!-- Views -->
+        <div class="flex flex-col gap-1">
+          <UButton
+            label="Diary"
+            :variant="(pendingView ?? current)==='diary' ? 'solid' : 'ghost'"
+            color="primary"
+            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            size="md"
+            to="/app"
+            @click="pendingView='diary'"
+          />
+          <UButton
+            label="Habits"
+            :variant="(pendingView ?? current)==='habits' ? 'solid' : 'ghost'"
+            color="primary"
+            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            size="md"
+            to="/app/habits"
+            @click="pendingView='habits'"
+          />
+          <UButton
+            label="Milestones"
+            :variant="(pendingView ?? current)==='milestones' ? 'solid' : 'ghost'"
+            color="primary"
+            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            size="md"
+            to="/app/milestones"
+            @click="pendingView='milestones'"
+          />
+        </div>
+
+        <!-- Section: Options (view-specific) -->
+        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
+          <div class="h-px flex-1 bg-neutral-600/40" />
+          <span class="px-2 font-semibold">Options</span>
+          <div class="h-px flex-1 bg-neutral-600/40" />
+        </div>
+
+        <!-- Diary options -->
+        <template v-if="(pendingView ?? current)==='diary'">
+          <div class="flex flex-col gap-1">
+            <UPopover
+              v-model:open="layoutPopoverOpen"
+              :content="{ side: 'right', align: 'center', sideOffset: 20 }"
+              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
+            >
+              <UButton label="Change Layout" trailing-icon="i-lucide-chevron-right" color="neutral" variant="ghost" class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" />
+              <template #content>
+                <div class="p-3 w-56">
+                  <p class="text-sm font-medium mb-2">Layout</p>
+                  <URadioGroup
+                    :model-value="diaryLayout"
+                    orientation="vertical"
+                    :items="[
+                      { label: 'Calendar', value: 'calendar' },
+                      { label: 'Month Flow', value: 'month-flow' },
+                      { label: 'Week Flow', value: 'week-flow' }
+                    ]"
+                    @update:model-value="(v) => setDiaryLayout(v as any)"
+                  />
+                </div>
+              </template>
+            </UPopover>
+
+            <UPopover
+              v-model:open="otherOptionsPopoverOpen"
+              :content="{ side: 'right', align: 'center', sideOffset: 20 }"
+              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
+            >
+              <UButton label="Other Options" trailing-icon="i-lucide-chevron-right" color="neutral" variant="ghost" class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" />
+              <template #content>
+                <div class="p-3 w-64 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1">
+                      <span class="text-sm">Month Flow Dividers</span>
+                      <UTooltip text="Show a divider between weeks in Month Flow" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch :model-value="showMonthFlowWeekSeparator" @update:model-value="setMonthFlowWeekSeparator" />
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1">
+                      <span class="text-sm">Expand Months with Data</span>
+                      <UTooltip text="Automatically expand months that contain entries" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch :model-value="expandMonthsWithData" @update:model-value="setExpandMonthsWithData" />
+                  </div>
+                </div>
+              </template>
+            </UPopover>
+          </div>
+        </template>
+
+        <!-- Habits options -->
+        <template v-else-if="(pendingView ?? current)==='habits'">
+          <div class="flex flex-col gap-1">
+            <UButton label="Edit Habits" color="neutral" variant="ghost" class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" @click="openHabitsManager()" />
+            <UTooltip text="Coming soon">
+              <UButton label="Add Habit" color="neutral" variant="ghost" class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" disabled />
+            </UTooltip>
+          </div>
+        </template>
+
+        <!-- Expand if autoCollapse true and user wants to pin -->
+        <!-- Removed bottom pin row in auto-collapse; pin is now in header row -->
+      </div>
+    </div>
+    </Transition>
+  </div>
+</template>
+
+<style scoped>
+.sidebar-fade-enter-active,
+.sidebar-fade-leave-active { transition: opacity 320ms ease, transform 320ms ease; }
+.sidebar-fade-enter-from,
+.sidebar-fade-leave-to { opacity: 0; transform: translateY(-4px); }
+/* ensure no wrapping */
+.nowrap { white-space: nowrap; }
+</style>

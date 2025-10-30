@@ -14,6 +14,7 @@
   --font-sans: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-display: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-title: var(--font-display);
+  --app-sidebar-bg: var(--ui-bg-elevated);
 
   color-scheme: light;
 
@@ -37,6 +38,10 @@
   --diary-neutral-bg: var(--ui-bg-muted);
   --diary-neutral-fg: var(--ui-text);
 
+  --diary-red-badge: var(--color-red-300);
+  --diary-yellow-badge: var(--color-orange-300);
+  --diary-green-badge: var(--color-green-300);
+
   /* Brand mapping */
   --ui-primary: var(--ui-color-primary-500);
   --ui-primary-foreground: var(--color-white);
@@ -56,6 +61,7 @@
   --ui-bg: var(--ui-color-neutral-900);
   --ui-bg-muted: var(--ui-color-neutral-800);
   --ui-bg-elevated: var(--ui-color-neutral-800);
+  --app-sidebar-bg: var(--ui-bg-elevated);
   --ui-border: var(--ui-color-neutral-800);
   --ui-text: var(--ui-color-neutral-50);
   --ui-text-muted: var(--ui-color-neutral-200);
@@ -65,13 +71,17 @@
   /* Diary card tokens (dark) */
   --diary-red-bg: var(--color-red-900);
   --diary-red-fg: var(--color-red-100);
-  --diary-yellow-bg: rgb(255 190 0 / 0.55); /* yellow-500 */
+  --diary-yellow-bg: rgb(255 137 4 / 0.55); /* orange-400 */
   /* --diary-yellow-bg: rgb(253 199 0 / 0.55); yellow-500 */
   --diary-yellow-fg: var(--color-orange-100);
   --diary-green-bg: var(--color-green-800);
   --diary-green-fg: var(--color-green-100);
   --diary-neutral-bg: var(--ui-bg-muted);
   --diary-neutral-fg: var(--ui-text);
+
+  --diary-red-badge: var(--color-red-700);
+  --diary-yellow-badge: rgb(255 137 4 / 0.8); /* orange-500 */
+  --diary-green-badge: var(--color-green-700);
 
   /* Brand mapping: lighter shade on dark */
   --ui-primary: var(--ui-color-primary-400);

@@ -26,12 +26,6 @@ const categories = [
 const {
   mode,
   setMode,
-  showMonthFlowWeekSeparator,
-  setMonthFlowWeekSeparator,
-  diaryLayout,
-  setDiaryLayout,
-  expandMonthsWithData,
-  setExpandMonthsWithData,
   theme,
   setTheme,
   bodyFont,
@@ -61,15 +55,7 @@ const titleFontOptions = [
 ];
 
 
-const monthFlowWeekDividers = computed({
-  get: () => showMonthFlowWeekSeparator.value,
-  set: value => setMonthFlowWeekSeparator(value)
-});
-
-const expandMonthsDefault = computed({
-  get: () => expandMonthsWithData.value,
-  set: value => setExpandMonthsWithData(value)
-});
+// View-specific options moved to QuickViewOptions popover
 
 // Bridge USelect v-model to our preference setters to avoid update glitches
 const bodyFontModel = computed<BodyFont>({
@@ -212,20 +198,6 @@ const handleSignOut = async () => {
               <h3 class="text-lg font-semibold mb-4">View</h3>
               <div class="divide-y divide-default/20">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <label class="text-sm font-medium">Diary Layout</label>
-                  <URadioGroup
-                    :model-value="diaryLayout"
-                    orientation="horizontal"
-                    :items="[
-                      { label: 'Calendar', value: 'calendar' },
-                      { label: 'Month Flow', value: 'month-flow' },
-                      { label: 'Week Flow', value: 'week-flow' }
-                    ]"
-                    @update:model-value="(val) => setDiaryLayout(val as DiaryLayout)"
-                  />
-                </div>
-
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
                   <label class="text-sm font-medium">Default Scroll</label>
                   <URadioGroup
                     :model-value="mode"
@@ -236,16 +208,6 @@ const handleSignOut = async () => {
                     ]"
                     @update:model-value="(val) => setMode(val as ViewMode)"
                   />
-                </div>
-
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <label class="text-sm font-medium">Month Flow Dividers</label>
-                  <USwitch v-model="monthFlowWeekDividers" />
-                </div>
-
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <label class="text-sm font-medium">Expand Months with Data</label>
-                  <USwitch v-model="expandMonthsDefault" />
                 </div>
               </div>
             </div>

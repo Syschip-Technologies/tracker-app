@@ -1,178 +1,183 @@
-<script setup lang="ts">
-
-const props = withDefaults(defineProps<{ sidebarOpen?: boolean }>(), {
-  sidebarOpen: false
-});
-const emit = defineEmits<{
-  (e: 'toggle-drawer'): void
-  (e: 'open-settings'): void
-}>();
-
-const options = [
-  { value: 'diary', label: 'Diary' },
-  { value: 'habits', label: 'Habits' },
-  { value: 'milestones', label: 'Milestones' }
-] as const;
-
-type TabKey = typeof options[number]['value'];
-
-const { tab, setTab } = useViewTab();
-const { status } = useSaveStatus();
+<script lang="ts" setup>
+const route = useRoute();
+const sidebar = useSidebarState();
+const pinned = sidebar.pinned;
+const setPinned = sidebar.setPinned;
 const { theme, setTheme } = useUserPreferences();
-const isPopoverOpen = ref(false);
 const { signOut, signingOut } = useSignOut();
 
-const tabModel = computed<TabKey>({
-  get: () => tab.value,
-  set: (value) => {
-    if (tab.value !== value) {
-      setTab(value);
-    }
-  }
-});
-
-// UTabs items from header options
-const tabItems = computed(() => options.map(o => ({ label: o.label, value: o.value })));
-
-// Equal-width tabs matching the widest label
-const tabMinWidth = ref<number>(0);
-
-function computeTabMinWidth() {
+// Measure header height and expose as CSS var
+const headerEl = ref<HTMLElement | null>(null);
+const setHeaderVar = () => {
   if (!import.meta.client) return;
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  // Match UTabs trigger text size and font
-  const root = getComputedStyle(document.documentElement);
-  const fontFamily = (root.getPropertyValue('--font-sans') || 'Outfit, sans-serif').trim();
-  ctx.font = `14px ${fontFamily}`; // text-sm ~= 14px
-  let max = 0;
-  for (const o of options) {
-    const w = Math.ceil(ctx.measureText(o.label).width);
-    if (w > max) max = w;
-  }
-  const horizontalPadding = 24; // px-3 left + px-3 right
-  const fudge = 4; // small buffer so text never clips
-  tabMinWidth.value = max + horizontalPadding + fudge;
-}
+  const h = headerEl.value?.offsetHeight || 0;
+  if (h > 0) document.documentElement.style.setProperty('--app-header-h', `${h}px`);
+};
+
+const hoverHamburger = ref(false);
+const tooltipOpen = ref(false);
+const onWindowFocus = () => { tooltipOpen.value = false; };
+const onVisibility = () => { if (document.visibilityState === 'visible') tooltipOpen.value = false; };
 
 onMounted(() => {
-  computeTabMinWidth();
+  setHeaderVar();
+  window.addEventListener('resize', setHeaderVar);
+  window.addEventListener('focus', onWindowFocus);
+  document.addEventListener('visibilitychange', onVisibility);
+});
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('resize', setHeaderVar);
+    window.removeEventListener('focus', onWindowFocus);
+    document.removeEventListener('visibilitychange', onVisibility);
+  }
 });
 
-const openOptions = () => {
-  isPopoverOpen.value = false;
-  emit('open-settings');
+const openSidebarPreview = () => {
+  if (pinned.value) return;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('sidebar:hover-open'));
+  }
+  hoverHamburger.value = true;
+  tooltipOpen.value = true;
+};
+const closeSidebarPreview = () => {
+  if (pinned.value) return;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('sidebar:hover-leave'));
+  }
+  hoverHamburger.value = false;
+  tooltipOpen.value = false;
+};
+const toggleIconClick = () => {
+  if (pinned.value) {
+    // Unpin: go to auto-collapse mode
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sidebar:autocollapse'));
+    }
+    setPinned(false);
+    hoverHamburger.value = false;
+    return;
+  }
+  // Pin
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('sidebar:pin'));
+  }
+  setPinned(true);
+};
+
+const crumb = computed(() => {
+  const p = route.path;
+  if (p.startsWith('/app/habits')) return 'Habits';
+  if (p.startsWith('/app/milestones')) return 'Milestones';
+  return 'Diary';
+});
+
+const breadcrumbItems = computed(() => [
+  { label: 'Tracker', to: '/app' },
+  { label: crumb.value, to: crumb.value === 'Diary' ? '/app' : `/app/${crumb.value.toLowerCase()}` }
+]);
+
+const menuOpen = ref(false);
+const openOptionsModal = () => {
+  menuOpen.value = false;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('open-options-modal'));
   }
 };
-
 const handleSignOut = async () => {
-  isPopoverOpen.value = false;
-
+  menuOpen.value = false;
   await signOut();
 };
 </script>
 
 <template>
-  <header class="sticky top-0 z-20 border-b border-default/70 bg-default/90 backdrop-blur-xl transition-all duration-300 ease-in-out">
-    <div class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-4 py-3 sm:px-6">
-      <div class="flex items-center gap-3">
+  <header ref="headerEl" class="sticky top-0 z-50 bg-default ">
+    <div class="flex h-14 items-center gap-2 pl-2 pr-3">
+      <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Collapse sidebar' : (hoverHamburger ? 'Pin sidebar' : 'Open sidebar')">
         <UButton
           variant="ghost"
           color="neutral"
+          :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'i-ph-push-pin' : 'i-lucide-menu')"
+          size="sm"
           class="rounded-full"
-          :icon="props.sidebarOpen ? 'i-lucide-panel-left-close' : 'i-lucide-panel-left-open'"
-          aria-label="Toggle view options"
-          @click="emit('toggle-drawer')"
+          @mouseenter="openSidebarPreview"
+          @mouseleave="closeSidebarPreview"
+          @focus="tooltipOpen = false"
+          @blur="tooltipOpen = false"
+          @click="toggleIconClick"
         />
-        <h1 class="font-display text-md font-semibold tracking-tight">Tracker</h1>
-      </div>
+      </UTooltip>
 
-      <div class="flex justify-center">
-        <UTabs
-          v-model="tabModel"
-          :items="tabItems"
-          :content="false"
-          color="primary"
-          variant="pill"
-          size="xs"
-          :ui="{
-            list: 'eq-tabs rounded-full border border-default/60 bg-muted/70 p-1 shadow-sm backdrop-blur-md gap-1 flex-nowrap',
-            // Make text color flip immediately; keep indicator animation slower
-            trigger: 'rounded-full px-3 py-1 text-sm font-medium justify-center transition-none data-[state=active]:text-inverted data-[state=inactive]:text-default',
-            // rectangular-ish active fill instead of pill by reducing rounding
-            indicator: 'rounded-md transition-[translate,width] duration-300'
-          }"
-          class="flex items-center"
-          :style="tabMinWidth ? { '--tab-min-w': tabMinWidth + 'px' } : undefined"
-        />
-      </div>
+      <Logo class="h-7 w-7" />
+      <UBreadcrumb
+        :items="breadcrumbItems"
+        class="font-display text-base leading-tight flex items-center"
+        :ui="{ list: 'flex items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight', linkLabel: 'text-base leading-tight' }"
+      >
+        <template #separator>
+          <span class="mx-1">&gt;</span>
+        </template>
+      </UBreadcrumb>
 
-      <div class="flex min-w-[180px] items-center justify-end gap-3">
-        <SaveIndicator :status="status" />
-        <UPopover v-model:open="isPopoverOpen" :content="{ align: 'end', side: 'bottom', sideOffset: 8 }">
-          <UButton
-            variant="ghost"
-            color="neutral"
-            class="rounded-full"
-            icon="i-lucide-circle-user"
-            aria-label="Open profile menu"
-          />
+      <div class="ml-auto">
+        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
+          <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
-            <div class="w-56 space-y-1 p-2">
-              <div class="flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted/40">
-                <span class="font-medium text-[var(--ui-text)]">Theme</span>
-                <UFieldGroup size="xs" class="rounded-full bg-muted/60 p-0.5">
+            <div class="w-45 space-y-1.5 p-2">
+              <div class="flex items-center justify-between gap-2 pl-2.5">
+                <span class="text-sm font-medium">Theme</span>
+                <UFieldGroup size="xs" class="rounded-full bg-muted/60">
                   <UButton
-                    :variant="theme === 'light' ? 'solid' : 'ghost'"
+                    variant="ghost"
                     color="neutral"
                     icon="i-lucide-sun"
+                    size="xs"
                     :class="[
-                      'rounded-l-full rounded-r-none px-2 py-1 hover:bg-transparent',
-                      theme === 'light' ? 'bg-default text-black' : 'text-muted'
+                      'rounded-l-full rounded-r-none px-2 transition-colors',
+                      theme === 'light'
+                        ? 'bg-neutral-200 text-black hover:!bg-white dark:hover:!bg-white/60'
+                        : 'text-muted hover:!bg-neutral-700/30'
                     ]"
-                    aria-label="Set light theme"
+                    aria-label="Light theme"
                     @click="setTheme('light')"
                   />
                   <UButton
-                    :variant="theme === 'dark' ? 'solid' : 'ghost'"
+                    variant="ghost"
                     color="neutral"
                     icon="i-lucide-moon-star"
+                    size="xs"
                     :class="[
-                      'rounded-r-full rounded-l-none px-2 py-1 hover:bg-transparent',
-                      theme === 'dark' ? 'bg-default text-white' : 'text-muted'
+                      'rounded-r-full rounded-l-none px-2 transition-colors',
+                      theme === 'dark'
+                        ? 'bg-black text-white hover:!bg-black/60'
+                        : 'text-muted hover:!bg-neutral-700/30'
                     ]"
-                    aria-label="Set dark theme"
+                    aria-label="Dark theme"
                     @click="setTheme('dark')"
                   />
                 </UFieldGroup>
               </div>
 
               <UButton
-                variant="ghost"
+                label="Settings"
                 color="neutral"
-                block
-                class="w-full justify-start rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/40"
+                variant="ghost"
+                class="w-full justify-start transition-colors hover:bg-neutral-700/30 py-1"
+                size="md"
                 icon="i-lucide-settings-2"
-                @click="openOptions"
-              >
-                Options
-              </UButton>
-
+                @click="openOptionsModal"
+              />
               <UButton
-                variant="ghost"
-                color="neutral"
-                block
-                class="w-full justify-start rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/40"
-                icon="i-lucide-log-out"
                 :loading="signingOut"
-                :disabled="signingOut"
+                label="Sign Out"
+                color="error"
+                variant="ghost"
+                class="w-full py-1 justify-start transition-colors hover:bg-error/10"
+                size="md"
+                icon="i-lucide-log-out"
                 @click="handleSignOut"
-              >
-                Sign Out
-              </UButton>
+              />
             </div>
           </template>
         </UPopover>
@@ -180,12 +185,3 @@ const handleSignOut = async () => {
     </div>
   </header>
 </template>
-
-<style>
-/* Equal-width UTabs triggers using the largest label width */
-.eq-tabs [role="tab"] {
-  width: var(--tab-min-w);
-  flex: 0 0 var(--tab-min-w);
-  justify-content: center;
-}
-</style>
