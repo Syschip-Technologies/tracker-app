@@ -165,9 +165,11 @@ watch(anyPopoverOpen, (isOpen) => {
 // View navigation and active state
 const current = computed(() => {
   const p = route.path;
+  if (p === '/app' || p === '/app/') return 'home';
+  if (p.startsWith('/app/diary')) return 'diary';
   if (p.startsWith('/app/habits')) return 'habits';
   if (p.startsWith('/app/milestones')) return 'milestones';
-  return 'diary';
+  return 'home';
 });
 
 // Optimistic highlight on click to avoid perceived lag until route updates
@@ -175,7 +177,7 @@ const pendingView = ref<string | null>(null);
 watch(() => route.path, () => {
   // Clear optimistic highlight when navigation completes
   pendingView.value = null;
-  // Global tab state is already synced by useViewTab's own route watcher.
+  // Clear note: no separate tab sync; route is the source of truth.
 });
 
 // (moved declarations above)
@@ -272,12 +274,21 @@ watch([autoCollapse, sidebarWidth], () => {
         <!-- Views -->
         <div class="flex flex-col gap-1">
           <UButton
+            label="Home"
+            :variant="(pendingView ?? current)==='home' ? 'solid' : 'ghost'"
+            color="primary"
+            class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            size="md"
+            to="/app"
+            @click="pendingView='home'"
+          />
+          <UButton
             label="Diary"
             :variant="(pendingView ?? current)==='diary' ? 'solid' : 'ghost'"
             color="primary"
             class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
             size="md"
-            to="/app"
+            to="/app/diary"
             @click="pendingView='diary'"
           />
           <UButton
