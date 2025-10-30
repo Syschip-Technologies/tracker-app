@@ -5,6 +5,18 @@ const pinned = sidebar.pinned;
 const setPinned = sidebar.setPinned;
 const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
+const {
+  year,
+  month,
+  showMonths,
+  monthOptions,
+  availableYears,
+  setYear,
+  setMonth,
+  setShowMonths,
+  goPrevMonth,
+  goNextMonth
+} = useDiaryScope();
 
 // Measure header height and expose as CSS var
 const headerEl = ref<HTMLElement | null>(null);
@@ -115,6 +127,45 @@ const breadcrumbItems = computed(() => {
   return crumbs;
 });
 
+const showMonthsPopover = ref(false);
+const yearItems = computed(() => availableYears.value.map((y) => ({ label: String(y), value: y })));
+const monthItemsForYear = computed(() => {
+  const items = monthOptions.slice();
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  if (year.value === currentYear) {
+    return items.filter((m) => (m.value as number) <= currentMonth);
+  }
+  return items;
+});
+const yearModel = computed({
+  get: () => year.value,
+  set: (value: number | string) => {
+    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+    if (!Number.isNaN(numeric)) {
+      setYear(numeric);
+    }
+  }
+});
+const monthModel = computed({
+  get: () => month.value,
+  set: (value: number | string) => {
+    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+    if (!Number.isNaN(numeric)) {
+      setMonth(numeric);
+    }
+  }
+});
+const handlePrev = () => {
+  if (!showMonths.value) return;
+  goPrevMonth();
+};
+const handleNext = () => {
+  if (!showMonths.value) return;
+  goNextMonth();
+};
+
 const menuOpen = ref(false);
 const openOptionsModal = () => {
   menuOpen.value = false;
@@ -151,20 +202,75 @@ const handleSignOut = async () => {
       <UBreadcrumb
         :items="breadcrumbItems"
         class="font-display text-base leading-tight flex items-center"
-        :ui="{ list: 'flex items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight', linkLabel: 'text-base leading-tight',}"
+        :ui="{ list: 'flex items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight', linkLabel: 'text-base leading-tight' }"
       >
-    <template #separator>
-      <UIcon name="i-lucide-chevron-right" />
-    </template>
+        <template #separator>
+          <UIcon name="i-lucide-chevron-right" class="mx-1 h-3.5 w-3.5 text-muted" />
+        </template>
       </UBreadcrumb>
+
+      <div v-if="currentPath.startsWith('/app/diary')" class="flex flex-1 items-center justify-center">
+        <div class="flex items-center gap-2 rounded-full bg-muted/10 px-2 py-1.5">
+          <UButton
+            icon="i-lucide-chevron-left"
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            :disabled="!showMonths"
+            @click="handlePrev"
+          />
+          <Transition name="fade">
+            <USelect
+              v-if="showMonths"
+              v-model="monthModel"
+              :items="monthItemsForYear"
+              placeholder="Month"
+              size="md"
+              class="w-28 font-medium"
+            />
+          </Transition>
+          <USelect
+            v-model="yearModel"
+            :items="yearItems"
+            placeholder="Year"
+            size="md"
+            class="w-20 font-medium"
+          />
+          <UButton
+            icon="i-lucide-chevron-right"
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            :disabled="!showMonths"
+            @click="handleNext"
+          />
+          <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
+            <UButton
+              icon="i-lucide-chevron-down"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              :aria-expanded="showMonthsPopover"
+            />
+            <template #content>
+              <div class="w-fit space-y-3 p-3 mt-2">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-sm font-medium">Show Month Selector</span>
+                  <USwitch :model-value="showMonths" @update:model-value="setShowMonths" />
+                </div>
+              </div>
+            </template>
+          </UPopover>
+        </div>
+      </div>
 
       <div class="ml-auto">
         <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
-            <div class="w-45 space-y-1.5 p-2">
-              <div class="flex items-center justify-between gap-2 pl-2.5">
-                <span class="text-sm font-medium">Theme</span>
+            <div class="w-45 space-y-2 p-2.5">
+              <div class="flex items-center justify-between pl-2.5">
+                <span class="text-sm font-medium pt-0.5">Theme</span>
                 <UFieldGroup size="xs" class="rounded-full bg-muted/60">
                   <UButton
                     variant="ghost"
