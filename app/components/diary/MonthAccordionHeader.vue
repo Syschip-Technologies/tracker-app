@@ -12,6 +12,7 @@ const props = defineProps<{
   isEmpty: boolean;
   expanded: boolean;
   isCurrent?: boolean;
+  disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -47,6 +48,9 @@ const moodStyle = (key: string) => {
 };
 
 const handleClick = () => {
+  if (props.disabled) {
+    return;
+  }
   emit('toggle');
 };
 </script>
@@ -54,13 +58,20 @@ const handleClick = () => {
 <template>
   <button
     type="button"
-    class="group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:gap-3.5"
+    class="group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 transition-colors sm:gap-3.5"
+    :class="[
+      props.disabled
+        ? 'cursor-default opacity-95'
+        : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
+    ]"
     :aria-expanded="expanded"
+    :aria-disabled="props.disabled"
     @click="handleClick"
+    :tabindex="props.disabled ? -1 : 0"
   >
     <span
       class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
-      :class="expanded ? 'rotate-180' : ''"
+      :class="expanded && !props.disabled ? 'rotate-180' : ''"
     >
       <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
     </span>

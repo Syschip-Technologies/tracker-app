@@ -8,13 +8,24 @@ const props = withDefaults(defineProps<{
 
 const router = useRouter();
 const route = useRoute();
+const editDayInput = useState<string>('diary.editDayInput', () => '');
+const todayIso = todayKey();
+
+const submitEditDay = () => {
+  const target = editDayInput.value.trim();
+  if (!target) {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent('diary:go-to-day', { detail: target }));
+  editDayInput.value = '';
+};
 
 // Sidebar behavior
 const autoCollapse = ref<boolean>(props.defaultAutoCollapse);
 const open = ref<boolean>(!autoCollapse.value);
 
 // Measure width from longest label (no wrap) with padding
-const labels = ['Tracker', 'Diary', 'Habits', 'Milestones', 'Change Layout', 'Other Options', 'Edit Habits', 'Add Habit', 'Theme', 'Settings', 'Sign Out'];
+const labels = ['Tracker', 'Diary', 'Habits', 'Milestones', 'Edit Day', 'Change Layout', 'Other Options', 'Edit Habits', 'Add Habit', 'Theme', 'Settings', 'Sign Out'];
 const basePadding = 24; // px per side padding applied to container
 const rowGutter = 6; // not used directly but kept for semantics
 const sidebarWidth = ref<number>(180);
@@ -41,6 +52,7 @@ function recomputeWidth() {
     'Diary': 0,
     'Habits': 0,
     'Milestones': 0,
+    'Edit Day': 24,
     'Edit Habits': 0,
     'Add Habit': 0
   };
@@ -331,6 +343,26 @@ watch([autoCollapse, sidebarWidth], () => {
         <!-- Diary options -->
         <template v-if="(pendingView ?? current)==='diary'">
           <div class="flex flex-col gap-1">
+            <div class="px-2 py-1">
+              <div class="text-sm font-medium text-default mb-2">Edit Day</div>
+              <div class="flex items-center justify-center gap-2">
+                <UInput
+                  v-model="editDayInput"
+                  type="date"
+                  size="sm"
+                  :max="todayIso"
+                />
+                <UButton
+                  icon="i-lucide-arrow-right"
+                  color="primary"
+                  variant="solid"
+                  size="xs"
+                  :disabled="!editDayInput"
+                  @click="submitEditDay"
+                />
+              </div>
+            </div>
+
             <UPopover
               v-model:open="layoutPopoverOpen"
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"

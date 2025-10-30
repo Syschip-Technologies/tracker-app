@@ -20,6 +20,9 @@ const isCalendarLayout = computed(() => diaryLayout.value === 'calendar');
 const isWeekFlowLayout = computed(() => diaryLayout.value === 'week-flow');
 const { data, loading, dataReady, loadData, getDay, upsertDay } = useDiaryData();
 
+const { year, month, showMonths, setAvailableYears } = useDiaryScope();
+const editDayInput = useState<string>('diary.editDayInput', () => '');
+
 const today = todayKey();
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
@@ -31,7 +34,12 @@ const monthMetadata = ref<Map<string, MonthSummary>>(new Map());
 const manualMonthOverrides = ref<Map<string, boolean>>(new Map());
 
 const monthKey = (y: number, m: number) => `${y}-${String(m).padStart(2,'0')}`;
-const isMonthExpanded = (y: number, m: number) => expandedMonths.value.has(monthKey(y, m));
+const isMonthExpanded = (y: number, m: number) => {
+  if (showMonths.value) {
+    return year.value === y && month.value === m;
+  }
+  return expandedMonths.value.has(monthKey(y, m));
+};
 const defaultExpansionForMonth = (month: MonthSummary) => {
   if (month.year === todayYear && month.month === todayMonth) {
     return true;
@@ -42,6 +50,10 @@ const defaultExpansionForMonth = (month: MonthSummary) => {
   return expandMonthsWithData.value;
 };
 const applyExpansionState = () => {
+  if (showMonths.value) {
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+    return;
+  }
   const map = monthMetadata.value;
   const overrides = manualMonthOverrides.value;
   const final = new Set<string>();
@@ -58,6 +70,9 @@ const applyExpansionState = () => {
   expandedMonths.value = final;
 };
 const toggleMonth = (y: number, m: number) => {
+  if (showMonths.value) {
+    return;
+  }
   const key = monthKey(y, m);
   const meta = monthMetadata.value.get(key);
   if (!meta) {
@@ -102,6 +117,15 @@ const handleGoToDayEvent = (event: Event) => {
   if (typeof detail === 'string') {
     openDayFromSidebar(detail);
   }
+};
+
+const submitEditDay = () => {
+  const target = editDayInput.value.trim();
+  if (!target) {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent('diary:go-to-day', { detail: target }));
+  editDayInput.value = '';
 };
 
 const [todayYearStr = '0', todayMonthStr = '0'] = today.split('-');
@@ -191,34 +215,75 @@ const months = computed<MonthSummary[]>(() => {
   return asc;
 });
 
-watch(
-  months,
-  (list) => {
-    const nextMap = new Map<string, MonthSummary>();
-    for (const month of list) {
-      nextMap.set(monthKey(month.year, month.month), month);
+const monthsByYear = computed(() => {
+  const map = new Map<number, MonthSummary[]>();
+  for (const summary of months.value) {
+    const list = map.get(summary.year) ?? [];
+    list.push(summary);
+    map.set(summary.year, list);
+  }
+  map.forEach((list) => list.sort((a, b) => a.month - b.month));
+  return map;
+});
+
+const availableYearsFromData = computed(() => {
+  const years = new Set<number>();
+  for (const day of data.value.days) {
+    const [yStr] = day.date.split('-');
+    const y = Number.parseInt(yStr, 10);
+    if (!Number.isNaN(y)) {
+      years.add(y);
     }
-    monthMetadata.value = nextMap;
+  }
+  return Array.from(years).sort((a, b) => a - b);
+});
 
-    const overrides = new Map(manualMonthOverrides.value);
-    overrides.forEach((_value, key) => {
-      const meta = nextMap.get(key);
-      if (!meta) {
-        overrides.delete(key);
-        return;
-      }
-      if (meta.isEmpty) {
-        overrides.delete(key);
-      }
-    });
-    manualMonthOverrides.value = overrides;
+watch(availableYearsFromData, (years) => {
+  setAvailableYears(years);
+}, { immediate: true });
 
-    applyExpansionState();
-  },
-  { deep: true }
-);
+// Visible months depends on scope toggle/year/month and must be defined
+// before any watchers that consume it.
+const visibleMonths = computed<MonthSummary[]>(() => {
+  if (showMonths.value) {
+    return [ensureMonthSummary(year.value, month.value)];
+  }
+  return monthsByYear.value.get(year.value) ?? [];
+});
+
+watch(visibleMonths, (list) => {
+  const nextMap = new Map<string, MonthSummary>();
+  for (const month of list) {
+    nextMap.set(monthKey(month.year, month.month), month);
+  }
+  monthMetadata.value = nextMap;
+
+  if (showMonths.value) {
+    manualMonthOverrides.value = new Map();
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+    return;
+  }
+
+  const overrides = new Map(manualMonthOverrides.value);
+  overrides.forEach((_value, key) => {
+    const meta = nextMap.get(key);
+    if (!meta) {
+      overrides.delete(key);
+      return;
+    }
+    if (meta.isEmpty) {
+      overrides.delete(key);
+    }
+  });
+  manualMonthOverrides.value = overrides;
+
+  applyExpansionState();
+}, { deep: true, immediate: true });
 
 watch(expandMonthsWithData, () => {
+  if (showMonths.value) {
+    return;
+  }
   const overrides = new Map(manualMonthOverrides.value);
   overrides.forEach((value, key) => {
     const meta = monthMetadata.value.get(key);
@@ -233,6 +298,21 @@ watch(expandMonthsWithData, () => {
   });
   manualMonthOverrides.value = overrides;
   applyExpansionState();
+});
+
+watch(showMonths, (value) => {
+  if (value) {
+    manualMonthOverrides.value = new Map();
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+  } else {
+    applyExpansionState();
+  }
+});
+
+watch([year, month], () => {
+  if (showMonths.value) {
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+  }
 });
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -259,6 +339,26 @@ const getISOWeekInfo = (dateKey: string) => {
   return { week, year: weekYear };
 };
 
+const ensureMonthSummary = (targetYear: number, targetMonth: number): MonthSummary => {
+  const existing = months.value.find((m) => m.year === targetYear && m.month === targetMonth);
+  if (existing) {
+    return existing;
+  }
+
+  const days = getMonthDays(targetYear, targetMonth);
+  const label = monthLabel(targetYear, targetMonth);
+
+  return {
+    month: targetMonth,
+    year: targetYear,
+    label,
+    days,
+    visibleDays: days,
+    counts: { green: 0, yellow: 0, red: 0 },
+    isEmpty: true
+  };
+};
+
 type WeekMeta = {
   id: string;
   weekNumber: number;
@@ -268,10 +368,13 @@ type WeekMeta = {
   direction: 'ltr' | 'rtl';
 };
 
+// (definition provided earlier)
+
 const weeksByMonth = computed(() => {
   const originMap = new Map<string, number>();
+  const sourceMonths = visibleMonths.value;
 
-  return months.value.map((month, monthIndex) => {
+  return sourceMonths.map((month, monthIndex) => {
     const weekList: WeekMeta[] = [];
     const weekMap = new Map<string, WeekMeta>();
 
@@ -389,25 +492,53 @@ const handleModalSave = async (patch: any) => {
       </div>
       <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
         
+        <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center px-4 sm:px-6" style="min-height: calc(100vh - var(--app-header-h, 48px));">
+          <UCard class="w-full max-w-md text-center">
+            <template #header>
+              <h3 class="font-display text-lg font-semibold tracking-tight">No entries for {{ year }}</h3>
+            </template>
+            <p class="text-sm text-muted">Choose a date to add your first entry for this year.</p>
+            <div class="mt-5 flex items-center justify-center gap-3">
+              <UInput
+                v-model="editDayInput"
+                type="date"
+                size="sm"
+                class="w-40"
+                :max="today"
+              />
+              <UButton
+                color="primary"
+                variant="solid"
+                size="md"
+                :disabled="!editDayInput"
+                @click="submitEditDay"
+              >
+                Edit Day
+              </UButton>
+            </div>
+          </UCard>
+        </div>
+
         <!-- Month Flow Layout -->
-        <div v-if="isMonthFlowLayout" class="space-y-8">
-        <div
-            v-for="month in months"
-            :key="`${month.year}-${month.month}`"
+        <div v-else-if="isMonthFlowLayout" class="space-y-8">
+          <div
+            v-for="monthSummary in visibleMonths"
+            :key="`${monthSummary.year}-${monthSummary.month}`"
             class="space-y-3"
           >
             <MonthAccordionHeader
-              :label="month.label"
-              :counts="month.counts"
-              :is-empty="month.isEmpty"
-              :expanded="isMonthExpanded(month.year, month.month)"
-              :is-current="month.year === todayYear && month.month === todayMonth"
-              @toggle="toggleMonth(month.year, month.month)"
+              :label="monthSummary.label"
+              :counts="monthSummary.counts"
+              :is-empty="monthSummary.isEmpty"
+              :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
+              :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
+              :disabled="showMonths"
+              @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
             />
 
-            <div v-if="isMonthExpanded(month.year, month.month)" class="space-y-2">
+            <div v-if="isMonthExpanded(monthSummary.year, monthSummary.month)" class="space-y-2">
               <MonthFlowRows
-                :days="month.visibleDays"
+                :days="monthSummary.visibleDays"
                 :get-day="getDay"
                 :today="today"
                 @open-day="handleCardClick"
@@ -419,20 +550,21 @@ const handleModalSave = async (patch: any) => {
         <!-- Calendar Layout -->
         <div v-else-if="isCalendarLayout" class="space-y-8">
           <div
-            v-for="month in weeksByMonth"
-            :key="`${month.year}-${month.month}`"
+            v-for="monthSummary in weeksByMonth"
+            :key="`${monthSummary.year}-${monthSummary.month}`"
             class="space-y-4"
           >
             <MonthAccordionHeader
-              :label="month.label"
-              :counts="month.counts"
-              :is-empty="month.isEmpty"
-              :expanded="isMonthExpanded(month.year, month.month)"
-              :is-current="month.year === todayYear && month.month === todayMonth"
-              @toggle="toggleMonth(month.year, month.month)"
+              :label="monthSummary.label"
+              :counts="monthSummary.counts"
+              :is-empty="monthSummary.isEmpty"
+              :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
+              :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
+              :disabled="showMonths"
+              @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
             />
 
-            <template v-if="isMonthExpanded(month.year, month.month)">
+            <template v-if="isMonthExpanded(monthSummary.year, monthSummary.month)">
               <div class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-center gap-x-2 px-1 text-[11px] font-medium uppercase tracking-wide text-muted">
                 <div></div>
                 <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
@@ -440,10 +572,10 @@ const handleModalSave = async (patch: any) => {
                 </span>
               </div>
 
-              <div v-if="month.weeks.length > 0" class="space-y-3">
+              <div v-if="monthSummary.weeks.length > 0" class="space-y-3">
                 <div
-                  v-for="week in month.weeks"
-                  :key="`${week.id}-${month.year}-${month.month}`"
+                  v-for="week in monthSummary.weeks"
+                  :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
                   class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-stretch gap-x-2"
                 >
                   <div class="flex h-full items-center justify-center">
@@ -471,23 +603,24 @@ const handleModalSave = async (patch: any) => {
         <!-- Week Flow Layout -->
         <div v-else class="space-y-8">
           <div
-            v-for="month in weeksByMonth"
-            :key="`${month.year}-${month.month}`"
+            v-for="monthSummary in weeksByMonth"
+            :key="`${monthSummary.year}-${monthSummary.month}`"
             class="space-y-4"
           >
             <MonthAccordionHeader
-              :label="month.label"
-              :counts="month.counts"
-              :is-empty="month.isEmpty"
-              :expanded="isMonthExpanded(month.year, month.month)"
-              :is-current="month.year === todayYear && month.month === todayMonth"
-              @toggle="toggleMonth(month.year, month.month)"
+              :label="monthSummary.label"
+              :counts="monthSummary.counts"
+              :is-empty="monthSummary.isEmpty"
+              :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
+              :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
+              :disabled="showMonths"
+              @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
             />
 
-            <div v-if="isMonthExpanded(month.year, month.month) && month.weeks.length > 0" class="space-y-3">
+            <div v-if="isMonthExpanded(monthSummary.year, monthSummary.month) && monthSummary.weeks.length > 0" class="space-y-3">
               <WeekFlowRow
-                v-for="week in month.weeks"
-                :key="`${week.id}-${month.year}-${month.month}`"
+                v-for="week in monthSummary.weeks"
+                :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
                 :week="week"
                 :get-day="getDay"
                 :today="today"

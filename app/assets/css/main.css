@@ -120,3 +120,8 @@ body {
 .font-outfit { font-family: 'Outfit', sans-serif; }
 .font-inter { font-family: 'Inter', sans-serif; }
 .font-geist { font-family: 'Geist', sans-serif; }
+
+.fade-enter-active,
+.fade-leave-active { transition: opacity 150ms ease; }
+.fade-enter-from,
+.fade-leave-to { opacity: 0; }
