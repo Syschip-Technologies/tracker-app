@@ -94,7 +94,8 @@ const handleSignOut = async () => {
 <template>
   <header ref="headerEl" class="sticky top-0 z-50 bg-default ">
     <div class="flex h-14 items-center gap-2 pl-2 pr-3">
-      <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Collapse sidebar' : (hoverHamburger ? 'Pin sidebar' : 'Open sidebar')">
+      <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
+      <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Unpin sidebar' : 'Pin sidebar'">
         <UButton
           variant="ghost"
           color="neutral"
