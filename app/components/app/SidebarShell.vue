@@ -256,7 +256,7 @@ watch([autoCollapse, sidebarWidth], () => {
   <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-40">
     <!-- subtle visible handle -->
     <div
-      class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-sm"
+      class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-md"
       @mouseenter="onEnterEdge"
       aria-label="Open sidebar"
     />
@@ -279,7 +279,7 @@ watch([autoCollapse, sidebarWidth], () => {
     <div
       v-show="open || !autoCollapse"
       :class="[
-        'border border-default shadow-sm rounded-r-sm',
+        'border border-default shadow-sm rounded-r-md',
         autoCollapse ? '' : 'backdrop-blur-md'
       ]"
       :style="sidebarStyle"
@@ -397,7 +397,7 @@ watch([autoCollapse, sidebarWidth], () => {
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1">
                       <span class="text-sm">Month Flow Dividers</span>
-                      <UTooltip text="Show a divider between weeks in Month Flow" :content="{ side: 'top' }">
+                      <UTooltip text="Show a divider between weeks in Month Flow layout" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
