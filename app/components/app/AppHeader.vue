@@ -226,7 +226,7 @@ const handleSignOut = async () => {
               :items="monthItemsForYear"
               placeholder="Month"
               size="md"
-              class="w-28 font-medium"
+              class="w-30 font-medium"
             />
           </Transition>
           <USelect

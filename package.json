@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.70",
+    "@iconify-json/simple-icons": "^1.2.56",
     "@nuxt/eslint-config": "^1.9.0",
     "drizzle-kit": "^0.31.5",
     "eslint": "^9.38.0",
