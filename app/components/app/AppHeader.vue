@@ -78,54 +78,37 @@ const toggleIconClick = () => {
   setPinned(true);
 };
 
-const currentPath = ref(route.path);
-
-if (import.meta.client) {
-  watch(
-    () => route.path,
-    (path) => { currentPath.value = path; },
-    { immediate: true, flush: 'sync' }
-  );
-}
-
 const formatSegment = (segment: string) => segment
   .split(/[-_]/g)
   .filter(Boolean)
   .map(part => part.slice(0, 1).toUpperCase() + part.slice(1))
   .join(' ');
 
-const breadcrumbItems = computed(() => {
-  const rawPath = currentPath.value || '/app';
-  const normalized = rawPath.replace(/\/+$/, '') || '/app';
+const knownViewLabels: Record<string, string> = {
+  home: 'Home',
+  diary: 'Diary',
+  habits: 'Habits'
+};
 
-  if (normalized === '/app') {
-    return [{ label: 'Tracker', to: '/app' }];
-  }
-
-  const knownLabels: Record<string, string> = {
-    diary: 'Diary',
-    habits: 'Habits',
-    milestones: 'Milestones'
-  };
-
-  const segments = normalized.replace(/^\/+/, '').split('/');
-  const crumbs: Array<{ label: string; to: string }> = [];
-  let accumulator = '';
-
-  segments.forEach((segment, index) => {
-    accumulator += `/${segment}`;
-
-    if (index === 0) {
-      crumbs.push({ label: 'Tracker', to: accumulator });
-      return;
-    }
-
-    const label = knownLabels[segment] ?? formatSegment(segment);
-    crumbs.push({ label, to: accumulator });
-  });
-
-  return crumbs;
+const currentView = computed<'home' | 'diary' | 'habits'>(() => {
+  const p = route.path || '';
+  if (p === '/app' || p === '/app/') return 'home';
+  if (p.startsWith('/app/diary'))   return 'diary';
+  if (p.startsWith('/app/habits'))  return 'habits';
+  return 'home';
 });
+
+const breadcrumbItems = computed(() => {
+  const items: Array<{ label: string; to: string }> = [{ label: 'Tracker', to: '/app' }];
+  const view = currentView.value;
+
+  if (view === 'home') return items;
+
+  const label = knownViewLabels[view] ?? formatSegment(view);
+  items.push({ label, to: route.path || '/app' });
+  return items;
+});
+
 
 const showMonthsPopover = ref(false);
 const yearItems = computed(() => availableYears.value.map((y) => ({ label: String(y), value: y })));
@@ -200,6 +183,7 @@ const handleSignOut = async () => {
 
       <Logo class="h-7 w-7" />
       <UBreadcrumb
+        :key="route.path"
         :items="breadcrumbItems"
         class="font-display text-base leading-tight flex items-center"
         :ui="{ list: 'flex items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight', linkLabel: 'text-base leading-tight' }"
@@ -209,7 +193,7 @@ const handleSignOut = async () => {
         </template>
       </UBreadcrumb>
 
-      <div v-if="currentPath.startsWith('/app/diary')" class="flex flex-1 items-center justify-center">
+      <div v-if="route.path.startsWith('/app/diary')" class="flex flex-1 items-center justify-center">
         <div class="flex items-center gap-2 rounded-full bg-muted/10 px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"

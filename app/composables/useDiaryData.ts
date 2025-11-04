@@ -8,12 +8,75 @@ export function useDiaryData() {
     habits: []
   });
 
-  const data = ref<AppData>(createEmptyState());
+  // Shared state across navigation
+  const data = useState<AppData>('diary:data', createEmptyState);
+  const loading = useState<boolean>('diary:loading', () => false); // skeleton only when not ready yet
+  const initialLoaded = useState<boolean>('diary:ready', () => false);
+  const error = useState<string | null>('diary:error', () => null);
+  const lastFetchedAt = useState<number | null>('diary:lastFetched', () => null);
+  const hydrated = useState<boolean>('diary:hydrated', () => false);
+  const inFlightState = useState<Promise<void> | null>('diary:inflight', () => null);
 
-  const loading = ref(false); // only used for initial load skeleton
-  const initialLoaded = ref(false);
-  let inFlight: Promise<void> | null = null;
-  const error = ref<string | null>(null);
+  const STORAGE_KEY = 'tracker.diary.v1';
+  const STORAGE_LAST_KEY = 'tracker.diary.last.v1';
+  const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+
+  const isClient = import.meta.client;
+
+  const readPersisted = () => {
+    if (!isClient) return null as AppData | null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as AppData;
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.days) && Array.isArray(parsed.habits)) {
+        return parsed;
+      }
+    } catch {}
+    return null;
+  };
+
+  const readLastFetched = () => {
+    if (!isClient) return null as number | null;
+    try {
+      const raw = localStorage.getItem(STORAGE_LAST_KEY);
+      if (!raw) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    } catch {}
+    return null;
+  };
+
+  const persist = () => {
+    if (!isClient) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.value));
+      if (lastFetchedAt.value != null) {
+        localStorage.setItem(STORAGE_LAST_KEY, String(lastFetchedAt.value));
+      }
+    } catch (e) {
+      console.warn('[useDiaryData] Failed to persist diary cache', (e as any)?.message || e);
+    }
+  };
+
+  const isStale = (now = Date.now()) => {
+    const ts = lastFetchedAt.value ?? 0;
+    return now - ts > CACHE_TTL_MS;
+  };
+
+  // One-time hydration from localStorage (client-only)
+  if (isClient && !hydrated.value) {
+    const cached = readPersisted();
+    if (cached) {
+      data.value = cached;
+      initialLoaded.value = true;
+    }
+    const ts = readLastFetched();
+    if (ts) {
+      lastFetchedAt.value = ts;
+    }
+    hydrated.value = true;
+  }
 
   // Retry helper with exponential backoff for transient network failures
   async function retryWithBackoff<T>(
@@ -64,44 +127,55 @@ export function useDiaryData() {
   // Load data from API with retry logic
   // Cookie-based API auth; no Authorization headers needed
 
-  const loadData = async (opts: { silent?: boolean } = {}) => {
-    if (inFlight) return inFlight;
-    const silent = !!opts.silent && initialLoaded.value;
+  const loadData = async (opts: { silent?: boolean; force?: boolean } = {}) => {
+    if (inFlightState.value) return inFlightState.value;
+
+    const mustFetch = !!opts.force || !initialLoaded.value || isStale();
+    if (!mustFetch) {
+      // Fresh enough; no fetch, no skeleton
+      return Promise.resolve();
+    }
+
+    const silent = initialLoaded.value || !!opts.silent;
     if (!silent) loading.value = true;
     error.value = null;
+
     const p = (async () => {
       try {
-      const response = await retryWithBackoff(
-        () => $fetch('/api/app-data', { query: { ts: Date.now() } }),
-        {
-          maxRetries: 3,
-          initialDelay: 300,
-          onRetry: (attempt, err) => {
-            console.warn(`[useDiaryData] Retry attempt ${attempt}/3 after error:`, err?.message || err);
+        const response = await retryWithBackoff(
+          () => $fetch('/api/app-data', { query: { ts: Date.now() } }),
+          {
+            maxRetries: 3,
+            initialDelay: 300,
+            onRetry: (attempt, err) => {
+              console.warn(`[useDiaryData] Retry attempt ${attempt}/3 after error:`, err?.message || err);
+            }
           }
-        }
-      );
-      data.value = response as AppData;
-      error.value = null;
-      initialLoaded.value = true;
-    } catch (e: any) {
-      const message = e?.message || 'Failed to load data';
-      error.value = `${message} (after retries)`;
-      console.error('[useDiaryData] Load failed after all retries:', e);
-    } finally {
-      if (!silent) loading.value = false;
-      inFlight = null;
-    }})();
-    inFlight = p;
+        );
+        data.value = response as AppData;
+        error.value = null;
+        initialLoaded.value = true;
+        lastFetchedAt.value = Date.now();
+        persist();
+      } catch (e: any) {
+        const message = e?.message || 'Failed to load data';
+        error.value = `${message} (after retries)`;
+        console.error('[useDiaryData] Load failed after all retries:', e);
+      } finally {
+        if (!silent) loading.value = false;
+        inFlightState.value = null;
+      }
+    })();
+    inFlightState.value = p;
     await p;
   };
 
   // Re-fetch data on auth events (e.g., after token restoration / sign-in)
-  if (import.meta.client) {
+  if (isClient) {
     supabase.auth.onAuthStateChange(async (event) => {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         try {
-          await loadData({ silent: true });
+          await loadData({ silent: true, force: true });
         } catch {}
       }
     });
@@ -200,6 +274,8 @@ export function useDiaryData() {
     } else {
       applyDay(optimisticEntry, dateKey);
     }
+    // Persist optimistic change to survive refresh; server remains source of truth
+    persist();
 
     try {
         // Use raw fetch with retry logic for transient hub failures
@@ -231,10 +307,14 @@ export function useDiaryData() {
           // If saved is null/undefined but status is success (200-299), keep optimistic update
           // (don't call applyDay again, optimistic entry is already applied)
         }
+        // Persist post-save state
+        persist();
     } catch (e) {
       data.value = snapshot;
       error.value = 'Failed to save data';
       console.error('[useDiaryData] Save failed after retries:', e);
+      // Persist rollback
+      persist();
       throw e;
     }
   };

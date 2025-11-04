@@ -122,7 +122,7 @@ const isLastWeekOfMonth = computed(() => {
 
 const isActiveWeek = computed(() => props.week.days?.includes(props.today) ?? false);
 
-const showGhosts = computed(() => isFirstWeekOfMonth.value && !isLastWeekOfMonth.value && !isActiveWeek.value);
+const showGhosts = computed(() => isFirstWeekOfMonth.value && !isLastWeekOfMonth.value);
 
 const lineCount = ref<number>(MIN_LINES);
 let resizeTimeout: number | null = null;
