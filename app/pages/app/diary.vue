@@ -5,7 +5,8 @@
 // Use auth middleware and default layout to show email verification banner
 definePageMeta({ 
   middleware: 'auth',
-  ssr: false 
+  ssr: false,
+  appView: 'diary'
 });
 
 const { setStatus } = useSaveStatus();
@@ -425,7 +426,13 @@ onMounted(async () => {
     window.addEventListener('diary:go-to-day', handleGoToDayEvent as EventListener);
   }
 
-  await loadData();
+  // Prefer cached state on refresh; only fetch if not yet ready.
+  if (!dataReady.value) {
+    await loadData();
+  } else {
+    // Optionally revalidate in background if stale; loadData handles TTL.
+    loadData({ silent: true });
+  }
   
   // Scroll to bottom (current month) if mode is 'recent'
   if (mode.value === 'recent') {
@@ -487,8 +494,16 @@ const handleModalSave = async (patch: any) => {
 <template>
   <section class="-mt-6 pb-6 sm:-mt-8">
     <ClientOnly>
-      <div v-if="!dataReady" class="flex items-center justify-center py-12">
-        <p class="text-muted">Loading diary…</p>
+      <div v-if="!dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <USkeleton class="h-6 w-36" />
+            <USkeleton class="h-4 w-20" />
+          </div>
+          <USkeleton class="h-24 w-full" />
+          <USkeleton class="h-24 w-full" />
+          <USkeleton class="h-24 w-2/3" />
+        </div>
       </div>
       <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
         

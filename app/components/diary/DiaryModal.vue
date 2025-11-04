@@ -73,27 +73,26 @@ const moodOptions: Array<{ value: DayColor; label: string }> = [
   { value: 'green', label: 'Great' }
 ];
 
-const tokenMap: Record<Exclude<DayColor, 'neutral'>, { bg: string; fg: string }> = {
-  red: { bg: 'var(--diary-red-badge)', fg: 'var(--diary-red-fg)' },
-  yellow: { bg: 'var(--diary-yellow-badge)', fg: 'var(--diary-yellow-fg)' },
-  green: { bg: 'var(--diary-green-badge)', fg: 'var(--diary-green-fg)' }
-} as const;
-
-function selectedStyle(v: DayColor) {
+// Build class strings using Tailwind arbitrary values so Nuxt UI forwards them
+const selectedClass = (v: DayColor) => {
   if (v === 'neutral') {
-    return { backgroundColor: 'var(--diary-neutral-bg)', color: 'var(--diary-neutral-fg)' } as const;
+    return 'bg-[var(--diary-neutral-bg)] text-[var(--diary-neutral-fg)]';
   }
-  const t = tokenMap[v];
-  return { backgroundColor: t.bg, color: t.fg } as const;
-}
+  if (v === 'red') return 'bg-[var(--diary-red-badge)] text-[var(--diary-red-fg)]';
+  if (v === 'yellow') return 'bg-[var(--diary-yellow-badge)] text-[var(--diary-yellow-fg)]';
+  if (v === 'green') return 'bg-[var(--diary-green-badge)] text-[var(--diary-green-fg)]';
+  return '';
+};
 
-function outlineStyle(v: DayColor) {
+const outlineClass = (v: DayColor) => {
   if (v === 'neutral') {
-    return { color: 'var(--diary-neutral-fg)', '--tw-ring-color': 'var(--diary-neutral-bg)' } as any;
+    return 'text-[var(--diary-neutral-fg)] ring-1 ring-inset ring-[var(--diary-neutral-bg)] bg-transparent';
   }
-  const t = tokenMap[v];
-  return { color: t.fg, '--tw-ring-color': t.bg } as any;
-}
+  if (v === 'red') return 'text-[var(--diary-red-fg)] ring-1 ring-inset ring-[var(--diary-red-badge)] bg-transparent';
+  if (v === 'yellow') return 'text-[var(--diary-yellow-fg)] ring-1 ring-inset ring-[var(--diary-yellow-badge)] bg-transparent';
+  if (v === 'green') return 'text-[var(--diary-green-fg)] ring-1 ring-inset ring-[var(--diary-green-badge)] bg-transparent';
+  return '';
+};
 
 // Sync local state whenever entry, date, or open state changes
 watch(
@@ -166,11 +165,11 @@ watch(
             <UButton
               v-for="option in moodOptions"
               :key="option.value"
-              :variant="color === option.value ? 'solid' : 'outline'"
+              :variant="color === option.value ? 'solid' : 'ghost'"
               color="neutral"
               size="sm"
-              class="rounded-full"
-              :style="color === option.value ? selectedStyle(option.value) : outlineStyle(option.value)"
+              class="rounded-full transition-colors"
+              :class="color === option.value ? selectedClass(option.value) : outlineClass(option.value)"
               @click="selectColor(option.value)"
             >
               {{ option.label }}

@@ -25,7 +25,7 @@ const autoCollapse = ref<boolean>(props.defaultAutoCollapse);
 const open = ref<boolean>(!autoCollapse.value);
 
 // Measure width from longest label (no wrap) with padding
-const labels = ['Tracker', 'Diary', 'Habits', 'Milestones', 'Edit Day', 'Change Layout', 'Other Options', 'Edit Habits', 'Add Habit', 'Theme', 'Settings', 'Sign Out'];
+const labels = ['Tracker', 'Diary', 'Habits', 'Edit Day', 'Change Layout', 'Other Options', 'Edit Habits', 'Add Habit', 'Theme', 'Settings', 'Sign Out'];
 const basePadding = 24; // px per side padding applied to container
 const rowGutter = 6; // not used directly but kept for semantics
 const sidebarWidth = ref<number>(180);
@@ -51,7 +51,6 @@ function recomputeWidth() {
     'Sign Out': 0,
     'Diary': 0,
     'Habits': 0,
-    'Milestones': 0,
     'Edit Day': 24,
     'Edit Habits': 0,
     'Add Habit': 0
@@ -175,12 +174,11 @@ watch(anyPopoverOpen, (isOpen) => {
 });
 
 // View navigation and active state
-const current = computed(() => {
-  const p = route.path;
+const current = computed<'home' | 'diary' | 'habits'>(() => {
+  const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/diary')) return 'diary';
   if (p.startsWith('/app/habits')) return 'habits';
-  if (p.startsWith('/app/milestones')) return 'milestones';
   return 'home';
 });
 
@@ -196,6 +194,12 @@ watch(current, () => {
 // (moved declarations above)
 
 const activeView = computed(() => pendingView.value ?? current.value);
+
+// Whether there are any view-specific options to display
+const hasOptions = computed(() => {
+  const v = pendingView.value ?? current.value;
+  return v === 'diary' || v === 'habits';
+});
 const viewButtonClass = (view: string) => {
   const base = 'justify-start transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
@@ -235,11 +239,32 @@ const {
   showMonthFlowWeekSeparator,
   setMonthFlowWeekSeparator,
   expandMonthsWithData,
-  setExpandMonthsWithData
+  setExpandMonthsWithData,
+  theme,
+  setTheme
 } = useUserPreferences();
+
+// Resolve effective theme for selection (system -> current color mode)
+const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
+const effectiveTheme = computed<'light' | 'dark'>(() => (theme.value === 'system' ? (colorMode.value as 'light' | 'dark') : (theme.value as 'light' | 'dark')));
 
 // Habits actions
 const { open: openHabitsManager } = useHabitsManager();
+
+// Sign out functionality
+const { signOut, signingOut } = useSignOut();
+
+// Open options modal
+const openOptionsModal = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('open-options-modal'));
+  }
+};
+
+// Handle sign out
+const handleSignOut = async () => {
+  await signOut();
+};
 
 // share pinned/width with layout so it can push content
 const { setPinned, setWidth } = useSidebarState();
@@ -322,19 +347,10 @@ watch([autoCollapse, sidebarWidth], () => {
             to="/app/habits"
             @click="pendingView='habits'"
           />
-          <UButton
-            label="Milestones"
-            :variant="activeView === 'milestones' ? 'solid' : 'ghost'"
-            :color="activeView === 'milestones' ? 'primary' : 'neutral'"
-            :class="viewButtonClass('milestones')"
-            size="md"
-            to="/app/milestones"
-            @click="pendingView='milestones'"
-          />
         </div>
 
         <!-- Section: Options (view-specific) -->
-        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
+        <div v-if="hasOptions" class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
           <div class="h-px flex-1 bg-neutral-600/40" />
           <span class="px-2 font-semibold">Options</span>
           <div class="h-px flex-1 bg-neutral-600/40" />
@@ -401,7 +417,11 @@ watch([autoCollapse, sidebarWidth], () => {
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
-                    <USwitch :model-value="showMonthFlowWeekSeparator" @update:model-value="setMonthFlowWeekSeparator" />
+                    <USwitch
+                      :model-value="showMonthFlowWeekSeparator"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setMonthFlowWeekSeparator"
+                    />
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1">
@@ -410,7 +430,11 @@ watch([autoCollapse, sidebarWidth], () => {
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
-                    <USwitch :model-value="expandMonthsWithData" @update:model-value="setExpandMonthsWithData" />
+                    <USwitch
+                      :model-value="expandMonthsWithData"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setExpandMonthsWithData"
+                    />
                   </div>
                 </div>
               </template>
@@ -427,6 +451,70 @@ watch([autoCollapse, sidebarWidth], () => {
             </UTooltip>
           </div>
         </template>
+
+        <!-- Section: App -->
+        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
+          <div class="h-px flex-1 bg-neutral-600/40" />
+          <span class="px-2 font-semibold">App</span>
+          <div class="h-px flex-1 bg-neutral-600/40" />
+        </div>
+
+        <!-- App options -->
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between w-full h-9 px-3">
+            <span class="text-sm font-medium text-default -ml-0.5">Theme</span>
+            <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
+              <UButton
+                variant="ghost"
+                color="neutral"
+                size="xs"
+                icon="i-lucide-sun"
+                :class="[
+                  'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
+                  effectiveTheme === 'light'
+                    ? 'bg-neutral-200 text-black hover:!bg-white dark:hover:!bg-white/60'
+                    : 'text-muted hover:!bg-neutral-700/30'
+                ]"
+                :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
+                aria-label="Light theme"
+                @click="setTheme('light')"
+              />
+              <UButton
+                variant="ghost"
+                color="neutral"
+                size="xs"
+                icon="i-lucide-moon-star"
+                :class="[
+                  'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
+                  effectiveTheme === 'dark'
+                    ? 'bg-[var(--ui-color-neutral-900)] text-[var(--ui-text-highlighted)] hover:!bg-[var(--ui-color-neutral-800)]'
+                    : 'text-muted hover:!bg-neutral-700/30'
+                ]"
+                :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
+                aria-label="Dark theme"
+                @click="setTheme('dark')"
+              />
+            </UFieldGroup>
+          </div>
+
+          <UButton
+            label="Settings"
+            color="neutral"
+            variant="ghost"
+            class="w-full justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            size="md"
+            @click="openOptionsModal"
+          />
+          <UButton
+            :loading="signingOut"
+            label="Sign Out"
+            color="error"
+            variant="ghost"
+            class="w-full justify-start transition-colors hover:bg-error/10"
+            size="md"
+            @click="handleSignOut"
+          />
+        </div>
 
         <!-- Expand if autoCollapse true and user wants to pin -->
         <!-- Removed bottom pin row in auto-collapse; pin is now in header row -->
