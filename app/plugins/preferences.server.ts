@@ -23,12 +23,27 @@ export default defineNuxtPlugin(() => {
     const htmlAttrs: Record<string, string> = {}
     if (neutral) htmlAttrs['data-neutral'] = neutral
 
+    const baseCss = `
+:root{
+  --font-sans:'${bodyFamily}', 'Segoe UI','Helvetica Neue',Arial,sans-serif;
+  --font-display:'${titleFamily}','Segoe UI','Helvetica Neue',Arial,sans-serif;
+  --ui-radius:0.5rem;
+}
+body{
+  font-family:var(--font-sans,'Source Sans 3','Segoe UI','Helvetica Neue',Arial,sans-serif);
+  font-feature-settings:"liga","kern";
+}
+:is(h1,h2,h3,h4,h5,h6){
+  font-family:var(--font-display,var(--font-sans,'Source Sans 3','Segoe UI','Helvetica Neue',Arial,sans-serif));
+}
+`;
+
     useHead({
       htmlAttrs,
       style: [
         {
           key: 'tracker-early-fonts',
-          children: `:root{--font-sans:'${bodyFamily}', 'Segoe UI','Helvetica Neue',Arial,sans-serif;--font-display:'${titleFamily}','Segoe UI','Helvetica Neue',Arial,sans-serif;}`
+          children: baseCss
         }
       ]
     })
@@ -36,4 +51,3 @@ export default defineNuxtPlugin(() => {
     // noop
   }
 })
-
