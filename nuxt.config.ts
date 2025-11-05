@@ -41,6 +41,9 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
+      link: [
+        { rel: 'preload', as: 'style', href: '/_nuxt/assets/main.css' }
+      ],
       script: [
         {
           key: 'tracker-early-prefs',
@@ -52,16 +55,47 @@ export default defineNuxtConfig({
   fonts: {
     provider: 'google',
     defaults: {
+      preload: true,
       weights: [400, 500, 600],
       styles: ['normal'],
-      subsets: ['latin'],
+      subsets: ['latin']
     },
     families: [
-      { name: 'IBM Plex Sans' },
-      { name: 'Figtree' },
-      { name: 'Source Sans 3' },
-      { name: 'Outfit' },
-      { name: 'Inter' },
+      {
+        name: 'IBM Plex Sans',
+        fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
+        preload: true,
+        global: true
+      },
+      {
+        name: 'Figtree',
+        fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
+        preload: true,
+        global: true
+      },
+      {
+        name: 'Source Sans 3',
+        fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
+        preload: true,
+        global: true
+      },
+      {
+        name: 'Outfit',
+        fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
+        preload: true,
+        global: true
+      },
+      {
+        name: 'Inter',
+        fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui'],
+        preload: true,
+        global: true
+      },
+      {
+        name: 'Geist',
+        provider: 'none',
+        fallbacks: ['Segoe UI', 'Helvetica Neue', 'Arial', 'system-ui']
+      }
     ],
   },
   hub: {

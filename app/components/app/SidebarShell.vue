@@ -178,15 +178,17 @@ const viewButtonClass = (view: string) => {
 const sidebarStyle = computed(() => {
   const width = `${sidebarWidth.value}px`;
   const position = 'fixed';
+  const radius = 'var(--ui-radius, 0.5rem)';
   const top = autoCollapse.value
     ? (headerAnchored.value ? 'var(--app-header-h, 48px)' : '50%')
     : 'var(--app-header-h, 48px)';
   const transform = autoCollapse.value && !headerAnchored.value ? 'translateY(-50%)' : 'none';
   const bottom = autoCollapse.value ? 'auto' : '0';
   const minHeight = autoCollapse.value ? '66vh' : undefined;
+  const backgroundBase = 'rgb(241, 245, 249)'; // slate-100 fallback
   const backgroundColor = autoCollapse.value
-    ? 'var(--app-sidebar-bg)'
-    : 'color-mix(in srgb, var(--app-sidebar-bg) 92%, transparent)';
+    ? `var(--app-sidebar-bg, ${backgroundBase})`
+    : `color-mix(in srgb, var(--app-sidebar-bg, ${backgroundBase}) 92%, transparent)`;
 
   return {
     width,
@@ -195,7 +197,14 @@ const sidebarStyle = computed(() => {
     transform,
     bottom,
     minHeight,
-    backgroundColor
+    backgroundColor,
+    border: '1px solid var(--ui-border, rgba(148, 163, 184, 0.4))',
+    borderTopLeftRadius: '0',
+    borderBottomLeftRadius: '0',
+    borderTopRightRadius: radius,
+    borderBottomRightRadius: radius,
+    boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
+    backdropFilter: autoCollapse.value ? undefined : 'blur(12px)'
   } as Record<string, string | undefined>;
 });
 
