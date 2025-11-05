@@ -155,11 +155,22 @@ export function useUserPreferences() {
     isDirty.value = false;
 
     if (import.meta.client) {
+      const html = document.documentElement;
+      const expectedBody = `'${fontMap[String(merged.bodyFont)]}', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+      const expectedTitle = `'${fontMap[String(merged.titleFont)]}','Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+      const currentSans = html.style.getPropertyValue('--font-sans');
+      const currentDisplay = html.style.getPropertyValue('--font-display');
+      const currentNeutral = html.getAttribute('data-neutral') || 'neutral';
+
       if (typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== merged.theme) {
         colorMode.preference = merged.theme;
       }
-      applyFonts(merged.bodyFont, merged.titleFont);
-      applyNeutralPalette(merged.neutralPalette);
+      if (currentSans.trim() !== expectedBody || currentDisplay.trim() !== expectedTitle) {
+        applyFonts(merged.bodyFont, merged.titleFont);
+      }
+      if (currentNeutral !== merged.neutralPalette) {
+        applyNeutralPalette(merged.neutralPalette);
+      }
       writeLocalCache(merged, manualUpdatedAt.value);
     }
     // server: no remap
