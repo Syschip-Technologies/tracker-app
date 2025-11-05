@@ -41,9 +41,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      link: [
-        { rel: 'preload', as: 'style', href: '/_nuxt/assets/main.css' }
-      ],
+      link: [],
       script: [
         {
           key: 'tracker-early-prefs',

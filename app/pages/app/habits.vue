@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ ssr: false, appView: 'habits' });
+definePageMeta({ appView: 'habits' });
 </script>
 
 <template>

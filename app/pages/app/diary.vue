@@ -5,7 +5,6 @@
 // Use auth middleware and default layout to show email verification banner
 definePageMeta({ 
   middleware: 'auth',
-  ssr: false,
   appView: 'diary'
 });
 
