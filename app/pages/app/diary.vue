@@ -426,13 +426,8 @@ onMounted(async () => {
     window.addEventListener('diary:go-to-day', handleGoToDayEvent as EventListener);
   }
 
-  // Prefer cached state on refresh; only fetch if not yet ready.
-  if (!dataReady.value) {
-    await loadData();
-  } else {
-    // Optionally revalidate in background if stale; loadData handles TTL.
-    loadData({ silent: true });
-  }
+  // Non-blocking: always load silently if we already have cache
+  loadData({ silent: dataReady.value });
   
   // Scroll to bottom (current month) if mode is 'recent'
   if (mode.value === 'recent') {
@@ -465,6 +460,17 @@ watch(dataReady, (ready) => {
   if (ready && pendingGoToDay.value) {
     handleCardClick(pendingGoToDay.value);
     pendingGoToDay.value = null;
+  }
+});
+
+// When data becomes ready (first load without cache), scroll for 'recent' mode
+watch(dataReady, async (ready) => {
+  if (ready && mode.value === 'recent') {
+    await nextTick();
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'smooth'
+    });
   }
 });
 
