@@ -5,7 +5,7 @@ export function useSidebarState() {
   const { sidebarPinned, setSidebarPinned } = useUserPreferences();
 
   const pinned = useState<boolean>('sidebar.pinned', () => sidebarPinned.value);
-  const width = useState<number>('sidebar.width', () => 180);
+  const width = useState<number>('sidebar.width', () => 208);
 
   watch(sidebarPinned, (value) => {
     if (pinned.value !== value) {

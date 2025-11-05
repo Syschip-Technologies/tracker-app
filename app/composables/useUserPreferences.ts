@@ -85,6 +85,12 @@ export function useUserPreferences() {
 
     document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
+
+    // Persist as cookies for SSR pre-paint
+    try {
+      document.cookie = `tracker-font-body=${encodeURIComponent(String(bodyFont))};path=/;max-age=31536000`;
+      document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
+    } catch {}
   };
 
   const applyNeutralPalette = (palette: NeutralPalette) => {
@@ -94,6 +100,11 @@ export function useUserPreferences() {
     const target = isDark ? palette : 'neutral';
     if (!app.ui) app.ui = {};
     app.ui.colors = { ...(app.ui.colors || {}), neutral: target };
+    // Keep SSR and pre-paint in sync
+    try {
+      document.documentElement.setAttribute('data-neutral', palette as unknown as string);
+      document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
+    } catch {}
   };
 
   const applyPreferences = (prefs: Partial<UserPreferences>, options: { updatedAt?: string | null } = {}) => {

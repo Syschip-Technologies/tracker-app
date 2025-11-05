@@ -24,44 +24,11 @@ const submitEditDay = () => {
 const autoCollapse = ref<boolean>(props.defaultAutoCollapse);
 const open = ref<boolean>(!autoCollapse.value);
 
-// Measure width from longest label (no wrap) with padding
-const labels = ['Tracker', 'Diary', 'Habits', 'Edit Day', 'Change Layout', 'Other Options', 'Edit Habits', 'Add Habit', 'Theme', 'Settings', 'Sign Out'];
-const basePadding = 24; // px per side padding applied to container
-const rowGutter = 6; // not used directly but kept for semantics
-const sidebarWidth = ref<number>(180);
-
-function measureTextWidth(text: string, font = '16px var(--font-sans)') {
-  if (!import.meta.client) return text.length * 8;
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return text.length * 8;
-  // Pull the resolved font-sans stack for accuracy
-  const css = getComputedStyle(document.documentElement).getPropertyValue('--font-sans')?.trim();
-  ctx.font = `16px ${css || 'Outfit, sans-serif'}`;
-  return Math.ceil(ctx.measureText(text).width);
-}
-
-function recomputeWidth() {
-  const extras: Record<string, number> = {
-    'Tracker': 56, // logo + collapse button space
-    'Change Layout': 28, // trailing chevron and spacing
-    'Other Options': 28, // trailing chevron and spacing
-    'Theme': 96, // inline toggle group width allowance
-    'Settings': 0,
-    'Sign Out': 0,
-    'Diary': 0,
-    'Habits': 0,
-    'Edit Day': 24,
-    'Edit Habits': 0,
-    'Add Habit': 0
-  };
-  const widths = labels.map(l => measureTextWidth(l) + (extras[l] || 0));
-  const max = Math.max(...widths, 80);
-  sidebarWidth.value = Math.ceil(max + basePadding * 2);
-}
+// Fixed width to avoid measurement-induced shifts pre-hydration
+const DEFAULT_SIDEBAR_WIDTH = 208;
+const sidebarWidth = ref<number>(DEFAULT_SIDEBAR_WIDTH);
 
 onMounted(() => {
-  recomputeWidth();
   if (import.meta.client) {
     const openFromHeader = () => {
       if (!autoCollapse.value) return;

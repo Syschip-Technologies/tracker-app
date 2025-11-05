@@ -106,6 +106,83 @@
   --ui-ghost-outline: var(--ui-color-neutral-800);
 }
 
+/* Pre-paint neutral palette overrides: apply base + sidebar tokens from <html data-neutral> */
+/* Light mode */
+:root[data-neutral="slate"] {
+  --ui-bg: var(--color-slate-50);
+  --ui-bg-muted: var(--color-slate-100);
+  --ui-bg-elevated: var(--color-slate-200);
+  --ui-border: var(--color-slate-300);
+  --app-sidebar-bg: var(--color-slate-100);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-slate-200);
+}
+:root[data-neutral="gray"] {
+  --ui-bg: var(--color-gray-50);
+  --ui-bg-muted: var(--color-gray-100);
+  --ui-bg-elevated: var(--color-gray-200);
+  --ui-border: var(--color-gray-300);
+  --app-sidebar-bg: var(--color-gray-100);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-gray-200);
+}
+:root[data-neutral="zinc"] {
+  --ui-bg: var(--color-zinc-50);
+  --ui-bg-muted: var(--color-zinc-100);
+  --ui-bg-elevated: var(--color-zinc-200);
+  --ui-border: var(--color-zinc-300);
+  --app-sidebar-bg: var(--color-zinc-100);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-zinc-200);
+}
+:root[data-neutral="stone"] {
+  --ui-bg: var(--color-stone-50);
+  --ui-bg-muted: var(--color-stone-100);
+  --ui-bg-elevated: var(--color-stone-200);
+  --ui-border: var(--color-stone-300);
+  --app-sidebar-bg: var(--color-stone-100);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-stone-200);
+}
+
+/* Dark mode */
+.dark[data-neutral="slate"] {
+  --ui-bg: var(--color-slate-900);
+  --ui-bg-muted: var(--color-slate-800);
+  --ui-bg-elevated: var(--color-slate-800);
+  --ui-border: var(--color-slate-800);
+  --app-sidebar-bg: var(--color-slate-800);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-slate-600);
+}
+.dark[data-neutral="gray"] {
+  --ui-bg: var(--color-gray-900);
+  --ui-bg-muted: var(--color-gray-800);
+  --ui-bg-elevated: var(--color-gray-800);
+  --ui-border: var(--color-gray-800);
+  --app-sidebar-bg: var(--color-gray-800);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-gray-600);
+}
+.dark[data-neutral="zinc"] {
+  --ui-bg: var(--color-zinc-900);
+  --ui-bg-muted: var(--color-zinc-800);
+  --ui-bg-elevated: var(--color-zinc-800);
+  --ui-border: var(--color-zinc-800);
+  --app-sidebar-bg: var(--color-zinc-800);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-zinc-600);
+}
+.dark[data-neutral="stone"] {
+  --ui-bg: var(--color-stone-900);
+  --ui-bg-muted: var(--color-stone-800);
+  --ui-bg-elevated: var(--color-stone-800);
+  --ui-border: var(--color-stone-800);
+  --app-sidebar-bg: var(--color-stone-800);
+  --app-sidebar-popover-bg: var(--app-sidebar-bg);
+  --app-sidebar-toggle-bg: var(--color-stone-600);
+}
+
 
 body {
   font-family: var(--font-sans);
