@@ -280,7 +280,7 @@ watch([autoCollapse, sidebarWidth], () => {
     <div
       v-show="open || !autoCollapse"
       :class="[
-        'border border-default shadow-sm rounded-r-md',
+        'app-sidebar border border-default shadow-sm rounded-r-md',
         autoCollapse ? '' : 'backdrop-blur-md'
       ]"
       :style="sidebarStyle"

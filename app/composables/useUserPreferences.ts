@@ -53,19 +53,6 @@ export function useUserPreferences() {
     ...schemaDefaults
   };
 
-  const state = useState<UserPreferences>('user.preferences.state', () => ({
-    ...baseDefaults
-  }));
-
-  const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
-  const isHydrated = useState<boolean>('user.preferences.hydrated', () => false);
-  const isFetching = useState<boolean>('user.preferences.fetching', () => false);
-  const isSaving = useState<boolean>('user.preferences.saving', () => false);
-  const isApplying = useState<boolean>('user.preferences.applying', () => false);
-  const isDirty = useState<boolean>('user.preferences.dirty', () => false);
-  // Monotonic sequence to guard against out-of-order server responses
-  const writeSeq = useState<number>('user.preferences.writeSeq', () => 0);
-
   const fontMap: Record<string, string> = {
     'ibm-plex-sans': 'IBM Plex Sans',
     'outfit': 'Outfit',
@@ -76,6 +63,52 @@ export function useUserPreferences() {
     'inter': 'Inter',
     'geist': 'Geist'
   };
+
+  const cookieDefaults: Partial<UserPreferences> = {};
+
+  const readCookie = (name: string): string | null => {
+    if (!import.meta.client) return null;
+    try {
+      const parts = document.cookie.split(';');
+      for (const part of parts) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith(name + '=')) {
+          return decodeURIComponent(trimmed.slice(name.length + 1));
+        }
+      }
+    } catch {}
+    return null;
+  };
+
+  if (import.meta.client) {
+    const bodyCookie = readCookie('tracker-font-body');
+    const titleCookie = readCookie('tracker-font-title');
+    const neutralCookie = readCookie('tracker-neutral');
+
+    if (bodyCookie && fontMap[bodyCookie]) {
+      cookieDefaults.bodyFont = bodyCookie as BodyFont;
+    }
+    if (titleCookie && fontMap[titleCookie]) {
+      cookieDefaults.titleFont = titleCookie as TitleFont;
+    }
+    if (neutralCookie && ['neutral', 'slate', 'gray', 'zinc', 'stone'].includes(neutralCookie)) {
+      cookieDefaults.neutralPalette = neutralCookie as NeutralPalette;
+    }
+  }
+
+  const state = useState<UserPreferences>('user.preferences.state', () => ({
+    ...baseDefaults,
+    ...cookieDefaults
+  }));
+
+  const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
+  const isHydrated = useState<boolean>('user.preferences.hydrated', () => false);
+  const isFetching = useState<boolean>('user.preferences.fetching', () => false);
+  const isSaving = useState<boolean>('user.preferences.saving', () => false);
+  const isApplying = useState<boolean>('user.preferences.applying', () => false);
+  const isDirty = useState<boolean>('user.preferences.dirty', () => false);
+  // Monotonic sequence to guard against out-of-order server responses
+  const writeSeq = useState<number>('user.preferences.writeSeq', () => 0);
 
   const applyFonts = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
