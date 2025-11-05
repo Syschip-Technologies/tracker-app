@@ -10,10 +10,10 @@
 
 
 :root {
-  /* Font families - define once; colors fall back to Nuxt UI tokens */
-  --font-sans: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-  --font-title: var(--font-display);
+  /* Font family defaults; actual values are injected pre-paint */
+  --font-sans-default: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-display-default: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-title-default: var(--font-display-default);
 
   /* Color scheme */
   color-scheme: light;
@@ -185,18 +185,24 @@
 
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, var(--font-sans-default));
   font-feature-settings: "liga", "kern";
 }
 
 :is(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--font-display);
+  font-family: var(--font-display, var(--font-display-default));
 }
 
 /* Month accordion headers and counters use title font */
 .month-accordion-header,
 .month-accordion-counter {
-  font-family: var(--font-display);
+  font-family: var(--font-display, var(--font-display-default));
+}
+
+.app-sidebar {
+  border-top-right-radius: var(--ui-radius, 0.5rem);
+  border-bottom-right-radius: var(--ui-radius, 0.5rem);
+  background-color: var(--app-sidebar-bg, var(--ui-bg-muted));
 }
 
 /* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
