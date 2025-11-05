@@ -36,34 +36,28 @@ export default defineNuxtRouteMiddleware(() => {
   const radius = getCookieValue(cookieHeader, 'tracker-ui-radius');
   const colorMode = getCookieValue(cookieHeader, 'nuxt-color-mode');
 
-  const htmlAttrs: Record<string, string> = {};
+  const htmlAttrs: Record<string, any> = {};
 
   if (neutral) {
     htmlAttrs['data-neutral'] = neutral;
   }
 
-  if (colorMode === 'dark') {
-    htmlAttrs.class = 'dark';
-  } else if (colorMode === 'light') {
-    htmlAttrs.class = '';
-  }
-
-  const inlineStyles: string[] = [];
+  const style: Record<string, string> = {};
 
   if (bodyKey && FONT_MAP[bodyKey]) {
-    inlineStyles.push(`--font-sans:'${FONT_MAP[bodyKey]}', 'Segoe UI','Helvetica Neue',Arial,sans-serif`);
+    style['--font-sans'] = `'${FONT_MAP[bodyKey]}', 'Segoe UI','Helvetica Neue',Arial,sans-serif`;
   }
 
   if (titleKey && FONT_MAP[titleKey]) {
     const titleFamily = `'${FONT_MAP[titleKey]}','Segoe UI','Helvetica Neue',Arial,sans-serif`;
-    inlineStyles.push(`--font-display:${titleFamily}`);
-    inlineStyles.push(`--font-title:${titleFamily}`);
+    style['--font-display'] = titleFamily;
+    style['--font-title'] = titleFamily;
   }
 
-  inlineStyles.push(`--ui-radius:${radius ?? '0.5rem'}`);
+  style['--ui-radius'] = radius ?? '0.5rem';
 
-  if (inlineStyles.length) {
-    htmlAttrs.style = inlineStyles.join(';');
+  if (Object.keys(style).length > 0) {
+    htmlAttrs.style = style;
   }
 
   useHead({
