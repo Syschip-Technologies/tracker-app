@@ -220,8 +220,9 @@ const {
   setTheme
 } = useUserPreferences();
 
-// Resolve effective theme for selection (system -> current color mode)
-const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
+// Theme selection highlights: resolve system from cookie on SSR
+const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light'|'dark'|null)) : null;
+const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serverMode ?? 'light' } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (theme.value === 'system' ? (colorMode.value as 'light' | 'dark') : (theme.value as 'light' | 'dark')));
 
 // Habits actions
@@ -280,7 +281,7 @@ watch([autoCollapse, sidebarWidth], () => {
     <div
       v-show="open || !autoCollapse"
       :class="[
-        'app-sidebar border border-default shadow-sm rounded-r-md',
+        'app-sidebar border border-default shadow-sm rounded-r-xs',
         autoCollapse ? '' : 'backdrop-blur-md'
       ]"
       :style="sidebarStyle"

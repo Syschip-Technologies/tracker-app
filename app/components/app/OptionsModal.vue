@@ -159,7 +159,16 @@ const handleSignOut = async () => {
                   />
                 </div>
 
-                
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <label class="text-sm font-medium">Dark Theme Palette</label>
+                  <USelect
+                    v-model="neutralPaletteModel"
+                    :items="neutralPaletteOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-48"
+                  />
+                </div>
 
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
                   <label class="text-sm font-medium">Body Font</label>
@@ -183,14 +192,6 @@ const handleSignOut = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <label class="text-sm font-medium">Dark Theme Color Mode</label>
-                  <URadioGroup
-                    v-model="neutralPaletteModel"
-                    orientation="horizontal"
-                    :items="neutralPaletteOptions"
-                  />
-                </div>
               </div>
             </div>
 
