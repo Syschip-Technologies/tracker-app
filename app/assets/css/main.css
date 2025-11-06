@@ -30,9 +30,9 @@
   --ui-text-highlighted: var(--ui-color-neutral-950);
 
   /* App sidebar tokens */
-  --app-sidebar-bg: var(--ui-color-neutral-100);
+  --app-sidebar-bg: var(--ui-color-neutral-200);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
-  --app-sidebar-toggle-bg: var(--ui-color-neutral-200);
+  --app-sidebar-toggle-bg: var(--ui-color-neutral-300);
 
   /* Diary card tokens (light) */
   --diary-red-bg: var(--color-red-300);
@@ -106,6 +106,40 @@
   /* Ghost placeholder outline (dark) */
   --ui-ghost-outline: var(--ui-color-neutral-800);
 }
+
+body {
+  font-family: var(--font-sans, var(--font-sans-default));
+  font-feature-settings: "liga", "kern";
+}
+
+:is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-display, var(--font-display-default));
+}
+
+/* Month accordion headers and counters use title font */
+.month-accordion-header,
+.month-accordion-counter {
+  font-family: var(--font-display, var(--font-display-default));
+}
+
+.app-sidebar {
+  border-top-right-radius: var(--ui-radius, 0.5rem);
+  border-bottom-right-radius: var(--ui-radius, 0.5rem);
+  background-color: var(--app-sidebar-bg, var(--ui-bg-muted));
+}
+
+/* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
+.font-ibm-plex-sans { font-family: 'IBM Plex Sans', sans-serif; }
+.font-figtree { font-family: 'Figtree', sans-serif; }
+.font-source-sans-3 { font-family: 'Source Sans 3', sans-serif; }
+.font-outfit { font-family: 'Outfit', sans-serif; }
+.font-inter { font-family: 'Inter', sans-serif; }
+.font-geist { font-family: 'Geist', sans-serif; }
+
+.fade-enter-active,
+.fade-leave-active { transition: opacity 150ms ease; }
+.fade-enter-from,
+.fade-leave-to { opacity: 0; }
 
 /* Pre-paint neutral palette overrides: apply base + sidebar tokens from <html data-neutral> */
 /* Light mode */
@@ -183,38 +217,3 @@
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-stone-600);
 }
-
-
-body {
-  font-family: var(--font-sans, var(--font-sans-default));
-  font-feature-settings: "liga", "kern";
-}
-
-:is(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--font-display, var(--font-display-default));
-}
-
-/* Month accordion headers and counters use title font */
-.month-accordion-header,
-.month-accordion-counter {
-  font-family: var(--font-display, var(--font-display-default));
-}
-
-.app-sidebar {
-  border-top-right-radius: var(--ui-radius, 0.5rem);
-  border-bottom-right-radius: var(--ui-radius, 0.5rem);
-  background-color: var(--app-sidebar-bg, var(--ui-bg-muted));
-}
-
-/* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
-.font-ibm-plex-sans { font-family: 'IBM Plex Sans', sans-serif; }
-.font-figtree { font-family: 'Figtree', sans-serif; }
-.font-source-sans-3 { font-family: 'Source Sans 3', sans-serif; }
-.font-outfit { font-family: 'Outfit', sans-serif; }
-.font-inter { font-family: 'Inter', sans-serif; }
-.font-geist { font-family: 'Geist', sans-serif; }
-
-.fade-enter-active,
-.fade-leave-active { transition: opacity 150ms ease; }
-.fade-enter-from,
-.fade-leave-to { opacity: 0; }
