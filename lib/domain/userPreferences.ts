@@ -4,6 +4,8 @@ export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
 export const diaryLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
 const coerceFont = (v: unknown) => (v === 'source-sans-pro' ? 'source-sans-3' : v);
+const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_MONTH = new Date().getMonth() + 1;
 export const bodyFontSchema = z.preprocess(
   coerceFont,
   z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree', 'inter', 'geist'])
@@ -23,7 +25,10 @@ export const userPreferencesSchema = z.object({
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
-  neutralPalette: neutralPaletteSchema.default('neutral')
+  neutralPalette: neutralPaletteSchema.default('neutral'),
+  diaryYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
+  diaryMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
+  diaryShowMonths: z.boolean().default(false)
 });
 
 export const userPreferencesPatchSchema = userPreferencesSchema.partial();

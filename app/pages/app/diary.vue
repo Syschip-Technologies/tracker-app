@@ -339,7 +339,7 @@ const getISOWeekInfo = (dateKey: string) => {
   return { week, year: weekYear };
 };
 
-const ensureMonthSummary = (targetYear: number, targetMonth: number): MonthSummary => {
+function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSummary {
   const existing = months.value.find((m) => m.year === targetYear && m.month === targetMonth);
   if (existing) {
     return existing;
@@ -357,7 +357,7 @@ const ensureMonthSummary = (targetYear: number, targetMonth: number): MonthSumma
     counts: { green: 0, yellow: 0, red: 0 },
     isEmpty: true
   };
-};
+}
 
 type WeekMeta = {
   id: string;

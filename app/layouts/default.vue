@@ -1,5 +1,5 @@
 <script setup lang="ts">
-
+import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 const isSidebarOpen = ref(false);
 const isOptionsModalOpen = ref(false);
 
@@ -20,6 +20,36 @@ if (import.meta.client) {
 
 const { status } = useSaveStatus();
 const { pinned, width } = useSidebarState();
+
+// Habits modals: centralize sequencing
+const habitsManager = useHabitsManager();
+const { addHabit } = habitsManager;
+const { close: closeHabitsManager } = habitsManager;
+const { open: openAddHabit } = useAddHabit();
+
+const onHabitSave = (habit: any) => {
+  addHabit(habit);
+};
+
+const launchAddHabitModal = async () => {
+  if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
+  closeHabitsManager();
+  await nextTick();
+  await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+  if (import.meta.client) console.debug('[Habits] Opening AddHabit modal');
+  openAddHabit();
+};
+
+onMounted(() => {
+  if (!import.meta.client) return;
+  window.addEventListener('habits:add-habit', launchAddHabitModal);
+});
+
+onBeforeUnmount(() => {
+  if (!import.meta.client) return;
+  window.removeEventListener('habits:add-habit', launchAddHabitModal);
+});
+
 </script>
 
 <template>
@@ -31,7 +61,9 @@ const { pinned, width } = useSidebarState();
     <OptionsModal
       v-model:open="isOptionsModalOpen"
     />
-    <HabitsManagerModal />
+    <HabitsManagerModal @add-habit="launchAddHabitModal" />
+    <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
+    <AddHabitModal @save="onHabitSave" />
     <main
       class="flex-1 px-0 pt-0 pb-10 sm:px-10 lg:px-20 transition-all duration-300 ease-in-out"
       :style="Object.assign({ marginTop: 'calc(var(--app-header-h, 48px) - 8px)' }, pinned ? { marginLeft: width + 'px' } : {})"

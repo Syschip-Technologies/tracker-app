@@ -52,6 +52,23 @@ export function useUserPreferences() {
   const baseDefaults: UserPreferences = {
     ...schemaDefaults
   };
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+
+  const clampYear = (value: number) => {
+    if (Number.isNaN(value)) return currentYear;
+    return Math.min(Math.max(1900, value), currentYear);
+  };
+
+  const clampMonth = (value: number, year: number) => {
+    if (Number.isNaN(value)) return currentMonth;
+    let next = Math.min(Math.max(1, value), 12);
+    if (year === currentYear && next > currentMonth) {
+      next = currentMonth;
+    }
+    return next;
+  };
 
   const fontMap: Record<string, string> = {
     'ibm-plex-sans': 'IBM Plex Sans',
@@ -66,8 +83,7 @@ export function useUserPreferences() {
 
   const cookieDefaults: Partial<UserPreferences> = {};
 
-  const readCookie = (name: string): string | null => {
-    if (!import.meta.client) return null;
+  const readCookieClient = (name: string): string | null => {
     try {
       const parts = document.cookie.split(';');
       for (const part of parts) {
@@ -80,20 +96,52 @@ export function useUserPreferences() {
     return null;
   };
 
-  if (import.meta.client) {
-    const bodyCookie = readCookie('tracker-font-body');
-    const titleCookie = readCookie('tracker-font-title');
-    const neutralCookie = readCookie('tracker-neutral');
+  const readCookieServer = (name: string): string | null => {
+    try {
+      const headers = useRequestHeaders(['cookie']);
+      const source = headers.cookie || '';
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const match = source.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
+      if (!match) return null;
+      try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+    } catch {
+      return null;
+    }
+  };
 
-    if (bodyCookie && fontMap[bodyCookie]) {
-      cookieDefaults.bodyFont = bodyCookie as BodyFont;
-    }
-    if (titleCookie && fontMap[titleCookie]) {
-      cookieDefaults.titleFont = titleCookie as TitleFont;
-    }
-    if (neutralCookie && ['neutral', 'slate', 'gray', 'zinc', 'stone'].includes(neutralCookie)) {
-      cookieDefaults.neutralPalette = neutralCookie as NeutralPalette;
-    }
+  const getCookie = (name: string) => import.meta.server ? readCookieServer(name) : import.meta.client ? readCookieClient(name) : null;
+
+  // Bootstrap defaults from cookies for SSR + CSR
+  const bodyCookie = getCookie('tracker-font-body');
+  const titleCookie = getCookie('tracker-font-title');
+  const neutralCookie = getCookie('tracker-neutral');
+  const pinnedCookie = getCookie('tracker-sidebar-pinned');
+  const showMonthsCookie = getCookie('tracker-diary-show-months');
+  const yearCookie = getCookie('tracker-diary-year');
+  const monthCookie = getCookie('tracker-diary-month');
+
+  if (bodyCookie && fontMap[bodyCookie]) {
+    cookieDefaults.bodyFont = bodyCookie as BodyFont;
+  }
+  if (titleCookie && fontMap[titleCookie]) {
+    cookieDefaults.titleFont = titleCookie as TitleFont;
+  }
+  if (neutralCookie && ['neutral', 'slate', 'gray', 'zinc', 'stone'].includes(neutralCookie)) {
+    cookieDefaults.neutralPalette = neutralCookie as NeutralPalette;
+  }
+  if (pinnedCookie != null) {
+    cookieDefaults.sidebarPinned = pinnedCookie === '1' || pinnedCookie === 'true';
+  }
+  if (showMonthsCookie != null) {
+    cookieDefaults.diaryShowMonths = showMonthsCookie === '1' || showMonthsCookie === 'true';
+  }
+  if (yearCookie) {
+    const y = Number(yearCookie);
+    if (Number.isFinite(y)) cookieDefaults.diaryYear = clampYear(y);
+  }
+  if (monthCookie) {
+    const m = Number(monthCookie);
+    if (Number.isFinite(m)) cookieDefaults.diaryMonth = clampMonth(m, cookieDefaults.diaryYear ?? clampYear(new Date().getFullYear()));
   }
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
@@ -326,6 +374,9 @@ export function useUserPreferences() {
   const setSidebarPinned = (value: boolean) => {
     if (state.value.sidebarPinned === value) return;
     state.value = { ...state.value, sidebarPinned: value };
+    if (import.meta.client) {
+      try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+    }
   };
 
   const setMonthFlowWeekSeparator = (value: boolean) => {
@@ -370,6 +421,36 @@ export function useUserPreferences() {
     }
   };
 
+  const setDiaryYear = (value: number) => {
+    const nextYear = clampYear(value);
+    const nextMonth = clampMonth(state.value.diaryMonth, nextYear);
+    if (state.value.diaryYear === nextYear && state.value.diaryMonth === nextMonth) return;
+    state.value = { ...state.value, diaryYear: nextYear, diaryMonth: nextMonth };
+    if (import.meta.client) {
+      try {
+        document.cookie = `tracker-diary-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
+        document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
+      } catch {}
+    }
+  };
+
+  const setDiaryMonth = (value: number) => {
+    const nextMonth = clampMonth(value, state.value.diaryYear);
+    if (state.value.diaryMonth === nextMonth) return;
+    state.value = { ...state.value, diaryMonth: nextMonth };
+    if (import.meta.client) {
+      try { document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch {}
+    }
+  };
+
+  const setDiaryShowMonths = (value: boolean) => {
+    if (state.value.diaryShowMonths === value) return;
+    state.value = { ...state.value, diaryShowMonths: value };
+    if (import.meta.client) {
+      try { document.cookie = `tracker-diary-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+    }
+  };
+
   // removed setNeutralColor
 
   return {
@@ -382,6 +463,9 @@ export function useUserPreferences() {
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
     neutralPalette: computed(() => state.value.neutralPalette),
+    diaryYear: computed(() => state.value.diaryYear),
+    diaryMonth: computed(() => state.value.diaryMonth),
+    diaryShowMonths: computed(() => state.value.diaryShowMonths),
     // neutralColor removed
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
@@ -395,6 +479,9 @@ export function useUserPreferences() {
     setTheme,
     setBodyFont,
     setTitleFont,
-    setNeutralPalette
+    setNeutralPalette,
+    setDiaryYear,
+    setDiaryMonth,
+    setDiaryShowMonths
   };
 }
