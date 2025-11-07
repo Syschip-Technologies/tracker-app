@@ -384,9 +384,6 @@ function resetForm() {
                   <div class="flex items-center justify-between gap-3 flex-wrap text-sm text-default">
                     <div class="flex items-center gap-2">
                       <span>Measure</span>
-                      <UTooltip text="Count logs how many times something is done, not a measurement unit.">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
-                      </UTooltip>
                       <USelectMenu
                         v-model="measurementCategory"
                         :items="measurementCategoryItems"
