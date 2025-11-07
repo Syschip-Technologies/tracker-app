@@ -20,9 +20,13 @@ const submitEditDay = () => {
   editDayInput.value = '';
 };
 
-// Sidebar behavior
-const autoCollapse = ref<boolean>(props.defaultAutoCollapse);
-const open = ref<boolean>(!autoCollapse.value);
+// Sidebar behavior (derive from persisted preference)
+const { pinned, setPinned, setWidth } = useSidebarState();
+const autoCollapse = computed({
+  get: () => !pinned.value,
+  set: (v: boolean) => setPinned(!v)
+});
+const open = ref<boolean>(pinned.value);
 
 // Fixed width to avoid measurement-induced shifts pre-hydration
 const DEFAULT_SIDEBAR_WIDTH = 208;
@@ -42,13 +46,13 @@ onMounted(() => {
     };
     const pinFromHeader = () => {
       cancelHeaderCloseTimers();
-      autoCollapse.value = false;
+      setPinned(true);
       headerHoverOpen.value = false;
       open.value = true;
     };
     const autoFromHeader = () => {
       cancelHeaderCloseTimers();
-      autoCollapse.value = true;
+      setPinned(false);
       headerHoverOpen.value = false;
       open.value = false;
     };
@@ -103,6 +107,14 @@ function scheduleHeaderClose() {
     headerCloseTimer = null;
   }, 120);
 }
+// Keep open state aligned with pinned on changes
+watch(pinned, (isPinned) => {
+  if (isPinned) {
+    open.value = true;
+  } else if (!headerAnchored.value && !sidebarHovering.value) {
+    open.value = false;
+  }
+});
 // View-specific popovers open state (declare before any watchers/computeds use them)
 const layoutPopoverOpen = ref(false);
 const otherOptionsPopoverOpen = ref(false);
@@ -243,10 +255,8 @@ const handleSignOut = async () => {
   await signOut();
 };
 
-// share pinned/width with layout so it can push content
-const { setPinned, setWidth } = useSidebarState();
-watch([autoCollapse, sidebarWidth], () => {
-  setPinned(!autoCollapse.value);
+// share width with layout so it can push content
+watch(sidebarWidth, () => {
   setWidth(sidebarWidth.value);
 }, { immediate: true });
 

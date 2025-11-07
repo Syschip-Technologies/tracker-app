@@ -1,25 +1,17 @@
 <script setup lang="ts">
+import { ref, computed, watch } from 'vue';
 
-const emit = defineEmits<{
-  save: [habit: any]
-}>();
-
+const emit = defineEmits<{ save: [habit: any] }>();
 const { isOpen, close } = useAddHabit();
 
+// Safer modal model: simple mirror
 const modalOpen = computed({
   get: () => isOpen.value,
-  set: (value: boolean) => {
-    if (!value) {
-      // When closing, save if form is valid
-      if (canSave.value) {
-        handleSave();
-      } else {
-        close();
-        resetForm();
-      }
-    }
-  }
+  set: (value: boolean) => { isOpen.value = value; }
 });
+
+// Reset form when modal closes
+watch(isOpen, (v) => { if (!v) resetForm(); });
 
 // Form state
 const title = ref('');
@@ -30,72 +22,244 @@ const trackingMode = ref<'boolean' | 'measured'>('boolean');
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
 const goalValue = ref<number | null>(null);
 const goalUnit = ref('');
+const measurementCategory = ref<'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money'>('time');
+const measurementUnit = ref('');
+const measurementEveryCount = ref(1);
+const measurementEveryInterval = ref(1);
+const measurementEveryUnit = ref<'day' | 'week' | 'month'>('day');
+const customCountLabel = ref(false);
+const customCountSingular = ref('');
+const customCountPlural = ref('');
 const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
 const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
 
-// Computed frequency label
-const frequencyLabel = computed(() => {
-  const count = frequencyCount.value;
-  const interval = frequencyInterval.value;
-  const unit = frequencyUnit.value;
-
-  if (count === 1 && interval === 1 && unit === 'day') return 'Daily';
-  if (count === 1 && interval === 1 && unit === 'week') return 'Weekly';
-  if (count === 1 && interval === 2 && unit === 'week') return 'Fortnightly';
-  
-  return `${count}x/${interval === 1 ? unit : interval + ' ' + unit + 's'}`;
-});
-
-// Frequency options
+// Options
 const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
 const intervalOptions = Array.from({ length: 7 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
 
-// Frequency unit options with pluralization
 const unitOptions = computed(() => [
   { label: frequencyInterval.value === 1 ? 'day' : 'days', value: 'day' },
   { label: frequencyInterval.value === 1 ? 'week' : 'weeks', value: 'week' },
   { label: frequencyInterval.value === 1 ? 'month' : 'months', value: 'month' }
 ]);
 
-// Goal direction options
+const measurementPeriodOptions = computed(() => [
+  { label: measurementEveryInterval.value === 1 ? 'day' : 'days', value: 'day' },
+  { label: measurementEveryInterval.value === 1 ? 'week' : 'weeks', value: 'week' },
+  { label: measurementEveryInterval.value === 1 ? 'month' : 'months', value: 'month' }
+]);
+
+// For Report daily: free selection up to 10 for numeric dropdowns
+const booleanIntervalOptions = computed(() => Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 })));
+
+const booleanFrequencyBadge = computed(() => {
+  const interval = frequencyInterval.value;
+  const unit = frequencyUnit.value;
+  if (interval === 1 && unit === 'day') return 'Daily';
+  if (interval === 1 && unit === 'week') return 'Weekly';
+  if (interval === 1 && unit === 'month') return 'Monthly';
+  if (unit === 'week' && interval === 2) return 'Fortnightly';
+  // Fallbacks
+  if (interval === 2 && unit === 'month') return 'Every 2 months';
+  return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
+});
+
+type MeasurementCategory = 'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money';
+
+const measurementCategoryItems: Array<{ label: string; value: MeasurementCategory }> = [
+  { label: 'Time', value: 'time' },
+  { label: 'Count', value: 'count' },
+  { label: 'Distance', value: 'distance' },
+  { label: 'Volume', value: 'volume' },
+  { label: 'Weight', value: 'weight' },
+  { label: 'Energy', value: 'energy' },
+  { label: 'Money', value: 'money' }
+];
+
+const measurementUnitsMap: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string }>> = {
+  time: [
+    { label: 'Minutes', value: 'min' },
+    { label: 'Hours', value: 'hr' }
+  ],
+  distance: [
+    { label: 'Kilometers', value: 'km' },
+    { label: 'Meters', value: 'm' },
+    { label: 'Miles', value: 'mi' }
+  ],
+  volume: [
+    { label: 'Milliliters', value: 'ml' },
+    { label: 'Liters', value: 'l' },
+    { label: 'Fluid ounces', value: 'fl oz' },
+    { label: 'Cups', value: 'cups' }
+  ],
+  weight: [
+    { label: 'Grams', value: 'g' },
+    { label: 'Kilograms', value: 'kg' },
+    { label: 'Pounds', value: 'lb' }
+  ],
+  energy: [
+    { label: 'Calories (kcal)', value: 'kcal' },
+    { label: 'Kilojoules (kJ)', value: 'kJ' }
+  ],
+  money: [
+    { label: 'US Dollar ($)', value: 'USD' },
+    { label: 'Indian Rupee (₹)', value: 'INR' },
+    { label: 'Euro (€)', value: 'EUR' },
+    { label: 'Chinese Yuan (¥)', value: 'CNY' }
+  ]
+};
+
+const measurementUnitOptions = computed(() => {
+  if (measurementCategory.value === 'count') return [];
+  return measurementUnitsMap[measurementCategory.value] ?? [];
+});
+
+// Time format selector for Time category
+type TimeFormat = 'hh:mm' | 'mm:ss' | 'hh:mm:ss' | 'minutes' | 'hours';
+const timeFormat = ref<TimeFormat>('minutes');
+const timeFormatOptions = [
+  { label: 'hh:mm', value: 'hh:mm' },
+  { label: 'mm:ss', value: 'mm:ss' },
+  { label: 'hh:mm:ss', value: 'hh:mm:ss' },
+  { label: 'minutes', value: 'minutes' },
+  { label: 'hours', value: 'hours' }
+];
+const goalValueTime = ref<number | null>(null);
+const timeHours = ref<number | null>(null);
+const timeMinutes = ref<number | null>(null);
+const timeSeconds = ref<number | null>(null);
+const timeUnitLabel = computed(() => {
+  if (timeFormat.value === 'hours') return (goalValueTime.value ?? 0) === 1 ? 'hr' : 'hrs';
+  // minutes default
+  return (goalValueTime.value ?? 0) === 1 ? 'min' : 'mins';
+});
+
+// Radio items
 const directionOptions = [
   { label: 'At least', value: 'at-least' },
   { label: 'At most', value: 'at-most' }
 ];
 
-// Missed entry options
 const missedOptions = [
   { label: 'Neutral', value: 'neutral' },
   { label: 'Not done', value: 'not-done' }
 ];
 
+const trackMethodOptions = [
+  { label: 'Report daily', value: 'boolean', info: 'Log once per day as done/not done.' },
+  { label: 'Track a number', value: 'measured', info: 'Capture a quantity like time, distance, money, etc.' }
+];
+
+const countLabelSingularResolved = computed(() => customCountLabel.value && customCountSingular.value.trim() ? customCountSingular.value.trim() : 'time');
+const countLabelPluralResolved = computed(() => customCountLabel.value && customCountPlural.value.trim() ? customCountPlural.value.trim() : 'times');
+const countLabelDisplay = computed(() => measurementEveryCount.value === 1 ? countLabelSingularResolved.value : countLabelPluralResolved.value);
+
+// Guards to keep dependent fields valid
+watch(measurementCategory, (category) => {
+  if (category === 'count') {
+    measurementUnit.value = '';
+    goalUnit.value = '';
+    goalValue.value = null;
+    return;
+  }
+  const next = measurementUnitOptions.value[0]?.value || '';
+  measurementUnit.value = next;
+  goalUnit.value = next;
+});
+
+watch(timeFormat, (fmt) => {
+  if (measurementCategory.value !== 'time') return;
+  if (fmt === 'minutes') {
+    measurementUnit.value = 'min';
+  } else if (fmt === 'hours') {
+    measurementUnit.value = 'hr';
+  }
+});
+
+watch(measurementUnitOptions, (options) => {
+  if (measurementCategory.value === 'count') return;
+  if (!options.find((o) => o.value === measurementUnit.value)) {
+    const next = options[0]?.value || '';
+    measurementUnit.value = next;
+    goalUnit.value = next;
+  }
+});
+
+watch(measurementUnit, (unit) => {
+  if (measurementCategory.value === 'count') return;
+  goalUnit.value = unit;
+});
+
+// Save enablement
 const canSave = computed(() => {
   if (!title.value.trim()) return false;
-  if (trackingMode.value === 'measured' && (!goalValue.value || !goalUnit.value.trim())) return false;
+  if (trackingMode.value === 'measured' && measurementCategory.value !== 'count') {
+    if (measurementCategory.value === 'time') {
+      if (timeFormat.value === 'minutes' || timeFormat.value === 'hours') {
+        if (!goalValueTime.value) return false;
+      } else {
+        const hh = timeHours.value ?? 0;
+        const mm = timeMinutes.value ?? 0;
+        const ss = timeSeconds.value ?? 0;
+        if ((hh + mm + ss) <= 0) return false;
+      }
+    } else {
+      if (!goalValue.value || !measurementUnit.value) return false;
+    }
+  }
   return true;
 });
 
 const handleSave = () => {
   if (!canSave.value) return;
 
+  const measurementConfig = trackingMode.value === 'measured'
+    ? (
+      measurementCategory.value === 'count'
+        ? { category: 'count', count: {
+            amount: measurementEveryCount.value,
+            interval: measurementEveryInterval.value,
+            unit: measurementEveryUnit.value,
+            labels: { singular: countLabelSingularResolved.value, plural: countLabelPluralResolved.value }
+          } }
+        : (
+            measurementCategory.value === 'time'
+            ? (
+                (timeFormat.value === 'minutes' || timeFormat.value === 'hours')
+                  ? { category: 'time', format: timeFormat.value, goal: {
+                      direction: goalDirection.value,
+                      value: goalValueTime.value,
+                      unit: timeFormat.value === 'hours' ? 'hr' : 'min'
+                    }, unit: (timeFormat.value === 'hours' ? 'hr' : 'min'), cadence: {
+                      interval: measurementEveryInterval.value,
+                      unit: measurementEveryUnit.value
+                    } }
+                  : { category: 'time', format: timeFormat.value, parts: {
+                      hh: timeHours.value ?? 0,
+                      mm: timeMinutes.value ?? 0,
+                      ss: timeSeconds.value ?? 0
+                    }, cadence: {
+                      interval: measurementEveryInterval.value,
+                      unit: measurementEveryUnit.value
+                    } }
+              )
+            : { category: measurementCategory.value, goal: {
+                direction: goalDirection.value,
+                value: goalValue.value,
+                unit: goalUnit.value.trim()
+              }, unit: measurementUnit.value, cadence: {
+                interval: measurementEveryInterval.value,
+                unit: measurementEveryUnit.value
+              } }
+          )
+    )
+    : null;
+
   const habit = {
     title: title.value.trim(),
-    frequency: {
-      count: frequencyCount.value,
-      interval: frequencyInterval.value,
-      unit: frequencyUnit.value
-    },
-    tracking: {
-      mode: trackingMode.value,
-      ...(trackingMode.value === 'measured' && {
-        goal: {
-          direction: goalDirection.value,
-          value: goalValue.value,
-          unit: goalUnit.value.trim()
-        }
-      })
-    },
+    frequency: { count: frequencyCount.value, interval: frequencyInterval.value, unit: frequencyUnit.value },
+    tracking: { mode: trackingMode.value, ...(measurementConfig ? { measurement: measurementConfig } : {}) },
     missedEntryMode: missedEntryMode.value,
     startDate: startDate.value,
     endDate: endDate.value
@@ -106,7 +270,7 @@ const handleSave = () => {
   resetForm();
 };
 
-const resetForm = () => {
+function resetForm() {
   title.value = '';
   frequencyCount.value = 1;
   frequencyInterval.value = 1;
@@ -115,10 +279,18 @@ const resetForm = () => {
   goalDirection.value = 'at-least';
   goalValue.value = null;
   goalUnit.value = '';
+  measurementCategory.value = 'count';
+  measurementUnit.value = '';
+  measurementEveryCount.value = 1;
+  measurementEveryInterval.value = 1;
+  measurementEveryUnit.value = 'day';
+  customCountLabel.value = false;
+  customCountSingular.value = '';
+  customCountPlural.value = '';
   missedEntryMode.value = 'neutral';
   startDate.value = todayKey();
   endDate.value = null;
-};
+}
 </script>
 
 <template>
@@ -127,156 +299,187 @@ const resetForm = () => {
       <div class="max-h-[80vh] overflow-y-auto">
         <UCard>
           <div class="space-y-4">
-          <!-- Header -->
-          <div>
-            <h2 class="text-xl font-semibold tracking-tight text-default">New Habit</h2>
-            <div class="mt-2 border-b border-default/60" />
-          </div>
-
-          <!-- Habit Name -->
-          <section class="pb-4 border-b border-default/20">
-            <div class="space-y-2.5">
-              <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">Habit Name</div>
-              <UInput
-                v-model="title"
-                placeholder="e.g., Morning Exercise, Read for 30 minutes"
-                size="lg"
-                maxlength="60"
-                class="w-full"
-                autofocus
-              >
-                <template #trailing>
-                  <span class="text-xs text-muted">{{ title.length }}/60</span>
-                </template>
-              </UInput>
+            <!-- Header -->
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight text-default">New Habit</h2>
+              <div class="mt-2 border-b border-default/60" />
             </div>
-          </section>
 
-          <!-- How often? -->
-          <section class="pb-4 border-b border-default/20">
-            <div class="space-y-2.5">
-              <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">How often?</div>
-              <div class="flex items-center gap-3 flex-wrap">
-                <USelect
-                  v-model="frequencyCount"
-                  :items="countOptions"
-                  option-attribute="label"
-                  value-attribute="value"
-                  size="md"
-                  class="w-20"
-                />
-                <span class="text-sm text-default font-medium">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
-                <span class="text-sm text-default font-medium">every</span>
-                <USelect
-                  v-model="frequencyInterval"
-                  :items="intervalOptions"
-                  option-attribute="label"
-                  value-attribute="value"
-                  size="md"
-                  class="w-20"
-                />
-                <USelect
-                  v-model="frequencyUnit"
-                  :items="unitOptions"
-                  option-attribute="label"
-                  value-attribute="value"
-                  size="md"
-                  class="w-28"
-                />
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-2">
-                  {{ frequencyLabel }}
-                </span>
+            <!-- Habit Name -->
+            <section class="pb-4 border-b border-default/20">
+              <div class="space-y-2.5">
+                <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">Habit Name</div>
+                <UInput v-model="title" placeholder="e.g., Morning Exercise, Read for 30 minutes" size="lg" maxlength="60" class="w-full" autofocus>
+                  <template #trailing>
+                    <span class="text-xs text-muted">{{ title.length }}/60</span>
+                  </template>
+                </UInput>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <!-- How do you track this habit? -->
-          <section class="pb-4 border-b border-default/20">
-            <div class="space-y-2.5">
-              <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">How do you track this habit?</div>
-              <URadioGroup
-                v-model="trackingMode"
-                :items="[
-                  { label: 'Done | Not Done', value: 'boolean' },
-                  { label: 'Measured', value: 'measured' }
-                ]"
-              />
-
-              <!-- Goal fields (shown when Measured is selected) -->
-              <div v-if="trackingMode === 'measured'" class="flex items-center gap-2 rounded-md bg-default/20 ml-6">
-                <USelect
-                  v-model="goalDirection"
-                  :items="directionOptions"
-                  option-attribute="label"
-                  value-attribute="value"
-                  size="md"
-                  class="w-40"
-                />
-                <UInput
-                  v-model.number="goalValue"
-                  type="number"
-                  placeholder="0"
-                  size="md"
-                  class="w-20"
-                  min="0"
-                />
-                <UInput
-                  v-model="goalUnit"
-                  placeholder="e.g., mins, pages, kms"
-                  size="md"
-                  class="w-44"
-                />
-              </div>
-            </div>
-          </section>
-
-          <!-- Other options -->
-          <section>
-            <div class="space-y-4">
-              <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">Other Options</div>
-
-              <!-- Missed entry handling -->
+            <!-- Track method -->
+            <section class="pb-4 border-b border-default/20">
               <div class="space-y-3">
-                <UFormField label="Mark days where you've missed an entry as:">
-                  <URadioGroup
-                    v-model="missedEntryMode"
-                    :items="missedOptions"
-                  />
-                </UFormField>
+                <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">How do you track this habit?</div>
+                <URadioGroup
+                  v-model="trackingMode"
+                  :items="trackMethodOptions"
+                  orientation="horizontal"
+                  :ui="{ wrapper: 'grid grid-cols-2 gap-2', item: 'w-full', label: 'w-full' }"
+                  label-key="label"
+                  value-key="value"
+                  description-key="_"
+                >
+                  <template #label="{ item }">
+                    <div class="flex items-center w-full">
+                      <span class="text-sm text-default font-medium">{{ item.label }}</span>
+                      <UTooltip :text="item.info">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted ml-1.5" />
+                      </UTooltip>
+                    </div>
+                  </template>
+                </URadioGroup>
               </div>
+            </section>
 
-              <!-- Date range -->
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <UFormField label="Start Date">
-                  <UInput
-                    v-model="startDate"
-                    type="date"
-                    size="md"
-                    class="w-full"
-                  />
-                </UFormField>
-                <UFormField label="End Date (optional)">
-                  <UInput
-                    v-model="endDate"
-                    type="date"
-                    size="md"
-                    class="w-full"
-                    placeholder="Never"
-                  />
-                </UFormField>
+            <!-- Tracking Details -->
+            <section class="pb-4 border-b border-default/20">
+              <div class="space-y-3">
+                <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">Tracking Details</div>
+                <div v-if="trackingMode === 'boolean'" class="text-sm text-default">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <USelect
+                      v-model="frequencyCount"
+                      :items="countOptions"
+                      value-key="value"
+                      label-key="label"
+                      size="md"
+                      class="w-20"
+                    />
+                    <span class="text-sm text-default font-medium">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
+                    <span class="text-sm text-default font-medium">every</span>
+                    <USelect
+                      v-model="frequencyInterval"
+                      :items="booleanIntervalOptions"
+                      value-key="value"
+                      label-key="label"
+                      size="md"
+                      class="w-20"
+                    />
+                    <USelect
+                      v-model="frequencyUnit"
+                      :items="unitOptions"
+                      value-key="value"
+                      label-key="label"
+                      size="md"
+                      class="w-28"
+                    />
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-2">
+                      {{ booleanFrequencyBadge }}
+                    </span>
+                  </div>
+                </div>
+                <div v-else class="space-y-3">
+                  <!-- Row 1: Measure {dimension} with Format (for time) -->
+                  <div class="flex items-center justify-between gap-3 flex-wrap text-sm text-default">
+                    <div class="flex items-center gap-2">
+                      <span>Measure</span>
+                      <USelectMenu v-model="measurementCategory" :items="measurementCategoryItems" value-key="value" class="min-w-30">
+                        <template #option="{ option }">
+                          <div class="flex items-center justify-between w-full px-2 py-1">
+                            <span>{{ option.label }}</span>
+                            <UTooltip v-if="option.value==='count'" text="Count logs how many times something is done, not a measurement unit.">
+                              <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                            </UTooltip>
+                          </div>
+                        </template>
+                      </USelectMenu>
+                    </div>
+                    <div v-if="measurementCategory === 'time'" class="flex items-center gap-2">
+                      <span>Format</span>
+                      <USelect v-model="timeFormat" :items="timeFormatOptions" value-key="value" label-key="label" class="w-36" />
+                    </div>
+                  </div>
+
+                  <!-- Row 2: Remaining selectors based on dimension -->
+                  <div class="flex items-center gap-2 flex-wrap text-sm text-default">
+                    <template v-if="measurementCategory === 'count'">
+                      <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" class="w-20" />
+                      <span>{{ countLabelDisplay }}</span>
+                      <span>every</span>
+                      <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-20" />
+                      <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-28" />
+                    </template>
+                    <template v-else-if="measurementCategory === 'time'">
+                      <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
+                        <UInput v-model.number="goalValueTime" type="number" placeholder="0" size="md" class="w-24" min="0" />
+                        <span>{{ timeUnitLabel }}</span>
+                      </template>
+                      <template v-else>
+                        <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
+                          <UInput v-model.number="timeHours" type="number" placeholder="hh" size="md" class="w-16" min="0" />
+                          <span>:</span>
+                        </template>
+                        <UInput v-model.number="timeMinutes" type="number" placeholder="mm" size="md" class="w-16" min="0" max="59" />
+                        <template v-if="timeFormat !== 'hh:mm'">
+                          <span>:</span>
+                          <UInput v-model.number="timeSeconds" type="number" placeholder="ss" size="md" class="w-16" min="0" max="59" />
+                        </template>
+                      </template>
+                      <span>every</span>
+                      <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-20" />
+                      <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-28" />
+                    </template>
+                    <template v-else>
+                      <UInput v-model.number="goalValue" type="number" placeholder="0" size="md" class="w-24" min="0" />
+                      <USelect v-model="measurementUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="md" class="min-w-28" />
+                      <span>every</span>
+                      <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-20" />
+                      <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-28" />
+                    </template>
+                  </div>
+                  <div v-if="measurementCategory === 'count'" class="flex items-center gap-2">
+                    <USwitch v-model="customCountLabel" size="sm" />
+                    <span class="text-sm text-default">Custom Label</span>
+                    <UTooltip text="rename “time/times” (e.g., set/sets, lap/laps).">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                    </UTooltip>
+                  </div>
+                  <div v-if="measurementCategory === 'count' && customCountLabel" class="flex flex-col sm:flex-row gap-3">
+                    <UInput v-model="customCountSingular" placeholder="singular (e.g., set)" />
+                    <UInput v-model="customCountPlural" placeholder="plural (e.g., sets)" />
+                  </div>
+                </div>
               </div>
+            </section>
+
+            <!-- Other options -->
+            <section>
+              <div class="space-y-4">
+                <div class="text-sm font-semibold text-[var(--ui-text-section-title)]">Other Options</div>
+
+                <div class="space-y-3">
+                  <UFormField label="Mark days where you've missed an entry as:">
+                    <URadioGroup v-model="missedEntryMode" :items="missedOptions" />
+                  </UFormField>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <UFormField label="Start Date">
+                    <UInput v-model="startDate" type="date" size="md" class="w-full" />
+                  </UFormField>
+                  <UFormField label="End Date (optional)">
+                    <UInput v-model="endDate" type="date" size="md" class="w-full" placeholder="Never" />
+                  </UFormField>
+                </div>
+              </div>
+            </section>
+
+            <!-- Actions -->
+            <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
+              <UButton color="neutral" variant="ghost" size="md" @click="close">Cancel</UButton>
+              <UButton color="primary" size="md" :disabled="!canSave" @click="handleSave">Create Habit</UButton>
             </div>
-          </section>
-
-          <!-- Actions -->
-          <div class="flex justify-end gap-3 pt-6 border-t border-gray-200 dark:border-gray-700">
-            <UButton color="neutral" variant="ghost" size="md" @click="close">
-              Cancel
-            </UButton>
-            <UButton color="primary" size="md" :disabled="!canSave" @click="handleSave">
-              Create Habit
-            </UButton>
-          </div>
           </div>
         </UCard>
       </div>

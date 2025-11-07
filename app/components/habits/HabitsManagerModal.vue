@@ -5,7 +5,6 @@ const emit = defineEmits<{
 }>();
 
 const { isOpen, close, open, activeHabits, archivedHabits, addHabit, reorderHabits } = useHabitsManager();
-const { open: openAddHabit } = useAddHabit();
 
 const draggedIndex = ref<number | null>(null);
 
@@ -27,22 +26,23 @@ const handleDrop = (index: number) => {
 const modalOpen = computed({
   get: () => isOpen.value,
   set: (value: boolean) => {
-    if (!value) {
+    if (value) {
+      open();
+    } else {
       close();
-      return;
     }
-    open();
   }
 });
 
 const handleAddHabit = () => {
-  openAddHabit();
+  if (import.meta.client) console.debug('[Habits] Add Habit clicked');
+  // Delegate opening to layout to avoid modal stacking quirks
   emit('add-habit');
+  if (import.meta.client) {
+    window.dispatchEvent(new CustomEvent('habits:add-habit'));
+  }
 };
 
-const handleSaveHabit = (habit: any) => {
-  addHabit(habit);
-};
 
 const handleEditHabit = (habit: any, index: number) => {
   // TODO: Implement edit functionality
@@ -64,6 +64,24 @@ const getFrequencyLabel = (frequency: any) => {
 
   return `${count}x/${interval === 1 ? unit : interval + ' ' + unit + 's'}`;
 };
+
+function displayMeasurement(tracking: any) {
+  // Back-compat for old shape: tracking.goal
+  const goal = tracking?.measurement?.goal || tracking?.goal;
+  const category = tracking?.measurement?.category;
+  if (goal && goal.value && goal.unit) {
+    return `${goal.direction === 'at-least' ? 'At least' : 'At most'} ${goal.value} ${goal.unit}`;
+  }
+  if (category === 'count') {
+    const cfg = tracking?.measurement?.count;
+    if (cfg) {
+      const label = cfg.amount === 1 ? (cfg.labels?.singular || 'time') : (cfg.labels?.plural || 'times');
+      const period = cfg.interval === 1 ? cfg.unit : `${cfg.interval} ${cfg.unit}s`;
+      return `${cfg.amount} ${label} / ${period}`;
+    }
+  }
+  return 'Measured';
+}
 </script>
 
 <template>
@@ -108,7 +126,7 @@ const getFrequencyLabel = (frequency: any) => {
                     </template>
                     <template v-if="habit.tracking.mode === 'measured'">
                       <span>·</span>
-                      <span>{{ habit.tracking.goal.direction === 'at-least' ? 'At least' : 'At most' }} {{ habit.tracking.goal.value }} {{ habit.tracking.goal.unit }}</span>
+                      <span>{{ displayMeasurement(habit.tracking) }}</span>
                     </template>
                   </div>
                 </div>
@@ -151,6 +169,5 @@ const getFrequencyLabel = (frequency: any) => {
     </template>
   </UModal>
 
-  <!-- Add Habit Modal -->
-  <AddHabitModal @save="handleSaveHabit" />
+  <!-- Add Habit Modal rendered at layout level -->
 </template>
