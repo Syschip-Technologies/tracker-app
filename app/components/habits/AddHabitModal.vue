@@ -138,7 +138,7 @@ const timeUnitLabel = computed(() => {
 // Radio items
 const directionOptions = [
   { label: 'At least', value: 'at-least' },
-  { label: 'At most', value: 'at-most' }
+  { label: 'Limit to', value: 'at-most' }
 ];
 
 const missedOptions = [
@@ -331,7 +331,6 @@ function resetForm() {
                   :ui="{ wrapper: 'grid grid-cols-2 gap-2', item: 'w-full', label: 'w-full' }"
                   label-key="label"
                   value-key="value"
-                  description-key="_"
                 >
                   <template #label="{ item }">
                     <div class="flex items-center w-full">
@@ -344,7 +343,13 @@ function resetForm() {
                 </URadioGroup>
 
                 <div class="space-y-3">
-                  <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-xl border border-default/25 bg-default/5 p-3">
+                  <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-xl border border-default/25 bg-neutral-500/10 p-3">
+                    <div class="flex items-center gap-2 mb-3">
+                      <USelect v-model="goalDirection" :items="directionOptions" value-key="value" label-key="label" class="w-32" />
+                      <UTooltip text="At least: aim to meet or exceed your target. Limit to: stay at or below your target.">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                      </UTooltip>
+                    </div>
                     <div class="flex items-center gap-3 flex-wrap">
                       <USelect
                         v-model="frequencyCount"
@@ -378,7 +383,13 @@ function resetForm() {
                     </div>
                   </div>
 
-                  <div v-else class="space-y-3 rounded-xl border border-default/25 bg-default/5 p-3 text-sm text-default">
+                  <div v-else class="space-y-3 rounded-xl border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
+                    <div class="flex items-center gap-2">
+                      <USelect v-model="goalDirection" :items="directionOptions" value-key="value" label-key="label" class="w-32" />
+                      <UTooltip text="At least: aim to meet or exceed your target. Limit to: stay at or below your target.">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                      </UTooltip>
+                    </div>
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
                     <div class="flex items-center justify-between gap-3 flex-wrap">
                       <div class="flex items-center gap-2">
