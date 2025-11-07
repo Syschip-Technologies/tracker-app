@@ -433,9 +433,14 @@ watch(sidebarWidth, () => {
         <template v-else-if="(pendingView ?? current)==='habits'">
           <div class="flex flex-col gap-1">
             <UButton label="Edit Habits" color="neutral" variant="ghost" class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" @click="openHabitsManager()" />
-            <UTooltip text="Coming soon">
-              <UButton label="Add Habit" color="neutral" variant="ghost" class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" disabled />
-            </UTooltip>
+            <UButton
+              label="Add Habit"
+              color="neutral"
+              variant="ghost"
+              class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              size="md"
+              @click="() => { if (import.meta.client) window.dispatchEvent(new CustomEvent('habits:add-habit')); }"
+            />
           </div>
         </template>
 
