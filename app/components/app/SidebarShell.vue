@@ -239,6 +239,11 @@ const effectiveTheme = computed<'light' | 'dark'>(() => (theme.value === 'system
 
 // Habits actions
 const { open: openHabitsManager } = useHabitsManager();
+const openAddHabitFromSidebar = () => {
+  if (import.meta.client) {
+    window.dispatchEvent(new CustomEvent('habits:add-habit'));
+  }
+};
 
 // Sign out functionality
 const { signOut, signingOut } = useSignOut();
@@ -439,7 +444,7 @@ watch(sidebarWidth, () => {
               variant="ghost"
               class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
-              @click="() => { if (import.meta.client) window.dispatchEvent(new CustomEvent('habits:add-habit')); }"
+              @click="openAddHabitFromSidebar"
             />
           </div>
         </template>
