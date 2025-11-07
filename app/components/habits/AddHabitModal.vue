@@ -391,15 +391,13 @@ function resetForm() {
                         :search-input="false"
                         class="min-w-30"
                       >
-                        <template #option="{ option }">
-                          <div class="flex items-center w-full px-2 py-1">
-                            <span class="flex items-center gap-1.5">
-                              <span>{{ option.label }}</span>
-                              <UTooltip v-if="option.value==='count'" text="Count logs how many times something is done, not a measurement unit.">
-                                <UIcon name="i-lucide-info" class="size-4 text-muted" />
-                              </UTooltip>
-                            </span>
-                          </div>
+                        <template #item-label="{ item }">
+                          <span class="flex items-center gap-1.5">
+                            <span>{{ item.label }}</span>
+                            <UTooltip v-if="item.value === 'count'" text="Count logs how many times something is done, not a measurement unit.">
+                              <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                            </UTooltip>
+                          </span>
                         </template>
                       </USelectMenu>
                     </div>
