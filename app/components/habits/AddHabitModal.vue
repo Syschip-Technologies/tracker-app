@@ -384,7 +384,16 @@ function resetForm() {
                   <div class="flex items-center justify-between gap-3 flex-wrap text-sm text-default">
                     <div class="flex items-center gap-2">
                       <span>Measure</span>
-                      <USelectMenu v-model="measurementCategory" :items="measurementCategoryItems" value-key="value" class="min-w-30">
+                      <UTooltip text="Count logs how many times something is done, not a measurement unit.">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                      </UTooltip>
+                      <USelectMenu
+                        v-model="measurementCategory"
+                        :items="measurementCategoryItems"
+                        value-key="value"
+                        :search-input="false"
+                        class="min-w-30"
+                      >
                         <template #option="{ option }">
                           <div class="flex items-center justify-between w-full px-2 py-1">
                             <span>{{ option.label }}</span>
