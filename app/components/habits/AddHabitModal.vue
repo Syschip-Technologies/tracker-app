@@ -351,7 +351,7 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         :search-input="false"
-                        class="w-36"
+                        class="w-28"
                       >
                         <template #item-label="{ item }">
                           <span class="flex items-center gap-1.5">
@@ -430,7 +430,7 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         :search-input="false"
-                        class="w-36"
+                        class="w-28"
                       >
                         <template #item-label="{ item }">
                           <span class="flex items-center gap-1.5">
