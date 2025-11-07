@@ -151,7 +151,6 @@ const trackMethodOptions = [
   { label: 'Track a number', value: 'measured', info: 'Capture a quantity like time, distance, money, etc.' }
 ];
 
-const activeTrackMethodLabel = computed(() => (trackingMode.value === 'boolean' ? 'Report daily' : 'Track a number'));
 
 const countLabelSingularResolved = computed(() => customCountLabel.value && customCountSingular.value.trim() ? customCountSingular.value.trim() : 'time');
 const countLabelPluralResolved = computed(() => customCountLabel.value && customCountPlural.value.trim() ? customCountPlural.value.trim() : 'times');
@@ -322,9 +321,8 @@ function resetForm() {
             <!-- Track method + flow options -->
             <section class="pb-4 border-b border-default/20">
               <div class="space-y-4">
-                <div class="flex items-center justify-between">
+                <div>
                   <p class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Tracking Method</p>
-                  <UBadge color="primary" variant="soft" :label="activeTrackMethodLabel" class="text-xs" />
                 </div>
                 <URadioGroup
                   v-model="trackingMode"
@@ -336,12 +334,7 @@ function resetForm() {
                   description-key="_"
                 >
                   <template #label="{ item }">
-                    <div
-                      :class="[
-                        'flex items-center w-full rounded-lg border px-3 py-2 transition-colors',
-                        trackingMode === item.value ? 'border-primary/40 bg-primary/10' : 'border-default/20 bg-default/5'
-                      ]"
-                    >
+                    <div class="flex items-center w-full">
                       <span class="text-sm text-default font-medium">{{ item.label }}</span>
                       <UTooltip :text="item.info">
                         <UIcon name="i-lucide-info" class="size-4 text-muted ml-1.5" />
@@ -352,7 +345,6 @@ function resetForm() {
 
                 <div class="space-y-3">
                   <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-xl border border-default/25 bg-default/5 p-3">
-                    <p class="text-sm font-medium text-default mb-2">Report daily options</p>
                     <div class="flex items-center gap-3 flex-wrap">
                       <USelect
                         v-model="frequencyCount"
@@ -387,7 +379,6 @@ function resetForm() {
                   </div>
 
                   <div v-else class="space-y-3 rounded-xl border border-default/25 bg-default/5 p-3 text-sm text-default">
-                    <p class="text-sm font-medium text-default">Track a number options</p>
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
                     <div class="flex items-center justify-between gap-3 flex-wrap">
                       <div class="flex items-center gap-2">
