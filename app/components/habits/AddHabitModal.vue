@@ -344,13 +344,24 @@ function resetForm() {
 
                 <div class="space-y-3">
                   <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-xl border border-default/25 bg-neutral-500/10 p-3">
-                    <div class="flex items-center gap-2 mb-3">
-                      <USelect v-model="goalDirection" :items="directionOptions" value-key="value" label-key="label" class="w-32" />
-                      <UTooltip text="At least: aim to meet or exceed your target. Limit to: stay at or below your target.">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
-                      </UTooltip>
-                    </div>
                     <div class="flex items-center gap-3 flex-wrap">
+                      <USelectMenu
+                        v-model="goalDirection"
+                        :items="directionOptions"
+                        value-key="value"
+                        label-key="label"
+                        :search-input="false"
+                        class="w-36"
+                      >
+                        <template #item-label="{ item }">
+                          <span class="flex items-center gap-1.5">
+                            <span>{{ item.label }}</span>
+                            <UTooltip :text="item.value==='at-least' ? 'Aim to meet or exceed your target.' : 'Stay at or below your target.'">
+                              <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                            </UTooltip>
+                          </span>
+                        </template>
+                      </USelectMenu>
                       <USelect
                         v-model="frequencyCount"
                         :items="countOptions"
@@ -384,12 +395,6 @@ function resetForm() {
                   </div>
 
                   <div v-else class="space-y-3 rounded-xl border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
-                    <div class="flex items-center gap-2">
-                      <USelect v-model="goalDirection" :items="directionOptions" value-key="value" label-key="label" class="w-32" />
-                      <UTooltip text="At least: aim to meet or exceed your target. Limit to: stay at or below your target.">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
-                      </UTooltip>
-                    </div>
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
                     <div class="flex items-center justify-between gap-3 flex-wrap">
                       <div class="flex items-center gap-2">
@@ -419,6 +424,23 @@ function resetForm() {
 
                     <!-- Row 2: Remaining selectors based on dimension -->
                     <div class="flex items-center gap-2 flex-wrap">
+                      <USelectMenu
+                        v-model="goalDirection"
+                        :items="directionOptions"
+                        value-key="value"
+                        label-key="label"
+                        :search-input="false"
+                        class="w-36"
+                      >
+                        <template #item-label="{ item }">
+                          <span class="flex items-center gap-1.5">
+                            <span>{{ item.label }}</span>
+                            <UTooltip :text="item.value==='at-least' ? 'Aim to meet or exceed your target.' : 'Stay at or below your target.'">
+                              <UIcon name="i-lucide-info" class="size-4 text-muted" />
+                            </UTooltip>
+                          </span>
+                        </template>
+                      </USelectMenu>
                       <template v-if="measurementCategory === 'count'">
                         <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" class="w-20" />
                         <span>{{ countLabelDisplay }}</span>
