@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
+import { z } from 'zod';
 
 const emit = defineEmits<{ save: [habit: any] }>();
 const { isOpen, close } = useAddHabit();
@@ -33,6 +34,12 @@ const customCountPlural = ref('');
 const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
 const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
+
+// Numeric helpers
+const clamp = (n: number, min = 0, max = Number.POSITIVE_INFINITY) => Math.min(Math.max(n, min), max);
+const toInt = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Math.trunc(Number(n)) : fallback;
+const toNum = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Number(n) : fallback;
+const roundTo = (n: number, places = 2) => Math.round(n * Math.pow(10, places)) / Math.pow(10, places);
 
 // Dropdown content defaults; per-select can override via composable
 const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: '0', maxWidth: 'min(90vw, 28rem)' } };
@@ -176,6 +183,17 @@ const countLabelSingularResolved = computed(() => customCountLabel.value && cust
 const countLabelPluralResolved = computed(() => customCountLabel.value && customCountPlural.value.trim() ? customCountPlural.value.trim() : 'times');
 const countLabelDisplay = computed(() => measurementEveryCount.value === 1 ? countLabelSingularResolved.value : countLabelPluralResolved.value);
 
+// Derived bounds for measured value (non-time)
+const measuredBounds = computed(() => {
+  if (measurementCategory.value === 'money') return { min: 0, max: 1_000_000_000, step: 0.01, decimals: 2, integerOnly: false };
+  if (measurementCategory.value === 'energy') return { min: 0, max: 1_000_000, step: 1, decimals: 0, integerOnly: true };
+  if (measurementCategory.value === 'weight') return { min: 0, max: 1_000_000, step: 0.01, decimals: 2, integerOnly: false };
+  if (measurementCategory.value === 'volume') return { min: 0, max: 1_000_000, step: 0.01, decimals: 2, integerOnly: false };
+  if (measurementCategory.value === 'distance') return { min: 0, max: 100_000_000, step: 0.001, decimals: 3, integerOnly: false };
+  // Fallback for others
+  return { min: 0, max: 1_000_000_000, step: 1, decimals: 0, integerOnly: true };
+});
+
 // Guards to keep dependent fields valid
 watch(measurementCategory, (category) => {
   if (category === 'count') {
@@ -212,6 +230,66 @@ watch(measurementUnit, (unit) => {
   goalUnit.value = unit;
 });
 
+// Clamp watchers for time inputs
+watch([timeFormat, goalValueTime], ([fmt, v]) => {
+  if (measurementCategory.value !== 'time') return;
+  if (fmt === 'minutes') {
+    if (v == null) return;
+    const clamped = clamp(toInt(v, 0), 0, 1440);
+    if (clamped !== v) goalValueTime.value = clamped;
+  } else if (fmt === 'hours') {
+    if (v == null) return;
+    const num = toNum(v, 0);
+    const clamped = clamp(roundTo(num, 2), 0, 1000);
+    if (clamped !== v) goalValueTime.value = clamped;
+  }
+});
+
+watch(timeHours, (v) => {
+  if (measurementCategory.value !== 'time') return;
+  if (timeFormat.value !== 'hh:mm' && timeFormat.value !== 'hh:mm:ss') return;
+  if (v == null) return;
+  const newV = clamp(toInt(v, 0), 0, 999);
+  if (newV !== v) timeHours.value = newV;
+});
+
+watch(timeMinutes, (v) => {
+  if (measurementCategory.value !== 'time') return;
+  if (timeFormat.value === 'mm:ss') {
+    // minutes can be large for mm:ss durations
+    if (v == null) return;
+    const newV = clamp(toInt(v, 0), 0, 9999);
+    if (newV !== v) timeMinutes.value = newV;
+  } else {
+    if (v == null) return;
+    const newV = clamp(toInt(v, 0), 0, 59);
+    if (newV !== v) timeMinutes.value = newV;
+  }
+});
+
+watch(timeSeconds, (v) => {
+  if (measurementCategory.value !== 'time') return;
+  if (timeFormat.value === 'minutes' || timeFormat.value === 'hours') return;
+  if (v == null) return;
+  const newV = clamp(toInt(v, 0), 0, 59);
+  if (newV !== v) timeSeconds.value = newV;
+});
+
+// Clamp watcher for non-time measured numeric goal
+watch([goalValue, measurementCategory], ([v]) => {
+  if (trackingMode.value !== 'measured') return;
+  if (measurementCategory.value === 'count' || measurementCategory.value === 'time') return;
+  if (v == null || Number.isNaN(Number(v))) return;
+  const b = measuredBounds.value;
+  let n = toNum(v, 0);
+  n = clamp(n, b.min, b.max);
+  n = b.integerOnly ? Math.trunc(n) : roundTo(n, b.decimals);
+  if (n !== v) goalValue.value = n;
+});
+
+// UI toast for validation errors
+const toast = useToast();
+
 // Save enablement
 const canSave = computed(() => {
   if (!title.value.trim()) return false;
@@ -230,6 +308,45 @@ const canSave = computed(() => {
     }
   }
   return true;
+});
+
+// Zod schemas for final validation (defensive)
+const frequencySchema = z.object({
+  count: z.number().int().min(1).max(10),
+  interval: z.number().int().min(1).max(10),
+  unit: z.enum(['day', 'week', 'month'])
+});
+
+const timeSchema = z.discriminatedUnion('format', [
+  z.object({ format: z.literal('minutes'), goal: z.object({ value: z.number().int().min(0).max(1440), unit: z.literal('min') }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
+  z.object({ format: z.literal('hours'), goal: z.object({ value: z.number().min(0).max(1000), unit: z.literal('hr') }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
+  z.object({ format: z.literal('mm:ss'), parts: z.object({ mm: z.number().int().min(0).max(9999), ss: z.number().int().min(0).max(59) }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
+  z.object({ format: z.literal('hh:mm'), parts: z.object({ hh: z.number().int().min(0).max(999), mm: z.number().int().min(0).max(59) }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
+  z.object({ format: z.literal('hh:mm:ss'), parts: z.object({ hh: z.number().int().min(0).max(999), mm: z.number().int().min(0).max(59), ss: z.number().int().min(0).max(59) }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) })
+]);
+
+const measuredGoalSchema = z.object({
+  direction: z.enum(['at-least','at-most']),
+  value: z.number().min(0),
+  unit: z.string().min(1)
+});
+
+const measurementSchema = z.union([
+  z.object({ category: z.literal('count'), count: z.object({ amount: z.number().int().min(1).max(10), interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']), labels: z.object({ singular: z.string(), plural: z.string() }) }) }),
+  z.object({ category: z.literal('time') }).and(timeSchema),
+  z.object({ category: z.enum(['distance','volume','weight','energy','money']), goal: measuredGoalSchema, unit: z.string().min(1), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) })
+]);
+
+const habitSchema = z.object({
+  title: z.string().trim().min(1).max(60),
+  frequency: frequencySchema,
+  tracking: z.object({
+    mode: z.enum(['boolean','measured']),
+    measurement: z.nullable(measurementSchema)
+  }),
+  missedEntryMode: z.enum(['neutral','not-done']),
+  startDate: z.string(),
+  endDate: z.string().nullable()
 });
 
 const handleSave = () => {
@@ -286,7 +403,15 @@ const handleSave = () => {
     endDate: endDate.value
   };
 
-  emit('save', habit);
+  // Final validation: ensure safe for persistence
+  const parsed = habitSchema.safeParse(habit);
+  if (!parsed.success) {
+    console.error('Habit validation failed', parsed.error);
+    if (toast && toast.add) toast.add({ title: 'Please correct invalid inputs', description: 'One or more fields are out of bounds.', color: 'error' });
+    return;
+  }
+
+  emit('save', parsed.data);
   close();
   resetForm();
 };
@@ -478,18 +603,27 @@ function resetForm() {
                       </template>
                       <template v-else-if="measurementCategory === 'time'">
                         <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
-                          <UInput v-model.number="goalValueTime" type="number" placeholder="0" size="md" class="w-20 sm:w-24" min="0" />
+                          <UInput
+                            v-model.number="goalValueTime"
+                            type="number"
+                            placeholder="0"
+                            size="md"
+                            class="w-20 sm:w-24"
+                            :step="timeFormat === 'hours' ? 0.25 : 1"
+                            :min="0"
+                            :max="timeFormat === 'hours' ? 1000 : 1440"
+                          />
                           <span class="text-sm shrink-0">{{ timeUnitLabel }}</span>
                         </template>
                         <template v-else>
                           <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
-                            <UInput v-model.number="timeHours" type="number" placeholder="hh" size="md" class="w-12 sm:w-14" min="0" />
+                            <UInput v-model.number="timeHours" type="number" placeholder="hh" size="md" class="w-12 sm:w-14" :min="0" :max="999" :step="1" />
                             <span class="shrink-0">:</span>
                           </template>
-                          <UInput v-model.number="timeMinutes" type="number" placeholder="mm" size="md" class="w-12 sm:w-14" min="0" max="59" />
+                          <UInput v-model.number="timeMinutes" type="number" placeholder="mm" size="md" class="w-12 sm:w-14" :min="0" :max="timeFormat === 'mm:ss' ? undefined : 59" :step="1" />
                           <template v-if="timeFormat !== 'hh:mm'">
                             <span class="shrink-0">:</span>
-                            <UInput v-model.number="timeSeconds" type="number" placeholder="ss" size="md" class="w-12 sm:w-14" min="0" max="59" />
+                            <UInput v-model.number="timeSeconds" type="number" placeholder="ss" size="md" class="w-12 sm:w-14" :min="0" :max="59" :step="1" />
                           </template>
                         </template>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
@@ -497,7 +631,16 @@ function resetForm() {
                         <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       </template>
                       <template v-else>
-                        <UInput v-model.number="goalValue" type="number" placeholder="0" size="md" class="w-16 sm:w-20" min="0" />
+                        <UInput
+                          v-model.number="goalValue"
+                          type="number"
+                          placeholder="0"
+                          size="md"
+                          class="w-16 sm:w-20"
+                          :min="measuredBounds.min"
+                          :max="measuredBounds.max"
+                          :step="measuredBounds.step"
+                        />
                         <USelect
                           v-model="measurementUnit"
                           :items="measurementUnitOptions"
