@@ -343,8 +343,8 @@ function resetForm() {
                 </URadioGroup>
 
                 <div class="space-y-3">
-                  <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-xl border border-default/25 bg-neutral-500/10 p-3">
-                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full pr-2 sm:pr-3">
+                  <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
+                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full px-2 sm:px-3">
                       <USelectMenu
                         v-model="goalDirection"
                         :items="directionOptions"
@@ -395,7 +395,7 @@ function resetForm() {
                     </div>
                   </div>
 
-                  <div v-else class="space-y-3 rounded-xl border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
+                  <div v-else class="space-y-3 rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
                     <div class="flex items-center justify-between gap-3 flex-wrap">
                       <div class="flex items-center gap-2">
@@ -424,7 +424,7 @@ function resetForm() {
                     </div>
 
                     <!-- Row 2: Remaining selectors based on dimension -->
-                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full pr-2 sm:pr-3">
+                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full px-2 sm:px-3">
                       <USelectMenu
                         v-model="goalDirection"
                         :items="directionOptions"
