@@ -171,8 +171,8 @@ const missedOptions = [
 ];
 
 const trackMethodOptions = [
-  { label: 'Report daily', value: 'boolean', info: 'Log once per day as done/not done.' },
-  { label: 'Track a number', value: 'measured', info: 'Capture a quantity like time, distance, money, etc.' }
+  { label: 'Report completion', value: 'boolean', info: 'Log habits as done or not done, once or multiple times a day.' },
+  { label: 'Track a number', value: 'measured', info: 'Capture a measure like time, distance, money, etc.' }
 ];
 
 // Trigger should fit content; menus expand to longest. Use a shared content config per select.
@@ -547,7 +547,7 @@ function resetForm() {
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
                     <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full">
                       <div class="flex items-center gap-1.5">
-                        <span>Measure</span>
+                        <span>Measure:</span>
                         <USelectMenu
                           v-model="measurementCategory"
                           :items="measurementCategoryItems"
@@ -564,7 +564,7 @@ function resetForm() {
                         </USelectMenu>
                       </div>
                       <div v-if="measurementCategory === 'time'" class="flex items-center gap-1.5 ml-auto">
-                        <span>Format</span>
+                        <span>Format:</span>
                         <USelect v-model="timeFormat" :items="timeFormatOptions" value-key="value" label-key="label" :content="dropdownContent" class="w-auto min-w-24" />
                       </div>
                     </div>
