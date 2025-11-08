@@ -460,38 +460,38 @@ watch(sidebarWidth, () => {
         <div class="flex flex-col gap-1">
           <div class="flex items-center justify-between w-full h-9 px-3">
             <span class="text-sm font-medium text-default -ml-0.5">Theme</span>
-            <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
-              <UButton
-                variant="ghost"
-                color="neutral"
-                size="xs"
-                icon="i-lucide-sun"
-                :class="[
-                  'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
+              <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
+                <UButton
+                  variant="ghost"
+                  color="neutral"
+                  size="xs"
+                  icon="i-lucide-sun"
+                  :class="[
+                    'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
                   effectiveTheme === 'light'
-                    ? 'bg-neutral-200 text-black hover:!bg-white dark:hover:!bg-white/60'
-                    : 'text-muted hover:!bg-neutral-700/30'
-                ]"
-                :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
-                aria-label="Light theme"
-                @click="setTheme('light')"
-              />
-              <UButton
-                variant="ghost"
-                color="neutral"
-                size="xs"
-                icon="i-lucide-moon-star"
-                :class="[
-                  'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
+                    ? 'bg-white text-black hover:!bg-neutral-100 shadow-sm ring-1 ring-neutral-200/70'
+                    : 'text-neutral-600 hover:!bg-neutral-100'
+                  ]"
+                  :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
+                  aria-label="Light theme"
+                  @click="setTheme('light')"
+                />
+                <UButton
+                  variant="ghost"
+                  color="neutral"
+                  size="xs"
+                  icon="i-lucide-moon-star"
+                  :class="[
+                    'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
                   effectiveTheme === 'dark'
-                    ? 'bg-[var(--ui-color-neutral-900)] text-[var(--ui-text-highlighted)] hover:!bg-[var(--ui-color-neutral-800)]'
-                    : 'text-muted hover:!bg-neutral-700/30'
-                ]"
-                :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
-                aria-label="Dark theme"
-                @click="setTheme('dark')"
-              />
-            </UFieldGroup>
+                    ? 'bg-neutral-900 text-white hover:!bg-neutral-800 shadow-sm ring-1 ring-neutral-900/50'
+                    : 'text-neutral-600 hover:!bg-neutral-800/20'
+                  ]"
+                  :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
+                  aria-label="Dark theme"
+                  @click="setTheme('dark')"
+                />
+              </UFieldGroup>
           </div>
 
           <UButton
