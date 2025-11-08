@@ -350,6 +350,7 @@ function resetForm() {
                         :items="directionOptions"
                         value-key="value"
                         label-key="label"
+                        size="sm"
                         :search-input="false"
                         class="w-28 sm:w-32 shrink-0"
                       >
@@ -429,6 +430,7 @@ function resetForm() {
                         :items="directionOptions"
                         value-key="value"
                         label-key="label"
+                        size="sm"
                         :search-input="false"
                         class="w-28 sm:w-32 shrink-0"
                       >
