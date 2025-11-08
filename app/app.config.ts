@@ -1,5 +1,15 @@
 export default defineAppConfig({
   ui: {
+    select: {
+      slots: {
+        content: 'min-w-fit max-w-[90vw]'
+      }
+    },
+    selectMenu: {
+      slots: {
+        content: 'min-w-fit max-w-[90vw]'
+      }
+    },
     icons: {
       loading: 'i-lucide-circle-dashed'
     },
