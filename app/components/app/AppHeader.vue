@@ -264,8 +264,8 @@ const handleSignOut = async () => {
                     :class="[
                       'rounded-l-full rounded-r-none px-2 transition-colors',
                       theme === 'light'
-                        ? 'bg-white text-black hover:!bg-neutral-100 shadow-sm ring-1 ring-neutral-200/70'
-                        : 'text-neutral-600 hover:!bg-neutral-100'
+                        ? 'bg-[var(--color-white)] text-[var(--ui-color-neutral-950)] hover:!bg-[var(--ui-color-neutral-100)] shadow-sm ring-1 ring-[var(--ui-color-neutral-300)]'
+                        : 'text-[var(--ui-color-neutral-600)] hover:!bg-[var(--ui-color-neutral-100)]'
                     ]"
                     aria-label="Light theme"
                     @click="setTheme('light')"
@@ -278,8 +278,8 @@ const handleSignOut = async () => {
                     :class="[
                       'rounded-r-full rounded-l-none px-2 transition-colors',
                       theme === 'dark'
-                        ? 'bg-neutral-900 text-white hover:!bg-neutral-800 shadow-sm ring-1 ring-neutral-900/50'
-                        : 'text-neutral-600 hover:!bg-neutral-800/20'
+                        ? 'bg-[var(--ui-color-neutral-900)] text-[var(--color-white)] hover:!bg-[var(--ui-color-neutral-800)] shadow-sm ring-1 ring-[var(--ui-color-neutral-900)]'
+                        : 'text-[var(--ui-color-neutral-600)] hover:!bg-[var(--ui-color-neutral-800)]'
                     ]"
                     aria-label="Dark theme"
                     @click="setTheme('dark')"
