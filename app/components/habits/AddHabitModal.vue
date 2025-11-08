@@ -472,15 +472,15 @@ function resetForm() {
                   v-model="trackingMode"
                   :items="trackMethodOptions"
                   orientation="horizontal"
-                  :ui="{ wrapper: 'grid grid-cols-2 gap-2', item: 'w-full', label: 'w-full' }"
+                  :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2', item: 'w-full', label: 'w-full'}"
                   label-key="label"
                   value-key="value"
                 >
                   <template #label="{ item }">
-                    <div class="flex items-center w-full">
-                      <span class="text-sm text-default font-medium">{{ item.label }}</span>
+                    <div class="flex items-center w-full min-w-0 whitespace-nowrap">
+                      <span class="text-sm text-default font-medium truncate">{{ item.label }}</span>
                       <UTooltip :text="item.info">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted ml-1.5" />
+                        <UIcon name="i-lucide-info" class="size-4 text-muted ml-1.5 shrink-0" />
                       </UTooltip>
                     </div>
                   </template>
