@@ -392,6 +392,7 @@ function resetForm() {
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                         {{ booleanFrequencyBadge }}
                       </span>
+                      <div class="shrink-0 w-3" aria-hidden="true" />
                     </div>
                   </div>
 
@@ -489,6 +490,7 @@ function resetForm() {
                         <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-12 sm:w-14 shrink-0" />
                         <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-20 sm:w-24 shrink-0" />
                       </template>
+                      <div class="shrink-0 w-3" aria-hidden="true" />
                     </div>
                     <div v-if="measurementCategory === 'count'" class="flex items-center gap-2">
                       <USwitch v-model="customCountLabel" size="sm" />
