@@ -77,36 +77,36 @@ const measurementCategoryItems: Array<{ label: string; value: MeasurementCategor
   { label: 'Money', value: 'money' }
 ];
 
-const measurementUnitsMap: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string }>> = {
+const measurementUnitsMap: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string; description: string }>> = {
   time: [
-    { label: 'Minutes', value: 'min' },
-    { label: 'Hours', value: 'hr' }
+    { label: 'min', value: 'min', description: 'Minutes' },
+    { label: 'hr', value: 'hr', description: 'Hours' }
   ],
   distance: [
-    { label: 'Kilometers', value: 'km' },
-    { label: 'Meters', value: 'm' },
-    { label: 'Miles', value: 'mi' }
+    { label: 'km', value: 'km', description: 'Kilometers' },
+    { label: 'm', value: 'm', description: 'Meters' },
+    { label: 'mi', value: 'mi', description: 'Miles' }
   ],
   volume: [
-    { label: 'Milliliters', value: 'ml' },
-    { label: 'Liters', value: 'l' },
-    { label: 'Fluid ounces', value: 'fl oz' },
-    { label: 'Cups', value: 'cups' }
+    { label: 'ml', value: 'ml', description: 'Milliliters' },
+    { label: 'l', value: 'l', description: 'Liters' },
+    { label: 'fl oz', value: 'fl oz', description: 'Fluid ounces' },
+    { label: 'cups', value: 'cups', description: 'Cups' }
   ],
   weight: [
-    { label: 'Grams', value: 'g' },
-    { label: 'Kilograms', value: 'kg' },
-    { label: 'Pounds', value: 'lb' }
+    { label: 'g', value: 'g', description: 'Grams' },
+    { label: 'kg', value: 'kg', description: 'Kilograms' },
+    { label: 'lb', value: 'lb', description: 'Pounds' }
   ],
   energy: [
-    { label: 'Calories (kcal)', value: 'kcal' },
-    { label: 'Kilojoules (kJ)', value: 'kJ' }
+    { label: 'kcal', value: 'kcal', description: 'Calories' },
+    { label: 'kJ', value: 'kJ', description: 'Kilojoules' }
   ],
   money: [
-    { label: 'US Dollar ($)', value: 'USD' },
-    { label: 'Indian Rupee (₹)', value: 'INR' },
-    { label: 'Euro (€)', value: 'EUR' },
-    { label: 'Chinese Yuan (¥)', value: 'CNY' }
+    { label: 'USD', value: 'USD', description: 'US Dollar ($)' },
+    { label: 'INR', value: 'INR', description: 'Indian Rupee (₹)' },
+    { label: 'EUR', value: 'EUR', description: 'Euro (€)' },
+    { label: 'CNY', value: 'CNY', description: 'Chinese Yuan (¥)' }
   ]
 };
 
@@ -472,7 +472,21 @@ function resetForm() {
                       </template>
                       <template v-else>
                         <UInput v-model.number="goalValue" type="number" placeholder="0" size="sm" class="w-20 sm:w-24 shrink-0" min="0" />
-                        <USelect v-model="measurementUnit" :items="measurementUnitOptions" value-key="value" label-key="label" size="sm" class="min-w-24 sm:min-w-28 shrink-0" />
+                        <USelect
+                          v-model="measurementUnit"
+                          :items="measurementUnitOptions"
+                          value-key="value"
+                          label-key="label"
+                          size="sm"
+                          class="min-w-24 sm:min-w-28 shrink-0"
+                        >
+                          <template #item-label="{ item }">
+                            <div class="flex items-center justify-between w-full">
+                              <span class="font-medium">{{ item.label }}</span>
+                              <span class="text-muted text-xs">{{ item.description }}</span>
+                            </div>
+                          </template>
+                        </USelect>
                         <span class="text-xs sm:text-sm text-default font-medium shrink-0">every</span>
                         <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="sm" class="w-14 sm:w-16 shrink-0" />
                         <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="sm" class="w-24 sm:w-28 shrink-0" />
