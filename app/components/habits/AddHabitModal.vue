@@ -60,8 +60,9 @@ const measurementPeriodOptions = computed(() => [
   { label: measurementEveryInterval.value === 1 ? 'month' : 'months', value: 'month' }
 ]);
 
-// For Report daily: free selection up to 10 for numeric dropdowns
+// Boolean (Log Completion) bounds
 const booleanIntervalOptions = computed(() => Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 })));
+const booleanIntervalMax = computed(() => frequencyUnit.value === 'day' ? 365 : (frequencyUnit.value === 'week' ? 52 : 24));
 
 const booleanFrequencyBadge = computed(() => {
   const interval = frequencyInterval.value;
@@ -310,11 +311,11 @@ const canSave = computed(() => {
 });
 
 // Zod schemas for final validation (defensive)
-const frequencySchema = z.object({
-  count: z.number().int().min(1).max(10),
-  interval: z.number().int().min(1).max(10),
-  unit: z.enum(['day', 'week', 'month'])
-});
+const frequencySchema = z.union([
+  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(365), unit: z.literal('day') }),
+  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(52), unit: z.literal('week') }),
+  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(24), unit: z.literal('month') })
+]);
 
 const timeSchema = z.discriminatedUnion('format', [
   z.object({ format: z.literal('minutes'), goal: z.object({ value: z.number().int().min(0).max(1440), unit: z.literal('min') }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
@@ -346,6 +347,18 @@ const habitSchema = z.object({
   missedEntryMode: z.enum(['neutral','not-done']),
   startDate: z.string(),
   endDate: z.string().nullable()
+});
+
+// Clamp boolean frequency inputs
+watch(frequencyCount, (v) => {
+  if (v == null) return;
+  const n = clamp(toInt(v, 1), 1, 100);
+  if (n !== v) frequencyCount.value = n;
+});
+watch([frequencyUnit, frequencyInterval], () => {
+  const max = booleanIntervalMax.value;
+  const n = clamp(toInt(frequencyInterval.value, 1), 1, max);
+  if (n !== frequencyInterval.value) frequencyInterval.value = n;
 });
 
 const handleSave = () => {
@@ -396,7 +409,7 @@ const handleSave = () => {
   const habit = {
     title: title.value.trim(),
     frequency: { count: frequencyCount.value, interval: frequencyInterval.value, unit: frequencyUnit.value },
-    tracking: { mode: trackingMode.value, ...(measurementConfig ? { measurement: measurementConfig } : {}) },
+    tracking: { mode: trackingMode.value, measurement: measurementConfig },
     missedEntryMode: missedEntryMode.value,
     startDate: startDate.value,
     endDate: endDate.value
@@ -477,10 +490,10 @@ function resetForm() {
                   value-key="value"
                 >
                   <template #label="{ item }">
-                    <div class="grid grid-cols-[1fr_auto] items-center w-full gap-1.5 min-w-0">
+                    <div class="grid grid-flow-col auto-cols-[minmax(fit-content,1fr)] items-center w-full min-w-0">
                       <span class="text-sm text-default font-medium">{{ item.label }}</span>
                       <UTooltip :text="item.info">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted ml-1.5" />
+                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
                       </UTooltip>
                     </div>
                   </template>
@@ -508,25 +521,27 @@ function resetForm() {
                           </span>
                         </template>
                       </USelectMenu>
-                      <USelect
-                        v-model="frequencyCount"
-                        :items="countOptions"
-                        value-key="value"
-                        label-key="label"
+                      <UInput
+                        v-model.number="frequencyCount"
+                        type="number"
                         size="md"
-                        :content="dropdownContent"
-                        class="w-auto min-w-0 shrink-0"
+                        class="w-16 sm:w-20 shrink-0"
+                        :min="1"
+                        :max="100"
+                        :step="1"
+                        inputmode="numeric"
                       />
                       <span class="text-sm text-default font-medium shrink-0">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
-                      <USelect
-                        v-model="frequencyInterval"
-                        :items="booleanIntervalOptions"
-                        value-key="value"
-                        label-key="label"
+                      <UInput
+                        v-model.number="frequencyInterval"
+                        type="number"
                         size="md"
-                        :content="dropdownContent"
-                        class="w-auto min-w-0 shrink-0"
+                        class="w-16 sm:w-20 shrink-0"
+                        :min="1"
+                        :max="booleanIntervalMax"
+                        :step="1"
+                        inputmode="numeric"
                       />
                       <USelect
                         v-model="frequencyUnit"
