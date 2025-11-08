@@ -342,7 +342,8 @@ const habitSchema = z.object({
   frequency: frequencySchema,
   tracking: z.object({
     mode: z.enum(['boolean','measured']),
-    measurement: z.nullable(measurementSchema)
+    measurement: z.nullable(measurementSchema),
+    direction: z.enum(['at-least','at-most']).optional()
   }),
   missedEntryMode: z.enum(['neutral','not-done']),
   startDate: z.string(),
@@ -409,7 +410,7 @@ const handleSave = () => {
   const habit = {
     title: title.value.trim(),
     frequency: { count: frequencyCount.value, interval: frequencyInterval.value, unit: frequencyUnit.value },
-    tracking: { mode: trackingMode.value, measurement: measurementConfig },
+    tracking: { mode: trackingMode.value, measurement: measurementConfig, ...(trackingMode.value === 'boolean' ? { direction: goalDirection.value } : {}) },
     missedEntryMode: missedEntryMode.value,
     startDate: startDate.value,
     endDate: endDate.value
