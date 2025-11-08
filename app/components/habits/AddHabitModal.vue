@@ -35,7 +35,7 @@ const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
 
 // Dropdown content defaults; per-select can override via composable
-const selectContent = { align: 'start' as const, style: { width: 'max-content', maxWidth: 'min(90vw, 28rem)' } };
+const dropdownContent = { align: 'start' as const, style: { width: 'max-content', minWidth: '16rem', maxWidth: 'min(90vw, 28rem)' } };
 
 // Options
 const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
@@ -168,15 +168,7 @@ const trackMethodOptions = [
   { label: 'Track a number', value: 'measured', info: 'Capture a quantity like time, distance, money, etc.' }
 ];
 
-// Auto-width helpers for selects/menus
-const autoCategory = useAutoWidthSelect(computed(() => measurementCategoryItems), { min: 160, max: 360 });
-const autoFormat = useAutoWidthSelect(computed(() => timeFormatOptions), { min: 160, max: 360 });
-const autoDir = useAutoWidthSelect(computed(() => directionOptions), { min: 160, max: 360 });
-const autoCount = useAutoWidthSelect(computed(() => countOptions), { min: 96, max: 200 });
-const autoBoolInterval = useAutoWidthSelect(computed(() => booleanIntervalOptions), { min: 96, max: 200 });
-const autoUnit = useAutoWidthSelect(unitOptions, { min: 144, max: 320 });
-const autoPeriod = useAutoWidthSelect(measurementPeriodOptions, { min: 160, max: 320 });
-const autoMeasurementUnit = useAutoWidthSelect(measurementUnitOptions, { min: 160, max: 448, padding: 56 });
+// Trigger should fit content; menus expand to longest. Use a shared content config per select.
 
 
 const countLabelSingularResolved = computed(() => customCountLabel.value && customCountSingular.value.trim() ? customCountSingular.value.trim() : 'time');
@@ -379,9 +371,8 @@ function resetForm() {
                         label-key="label"
                         size="md"
                         :search-input="false"
-                        :content="autoDir.content"
-                        :style="{ minWidth: autoDir.minWidthPx }"
-                        class="w-24 sm:w-28 shrink-0"
+                        :content="dropdownContent"
+                        class="w-auto min-w-24 shrink-0"
                       >
                         <template #item-label="{ item }">
                           <span class="flex items-center gap-1.5">
@@ -398,9 +389,8 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         size="md"
-                        :content="autoCount.content"
-                        :style="{ minWidth: autoCount.minWidthPx }"
-                        class="w-12 sm:w-14 shrink-0"
+                        :content="dropdownContent"
+                        class="w-auto min-w-12 shrink-0"
                       />
                       <span class="text-sm text-default font-medium shrink-0">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
@@ -410,9 +400,8 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         size="md"
-                        :content="autoBoolInterval.content"
-                        :style="{ minWidth: autoBoolInterval.minWidthPx }"
-                        class="w-12 sm:w-14 shrink-0"
+                        :content="dropdownContent"
+                        class="w-auto min-w-12 shrink-0"
                       />
                       <USelect
                         v-model="frequencyUnit"
@@ -420,9 +409,8 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         size="md"
-                        :content="autoUnit.content"
-                        :style="{ minWidth: autoUnit.minWidthPx }"
-                        class="w-20 sm:w-24 shrink-0"
+                        :content="dropdownContent"
+                        class="w-auto min-w-20 shrink-0"
                       />
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                         {{ booleanFrequencyBadge }}
@@ -440,9 +428,8 @@ function resetForm() {
                           :items="measurementCategoryItems"
                           value-key="value"
                           :search-input="false"
-                          :content="autoCategory.content"
-                          :style="{ minWidth: autoCategory.minWidthPx }"
-                          class="min-w-30"
+                          :content="dropdownContent"
+                          class="w-auto min-w-24"
                         >
                           <template #item-label="{ item }">
                             <span class="flex items-center gap-1.5">
@@ -456,7 +443,7 @@ function resetForm() {
                       </div>
                       <div v-if="measurementCategory === 'time'" class="flex items-center gap-2 ml-auto">
                         <span>Format</span>
-                        <USelect v-model="timeFormat" :items="timeFormatOptions" value-key="value" label-key="label" :content="autoFormat.content" :style="{ minWidth: autoFormat.minWidthPx }" />
+                        <USelect v-model="timeFormat" :items="timeFormatOptions" value-key="value" label-key="label" :content="dropdownContent" class="w-auto min-w-24" />
                       </div>
                     </div>
 
@@ -469,9 +456,8 @@ function resetForm() {
                         label-key="label"
                         size="md"
                         :search-input="false"
-                        :content="autoDir.content"
-                        :style="{ minWidth: autoDir.minWidthPx }"
-                        class="min-w-24 sm:min-w-28"
+                        :content="dropdownContent"
+                        class="w-auto min-w-24"
                       >
                         <template #item-label="{ item }">
                           <span class="flex items-center gap-1.5">
@@ -483,11 +469,11 @@ function resetForm() {
                         </template>
                       </USelectMenu>
                       <template v-if="measurementCategory === 'count'">
-                        <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" :content="autoCount.content" :style="{ minWidth: autoCount.minWidthPx }" class="w-14 sm:w-16" />
+                        <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-12" />
                         <span class="text-sm text-default font-medium shrink-0">{{ countLabelDisplay }}</span>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
-                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="autoBoolInterval.content" :style="{ minWidth: autoBoolInterval.minWidthPx }" class="w-12 sm:w-14" />
-                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="autoPeriod.content" :style="{ minWidth: autoPeriod.minWidthPx }" class="w-20 sm:w-24" />
+                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-12" />
+                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-20" />
                       </template>
                       <template v-else-if="measurementCategory === 'time'">
                         <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
@@ -506,8 +492,8 @@ function resetForm() {
                           </template>
                         </template>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
-                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="autoBoolInterval.content" :style="{ minWidth: autoBoolInterval.minWidthPx }" class="w-14 sm:w-16" />
-                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="autoPeriod.content" :style="{ minWidth: autoPeriod.minWidthPx }" class="w-24 sm:w-28" />
+                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-14" />
+                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-24" />
                       </template>
                       <template v-else>
                         <UInput v-model.number="goalValue" type="number" placeholder="0" size="md" class="w-16 sm:w-20" min="0" />
@@ -517,8 +503,8 @@ function resetForm() {
                           value-key="value"
                           label-key="label"
                           size="md"
-                          :content="autoMeasurementUnit.content"
-                          :style="{ minWidth: autoMeasurementUnit.minWidthPx }"
+                          :content="dropdownContent"
+                          class="w-auto min-w-20"
                           >
                           <!-- Show short code on first line, full name on second line (capitalized where relevant) -->
                           <template #item-label="{ item }">
@@ -529,8 +515,8 @@ function resetForm() {
                           </template>
                         </USelect>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
-                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="autoBoolInterval.content" :style="{ minWidth: autoBoolInterval.minWidthPx }" class="w-12 sm:w-14" />
-                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="autoPeriod.content" :style="{ minWidth: autoPeriod.minWidthPx }" class="w-20 sm:w-24" />
+                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-12" />
+                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-20" />
                       </template>
                     </div>
                     <div v-if="measurementCategory === 'count'" class="flex items-center gap-2">
