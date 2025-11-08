@@ -79,7 +79,6 @@ type MeasurementCategory = 'count' | 'time' | 'distance' | 'volume' | 'weight' |
 
 const measurementCategoryItems: Array<{ label: string; value: MeasurementCategory }> = [
   { label: 'Time', value: 'time' },
-  { label: 'Count', value: 'count' },
   { label: 'Distance', value: 'distance' },
   { label: 'Volume', value: 'volume' },
   { label: 'Weight', value: 'weight' },
@@ -425,7 +424,7 @@ function resetForm() {
   goalDirection.value = 'at-least';
   goalValue.value = null;
   goalUnit.value = '';
-  measurementCategory.value = 'count';
+  measurementCategory.value = 'time';
   measurementUnit.value = '';
   measurementEveryCount.value = 1;
   measurementEveryInterval.value = 1;
@@ -560,9 +559,6 @@ function resetForm() {
                           <template #item-label="{ item }">
                             <span class="flex items-center gap-1.5">
                               <span>{{ item.label }}</span>
-                              <UTooltip v-if="item.value === 'count'" text="Count logs how many times something is done, not a measurement unit.">
-                                <UIcon name="i-lucide-info" class="size-4 text-muted" />
-                              </UTooltip>
                             </span>
                           </template>
                         </USelectMenu>
