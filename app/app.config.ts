@@ -4,13 +4,14 @@ export default defineAppConfig({
     select: {
       slots: {
         trigger: 'w-auto min-w-0',
-        content: 'w-fit max-w-[90vw]'
+        // Ensure dropdown content fits items but never smaller than its trigger
+        content: 'w-fit min-w-[--bits-select-anchor-width] max-w-[90vw]'
       }
     },
     selectMenu: {
       slots: {
         trigger: 'w-auto min-w-0',
-        content: 'w-fit max-w-[90vw]'
+        content: 'w-fit min-w-[--bits-select-anchor-width] max-w-[90vw]'
       }
     },
     icons: {
