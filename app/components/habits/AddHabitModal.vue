@@ -480,10 +480,13 @@ function resetForm() {
                           size="md"
                           class="w-20 sm:w-24"
                         >
+                          <!-- Show short code on first line, full name (lowercase) on second line -->
                           <template #item-label="{ item }">
-                            <span>{{ item.label }} — <span class="text-muted">{{ item.description }}</span></span>
+                            <span>{{ item.label }}</span>
                           </template>
-                          <template #item-description="{ item }"></template>
+                          <template #item-description="{ item }">
+                            <span class="text-muted">{{ (item.description || '').toLowerCase() }}</span>
+                          </template>
                         </USelect>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
                         <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-12 sm:w-14" />
