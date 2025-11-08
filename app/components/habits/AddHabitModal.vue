@@ -130,15 +130,7 @@ const measurementUnitOptions = computed(() => {
   return measurementUnitsMap[measurementCategory.value] ?? [];
 });
 
-// Auto-width helpers for selects/menus
-const autoCategory = useAutoWidthSelect(computed(() => measurementCategoryItems), { min: 160, max: 360 });
-const autoFormat = useAutoWidthSelect(computed(() => timeFormatOptions), { min: 160, max: 360 });
-const autoDir = useAutoWidthSelect(computed(() => directionOptions), { min: 160, max: 360 });
-const autoCount = useAutoWidthSelect(computed(() => countOptions), { min: 96, max: 200 });
-const autoBoolInterval = useAutoWidthSelect(computed(() => booleanIntervalOptions), { min: 96, max: 200 });
-const autoUnit = useAutoWidthSelect(unitOptions, { min: 144, max: 320 });
-const autoPeriod = useAutoWidthSelect(measurementPeriodOptions, { min: 160, max: 320 });
-const autoMeasurementUnit = useAutoWidthSelect(measurementUnitOptions, { min: 160, max: 448, padding: 56 });
+// (moved below after options are declared)
 
 // Time format selector for Time category
 type TimeFormat = 'hh:mm' | 'mm:ss' | 'hh:mm:ss' | 'minutes' | 'hours';
@@ -175,6 +167,16 @@ const trackMethodOptions = [
   { label: 'Report daily', value: 'boolean', info: 'Log once per day as done/not done.' },
   { label: 'Track a number', value: 'measured', info: 'Capture a quantity like time, distance, money, etc.' }
 ];
+
+// Auto-width helpers for selects/menus
+const autoCategory = useAutoWidthSelect(computed(() => measurementCategoryItems), { min: 160, max: 360 });
+const autoFormat = useAutoWidthSelect(computed(() => timeFormatOptions), { min: 160, max: 360 });
+const autoDir = useAutoWidthSelect(computed(() => directionOptions), { min: 160, max: 360 });
+const autoCount = useAutoWidthSelect(computed(() => countOptions), { min: 96, max: 200 });
+const autoBoolInterval = useAutoWidthSelect(computed(() => booleanIntervalOptions), { min: 96, max: 200 });
+const autoUnit = useAutoWidthSelect(unitOptions, { min: 144, max: 320 });
+const autoPeriod = useAutoWidthSelect(measurementPeriodOptions, { min: 160, max: 320 });
+const autoMeasurementUnit = useAutoWidthSelect(measurementUnitOptions, { min: 160, max: 448, padding: 56 });
 
 
 const countLabelSingularResolved = computed(() => customCountLabel.value && customCountSingular.value.trim() ? customCountSingular.value.trim() : 'time');
