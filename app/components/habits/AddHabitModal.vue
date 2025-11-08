@@ -344,7 +344,7 @@ function resetForm() {
 
                 <div class="space-y-3">
                   <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
-                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full">
+                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full after:content-[''] after:block after:shrink-0 after:w-3">
                       <USelectMenu
                         v-model="goalDirection"
                         :items="directionOptions"
@@ -424,7 +424,7 @@ function resetForm() {
                     </div>
 
                     <!-- Row 2: Remaining selectors based on dimension -->
-                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full">
+                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full after:content-[''] after:block after:shrink-0 after:w-3">
                       <USelectMenu
                         v-model="goalDirection"
                         :items="directionOptions"
