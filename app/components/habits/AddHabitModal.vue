@@ -344,7 +344,7 @@ function resetForm() {
 
                 <div class="space-y-3">
                   <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-xl border border-default/25 bg-neutral-500/10 p-3">
-                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full overflow-x-auto pr-2 sm:pr-3">
+                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full pr-2 sm:pr-3">
                       <USelectMenu
                         v-model="goalDirection"
                         :items="directionOptions"
@@ -352,7 +352,7 @@ function resetForm() {
                         label-key="label"
                         size="md"
                         :search-input="false"
-                        class="w-28 sm:w-32 shrink-0"
+                        class="w-24 sm:w-28 shrink-0"
                       >
                         <template #item-label="{ item }">
                           <span class="flex items-center gap-1.5">
@@ -369,7 +369,7 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         size="md"
-                        class="w-14 sm:w-16 shrink-0"
+                        class="w-12 sm:w-14 shrink-0"
                       />
                       <span class="text-sm text-default font-medium shrink-0">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
@@ -379,7 +379,7 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         size="md"
-                        class="w-14 sm:w-16 shrink-0"
+                        class="w-12 sm:w-14 shrink-0"
                       />
                       <USelect
                         v-model="frequencyUnit"
@@ -387,7 +387,7 @@ function resetForm() {
                         value-key="value"
                         label-key="label"
                         size="md"
-                        class="w-24 sm:w-28 shrink-0"
+                        class="w-20 sm:w-24 shrink-0"
                       />
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                         {{ booleanFrequencyBadge }}
@@ -424,7 +424,7 @@ function resetForm() {
                     </div>
 
                     <!-- Row 2: Remaining selectors based on dimension -->
-                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full overflow-x-auto pr-2 sm:pr-3">
+                    <div class="flex items-center gap-2 sm:gap-3 flex-nowrap whitespace-nowrap w-full pr-2 sm:pr-3">
                       <USelectMenu
                         v-model="goalDirection"
                         :items="directionOptions"
@@ -447,8 +447,8 @@ function resetForm() {
                         <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" class="w-14 sm:w-16 shrink-0" />
                         <span class="text-sm text-default font-medium shrink-0">{{ countLabelDisplay }}</span>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
-                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-14 sm:w-16 shrink-0" />
-                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-24 sm:w-28 shrink-0" />
+                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-12 sm:w-14 shrink-0" />
+                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-20 sm:w-24 shrink-0" />
                       </template>
                       <template v-else-if="measurementCategory === 'time'">
                         <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
@@ -471,14 +471,14 @@ function resetForm() {
                         <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-24 sm:w-28 shrink-0" />
                       </template>
                       <template v-else>
-                        <UInput v-model.number="goalValue" type="number" placeholder="0" size="md" class="w-20 sm:w-24 shrink-0" min="0" />
+                        <UInput v-model.number="goalValue" type="number" placeholder="0" size="md" class="w-16 sm:w-20 shrink-0" min="0" />
                         <USelect
                           v-model="measurementUnit"
                           :items="measurementUnitOptions"
                           value-key="value"
                           label-key="label"
                           size="md"
-                          class="min-w-24 sm:min-w-28 shrink-0"
+                          class="w-20 sm:w-24 shrink-0"
                         >
                           <template #item-label="{ item }">
                             <span>{{ item.label }} — <span class="text-muted">{{ item.description }}</span></span>
@@ -486,8 +486,8 @@ function resetForm() {
                           <template #item-description="{ item }"></template>
                         </USelect>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
-                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-14 sm:w-16 shrink-0" />
-                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-24 sm:w-28 shrink-0" />
+                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" class="w-12 sm:w-14 shrink-0" />
+                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" class="w-20 sm:w-24 shrink-0" />
                       </template>
                     </div>
                     <div v-if="measurementCategory === 'count'" class="flex items-center gap-2">
@@ -513,10 +513,11 @@ function resetForm() {
                   <UButton
                     color="neutral"
                     variant="ghost"
-                    class="justify-between px-0 hover:bg-transparent w-full"
-                    :trailing-icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                    size="xs"
+                    class="justify-start gap-1.5 px-0 py-0 hover:bg-transparent w-full"
                   >
                     <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary leading-none">Other Options</div>
+                    <UIcon :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3.5 w-3.5 text-primary" />
                   </UButton>
                 </template>
 
