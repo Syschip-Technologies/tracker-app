@@ -264,8 +264,8 @@ const handleSignOut = async () => {
                     :class="[
                       'rounded-l-full rounded-r-none px-2 transition-colors',
                       theme === 'light'
-                        ? 'bg-[var(--color-white)] text-[var(--ui-color-neutral-950)] hover:!bg-[var(--ui-color-neutral-100)] shadow-sm ring-1 ring-[var(--ui-color-neutral-300)]'
-                        : 'text-[var(--ui-color-neutral-600)] hover:!bg-[var(--ui-color-neutral-100)]'
+                        ? 'bg-[var(--color-white)] text-[var(--ui-color-neutral-950)] ring-1 ring-[var(--ui-color-neutral-300)] shadow-sm hover:!bg-[var(--ui-color-neutral-100)]'
+                        : 'bg-[var(--ui-color-neutral-50)] text-[var(--ui-color-neutral-700)] hover:!bg-[var(--ui-color-neutral-100)]'
                     ]"
                     aria-label="Light theme"
                     @click="setTheme('light')"
@@ -278,8 +278,8 @@ const handleSignOut = async () => {
                     :class="[
                       'rounded-r-full rounded-l-none px-2 transition-colors',
                       theme === 'dark'
-                        ? 'bg-[var(--ui-color-neutral-900)] text-[var(--color-white)] hover:!bg-[var(--ui-color-neutral-800)] shadow-sm ring-1 ring-[var(--ui-color-neutral-900)]'
-                        : 'text-[var(--ui-color-neutral-600)] hover:!bg-[var(--ui-color-neutral-800)]'
+                        ? 'bg-[var(--ui-color-neutral-900)] text-[var(--color-white)] ring-1 ring-[var(--ui-color-neutral-900)] shadow-sm hover:!bg-[var(--ui-color-neutral-800)]'
+                        : 'bg-[var(--ui-color-neutral-800)] text-[var(--color-white)] hover:!bg-[var(--ui-color-neutral-700)]'
                     ]"
                     aria-label="Dark theme"
                     @click="setTheme('dark')"
