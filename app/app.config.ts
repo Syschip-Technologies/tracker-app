@@ -1,13 +1,16 @@
 export default defineAppConfig({
   ui: {
+    // Defaults: triggers fit their selection, menus fit content with a viewport cap
     select: {
       slots: {
-        content: 'min-w-fit max-w-[90vw]'
+        trigger: 'w-auto min-w-0',
+        content: 'w-fit max-w-[90vw]'
       }
     },
     selectMenu: {
       slots: {
-        content: 'min-w-fit max-w-[90vw]'
+        trigger: 'w-auto min-w-0',
+        content: 'w-fit max-w-[90vw]'
       }
     },
     icons: {

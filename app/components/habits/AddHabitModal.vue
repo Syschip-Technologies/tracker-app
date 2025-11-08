@@ -136,12 +136,13 @@ const measurementUnitOptions = computed(() => {
 type TimeFormat = 'hh:mm' | 'mm:ss' | 'hh:mm:ss' | 'minutes' | 'hours';
 const timeFormat = ref<TimeFormat>('minutes');
 const timeFormatOptions = [
+  { label: 'minutes', value: 'minutes' },
+  { label: 'hours', value: 'hours' },
+  { type: 'separator' },
   { label: 'hh:mm', value: 'hh:mm' },
   { label: 'mm:ss', value: 'mm:ss' },
-  { label: 'hh:mm:ss', value: 'hh:mm:ss' },
-  { label: 'minutes', value: 'minutes' },
-  { label: 'hours', value: 'hours' }
-];
+  { label: 'hh:mm:ss', value: 'hh:mm:ss' }
+] as any[];
 const goalValueTime = ref<number | null>(null);
 const timeHours = ref<number | null>(null);
 const timeMinutes = ref<number | null>(null);
