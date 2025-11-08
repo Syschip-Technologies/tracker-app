@@ -26,18 +26,27 @@ export function useAutoWidthSelect(
   }
 
   const recompute = () => {
-    const src = unref(items) as Item[] | Item[][] | undefined
-    if (!src) {
+    const src = unref(items) as unknown
+    if (src == null) {
       minWidthPx.value = `${min}px`
       return
     }
 
-    const flat: Item[] = Array.isArray(src) && Array.isArray(src[0] as any)
-      ? (src as any).flat()
-      : (src as Item[])
+    // Normalize to a flat array of items
+    let list: any[] = []
+    if (Array.isArray(src)) {
+      list = src as any[]
+      if (list.length > 0 && Array.isArray(list[0])) {
+        // One level deep grouping
+        try { list = (list as any[]).flat(1) } catch { list = ([] as any[]).concat(...(list as any[])) }
+      }
+    } else {
+      // Treat single non-array as one item
+      list = [src]
+    }
 
     let maxLine = 0
-    for (const it of flat) {
+    for (const it of list) {
       if (it == null) continue
       if (typeof it === 'string' || typeof it === 'number' || typeof it === 'boolean') {
         maxLine = Math.max(maxLine, measure(String(it)))
@@ -63,4 +72,3 @@ export function useAutoWidthSelect(
 
   return { minWidthPx, content }
 }
-
