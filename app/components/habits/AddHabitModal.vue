@@ -397,7 +397,7 @@ function resetForm() {
 
                   <div v-else class="space-y-3 rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
-                    <div class="flex items-center justify-between gap-3 flex-wrap">
+                    <div class="flex items-center gap-2 sm:gap-3 flex-wrap w-full after:content-[''] after:block after:shrink-0 after:w-3">
                       <div class="flex items-center gap-2">
                         <span>Measure</span>
                         <USelectMenu
@@ -417,7 +417,7 @@ function resetForm() {
                           </template>
                         </USelectMenu>
                       </div>
-                      <div v-if="measurementCategory === 'time'" class="flex items-center gap-2">
+                      <div v-if="measurementCategory === 'time'" class="flex items-center gap-2 ml-auto">
                         <span>Format</span>
                         <USelect v-model="timeFormat" :items="timeFormatOptions" value-key="value" label-key="label" class="w-36" />
                       </div>
