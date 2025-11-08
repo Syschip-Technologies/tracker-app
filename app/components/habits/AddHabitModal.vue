@@ -171,7 +171,7 @@ const missedOptions = [
 ];
 
 const trackMethodOptions = [
-  { label: 'Report completion', value: 'boolean', info: 'Log habits as done or not done, once or multiple times a day.' },
+  { label: 'Log Completion', value: 'boolean', info: 'Log habits as done or not done, once or multiple times a day.' },
   { label: 'Track a number', value: 'measured', info: 'Capture a measure like time, distance, money, etc.' }
 ];
 
@@ -477,10 +477,10 @@ function resetForm() {
                   value-key="value"
                 >
                   <template #label="{ item }">
-                    <div class="flex items-center w-full min-w-0 whitespace-nowrap">
-                      <span class="text-sm text-default font-medium truncate">{{ item.label }}</span>
+                    <div class="grid grid-cols-[1fr_auto] items-center w-full gap-1.5 min-w-0">
+                      <span class="text-sm text-default font-medium">{{ item.label }}</span>
                       <UTooltip :text="item.info">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted ml-1.5 shrink-0" />
+                        <UIcon name="i-lucide-info" class="size-4 text-muted ml-1.5" />
                       </UTooltip>
                     </div>
                   </template>
