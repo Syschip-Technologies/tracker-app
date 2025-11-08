@@ -508,24 +508,37 @@ function resetForm() {
 
             <!-- Other options -->
             <section>
-              <div class="space-y-4">
-                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Other Options</div>
+              <UCollapsible class="flex flex-col gap-2">
+                <template #default="{ open }">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    class="justify-between px-0 hover:bg-transparent w-full"
+                    :trailing-icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                  >
+                    <h3 class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Other Options</h3>
+                  </UButton>
+                </template>
 
-                <div class="space-y-3">
-                  <UFormField label="Mark days where you've missed an entry as:">
-                    <URadioGroup v-model="missedEntryMode" :items="missedOptions" />
-                  </UFormField>
-                </div>
+                <template #content>
+                  <div class="space-y-4 mt-1">
+                    <div class="space-y-3">
+                      <UFormField label="Mark days where you've missed an entry as:">
+                        <URadioGroup v-model="missedEntryMode" :items="missedOptions" />
+                      </UFormField>
+                    </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <UFormField label="Start Date">
-                    <UInput v-model="startDate" type="date" size="md" class="w-full" />
-                  </UFormField>
-                  <UFormField label="End Date (optional)">
-                    <UInput v-model="endDate" type="date" size="md" class="w-full" placeholder="Never" />
-                  </UFormField>
-                </div>
-              </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <UFormField label="Start Date">
+                        <UInput v-model="startDate" type="date" size="md" class="w-full" />
+                      </UFormField>
+                      <UFormField label="End Date (optional)">
+                        <UInput v-model="endDate" type="date" size="md" class="w-full" placeholder="Never" />
+                      </UFormField>
+                    </div>
+                  </div>
+                </template>
+              </UCollapsible>
             </section>
 
             <!-- Actions -->
