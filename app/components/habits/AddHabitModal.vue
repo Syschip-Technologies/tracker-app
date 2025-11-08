@@ -35,7 +35,7 @@ const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
 
 // Dropdown content defaults; per-select can override via composable
-const dropdownContent = { align: 'start' as const, style: { width: 'max-content', minWidth: '16rem', maxWidth: 'min(90vw, 28rem)' } };
+const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: '0', maxWidth: 'min(90vw, 28rem)' } };
 
 // Options
 const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
