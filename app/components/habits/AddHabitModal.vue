@@ -40,6 +40,47 @@ const selectContent = {
   style: { width: 'max-content', maxWidth: 'min(90vw, 28rem)' }
 };
 
+// Dynamically size the measurement unit trigger based on longest option
+const unitMinWidthPx = ref<string>('12rem');
+function measureStringPx(text: string, font = '14px "Source Sans 3", system-ui, sans-serif'): number {
+  if (!import.meta.client) return text.length * 8; // rough SSR fallback
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return text.length * 8;
+  ctx.font = font;
+  const metrics = ctx.measureText(text);
+  return Math.ceil(metrics.width);
+}
+
+function recomputeUnitMinWidth() {
+  // Only applies when using a measurement category with a units list
+  const options = measurementUnitOptions.value as Array<{ label: string; description?: string }>;
+  if (!Array.isArray(options) || options.length === 0) {
+    unitMinWidthPx.value = '10rem';
+    return;
+  }
+  let maxLine = 0;
+  for (const opt of options) {
+    const labelW = measureStringPx(String(opt.label ?? ''));
+    const descW = measureStringPx(String((opt.description ?? '').toLowerCase()));
+    maxLine = Math.max(maxLine, labelW, descW);
+  }
+  // Add room for padding, icons and safe breathing space
+  const padding = 56; // ~ left/right padding + chevron + gaps
+  const minWidth = Math.min(Math.max(maxLine + padding, 160), 448); // clamp 10rem..28rem
+  unitMinWidthPx.value = `${minWidth}px`;
+}
+
+if (import.meta.client) {
+  onMounted(() => recomputeUnitMinWidth());
+  watch(measurementUnitOptions, () => recomputeUnitMinWidth());
+}
+
+const unitContent = computed(() => ({
+  ...selectContent,
+  style: { ...(selectContent.style as any), minWidth: unitMinWidthPx.value }
+}));
+
 // Options
 const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
 const intervalOptions = Array.from({ length: 7 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
@@ -502,15 +543,15 @@ function resetForm() {
                           value-key="value"
                           label-key="label"
                           size="md"
-                          :content="selectContent"
-                          class="w-20 sm:w-24"
+                          :content="unitContent"
+                          :style="{ minWidth: unitMinWidthPx }"
                         >
                           <!-- Show short code on first line, full name (lowercase) on second line -->
                           <template #item-label="{ item }">
-                            <span>{{ item.label }}</span>
+                            <span class="whitespace-normal break-words">{{ item.label }}</span>
                           </template>
                           <template #item-description="{ item }">
-                            <span class="text-muted">{{ (item.description || '').toLowerCase() }}</span>
+                            <span class="text-muted whitespace-normal break-words">{{ (item.description || '').toLowerCase() }}</span>
                           </template>
                         </USelect>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
