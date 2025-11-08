@@ -65,12 +65,21 @@ const getFrequencyLabel = (frequency: any) => {
   return `${count}x/${interval === 1 ? unit : interval + ' ' + unit + 's'}`;
 };
 
+function normalizeDirection(dir: any): 'at-least' | 'at-most' | null {
+  if (!dir) return null;
+  const d = String(dir).toLowerCase().replace(/_/g, '-').trim();
+  if (['at-least', 'least', 'min', 'minimum', '>='].includes(d)) return 'at-least';
+  if (['at-most', 'most', 'max', 'maximum', '<='].includes(d)) return 'at-most';
+  return null;
+}
+
 function displayMeasurement(tracking: any) {
   // Back-compat for old shape: tracking.goal
   const goal = tracking?.measurement?.goal || tracking?.goal;
   const category = tracking?.measurement?.category;
   if (goal && goal.value && goal.unit) {
-    return `${goal.direction === 'at-least' ? 'At least' : 'At most'} ${goal.value} ${goal.unit}`;
+    const dir = normalizeDirection(goal.direction) || 'at-least';
+    return `${dir === 'at-least' ? 'At least' : 'At most'} ${goal.value} ${goal.unit}`;
   }
   if (category === 'count') {
     const cfg = tracking?.measurement?.count;
@@ -117,6 +126,10 @@ function displayMeasurement(tracking: any) {
                   <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
                   <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
                   <div class="flex items-center gap-2 text-xs text-muted shrink-0">
+                    <template v-if="habit.tracking?.mode === 'boolean' && habit.tracking?.direction">
+                      <span>{{ normalizeDirection(habit.tracking.direction) === 'at-least' ? 'At least' : 'At most' }}</span>
+                      <span>·</span>
+                    </template>
                     <span>{{ getFrequencyLabel(habit.frequency) }}</span>
                     <span>·</span>
                     <span>Start {{ habit.startDate }}</span>
