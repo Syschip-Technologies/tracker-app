@@ -513,11 +513,10 @@ function resetForm() {
                   <UButton
                     color="neutral"
                     variant="ghost"
-                    size="xs"
-                    class="justify-between px-0 py-0 hover:bg-transparent w-full"
+                    class="justify-between px-0 hover:bg-transparent w-full"
                     :trailing-icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
                   >
-                    <h3 class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Other Options</h3>
+                    <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary leading-none">Other Options</div>
                   </UButton>
                 </template>
 
