@@ -546,12 +546,12 @@ function resetForm() {
                           :content="unitContent"
                           :style="{ minWidth: unitMinWidthPx }"
                         >
-                          <!-- Show short code on first line, full name (lowercase) on second line -->
+                          <!-- Show short code on first line, full name on second line (capitalized where relevant) -->
                           <template #item-label="{ item }">
                             <span class="whitespace-normal break-words">{{ item.label }}</span>
                           </template>
                           <template #item-description="{ item }">
-                            <span class="text-muted whitespace-normal break-words">{{ (item.description || '').toLowerCase() }}</span>
+                            <span class="text-muted whitespace-normal break-words">{{ item.description }}</span>
                           </template>
                         </USelect>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
