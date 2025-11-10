@@ -35,6 +35,9 @@ const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
 const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
 
+// UI state
+const saving = ref(false);
+
 // Numeric helpers
 const clamp = (n: number, min = 0, max = Number.POSITIVE_INFINITY) => Math.min(Math.max(n, min), max);
 const toInt = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Math.trunc(Number(n)) : fallback;
@@ -363,6 +366,8 @@ watch([frequencyUnit, frequencyInterval], () => {
 });
 
 const handleSave = () => {
+  if (saving.value) return;
+  saving.value = true;
   if (!canSave.value) return;
 
   const measurementConfig = trackingMode.value === 'measured'
@@ -427,6 +432,7 @@ const handleSave = () => {
   emit('save', parsed.data);
   close();
   resetForm();
+  saving.value = false;
 };
 
 function resetForm() {
@@ -733,8 +739,8 @@ function resetForm() {
 
             <!-- Actions -->
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
-              <UButton color="neutral" variant="ghost" size="md" @click="close">Cancel</UButton>
-              <UButton color="primary" size="md" :disabled="!canSave" @click="handleSave">Create Habit</UButton>
+              <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
+              <UButton color="primary" size="md" :loading="saving" :disabled="saving || !canSave" @click="handleSave">Create Habit</UButton>
             </div>
           </div>
         </UCard>
