@@ -166,7 +166,7 @@ const handleSignOut = async () => {
                     :items="neutralPaletteOptions"
                     value-key="value"
                     label-key="label"
-                    class="w-auto min-w-0"
+                    class="w-fit min-w-0"
                   />
                 </div>
 
@@ -177,7 +177,7 @@ const handleSignOut = async () => {
                     :items="bodyFontOptions"
                     value-key="value"
                     label-key="label"
-                    class="w-auto min-w-0"
+                    class="w-fit min-w-0"
                   />
                 </div>
 
@@ -188,7 +188,7 @@ const handleSignOut = async () => {
                     :items="titleFontOptions"
                     value-key="value"
                     label-key="label"
-                    class="w-auto min-w-0"
+                    class="w-fit min-w-0"
                   />
                 </div>
 

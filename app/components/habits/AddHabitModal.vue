@@ -42,7 +42,7 @@ const toNum = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Number(
 const roundTo = (n: number, places = 2) => Math.round(n * Math.pow(10, places)) / Math.pow(10, places);
 
 // Dropdown content defaults; per-select can override via composable
-const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: 'var(--bits-select-anchor-width)', maxWidth: 'min(90vw, 28rem)' } };
+const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: 'var(--reka-select-trigger-width)', maxWidth: 'min(90vw, 28rem)' } };
 
 // Options
 const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
