@@ -27,7 +27,7 @@ export const booleanConfigSchema = z.object({
 
 export const measurementConfigSchema = z.object({
   category: measurementCategorySchema,
-  unit: z.string().min(1),
+  unit: z.string().min(1).optional(),
   timeFormat: measurementTimeFormatSchema.optional(),
   goalValue: z.number().nonnegative().optional().nullable(),
   goalParts: timePartsSchema.optional(),
@@ -39,12 +39,36 @@ export const measurementConfigSchema = z.object({
   countLabelPlural: z.string().max(40).optional(),
   customCountLabel: z.boolean().optional()
 }).superRefine((val, ctx) => {
+  // Category-specific requirements
   if (val.category === 'time') {
     if (!val.timeFormat) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['timeFormat'], message: 'Select a time format' });
+      return;
     }
-    if (!val.goalValue && !val.goalParts) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['goalValue'], message: 'Provide a time goal' });
+    const fmt = val.timeFormat;
+    if (fmt === 'minutes' || fmt === 'hours') {
+      if (val.goalValue == null) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['goalValue'], message: 'Provide a numeric time goal' });
+      }
+      if (!val.unit) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['unit'], message: 'Unit is required for minutes/hours' });
+      }
+    } else {
+      // Parts-based formats
+      if (!val.goalParts) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['goalParts'], message: 'Provide time parts for this format' });
+      }
+      // unit optional here
+    }
+  } else if (val.category === 'count') {
+    // count has optional unit/labels; ensure everyCount set if used
+    if (val.everyCount != null && val.everyCount <= 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['everyCount'], message: 'everyCount must be > 0' });
+    }
+  } else {
+    // All other measured categories require a unit
+    if (!val.unit) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['unit'], message: 'Unit is required' });
     }
   }
 });
