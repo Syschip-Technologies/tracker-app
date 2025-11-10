@@ -6,13 +6,18 @@ export default defineAppConfig({
         // Shrink trigger to current selection
         trigger: 'w-fit min-w-0',
         // Menu fits content but never smaller than trigger
-        content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw]'
+        content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw] z-[100]'
       }
     },
     selectMenu: {
       slots: {
         trigger: 'w-fit min-w-0',
-        content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw]'
+        content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw] z-[100]'
+      }
+    },
+    dropdownMenu: {
+      slots: {
+        content: 'z-[95]'
       }
     },
     icons: {
