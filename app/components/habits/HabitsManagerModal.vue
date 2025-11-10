@@ -4,7 +4,7 @@ const emit = defineEmits<{
   'add-habit': []
 }>();
 
-const { isOpen, close, open, activeHabits, archivedHabits, addHabit, reorderHabits } = useHabitsManager();
+const { isOpen, close, open, activeHabits, archivedHabits, addHabit, reorderHabits, removeHabit } = useHabitsManager();
 
 const draggedIndex = ref<number | null>(null);
 
@@ -49,20 +49,28 @@ const handleEditHabit = (habit: any, index: number) => {
   console.log('Edit habit:', habit, index);
 };
 
-const handleDeleteHabit = (index: number) => {
-  activeHabits.value.splice(index, 1);
-};
+const handleDeleteHabit = async (habit: any) => {
+  await removeHabit(habit.id);
+}
 
-const getFrequencyLabel = (frequency: any) => {
-  const count = frequency.count;
-  const interval = frequency.interval;
-  const unit = frequency.unit;
-
-  if (count === 1 && interval === 1 && unit === 'day') return 'Daily';
-  if (count === 1 && interval === 1 && unit === 'week') return 'Weekly';
-  if (count === 1 && interval === 2 && unit === 'week') return 'Fortnightly';
-
-  return `${count}x/${interval === 1 ? unit : interval + ' ' + unit + 's'}`;
+const getFrequencyLabel = (habit: any) => {
+  const cfg = habit.currentConfig;
+  if (!cfg) return '';
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    const count = cfg.boolean.count;
+    const interval = cfg.boolean.interval;
+    const unit = cfg.boolean.unit;
+    if (count === 1 && interval === 1 && unit === 'day') return 'Daily';
+    if (count === 1 && interval === 1 && unit === 'week') return 'Weekly';
+    if (count === 1 && interval === 2 && unit === 'week') return 'Fortnightly';
+    return `${count}x/${interval === 1 ? unit : interval + ' ' + unit + 's'}`;
+  }
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    const interval = cfg.measured.cadenceInterval;
+    const unit = cfg.measured.cadenceUnit;
+    return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
+  }
+  return '';
 };
 
 function normalizeDirection(dir: any): 'at-least' | 'at-most' | null {
@@ -73,23 +81,20 @@ function normalizeDirection(dir: any): 'at-least' | 'at-most' | null {
   return null;
 }
 
-function displayMeasurement(tracking: any) {
-  // Back-compat for old shape: tracking.goal
-  const goal = tracking?.measurement?.goal || tracking?.goal;
-  const category = tracking?.measurement?.category;
-  if (goal && goal.value && goal.unit) {
-    const dir = normalizeDirection(goal.direction) || 'at-least';
-    return `${dir === 'at-least' ? 'At least' : 'At most'} ${goal.value} ${goal.unit}`;
+function displayMeasurement(habit: any) {
+  const cfg = habit.currentConfig;
+  if (!cfg || cfg.trackingMode !== 'measured' || !cfg.measured) return '';
+  const m = cfg.measured;
+  const dir = normalizeDirection(cfg.direction) || 'at-least';
+  if (m.goalValue && (m.goalUnit || m.unit)) {
+    return `${dir === 'at-least' ? 'At least' : 'At most'} ${m.goalValue} ${(m.goalUnit || m.unit)}`;
   }
-  if (category === 'count') {
-    const cfg = tracking?.measurement?.count;
-    if (cfg) {
-      const label = cfg.amount === 1 ? (cfg.labels?.singular || 'time') : (cfg.labels?.plural || 'times');
-      const period = cfg.interval === 1 ? cfg.unit : `${cfg.interval} ${cfg.unit}s`;
-      return `${cfg.amount} ${label} / ${period}`;
-    }
+  if (m.category === 'count' && m.everyCount) {
+    const label = m.everyCount === 1 ? (m.countLabelSingular || 'time') : (m.countLabelPlural || 'times');
+    const period = m.cadenceInterval === 1 ? m.cadenceUnit : `${m.cadenceInterval} ${m.cadenceUnit}s`;
+    return `${m.everyCount} ${label} / ${period}`;
   }
-  return 'Measured';
+  return `${m.category}`;
 }
 </script>
 
@@ -126,25 +131,25 @@ function displayMeasurement(tracking: any) {
                   <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
                   <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
                   <div class="flex items-center gap-2 text-xs text-muted shrink-0">
-                    <template v-if="habit.tracking?.mode === 'boolean' && habit.tracking?.direction">
-                      <span>{{ normalizeDirection(habit.tracking.direction) === 'at-least' ? 'At least' : 'At most' }}</span>
+                    <template v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig?.direction">
+                      <span>{{ normalizeDirection(habit.currentConfig.direction) === 'at-least' ? 'At least' : 'At most' }}</span>
                       <span>·</span>
                     </template>
-                    <span>{{ getFrequencyLabel(habit.frequency) }}</span>
+                    <span>{{ getFrequencyLabel(habit) }}</span>
                     <span>·</span>
                     <span>Start {{ habit.startDate }}</span>
                     <template v-if="habit.endDate">
                       <span>·</span>
                       <span>End {{ habit.endDate }}</span>
                     </template>
-                    <template v-if="habit.tracking.mode === 'measured'">
+                    <template v-if="habit.currentConfig?.trackingMode === 'measured'">
                       <span>·</span>
-                      <span>{{ displayMeasurement(habit.tracking) }}</span>
+                      <span>{{ displayMeasurement(habit) }}</span>
                     </template>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <UDropdownMenu :items="[[{ label: 'Edit', icon: 'i-lucide-pencil', click: () => handleEditHabit(habit, idx) }, { label: 'Delete', icon: 'i-lucide-trash-2', click: () => handleDeleteHabit(idx) }]]">
+                  <UDropdownMenu :items="[[{ label: 'Edit', icon: 'i-lucide-pencil', click: () => handleEditHabit(habit, idx) }, { label: 'Delete', icon: 'i-lucide-trash-2', click: () => handleDeleteHabit(habit) }]]">
                     <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" />
                   </UDropdownMenu>
                 </div>

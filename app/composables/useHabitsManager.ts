@@ -1,34 +1,32 @@
 const HABITS_MANAGER_OPEN_KEY = 'habits.manager.open';
 
 export function useHabitsManager() {
-  const isOpen = useState<boolean>(HABITS_MANAGER_OPEN_KEY, () => false);
+  const isOpen = useState<boolean>(HABITS_MANAGER_OPEN_KEY, () => false)
+  const api = useHabitsApi()
 
-  // Ephemeral state for habits while persistence is pending
-  const activeHabits = useState<any[]>('habits.manager.active', () => []);
-  const archivedHabits = useState<any[]>('habits.manager.archived', () => []);
+  const open = async () => {
+    isOpen.value = true
+    if (api.items.value.length === 0) await api.refresh()
+  }
+  const close = () => { isOpen.value = false }
+  const toggle = () => { isOpen.value = !isOpen.value }
 
-  const open = () => {
-    isOpen.value = true;
-  };
+  const activeHabits = computed(() => (api.items.value || []).filter(h => !h.archivedAt))
+  const archivedHabits = computed(() => (api.items.value || []).filter(h => !!h.archivedAt))
 
-  const close = () => {
-    isOpen.value = false;
-  };
-
-  const toggle = () => {
-    isOpen.value = !isOpen.value;
-  };
-
-  const addHabit = (habit: any) => {
-    activeHabits.value.push(habit);
-  };
+  const addHabit = async (habit: any) => {
+    await api.createFromModal(habit)
+  }
 
   const reorderHabits = (fromIndex: number, toIndex: number) => {
-    const habits = [...activeHabits.value];
-    const [removed] = habits.splice(fromIndex, 1);
-    habits.splice(toIndex, 0, removed);
-    activeHabits.value = habits;
-  };
+    // client-only visual reorder, no persistence for now
+    const arr = [...api.items.value]
+    const [removed] = arr.splice(fromIndex, 1)
+    arr.splice(toIndex, 0, removed)
+    api.items.value = arr
+  }
 
-  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, reorderHabits };
+  const removeHabit = async (id: string) => { await api.deleteHabit(id) }
+
+  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, reorderHabits, removeHabit }
 }
