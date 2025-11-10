@@ -217,3 +217,11 @@ body {
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-stone-600);
 }
+
+/* Nuxt UI Select: ensure dropdown content is at least as wide as its trigger
+   while allowing it to grow to fit content and remain viewport-safe. */
+[data-select-content] {
+  min-width: var(--bits-select-anchor-width) !important;
+  width: fit-content;
+  max-width: min(90vw, 28rem);
+}
