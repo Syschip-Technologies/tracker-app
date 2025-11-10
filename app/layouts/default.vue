@@ -24,16 +24,15 @@ const { pinned, width } = useSidebarState();
 // Habits modals: centralize sequencing
 const habitsManager = useHabitsManager();
 const { addHabit } = habitsManager;
-const { close: closeHabitsManager } = habitsManager;
 const { open: openAddHabit } = useAddHabit();
 
 const onHabitSave = (habit: any) => {
   addHabit(habit);
 };
 
-const launchAddHabitModal = async () => {
+const launchAddHabitModal = async (keepOpen?: boolean | Event) => {
   if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
-  closeHabitsManager();
+  // Preserve Habits Manager open state to allow nested modals
   await nextTick();
   await new Promise((r) => requestAnimationFrame(() => r(undefined)));
   if (import.meta.client) console.debug('[Habits] Opening AddHabit modal');
@@ -42,7 +41,7 @@ const launchAddHabitModal = async () => {
 
 onMounted(() => {
   if (!import.meta.client) return;
-  window.addEventListener('habits:add-habit', launchAddHabitModal);
+  window.addEventListener('habits:add-habit', (e) => launchAddHabitModal(e));
 });
 
 onBeforeUnmount(() => {
@@ -61,7 +60,7 @@ onBeforeUnmount(() => {
     <OptionsModal
       v-model:open="isOptionsModalOpen"
     />
-    <HabitsManagerModal @add-habit="launchAddHabitModal" />
+    <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
     <AddHabitModal @save="onHabitSave" />
     <main

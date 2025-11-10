@@ -453,7 +453,11 @@ function resetForm() {
 </script>
 
 <template>
-  <UModal v-model:open="modalOpen" size="lg" :ui="{ content: 'max-w-2xl max-h-[80vh] overflow-y-auto' }">
+  <UModal
+    v-model:open="modalOpen"
+    size="lg"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-2xl max-h-[80vh] overflow-y-auto z-[90]' }"
+  >
     <template #content>
       <div class="max-h-[80vh] overflow-y-auto">
         <UCard>

@@ -100,14 +100,14 @@ export function useHabitsApi() {
   const createFromModal = async (modalHabit: ModalHabit) => {
     const payload = mapModalToCreate(modalHabit)
     const created = await $fetch<HabitV2>('/api/habits', { method: 'POST', body: payload })
-    // optimistic update
-    items.value = [created, ...items.value]
+    // ensure server‐truth list to avoid shape drift
+    await refresh()
     return created
   }
 
   const deleteHabit = async (id: string) => {
     await $fetch(`/api/habits/${id}`, { method: 'DELETE' })
-    items.value = items.value.filter(h => h.id !== id)
+    await refresh()
   }
 
   return {

@@ -5,6 +5,7 @@ const emit = defineEmits<{
 }>();
 
 const { isOpen, close, open, activeHabits, archivedHabits, addHabit, reorderHabits, removeHabit } = useHabitsManager();
+const { isOpen: addHabitOpen } = useAddHabit();
 
 const draggedIndex = ref<number | null>(null);
 
@@ -36,11 +37,8 @@ const modalOpen = computed({
 
 const handleAddHabit = () => {
   if (import.meta.client) console.debug('[Habits] Add Habit clicked');
-  // Delegate opening to layout to avoid modal stacking quirks
+  // Delegate opening to layout; keep manager open (nested modals)
   emit('add-habit');
-  if (import.meta.client) {
-    window.dispatchEvent(new CustomEvent('habits:add-habit'));
-  }
 };
 
 
@@ -107,7 +105,12 @@ function displayMeasurement(habit: any) {
 </script>
 
 <template>
-  <UModal v-model:open="modalOpen" size="xl" :ui="{ content: 'max-w-3xl' }">
+<UModal
+  v-model:open="modalOpen"
+  size="xl"
+  :overlay="!addHabitOpen"
+  :ui="{ overlay: 'z-[60]', content: 'max-w-3xl z-[65]' }"
+>
     <template #content>
       <UCard>
         <div class="flex items-center justify-between gap-3">
