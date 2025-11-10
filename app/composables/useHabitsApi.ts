@@ -36,7 +36,7 @@ export function useHabitsApi() {
     const base: HabitCreateInput = {
       title: habit.title,
       startDate: habit.startDate,
-      endDate: habit.endDate ?? null || undefined,
+      endDate: habit.endDate ?? null,
       missedEntryMode: habit.missedEntryMode,
       config: {
         trackingMode: mode,
@@ -119,4 +119,3 @@ export function useHabitsApi() {
     deleteHabit
   }
 }
-

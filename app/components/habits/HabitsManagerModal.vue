@@ -49,8 +49,14 @@ const handleEditHabit = (habit: any, index: number) => {
   console.log('Edit habit:', habit, index);
 };
 
+const toast = useToast();
 const handleDeleteHabit = async (habit: any) => {
-  await removeHabit(habit.id);
+  try {
+    await removeHabit(habit.id);
+    toast.add({ title: 'Habit deleted', color: 'success' });
+  } catch (e: any) {
+    toast.add({ title: 'Delete failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
+  }
 }
 
 const getFrequencyLabel = (habit: any) => {
@@ -120,7 +126,7 @@ function displayMeasurement(habit: any) {
             <ul v-else class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
               <li
                 v-for="(habit, idx) in activeHabits"
-                :key="idx"
+                :key="habit.id || idx"
                 class="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-default/20 transition-colors"
                 draggable="true"
                 @dragstart="handleDragStart(idx)"
