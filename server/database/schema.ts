@@ -1,17 +1,74 @@
-import { sqliteTable, text, primaryKey } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, primaryKey, integer, real, index, foreignKey } from 'drizzle-orm/sqlite-core';
 import { relations } from 'drizzle-orm';
 
 export const habits = sqliteTable('habits', {
   id: text('id').notNull(),
   title: text('title').notNull(),
   startDate: text('start_date').notNull(),
+  endDate: text('end_date'),
   completedAt: text('completed_at'),
   description: text('description'),
+  missedEntryMode: text('missed_entry_mode').notNull().default('neutral'),
+  archivedAt: text('archived_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
-  userId: text('user_id').notNull()
+  userId: text('user_id').notNull(),
+  currentConfigId: text('current_config_id')
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.id] })
+}));
+
+export const habitConfigVersions = sqliteTable('habit_config_versions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  habitId: text('habit_id').notNull(),
+  effectiveFrom: text('effective_from').notNull(),
+  trackingMode: text('tracking_mode').notNull(),
+  direction: text('direction').notNull().default('at-least'),
+  booleanCount: integer('boolean_count'),
+  booleanInterval: integer('boolean_interval'),
+  booleanUnit: text('boolean_unit'),
+  measurementCategory: text('measurement_category'),
+  measurementUnit: text('measurement_unit'),
+  measurementTimeFormat: text('measurement_time_format'),
+  measurementGoalValue: real('measurement_goal_value'),
+  measurementGoalUnit: text('measurement_goal_unit'),
+  measurementGoalParts: text('measurement_goal_parts'),
+  measurementEveryInterval: integer('measurement_every_interval'),
+  measurementEveryUnit: text('measurement_every_unit'),
+  measurementEveryCount: integer('measurement_every_count'),
+  measurementCountLabelSingular: text('measurement_count_label_singular'),
+  measurementCountLabelPlural: text('measurement_count_label_plural'),
+  customCountLabel: integer('custom_count_label').default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  fkHabit: foreignKey(() => ({
+    columns: [table.userId, table.habitId],
+    foreignColumns: [habits.userId, habits.id],
+    name: 'fk_habit_config_habit'
+  })).onDelete('cascade'),
+  habitEffectiveIdx: index('idx_habit_config_habit_date').on(table.userId, table.habitId, table.effectiveFrom)
+}));
+
+export const habitEntries = sqliteTable('habit_entries', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  habitId: text('habit_id').notNull(),
+  entryDate: text('entry_date').notNull(),
+  valueNumber: real('value_number'),
+  valueCount: integer('value_count'),
+  valueParts: text('value_parts'),
+  note: text('note'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  fkHabit: foreignKey(() => ({
+    columns: [table.userId, table.habitId],
+    foreignColumns: [habits.userId, habits.id],
+    name: 'fk_habit_entries_habit'
+  })).onDelete('cascade'),
+  habitDateIdx: index('idx_habit_entries_habit_date').on(table.userId, table.habitId, table.entryDate)
 }));
 
 export const days = sqliteTable('days', {
@@ -35,7 +92,9 @@ export const dayHabits = sqliteTable('day_habits', {
 }));
 
 export const habitsRelations = relations(habits, ({ many }) => ({
-  completedOn: many(dayHabits)
+  completedOn: many(dayHabits),
+  configs: many(habitConfigVersions),
+  entries: many(habitEntries)
 }));
 
 export const daysRelations = relations(days, ({ many }) => ({
@@ -50,6 +109,20 @@ export const dayHabitsRelations = relations(dayHabits, ({ one }) => ({
   habit: one(habits, {
     fields: [dayHabits.habitId],
     references: [habits.id]
+  })
+}));
+
+export const habitConfigRelations = relations(habitConfigVersions, ({ one }) => ({
+  habit: one(habits, {
+    fields: [habitConfigVersions.userId, habitConfigVersions.habitId],
+    references: [habits.userId, habits.id]
+  })
+}));
+
+export const habitEntriesRelations = relations(habitEntries, ({ one }) => ({
+  habit: one(habits, {
+    fields: [habitEntries.userId, habitEntries.habitId],
+    references: [habits.userId, habits.id]
   })
 }));
 
