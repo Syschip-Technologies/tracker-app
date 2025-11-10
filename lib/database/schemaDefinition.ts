@@ -1,35 +1,110 @@
 export const expectedSchema = {
   habits: {
-    columns: ['id', 'title', 'start_date', 'completed_at', 'description', 'created_at', 'updated_at'],
+    columns: [
+      'id',
+      'title',
+      'start_date',
+      'end_date',
+      'completed_at',
+      'description',
+      'missed_entry_mode',
+      'archived_at',
+      'created_at',
+      'updated_at',
+      'user_id',
+      'current_config_id'
+    ],
     createSql: `CREATE TABLE habits (
-      id TEXT PRIMARY KEY,
+      id TEXT NOT NULL,
       title TEXT NOT NULL,
       start_date TEXT NOT NULL,
+      end_date TEXT,
       completed_at TEXT,
       description TEXT,
+      missed_entry_mode TEXT NOT NULL DEFAULT 'neutral',
+      archived_at TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      current_config_id TEXT,
+      PRIMARY KEY (user_id, id)
     )`
   },
   days: {
-    columns: ['date', 'text', 'diary_entry', 'color', 'created_at', 'updated_at'],
+    columns: ['date', 'text', 'diary_entry', 'color', 'created_at', 'updated_at', 'user_id'],
     createSql: `CREATE TABLE days (
-      date TEXT PRIMARY KEY,
+      date TEXT NOT NULL,
       text TEXT NOT NULL,
       diary_entry TEXT,
       color TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      PRIMARY KEY (user_id, date)
     )`
   },
   day_habits: {
-    columns: ['day_date', 'habit_id'],
+    columns: ['day_date', 'habit_id', 'user_id'],
     createSql: `CREATE TABLE day_habits (
       day_date TEXT NOT NULL,
       habit_id TEXT NOT NULL,
-      PRIMARY KEY (day_date, habit_id),
-      FOREIGN KEY (day_date) REFERENCES days(date) ON DELETE CASCADE,
-      FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE
+      user_id TEXT NOT NULL,
+      PRIMARY KEY (user_id, day_date, habit_id),
+      FOREIGN KEY (user_id, day_date) REFERENCES days(user_id, date) ON DELETE CASCADE,
+      FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
+    )`
+  },
+  habit_config_versions: {
+    columns: [
+      'id', 'user_id', 'habit_id', 'effective_from', 'tracking_mode', 'direction',
+      'boolean_count', 'boolean_interval', 'boolean_unit',
+      'measurement_category', 'measurement_unit', 'measurement_time_format',
+      'measurement_goal_value', 'measurement_goal_unit', 'measurement_goal_parts',
+      'measurement_every_interval', 'measurement_every_unit', 'measurement_every_count',
+      'measurement_count_label_singular', 'measurement_count_label_plural', 'custom_count_label',
+      'created_at', 'updated_at'
+    ],
+    createSql: `CREATE TABLE habit_config_versions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      habit_id TEXT NOT NULL,
+      effective_from TEXT NOT NULL,
+      tracking_mode TEXT NOT NULL,
+      direction TEXT NOT NULL DEFAULT 'at-least',
+      boolean_count INTEGER,
+      boolean_interval INTEGER,
+      boolean_unit TEXT,
+      measurement_category TEXT,
+      measurement_unit TEXT,
+      measurement_time_format TEXT,
+      measurement_goal_value REAL,
+      measurement_goal_unit TEXT,
+      measurement_goal_parts TEXT,
+      measurement_every_interval INTEGER,
+      measurement_every_unit TEXT,
+      measurement_every_count INTEGER,
+      measurement_count_label_singular TEXT,
+      measurement_count_label_plural TEXT,
+      custom_count_label INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
+    )`
+  },
+  habit_entries: {
+    columns: ['id', 'user_id', 'habit_id', 'entry_date', 'value_number', 'value_count', 'value_parts', 'note', 'created_at', 'updated_at'],
+    createSql: `CREATE TABLE habit_entries (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      habit_id TEXT NOT NULL,
+      entry_date TEXT NOT NULL,
+      value_number REAL,
+      value_count INTEGER,
+      value_parts TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
     )`
   }
 } as const;
@@ -37,6 +112,8 @@ export const expectedSchema = {
 export const expectedTables = Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>;
 
 export const dropStatements = [
+  'DROP TABLE IF EXISTS habit_entries',
+  'DROP TABLE IF EXISTS habit_config_versions',
   'DROP TABLE IF EXISTS day_habits',
   'DROP TABLE IF EXISTS days',
   'DROP TABLE IF EXISTS habits'

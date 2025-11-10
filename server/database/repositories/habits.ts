@@ -1,0 +1,360 @@
+import { and, eq, gte, lte, desc } from 'drizzle-orm';
+import type { InferSelectModel } from 'drizzle-orm';
+import { createError } from 'h3';
+import { db } from '../client';
+import { habits, habitConfigVersions, habitEntries } from '../schema';
+import {
+  habitCreateSchema,
+  habitUpdateSchema,
+  habitConfigInputSchema,
+  habitEntryInputSchema,
+  habitEntryUpdateSchema,
+  habitSchemaV2,
+  habitConfigVersionSchema,
+  habitEntrySchema,
+  type HabitCreateInput,
+  type HabitUpdateInput,
+  type HabitConfigInput,
+  type HabitEntryInput
+} from '~~/lib/domain/habits';
+import { timePartsSchema } from '~~/lib/domain/habits';
+
+type HabitRow = InferSelectModel<typeof habits>;
+type HabitConfigRow = InferSelectModel<typeof habitConfigVersions>;
+type HabitEntryRow = InferSelectModel<typeof habitEntries>;
+type HabitConfigInsert = typeof habitConfigVersions.$inferInsert;
+type HabitEntryInsert = typeof habitEntries.$inferInsert;
+
+const nowIso = () => new Date().toISOString();
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
+function serializeParts(parts?: Record<string, unknown> | null) {
+  if (!parts) return null;
+  return JSON.stringify(parts);
+}
+
+function parseParts(raw?: string | null) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    const result = timePartsSchema.safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function mapConfig(row?: HabitConfigRow | null) {
+  if (!row) return null;
+  const boolean = row.booleanCount != null && row.booleanInterval != null && row.booleanUnit
+    ? {
+      count: row.booleanCount,
+      interval: row.booleanInterval,
+      unit: row.booleanUnit
+    }
+    : null;
+
+  const measured = row.measurementCategory
+    ? {
+      category: row.measurementCategory,
+      unit: row.measurementUnit ?? undefined,
+      timeFormat: row.measurementTimeFormat ?? undefined,
+      goalValue: row.measurementGoalValue ?? undefined,
+      goalParts: parseParts(row.measurementGoalParts) ?? undefined,
+      goalUnit: row.measurementGoalUnit ?? row.measurementUnit ?? undefined,
+      cadenceInterval: row.measurementEveryInterval ?? 1,
+      cadenceUnit: row.measurementEveryUnit ?? 'day',
+      everyCount: row.measurementEveryCount ?? undefined,
+      countLabelSingular: row.measurementCountLabelSingular ?? undefined,
+      countLabelPlural: row.measurementCountLabelPlural ?? undefined,
+      customCountLabel: (row.customCountLabel ?? 0) === 1
+    }
+    : null;
+
+  return habitConfigVersionSchema.parse({
+    id: row.id,
+    habitId: row.habitId,
+    effectiveFrom: row.effectiveFrom,
+    trackingMode: row.trackingMode,
+    direction: row.direction,
+    boolean,
+    measured,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  });
+}
+
+function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null) {
+  return habitSchemaV2.parse({
+    id: row.id,
+    title: row.title,
+    description: row.description ?? null,
+    startDate: row.startDate,
+    endDate: row.endDate ?? null,
+    missedEntryMode: row.missedEntryMode ?? 'neutral',
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    archivedAt: row.archivedAt ?? null,
+    currentConfig: mapConfig(configRow)
+  });
+}
+
+function mapEntry(row: HabitEntryRow) {
+  return habitEntrySchema.parse({
+    id: row.id,
+    habitId: row.habitId,
+    entryDate: row.entryDate,
+    valueNumber: row.valueNumber ?? null,
+    valueCount: row.valueCount ?? null,
+    valueParts: parseParts(row.valueParts),
+    note: row.note ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  });
+}
+
+function buildConfigInsert(
+  userId: string,
+  habitId: string,
+  configId: string,
+  effectiveFrom: string,
+  payload: HabitConfigInput,
+  now: string
+): HabitConfigInsert {
+  const boolean = payload.trackingMode === 'boolean' ? payload.boolean! : null;
+  const measured = payload.trackingMode === 'measured' ? payload.measured! : null;
+
+  return {
+    id: configId,
+    userId,
+    habitId,
+    effectiveFrom,
+    trackingMode: payload.trackingMode,
+    direction: payload.direction,
+    booleanCount: boolean?.count ?? null,
+    booleanInterval: boolean?.interval ?? null,
+    booleanUnit: boolean?.unit ?? null,
+    measurementCategory: measured?.category ?? null,
+    measurementUnit: measured?.unit ?? null,
+    measurementTimeFormat: measured?.timeFormat ?? null,
+    measurementGoalValue: measured?.goalValue ?? null,
+    measurementGoalUnit: measured?.goalUnit ?? measured?.unit ?? null,
+    measurementGoalParts: measured?.goalParts ? serializeParts(measured.goalParts) : null,
+    measurementEveryInterval: measured?.cadenceInterval ?? null,
+    measurementEveryUnit: measured?.cadenceUnit ?? null,
+    measurementEveryCount: measured?.everyCount ?? null,
+    measurementCountLabelSingular: measured?.countLabelSingular ?? null,
+    measurementCountLabelPlural: measured?.countLabelPlural ?? null,
+    customCountLabel: measured?.customCountLabel ? 1 : 0,
+    createdAt: now,
+    updatedAt: now
+  } satisfies HabitConfigInsert;
+}
+
+function resolveEffectiveFrom(
+  scope: 'history' | 'future',
+  requested: string | undefined,
+  habitStart: string
+) {
+  const today = todayKey();
+  if (scope === 'history') {
+    return requested ?? habitStart ?? today;
+  }
+  const candidate = requested ?? today;
+  return candidate < today ? today : candidate;
+}
+
+export async function listHabits(userId: string) {
+  const rows = await db
+    .select({ habit: habits, config: habitConfigVersions })
+    .from(habits)
+    .leftJoin(habitConfigVersions, eq(habits.currentConfigId, habitConfigVersions.id))
+    .where(eq(habits.userId, userId))
+    .all();
+
+  return rows.map((row) => mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null));
+}
+
+export async function getHabit(userId: string, habitId: string) {
+  const row = await db
+    .select({ habit: habits, config: habitConfigVersions })
+    .from(habits)
+    .leftJoin(habitConfigVersions, eq(habits.currentConfigId, habitConfigVersions.id))
+    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+    .get();
+
+  if (!row) return null;
+  return mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null);
+}
+
+export async function createHabit(userId: string, payload: HabitCreateInput) {
+  const parsed = habitCreateSchema.parse(payload);
+  const habitId = parsed.id ?? crypto.randomUUID();
+  const configId = crypto.randomUUID();
+  const now = nowIso();
+  const startDate = parsed.startDate ?? todayKey();
+  const missedEntryMode = parsed.missedEntryMode ?? 'neutral';
+
+  await db.insert(habits).values({
+    id: habitId,
+    userId,
+    title: parsed.title,
+    description: parsed.description ?? null,
+    startDate,
+    endDate: parsed.endDate ?? null,
+    missedEntryMode,
+    completedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    currentConfigId: configId
+  }).run();
+
+  const effectiveFrom = resolveEffectiveFrom(parsed.config.applyScope ?? 'future', parsed.config.effectiveFrom, startDate);
+  const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed.config, now);
+  await db.insert(habitConfigVersions).values(configRow).run();
+
+  return await getHabit(userId, habitId);
+}
+
+export async function updateHabit(userId: string, habitId: string, patch: HabitUpdateInput) {
+  const parsed = habitUpdateSchema.parse(patch);
+  if (Object.keys(parsed).length === 0) {
+    return await getHabit(userId, habitId);
+  }
+
+  const now = nowIso();
+  const updatePayload: Partial<typeof habits.$inferInsert> = { updatedAt: now };
+  if (parsed.title !== undefined) updatePayload.title = parsed.title;
+  if (parsed.description !== undefined) updatePayload.description = parsed.description;
+  if (parsed.startDate !== undefined) updatePayload.startDate = parsed.startDate;
+  if (parsed.endDate !== undefined) updatePayload.endDate = parsed.endDate ?? null;
+  if (parsed.missedEntryMode !== undefined) updatePayload.missedEntryMode = parsed.missedEntryMode;
+  if (parsed.archivedAt !== undefined) updatePayload.archivedAt = parsed.archivedAt ?? null;
+
+  await db.update(habits)
+    .set(updatePayload)
+    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+    .run();
+
+  return await getHabit(userId, habitId);
+}
+
+export async function createHabitConfigVersion(userId: string, habitId: string, payload: HabitConfigInput) {
+  const parsed = habitConfigInputSchema.parse(payload);
+  const habitRow = await db.select().from(habits).where(and(eq(habits.userId, userId), eq(habits.id, habitId))).get<HabitRow | undefined>();
+  if (!habitRow) {
+    throw createError({ statusCode: 404, statusMessage: 'Habit not found' });
+  }
+
+  const now = nowIso();
+  const configId = crypto.randomUUID();
+  const effectiveFrom = resolveEffectiveFrom(parsed.applyScope ?? 'future', parsed.effectiveFrom, habitRow.startDate);
+  const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed, now);
+
+  await db.insert(habitConfigVersions).values(configRow).run();
+  await db.update(habits)
+    .set({ currentConfigId: configId, updatedAt: now })
+    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+    .run();
+
+  return mapConfig({ ...configRow, createdAt: now, updatedAt: now } as HabitConfigRow);
+}
+
+export async function listHabitConfigVersions(userId: string, habitId: string) {
+  const rows = await db
+    .select()
+    .from(habitConfigVersions)
+    .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
+    .orderBy(desc(habitConfigVersions.effectiveFrom), desc(habitConfigVersions.createdAt))
+    .all<HabitConfigRow[]>();
+
+  return rows.map((row) => mapConfig(row));
+}
+
+export async function listHabitEntries(userId: string, habitId: string, opts?: { from?: string; to?: string }) {
+  const conditions = [eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId)];
+  if (opts?.from) {
+    conditions.push(gte(habitEntries.entryDate, opts.from));
+  }
+  if (opts?.to) {
+    conditions.push(lte(habitEntries.entryDate, opts.to));
+  }
+
+  const rows = await db
+    .select()
+    .from(habitEntries)
+    .where(and(...conditions))
+    .orderBy(desc(habitEntries.entryDate), desc(habitEntries.createdAt))
+    .all<HabitEntryRow[]>();
+
+  return rows.map((row) => mapEntry(row));
+}
+
+async function getHabitEntry(userId: string, habitId: string, entryId: string) {
+  const row = await db
+    .select()
+    .from(habitEntries)
+    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
+    .get<HabitEntryRow | undefined>();
+  if (!row) return null;
+  return mapEntry(row);
+}
+
+export async function createHabitEntry(userId: string, habitId: string, payload: HabitEntryInput) {
+  const parsed = habitEntryInputSchema.parse(payload);
+  const now = nowIso();
+  const entryId = parsed.id ?? crypto.randomUUID();
+  const insertRow: HabitEntryInsert = {
+    id: entryId,
+    userId,
+    habitId,
+    entryDate: parsed.entryDate,
+    valueNumber: parsed.valueNumber ?? null,
+    valueCount: parsed.valueCount ?? null,
+    valueParts: parsed.valueParts ? serializeParts(parsed.valueParts) : null,
+    note: parsed.note ?? null,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  await db.insert(habitEntries).values(insertRow).run();
+  return await getHabitEntry(userId, habitId, entryId);
+}
+
+export async function updateHabitEntry(
+  userId: string,
+  habitId: string,
+  entryId: string,
+  patch: Partial<HabitEntryInput>
+) {
+  const parsed = habitEntryUpdateSchema.parse(patch ?? {});
+  if (Object.keys(parsed).length === 0) {
+    return await getHabitEntry(userId, habitId, entryId);
+  }
+  const now = nowIso();
+  const updatePayload: Partial<typeof habitEntries.$inferInsert> = { updatedAt: now };
+  if (parsed.entryDate !== undefined) updatePayload.entryDate = parsed.entryDate;
+  if (parsed.valueNumber !== undefined) updatePayload.valueNumber = parsed.valueNumber ?? null;
+  if (parsed.valueCount !== undefined) updatePayload.valueCount = parsed.valueCount ?? null;
+  if (parsed.valueParts !== undefined) updatePayload.valueParts = parsed.valueParts ? serializeParts(parsed.valueParts) : null;
+  if (parsed.note !== undefined) updatePayload.note = parsed.note ?? null;
+
+  await db.update(habitEntries)
+    .set(updatePayload)
+    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
+    .run();
+
+  return await getHabitEntry(userId, habitId, entryId);
+}
+
+export async function deleteHabitEntry(userId: string, habitId: string, entryId: string) {
+  await db.delete(habitEntries)
+    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
+    .run();
+}
+
+export async function deleteHabit(userId: string, habitId: string) {
+  await db.delete(habits)
+    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+    .run();
+}
