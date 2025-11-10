@@ -3,16 +3,16 @@ export default defineAppConfig({
     // Defaults: triggers fit their selection, menus fit content with a viewport cap
     select: {
       slots: {
-        trigger: 'w-auto min-w-0',
-        // Ensure dropdown content fits items but never smaller than its trigger
-        // Tailwind arbitrary value with CSS var must use var(...) syntax
-        content: 'w-fit min-w-[var(--bits-select-anchor-width)] max-w-[90vw]'
+        // Shrink trigger to current selection
+        trigger: 'w-fit min-w-0',
+        // Menu fits content but never smaller than trigger
+        content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw]'
       }
     },
     selectMenu: {
       slots: {
-        trigger: 'w-auto min-w-0',
-        content: 'w-fit min-w-[var(--bits-select-anchor-width)] max-w-[90vw]'
+        trigger: 'w-fit min-w-0',
+        content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw]'
       }
     },
     icons: {

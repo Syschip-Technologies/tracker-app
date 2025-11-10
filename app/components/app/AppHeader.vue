@@ -210,7 +210,7 @@ const handleSignOut = async () => {
               :items="monthItemsForYear"
               placeholder="Month"
               size="md"
-              class="w-auto min-w-0 font-medium"
+              class="w-fit min-w-0 font-medium"
             />
           </Transition>
           <USelect
@@ -218,7 +218,7 @@ const handleSignOut = async () => {
             :items="yearItems"
             placeholder="Year"
             size="md"
-            class="w-auto min-w-0 font-medium"
+            class="w-fit min-w-0 font-medium"
           />
           <UButton
             icon="i-lucide-chevron-right"

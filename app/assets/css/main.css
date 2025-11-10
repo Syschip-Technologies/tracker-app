@@ -221,7 +221,8 @@ body {
 /* Nuxt UI Select: ensure dropdown content is at least as wide as its trigger
    while allowing it to grow to fit content and remain viewport-safe. */
 [data-select-content] {
-  min-width: var(--bits-select-anchor-width) !important;
+  /* Fit content but never smaller than the trigger width exposed by Nuxt UI */
   width: fit-content;
+  min-width: var(--reka-select-trigger-width);
   max-width: min(90vw, 28rem);
 }
