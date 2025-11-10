@@ -34,6 +34,7 @@ const customCountPlural = ref('');
 const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
 const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
+const { addHabit: persistHabit } = useHabitsManager();
 
 // UI state
 const saving = ref(false);
@@ -365,10 +366,10 @@ watch([frequencyUnit, frequencyInterval], () => {
   if (n !== frequencyInterval.value) frequencyInterval.value = n;
 });
 
-const handleSave = () => {
+const handleSave = async () => {
   if (saving.value) return;
-  saving.value = true;
   if (!canSave.value) return;
+  saving.value = true;
 
   const measurementConfig = trackingMode.value === 'measured'
     ? (
@@ -426,13 +427,21 @@ const handleSave = () => {
   if (!parsed.success) {
     console.error('Habit validation failed', parsed.error);
     if (toast && toast.add) toast.add({ title: 'Please correct invalid inputs', description: 'One or more fields are out of bounds.', color: 'error' });
+    saving.value = false;
     return;
   }
 
-  emit('save', parsed.data);
-  close();
-  resetForm();
-  saving.value = false;
+  try {
+    await persistHabit(parsed.data);
+    close();
+    resetForm();
+    if (toast && toast.add) toast.add({ title: 'Habit created', color: 'success' });
+  } catch (e: any) {
+    console.error('[AddHabit] save failed', e);
+    if (toast && toast.add) toast.add({ title: 'Save failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
+  } finally {
+    saving.value = false;
+  }
 };
 
 function resetForm() {

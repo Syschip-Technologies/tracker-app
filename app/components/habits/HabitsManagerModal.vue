@@ -48,12 +48,17 @@ const handleEditHabit = (habit: any, index: number) => {
 };
 
 const toast = useToast();
+const deletingId = ref<string | null>(null);
 const handleDeleteHabit = async (habit: any) => {
+  if (deletingId.value) return;
+  deletingId.value = habit.id;
   try {
     await removeHabit(habit.id);
     toast.add({ title: 'Habit deleted', color: 'success' });
   } catch (e: any) {
     toast.add({ title: 'Delete failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
+  } finally {
+    deletingId.value = null;
   }
 }
 
@@ -164,12 +169,12 @@ function displayMeasurement(habit: any) {
                 <div class="flex items-center gap-2 shrink-0">
                   <UDropdownMenu
                     :items="[[
-                      { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit, idx) },
-                      { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => handleDeleteHabit(habit) }
+                      { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === habit.id, onSelect: () => handleEditHabit(habit, idx) },
+                      { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
                     ]]"
-                    :content="{ side: 'bottom', align: 'end', class: 'z-[70]' }"
+                    :content="{ side: 'bottom', align: 'start', sideOffset: 6, class: 'z-[70]' }"
                   >
-                    <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" />
+                    <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === habit.id" :disabled="deletingId === habit.id" />
                   </UDropdownMenu>
                 </div>
               </li>
