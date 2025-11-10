@@ -162,7 +162,13 @@ function displayMeasurement(habit: any) {
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <UDropdownMenu :items="[[{ label: 'Edit', icon: 'i-lucide-pencil', click: () => handleEditHabit(habit, idx) }, { label: 'Delete', icon: 'i-lucide-trash-2', click: () => handleDeleteHabit(habit) }]]">
+                  <UDropdownMenu
+                    :items="[[
+                      { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit, idx) },
+                      { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => handleDeleteHabit(habit) }
+                    ]]"
+                    :content="{ side: 'bottom', align: 'end', class: 'z-[70]' }"
+                  >
                     <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" />
                   </UDropdownMenu>
                 </div>
