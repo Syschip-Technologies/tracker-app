@@ -47,16 +47,14 @@ const handleEditHabit = (habit: any, index: number) => {
   console.log('Edit habit:', habit, index);
 };
 
-const toast = useToast();
 const deletingId = ref<string | null>(null);
 const handleDeleteHabit = async (habit: any) => {
   if (deletingId.value) return;
   deletingId.value = habit.id;
   try {
     await removeHabit(habit.id);
-    toast.add({ title: 'Habit deleted', color: 'success' });
   } catch (e: any) {
-    toast.add({ title: 'Delete failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
+    console.error('[Habits] delete failed', e);
   } finally {
     deletingId.value = null;
   }
