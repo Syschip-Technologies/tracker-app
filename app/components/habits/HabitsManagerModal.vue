@@ -59,24 +59,26 @@ const handleDeleteHabit = async (habit: any) => {
   }
 }
 
-const getFrequencyLabel = (habit: any) => {
-  const cfg = habit.currentConfig;
+const isBooleanHabit = (habit: any) => habit?.currentConfig?.trackingMode === 'boolean' && !!habit?.currentConfig?.boolean;
+const isMeasuredHabit = (habit: any) => habit?.currentConfig?.trackingMode === 'measured' && !!habit?.currentConfig?.measured;
+
+const formatBooleanFrequency = (habit: any) => {
+  const cfg = habit.currentConfig?.boolean;
   if (!cfg) return '';
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    const count = cfg.boolean.count;
-    const interval = cfg.boolean.interval;
-    const unit = cfg.boolean.unit;
-    if (count === 1 && interval === 1 && unit === 'day') return 'Daily';
-    if (count === 1 && interval === 1 && unit === 'week') return 'Weekly';
-    if (count === 1 && interval === 2 && unit === 'week') return 'Fortnightly';
-    return `${count}x/${interval === 1 ? unit : interval + ' ' + unit + 's'}`;
-  }
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    const interval = cfg.measured.cadenceInterval;
-    const unit = cfg.measured.cadenceUnit;
-    return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
-  }
-  return '';
+  const count = Number(cfg.count || 0);
+  const interval = Number(cfg.interval || 1);
+  const unit = String(cfg.unit || 'day');
+  const times = count === 1 ? 'time' : 'times';
+  const unitLabel = interval === 1 ? unit : `${interval} ${unit}s`;
+  return `${count} ${times} every ${unitLabel}`;
+};
+
+const formatMeasuredCadence = (habit: any) => {
+  const m = habit.currentConfig?.measured;
+  if (!m) return '';
+  const interval = Number(m.cadenceInterval || 1);
+  const unit = String(m.cadenceUnit || 'day');
+  return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
 };
 
 function normalizeDirection(dir: any): 'at-least' | 'at-most' | null {
@@ -137,20 +139,22 @@ function displayMeasurement(habit: any) {
                   <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
                   <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
                   <div class="flex items-center gap-2 text-xs text-muted shrink-0">
-                    <template v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig?.direction">
-                      <span>{{ normalizeDirection(habit.currentConfig.direction) === 'at-least' ? 'At least' : 'At most' }}</span>
+                    <template v-if="isBooleanHabit(habit)">
+                      <span v-if="habit.currentConfig?.direction">{{ normalizeDirection(habit.currentConfig.direction) === 'at-least' ? 'At least' : 'At most' }}</span>
+                      <span v-if="habit.currentConfig?.direction">·</span>
+                      <span>{{ formatBooleanFrequency(habit) }}</span>
                       <span>·</span>
                     </template>
-                    <span>{{ getFrequencyLabel(habit) }}</span>
-                    <span>·</span>
+                    <template v-else-if="isMeasuredHabit(habit)">
+                      <span>{{ displayMeasurement(habit) }}</span>
+                      <span>·</span>
+                      <span>{{ formatMeasuredCadence(habit) }}</span>
+                      <span>·</span>
+                    </template>
                     <span>Start {{ habit.startDate }}</span>
                     <template v-if="habit.endDate">
                       <span>·</span>
                       <span>End {{ habit.endDate }}</span>
-                    </template>
-                    <template v-if="habit.currentConfig?.trackingMode === 'measured'">
-                      <span>·</span>
-                      <span>{{ displayMeasurement(habit) }}</span>
                     </template>
                   </div>
                 </div>
