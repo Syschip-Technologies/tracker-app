@@ -26,9 +26,6 @@ const habitsManager = useHabitsManager();
 const { addHabit } = habitsManager;
 const { open: openAddHabit } = useAddHabit();
 
-const onHabitSave = (habit: any) => {
-  addHabit(habit);
-};
 
 const launchAddHabitModal = async (keepOpen?: boolean | Event) => {
   if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
@@ -62,7 +59,7 @@ onBeforeUnmount(() => {
     />
     <HabitsManagerModal @add-habit="() => launchAddHabitModal(true)" />
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
-    <AddHabitModal @save="onHabitSave" />
+    <AddHabitModal />
     <main
       class="flex-1 px-0 pt-0 pb-10 sm:px-10 lg:px-20 transition-all duration-300 ease-in-out"
       :style="Object.assign({ marginTop: 'calc(var(--app-header-h, 48px) - 8px)' }, pinned ? { marginLeft: width + 'px' } : {})"
