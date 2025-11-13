@@ -22,7 +22,9 @@ export default defineEventHandler(async (event) => {
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: `${origin}/confirm`
+        // Keep the same experience as the initial signup: land on the
+        // verification page variant with helpful instructions and OTP.
+        emailRedirectTo: `${origin}/confirm?source=signup`
       }
     })
 

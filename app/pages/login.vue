@@ -166,21 +166,31 @@ const handleSignUp = async (event: any) => {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/confirm`,
+        // Include a source flag so our confirmation page can render the signup variant
+        emailRedirectTo: `${window.location.origin}/confirm?source=signup`,
       },
     });
 
     if (signUpError) throw signUpError;
 
-    // Check if email confirmation is required
+    // If confirmation is required, move user into our verification page flow
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
-      success.value = 'Success! Check your email to verify your account before signing in.';
-    } else if (signUpData?.user?.email_confirmed_at) {
-      // Auto-confirmed (e.g., when email confirmation is disabled in Supabase)
-      success.value = 'Account created successfully! You can now sign in.';
-    } else {
-      success.value = 'Account created! Check your email to verify.';
+      try {
+        // Persist email for display on the verification screen
+        sessionStorage.setItem('pendingVerificationEmail', email)
+      } catch {}
+      await navigateTo({ path: '/confirm', query: { source: 'signup' } })
+      return
     }
+
+    // Auto-confirmed (rare). Route straight to the app.
+    if (signUpData?.user?.email_confirmed_at) {
+      await navigateTo('/app', { replace: true })
+      return
+    }
+
+    // Fallback: navigate to verification page
+    await navigateTo({ path: '/confirm', query: { source: 'signup' } })
   } catch (err: any) {
     error.value = err.message || 'Failed to sign up';
   } finally {
