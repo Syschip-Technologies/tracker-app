@@ -125,21 +125,6 @@ export default defineNuxtConfig({
   $development: {
     hub: {
       remote: 'true'
-    },
-    // Bind dev server on all interfaces so LAN devices can reach it
-    devServer: {
-      host: '0.0.0.0'
-    },
-    // Vite dev server: allow non-localhost hostnames (e.g. *.local) and LAN IPs
-    // This avoids "Blocked host" when accessing via mDNS or custom host headers
-    vite: {
-      server: {
-        host: true,
-        // If you use a hostname like my-machine.local, keep this true. If you only use the IP, you can remove this.
-        allowedHosts: true,
-        // Optional: if HMR can’t connect on devices, set NUXT_PUBLIC_DEV_HMR_HOST to your LAN IP
-        // hmr: { host: process.env.NUXT_PUBLIC_DEV_HMR_HOST }
-      }
     }
   },
   experimental: {
@@ -169,7 +154,6 @@ export default defineNuxtConfig({
     ssr: {
       noExternal: ['picomatch'],
     },
-    // Dev-only server tweaks are added below under $development
   },
   // Development
   devtools: false,
