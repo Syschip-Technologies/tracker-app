@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { clearDemoClientCaches } from '~/app/utils/demoClient';
+import { clearDemoClientCaches } from '#imports';
 
 definePageMeta({
   layout: false

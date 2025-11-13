@@ -1,5 +1,5 @@
 import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
-import { clearDemoClientCaches } from '~/app/utils/demoClient'
+import { clearDemoClientCaches } from '#imports'
 
 export function useDemoMode() {
   const flag = useCookie<string | null>(DEMO_MODE_COOKIE)
