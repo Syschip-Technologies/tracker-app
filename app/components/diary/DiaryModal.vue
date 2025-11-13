@@ -75,12 +75,36 @@ const moodOptions: Array<{ value: DayColor; label: string }> = [
 
 // Build class strings using Tailwind arbitrary values so Nuxt UI forwards them
 const selectedClass = (v: DayColor) => {
+  // Keep the same background on hover/focus/active to avoid Nuxt UI default white/neutral hover overlay in dark mode.
+  // Use !important Tailwind utilities to ensure our bg overrides internal variant styles.
   if (v === 'neutral') {
-    return 'bg-[var(--diary-neutral-bg)] text-[var(--diary-neutral-fg)]';
+    return [
+      'bg-[var(--diary-neutral-bg)] text-[var(--diary-neutral-fg)]',
+      'hover:!bg-[var(--diary-neutral-bg)] focus:!bg-[var(--diary-neutral-bg)] active:!bg-[var(--diary-neutral-bg)]',
+      'hover:brightness-95'
+    ].join(' ');
   }
-  if (v === 'red') return 'bg-[var(--diary-red-badge)] text-[var(--diary-red-fg)]';
-  if (v === 'yellow') return 'bg-[var(--diary-yellow-badge)] text-[var(--diary-yellow-fg)]';
-  if (v === 'green') return 'bg-[var(--diary-green-badge)] text-[var(--diary-green-fg)]';
+  if (v === 'red') {
+    return [
+      'bg-[var(--diary-red-badge)] text-[var(--diary-red-fg)]',
+      'hover:!bg-[var(--diary-red-badge)] focus:!bg-[var(--diary-red-badge)] active:!bg-[var(--diary-red-badge)]',
+      'hover:brightness-95'
+    ].join(' ');
+  }
+  if (v === 'yellow') {
+    return [
+      'bg-[var(--diary-yellow-badge)] text-[var(--diary-yellow-fg)]',
+      'hover:!bg-[var(--diary-yellow-badge)] focus:!bg-[var(--diary-yellow-badge)] active:!bg-[var(--diary-yellow-badge)]',
+      'hover:brightness-95'
+    ].join(' ');
+  }
+  if (v === 'green') {
+    return [
+      'bg-[var(--diary-green-badge)] text-[var(--diary-green-fg)]',
+      'hover:!bg-[var(--diary-green-badge)] focus:!bg-[var(--diary-green-badge)] active:!bg-[var(--diary-green-badge)]',
+      'hover:brightness-95'
+    ].join(' ');
+  }
   return '';
 };
 
