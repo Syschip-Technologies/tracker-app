@@ -28,6 +28,8 @@ const isRecoveryFlow = computed(() =>
   route.query.type === 'recovery' || route.hash.includes('type=recovery')
 );
 const isOAuthFlow = computed(() => !!route.query.code && !isRecoveryFlow.value);
+// Detect popup context: explicit flag from OAuth redirect or having a window.opener
+const isPopup = ref(false)
 const recoveryRedirectTarget = computed(() =>
   (route.query.redirectTo as string) || '/update-password'
 );
@@ -41,6 +43,12 @@ const loading = ref(false);
 
 // Display error - use authError from composable
 const displayError = computed(() => authError.value?.message || '');
+// Single status line to avoid layout shifts during OAuth verify.
+const statusMessage = computed(() => {
+  if (displayError.value) return displayError.value
+  if (isVerified.value) return 'Email verified successfully! Redirecting…'
+  return 'Verifying your account. This may take a few seconds…'
+})
 
 // OTP validation schema
 const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
@@ -136,7 +144,11 @@ const handleLinkVerification = async () => {
         isVerified.value = true;
         isProcessing.value = false;
 
-        if (isRecoveryFlow.value) {
+        if (isPopup.value) {
+          // In popup, do not navigate anywhere—just notify and close quickly
+          await notifyPopupAndClose('success')
+          return
+        } else if (isRecoveryFlow.value) {
           toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
           navigateTo(recoveryRedirectTarget.value);
         } else {
@@ -195,7 +207,10 @@ const handleLinkVerification = async () => {
         isVerified.value = true;
         isProcessing.value = false;
 
-        if (isRecoveryFlow.value) {
+        if (isPopup.value) {
+          await notifyPopupAndClose('success')
+          return
+        } else if (isRecoveryFlow.value) {
           toastInfo('Reset link confirmed', 'Please set a new password to finish signing in.');
           navigateTo(recoveryRedirectTarget.value);
         } else {
@@ -226,11 +241,17 @@ const handleLinkVerification = async () => {
 // Handle auth state changes
 watch(user, async (newUser) => {
   if (newUser && !authError.value && !isFromSignup.value) {
+    // If this window is an OAuth popup, do not navigate—close instead
+    if (isPopup.value) {
+      await notifyPopupAndClose('success')
+      return
+    }
+
     if (isRecoveryFlow.value) {
       navigateTo(recoveryRedirectTarget.value);
       return;
     }
-    // User authenticated via link - redirect
+    // User authenticated via link - redirect in full window context
     const redirectTo = (route.query.redirectTo as string) || '/app';
     navigateTo(redirectTo);
   }
@@ -238,6 +259,12 @@ watch(user, async (newUser) => {
 
 // Initialize on mount
 onMounted(async () => {
+  // Determine popup context at runtime
+  try {
+    isPopup.value = !!(window.opener && !window.opener.closed) || route.query.popup === '1'
+  } catch {
+    isPopup.value = route.query.popup === '1'
+  }
   // Check for URL errors first
   checkUrlErrors('verification');
 

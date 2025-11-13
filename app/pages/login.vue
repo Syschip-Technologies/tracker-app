@@ -268,7 +268,10 @@ const handleGoogleSignIn = async () => {
   loading.value = true;
 
   try {
-    const redirectTo = `${window.location.origin}/confirm`;
+    // In popup-based OAuth, mark the callback as a popup flow so the
+    // confirmation page can immediately postMessage + close the window
+    // without navigating to /app inside the popup.
+    const redirectTo = `${window.location.origin}/confirm?flow=oauth&popup=1`;
     const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
