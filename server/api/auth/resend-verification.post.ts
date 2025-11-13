@@ -14,11 +14,15 @@ export default defineEventHandler(async (event) => {
   try {
     const supabase = await serverSupabaseClient(event)
     
+    // Derive the origin from the actual request URL (reliable on Cloudflare/Nitro)
+    const requestUrl = getRequestURL(event)
+    const origin = requestUrl?.origin || 'http://localhost:3000'
+
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
       options: {
-        emailRedirectTo: `${getHeader(event, 'origin') || 'http://localhost:3000'}/confirm`
+        emailRedirectTo: `${origin}/confirm`
       }
     })
 
