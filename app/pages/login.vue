@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
+import { clearDemoClientCaches } from '~/app/utils/demoClient';
 
 definePageMeta({
   layout: false
@@ -28,6 +29,7 @@ watchEffect(() => {
 });
 
 const loading = ref(false);
+const demoLoading = ref(false);
 const error = ref('');
 const success = ref('');
 
@@ -386,13 +388,21 @@ watch(activeTab, () => {
   currentEmail.value = '';
 });
 
-function tryDemo() {
+async function tryDemo() {
+  if (demoLoading.value) return;
+  error.value = '';
+  demoLoading.value = true;
+  clearDemoClientCaches();
   try {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('demoMode', '1');
-    }
-  } catch {}
-  navigateTo('/app?demo=1');
+    const response = await $fetch<{ redirectTo?: string }>('/api/demo/start', { method: 'POST' });
+    const target = response.redirectTo || '/app/diary?demo=1';
+    await navigateTo(target, { replace: true });
+  } catch (err: any) {
+    const message = err?.data?.message || err?.message || 'Failed to launch demo mode';
+    error.value = message;
+  } finally {
+    demoLoading.value = false;
+  }
 }
 </script>
 
@@ -492,7 +502,15 @@ function tryDemo() {
           <div class="flex-1">
             <h3 class="font-semibold mb-1">Try Demo</h3>
             <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
-            <UButton color="primary" variant="soft" trailing-icon="i-lucide-arrow-right" size="sm" @click="tryDemo">
+            <UButton
+              color="primary"
+              variant="soft"
+              trailing-icon="i-lucide-arrow-right"
+              size="sm"
+              :loading="demoLoading"
+              :disabled="loading || demoLoading"
+              @click="tryDemo"
+            >
               Load Demo
             </UButton>
           </div>

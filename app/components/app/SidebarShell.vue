@@ -247,6 +247,7 @@ const openAddHabitFromSidebar = () => {
 
 // Sign out functionality
 const { signOut, signingOut } = useSignOut();
+const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 
 // Open options modal
 const openOptionsModal = () => {
@@ -257,7 +258,11 @@ const openOptionsModal = () => {
 
 // Handle sign out
 const handleSignOut = async () => {
-  await signOut();
+  if (isDemoMode.value) {
+    await exitDemo();
+  } else {
+    await signOut();
+  }
 };
 
 // share width with layout so it can push content
@@ -503,11 +508,11 @@ watch(sidebarWidth, () => {
             @click="openOptionsModal"
           />
           <UButton
-            :loading="signingOut"
-            label="Sign Out"
-            color="error"
-            variant="ghost"
-            class="w-full justify-start transition-colors hover:bg-error/10"
+            :loading="isDemoMode ? exitingDemo : signingOut"
+            :label="isDemoMode ? 'Exit Demo' : 'Sign Out'"
+            :color="isDemoMode ? 'primary' : 'error'"
+            :variant="isDemoMode ? 'solid' : 'ghost'"
+            class="w-full justify-start transition-colors"
             size="md"
             @click="handleSignOut"
           />

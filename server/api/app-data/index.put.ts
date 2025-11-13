@@ -1,14 +1,9 @@
 import { saveAppData } from '~~/server/database/repositories/appData';
-import { serverSupabaseUser } from '#supabase/server';
+import { requireUserId } from '~~/server/utils/auth';
 
 export default defineEventHandler(async (event) => {
-  const claims = await serverSupabaseUser(event);
-  if (!claims) {
-    event.node.res.statusCode = 401;
-    return { error: 'Unauthorized' };
-  }
+  const userId = await requireUserId(event);
   const body = await readBody(event);
-  const uid = (claims as any)?.sub || (claims as any)?.id;
-  await saveAppData(uid, body);
+  await saveAppData(userId, body);
   return { ok: true };
 });

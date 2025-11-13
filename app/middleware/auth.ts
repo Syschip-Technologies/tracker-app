@@ -1,7 +1,12 @@
-export default defineNuxtRouteMiddleware((to, _from) => {
-  const user = useSupabaseUser()
+import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
 
-  if (!user.value) {
+export default defineNuxtRouteMiddleware(() => {
+  const user = useSupabaseUser()
+  const demoFlag = useCookie<string | null>(DEMO_MODE_COOKIE)
+  const expiresAt = Number(demoFlag.value ?? '')
+  const isDemo = Number.isFinite(expiresAt) && expiresAt > Date.now()
+
+  if (!user.value && !isDemo) {
     return navigateTo('/login')
   }
 })
