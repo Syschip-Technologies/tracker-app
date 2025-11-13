@@ -398,8 +398,9 @@ async function tryDemo() {
     const target = response.redirectTo || '/app/diary?demo=1';
     await navigateTo(target, { replace: true });
   } catch (err: any) {
-    const message = err?.data?.message || err?.message || 'Failed to launch demo mode';
-    error.value = message;
+    // Always show a generic message; hide server internals
+    error.value = 'Could not start the demo. Please try again.';
+    if (process.dev) console.warn('[demo] start failed', err);
   } finally {
     demoLoading.value = false;
   }

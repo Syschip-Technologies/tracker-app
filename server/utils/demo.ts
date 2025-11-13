@@ -264,11 +264,11 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
       .run();
   }
   if (dayHabitRows.length) {
-    await db
-      .insert(dayHabits)
-      .values(dayHabitRows)
-      .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
-      .run();
+    const BATCH = 24; // keep param count modest for D1
+    for (let i = 0; i < dayHabitRows.length; i += BATCH) {
+      const batch = dayHabitRows.slice(i, i + BATCH);
+      await db.insert(dayHabits).values(batch).run();
+    }
   }
 
   return measurementEntries;
