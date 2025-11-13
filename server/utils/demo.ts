@@ -114,7 +114,11 @@ const moodPalette: Array<'green' | 'yellow' | 'red' | 'neutral'> = ['green', 'ye
 const weekPatterns: Array<'full' | 'partial' | 'empty' | 'mixed'> = ['full', 'partial', 'empty', 'mixed'];
 
 function formatDateKey(date: Date) {
-  return date.toISOString().slice(0, 10);
+  // Build YYYY-MM-DD from local date parts to avoid TZ shifting into previous day
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 function pseudoRandom(seed: string, salt = 0) {
@@ -223,7 +227,9 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
         }
       }
 
-      const timestamp = new Date(`${dateKey}T09:00:00Z`).toISOString();
+      // Use midday UTC to avoid DST/TZ edge cases while keeping the date stable
+      const [yy, mm, dd] = dateKey.split('-').map((s) => parseInt(s, 10));
+      const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
       dayRows.push({
         date: dateKey,
         text: summary,
@@ -241,11 +247,28 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
     }
   }
 
-  if (dayRows.length) {
-    await db.insert(days).values(dayRows).run();
+  // Insert days with upsert semantics to be robust across repeated seeds
+  for (const row of dayRows) {
+    await db
+      .insert(days)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [days.userId, days.date],
+        set: {
+          text: row.text,
+          diaryEntry: row.diaryEntry ?? null,
+          color: row.color,
+          updatedAt: row.updatedAt,
+        },
+      })
+      .run();
   }
   if (dayHabitRows.length) {
-    await db.insert(dayHabits).values(dayHabitRows).run();
+    await db
+      .insert(dayHabits)
+      .values(dayHabitRows)
+      .onConflictDoNothing({ target: [dayHabits.userId, dayHabits.dayDate, dayHabits.habitId] })
+      .run();
   }
 
   return measurementEntries;
