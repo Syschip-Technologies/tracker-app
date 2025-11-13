@@ -115,7 +115,9 @@ export default defineNuxtConfig({
         flowType: 'pkce',
         detectSessionInUrl: true,
         persistSession: true,
-        autoRefreshToken: true,
+        // Disable auto refresh on boot to avoid noisy refresh attempts with stale tokens in dev.
+        // We re-enable it manually after confirming a valid session in supabase-session.client.ts
+        autoRefreshToken: false,
       },
     },
   },
