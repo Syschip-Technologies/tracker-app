@@ -5,6 +5,8 @@ const pinned = sidebar.pinned;
 const setPinned = sidebar.setPinned;
 const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
+const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
+const menuSigningOut = computed(() => (isDemoMode.value ? exitingDemo.value : signingOut.value));
 const {
   year,
   month,
@@ -158,7 +160,17 @@ const openOptionsModal = () => {
 };
 const handleSignOut = async () => {
   menuOpen.value = false;
-  await signOut();
+  if (isDemoMode.value) {
+    await exitDemo();
+  } else {
+    await signOut();
+  }
+};
+
+const handleExitDemoButton = async () => {
+  if (isDemoMode.value) {
+    await exitDemo();
+  }
 };
 </script>
 
@@ -248,7 +260,18 @@ const handleSignOut = async () => {
         </div>
       </div>
 
-      <div class="ml-auto">
+      <div class="ml-auto flex items-center gap-2">
+        <UButton
+          v-if="isDemoMode"
+          variant="soft"
+          color="primary"
+          size="sm"
+          icon="i-lucide-flask-conical"
+          :loading="exitingDemo"
+          @click="handleExitDemoButton"
+        >
+          Exit Demo
+        </UButton>
         <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
@@ -297,7 +320,8 @@ const handleSignOut = async () => {
                 @click="openOptionsModal"
               />
               <UButton
-                :loading="signingOut"
+                v-if="!isDemoMode"
+                :loading="menuSigningOut"
                 label="Sign Out"
                 color="error"
                 variant="ghost"

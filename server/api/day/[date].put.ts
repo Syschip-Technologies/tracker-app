@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { upsertDayEntry } from '~~/server/database/repositories/appData';
-import { serverSupabaseUser } from '#supabase/server';
+import { disableCache, requireUserId } from '~~/server/utils/auth';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
@@ -11,10 +11,7 @@ const PatchSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const claims = await serverSupabaseUser(event);
-  if (!claims) {
-    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
-  }
+  const userId = await requireUserId(event);
   const date = getRouterParam(event, 'date');
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
@@ -26,13 +23,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const patch = PatchSchema.parse(body);
-  const uid = (claims as any)?.sub || (claims as any)?.id;
-  const saved = await upsertDayEntry(uid, date, patch);
+  const saved = await upsertDayEntry(userId, date, patch);
 
-  // Ensure response isn't cached by any intermediary
-  setResponseHeader(event, 'Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  setResponseHeader(event, 'Pragma', 'no-cache');
-  setResponseHeader(event, 'Expires', '0');
+  disableCache(event);
 
   // If deleted, return 204 No Content; otherwise return the saved entry
   if (saved === null) {

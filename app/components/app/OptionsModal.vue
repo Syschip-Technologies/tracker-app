@@ -13,6 +13,7 @@ const emit = defineEmits<{
 // Auth-related
 const user = useSupabaseUser()
 const { signOut, signingOut } = useSignOut()
+const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 
 const activeCategory = ref<string>('general');
 
@@ -96,7 +97,11 @@ const open = computed({
 
 const handleSignOut = async () => {
   handleClose(); // Close modal before signing out
-  await signOut(); // useSignOut handles everything: toast, cleanup, redirect
+  if (isDemoMode.value) {
+    await exitDemo();
+  } else {
+    await signOut();
+  }
 };
 </script>
 
@@ -216,21 +221,21 @@ const handleSignOut = async () => {
             <div v-else-if="activeCategory === 'account'" class="max-w-5xl">
               <h3 class="text-lg font-semibold mb-4">Account</h3>
               <div class="divide-y divide-default/20">
-                <div v-if="user" class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
                   <label class="text-sm font-medium">Email</label>
                   <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>
                 </div>
 
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <label class="text-sm font-medium">Sign Out</label>
+                  <label class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</label>
                   <div class="flex justify-start">
                     <UButton
-                      color="error"
-                      variant="outline"
-                      :loading="signingOut"
+                      :color="isDemoMode ? 'primary' : 'error'"
+                      :variant="isDemoMode ? 'solid' : 'outline'"
+                      :loading="isDemoMode ? exitingDemo : signingOut"
                       @click="handleSignOut"
                     >
-                      Sign Out
+                      {{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}
                     </UButton>
                   </div>
                 </div>
