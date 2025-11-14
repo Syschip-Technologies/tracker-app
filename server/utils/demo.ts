@@ -5,10 +5,12 @@ import { db } from '~~/server/database/client';
 import { dayHabits, days, habitConfigVersions, habitEntries, habits } from '~~/server/database/schema';
 import { DEMO_AUTH_COOKIE, DEMO_MODE_COOKIE, DEMO_SESSION_TTL_SECONDS } from '~~/lib/constants/demo';
 import { createHabit, createHabitEntry } from '~~/server/database/repositories/habits';
+import { fetchUserPreferences, upsertUserPreferences } from '~~/server/database/repositories/userPreferences';
 import type { HabitCreateInput, HabitEntryInput } from '~~/lib/domain/habits';
 
 const DEMO_SECRET = process.env.DEMO_SESSION_SECRET || 'dev-demo-secret';
 export const DEMO_BASE_USER_ID = 'demo-base-user';
+const DEMO_CONTENT_VERSION = 2; // bump when content generation changes
 
 export type DemoSession = {
   uid: string;
@@ -106,10 +108,13 @@ async function getLatestDemoDay() {
 export async function ensureDemoBaseFresh() {
   const todayKey = formatDateKey(new Date());
   const latest = await getLatestDemoDay();
-  if (latest === todayKey) {
+  const prefs = await fetchUserPreferences(DEMO_BASE_USER_ID);
+  const versionOk = (prefs.prefs as { demoInternalVersion?: number })?.demoInternalVersion === DEMO_CONTENT_VERSION;
+  if (latest === todayKey && versionOk) {
     return;
   }
   await seedDemoData(DEMO_BASE_USER_ID);
+  await upsertUserPreferences(DEMO_BASE_USER_ID, { demoInternalVersion: DEMO_CONTENT_VERSION });
 }
 
 type DiaryMood = 'green' | 'yellow' | 'red' | 'neutral';
@@ -247,6 +252,8 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
   const measurementEntries: Array<{ habitTitle: string; data: HabitEntryInput }> = [];
 
   for (const { year, month } of months) {
+    const usedSummaries = new Set<string>();
+    const usedEntries = new Set<string>();
     const daysInMonth = new Date(year, month, 0).getDate();
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(year, month - 1, day);
@@ -270,11 +277,29 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
 
       const mood = moodPalette[(weekIndex + Math.floor(rand * 10)) % moodPalette.length];
       const tone = diaryContent[mood] ?? diaryContent.neutral;
-      const summary = pickFrom(tone.summaries, dateKey, 3);
+      let summary = pickFrom(tone.summaries, dateKey, 3);
+      // Ensure per-month uniqueness of summary text
+      if (usedSummaries.has(summary)) {
+        const pool = tone.summaries;
+        for (let i = 1; i < pool.length; i++) {
+          const candidate = pool[(pool.indexOf(summary) + i) % pool.length];
+          if (!usedSummaries.has(candidate)) { summary = candidate; break; }
+        }
+      }
+      usedSummaries.add(summary);
+
       const diaryRoll = pseudoRandom(dateKey, 5);
-      const diaryEntry = diaryRoll < tone.diaryProbability
+      let diaryEntry = diaryRoll < tone.diaryProbability
         ? pickFrom(tone.entries, dateKey, 11)
         : null;
+      if (diaryEntry && usedEntries.has(diaryEntry)) {
+        const pool = tone.entries;
+        for (let i = 1; i < pool.length; i++) {
+          const candidate = pool[(pool.indexOf(diaryEntry) + i) % pool.length];
+          if (!usedEntries.has(candidate)) { diaryEntry = candidate; break; }
+        }
+      }
+      if (diaryEntry) usedEntries.add(diaryEntry);
 
       const completedIds: string[] = [];
       const deepWorkId = habitLookup['Deep Work Sprint'];
