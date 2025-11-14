@@ -1,16 +1,31 @@
 import { createHmac } from 'node:crypto';
-import { getCookie, setCookie, type H3Event } from 'h3';
+import { getCookie, getQuery, setCookie, type H3Event } from 'h3';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '~~/server/database/client';
 import { dayHabits, days, habitConfigVersions, habitEntries, habits } from '~~/server/database/schema';
 import { DEMO_AUTH_COOKIE, DEMO_MODE_COOKIE, DEMO_SESSION_TTL_SECONDS } from '~~/lib/constants/demo';
 import { createHabit } from '~~/server/database/repositories/habits';
-import { fetchUserPreferences, upsertUserPreferences } from '~~/server/database/repositories/userPreferences';
 import type { HabitCreateInput } from '~~/lib/domain/habits';
 
 const DEMO_SECRET = process.env.DEMO_SESSION_SECRET || 'dev-demo-secret';
 export const DEMO_BASE_USER_ID = 'demo-base-user';
-const DEMO_CONTENT_VERSION = 3; // bump when content generation changes
+
+const LATEST_CACHE_MS = 60_000;
+let cachedLatestDate: string | null = null;
+let cachedLatestFetchedAt = 0;
+let seedingPromise: Promise<void> | null = null;
+
+const isLatestCacheFresh = () => cachedLatestDate !== null && Date.now() - cachedLatestFetchedAt < LATEST_CACHE_MS;
+
+async function loadLatestDate(forceRefresh = false) {
+  if (!forceRefresh && isLatestCacheFresh()) {
+    return cachedLatestDate;
+  }
+  const latest = await getLatestDemoDay();
+  cachedLatestDate = latest;
+  cachedLatestFetchedAt = Date.now();
+  return latest;
+}
 
 export type DemoSession = {
   uid: string;
@@ -107,14 +122,34 @@ async function getLatestDemoDay() {
 
 export async function ensureDemoBaseFresh(force = false) {
   const todayKey = formatDateKey(new Date());
-  const latest = await getLatestDemoDay();
-  const prefs = await fetchUserPreferences(DEMO_BASE_USER_ID);
-  const versionOk = (prefs.prefs as { demoInternalVersion?: number })?.demoInternalVersion === DEMO_CONTENT_VERSION;
-  if (!force && latest === todayKey && versionOk) {
+  if (!force && cachedLatestDate === todayKey && isLatestCacheFresh()) {
     return;
   }
-  await seedDemoData(DEMO_BASE_USER_ID);
-  await upsertUserPreferences(DEMO_BASE_USER_ID, { demoInternalVersion: DEMO_CONTENT_VERSION });
+
+  if (seedingPromise) {
+    return seedingPromise;
+  }
+
+  let needsSeed = force;
+  if (!needsSeed) {
+    const latest = await loadLatestDate(false);
+    needsSeed = latest !== todayKey;
+    if (!needsSeed) {
+      return;
+    }
+  }
+
+  seedingPromise = (async () => {
+    await seedDemoData(DEMO_BASE_USER_ID);
+    cachedLatestDate = todayKey;
+    cachedLatestFetchedAt = Date.now();
+  })();
+
+  try {
+    await seedingPromise;
+  } finally {
+    seedingPromise = null;
+  }
 }
 
 type DiaryMood = 'green' | 'yellow' | 'red' | 'neutral';
@@ -247,9 +282,8 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
   for (const template of curatedDayTemplates) {
     const date = new Date(today);
     date.setDate(date.getDate() - template.daysAgo);
-    if (date > today) continue;
     const span = Math.abs((today.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-    if (span > maxSpanDays) continue;
+    if (date > today || span > maxSpanDays) continue;
 
     let dateKey = formatDateKey(date);
     while (usedDates.has(dateKey)) {
@@ -271,15 +305,18 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
       userId
     });
 
-    const completedIds: string[] = [];
     const habits = template.habits ?? {};
-    if (habits.deepWork && habitLookup['Deep Work Sprint']) completedIds.push(habitLookup['Deep Work Sprint']);
-    if (habits.shutdown && habitLookup['Evening Shutdown']) completedIds.push(habitLookup['Evening Shutdown']);
-    if (habits.hydration && habitLookup['Hydration Goal']) completedIds.push(habitLookup['Hydration Goal']);
-    if (habits.screen && habitLookup['Screen Time Limit']) completedIds.push(habitLookup['Screen Time Limit']);
-
-    for (const habitId of completedIds) {
-      dayHabitRows.push({ dayDate: dateKey, habitId, userId });
+    if (habits.deepWork && habitLookup['Deep Work Sprint']) {
+      dayHabitRows.push({ dayDate: dateKey, habitId: habitLookup['Deep Work Sprint'], userId });
+    }
+    if (habits.shutdown && habitLookup['Evening Shutdown']) {
+      dayHabitRows.push({ dayDate: dateKey, habitId: habitLookup['Evening Shutdown'], userId });
+    }
+    if (habits.hydration && habitLookup['Hydration Goal']) {
+      dayHabitRows.push({ dayDate: dateKey, habitId: habitLookup['Hydration Goal'], userId });
+    }
+    if (habits.screen && habitLookup['Screen Time Limit']) {
+      dayHabitRows.push({ dayDate: dateKey, habitId: habitLookup['Screen Time Limit'], userId });
     }
   }
 
@@ -321,6 +358,7 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
     }
   }
 }
+
 
 
 export async function seedDemoData(userId: string) {
