@@ -400,7 +400,8 @@ async function tryDemo() {
   try {
     const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start?force=1`, { method: 'POST' });
     const target = response.redirectTo || '/app/diary?demo=1';
-    await navigateTo(target, { replace: true });
+    // Hard reload to drop any in-memory Nuxt state and ensure fresh base fetch
+    if (process.client) window.location.replace(target);
   } catch (err: any) {
     // Always show a generic message; hide server internals
     error.value = 'Could not start the demo. Please try again.';
