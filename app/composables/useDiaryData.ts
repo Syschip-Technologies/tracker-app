@@ -2,6 +2,9 @@ import type { AppData, DayEntry } from '../../lib/domain/appData';
 
 export function useDiaryData() {
   const supabase = useSupabaseClient();
+  const { isDemoMode } = useDemoMode();
+  const demoDiaryBase = useState<AppData | null>('demo:diary-base', () => null);
+  const demoDiaryOverlay = useState<Record<string, DayEntry | null>>('demo:diary-overlay', () => ({}));
   const createEmptyState = (): AppData => ({
     version: 1,
     days: [],
@@ -16,6 +19,46 @@ export function useDiaryData() {
   const lastFetchedAt = useState<number | null>('diary:lastFetched', () => null);
   const hydrated = useState<boolean>('diary:hydrated', () => false);
   const inFlightState = useState<Promise<void> | null>('diary:inflight', () => null);
+
+  const rebuildDemoDiaryData = () => {
+    const base = demoDiaryBase.value ?? createEmptyState();
+    const overlayEntries = demoDiaryOverlay.value;
+    const overlayList = Object.entries(overlayEntries)
+      .filter(([, entry]) => entry)
+      .map(([, entry]) => entry!)
+    const deletedDates = new Set(
+      Object.entries(overlayEntries)
+        .filter(([, entry]) => entry === null)
+        .map(([date]) => date)
+    );
+    const replacedDates = new Set(overlayList.map((entry) => entry.date));
+    const filteredBaseDays = base.days.filter((day) => !deletedDates.has(day.date) && !replacedDates.has(day.date));
+    const mergedDays = [...filteredBaseDays, ...overlayList].sort((a, b) => a.date.localeCompare(b.date));
+    data.value = { version: base.version ?? 1, days: mergedDays, habits: base.habits };
+    initialLoaded.value = true;
+    dataReady.value = true;
+    lastFetchedAt.value = Date.now();
+  };
+
+  const findBaseDay = (dateKey: string) => demoDiaryBase.value?.days.find(day => day.date === dateKey);
+
+  const resolveDemoDay = (dateKey: string): DayEntry | null => {
+    const overlayEntry = demoDiaryOverlay.value[dateKey];
+    if (overlayEntry === null) return null;
+    if (overlayEntry) return overlayEntry;
+    return findBaseDay(dateKey) ?? null;
+  };
+
+  const setDemoOverlayDay = (dateKey: string, entry: DayEntry | null | undefined) => {
+    const current = { ...demoDiaryOverlay.value };
+    if (entry === undefined) {
+      const { [dateKey]: _removed, ...rest } = current;
+      demoDiaryOverlay.value = rest;
+      return;
+    }
+    current[dateKey] = entry;
+    demoDiaryOverlay.value = current;
+  };
 
   const STORAGE_KEY = 'tracker.diary.v1';
   const STORAGE_LAST_KEY = 'tracker.diary.last.v1';
@@ -32,7 +75,10 @@ export function useDiaryData() {
       if (parsed && typeof parsed === 'object' && Array.isArray(parsed.days) && Array.isArray(parsed.habits)) {
         return parsed;
       }
-    } catch {}
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err ?? '');
+      console.warn('[useDiaryData] Failed to read cached diary data', message);
+    }
     return null;
   };
 
@@ -43,19 +89,23 @@ export function useDiaryData() {
       if (!raw) return null;
       const n = Number(raw);
       return Number.isFinite(n) ? n : null;
-    } catch {}
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err ?? '');
+      console.warn('[useDiaryData] Failed to read diary cache timestamp', message);
+    }
     return null;
   };
 
   const persist = () => {
-    if (!isClient) return;
+    if (!isClient || isDemoMode.value) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data.value));
       if (lastFetchedAt.value != null) {
         localStorage.setItem(STORAGE_LAST_KEY, String(lastFetchedAt.value));
       }
-    } catch (e) {
-      console.warn('[useDiaryData] Failed to persist diary cache', (e as any)?.message || e);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err ?? '');
+      console.warn('[useDiaryData] Failed to persist diary cache', message);
     }
   };
 
@@ -66,19 +116,25 @@ export function useDiaryData() {
 
   // One-time hydration from localStorage (client-only)
   if (isClient && !hydrated.value) {
-    const cached = readPersisted();
-    if (cached) {
-      data.value = cached;
-      initialLoaded.value = true;
+    if (isDemoMode.value) {
+      hydrated.value = true;
+    } else {
+      const cached = readPersisted();
+      if (cached) {
+        data.value = cached;
+        initialLoaded.value = true;
+      }
+      const ts = readLastFetched();
+      if (ts) {
+        lastFetchedAt.value = ts;
+      }
+      hydrated.value = true;
     }
-    const ts = readLastFetched();
-    if (ts) {
-      lastFetchedAt.value = ts;
-    }
-    hydrated.value = true;
   }
 
   // Retry helper with exponential backoff for transient network failures
+  type RetryError = { response?: { status?: number }; statusCode?: number };
+
   async function retryWithBackoff<T>(
     fn: () => Promise<T>,
     options: {
@@ -100,11 +156,12 @@ export function useDiaryData() {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         return await fn();
-      } catch (err: any) {
+      } catch (err: unknown) {
         lastError = err;
         
         // Don't retry on client errors (4xx) or if we've exhausted retries
-        const status = err?.response?.status || err?.statusCode;
+        const typedError = err as RetryError;
+        const status = typedError.response?.status ?? typedError.statusCode;
         if (attempt >= maxRetries || (status >= 400 && status < 500)) {
           throw err;
         }
@@ -124,10 +181,32 @@ export function useDiaryData() {
     throw lastError;
   }
 
+  const loadDemoData = async (opts: { silent?: boolean } = {}) => {
+    const silent = !!opts.silent;
+    if (!silent) loading.value = true;
+    error.value = null;
+    try {
+      const response = await $fetch<AppData>('/api/app-data', { query: { ts: Date.now() } });
+      demoDiaryBase.value = response;
+      rebuildDemoDiaryData();
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Failed to load demo data';
+      error.value = message;
+      console.error('[useDiaryData] Demo load failed:', e);
+    } finally {
+      if (!silent) loading.value = false;
+    }
+  };
+
   // Load data from API with retry logic
   // Cookie-based API auth; no Authorization headers needed
 
   const loadData = async (opts: { silent?: boolean; force?: boolean } = {}) => {
+    if (isDemoMode.value) {
+      await loadDemoData({ silent: opts.silent });
+      return;
+    }
+
     if (inFlightState.value) return inFlightState.value;
 
     const mustFetch = !!opts.force || !initialLoaded.value || isStale();
@@ -147,8 +226,9 @@ export function useDiaryData() {
           {
             maxRetries: 3,
             initialDelay: 300,
-            onRetry: (attempt, err) => {
-              console.warn(`[useDiaryData] Retry attempt ${attempt}/3 after error:`, err?.message || err);
+            onRetry: (attempt, err: unknown) => {
+              const message = err instanceof Error ? err.message : String(err ?? '');
+              console.warn(`[useDiaryData] Retry attempt ${attempt}/3 after error:`, message);
             }
           }
         );
@@ -157,8 +237,8 @@ export function useDiaryData() {
         initialLoaded.value = true;
         lastFetchedAt.value = Date.now();
         persist();
-      } catch (e: any) {
-        const message = e?.message || 'Failed to load data';
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : 'Failed to load data';
         error.value = `${message} (after retries)`;
         console.error('[useDiaryData] Load failed after all retries:', e);
       } finally {
@@ -176,30 +256,73 @@ export function useDiaryData() {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         try {
           await loadData({ silent: true, force: true });
-        } catch {}
+        } catch (err: unknown) {
+          console.warn('[useDiaryData] Auth-triggered refresh failed', err);
+        }
       }
     });
   }
-
-  // Save all data (batch) — reserved for dev tools
-  const saveData = async (updatedData: AppData) => {
-    try {
-      const payload = JSON.parse(JSON.stringify(updatedData)) as AppData;
-      await $fetch('/api/app-data', { method: 'PUT', body: payload });
-      data.value = payload;
-    } catch (e) {
-      error.value = 'Failed to save data';
-      console.error(e);
-    }
-  };
 
   // Get day entry
   const getDay = (dateKey: string): DayEntry | undefined => {
     return data.value.days.find(d => d.date === dateKey);
   };
 
+  const upsertDemoDay = (dateKey: string, patch: Partial<DayEntry>) => {
+    const now = new Date().toISOString();
+    const source = resolveDemoDay(dateKey);
+    const baseEntry: DayEntry = source
+      ? { ...source }
+      : {
+          date: dateKey,
+          text: '',
+          diaryEntry: null,
+          color: 'neutral',
+          completedHabits: [],
+          createdAt: now,
+          updatedAt: now
+        };
+
+    const completedHabits = patch.completedHabits !== undefined
+      ? Array.from(new Set(patch.completedHabits.filter((habitId): habitId is string => typeof habitId === 'string' && habitId.length > 0)))
+      : [...baseEntry.completedHabits];
+
+    const updatedEntry: DayEntry = {
+      ...baseEntry,
+      text: patch.text !== undefined ? patch.text : baseEntry.text ?? '',
+      diaryEntry: patch.diaryEntry !== undefined ? patch.diaryEntry : baseEntry.diaryEntry ?? null,
+      color: patch.color ?? baseEntry.color ?? 'neutral',
+      completedHabits,
+      createdAt: baseEntry.createdAt ?? now,
+      updatedAt: now
+    };
+
+    const hasContent =
+      updatedEntry.text.trim().length > 0 ||
+      (updatedEntry.diaryEntry ?? '').trim().length > 0 ||
+      updatedEntry.completedHabits.length > 0 ||
+      updatedEntry.color !== 'neutral';
+
+    if (!hasContent) {
+      const baseDayExists = !!findBaseDay(dateKey);
+      if (baseDayExists) {
+        setDemoOverlayDay(dateKey, null);
+      } else {
+        setDemoOverlayDay(dateKey, undefined);
+      }
+    } else {
+      setDemoOverlayDay(dateKey, updatedEntry);
+    }
+
+    rebuildDemoDiaryData();
+  };
+
   // Upsert day entry
   const upsertDay = async (dateKey: string, patch: Partial<DayEntry>) => {
+    if (isDemoMode.value) {
+      upsertDemoDay(dateKey, patch);
+      return;
+    }
     const snapshot = JSON.parse(JSON.stringify(data.value)) as AppData;
     const now = new Date().toISOString();
     error.value = null;
@@ -288,8 +411,9 @@ export function useDiaryData() {
           {
             maxRetries: 2,
             initialDelay: 200,
-            onRetry: (attempt, err) => {
-              console.warn(`[useDiaryData] Save retry ${attempt}/2 for ${dateKey}:`, err?.message || err);
+            onRetry: (attempt, err: unknown) => {
+              const message = err instanceof Error ? err.message : String(err ?? '');
+              console.warn(`[useDiaryData] Save retry ${attempt}/2 for ${dateKey}:`, message);
             }
           }
         );
@@ -300,7 +424,8 @@ export function useDiaryData() {
         } else {
           // $fetch.raw places parsed payload on _data (ofetch) or data (h3)
           // If server doesn't return a body, keep the optimistic entry
-          const saved = (res as any)?.data ?? (res as any)?._data ?? null;
+          const responsePayload = res as { data?: unknown; _data?: unknown } | null | undefined;
+          const saved = responsePayload?.data ?? responsePayload?._data ?? null;
           if (saved && typeof saved === 'object') {
             applyDay(saved as DayEntry, (saved as DayEntry).date);
           }
@@ -309,7 +434,7 @@ export function useDiaryData() {
         }
         // Persist post-save state
         persist();
-    } catch (e) {
+    } catch (e: unknown) {
       data.value = snapshot;
       error.value = 'Failed to save data';
       console.error('[useDiaryData] Save failed after retries:', e);
