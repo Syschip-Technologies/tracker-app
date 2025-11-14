@@ -1,6 +1,6 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { getCookie, setCookie, type H3Event } from 'h3';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { db } from '~~/server/database/client';
 import { dayHabits, days, habitConfigVersions, habitEntries, habits } from '~~/server/database/schema';
 import { DEMO_AUTH_COOKIE, DEMO_MODE_COOKIE, DEMO_SESSION_TTL_SECONDS } from '~~/lib/constants/demo';
@@ -8,6 +8,7 @@ import { createHabit, createHabitEntry } from '~~/server/database/repositories/h
 import type { HabitCreateInput, HabitEntryInput } from '~~/lib/domain/habits';
 
 const DEMO_SECRET = process.env.DEMO_SESSION_SECRET || 'dev-demo-secret';
+export const DEMO_BASE_USER_ID = 'demo-base-user';
 
 export type DemoSession = {
   uid: string;
@@ -89,6 +90,26 @@ export async function deleteDemoUserData(userId: string) {
 
 function futureExpiry() {
   return Date.now() + DEMO_SESSION_TTL_SECONDS * 1000;
+}
+
+async function getLatestDemoDay() {
+  const latest = await db
+    .select({ date: days.date })
+    .from(days)
+    .where(eq(days.userId, DEMO_BASE_USER_ID))
+    .orderBy(desc(days.date))
+    .limit(1)
+    .get<{ date: string } | undefined>();
+  return latest?.date ?? null;
+}
+
+export async function ensureDemoBaseFresh() {
+  const todayKey = formatDateKey(new Date());
+  const latest = await getLatestDemoDay();
+  if (latest === todayKey) {
+    return;
+  }
+  await seedDemoData(DEMO_BASE_USER_ID);
 }
 
 const summarySnippets = [
@@ -280,7 +301,7 @@ export async function seedDemoData(userId: string) {
   const startDate = new Date();
   startDate.setMonth(startDate.getMonth() - 1);
   startDate.setDate(1);
-  const startDateKey = startDate.toISOString().slice(0, 10);
+  const startDateKey = formatDateKey(startDate);
 
   const habitPayloads: HabitCreateInput[] = [
     {
@@ -355,15 +376,9 @@ export async function seedDemoData(userId: string) {
 }
 
 export async function startDemoSession(event: H3Event) {
-  const existing = getDemoSession(event);
-  if (existing) {
-    await deleteDemoUserData(existing.uid);
-  }
-
-  const uid = `demo-${randomUUID()}`;
-  await seedDemoData(uid);
+  await ensureDemoBaseFresh();
   const session: DemoSession = {
-    uid,
+    uid: DEMO_BASE_USER_ID,
     issuedAt: Date.now(),
     expiresAt: futureExpiry(),
     version: 1
@@ -373,10 +388,6 @@ export async function startDemoSession(event: H3Event) {
 }
 
 export async function endDemoSession(event: H3Event, options: { deleteData?: boolean } = {}) {
-  const session = getDemoSession(event);
-  if (session && options.deleteData !== false) {
-    await deleteDemoUserData(session.uid);
-  }
   clearDemoCookies(event);
-  return session;
+  return null;
 }

@@ -278,7 +278,11 @@ const handleGoogleSignIn = async () => {
       provider: 'google',
       options: {
         redirectTo,
-        skipBrowserRedirect: true
+        skipBrowserRedirect: true,
+        // Force Google to show the account chooser even if a session exists
+        queryParams: {
+          prompt: 'select_account'
+        }
       }
     });
 

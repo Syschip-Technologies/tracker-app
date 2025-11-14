@@ -10,8 +10,10 @@ const clearClientAuthState = () => {
   }
 
   try {
+    // Be precise: only remove Supabase auth tokens/metadata, keep app/user prefs intact.
+    // Supabase stores tokens in keys like `sb-<project-ref>-auth-token`.
     const keysToRemove = Object.keys(localStorage).filter((key) =>
-      key.toLowerCase().includes('supabase') || key.toLowerCase().includes('auth')
+      key.startsWith('sb-') || key.startsWith('supabase.auth') || key === 'supabaseSession'
     )
 
     for (const key of keysToRemove) {

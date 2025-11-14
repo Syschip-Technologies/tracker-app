@@ -12,17 +12,18 @@ type AuthMeta = {
 const AUTH_CONTEXT_KEY = Symbol.for('tracker-app-auth');
 
 export function getRequestAuth(event: H3Event): AuthMeta | null {
-  return (event.context as Record<string, unknown>)[AUTH_CONTEXT_KEY as any] as AuthMeta | null ?? null;
+  return (Reflect.get(event.context, AUTH_CONTEXT_KEY) as AuthMeta | null) ?? null;
 }
 
 function setRequestAuth(event: H3Event, meta: AuthMeta) {
-  (event.context as Record<string, unknown>)[AUTH_CONTEXT_KEY as any] = meta;
+  Reflect.set(event.context, AUTH_CONTEXT_KEY, meta);
 }
 
 export async function requireUserId(event: H3Event, options: { allowDemo?: boolean } = {}) {
   const allowDemo = options.allowDemo !== false;
   const claims = await serverSupabaseUser(event);
-  const userId = (claims as any)?.sub ?? (claims as any)?.id ?? null;
+  const supabaseUser = claims as { sub?: string; id?: string } | null;
+  const userId = supabaseUser?.sub ?? supabaseUser?.id ?? null;
   if (userId) {
     setRequestAuth(event, { userId, source: 'supabase', isDemo: false });
     return userId as string;
@@ -31,6 +32,9 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   if (allowDemo) {
     const demo = getDemoSession(event);
     if (demo) {
+      if (event.node.req.method && event.node.req.method !== 'GET') {
+        throw createError({ statusCode: 403, statusMessage: 'Demo mode is read-only' });
+      }
       setRequestAuth(event, { userId: demo.uid, source: 'demo', isDemo: true });
       return demo.uid;
     }
