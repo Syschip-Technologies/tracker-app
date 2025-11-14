@@ -1,0 +1,213 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue';
+import { useDiarySearch, type DiarySearchResult } from '~/app/composables/useDiarySearch';
+import {
+  DIARY_SEARCH_MIN_CHARS,
+  DIARY_SEARCH_SNIPPET_START,
+  DIARY_SEARCH_SNIPPET_END
+} from '~~/lib/constants/search';
+
+const open = defineModel<boolean>('open', { default: false });
+const emit = defineEmits<{ select: [date: string] }>();
+
+const searchField = ref('');
+const searchInputRef = useTemplateRef<any>('diary-search-input');
+const { results, search, loading, error, reset, lastQuery } = useDiarySearch();
+
+const minChars = DIARY_SEARCH_MIN_CHARS;
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+const hasMinChars = computed(() => searchField.value.trim().length >= minChars);
+
+watch(searchField, (value) => {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
+
+  if (value.trim().length < minChars) {
+    reset();
+    return;
+  }
+
+  debounceTimer = setTimeout(() => {
+    search(value).catch(() => {});
+  }, 220);
+});
+
+watch(open, async (value) => {
+  if (value) {
+    await nextTick();
+    searchField.value = '';
+    reset();
+    const inputEl = searchInputRef.value?.input as HTMLInputElement | undefined;
+    inputEl?.focus();
+  } else {
+    searchField.value = '';
+    reset();
+  }
+});
+
+const formatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric'
+});
+
+const formatDate = (date: string) => {
+  const safeDate = new Date(`${date}T00:00:00`);
+  return formatter.format(safeDate);
+};
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>\"]/g, (char) => {
+    switch (char) {
+      case '&':
+        return '&amp;';
+      case '<':
+        return '&lt;';
+      case '>':
+        return '&gt;';
+      case '"':
+        return '&quot;';
+      default:
+        return char;
+    }
+  });
+
+const parseSnippet = (result: DiarySearchResult) => {
+  const source = result.snippet || result.fallback || '';
+  const segments: Array<{ text: string; match: boolean }> = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const startIdx = source.indexOf(DIARY_SEARCH_SNIPPET_START, cursor);
+    if (startIdx === -1) {
+      const remainder = source.slice(cursor);
+      if (remainder) {
+        segments.push({ text: remainder, match: false });
+      }
+      break;
+    }
+
+    if (startIdx > cursor) {
+      segments.push({ text: source.slice(cursor, startIdx), match: false });
+    }
+
+    const highlightStart = startIdx + DIARY_SEARCH_SNIPPET_START.length;
+    const endIdx = source.indexOf(DIARY_SEARCH_SNIPPET_END, highlightStart);
+    if (endIdx === -1) {
+      segments.push({ text: source.slice(highlightStart), match: true });
+      cursor = source.length;
+      break;
+    }
+
+    segments.push({ text: source.slice(highlightStart, endIdx), match: true });
+    cursor = endIdx + DIARY_SEARCH_SNIPPET_END.length;
+  }
+
+  const matchCount = segments.filter((segment) => segment.match && segment.text.trim().length > 0).length;
+
+  const html = segments
+    .map((segment) => {
+      const safe = escapeHtml(segment.text);
+      return segment.match ? `<mark>${safe}</mark>` : safe;
+    })
+    .join('');
+
+  return {
+    html,
+    matchCount
+  };
+};
+
+const decoratedResults = computed(() =>
+  results.value.map((result) => {
+    const meta = parseSnippet(result);
+    return {
+      ...result,
+      snippetHtml: meta.html,
+      matchCount: meta.matchCount
+    };
+  })
+);
+
+const matchLabel = (count: number) => {
+  if (count <= 0) return '';
+  return count === 1 ? '1 match' : `${count} matches`;
+};
+
+const handleSelect = (date: string) => {
+  emit('select', date);
+  open.value = false;
+};
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    :ui="{ content: 'w-[min(420px,calc(100vw-2rem))] max-h-[calc(100dvh-3rem)]' }"
+  >
+    <template #content>
+      <UCard class="flex flex-col max-h-[calc(100dvh-3rem)]">
+        <div class="space-y-3">
+          <div>
+            <h2 class="text-xl font-semibold text-default">Search</h2>
+            <p class="text-sm text-muted">Find diary entries instantly.</p>
+          </div>
+          <UInput
+            ref="diary-search-input"
+            v-model="searchField"
+            placeholder="Search your diary entries"
+            icon="i-lucide-search"
+            autofocus
+          />
+        </div>
+
+        <div class="mt-4 flex-1 overflow-y-auto border-t border-default pt-3">
+          <div v-if="!hasMinChars" class="text-sm text-muted px-1">
+            Type at least {{ minChars }} letters to start searching.
+          </div>
+
+          <div v-else-if="loading" class="flex items-center gap-2 text-sm text-muted px-1">
+            <UIcon name="i-lucide-loader" class="animate-spin" />
+            Searching…
+          </div>
+
+          <div v-else-if="error" class="text-sm text-error px-1">
+            {{ error }}
+          </div>
+
+          <template v-else>
+            <div v-if="results.length === 0" class="text-sm text-muted px-1">
+              No matches for “{{ lastQuery }}”.
+            </div>
+
+            <div v-else class="space-y-2">
+              <div class="text-xs text-muted px-1 uppercase tracking-wide">
+                {{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}
+              </div>
+
+              <div class="space-y-2">
+                <button
+                  v-for="result in decoratedResults"
+                  :key="result.date + result.snippet"
+                  class="w-full text-left rounded-md border border-transparent hover:border-primary/30 hover:bg-muted/40 transition-colors p-3"
+                  @click="handleSelect(result.date)"
+                >
+                  <div class="flex items-center justify-between text-sm font-medium text-default">
+                    <span>{{ formatDate(result.date) }}</span>
+                    <span v-if="result.matchCount" class="text-xs font-normal text-muted">
+                      {{ matchLabel(result.matchCount) }}
+                    </span>
+                  </div>
+                  <p class="mt-1 text-sm text-muted leading-snug" v-html="result.snippetHtml" />
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </UCard>
+    </template>
+  </UModal>
+</template>
