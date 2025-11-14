@@ -224,20 +224,21 @@ const FACETS = {
   chores: ['laundry', 'groceries', 'tidying the desk', 'cleaning the kitchen', 'watering plants'],
   shows: ['a comfort show', 'a new sci‑fi episode', 'a cozy movie', 'a documentary'],
   family: ['called mom', 'texted my sibling', 'FaceTimed a friend', 'checked in with the group chat'],
+  microTimes: ['before breakfast', 'around lunch', 'late afternoon', 'after dinner', 'at sunset', 'at dawn']
 };
 
 function assembleSummary(mood: DiaryMood, dateKey: string, attempt = 0): string {
   const tone = diaryContent[mood] ?? diaryContent.neutral;
   // Mix a mood line with a lightweight daily facet to increase uniqueness
   const base = pickFrom(tone.summaries, dateKey, 17 + attempt);
-  const facetPool = [
-    `Had ${pickFrom(FACETS.meals, dateKey, 21)} for dinner`,
-    `Met ${pickFrom(FACETS.coworkers, dateKey, 22)} for a quick sync`,
-    `Ended with ${pickFrom(FACETS.workouts, dateKey, 23)}`,
-    `Walked through ${pickFrom(FACETS.places, dateKey, 24)}`,
-    `${pickFrom(FACETS.family, dateKey, 25)}`,
-  ];
-  const tail = pickFrom(facetPool, dateKey, 31 + attempt);
+  const tail = (() => {
+    const variant = Math.floor(pseudoRandom(dateKey, 30 + attempt) * 5);
+    if (variant === 0) return `Had ${pickFrom(FACETS.meals, dateKey, 21)} ${pickFrom(FACETS.microTimes, dateKey, 26)}`;
+    if (variant === 1) return `Met ${pickFrom(FACETS.coworkers, dateKey, 22)} for a quick sync`;
+    if (variant === 2) return `Ended with ${pickFrom(FACETS.workouts, dateKey, 23)}`;
+    if (variant === 3) return `Walked through ${pickFrom(FACETS.places, dateKey, 24)}`;
+    return `${pickFrom(FACETS.family, dateKey, 25)}`;
+  })();
   // 50% chance to append tail; else return base to keep some short lines
   return pseudoRandom(dateKey, 33 + attempt) < 0.5 ? base : `${base} — ${tail}.`;
 }
@@ -299,9 +300,9 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
   const dayHabitRows: Array<typeof dayHabits.$inferInsert> = [];
   // Skipping measurementEntries in demo to reduce writes and failure surface
 
+  const usedSummaries = new Set<string>();
+  const usedEntries = new Set<string>();
   for (const { year, month } of months) {
-    const usedSummaries = new Set<string>();
-    const usedEntries = new Set<string>();
     const daysInMonth = new Date(year, month, 0).getDate();
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(year, month - 1, day);
