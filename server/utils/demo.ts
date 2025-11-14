@@ -4,9 +4,9 @@ import { desc, eq } from 'drizzle-orm';
 import { db } from '~~/server/database/client';
 import { dayHabits, days, habitConfigVersions, habitEntries, habits } from '~~/server/database/schema';
 import { DEMO_AUTH_COOKIE, DEMO_MODE_COOKIE, DEMO_SESSION_TTL_SECONDS } from '~~/lib/constants/demo';
-import { createHabit, createHabitEntry } from '~~/server/database/repositories/habits';
+import { createHabit } from '~~/server/database/repositories/habits';
 import { fetchUserPreferences, upsertUserPreferences } from '~~/server/database/repositories/userPreferences';
-import type { HabitCreateInput, HabitEntryInput } from '~~/lib/domain/habits';
+import type { HabitCreateInput } from '~~/lib/domain/habits';
 
 const DEMO_SECRET = process.env.DEMO_SESSION_SECRET || 'dev-demo-secret';
 export const DEMO_BASE_USER_ID = 'demo-base-user';
@@ -287,24 +287,17 @@ async function createHabitSet(userId: string, payloads: HabitCreateInput[]): Pro
   return map;
 }
 
-async function seedHabitEntries(userId: string, entries: Array<{ habitTitle: string; data: HabitEntryInput }>, lookup: Record<string, string>) {
-  for (const entry of entries) {
-    const habitId = lookup[entry.habitTitle];
-    if (!habitId) continue;
-    try {
-      await createHabitEntry(userId, habitId, entry.data);
-    } catch (err) {
-      console.warn('[demo] skipped habit entry seed for', entry.habitTitle, entry.data.entryDate, err);
-    }
-  }
-}
+// Measurement entries are optional in demo. To keep startup
+// fast and eliminate sporadic D1 insert edges, we skip them.
+// If needed later, re‑enable with conflict-safe batching.
+// Removed measurement entry seeding for demo base (no-op)
 
 async function seedDiaryData(userId: string, habitLookup: Record<string, string>) {
   const today = new Date();
   const months = recentMonths(2);
   const dayRows: Array<typeof days.$inferInsert> = [];
   const dayHabitRows: Array<typeof dayHabits.$inferInsert> = [];
-  const measurementEntries: Array<{ habitTitle: string; data: HabitEntryInput }> = [];
+  // Skipping measurementEntries in demo to reduce writes and failure surface
 
   for (const { year, month } of months) {
     const usedSummaries = new Set<string>();
@@ -368,19 +361,14 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
       }
 
       const hydrationValue = Math.round(1500 + pseudoRandom(dateKey, 7) * 900); // 1500-2400 ml
-      if (habitLookup['Hydration Goal']) {
-        measurementEntries.push({ habitTitle: 'Hydration Goal', data: { entryDate: dateKey, valueNumber: hydrationValue } });
-        if (hydrationValue >= 2000) {
-          completedIds.push(habitLookup['Hydration Goal']);
-        }
+      // Measurement entries skipped; still mark completion token when goal met
+      if (habitLookup['Hydration Goal'] && hydrationValue >= 2000) {
+        completedIds.push(habitLookup['Hydration Goal']);
       }
 
       const screenHours = Number((1.2 + pseudoRandom(dateKey, 9) * 2.6).toFixed(2)); // 1.2-3.8 hrs
-      if (habitLookup['Screen Time Limit']) {
-        measurementEntries.push({ habitTitle: 'Screen Time Limit', data: { entryDate: dateKey, valueNumber: screenHours } });
-        if (screenHours <= 2.5) {
-          completedIds.push(habitLookup['Screen Time Limit']);
-        }
+      if (habitLookup['Screen Time Limit'] && screenHours <= 2.5) {
+        completedIds.push(habitLookup['Screen Time Limit']);
       }
 
       // Use midday UTC to avoid DST/TZ edge cases while keeping the date stable
@@ -427,7 +415,7 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
     }
   }
 
-  return measurementEntries;
+  return;
 }
 
 export async function seedDemoData(userId: string) {
@@ -506,8 +494,7 @@ export async function seedDemoData(userId: string) {
 
   const lookup = await createHabitSet(userId, habitPayloads);
 
-  const measurementSeeds = await seedDiaryData(userId, lookup);
-  await seedHabitEntries(userId, measurementSeeds, lookup);
+  await seedDiaryData(userId, lookup);
 }
 
 export async function startDemoSession(event: H3Event) {
