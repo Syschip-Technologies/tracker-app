@@ -240,7 +240,11 @@ async function seedHabitEntries(userId: string, entries: Array<{ habitTitle: str
   for (const entry of entries) {
     const habitId = lookup[entry.habitTitle];
     if (!habitId) continue;
-    await createHabitEntry(userId, habitId, entry.data);
+    try {
+      await createHabitEntry(userId, habitId, entry.data);
+    } catch (err) {
+      console.warn('[demo] skipped habit entry seed for', entry.habitTitle, entry.data.entryDate, err);
+    }
   }
 }
 
