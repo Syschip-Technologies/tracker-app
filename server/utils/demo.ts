@@ -119,79 +119,96 @@ export async function ensureDemoBaseFresh(force = false) {
 
 type DiaryMood = 'green' | 'yellow' | 'red' | 'neutral';
 
-const diaryContent: Record<DiaryMood, { summaries: string[]; entries: string[]; diaryProbability: number }> = {
-  green: {
-    summaries: [
-      'Crushed the morning sprint and still had juice for a sunset walk.',
-      'Day felt light — win after win with room to breathe.',
-      'Flow state most of the afternoon, even snuck in coffee with Sam.',
-      'Cruised through tasks and wrapped early for a park hang.',
-      'Kept promises to myself today and it actually felt easy.'
-    ],
-    entries: [
-      'Stacked two deep-work blocks before lunch, then rewarded myself with a ridiculous playlist and a long walk. Future me owes present me for this momentum.',
-      'Had this goofy grin all day — workouts landed, water bottle actually got refilled, and I even closed the laptop by 6. Who am I?',
-      'Morning journaling + espresso hit the sweet spot. Said no to scope creep, yes to a mid-afternoon stretch, and wow that helped.',
-      'Paired focus sprints with short chats, which somehow made everything more fun. Ended the night doodling ideas for tomorrow.',
-      'Woke up early on purpose (!!) and it set the tone. Even the boring errands felt kind of cinematic.'
-    ],
-    diaryProbability: 0.75
+const curatedDayTemplates: Array<{
+  daysAgo: number;
+  color: DiaryMood;
+  summary: string;
+  diary?: string;
+  habits?: Partial<Record<'deepWork' | 'shutdown' | 'hydration' | 'screen', boolean>>;
+}> = [
+  {
+    daysAgo: 2,
+    color: 'green',
+    summary: 'Coffee before sunrise, deep work block was actually fun, and I shut the laptop before dinner.',
+    diary: 'Blocked two hours, fixed the onboarding bug, then biked to tacos with Bea. Felt like I was steering the day instead of reacting to it.',
+    habits: { deepWork: true, shutdown: true, hydration: true, screen: true }
   },
-  yellow: {
-    summaries: [
-      'Decent vibes with a few potholes — nothing wild.',
-      'Felt like a juggling act but I kept most balls airborne.',
-      'Energy sat in the middle lane all day.',
-      'Some sparkly bits, some foggy bits, pretty normal mix.',
-      'Managed expectations and called it a draw.'
-    ],
-    entries: [
-      'Meetings piled up but I found a 20-min pocket to reset. Writing this from the couch while leftovers heat up.',
-      'Brain was chewy, so I kept tasks bite-sized. Not my flashiest day, but the list is shorter than it was this morning.',
-      'Half the day felt like molasses, half like espresso. Calling it a technical win and queuing a movie.',
-      'Treated myself to a mid-day latte after wrangling budgets. Small joys count. So does stretching, apparently.',
-      'Lots of context switching, but I wrote down little wins in a sticky note stack so the day didn’t blur together.'
-    ],
-    diaryProbability: 0.6
+  {
+    daysAgo: 4,
+    color: 'yellow',
+    summary: 'Back-to-back calls, but I kept sneaking outside to reset.',
+    diary: 'Roadmap review, latte with Sam, and a lo-fi cleanup session. Not magic, but I stayed steady.',
+    habits: { deepWork: true, shutdown: false, hydration: true, screen: false }
   },
-  red: {
-    summaries: [
-      'Rough around the edges, but I showed up anyway.',
-      'Felt like walking through quicksand all day.',
-      'Heavy brain, heavier eyelids. Survived though.',
-      'Plans toppled like dominos, mood followed.',
-      'High-friction day — taking the L and rebooting tomorrow.'
-    ],
-    entries: [
-      'Couldn’t get traction, so I went minimalist: hydrate, eat, take a lap, repeat. Ending the night with tea and low expectations.',
-      'Lots of interruptions plus low sleep = crunchy brain. Dumped the mess into this diary just to park it somewhere.',
-      'Missed my workout, spilled coffee on the only clean hoodie, and still had to smile on Zoom. Logging off to regroup.',
-      'Energy was a puddle. I cancelled non-critical stuff and curled up with a podcast. Sometimes that’s the win.',
-      'Woke up anxious and it lingered. Wrote a quick gratitude list anyway to prove to myself I tried.'
-    ],
-    diaryProbability: 0.8
+  {
+    daysAgo: 6,
+    color: 'red',
+    summary: 'Barely slept, spilled coffee, limped through my to-dos.',
+    diary: 'Canceled non-essentials, wrote the absolute minimum, curled up with a heating pad. Tomorrow me can deal with the rest.',
+    habits: { deepWork: false, shutdown: false, hydration: true, screen: false }
   },
-  neutral: {
-    summaries: [
-      'Pretty mellow — nothing dramatic to report.',
-      'Middle-of-the-road day with a calm finish.',
-      'Not super charged, not super drained — just here.',
-      'Clicked through tasks quietly and called it good.',
-      'Background-music kind of day.'
-    ],
-    entries: [
-      'Did the routine things and let the rest slide. Sometimes being average feels cozy.',
-      'Kept it low-key: inbox zero, laundry folded, brain on airplane mode.',
-      'Listened to rain + lo-fi while working. Mood stayed neutral, which counts as peace.',
-      'Not buzzing with energy but not in a slump either. Ate well, stretched, journaled a little.',
-      'Wrote a few lines about a dream, tidied my desk, and kind of floated through the day. It was fine.'
-    ],
-    diaryProbability: 0.45
+  {
+    daysAgo: 8,
+    color: 'neutral',
+    summary: 'Mostly errands and inbox zero. Nothing dramatic.',
+    habits: { shutdown: true }
+  },
+  {
+    daysAgo: 11,
+    color: 'green',
+    summary: 'Started with a run and ended with sketching layout ideas on the couch.',
+    diary: 'Stretching, journaling, the migration work, ramen with Rory. Felt like I hit all my little rituals.',
+    habits: { deepWork: true, shutdown: true, hydration: true, screen: true }
+  },
+  {
+    daysAgo: 14,
+    color: 'yellow',
+    summary: 'Juggling act, but breaks + water refills saved me.',
+    diary: 'Took calls from the balcony, squeezed in yoga, and told Slack I was offline at six.',
+    habits: { deepWork: true, shutdown: true, hydration: false, screen: true }
+  },
+  {
+    daysAgo: 18,
+    color: 'red',
+    summary: 'Quicksand morning, slightly better afternoon.',
+    diary: 'Allergies plus alerts made the morning rough. Wrote down three tiny wins so it wasn’t a total wash.',
+    habits: { deepWork: false, shutdown: false, hydration: false, screen: false }
+  },
+  {
+    daysAgo: 22,
+    color: 'neutral',
+    summary: 'Chores, playlists, microwaved leftovers. Cozy and ordinary.',
+    habits: { shutdown: true }
+  },
+  {
+    daysAgo: 27,
+    color: 'green',
+    summary: 'Pairing session lit a spark and I walked to the park at sunset.',
+    diary: 'Paired with Jordan, shipped a tiny fix, called my sister from the park bench. Mood stayed bright.',
+    habits: { deepWork: true, shutdown: true, hydration: true, screen: true }
+  },
+  {
+    daysAgo: 33,
+    color: 'yellow',
+    summary: 'Half sparkly, half foggy, called it a draw.',
+    diary: 'Read a chapter at lunch, wrangled spreadsheets later, slurped noodles with a comfort show at night.',
+    habits: { deepWork: true, shutdown: false, hydration: true, screen: true }
+  },
+  {
+    daysAgo: 38,
+    color: 'red',
+    summary: 'Energy never really showed up, but I kept nudging forward.',
+    diary: 'Overthought every sentence until I texted the group chat. Ended with tea, heat pack, and permission to rest.',
+    habits: { deepWork: false, shutdown: true, hydration: true, screen: false }
+  },
+  {
+    daysAgo: 45,
+    color: 'neutral',
+    summary: 'Weekend-style day: farmer’s market, playlists, minimal laptop time.',
+    diary: 'Watered plants, walked to the market, left the laptop zipped shut. Needed the quiet.',
+    habits: { hydration: true }
   }
-};
-
-const moodPalette: DiaryMood[] = ['green', 'yellow', 'green', 'red', 'yellow'];
-const weekPatterns: Array<'full' | 'partial' | 'empty' | 'mixed'> = ['full', 'partial', 'empty', 'mixed'];
+];
 
 function formatDateKey(date: Date) {
   // Build YYYY-MM-DD from local date parts to avoid TZ shifting into previous day
@@ -201,100 +218,7 @@ function formatDateKey(date: Date) {
   return `${y}-${m}-${d}`;
 }
 
-function pseudoRandom(seed: string, salt = 0) {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i) + salt) % 2147483647;
-  }
-  return (hash % 1000) / 999; // 0-1
-}
-
-function pickFrom(list: string[], seed: string, salt = 0) {
-  if (!list.length) return '';
-  const idx = Math.floor(pseudoRandom(seed, salt) * list.length) % list.length;
-  return list[idx];
-}
-
-// Additional lifestyle fragments to make entries feel personal and varied
-const FACETS = {
-  coworkers: ['Alex', 'Sam', 'Jordan', 'Lee', 'Taylor', 'Morgan', 'Riley', 'Casey'],
-  places: ['the park', 'the little cafe', 'the gym', 'the balcony', 'the bookstore', 'the riverside path'],
-  meals: ['ramen', 'a big salad', 'pasta', 'leftover curry', 'tacos', 'soup and toast'],
-  workouts: ['a short run', 'yoga', 'a long walk', 'a quick lift session', 'cycling', 'stretching'],
-  chores: ['laundry', 'groceries', 'tidying the desk', 'cleaning the kitchen', 'watering plants'],
-  shows: ['a comfort show', 'a new sci‑fi episode', 'a cozy movie', 'a documentary'],
-  family: ['called mom', 'texted my sibling', 'FaceTimed a friend', 'checked in with the group chat'],
-  microTimes: ['before breakfast', 'around lunch', 'late afternoon', 'after dinner', 'at sunset', 'at dawn']
-};
-
-// Extra fragments for more human variety
-const WORK = ['standup', '1:1', 'retro', 'roadmap review', 'code review', 'bug triage', 'deep work block'];
-const TASKS = [
-  'shipped a tiny hotfix',
-  'cleaned up a noisy alert',
-  'wrote a short spec',
-  'pruned the backlog',
-  'paired on a tricky test',
-  'untangled a naming mess',
-  'sketched a layout idea'
-];
-const LIFE = [
-  'walked the dog',
-  'watered the plants',
-  'replied to a late text',
-  'took a long shower',
-  'finally folded laundry',
-  'sat in the sun for five minutes'
-];
-
-function assembleSummary(mood: DiaryMood, dateKey: string, attempt = 0): string {
-  const tone = diaryContent[mood] ?? diaryContent.neutral;
-  const base = tone.summaries[(attempt + Math.floor(pseudoRandom(dateKey, 17) * tone.summaries.length)) % tone.summaries.length];
-  const variant = Math.floor(pseudoRandom(dateKey, 30 + attempt) * 7);
-  let tail = '';
-  if (variant === 0) tail = `Had ${pickFrom(FACETS.meals, dateKey, 21)} ${pickFrom(FACETS.microTimes, dateKey, 26)}`;
-  else if (variant === 1) tail = `Met ${pickFrom(FACETS.coworkers, dateKey, 22)} for a quick ${pickFrom(WORK, dateKey, 27)}`;
-  else if (variant === 2) tail = `Ended with ${pickFrom(FACETS.workouts, dateKey, 23)}`;
-  else if (variant === 3) tail = `Walked through ${pickFrom(FACETS.places, dateKey, 24)}`;
-  else if (variant === 4) tail = `${pickFrom(FACETS.family, dateKey, 25)}`;
-  else if (variant === 5) tail = `${pickFrom(TASKS, dateKey, 28)}`;
-  else tail = `${pickFrom(LIFE, dateKey, 29)}`;
-  return `${base} — ${tail}.`;
-}
-
-function assembleDiary(mood: DiaryMood, dateKey: string): string | null {
-  const tone = diaryContent[mood] ?? diaryContent.neutral;
-  const roll = pseudoRandom(dateKey, 41);
-  if (roll >= tone.diaryProbability) return null;
-  // Build 2–4 sentences mixing tone entries and lifestyle bits
-  const sentences: string[] = [];
-  const count = 2 + Math.floor(pseudoRandom(dateKey, 42) * 3); // 2-4
-  for (let i = 0; i < count; i++) {
-    const chooseLifestyle = pseudoRandom(dateKey, 50 + i) < 0.5;
-    if (chooseLifestyle) {
-      const options = [
-        `Grabbed ${pickFrom(FACETS.meals, dateKey, 60 + i)} ${pickFrom(FACETS.microTimes, dateKey, 61 + i)} and took a breather at ${pickFrom(FACETS.places, dateKey, 62 + i)}.`,
-        `Squeezed in ${pickFrom(FACETS.workouts, dateKey, 63 + i)} between ${pickFrom(WORK, dateKey, 64 + i)} and ${pickFrom(TASKS, dateKey, 65 + i)}.`,
-        `Did ${pickFrom(FACETS.chores, dateKey, 66 + i)} and put on ${pickFrom(FACETS.shows, dateKey, 67 + i)} afterward.`,
-        `${pickFrom(FACETS.family, dateKey, 68 + i)} which helped reset the mood.`,
-      ];
-      sentences.push(pickFrom(options, dateKey, 70 + i));
-    } else {
-      sentences.push(pickFrom(tone.entries, dateKey, 80 + i));
-    }
-  }
-  return sentences.join(' ');
-}
-
-function recentMonths(count: number) {
-  const today = new Date();
-  const months: Array<{ year: number; month: number }> = [];
-  for (let i = count - 1; i >= 0; i--) {
-    const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
-    months.push({ year: date.getFullYear(), month: date.getMonth() + 1 });
-  }
-  return months;
-}
+// Curated dataset (above) replaces dynamic generation.
 
 async function createHabitSet(userId: string, payloads: HabitCreateInput[]): Promise<Record<string, string>> {
   const map: Record<string, string> = {};
@@ -314,121 +238,65 @@ async function createHabitSet(userId: string, payloads: HabitCreateInput[]): Pro
 
 async function seedDiaryData(userId: string, habitLookup: Record<string, string>) {
   const today = new Date();
-  const todayKeyLocal = formatDateKey(today);
-  const months = recentMonths(2);
+  const todayKey = formatDateKey(today);
+  const maxSpanDays = 60;
   const dayRows: Array<typeof days.$inferInsert> = [];
   const dayHabitRows: Array<typeof dayHabits.$inferInsert> = [];
-  // Skipping measurementEntries in demo to reduce writes and failure surface
+  const usedDates = new Set<string>();
 
-  const usedSummaries = new Set<string>();
-  const usedEntries = new Set<string>();
-  for (const { year, month } of months) {
-    const daysInMonth = new Date(year, month, 0).getDate();
-    for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(year, month - 1, day);
-      if (date > today) break; // do not seed future days in current month
+  for (const template of curatedDayTemplates) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - template.daysAgo);
+    if (date > today) continue;
+    const span = Math.abs((today.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+    if (span > maxSpanDays) continue;
 
-      const dateKey = formatDateKey(date);
-      const weekIndex = Math.floor((day - 1) / 7);
-      const pattern = weekPatterns[weekIndex % weekPatterns.length];
-      if (pattern === 'empty') {
-        continue; // whole week intentionally blank
-      }
+    let dateKey = formatDateKey(date);
+    while (usedDates.has(dateKey)) {
+      date.setDate(date.getDate() - 1);
+      dateKey = formatDateKey(date);
+    }
+    usedDates.add(dateKey);
 
-      if (pattern === 'partial' && day % 2 === 1) {
-        continue;
-      }
+    const [yy, mm, dd] = dateKey.split('-').map((s) => parseInt(s, 10));
+    const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
 
-      const rand = pseudoRandom(dateKey);
-      if (pattern === 'mixed' && rand < 0.32) {
-        continue;
-      }
+    dayRows.push({
+      date: dateKey,
+      text: template.summary,
+      diaryEntry: template.diary ?? null,
+      color: template.color,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      userId
+    });
 
-      const mood = moodPalette[(weekIndex + Math.floor(rand * 10)) % moodPalette.length];
-      // Ensure current day (today) stays empty to show live usage
-      if (dateKey === todayKeyLocal) {
-        const [yy, mm, dd] = dateKey.split('-').map((s) => parseInt(s, 10));
-        const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
-        dayRows.push({
-          date: dateKey,
-          text: '',
-          diaryEntry: null,
-          color: 'neutral',
-          createdAt: timestamp,
-          updatedAt: timestamp,
-          userId
-        });
-        continue;
-      }
+    const completedIds: string[] = [];
+    const habits = template.habits ?? {};
+    if (habits.deepWork && habitLookup['Deep Work Sprint']) completedIds.push(habitLookup['Deep Work Sprint']);
+    if (habits.shutdown && habitLookup['Evening Shutdown']) completedIds.push(habitLookup['Evening Shutdown']);
+    if (habits.hydration && habitLookup['Hydration Goal']) completedIds.push(habitLookup['Hydration Goal']);
+    if (habits.screen && habitLookup['Screen Time Limit']) completedIds.push(habitLookup['Screen Time Limit']);
 
-      let summary = assembleSummary(mood, dateKey, 0);
-      // Ensure per-month uniqueness of summary text
-      if (usedSummaries.has(summary)) {
-        // Try a few alternate constructions before giving up
-        for (let i = 1; i <= 5; i++) {
-          const candidate = assembleSummary(mood, dateKey, i);
-          if (!usedSummaries.has(candidate)) { summary = candidate; break; }
-        }
-      }
-      usedSummaries.add(summary);
-
-      let diaryEntry = assembleDiary(mood, dateKey);
-      if (diaryEntry && usedEntries.has(diaryEntry)) {
-        // Tweak by adding an extra lifestyle sentence
-        const extra = assembleDiary(mood, `${dateKey}-extra`);
-        diaryEntry = extra ? `${diaryEntry} ${extra}` : diaryEntry;
-      }
-      if (diaryEntry) usedEntries.add(diaryEntry);
-
-      const completedIds: string[] = [];
-      const deepWorkId = habitLookup['Deep Work Sprint'];
-      const shutdownId = habitLookup['Evening Shutdown'];
-      if (pattern === 'full') {
-        if (deepWorkId) completedIds.push(deepWorkId);
-        if (shutdownId) completedIds.push(shutdownId);
-      } else if (pattern === 'partial') {
-        if (day % 4 === 0 && shutdownId) {
-          completedIds.push(shutdownId);
-        } else if (deepWorkId) {
-          completedIds.push(deepWorkId);
-        }
-      } else if (pattern === 'mixed') {
-        if (rand > 0.45 && deepWorkId) completedIds.push(deepWorkId);
-        if (rand > 0.7 && shutdownId) completedIds.push(shutdownId);
-      }
-
-      const hydrationValue = Math.round(1500 + pseudoRandom(dateKey, 7) * 900); // 1500-2400 ml
-      // Measurement entries skipped; still mark completion token when goal met
-      if (habitLookup['Hydration Goal'] && hydrationValue >= 2000) {
-        completedIds.push(habitLookup['Hydration Goal']);
-      }
-
-      const screenHours = Number((1.2 + pseudoRandom(dateKey, 9) * 2.6).toFixed(2)); // 1.2-3.8 hrs
-      if (habitLookup['Screen Time Limit'] && screenHours <= 2.5) {
-        completedIds.push(habitLookup['Screen Time Limit']);
-      }
-
-      // Use midday UTC to avoid DST/TZ edge cases while keeping the date stable
-      const [yy, mm, dd] = dateKey.split('-').map((s) => parseInt(s, 10));
-      const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
-      dayRows.push({
-        date: dateKey,
-        text: summary,
-        diaryEntry,
-        color: mood,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        userId
-      });
-
-      const uniqueCompleted = Array.from(new Set(completedIds.filter(Boolean)));
-      for (const habitId of uniqueCompleted) {
-        dayHabitRows.push({ dayDate: dateKey, habitId, userId });
-      }
+    for (const habitId of completedIds) {
+      dayHabitRows.push({ dayDate: dateKey, habitId, userId });
     }
   }
 
-  // Insert days with upsert semantics to be robust across repeated seeds
+  if (!usedDates.has(todayKey)) {
+    const [yy, mm, dd] = todayKey.split('-').map((s) => parseInt(s, 10));
+    const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
+    dayRows.push({
+      date: todayKey,
+      text: '',
+      diaryEntry: null,
+      color: 'neutral',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      userId
+    });
+  }
+
   for (const row of dayRows) {
     await db
       .insert(days)
@@ -444,16 +312,16 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
       })
       .run();
   }
+
   if (dayHabitRows.length) {
-    const BATCH = 24; // keep param count modest for D1
+    const BATCH = 24;
     for (let i = 0; i < dayHabitRows.length; i += BATCH) {
       const batch = dayHabitRows.slice(i, i + BATCH);
       await db.insert(dayHabits).values(batch).run();
     }
   }
-
-  return;
 }
+
 
 export async function seedDemoData(userId: string) {
   await deleteDemoUserData(userId);
