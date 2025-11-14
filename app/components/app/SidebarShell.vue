@@ -20,6 +20,16 @@ const submitEditDay = () => {
   editDayInput.value = '';
 };
 
+const searchModalOpen = ref(false);
+const openSearchModal = () => {
+  searchModalOpen.value = true;
+};
+
+const handleSearchSelect = (dateKey: string) => {
+  if (!dateKey) return;
+  window.dispatchEvent(new CustomEvent('diary:go-to-day', { detail: dateKey }));
+};
+
 // Sidebar behavior (derive from persisted preference)
 const { pinned, setPinned, setWidth } = useSidebarState();
 const autoCollapse = computed({
@@ -376,6 +386,16 @@ watch(sidebarWidth, () => {
               </div>
             </div>
 
+            <UButton
+              label="Search"
+              color="neutral"
+              variant="ghost"
+              leading-icon="i-lucide-search"
+              class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              size="md"
+              @click="openSearchModal"
+            />
+
             <UPopover
               v-model:open="layoutPopoverOpen"
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"
@@ -524,6 +544,8 @@ watch(sidebarWidth, () => {
     </div>
     </Transition>
   </div>
+
+  <DiarySearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>
 
 <style scoped>

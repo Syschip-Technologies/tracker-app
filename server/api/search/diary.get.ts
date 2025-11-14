@@ -1,0 +1,87 @@
+import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { db } from '~~/server/database/client';
+import { sql } from 'drizzle-orm';
+import {
+  DIARY_SEARCH_MIN_CHARS,
+  DIARY_SEARCH_DEFAULT_LIMIT,
+  DIARY_SEARCH_MAX_LIMIT,
+  DIARY_SEARCH_SNIPPET_START,
+  DIARY_SEARCH_SNIPPET_END,
+  DIARY_SEARCH_SNIPPET_ELLIPSIS
+} from '~~/lib/constants/search';
+
+const sanitizeToken = (token: string) => token
+  .toLowerCase()
+  .replace(/[^a-z0-9]/gi, '')
+  .slice(0, 40);
+
+function buildFtsQuery(raw: string): string | null {
+  const tokens = raw
+    .trim()
+    .split(/\s+/)
+    .map(sanitizeToken)
+    .filter(Boolean);
+
+  if (!tokens.length) return null;
+  return tokens.map((token) => `${token}*`).join(' AND ');
+}
+
+type SearchRow = {
+  date: string;
+  snippet: string | null;
+  score: number;
+  text: string;
+  diary_entry: string | null;
+};
+
+export default defineEventHandler(async (event) => {
+  const userId = await requireUserId(event);
+  disableCache(event);
+
+  const queryParams = getQuery(event);
+  const rawQuery = (Array.isArray(queryParams.q) ? queryParams.q[0] : queryParams.q) ?? '';
+  const trimmed = rawQuery.trim();
+
+  if (trimmed.length < DIARY_SEARCH_MIN_CHARS) {
+    return { query: trimmed, results: [] };
+  }
+
+  const ftsQuery = buildFtsQuery(trimmed);
+  if (!ftsQuery) {
+    return { query: trimmed, results: [] };
+  }
+
+  const limitParam = Array.isArray(queryParams.limit) ? queryParams.limit[0] : queryParams.limit;
+  const parsedLimit = Number(limitParam ?? DIARY_SEARCH_DEFAULT_LIMIT);
+  const limit = Number.isFinite(parsedLimit)
+    ? Math.min(Math.max(1, parsedLimit), DIARY_SEARCH_MAX_LIMIT)
+    : DIARY_SEARCH_DEFAULT_LIMIT;
+
+  const result = await db.run(sql`
+    SELECT
+      d.date AS date,
+      COALESCE(snippet(days_fts, -1, '${DIARY_SEARCH_SNIPPET_START}', '${DIARY_SEARCH_SNIPPET_END}', '${DIARY_SEARCH_SNIPPET_ELLIPSIS}', 24), substr(d.text, 1, 160)) AS snippet,
+      bm25(days_fts) AS score,
+      d.text AS text,
+      d.diary_entry AS diary_entry
+    FROM days_fts
+    JOIN days d ON d.rowid = days_fts.rowid
+    WHERE d.user_id = ${userId}
+      AND days_fts MATCH ${ftsQuery}
+    ORDER BY score ASC
+    LIMIT ${limit}
+  `);
+
+  const rows: SearchRow[] = (result as { results?: SearchRow[] } | null)?.results ?? [];
+
+  const payload = rows.map((row) => ({
+    date: row.date,
+    snippet: row.snippet ?? row.text ?? '',
+    fallback: row.text?.slice(0, 160) ?? row.diary_entry?.slice(0, 160) ?? ''
+  }));
+
+  return {
+    query: trimmed,
+    results: payload
+  };
+});
