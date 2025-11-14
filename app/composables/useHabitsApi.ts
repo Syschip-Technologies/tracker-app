@@ -60,8 +60,10 @@ export function useHabitsApi() {
       } else {
         items.value = res
       }
-    } catch (e: any) {
-      error.value = e?.data ?? e?.message ?? 'Failed to load habits'
+    } catch (e: unknown) {
+      const dataMessage = (e as { data?: string })?.data
+      const message = e instanceof Error ? e.message : undefined
+      error.value = dataMessage ?? message ?? 'Failed to load habits'
     } finally {
       loading.value = false
     }

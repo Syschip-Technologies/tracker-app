@@ -141,7 +141,7 @@ export function useDiaryData() {
       maxRetries?: number;
       initialDelay?: number;
       maxDelay?: number;
-      onRetry?: (attempt: number, error: any) => void;
+      onRetry?: (attempt: number, error: unknown) => void;
     } = {}
   ): Promise<T> {
     const {
@@ -151,7 +151,7 @@ export function useDiaryData() {
       onRetry = () => {}
     } = options;
 
-    let lastError: any;
+    let lastError: unknown;
     
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
