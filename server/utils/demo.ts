@@ -112,26 +112,80 @@ export async function ensureDemoBaseFresh() {
   await seedDemoData(DEMO_BASE_USER_ID);
 }
 
-const summarySnippets = [
-  'Focused build blocks and lighter meetings.',
-  'Slow start but strong finish after lunch walk.',
-  'Lots of context switching today.',
-  'Travel errands dominated the morning.',
-  'Quiet day with intentional pauses.',
-  'Big progress on habit UI polish.',
-  'Low energy, leaned on water + stretching.',
-  'Felt balanced and steady overall.'
-];
+type DiaryMood = 'green' | 'yellow' | 'red' | 'neutral';
 
-const diaryNotes = [
-  'Started with a short journaling session, then blocked 3 hours for deep work. Afternoon energy dipped so I swapped in a walk and came back refreshed.',
-  'Meetings stacked but I carved out pockets to review designs. Evening shutdown routine helped me drop lingering to-dos.',
-  'Screen time crept up midweek so I added a Pomodoro for reading. Writing a few sentences here made the day feel closed out.',
-  'Pushed most tasks to earlier slots so I could help family in the evening. Water intake stayed on track, even with the detour.',
-  'Gave myself permission to log "neutral" today. Not every day needs a highlight reel, but I still captured two lines to remember it by.'
-];
+const diaryContent: Record<DiaryMood, { summaries: string[]; entries: string[]; diaryProbability: number }> = {
+  green: {
+    summaries: [
+      'Crushed the morning sprint and still had juice for a sunset walk.',
+      'Day felt light — win after win with room to breathe.',
+      'Flow state most of the afternoon, even snuck in coffee with Sam.',
+      'Cruised through tasks and wrapped early for a park hang.',
+      'Kept promises to myself today and it actually felt easy.'
+    ],
+    entries: [
+      'Stacked two deep-work blocks before lunch, then rewarded myself with a ridiculous playlist and a long walk. Future me owes present me for this momentum.',
+      'Had this goofy grin all day — workouts landed, water bottle actually got refilled, and I even closed the laptop by 6. Who am I?',
+      'Morning journaling + espresso hit the sweet spot. Said no to scope creep, yes to a mid-afternoon stretch, and wow that helped.',
+      'Paired focus sprints with short chats, which somehow made everything more fun. Ended the night doodling ideas for tomorrow.',
+      'Woke up early on purpose (!!) and it set the tone. Even the boring errands felt kind of cinematic.'
+    ],
+    diaryProbability: 0.75
+  },
+  yellow: {
+    summaries: [
+      'Decent vibes with a few potholes — nothing wild.',
+      'Felt like a juggling act but I kept most balls airborne.',
+      'Energy sat in the middle lane all day.',
+      'Some sparkly bits, some foggy bits, pretty normal mix.',
+      'Managed expectations and called it a draw.'
+    ],
+    entries: [
+      'Meetings piled up but I found a 20-min pocket to reset. Writing this from the couch while leftovers heat up.',
+      'Brain was chewy, so I kept tasks bite-sized. Not my flashiest day, but the list is shorter than it was this morning.',
+      'Half the day felt like molasses, half like espresso. Calling it a technical win and queuing a movie.',
+      'Treated myself to a mid-day latte after wrangling budgets. Small joys count. So does stretching, apparently.',
+      'Lots of context switching, but I wrote down little wins in a sticky note stack so the day didn’t blur together.'
+    ],
+    diaryProbability: 0.6
+  },
+  red: {
+    summaries: [
+      'Rough around the edges, but I showed up anyway.',
+      'Felt like walking through quicksand all day.',
+      'Heavy brain, heavier eyelids. Survived though.',
+      'Plans toppled like dominos, mood followed.',
+      'High-friction day — taking the L and rebooting tomorrow.'
+    ],
+    entries: [
+      'Couldn’t get traction, so I went minimalist: hydrate, eat, take a lap, repeat. Ending the night with tea and low expectations.',
+      'Lots of interruptions plus low sleep = crunchy brain. Dumped the mess into this diary just to park it somewhere.',
+      'Missed my workout, spilled coffee on the only clean hoodie, and still had to smile on Zoom. Logging off to regroup.',
+      'Energy was a puddle. I cancelled non-critical stuff and curled up with a podcast. Sometimes that’s the win.',
+      'Woke up anxious and it lingered. Wrote a quick gratitude list anyway to prove to myself I tried.'
+    ],
+    diaryProbability: 0.8
+  },
+  neutral: {
+    summaries: [
+      'Pretty mellow — nothing dramatic to report.',
+      'Middle-of-the-road day with a calm finish.',
+      'Not super charged, not super drained — just here.',
+      'Clicked through tasks quietly and called it good.',
+      'Background-music kind of day.'
+    ],
+    entries: [
+      'Did the routine things and let the rest slide. Sometimes being average feels cozy.',
+      'Kept it low-key: inbox zero, laundry folded, brain on airplane mode.',
+      'Listened to rain + lo-fi while working. Mood stayed neutral, which counts as peace.',
+      'Not buzzing with energy but not in a slump either. Ate well, stretched, journaled a little.',
+      'Wrote a few lines about a dream, tidied my desk, and kind of floated through the day. It was fine.'
+    ],
+    diaryProbability: 0.45
+  }
+};
 
-const moodPalette: Array<'green' | 'yellow' | 'red' | 'neutral'> = ['green', 'yellow', 'green', 'red', 'yellow'];
+const moodPalette: DiaryMood[] = ['green', 'yellow', 'green', 'red', 'yellow'];
 const weekPatterns: Array<'full' | 'partial' | 'empty' | 'mixed'> = ['full', 'partial', 'empty', 'mixed'];
 
 function formatDateKey(date: Date) {
@@ -148,6 +202,12 @@ function pseudoRandom(seed: string, salt = 0) {
     hash = (hash * 31 + seed.charCodeAt(i) + salt) % 2147483647;
   }
   return (hash % 1000) / 999; // 0-1
+}
+
+function pickFrom(list: string[], seed: string, salt = 0) {
+  if (!list.length) return '';
+  const idx = Math.floor(pseudoRandom(seed, salt) * list.length) % list.length;
+  return list[idx];
 }
 
 function recentMonths(count: number) {
@@ -208,12 +268,13 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
         continue;
       }
 
-      const summary = summarySnippets[Math.floor(rand * summarySnippets.length) % summarySnippets.length];
-      const diaryChance = pseudoRandom(dateKey, 5);
-      const diaryEntry = diaryChance > 0.6
-        ? diaryNotes[Math.floor(diaryChance * diaryNotes.length) % diaryNotes.length]
-        : null;
       const mood = moodPalette[(weekIndex + Math.floor(rand * 10)) % moodPalette.length];
+      const tone = diaryContent[mood] ?? diaryContent.neutral;
+      const summary = pickFrom(tone.summaries, dateKey, 3);
+      const diaryRoll = pseudoRandom(dateKey, 5);
+      const diaryEntry = diaryRoll < tone.diaryProbability
+        ? pickFrom(tone.entries, dateKey, 11)
+        : null;
 
       const completedIds: string[] = [];
       const deepWorkId = habitLookup['Deep Work Sprint'];
