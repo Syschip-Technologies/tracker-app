@@ -10,7 +10,7 @@ import type { HabitCreateInput, HabitEntryInput } from '~~/lib/domain/habits';
 
 const DEMO_SECRET = process.env.DEMO_SESSION_SECRET || 'dev-demo-secret';
 export const DEMO_BASE_USER_ID = 'demo-base-user';
-const DEMO_CONTENT_VERSION = 2; // bump when content generation changes
+const DEMO_CONTENT_VERSION = 3; // bump when content generation changes
 
 export type DemoSession = {
   uid: string;
@@ -105,12 +105,12 @@ async function getLatestDemoDay() {
   return latest?.date ?? null;
 }
 
-export async function ensureDemoBaseFresh() {
+export async function ensureDemoBaseFresh(force = false) {
   const todayKey = formatDateKey(new Date());
   const latest = await getLatestDemoDay();
   const prefs = await fetchUserPreferences(DEMO_BASE_USER_ID);
   const versionOk = (prefs.prefs as { demoInternalVersion?: number })?.demoInternalVersion === DEMO_CONTENT_VERSION;
-  if (latest === todayKey && versionOk) {
+  if (!force && latest === todayKey && versionOk) {
     return;
   }
   await seedDemoData(DEMO_BASE_USER_ID);
@@ -511,7 +511,9 @@ export async function seedDemoData(userId: string) {
 }
 
 export async function startDemoSession(event: H3Event) {
-  await ensureDemoBaseFresh();
+  const q = getQuery(event) as { force?: string | boolean } | undefined;
+  const force = String(q?.force ?? '').toLowerCase() === '1' || q?.force === true;
+  await ensureDemoBaseFresh(force);
   const session: DemoSession = {
     uid: DEMO_BASE_USER_ID,
     issuedAt: Date.now(),
