@@ -227,20 +227,39 @@ const FACETS = {
   microTimes: ['before breakfast', 'around lunch', 'late afternoon', 'after dinner', 'at sunset', 'at dawn']
 };
 
+// Extra fragments for more human variety
+const WORK = ['standup', '1:1', 'retro', 'roadmap review', 'code review', 'bug triage', 'deep work block'];
+const TASKS = [
+  'shipped a tiny hotfix',
+  'cleaned up a noisy alert',
+  'wrote a short spec',
+  'pruned the backlog',
+  'paired on a tricky test',
+  'untangled a naming mess',
+  'sketched a layout idea'
+];
+const LIFE = [
+  'walked the dog',
+  'watered the plants',
+  'replied to a late text',
+  'took a long shower',
+  'finally folded laundry',
+  'sat in the sun for five minutes'
+];
+
 function assembleSummary(mood: DiaryMood, dateKey: string, attempt = 0): string {
   const tone = diaryContent[mood] ?? diaryContent.neutral;
-  // Mix a mood line with a lightweight daily facet to increase uniqueness
-  const base = pickFrom(tone.summaries, dateKey, 17 + attempt);
-  const tail = (() => {
-    const variant = Math.floor(pseudoRandom(dateKey, 30 + attempt) * 5);
-    if (variant === 0) return `Had ${pickFrom(FACETS.meals, dateKey, 21)} ${pickFrom(FACETS.microTimes, dateKey, 26)}`;
-    if (variant === 1) return `Met ${pickFrom(FACETS.coworkers, dateKey, 22)} for a quick sync`;
-    if (variant === 2) return `Ended with ${pickFrom(FACETS.workouts, dateKey, 23)}`;
-    if (variant === 3) return `Walked through ${pickFrom(FACETS.places, dateKey, 24)}`;
-    return `${pickFrom(FACETS.family, dateKey, 25)}`;
-  })();
-  // 50% chance to append tail; else return base to keep some short lines
-  return pseudoRandom(dateKey, 33 + attempt) < 0.5 ? base : `${base} — ${tail}.`;
+  const base = tone.summaries[(attempt + Math.floor(pseudoRandom(dateKey, 17) * tone.summaries.length)) % tone.summaries.length];
+  const variant = Math.floor(pseudoRandom(dateKey, 30 + attempt) * 7);
+  let tail = '';
+  if (variant === 0) tail = `Had ${pickFrom(FACETS.meals, dateKey, 21)} ${pickFrom(FACETS.microTimes, dateKey, 26)}`;
+  else if (variant === 1) tail = `Met ${pickFrom(FACETS.coworkers, dateKey, 22)} for a quick ${pickFrom(WORK, dateKey, 27)}`;
+  else if (variant === 2) tail = `Ended with ${pickFrom(FACETS.workouts, dateKey, 23)}`;
+  else if (variant === 3) tail = `Walked through ${pickFrom(FACETS.places, dateKey, 24)}`;
+  else if (variant === 4) tail = `${pickFrom(FACETS.family, dateKey, 25)}`;
+  else if (variant === 5) tail = `${pickFrom(TASKS, dateKey, 28)}`;
+  else tail = `${pickFrom(LIFE, dateKey, 29)}`;
+  return `${base} — ${tail}.`;
 }
 
 function assembleDiary(mood: DiaryMood, dateKey: string): string | null {
@@ -254,10 +273,10 @@ function assembleDiary(mood: DiaryMood, dateKey: string): string | null {
     const chooseLifestyle = pseudoRandom(dateKey, 50 + i) < 0.5;
     if (chooseLifestyle) {
       const options = [
-        `Grabbed ${pickFrom(FACETS.meals, dateKey, 60 + i)} and took a breather on ${pickFrom(FACETS.places, dateKey, 61 + i)}.`,
-        `Squeezed in ${pickFrom(FACETS.workouts, dateKey, 62 + i)} between tasks and felt a bit more human.`,
-        `Did ${pickFrom(FACETS.chores, dateKey, 63 + i)} and put on ${pickFrom(FACETS.shows, dateKey, 64 + i)} afterward.`,
-        `${pickFrom(FACETS.family, dateKey, 65 + i)} which helped reset the mood.`,
+        `Grabbed ${pickFrom(FACETS.meals, dateKey, 60 + i)} ${pickFrom(FACETS.microTimes, dateKey, 61 + i)} and took a breather at ${pickFrom(FACETS.places, dateKey, 62 + i)}.`,
+        `Squeezed in ${pickFrom(FACETS.workouts, dateKey, 63 + i)} between ${pickFrom(WORK, dateKey, 64 + i)} and ${pickFrom(TASKS, dateKey, 65 + i)}.`,
+        `Did ${pickFrom(FACETS.chores, dateKey, 66 + i)} and put on ${pickFrom(FACETS.shows, dateKey, 67 + i)} afterward.`,
+        `${pickFrom(FACETS.family, dateKey, 68 + i)} which helped reset the mood.`,
       ];
       sentences.push(pickFrom(options, dateKey, 70 + i));
     } else {
@@ -295,6 +314,7 @@ async function createHabitSet(userId: string, payloads: HabitCreateInput[]): Pro
 
 async function seedDiaryData(userId: string, habitLookup: Record<string, string>) {
   const today = new Date();
+  const todayKeyLocal = formatDateKey(today);
   const months = recentMonths(2);
   const dayRows: Array<typeof days.$inferInsert> = [];
   const dayHabitRows: Array<typeof dayHabits.$inferInsert> = [];
@@ -325,6 +345,22 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
       }
 
       const mood = moodPalette[(weekIndex + Math.floor(rand * 10)) % moodPalette.length];
+      // Ensure current day (today) stays empty to show live usage
+      if (dateKey === todayKeyLocal) {
+        const [yy, mm, dd] = dateKey.split('-').map((s) => parseInt(s, 10));
+        const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
+        dayRows.push({
+          date: dateKey,
+          text: '',
+          diaryEntry: null,
+          color: 'neutral',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          userId
+        });
+        continue;
+      }
+
       let summary = assembleSummary(mood, dateKey, 0);
       // Ensure per-month uniqueness of summary text
       if (usedSummaries.has(summary)) {
