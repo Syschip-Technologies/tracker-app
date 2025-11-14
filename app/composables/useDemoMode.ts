@@ -1,7 +1,7 @@
 import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
 import { clearDemoClientCaches } from '#imports'
 
-const resetDemoStores = () => {
+export const resetDemoStores = () => {
   useState('demo:diary-base', () => null).value = null
   useState('demo:diary-overlay', () => ({})).value = {}
   useState('demo:habits-base', () => null).value = null

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue';
 import { z } from 'zod';
-import { clearDemoClientCaches } from '#imports';
+import { clearDemoClientCaches, resetDemoStores } from '#imports';
+
+type AuthFormSubmitEvent = { data?: Record<string, unknown> };
 
 definePageMeta({
   layout: false
@@ -35,15 +37,15 @@ const success = ref('');
 
 const currentEmail = ref('');
 const forgotPasswordError = ref('');
-const signInForm = useTemplateRef<any>('signInForm');
+const signInForm = useTemplateRef<{ formRef?: { clear?: () => void }; state?: Record<string, unknown> }>('signInForm');
 let oauthPopupMonitor: number | null = null;
 
-const handleAuthMessage = (event: MessageEvent) => {
+const handleAuthMessage = (event: MessageEvent<{ type?: string; status?: string; message?: string }>) => {
   if (event.origin !== window.location.origin) {
     return;
   }
 
-  const payload = event.data as { type?: string; status?: string; message?: string } | undefined;
+  const payload = event.data;
   if (payload?.type !== 'supabase:auth:oauth') {
     return;
   }
@@ -64,19 +66,19 @@ const handleAuthMessage = (event: MessageEvent) => {
 };
 
 onMounted(() => {
-  if (process.client) {
+  if (import.meta.client) {
     window.addEventListener('message', handleAuthMessage);
   }
 });
 
 onBeforeUnmount(() => {
-  if (process.client) {
+  if (import.meta.client) {
     window.removeEventListener('message', handleAuthMessage);
   }
 });
 
 // Handler to update email and clear forgot password error
-const handleEmailUpdate = (val: any) => {
+const handleEmailUpdate = (val: unknown) => {
   const updated = typeof val === 'object' && val !== null ? (val as Record<string, unknown>) : {};
   if (typeof updated.email === 'string') {
     currentEmail.value = updated.email.trim();
@@ -122,7 +124,7 @@ const signUpSchema = z.object({
   path: ['confirmPassword'],
 });
 
-const handleSignIn = async (event: any) => {
+const handleSignIn = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
   forgotPasswordError.value = '';
@@ -147,14 +149,14 @@ const handleSignIn = async (event: any) => {
     if (signInError) throw signInError;
 
     await navigateTo('/app', { replace: true });
-  } catch (err: any) {
-    error.value = err.message || 'Failed to sign in';
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to sign in';
   } finally {
     loading.value = false;
   }
 };
 
-const handleSignUp = async (event: any) => {
+const handleSignUp = async (event: AuthFormSubmitEvent) => {
   // Clear all previous error and success states
   error.value = '';
   forgotPasswordError.value = '';
@@ -162,7 +164,13 @@ const handleSignUp = async (event: any) => {
   loading.value = true;
 
   try {
-    const { email, password } = event.data;
+    const parsed = signUpSchema.safeParse(event?.data ?? {});
+    if (!parsed.success) {
+      error.value = parsed.error.issues.map((issue) => issue.message).join('\n');
+      return;
+    }
+
+    const { email, password } = parsed.data;
 
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email,
@@ -178,9 +186,10 @@ const handleSignUp = async (event: any) => {
     // If confirmation is required, move user into our verification page flow
     if (signUpData?.user && !signUpData.user.email_confirmed_at) {
       try {
-        // Persist email for display on the verification screen
         sessionStorage.setItem('pendingVerificationEmail', email)
-      } catch {}
+      } catch (storageError) {
+        console.warn('Failed to store pending verification email', storageError)
+      }
       await navigateTo({ path: '/confirm', query: { source: 'signup' } })
       return
     }
@@ -193,8 +202,8 @@ const handleSignUp = async (event: any) => {
 
     // Fallback: navigate to verification page
     await navigateTo({ path: '/confirm', query: { source: 'signup' } })
-  } catch (err: any) {
-    error.value = err.message || 'Failed to sign up';
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to sign up';
   } finally {
     loading.value = false;
   }
@@ -208,21 +217,19 @@ const handleForgotPassword = async () => {
 
   // Try to clear form validation errors via formRef
   // UAuthForm only exposes formRef and state, not the full UForm API
-  if (signInForm.value?.formRef) {
-    // Access the underlying form component if possible
-    const form = signInForm.value.formRef as any;
-    if (form?.clear) {
-      form.clear();
-    }
-  }
+  const form = signInForm.value?.formRef;
+  form?.clear?.();
 
   // Get the current email from the form state
   let email = currentEmail.value?.trim() || '';
   
   // If currentEmail is empty, try to get from form instance
   if (!email && signInForm.value?.state) {
-    const formState = signInForm.value.state as Record<string, any>;
-    email = (formState.email ?? '').toString().trim();
+    const formState = signInForm.value.state as Record<string, unknown>;
+    const rawEmail = formState.email;
+    if (typeof rawEmail === 'string') {
+      email = rawEmail.trim();
+    }
   }
 
   // Validate email presence
@@ -255,8 +262,8 @@ const handleForgotPassword = async () => {
       color: 'success',
       icon: 'i-lucide-check-circle',
     });
-  } catch (err: any) {
-    error.value = err.message || 'Failed to send reset email';
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to send reset email';
   } finally {
     loading.value = false;
   }
@@ -311,23 +318,22 @@ const handleGoogleSignIn = async () => {
 
     if (oauthPopupMonitor) {
       clearInterval(oauthPopupMonitor);
+      oauthPopupMonitor = null;
     }
     oauthPopupMonitor = window.setInterval(() => {
-      if (popup.closed) {
-        if (oauthPopupMonitor) {
-          clearInterval(oauthPopupMonitor);
-          oauthPopupMonitor = null;
-        }
+      if (popup.closed && oauthPopupMonitor) {
+        clearInterval(oauthPopupMonitor);
+        oauthPopupMonitor = null;
         loading.value = false;
       }
     }, 600);
-  } catch (err: any) {
-    error.value = err.message || 'Failed to sign in with Google';
-    loading.value = false;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to sign in with Google';
     if (oauthPopupMonitor) {
       clearInterval(oauthPopupMonitor);
       oauthPopupMonitor = null;
     }
+    loading.value = false;
   }
 };
 
@@ -396,16 +402,16 @@ async function tryDemo() {
   if (demoLoading.value) return;
   error.value = '';
   demoLoading.value = true;
+  resetDemoStores();
   clearDemoClientCaches();
   try {
-    const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start?force=1`, { method: 'POST' });
+    const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start`, { method: 'POST' });
     const target = response.redirectTo || '/app/diary?demo=1';
-    // Hard reload to drop any in-memory Nuxt state and ensure fresh base fetch
-    if (process.client) window.location.replace(target);
-  } catch (err: any) {
+    await navigateTo(target, { replace: true });
+  } catch (err) {
     // Always show a generic message; hide server internals
     error.value = 'Could not start the demo. Please try again.';
-    if (process.dev) console.warn('[demo] start failed', err);
+    if (import.meta.dev) console.warn('[demo] start failed', err);
   } finally {
     demoLoading.value = false;
   }

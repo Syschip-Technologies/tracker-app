@@ -660,18 +660,6 @@ const handleModalSave = async (patch: any) => {
         @save="handleModalSave"
       />
 
-      <template #fallback>
-        <div class="px-6 py-10 space-y-6">
-          <USkeleton class="h-6 w-32 rounded-full" />
-          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <USkeleton
-              v-for="n in 6"
-              :key="`diary-skeleton-${n}`"
-              class="h-32 rounded-2xl"
-            />
-          </div>
-        </div>
-      </template>
     </ClientOnly>
   </section>
 </template>

@@ -3,6 +3,7 @@ import type { AppData, DayEntry } from '~/lib/domain/appData'
 import type { HabitCreateInput, HabitV2 } from '~/lib/domain/habits'
 
 export default defineNuxtPlugin(() => {
+  if (import.meta.server) return;
   const nuxtApp = useNuxtApp()
   const { isDemoMode } = useDemoMode()
   const originalFetch = nuxtApp.$fetch
