@@ -215,6 +215,57 @@ function pickFrom(list: string[], seed: string, salt = 0) {
   return list[idx];
 }
 
+// Additional lifestyle fragments to make entries feel personal and varied
+const FACETS = {
+  coworkers: ['Alex', 'Sam', 'Jordan', 'Lee', 'Taylor', 'Morgan', 'Riley', 'Casey'],
+  places: ['the park', 'the little cafe', 'the gym', 'the balcony', 'the bookstore', 'the riverside path'],
+  meals: ['ramen', 'a big salad', 'pasta', 'leftover curry', 'tacos', 'soup and toast'],
+  workouts: ['a short run', 'yoga', 'a long walk', 'a quick lift session', 'cycling', 'stretching'],
+  chores: ['laundry', 'groceries', 'tidying the desk', 'cleaning the kitchen', 'watering plants'],
+  shows: ['a comfort show', 'a new sci‑fi episode', 'a cozy movie', 'a documentary'],
+  family: ['called mom', 'texted my sibling', 'FaceTimed a friend', 'checked in with the group chat'],
+};
+
+function assembleSummary(mood: DiaryMood, dateKey: string, attempt = 0): string {
+  const tone = diaryContent[mood] ?? diaryContent.neutral;
+  // Mix a mood line with a lightweight daily facet to increase uniqueness
+  const base = pickFrom(tone.summaries, dateKey, 17 + attempt);
+  const facetPool = [
+    `Had ${pickFrom(FACETS.meals, dateKey, 21)} for dinner`,
+    `Met ${pickFrom(FACETS.coworkers, dateKey, 22)} for a quick sync`,
+    `Ended with ${pickFrom(FACETS.workouts, dateKey, 23)}`,
+    `Walked through ${pickFrom(FACETS.places, dateKey, 24)}`,
+    `${pickFrom(FACETS.family, dateKey, 25)}`,
+  ];
+  const tail = pickFrom(facetPool, dateKey, 31 + attempt);
+  // 50% chance to append tail; else return base to keep some short lines
+  return pseudoRandom(dateKey, 33 + attempt) < 0.5 ? base : `${base} — ${tail}.`;
+}
+
+function assembleDiary(mood: DiaryMood, dateKey: string): string | null {
+  const tone = diaryContent[mood] ?? diaryContent.neutral;
+  const roll = pseudoRandom(dateKey, 41);
+  if (roll >= tone.diaryProbability) return null;
+  // Build 2–4 sentences mixing tone entries and lifestyle bits
+  const sentences: string[] = [];
+  const count = 2 + Math.floor(pseudoRandom(dateKey, 42) * 3); // 2-4
+  for (let i = 0; i < count; i++) {
+    const chooseLifestyle = pseudoRandom(dateKey, 50 + i) < 0.5;
+    if (chooseLifestyle) {
+      const options = [
+        `Grabbed ${pickFrom(FACETS.meals, dateKey, 60 + i)} and took a breather on ${pickFrom(FACETS.places, dateKey, 61 + i)}.`,
+        `Squeezed in ${pickFrom(FACETS.workouts, dateKey, 62 + i)} between tasks and felt a bit more human.`,
+        `Did ${pickFrom(FACETS.chores, dateKey, 63 + i)} and put on ${pickFrom(FACETS.shows, dateKey, 64 + i)} afterward.`,
+        `${pickFrom(FACETS.family, dateKey, 65 + i)} which helped reset the mood.`,
+      ];
+      sentences.push(pickFrom(options, dateKey, 70 + i));
+    } else {
+      sentences.push(pickFrom(tone.entries, dateKey, 80 + i));
+    }
+  }
+  return sentences.join(' ');
+}
+
 function recentMonths(count: number) {
   const today = new Date();
   const months: Array<{ year: number; month: number }> = [];
@@ -280,28 +331,22 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
       }
 
       const mood = moodPalette[(weekIndex + Math.floor(rand * 10)) % moodPalette.length];
-      const tone = diaryContent[mood] ?? diaryContent.neutral;
-      let summary = pickFrom(tone.summaries, dateKey, 3);
+      let summary = assembleSummary(mood, dateKey, 0);
       // Ensure per-month uniqueness of summary text
       if (usedSummaries.has(summary)) {
-        const pool = tone.summaries;
-        for (let i = 1; i < pool.length; i++) {
-          const candidate = pool[(pool.indexOf(summary) + i) % pool.length];
+        // Try a few alternate constructions before giving up
+        for (let i = 1; i <= 5; i++) {
+          const candidate = assembleSummary(mood, dateKey, i);
           if (!usedSummaries.has(candidate)) { summary = candidate; break; }
         }
       }
       usedSummaries.add(summary);
 
-      const diaryRoll = pseudoRandom(dateKey, 5);
-      let diaryEntry = diaryRoll < tone.diaryProbability
-        ? pickFrom(tone.entries, dateKey, 11)
-        : null;
+      let diaryEntry = assembleDiary(mood, dateKey);
       if (diaryEntry && usedEntries.has(diaryEntry)) {
-        const pool = tone.entries;
-        for (let i = 1; i < pool.length; i++) {
-          const candidate = pool[(pool.indexOf(diaryEntry) + i) % pool.length];
-          if (!usedEntries.has(candidate)) { diaryEntry = candidate; break; }
-        }
+        // Tweak by adding an extra lifestyle sentence
+        const extra = assembleDiary(mood, `${dateKey}-extra`);
+        diaryEntry = extra ? `${diaryEntry} ${extra}` : diaryEntry;
       }
       if (diaryEntry) usedEntries.add(diaryEntry);
 
