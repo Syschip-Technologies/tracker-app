@@ -387,7 +387,7 @@ export async function startDemoSession(event: H3Event) {
   return session;
 }
 
-export async function endDemoSession(event: H3Event, options: { deleteData?: boolean } = {}) {
+export async function endDemoSession(event: H3Event) {
   clearDemoCookies(event);
   return null;
 }
