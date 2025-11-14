@@ -398,7 +398,7 @@ async function tryDemo() {
   demoLoading.value = true;
   clearDemoClientCaches();
   try {
-    const response = await $fetch<{ redirectTo?: string }>('/api/demo/start', { method: 'POST' });
+    const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start?force=1`, { method: 'POST' });
     const target = response.redirectTo || '/app/diary?demo=1';
     await navigateTo(target, { replace: true });
   } catch (err: any) {
