@@ -59,7 +59,8 @@ export function useDiarySearch() {
       if (err?.name === 'AbortError') {
         return [] as DiarySearchResult[];
       }
-      error.value = err?.data?.statusMessage || err?.message || 'Search failed';
+      console.error('[useDiarySearch] search failed', err);
+      error.value = 'Search failed. Please retry in a moment.';
       throw err;
     } finally {
       loading.value = false;

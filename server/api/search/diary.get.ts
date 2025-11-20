@@ -54,21 +54,33 @@ export default defineEventHandler(async (event) => {
     ? Math.min(Math.max(1, parsedLimit), DIARY_SEARCH_MAX_LIMIT)
     : DIARY_SEARCH_DEFAULT_LIMIT;
 
-  const result = await db.run(sql`
-    SELECT
-      d.date AS date,
-      COALESCE(snippet(days_fts, -1, '[[__H__]]', '[[/__H__]]', '…', 24), substr(d.text, 1, 160)) AS snippet,
-      bm25(days_fts) AS score,
-      d.text AS text,
-      d.diary_entry AS diary_entry
-    FROM days_fts
-    JOIN days d ON d.rowid = days_fts.rowid
-    WHERE d.user_id = ${userId}
-      AND days_fts MATCH ${ftsQuery}
-    -- Sort strictly by most recent date to oldest as requested
-    ORDER BY d.date DESC
-    LIMIT ${limit}
-  `);
+  let result;
+  try {
+    result = await db.run(sql`
+      SELECT
+        d.date AS date,
+        COALESCE(snippet(days_fts, -1, '[[__H__]]', '[[/__H__]]', '…', 24), substr(d.text, 1, 160)) AS snippet,
+        bm25(days_fts) AS score,
+        d.text AS text,
+        d.diary_entry AS diary_entry
+      FROM days_fts
+      JOIN days d ON d.rowid = days_fts.rowid
+      WHERE d.user_id = ${userId}
+        AND days_fts MATCH ${ftsQuery}
+      -- Sort strictly by most recent date to oldest as requested
+      ORDER BY d.date DESC
+      LIMIT ${limit}
+    `);
+  } catch (err: any) {
+    console.error('[search/diary] query failed', {
+      userId,
+      query: trimmed,
+      ftsQuery,
+      limit,
+      error: err?.message || err
+    });
+    throw createError({ statusCode: 500, statusMessage: 'Search temporarily unavailable. Please try again.' });
+  }
 
   const rows: SearchRow[] = (result as { results?: SearchRow[] } | null)?.results ?? [];
 
