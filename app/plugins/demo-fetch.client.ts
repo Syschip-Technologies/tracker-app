@@ -12,6 +12,31 @@ export default defineNuxtPlugin(() => {
   const diaryOverlay = useState<Record<string, DayEntry | null>>('demo:diary-overlay', () => ({}))
   const habitsBase = useState<HabitV2[] | null>('demo:habits-base', () => null)
   const habitsOverlay = useState<{ added: HabitV2[]; removed: string[] }>('demo:habits-overlay', () => ({ added: [], removed: [] }))
+  const user = useSupabaseUser()
+
+  const exitDemoLocally = async () => {
+    try {
+      await $fetch('/api/demo/exit', { method: 'POST' })
+    } catch (err) {
+      if (import.meta.dev) console.warn('[demo] failed to exit server-side', err)
+    }
+    resetDemoStores()
+    clearDemoClientCaches()
+  }
+
+  watch(
+    () => user.value?.id,
+    async (uid) => {
+      // If a real user signs in while demo cookie is set, immediately exit demo and clear overlays.
+      if (uid && isDemoMode.value) {
+        await exitDemoLocally()
+      }
+      // If the user signs out, also clear any lingering demo overlays.
+      if (!uid) {
+        resetDemoStores()
+      }
+    }
+  )
 
   const buildHabitFromCreate = (payload: HabitCreateInput): HabitV2 => {
     const now = new Date().toISOString()

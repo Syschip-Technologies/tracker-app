@@ -60,6 +60,20 @@ export function useDiaryData() {
     }
   };
 
+  const resetLocal = () => {
+    data.value = createEmptyState();
+    initialLoaded.value = false;
+    lastFetchedAt.value = null;
+    if (isClient && !isDemoMode.value) {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_LAST_KEY);
+      } catch (err) {
+        console.warn('[useDiaryData] Failed to clear diary cache', err);
+      }
+    }
+  };
+
   const isStale = (now = Date.now()) => {
     const ts = lastFetchedAt.value ?? 0;
     return now - ts > CACHE_TTL_MS;
@@ -155,7 +169,13 @@ export function useDiaryData() {
 
   if (isClient) {
     supabase.auth.onAuthStateChange(async (event) => {
+      if (event === 'SIGNED_OUT') {
+        resetLocal();
+        return;
+      }
+
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        resetLocal();
         try {
           await loadData({ silent: true, force: true });
         } catch (err) {
