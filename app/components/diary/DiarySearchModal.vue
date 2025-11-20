@@ -146,20 +146,15 @@ const handleSelect = (date: string) => {
 <template>
   <UModal
     v-model:open="open"
-    :ui="{ content: 'w-[min(420px,calc(100vw-2rem))] max-h-[calc(100dvh-3rem)]' }"
+    :ui="{ content: 'w-[min(440px,calc(100vw-2rem))] h-[520px] max-h-[calc(100dvh-3rem)]' }"
   >
     <template #content>
-      <UCard class="flex flex-col max-h-[calc(100dvh-3rem)]">
+      <UCard class="flex h-full flex-col max-h-[calc(100dvh-3rem)]">
         <div class="space-y-3">
-          <div>
-            <h2 class="text-xl font-semibold text-default">Search</h2>
-            <p class="text-sm text-muted">Find diary entries instantly.</p>
-          </div>
           <UInput
             ref="diary-search-input"
             v-model="searchField"
-            placeholder="Search your diary entries"
-            icon="i-lucide-search"
+            placeholder="Search Entries..."
             autofocus
           />
         </div>
@@ -169,9 +164,11 @@ const handleSelect = (date: string) => {
             Type at least {{ minChars }} letters to start searching.
           </div>
 
-          <div v-else-if="loading" class="flex items-center gap-2 text-sm text-muted px-1">
-            <UIcon name="i-lucide-loader" class="animate-spin" />
-            Searching…
+          <div v-else-if="loading" class="space-y-3 px-1">
+            <USkeleton class="h-10 w-full" />
+            <div class="space-y-2">
+              <USkeleton v-for="n in 4" :key="`sr-${n}`" class="h-16 w-full" />
+            </div>
           </div>
 
           <div v-else-if="error" class="text-sm text-error px-1">
@@ -195,7 +192,7 @@ const handleSelect = (date: string) => {
                   class="w-full text-left rounded-md border border-transparent hover:border-primary/30 hover:bg-muted/40 transition-colors p-3"
                   @click="handleSelect(result.date)"
                 >
-                  <div class="flex items-center justify-between text-sm font-medium text-default">
+                  <div class="flex items-center justify-between text-xs font-medium text-default">
                     <span>{{ formatDate(result.date) }}</span>
                     <span v-if="result.matchCount" class="text-xs font-normal text-muted">
                       {{ matchLabel(result.matchCount) }}
