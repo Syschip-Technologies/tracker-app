@@ -190,7 +190,7 @@ const hasOptions = computed(() => {
   return v === 'diary' || v === 'habits';
 });
 const viewButtonClass = (view: string) => {
-  const base = 'justify-start transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
+  const base = 'justify-start px-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
     return `${base} hover:bg-primary-600 hover:text-white dark:hover:bg-primary-500`;
   }
@@ -384,8 +384,8 @@ watch(sidebarWidth, () => {
         <!-- Diary options -->
         <template v-if="(pendingView ?? current)==='diary'">
           <div class="flex flex-col gap-1">
-            <div class="px-2 py-1">
-              <div class="flex items-center gap-2 text-sm font-medium text-default mb-2">
+            <div class="px-3 py-1">
+              <div class="flex items-center gap-2 text-sm font-medium text-default mb-3">
                 <span class="inline-flex w-5 justify-center">
                   <UIcon name="i-lucide-calendar-days" class="h-4 w-4 text-muted" />
                 </span>
@@ -412,7 +412,7 @@ watch(sidebarWidth, () => {
             <UButton
               color="neutral"
               variant="ghost"
-              class="justify-start w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              class="justify-start w-full text-left px-3 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
               @click="openSearchModal"
             >
@@ -431,7 +431,7 @@ watch(sidebarWidth, () => {
                 color="neutral"
                 variant="ghost"
                 trailing-icon="i-lucide-chevron-right"
-                class="w-full justify-between text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                class="w-full justify-between text-left px-3 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
                 size="md"
               >
                 <span class="flex items-center gap-2">
@@ -467,7 +467,7 @@ watch(sidebarWidth, () => {
                 color="neutral"
                 variant="ghost"
                 trailing-icon="i-lucide-chevron-right"
-                class="w-full justify-between text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                class="w-full justify-between text-left px-3 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
                 size="md"
               >
                 <span class="flex items-center gap-2">
@@ -517,7 +517,7 @@ watch(sidebarWidth, () => {
             <UButton
               color="neutral"
               variant="ghost"
-              class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              class="justify-start px-3 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
               @click="openHabitsManager()"
             >
@@ -529,7 +529,7 @@ watch(sidebarWidth, () => {
             <UButton
               color="neutral"
               variant="ghost"
-              class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              class="justify-start px-3 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
               @click="openAddHabitFromSidebar"
             >
@@ -552,8 +552,10 @@ watch(sidebarWidth, () => {
         <div class="flex flex-col gap-1">
           <div class="flex items-center justify-between w-full h-9 px-3">
             <div class="flex items-center gap-2">
-              <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
-              <span class="text-sm font-medium text-default -ml-0.5">Theme</span>
+              <span class="inline-flex w-5 justify-center">
+                <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
+              </span>
+              <span class="text-sm font-medium text-default leading-none">Theme</span>
             </div>
               <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
                 <UButton
@@ -592,7 +594,7 @@ watch(sidebarWidth, () => {
           <UButton
             color="neutral"
             variant="ghost"
-            class="w-full justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+            class="w-full justify-start px-3 transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
             size="md"
             @click="openOptionsModal"
           >
@@ -605,7 +607,7 @@ watch(sidebarWidth, () => {
             :loading="isDemoMode ? exitingDemo : signingOut"
             :color="isDemoMode ? 'primary' : 'error'"
             :variant="isDemoMode ? 'solid' : 'ghost'"
-            class="w-full justify-start transition-colors"
+            class="w-full justify-start px-3 transition-colors"
             size="md"
             @click="handleSignOut"
           >
