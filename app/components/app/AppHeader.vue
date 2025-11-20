@@ -277,7 +277,10 @@ const handleExitDemoButton = async () => {
           <template #content>
             <div class="w-45 space-y-2 p-2.5">
               <div class="flex items-center justify-between pl-2.5">
-                <span class="text-sm font-medium pt-0.5">Theme</span>
+                <div class="flex items-center gap-2">
+                  <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
+                  <span class="text-sm font-medium pt-0.5">Theme</span>
+                </div>
                 <UFieldGroup size="xs" class="rounded-full bg-muted/60">
                   <UButton
                     variant="ghost"

@@ -242,6 +242,12 @@ const {
   setTheme
 } = useUserPreferences();
 
+const layoutOptions = [
+  { label: 'Calendar', value: 'calendar', icon: 'i-lucide-calendar-days' },
+  { label: 'Month Flow', value: 'month-flow', icon: 'i-lucide-panels-top-left' },
+  { label: 'Week Flow', value: 'week-flow', icon: 'i-lucide-rows-4' }
+];
+
 // Theme selection highlights: resolve system from cookie on SSR
 const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light'|'dark'|null)) : null;
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serverMode ?? 'light' } as any);
@@ -404,16 +410,22 @@ watch(sidebarWidth, () => {
               <template #content>
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
-                  <URadioGroup
-                    :model-value="diaryLayout"
-                    orientation="vertical"
-                    :items="[
-                      { label: 'Calendar', value: 'calendar' },
-                      { label: 'Month Flow', value: 'month-flow' },
-                      { label: 'Week Flow', value: 'week-flow' }
-                    ]"
-                    @update:model-value="(v) => setDiaryLayout(v as any)"
-                  />
+                  <div class="space-y-2">
+                    <URadio
+                      v-for="option in layoutOptions"
+                      :key="option.value"
+                      :model-value="diaryLayout"
+                      :value="option.value"
+                      @update:model-value="(v) => setDiaryLayout(v as any)"
+                    >
+                      <template #label>
+                        <div class="flex items-center gap-2">
+                          <UIcon :name="option.icon" class="h-4 w-4 text-muted" />
+                          <span class="text-sm">{{ option.label }}</span>
+                        </div>
+                      </template>
+                    </URadio>
+                  </div>
                 </div>
               </template>
             </UPopover>
@@ -427,7 +439,8 @@ watch(sidebarWidth, () => {
               <template #content>
                 <div class="p-3 w-64 space-y-3">
                   <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1">
+                    <div class="flex items-center gap-1.5">
+                      <UIcon name="i-lucide-separator-horizontal" class="size-4 text-muted" />
                       <span class="text-sm">Month Flow Dividers</span>
                       <UTooltip text="Show a divider between weeks in Month Flow layout" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
@@ -440,7 +453,8 @@ watch(sidebarWidth, () => {
                     />
                   </div>
                   <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1">
+                    <div class="flex items-center gap-1.5">
+                      <UIcon name="i-lucide-expand" class="size-4 text-muted" />
                       <span class="text-sm">Expand Months with Data</span>
                       <UTooltip text="Automatically expand months that contain entries" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />

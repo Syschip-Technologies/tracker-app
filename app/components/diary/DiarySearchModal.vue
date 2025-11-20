@@ -50,7 +50,6 @@ watch(open, async (value) => {
 });
 
 const formatter = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
   month: 'short',
   day: 'numeric',
   year: 'numeric'
