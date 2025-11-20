@@ -334,35 +334,44 @@ watch(sidebarWidth, () => {
         <!-- Views -->
         <div class="flex flex-col gap-1">
           <UButton
-            label="Home"
-            icon="i-lucide-home"
             :variant="activeView === 'home' ? 'solid' : 'ghost'"
             :color="activeView === 'home' ? 'primary' : 'neutral'"
             :class="viewButtonClass('home')"
             size="md"
             to="/app"
             @click="pendingView='home'"
-          />
+          >
+            <span class="inline-flex w-5 justify-center">
+              <UIcon name="i-lucide-home" class="h-4 w-4" />
+            </span>
+            <span class="truncate">Home</span>
+          </UButton>
           <UButton
-            label="Diary"
-            icon="i-lucide-notebook-pen"
             :variant="activeView === 'diary' ? 'solid' : 'ghost'"
             :color="activeView === 'diary' ? 'primary' : 'neutral'"
             :class="viewButtonClass('diary')"
             size="md"
             to="/app/diary"
             @click="pendingView='diary'"
-          />
+          >
+            <span class="inline-flex w-5 justify-center">
+              <UIcon name="i-lucide-notebook-pen" class="h-4 w-4" />
+            </span>
+            <span class="truncate">Diary</span>
+          </UButton>
           <UButton
-            label="Habits"
-            icon="i-lucide-check-square"
             :variant="activeView === 'habits' ? 'solid' : 'ghost'"
             :color="activeView === 'habits' ? 'primary' : 'neutral'"
             :class="viewButtonClass('habits')"
             size="md"
             to="/app/habits"
             @click="pendingView='habits'"
-          />
+          >
+            <span class="inline-flex w-5 justify-center">
+              <UIcon name="i-lucide-check-square" class="h-4 w-4" />
+            </span>
+            <span class="truncate">Habits</span>
+          </UButton>
         </div>
 
         <!-- Section: Options (view-specific) -->
@@ -377,8 +386,10 @@ watch(sidebarWidth, () => {
           <div class="flex flex-col gap-1">
             <div class="px-2 py-1">
               <div class="flex items-center gap-2 text-sm font-medium text-default mb-2">
-                <UIcon name="i-lucide-calendar-days" class="h-4 w-4 text-muted" />
-                <span>Edit Day</span>
+                <span class="inline-flex w-5 justify-center">
+                  <UIcon name="i-lucide-calendar-days" class="h-4 w-4 text-muted" />
+                </span>
+                <span class="leading-none">Edit Day</span>
               </div>
               <div class="flex items-center justify-center gap-2">
                 <UInput
@@ -399,14 +410,17 @@ watch(sidebarWidth, () => {
             </div>
 
             <UButton
-              label="Search"
-              icon="i-lucide-search"
               color="neutral"
               variant="ghost"
               class="justify-start w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
               @click="openSearchModal"
-            />
+            >
+              <span class="inline-flex w-5 justify-center">
+                <UIcon name="i-lucide-search" class="h-4 w-4" />
+              </span>
+              <span class="truncate">Search</span>
+            </UButton>
 
             <UPopover
               v-model:open="layoutPopoverOpen"
@@ -414,14 +428,19 @@ watch(sidebarWidth, () => {
               :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
             >
               <UButton
-                label="Change Layout"
-                icon="i-lucide-layout-template"
-                trailing-icon="i-lucide-chevron-right"
                 color="neutral"
                 variant="ghost"
-                class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                trailing-icon="i-lucide-chevron-right"
+                class="w-full justify-between text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
                 size="md"
-              />
+              >
+                <span class="flex items-center gap-2">
+                  <span class="inline-flex w-5 justify-center">
+                    <UIcon name="i-lucide-layout-template" class="h-4 w-4" />
+                  </span>
+                  <span class="truncate">Change Layout</span>
+                </span>
+              </UButton>
               <template #content>
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
@@ -445,14 +464,19 @@ watch(sidebarWidth, () => {
               :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
             >
               <UButton
-                label="Other Options"
-                icon="i-lucide-sliders-horizontal"
-                trailing-icon="i-lucide-chevron-right"
                 color="neutral"
                 variant="ghost"
-                class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                trailing-icon="i-lucide-chevron-right"
+                class="w-full justify-between text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
                 size="md"
-              />
+              >
+                <span class="flex items-center gap-2">
+                  <span class="inline-flex w-5 justify-center">
+                    <UIcon name="i-lucide-sliders-horizontal" class="h-4 w-4" />
+                  </span>
+                  <span class="truncate">Other Options</span>
+                </span>
+              </UButton>
               <template #content>
                 <div class="p-3 w-64 space-y-3">
                   <div class="flex items-center justify-between gap-2">
@@ -491,23 +515,29 @@ watch(sidebarWidth, () => {
         <template v-else-if="(pendingView ?? current)==='habits'">
           <div class="flex flex-col gap-1">
             <UButton
-              label="Edit Habits"
-              icon="i-lucide-pencil-line"
               color="neutral"
               variant="ghost"
               class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
               @click="openHabitsManager()"
-            />
+            >
+              <span class="inline-flex w-5 justify-center">
+                <UIcon name="i-lucide-pencil-line" class="h-4 w-4" />
+              </span>
+              <span class="truncate">Edit Habits</span>
+            </UButton>
             <UButton
-              label="Add Habit"
-              icon="i-lucide-plus-circle"
               color="neutral"
               variant="ghost"
               class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
               @click="openAddHabitFromSidebar"
-            />
+            >
+              <span class="inline-flex w-5 justify-center">
+                <UIcon name="i-lucide-plus-circle" class="h-4 w-4" />
+              </span>
+              <span class="truncate">Add Habit</span>
+            </UButton>
           </div>
         </template>
 
@@ -560,24 +590,30 @@ watch(sidebarWidth, () => {
           </div>
 
           <UButton
-            label="Settings"
-            icon="i-lucide-settings-2"
             color="neutral"
             variant="ghost"
             class="w-full justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
             size="md"
             @click="openOptionsModal"
-          />
+          >
+            <span class="inline-flex w-5 justify-center">
+              <UIcon name="i-lucide-settings-2" class="h-4 w-4" />
+            </span>
+            <span class="truncate">Settings</span>
+          </UButton>
           <UButton
             :loading="isDemoMode ? exitingDemo : signingOut"
-            :label="isDemoMode ? 'Exit Demo' : 'Sign Out'"
-            :icon="isDemoMode ? 'i-lucide-log-out' : 'i-lucide-log-out'"
             :color="isDemoMode ? 'primary' : 'error'"
             :variant="isDemoMode ? 'solid' : 'ghost'"
             class="w-full justify-start transition-colors"
             size="md"
             @click="handleSignOut"
-          />
+          >
+            <span class="inline-flex w-5 justify-center">
+              <UIcon name="i-lucide-log-out" class="h-4 w-4" />
+            </span>
+            <span class="truncate">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</span>
+          </UButton>
         </div>
 
         <!-- Expand if autoCollapse true and user wants to pin -->
