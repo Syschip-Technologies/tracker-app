@@ -4,10 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   DIARY_SEARCH_MIN_CHARS,
   DIARY_SEARCH_DEFAULT_LIMIT,
-  DIARY_SEARCH_MAX_LIMIT,
-  DIARY_SEARCH_SNIPPET_START,
-  DIARY_SEARCH_SNIPPET_END,
-  DIARY_SEARCH_SNIPPET_ELLIPSIS
+  DIARY_SEARCH_MAX_LIMIT
 } from '~~/lib/constants/search';
 
 const sanitizeToken = (token: string) => token
@@ -60,7 +57,7 @@ export default defineEventHandler(async (event) => {
   const result = await db.run(sql`
     SELECT
       d.date AS date,
-      COALESCE(snippet(days_fts, -1, '${DIARY_SEARCH_SNIPPET_START}', '${DIARY_SEARCH_SNIPPET_END}', '${DIARY_SEARCH_SNIPPET_ELLIPSIS}', 24), substr(d.text, 1, 160)) AS snippet,
+      COALESCE(snippet(days_fts, -1, '[[__H__]]', '[[/__H__]]', '…', 24), substr(d.text, 1, 160)) AS snippet,
       bm25(days_fts) AS score,
       d.text AS text,
       d.diary_entry AS diary_entry
