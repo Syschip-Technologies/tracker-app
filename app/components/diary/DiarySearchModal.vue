@@ -139,6 +139,8 @@ const matchLabel = (count: number) => {
   return count === 1 ? '1 match' : `${count} matches`;
 };
 
+const hitsCapReached = computed(() => decoratedResults.value.length >= DIARY_SEARCH_DEFAULT_LIMIT);
+
 const handleSelect = (date: string) => {
   emit('select', date);
   open.value = false;
@@ -191,8 +193,11 @@ const handleSelect = (date: string) => {
             </div>
 
             <div v-else-if="decoratedResults.length > 0" class="flex flex-col gap-2">
-              <div class="text-xs text-muted px-1 uppercase tracking-wide">
-                {{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}
+              <div class="text-xs text-muted px-1 uppercase tracking-wide flex items-center gap-2">
+                <span>{{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}</span>
+                <span v-if="hitsCapReached" class="text-[11px] text-muted/80 normal-case">
+                  Showing top {{ DIARY_SEARCH_DEFAULT_LIMIT }} — refine to narrow.
+                </span>
               </div>
 
               <div class="space-y-2">
