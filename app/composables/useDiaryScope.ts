@@ -53,7 +53,7 @@ export function useDiaryScope() {
   });
 
   const showMonths = computed({
-    get: () => diaryShowMonths.value ?? false,
+    get: () => diaryShowMonths.value ?? true,
     set: (value: boolean) => {
       setDiaryShowMonths(value);
     }
