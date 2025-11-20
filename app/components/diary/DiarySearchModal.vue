@@ -173,11 +173,17 @@ const handleSelect = (date: string) => {
           </div>
 
           <template v-else>
-            <div v-if="results.length === 0" class="text-sm text-muted px-1">
-              No matches for “{{ lastQuery }}”.
+            <div
+              v-if="decoratedResults.length === 0 && hasMinChars"
+              class="flex flex-1 items-center justify-center rounded-md border border-dashed border-default/60 bg-default/40 px-3 py-6 text-center"
+            >
+              <div>
+                <div class="text-[13px] font-medium text-default">No matches found</div>
+                <div class="text-xs text-muted mt-1">Try another keyword or widen your search.</div>
+              </div>
             </div>
 
-            <div v-else class="space-y-2">
+            <div v-else-if="decoratedResults.length > 0" class="space-y-2">
               <div class="text-xs text-muted px-1 uppercase tracking-wide">
                 {{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}
               </div>
