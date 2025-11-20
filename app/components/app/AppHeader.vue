@@ -251,8 +251,8 @@ const handleExitDemoButton = async () => {
             <template #content>
               <div class="w-fit space-y-3 p-3 mt-2">
                 <div class="flex items-center justify-between gap-3">
-                  <span class="text-sm font-medium">Show Month Selector</span>
-                  <USwitch :model-value="showMonths" @update:model-value="setShowMonths" />
+                  <span class="text-sm font-medium">Show Entire Year</span>
+                  <USwitch :model-value="!showMonths" @update:model-value="(val: boolean) => setShowMonths(!val)" />
                 </div>
               </div>
             </template>
