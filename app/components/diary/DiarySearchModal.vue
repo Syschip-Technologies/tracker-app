@@ -148,65 +148,67 @@ const handleSelect = (date: string) => {
 <template>
   <UModal
     v-model:open="open"
-    :ui="{ content: 'w-[min(440px,calc(100vw-2rem))] h-[520px] max-h-[calc(100dvh-3rem)] overflow-hidden' }"
+    :ui="{ content: 'flex h-[520px] max-h-[calc(100dvh-3rem)] w-[min(440px,calc(100vw-2rem))]' }"
   >
     <template #content>
-      <UCard class="flex h-full flex-col max-h-[calc(100dvh-3rem)] overflow-hidden">
-        <div class="space-y-3">
-          <UInput
-            ref="diary-search-input"
-            v-model="searchField"
-            placeholder="Search Entries..."
-            class="w-full"
-            autofocus
-          />
-        </div>
-
-        <div class="mt-4 flex-1 min-h-0 overflow-y-auto border-t border-default pt-3 pr-1">
-          <div v-if="loading" class="space-y-3 px-1">
-            <USkeleton class="h-10 w-full" />
-            <div class="space-y-2">
-              <USkeleton v-for="n in 4" :key="`sr-${n}`" class="h-16 w-full" />
-            </div>
+      <div class="flex h-full w-full flex-col">
+        <UCard class="flex h-full flex-col overflow-hidden">
+          <div class="space-y-3">
+            <UInput
+              ref="diary-search-input"
+              v-model="searchField"
+              placeholder="Search Entries..."
+              class="w-full"
+              autofocus
+            />
           </div>
 
-          <div v-else-if="error" class="text-sm text-error px-1">
-            {{ error }}
-          </div>
-
-          <template v-else>
-            <div
-              v-if="decoratedResults.length === 0 && hasMinChars"
-              class="flex flex-1 items-center justify-center rounded-md border border-dashed border-default/60 bg-default/40 px-3 py-6 text-center"
-            >
-              <div>
-                <div class="text-[13px] font-medium text-default">No matches found</div>
-                <div class="text-xs text-muted mt-1">Try another keyword or widen your search.</div>
-              </div>
-            </div>
-
-            <div v-else-if="decoratedResults.length > 0" class="space-y-2">
-              <div class="text-xs text-muted px-1 uppercase tracking-wide">
-                {{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}
-              </div>
-
+          <div class="mt-4 flex-1 min-h-0 overflow-y-auto border-t border-default pt-3 pr-1">
+            <div v-if="loading" class="space-y-3 px-1">
+              <USkeleton class="h-10 w-full" />
               <div class="space-y-2">
-                <button
-                  v-for="result in decoratedResults"
-                  :key="result.date + result.snippet"
-                  class="w-full text-left rounded-md border border-transparent hover:border-primary/30 hover:bg-muted/40 transition-colors p-3"
-                  @click="handleSelect(result.date)"
-                >
-                  <div class="flex items-center justify-between text-xs font-medium text-default">
-                    <span>{{ formatDate(result.date) }}</span>
-                  </div>
-                  <p class="mt-1 text-sm text-muted leading-snug" v-html="result.snippetHtml" />
-                </button>
+                <USkeleton v-for="n in 4" :key="`sr-${n}`" class="h-16 w-full" />
               </div>
             </div>
-          </template>
-        </div>
-      </UCard>
+
+            <div v-else-if="error" class="text-sm text-error px-1">
+              {{ error }}
+            </div>
+
+            <template v-else>
+              <div
+                v-if="decoratedResults.length === 0 && hasMinChars"
+                class="flex flex-1 items-center justify-center rounded-md border border-dashed border-default/60 bg-default/40 px-3 py-6 text-center"
+              >
+                <div>
+                  <div class="text-[13px] font-medium text-default">No matches found</div>
+                  <div class="text-xs text-muted mt-1">Try another keyword or widen your search.</div>
+                </div>
+              </div>
+
+              <div v-else-if="decoratedResults.length > 0" class="flex flex-col gap-2">
+                <div class="text-xs text-muted px-1 uppercase tracking-wide">
+                  {{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}
+                </div>
+
+                <div class="space-y-2">
+                  <button
+                    v-for="result in decoratedResults"
+                    :key="result.date + result.snippet"
+                    class="w-full text-left rounded-md border border-transparent hover:border-primary/30 hover:bg-muted/40 transition-colors p-3"
+                    @click="handleSelect(result.date)"
+                  >
+                    <div class="flex items-center justify-between text-xs font-medium text-default">
+                      <span>{{ formatDate(result.date) }}</span>
+                    </div>
+                    <p class="mt-1 text-sm text-muted leading-snug" v-html="result.snippetHtml" />
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </UCard>
+      </div>
     </template>
   </UModal>
 </template>
