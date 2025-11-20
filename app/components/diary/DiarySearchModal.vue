@@ -155,16 +155,13 @@ const handleSelect = (date: string) => {
             ref="diary-search-input"
             v-model="searchField"
             placeholder="Search Entries..."
+            class="w-full"
             autofocus
           />
         </div>
 
         <div class="mt-4 flex-1 overflow-y-auto border-t border-default pt-3">
-          <div v-if="!hasMinChars" class="text-sm text-muted px-1">
-            Type at least {{ minChars }} letters to start searching.
-          </div>
-
-          <div v-else-if="loading" class="space-y-3 px-1">
+          <div v-if="loading" class="space-y-3 px-1">
             <USkeleton class="h-10 w-full" />
             <div class="space-y-2">
               <USkeleton v-for="n in 4" :key="`sr-${n}`" class="h-16 w-full" />
