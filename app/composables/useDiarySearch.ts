@@ -59,9 +59,11 @@ export function useDiarySearch() {
       if (err?.name === 'AbortError') {
         return [] as DiarySearchResult[];
       }
-      console.error('[useDiarySearch] search failed', err);
-      error.value = 'Search failed. Please retry in a moment.';
-      throw err;
+      // Log the real error for debugging, but only show a generic message in the UI.
+      // eslint-disable-next-line no-console
+      console.error('[useDiarySearch] search failed for query:', trimmed, err);
+      error.value = 'Search failed. Please try again.';
+      return [] as DiarySearchResult[];
     } finally {
       loading.value = false;
     }
