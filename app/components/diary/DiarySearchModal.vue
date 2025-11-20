@@ -148,10 +148,10 @@ const handleSelect = (date: string) => {
 <template>
   <UModal
     v-model:open="open"
-    :ui="{ content: 'w-[min(440px,calc(100vw-2rem))] h-[520px] max-h-[calc(100dvh-3rem)]' }"
+    :ui="{ content: 'w-[min(440px,calc(100vw-2rem))] h-[520px] max-h-[calc(100dvh-3rem)] overflow-hidden' }"
   >
     <template #content>
-      <UCard class="flex h-full flex-col max-h-[calc(100dvh-3rem)]">
+      <UCard class="flex h-full flex-col max-h-[calc(100dvh-3rem)] overflow-hidden">
         <div class="space-y-3">
           <UInput
             ref="diary-search-input"
@@ -162,7 +162,7 @@ const handleSelect = (date: string) => {
           />
         </div>
 
-        <div class="mt-4 flex-1 overflow-y-auto border-t border-default pt-3">
+        <div class="mt-4 flex-1 min-h-0 overflow-y-auto border-t border-default pt-3 pr-1">
           <div v-if="loading" class="space-y-3 px-1">
             <USkeleton class="h-10 w-full" />
             <div class="space-y-2">
