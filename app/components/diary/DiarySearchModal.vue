@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useDiarySearch, type DiarySearchResult } from '~/composables/useDiarySearch';
 import {
   DIARY_SEARCH_MIN_CHARS,
+  DIARY_SEARCH_DEFAULT_LIMIT,
   DIARY_SEARCH_SNIPPET_START,
   DIARY_SEARCH_SNIPPET_END
 } from '~~/lib/constants/search';
