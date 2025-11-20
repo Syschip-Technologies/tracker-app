@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { useDiarySearch, type DiarySearchResult } from '~/app/composables/useDiarySearch';
+import { useDiarySearch, type DiarySearchResult } from '~/composables/useDiarySearch';
 import {
   DIARY_SEARCH_MIN_CHARS,
   DIARY_SEARCH_SNIPPET_START,
