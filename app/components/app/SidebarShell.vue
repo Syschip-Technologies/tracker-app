@@ -394,6 +394,7 @@ watch(sidebarWidth, () => {
 
             <UButton
               label="Search"
+              icon="i-lucide-search"
               color="neutral"
               variant="ghost"
               class="justify-start w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
@@ -406,7 +407,15 @@ watch(sidebarWidth, () => {
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"
               :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
             >
-              <UButton label="Change Layout" trailing-icon="i-lucide-chevron-right" color="neutral" variant="ghost" class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" />
+              <UButton
+                label="Change Layout"
+                icon="i-lucide-layout-template"
+                trailing-icon="i-lucide-chevron-right"
+                color="neutral"
+                variant="ghost"
+                class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                size="md"
+              />
               <template #content>
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
@@ -435,7 +444,15 @@ watch(sidebarWidth, () => {
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"
               :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
             >
-              <UButton label="Other Options" trailing-icon="i-lucide-chevron-right" color="neutral" variant="ghost" class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" />
+              <UButton
+                label="Other Options"
+                icon="i-lucide-sliders-horizontal"
+                trailing-icon="i-lucide-chevron-right"
+                color="neutral"
+                variant="ghost"
+                class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+                size="md"
+              />
               <template #content>
                 <div class="p-3 w-64 space-y-3">
                   <div class="flex items-center justify-between gap-2">
@@ -475,9 +492,18 @@ watch(sidebarWidth, () => {
         <!-- Habits options -->
         <template v-else-if="(pendingView ?? current)==='habits'">
           <div class="flex flex-col gap-1">
-            <UButton label="Edit Habits" color="neutral" variant="ghost" class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40" size="md" @click="openHabitsManager()" />
+            <UButton
+              label="Edit Habits"
+              icon="i-lucide-pencil-line"
+              color="neutral"
+              variant="ghost"
+              class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              size="md"
+              @click="openHabitsManager()"
+            />
             <UButton
               label="Add Habit"
+              icon="i-lucide-plus-circle"
               color="neutral"
               variant="ghost"
               class="justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
@@ -534,6 +560,7 @@ watch(sidebarWidth, () => {
 
           <UButton
             label="Settings"
+            icon="i-lucide-settings-2"
             color="neutral"
             variant="ghost"
             class="w-full justify-start transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
@@ -543,6 +570,7 @@ watch(sidebarWidth, () => {
           <UButton
             :loading="isDemoMode ? exitingDemo : signingOut"
             :label="isDemoMode ? 'Exit Demo' : 'Sign Out'"
+            :icon="isDemoMode ? 'i-lucide-log-out' : 'i-lucide-log-out'"
             :color="isDemoMode ? 'primary' : 'error'"
             :variant="isDemoMode ? 'solid' : 'ghost'"
             class="w-full justify-start transition-colors"
