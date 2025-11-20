@@ -65,7 +65,8 @@ export default defineEventHandler(async (event) => {
     JOIN days d ON d.rowid = days_fts.rowid
     WHERE d.user_id = ${userId}
       AND days_fts MATCH ${ftsQuery}
-    ORDER BY score ASC
+    -- Sort strictly by most recent date to oldest as requested
+    ORDER BY d.date DESC
     LIMIT ${limit}
   `);
 
