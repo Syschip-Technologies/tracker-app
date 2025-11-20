@@ -108,10 +108,12 @@ const parseSnippet = (result: DiarySearchResult) => {
 
   const matchCount = segments.filter((segment) => segment.match && segment.text.trim().length > 0).length;
 
+  const highlightClass = 'snippet-match bg-primary/15 text-default rounded-sm px-1 py-[1px]';
+
   const html = segments
     .map((segment) => {
       const safe = escapeHtml(segment.text);
-      return segment.match ? `<mark>${safe}</mark>` : safe;
+      return segment.match ? `<span class="${highlightClass}">${safe}</span>` : safe;
     })
     .join('');
 
@@ -197,9 +199,6 @@ const handleSelect = (date: string) => {
                 >
                   <div class="flex items-center justify-between text-xs font-medium text-default">
                     <span>{{ formatDate(result.date) }}</span>
-                    <span v-if="result.matchCount" class="text-xs font-normal text-muted">
-                      {{ matchLabel(result.matchCount) }}
-                    </span>
                   </div>
                   <p class="mt-1 text-sm text-muted leading-snug" v-html="result.snippetHtml" />
                 </button>
