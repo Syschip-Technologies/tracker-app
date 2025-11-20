@@ -335,6 +335,7 @@ watch(sidebarWidth, () => {
         <div class="flex flex-col gap-1">
           <UButton
             label="Home"
+            icon="i-lucide-home"
             :variant="activeView === 'home' ? 'solid' : 'ghost'"
             :color="activeView === 'home' ? 'primary' : 'neutral'"
             :class="viewButtonClass('home')"
@@ -344,6 +345,7 @@ watch(sidebarWidth, () => {
           />
           <UButton
             label="Diary"
+            icon="i-lucide-notebook-pen"
             :variant="activeView === 'diary' ? 'solid' : 'ghost'"
             :color="activeView === 'diary' ? 'primary' : 'neutral'"
             :class="viewButtonClass('diary')"
@@ -353,6 +355,7 @@ watch(sidebarWidth, () => {
           />
           <UButton
             label="Habits"
+            icon="i-lucide-check-square"
             :variant="activeView === 'habits' ? 'solid' : 'ghost'"
             :color="activeView === 'habits' ? 'primary' : 'neutral'"
             :class="viewButtonClass('habits')"
@@ -373,7 +376,10 @@ watch(sidebarWidth, () => {
         <template v-if="(pendingView ?? current)==='diary'">
           <div class="flex flex-col gap-1">
             <div class="px-2 py-1">
-              <div class="text-sm font-medium text-default mb-2">Edit Day</div>
+              <div class="flex items-center gap-2 text-sm font-medium text-default mb-2">
+                <UIcon name="i-lucide-calendar-days" class="h-4 w-4 text-muted" />
+                <span>Edit Day</span>
+              </div>
               <div class="flex items-center justify-center gap-2">
                 <UInput
                   v-model="editDayInput"
@@ -426,10 +432,7 @@ watch(sidebarWidth, () => {
                     @update:model-value="(v) => setDiaryLayout(v as any)"
                   >
                     <template #label="{ item }">
-                      <div class="flex items-center gap-2">
-                        <UIcon :name="item.icon" class="h-4 w-4 text-muted" />
-                        <span class="text-sm">{{ item.label }}</span>
-                      </div>
+                      <span class="text-sm">{{ item.label }}</span>
                     </template>
                   </URadioGroup>
                 </div>
@@ -454,7 +457,6 @@ watch(sidebarWidth, () => {
                 <div class="p-3 w-64 space-y-3">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5">
-                      <UIcon name="i-lucide-separator-horizontal" class="size-4 text-muted" />
                       <span class="text-sm">Month Flow Dividers</span>
                       <UTooltip text="Show a divider between weeks in Month Flow layout" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
@@ -468,7 +470,6 @@ watch(sidebarWidth, () => {
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5">
-                      <UIcon name="i-lucide-expand" class="size-4 text-muted" />
                       <span class="text-sm">Expand Months with Data</span>
                       <UTooltip text="Automatically expand months that contain entries" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
@@ -520,7 +521,10 @@ watch(sidebarWidth, () => {
         <!-- App options -->
         <div class="flex flex-col gap-1">
           <div class="flex items-center justify-between w-full h-9 px-3">
-            <span class="text-sm font-medium text-default -ml-0.5">Theme</span>
+            <div class="flex items-center gap-2">
+              <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
+              <span class="text-sm font-medium text-default -ml-0.5">Theme</span>
+            </div>
               <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
                 <UButton
                   variant="ghost"
