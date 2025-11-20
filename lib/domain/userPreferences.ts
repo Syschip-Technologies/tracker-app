@@ -28,7 +28,7 @@ export const userPreferencesSchema = z.object({
   neutralPalette: neutralPaletteSchema.default('neutral'),
   diaryYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
   diaryMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
-  diaryShowMonths: z.boolean().default(false),
+  diaryShowMonths: z.boolean().default(true),
   // Internal: used for demo base dataset freshness/versioning; harmless for real users
   demoInternalVersion: z.number().int().default(0)
 });
