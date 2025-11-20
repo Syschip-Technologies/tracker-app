@@ -419,22 +419,19 @@ watch(sidebarWidth, () => {
               <template #content>
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
-                  <div class="space-y-2">
-                    <URadio
-                      v-for="option in layoutOptions"
-                      :key="option.value"
-                      :model-value="diaryLayout"
-                      :value="option.value"
-                      @update:model-value="(v) => setDiaryLayout(v as any)"
-                    >
-                      <template #label>
-                        <div class="flex items-center gap-2">
-                          <UIcon :name="option.icon" class="h-4 w-4 text-muted" />
-                          <span class="text-sm">{{ option.label }}</span>
-                        </div>
-                      </template>
-                    </URadio>
-                  </div>
+                  <URadioGroup
+                    :model-value="diaryLayout"
+                    :items="layoutOptions"
+                    orientation="vertical"
+                    @update:model-value="(v) => setDiaryLayout(v as any)"
+                  >
+                    <template #label="{ item }">
+                      <div class="flex items-center gap-2">
+                        <UIcon :name="item.icon" class="h-4 w-4 text-muted" />
+                        <span class="text-sm">{{ item.label }}</span>
+                      </div>
+                    </template>
+                  </URadioGroup>
                 </div>
               </template>
             </UPopover>
