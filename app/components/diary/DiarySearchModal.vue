@@ -146,16 +146,26 @@ const handleSelect = (date: string) => {
 </script>
 
 <template>
-  <UModal v-model:open="open">
+  <UModal v-model:open="open" :close="false">
     <template #body>
-      <div class="flex h-[520px] w-[min(440px,calc(100vw-2rem))] flex-col">
-        <UInput
-          ref="diary-search-input"
-          v-model="searchField"
-          placeholder="Search Entries..."
-          class="w-full"
-          autofocus
-        />
+      <div class="flex h-[520px] flex-col">
+        <div class="flex items-center gap-2">
+          <UInput
+            ref="diary-search-input"
+            v-model="searchField"
+            placeholder="Search Entries..."
+            class="w-full"
+            autofocus
+          />
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="shrink-0"
+            @click="open = false"
+          />
+        </div>
 
         <div class="mt-4 flex-1 min-h-0 overflow-y-auto border-t border-default pt-3 pr-1">
           <div v-if="loading" class="space-y-3 px-1">
