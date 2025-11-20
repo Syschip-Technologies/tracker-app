@@ -390,8 +390,7 @@ watch(sidebarWidth, () => {
               label="Search"
               color="neutral"
               variant="ghost"
-              leading-icon="i-lucide-search"
-              class="justify-between w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
+              class="justify-start w-full text-left transition-colors hover:bg-neutral-200/80 dark:hover:bg-neutral-700/40"
               size="md"
               @click="openSearchModal"
             />
