@@ -14,6 +14,68 @@ const modalOpen = computed({
 // Reset form when modal closes
 watch(isOpen, (v) => { if (!v) resetForm(); });
 
+const hydrateFromHabit = (habit: any) => {
+  if (!habit) return;
+  initialHabit.value = habit;
+  applyScope.value = 'future';
+
+  title.value = habit.title || '';
+  startDate.value = habit.startDate || todayKey();
+  endDate.value = habit.endDate ?? null;
+  missedEntryMode.value = habit.missedEntryMode || 'neutral';
+
+  const cfg = habit.currentConfig;
+  if (!cfg) return;
+
+  trackingMode.value = cfg.trackingMode === 'measured' ? 'measured' : 'boolean';
+  goalDirection.value = cfg.direction || 'at-least';
+
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    frequencyCount.value = cfg.boolean.count || 1;
+    frequencyInterval.value = cfg.boolean.interval || 1;
+    frequencyUnit.value = cfg.boolean.unit || 'day';
+  }
+
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    measurementCategory.value = cfg.measured.category || 'time';
+    measurementUnit.value = cfg.measured.goalUnit || cfg.measured.unit || '';
+    measurementEveryInterval.value = cfg.measured.cadenceInterval || 1;
+    measurementEveryUnit.value = cfg.measured.cadenceUnit || 'day';
+
+    if (cfg.measured.category === 'time') {
+      const fmt = cfg.measured.timeFormat || 'minutes';
+      timeFormat.value = fmt as any;
+      if (fmt === 'minutes' || fmt === 'hours') {
+        goalValueTime.value = cfg.measured.goalValue ?? 0;
+        measurementUnit.value = fmt === 'hours' ? 'hr' : 'min';
+      } else {
+        const parts = cfg.measured.goalParts || { hh: 0, mm: 0, ss: 0 };
+        timeHours.value = parts.hh ?? 0;
+        timeMinutes.value = parts.mm ?? 0;
+        timeSeconds.value = parts.ss ?? 0;
+      }
+    } else if (cfg.measured.category === 'count') {
+      measurementEveryCount.value = cfg.measured.everyCount || 1;
+      customCountLabel.value = cfg.measured.customCountLabel || false;
+      customCountSingular.value = cfg.measured.countLabelSingular || '';
+      customCountPlural.value = cfg.measured.countLabelPlural || '';
+    } else {
+      goalValue.value = cfg.measured.goalValue ?? null;
+      measurementUnit.value = cfg.measured.goalUnit || cfg.measured.unit || '';
+    }
+  }
+};
+
+watch([mode, targetHabit, isOpen], ([m, habit, open]) => {
+  if (open && m === 'edit' && habit) {
+    hydrateFromHabit(habit);
+  }
+  if (!open) {
+    initialHabit.value = null;
+    applyScope.value = 'future';
+  }
+});
+
 const isEditMode = computed(() => mode.value === 'edit');
 const initialHabit = ref<any | null>(null);
 const applyScope = ref<'future' | 'history'>('future');
@@ -38,7 +100,7 @@ const customCountPlural = ref('');
 const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
 const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
-const { addHabit: persistHabit } = useHabitsManager();
+const { addHabit: persistHabit, updateHabit } = useHabitsManager();
 
 // UI state
 const saving = ref(false);
@@ -184,6 +246,11 @@ const trackMethodOptions = [
   { label: 'Track a number', value: 'measured', info: 'Capture a measure like time, distance, money, etc.' }
 ];
 
+const applyScopeOptions = [
+  { label: 'From today onward (recommended)', value: 'future' },
+  { label: 'Entire history (advanced)', value: 'history' }
+];
+
 // Trigger should fit content; menus expand to longest. Use a shared content config per select.
 
 
@@ -201,6 +268,60 @@ const measuredBounds = computed(() => {
   // Fallback for others
   return { min: 0, max: 1_000_000_000, step: 1, decimals: 0, integerOnly: true };
 });
+
+const measuredSignature = (opts: { category?: string; timeFormat?: string; goalValue?: number | null; goalParts?: any; goalUnit?: string; unit?: string }) => {
+  const partsSig = opts.goalParts ? JSON.stringify(opts.goalParts) : '';
+  const valueSig = opts.goalValue != null ? `${opts.goalValue}` : '';
+  const unitSig = opts.goalUnit || opts.unit || '';
+  const fmtSig = opts.timeFormat || '';
+  return [opts.category || '', fmtSig, valueSig, unitSig, partsSig].join('|');
+};
+
+const initialGoalSignature = computed(() => {
+  const cfg = initialHabit.value?.currentConfig;
+  if (!cfg || cfg.trackingMode !== 'measured' || !cfg.measured) return '';
+  return measuredSignature({
+    category: cfg.measured.category,
+    timeFormat: cfg.measured.timeFormat,
+    goalValue: cfg.measured.goalValue ?? null,
+    goalParts: cfg.measured.goalParts,
+    goalUnit: cfg.measured.goalUnit || cfg.measured.unit,
+    unit: cfg.measured.unit
+  });
+});
+
+const currentGoalSignature = computed(() => {
+  if (trackingMode.value !== 'measured') return '';
+  if (measurementCategory.value === 'time') {
+    if (timeFormat.value === 'minutes' || timeFormat.value === 'hours') {
+      return measuredSignature({
+        category: 'time',
+        timeFormat: timeFormat.value,
+        goalValue: goalValueTime.value ?? 0,
+        goalUnit: timeFormat.value === 'hours' ? 'hr' : 'min',
+        unit: measurementUnit.value || (timeFormat.value === 'hours' ? 'hr' : 'min')
+      });
+    }
+    const parts = { hh: timeHours.value ?? 0, mm: timeMinutes.value ?? 0, ss: timeSeconds.value ?? 0 };
+    return measuredSignature({
+      category: 'time',
+      timeFormat: timeFormat.value,
+      goalParts: parts,
+      goalUnit: measurementUnit.value
+    });
+  }
+
+  return measuredSignature({
+    category: measurementCategory.value,
+    goalValue: goalValue.value ?? null,
+    goalUnit: goalUnit.value || measurementUnit.value,
+    unit: measurementUnit.value
+  });
+});
+
+const goalChanged = computed(() => currentGoalSignature.value !== initialGoalSignature.value);
+const lockedStructure = computed(() => isEditMode.value && hasEntries.value);
+const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
 
 // Guards to keep dependent fields valid
 watch(measurementCategory, (category) => {
@@ -436,10 +557,20 @@ const handleSave = async () => {
   }
 
   try {
-    await persistHabit(parsed.data);
-    close();
-    resetForm();
-    if (toast && toast.add) toast.add({ title: 'Habit created', color: 'success' });
+    if (isEditMode.value && initialHabit.value) {
+      await updateHabit(initialHabit.value.id, parsed.data, {
+        applyScope: goalChanged.value ? applyScope.value : 'future',
+        original: initialHabit.value
+      });
+      close();
+      resetForm();
+      if (toast && toast.add) toast.add({ title: 'Habit updated', color: 'success' });
+    } else {
+      await persistHabit(parsed.data);
+      close();
+      resetForm();
+      if (toast && toast.add) toast.add({ title: 'Habit created', color: 'success' });
+    }
   } catch (e: any) {
     console.error('[AddHabit] save failed', e);
     if (toast && toast.add) toast.add({ title: 'Save failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
@@ -468,6 +599,8 @@ function resetForm() {
   missedEntryMode.value = 'neutral';
   startDate.value = todayKey();
   endDate.value = null;
+  applyScope.value = 'future';
+  initialHabit.value = null;
 }
 </script>
 
@@ -483,7 +616,9 @@ function resetForm() {
           <div class="space-y-4">
             <!-- Header -->
             <div>
-              <h2 class="text-xl font-semibold tracking-tight text-default">New Habit</h2>
+              <h2 class="text-xl font-semibold tracking-tight text-default">
+                {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
+              </h2>
               <div class="mt-2 border-b border-default/60" />
             </div>
 
@@ -509,6 +644,7 @@ function resetForm() {
                   v-model="trackingMode"
                   :items="trackMethodOptions"
                   orientation="horizontal"
+                  :disabled="lockedStructure"
                   :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2', item: 'w-full', label: 'w-full'}"
                   label-key="label"
                   value-key="value"
@@ -534,6 +670,7 @@ function resetForm() {
                         size="md"
                         :search-input="false"
                         :content="dropdownContent"
+                        :disabled="lockedStructure"
                         class="w-auto min-w-0 shrink-0"
                       >
                         <template #item-label="{ item }">
@@ -554,6 +691,7 @@ function resetForm() {
                         :max="100"
                         :step="1"
                         inputmode="numeric"
+                        :disabled="lockedStructure"
                       />
                       <span class="text-sm text-default font-medium shrink-0">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
@@ -566,6 +704,7 @@ function resetForm() {
                         :max="booleanIntervalMax"
                         :step="1"
                         inputmode="numeric"
+                        :disabled="lockedStructure"
                       />
                       <USelect
                         v-model="frequencyUnit"
@@ -574,6 +713,7 @@ function resetForm() {
                         label-key="label"
                         size="md"
                         :content="dropdownContent"
+                        :disabled="lockedStructure"
                         class="w-auto min-w-0 shrink-0"
                       />
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
@@ -592,6 +732,7 @@ function resetForm() {
                           :items="measurementCategoryItems"
                           value-key="value"
                           :search-input="false"
+                          :disabled="lockedStructure"
                           :content="dropdownContent"
                           class="w-auto min-w-24"
                         >
@@ -604,7 +745,15 @@ function resetForm() {
                       </div>
                       <div v-if="measurementCategory === 'time'" class="flex items-center gap-1.5 ml-auto">
                         <span>Format:</span>
-                        <USelect v-model="timeFormat" :items="timeFormatOptions" value-key="value" label-key="label" :content="dropdownContent" class="w-auto min-w-24" />
+                        <USelect
+                          v-model="timeFormat"
+                          :items="timeFormatOptions"
+                          value-key="value"
+                          label-key="label"
+                          :disabled="lockedStructure"
+                          :content="dropdownContent"
+                          class="w-auto min-w-24"
+                        />
                       </div>
                     </div>
 
@@ -617,6 +766,7 @@ function resetForm() {
                         label-key="label"
                         size="md"
                         :search-input="false"
+                        :disabled="lockedStructure"
                         :content="dropdownContent"
                         class="w-auto min-w-0"
                       >
@@ -630,11 +780,11 @@ function resetForm() {
                         </template>
                       </USelectMenu>
                       <template v-if="measurementCategory === 'count'">
-                        <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                        <USelect v-model="measurementEveryCount" :disabled="lockedStructure" :items="countOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                         <span class="text-sm text-default font-medium shrink-0">{{ countLabelDisplay }}</span>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
-                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
-                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                        <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                        <USelect v-model="measurementEveryUnit" :disabled="lockedStructure" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       </template>
                       <template v-else-if="measurementCategory === 'time'">
                         <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
@@ -662,8 +812,8 @@ function resetForm() {
                           </template>
                         </template>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
-                        <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
-                        <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                        <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                        <USelect v-model="measurementEveryUnit" :disabled="lockedStructure" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       </template>
                       <template v-else>
                         <UInput
@@ -675,6 +825,7 @@ function resetForm() {
                           :min="measuredBounds.min"
                           :max="measuredBounds.max"
                           :step="measuredBounds.step"
+                          :disabled="false"
                         />
                         <USelect
                           v-model="measurementUnit"
@@ -682,9 +833,10 @@ function resetForm() {
                           value-key="value"
                           label-key="label"
                           size="md"
+                          :disabled="lockedStructure"
                           :content="dropdownContent"
                           class="w-auto min-w-0"
-                          >
+                        >
                           <!-- Show short code on first line, full name on second line (capitalized where relevant) -->
                           <template #item-label="{ item }">
                             <span class="whitespace-normal break-words">{{ item.label }}</span>
@@ -739,7 +891,7 @@ function resetForm() {
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <UFormField label="Start Date">
-                        <UInput v-model="startDate" type="date" size="md" class="w-full" />
+                        <UInput v-model="startDate" type="date" size="md" class="w-full" :disabled="lockedStructure" />
                       </UFormField>
                       <UFormField label="End Date (optional)">
                         <UInput v-model="endDate" type="date" size="md" class="w-full" placeholder="Never" />
@@ -750,10 +902,22 @@ function resetForm() {
               </UCollapsible>
             </section>
 
+            <section v-if="isEditMode && trackingMode === 'measured' && hasEntries && goalChanged" class="pt-2">
+              <UFormField label="How should the new goal apply?">
+                <URadioGroup
+                  v-model="applyScope"
+                  :items="applyScopeOptions"
+                  :ui="{ label: 'text-sm text-default', description: 'text-xs text-muted' }"
+                />
+              </UFormField>
+            </section>
+
             <!-- Actions -->
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
               <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
-              <UButton color="primary" size="md" :loading="saving" :disabled="saving || !canSave" @click="handleSave">Create Habit</UButton>
+              <UButton color="primary" size="md" :loading="saving" :disabled="saving || !canSave" @click="handleSave">
+                {{ primaryButtonLabel }}
+              </UButton>
             </div>
           </div>
         </UCard>
