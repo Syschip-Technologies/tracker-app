@@ -323,23 +323,6 @@ const goalChanged = computed(() => currentGoalSignature.value !== initialGoalSig
 const lockedStructure = computed(() => isEditMode.value && hasEntries.value);
 const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
 
-const formattedTimeParts = computed(() => {
-  if (measurementCategory.value !== 'time') return '';
-  const hh = timeHours.value ?? 0;
-  const mm = timeMinutes.value ?? 0;
-  const ss = timeSeconds.value ?? 0;
-  switch (timeFormat.value) {
-    case 'hh:mm':
-      return `${hh}h ${mm}m`;
-    case 'hh:mm:ss':
-      return `${hh}h ${mm}m ${ss}s`;
-    case 'mm:ss':
-      return `${mm}m ${ss}s`;
-    default:
-      return '';
-  }
-});
-
 // Guards to keep dependent fields valid
 watch(measurementCategory, (category) => {
   if (category === 'count') {
@@ -816,18 +799,24 @@ function resetForm() {
                           />
                           <span class="text-sm shrink-0">{{ timeUnitLabel }}</span>
                         </template>
-                      <template v-else>
-                        <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
-                          <UInput v-model.number="timeHours" type="number" placeholder="hh" size="md" class="w-12 sm:w-14" :min="0" :max="999" :step="1" />
-                          <span class="shrink-0">:</span>
+                        <template v-else>
+                          <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
+                            <div class="flex items-center gap-1">
+                              <UInput v-model.number="timeHours" type="number" placeholder="hh" size="md" class="w-12 sm:w-14" :min="0" :max="999" :step="1" />
+                              <span class="text-sm text-muted shrink-0">h</span>
+                            </div>
+                          </template>
+                          <div class="flex items-center gap-1">
+                            <UInput v-model.number="timeMinutes" type="number" placeholder="mm" size="md" class="w-12 sm:w-14" :min="0" :max="timeFormat === 'mm:ss' ? undefined : 59" :step="1" />
+                            <span class="text-sm text-muted shrink-0">m</span>
+                          </div>
+                          <template v-if="timeFormat !== 'hh:mm'">
+                            <div class="flex items-center gap-1">
+                              <UInput v-model.number="timeSeconds" type="number" placeholder="ss" size="md" class="w-12 sm:w-14" :min="0" :max="59" :step="1" />
+                              <span class="text-sm text-muted shrink-0">s</span>
+                            </div>
+                          </template>
                         </template>
-                        <UInput v-model.number="timeMinutes" type="number" placeholder="mm" size="md" class="w-12 sm:w-14" :min="0" :max="timeFormat === 'mm:ss' ? undefined : 59" :step="1" />
-                        <template v-if="timeFormat !== 'hh:mm'">
-                          <span class="shrink-0">:</span>
-                          <UInput v-model.number="timeSeconds" type="number" placeholder="ss" size="md" class="w-12 sm:w-14" :min="0" :max="59" :step="1" />
-                        </template>
-                      </template>
-                      <span v-if="formattedTimeParts" class="text-xs text-muted ml-2 shrink-0">{{ formattedTimeParts }}</span>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
                         <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                         <USelect v-model="measurementEveryUnit" :disabled="lockedStructure" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
