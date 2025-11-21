@@ -145,11 +145,17 @@ body {
 
 /* Habits timeline scrollbar */
 .habit-scroll-range {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  margin: auto;
   appearance: none;
   width: 100%;
-  height: 3px;
+  height: 100%;
   border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--ui-border) 70%, transparent);
+  background-color: transparent;
   cursor: pointer;
 }
 .habit-scroll-range:focus-visible {
@@ -157,43 +163,46 @@ body {
 }
 .habit-scroll-range::-webkit-slider-thumb {
   appearance: none;
-  width: 28px;
-  height: 7px;
+  width: 40px;
+  height: 100%;
   border-radius: 9999px;
   background-color: var(--ui-primary);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
-  margin-top: -2px;
 }
 .habit-scroll-range::-moz-range-thumb {
-  width: 28px;
-  height: 7px;
+  width: 40px;
+  height: 100%;
   border-radius: 9999px;
   background-color: var(--ui-primary);
   border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
 }
 .habit-scroll-range::-ms-thumb {
-  width: 28px;
-  height: 7px;
+  width: 40px;
+  height: 100%;
   border-radius: 9999px;
   background-color: var(--ui-primary);
   border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
 }
 .habit-scroll-range::-webkit-slider-runnable-track {
-  height: 3px;
+  height: 100%;
   border-radius: 9999px;
   background-color: transparent;
 }
 .habit-scroll-range::-moz-range-track {
-  height: 3px;
+  height: 100%;
   border-radius: 9999px;
   background-color: transparent;
 }
 .habit-scroll-range::-ms-track {
-  height: 3px;
+  height: 100%;
   border-radius: 9999px;
   background-color: transparent;
   border-color: transparent;
   color: transparent;
+}
+
+.habit-timeline-grid {
+  transition: grid-template-columns 160ms ease-out;
 }
 
 /* Pre-paint neutral palette overrides: apply base + sidebar tokens from <html data-neutral> */
