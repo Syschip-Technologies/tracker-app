@@ -4,8 +4,8 @@ const emit = defineEmits<{
   'add-habit': []
 }>();
 
-const { isOpen, close, open, activeHabits, archivedHabits, addHabit, reorderHabits, removeHabit } = useHabitsManager();
-const { isOpen: addHabitOpen } = useAddHabit();
+const { isOpen, close, open, activeHabits, archivedHabits, addHabit, updateHabit, reorderHabits, removeHabit } = useHabitsManager();
+const { isOpen: addHabitOpen, openCreate: openAddHabitModal, openEdit: openEditHabitModal } = useAddHabit();
 
 const draggedIndex = ref<number | null>(null);
 
@@ -43,8 +43,8 @@ const handleAddHabit = () => {
 
 
 const handleEditHabit = (habit: any, index: number) => {
-  // TODO: Implement edit functionality
-  console.log('Edit habit:', habit, index);
+  if (!habit) return;
+  openEditHabitModal(habit, { hasEntries: !!habit.hasEntries });
 };
 
 const deletingId = ref<string | null>(null);
@@ -111,7 +111,6 @@ function displayMeasurement(habit: any) {
 <UModal
   v-model:open="modalOpen"
   size="xl"
-  :overlay="!addHabitOpen"
   :ui="{ overlay: 'z-[60]', content: 'max-w-3xl z-[65]' }"
 >
     <template #content>

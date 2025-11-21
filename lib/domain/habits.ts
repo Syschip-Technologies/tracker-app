@@ -130,6 +130,7 @@ export const habitSchemaV2 = z.object({
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
   archivedAt: isoDateTimeSchema.nullable().optional(),
+  hasEntries: z.boolean().default(false),
   currentConfig: habitConfigVersionSchema.nullable()
 });
 

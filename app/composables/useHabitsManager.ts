@@ -18,6 +18,10 @@ export function useHabitsManager() {
     await api.createFromModal(habit)
   }
 
+  const updateHabit = async (habitId: string, modalHabit: any, opts: { applyScope?: 'future'|'history', original?: any } = {}) => {
+    await api.updateHabitFromModal(habitId, modalHabit, opts)
+  }
+
   const reorderHabits = (fromIndex: number, toIndex: number) => {
     // client-only visual reorder, no persistence for now
     const arr = [...api.items.value]
@@ -28,5 +32,5 @@ export function useHabitsManager() {
 
   const removeHabit = async (id: string) => { await api.deleteHabit(id) }
 
-  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, reorderHabits, removeHabit }
+  return { isOpen, open, close, toggle, activeHabits, archivedHabits, addHabit, updateHabit, reorderHabits, removeHabit }
 }

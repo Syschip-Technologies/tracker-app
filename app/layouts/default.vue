@@ -24,7 +24,7 @@ const { pinned, width } = useSidebarState();
 // Habits modals: centralize sequencing
 const habitsManager = useHabitsManager();
 const { addHabit } = habitsManager;
-const { open: openAddHabit } = useAddHabit();
+const { openCreate: openAddHabit } = useAddHabit();
 
 
 const launchAddHabitModal = async (keepOpen?: boolean | Event) => {

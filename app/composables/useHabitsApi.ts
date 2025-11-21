@@ -107,6 +107,64 @@ export function useHabitsApi() {
     return base
   }
 
+  const measuredGoalSignature = (cfg?: HabitConfigInput['measured']) => {
+    if (!cfg) return 'none';
+    const partsSig = cfg.goalParts ? JSON.stringify(cfg.goalParts) : '';
+    const valueSig = cfg.goalValue != null ? `${cfg.goalValue}` : '';
+    const unitSig = cfg.goalUnit || cfg.unit || '';
+    const fmt = cfg.timeFormat || '';
+    return [cfg.category, fmt, valueSig, unitSig, partsSig].join('|');
+  };
+
+  const updateHabitFromModal = async (
+    habitId: string,
+    modalHabit: ModalHabit,
+    opts: { applyScope?: 'future' | 'history'; original?: HabitV2 }
+  ) => {
+    const orig = opts.original;
+    const patch: Partial<HabitCreateInput> = {};
+
+    if (orig) {
+      if (modalHabit.title && modalHabit.title !== orig.title) patch.title = modalHabit.title;
+      if (modalHabit.endDate !== undefined && modalHabit.endDate !== orig.endDate) patch.endDate = modalHabit.endDate ?? null;
+      if (modalHabit.missedEntryMode && modalHabit.missedEntryMode !== orig.missedEntryMode) {
+        patch.missedEntryMode = modalHabit.missedEntryMode;
+      }
+    } else {
+      patch.title = modalHabit.title;
+      patch.endDate = modalHabit.endDate ?? null;
+      patch.missedEntryMode = modalHabit.missedEntryMode;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await $fetch(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
+    }
+
+    // Config version only for measured goal changes (others are locked after entries)
+    if (modalHabit.tracking.mode === 'measured') {
+      const nextCreate = mapModalToCreate(modalHabit);
+      const nextConfig = nextCreate.config;
+      nextConfig.applyScope = opts.applyScope ?? 'future';
+      nextConfig.effectiveFrom = nextConfig.effectiveFrom ?? orig?.startDate;
+
+      const currentMeasured = orig?.currentConfig?.measured;
+      const currentSignature = measuredGoalSignature(currentMeasured ? {
+        ...currentMeasured,
+        goalUnit: currentMeasured.goalUnit ?? currentMeasured.unit
+      } as any : undefined);
+      const nextSignature = measuredGoalSignature(nextConfig.measured);
+
+      const goalChanged = currentSignature !== nextSignature;
+
+      if (goalChanged) {
+        await $fetch(`/api/habits/${habitId}/configs`, { method: 'POST', body: nextConfig });
+      }
+    }
+
+    await refresh();
+    return items.value.find((h) => h.id === habitId) || null;
+  };
+
   const createFromModal = async (modalHabit: ModalHabit) => {
     const payload = mapModalToCreate(modalHabit)
     const created = await $fetch<HabitV2>('/api/habits', { method: 'POST', body: payload })
@@ -125,6 +183,7 @@ export function useHabitsApi() {
     error,
     refresh,
     createFromModal,
-    deleteHabit
+    deleteHabit,
+    updateHabitFromModal
   }
 }

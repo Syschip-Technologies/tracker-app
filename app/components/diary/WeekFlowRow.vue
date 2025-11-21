@@ -653,7 +653,7 @@ const handleClick = (dateKey: string) => {
 
 <template>
   <div ref="containerRef" class="flex items-stretch gap-3">
-    <div class="flex w-14 flex-shrink-0 items-center justify-center">
+    <div class="flex w-8 flex-shrink-0 items-center justify-center">
       <span class="text-[11px] uppercase tracking-wide text-muted">W{{ props.week.weekNumber }}</span>
     </div>
     <div
