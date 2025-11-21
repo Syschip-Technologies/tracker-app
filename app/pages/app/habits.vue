@@ -65,7 +65,7 @@ function handleSaved() {
 </script>
 
 <template>
-  <section class="px-4 sm:px-8 lg:px-12 py-4">
+  <section class="px-0 py-4">
     <div v-if="loading" class="text-sm text-muted">Loading habits…</div>
 
     <div v-else class="overflow-x-auto">
