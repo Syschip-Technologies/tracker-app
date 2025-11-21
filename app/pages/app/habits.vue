@@ -9,6 +9,69 @@ const habitsManager = useHabitsManager();
 const { items: habits } = useHabitsApi();
 const { map: entryMap, byDate, fetchEntries, upsertLocal } = useHabitEntries();
 
+const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
+  const d = String(dir || '').toLowerCase().replace(/_/g, '-').trim();
+  if (['at-most', 'most', 'max', 'maximum', '<='].includes(d)) return 'at-most';
+  return 'at-least';
+};
+
+const formatBooleanFrequency = (cfg: any) => {
+  if (!cfg) return '';
+  const count = Number(cfg.count || 0);
+  const interval = Number(cfg.interval || 1);
+  const unit = String(cfg.unit || 'day');
+  const timesLabel = count === 1 ? 'time' : 'times';
+  const periodUnit = interval === 1 ? unit : `${interval} ${unit}s`;
+  return `${count} ${timesLabel} every ${periodUnit}`;
+};
+
+const formatMeasuredGoal = (cfg: any, dir: any) => {
+  if (!cfg) return '';
+  const direction = normalizeDirection(dir);
+  const dirText = direction === 'at-least' ? 'At least' : 'At most';
+
+  if (cfg.category === 'time') {
+    if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
+      return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)}`;
+    }
+    if (cfg.goalParts) {
+      const hh = cfg.goalParts.hh ?? 0;
+      const mm = cfg.goalParts.mm ?? 0;
+      const ss = cfg.goalParts.ss ?? 0;
+      const fmt = (cfg.timeFormat || '').toLowerCase();
+      const rendered =
+        fmt === 'hh:mm:ss'
+          ? `${hh}h ${mm}m ${ss}s`
+          : fmt === 'hh:mm'
+            ? `${hh}h ${mm}m`
+            : fmt === 'mm:ss'
+              ? `${mm}m ${ss}s`
+              : `${hh}h ${mm}m ${ss}s`;
+      return `${dirText} ${rendered}`;
+    }
+  }
+
+  if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
+    return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)}`;
+  }
+
+  if (cfg.category === 'count' && cfg.everyCount) {
+    const label = cfg.everyCount === 1 ? (cfg.countLabelSingular || 'time') : (cfg.countLabelPlural || 'times');
+    const periodUnit = cfg.cadenceInterval === 1 ? cfg.cadenceUnit : `${cfg.cadenceInterval} ${cfg.cadenceUnit}s`;
+    return `${cfg.everyCount} ${label} / ${periodUnit}`;
+  }
+
+  return `${dirText} ${cfg.category}`;
+};
+
+const formatMeasuredCadence = (cfg: any) => {
+  if (!cfg) return '';
+  const interval = Number(cfg.cadenceInterval || 1);
+  const unit = String(cfg.cadenceUnit || 'day');
+  const unitLabel = interval === 1 ? unit : `${interval} ${unit}s`;
+  return `Every ${unitLabel}`;
+};
+
 const toKey = (d: Date) => d.toISOString().slice(0, 10);
 const days = computed(() => {
   const list: string[] = [];
@@ -76,16 +139,12 @@ function handleSaved() {
       >
         <div
           class="min-w-max grid"
-          :style="{ gridTemplateColumns: `220px repeat(${days.length}, 1fr) 140px` }"
+          :style="{ gridTemplateColumns: `180px repeat(${days.length}, 1fr) 140px` }"
         >
         <!-- Header row -->
         <div
           class="flex flex-col justify-end pr-4 pb-2 sticky left-0 z-20 bg-default/95 backdrop-blur border-r border-default/60"
-        >
-          <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-            Habit
-          </div>
-        </div>
+        />
         <div
           v-for="d in days"
           :key="d"
@@ -100,11 +159,7 @@ function handleSaved() {
         </div>
         <div
           class="flex items-end justify-end pl-3 pb-2 sticky right-0 z-20 bg-default/95 backdrop-blur border-l border-default/60"
-        >
-          <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-            Actions
-          </span>
-        </div>
+        />
 
           <!-- Habits rows -->
           <template v-for="habit in habits" :key="habit.id">
@@ -115,27 +170,28 @@ function handleSaved() {
               <div class="text-sm font-semibold text-default leading-snug break-words">
                 {{ habit.title }}
               </div>
-              <div class="text-xs text-muted mt-1 leading-snug">
+              <div class="mt-1 text-xs text-muted flex flex-wrap items-center gap-2 leading-snug">
                 <template
                   v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
                 >
-                  {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }} ·
-                  {{ habit.currentConfig.boolean.count }} time(s) every
-                  {{ habit.currentConfig.boolean.interval }} {{ habit.currentConfig.boolean.unit }}
+                  <span>
+                    {{ normalizeDirection(habit.currentConfig.direction) === 'at-most' ? 'Limit to' : 'At least' }}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {{ formatBooleanFrequency(habit.currentConfig.boolean) }}
+                  </span>
                 </template>
                 <template
                   v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
                 >
-                  {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }}
-                  <span v-if="habit.currentConfig.measured.goalValue">
-                    {{ ' ' }}
-                    {{ habit.currentConfig.measured.goalValue }}
-                    {{ ' ' }}
-                    {{ habit.currentConfig.measured.goalUnit || habit.currentConfig.measured.unit }}
+                  <span>
+                    {{ formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction) }}
                   </span>
-                  · Every
-                  {{ habit.currentConfig.measured.cadenceInterval }}
-                  {{ habit.currentConfig.measured.cadenceUnit }}
+                  <span>·</span>
+                  <span>
+                    {{ formatMeasuredCadence(habit.currentConfig.measured) }}
+                  </span>
                 </template>
               </div>
             </div>
@@ -160,9 +216,9 @@ function handleSaved() {
               </button>
             </div>
 
-            <!-- Right actions -->
-            <div
-              class="border-t border-default/40 py-3 pl-3 flex items-center gap-2 sticky right-0 z-10 bg-default/90 backdrop-blur border-l border-default/60"
+          <!-- Right actions -->
+          <div
+            class="border-t border-default/40 py-3 pl-3 flex items-center gap-2 sticky right-0 z-10 bg-default/90 backdrop-blur border-l border-default/60"
             >
               <UButton size="sm" color="primary" @click="openModal(habit, toKey(new Date()))">
                 Log Day

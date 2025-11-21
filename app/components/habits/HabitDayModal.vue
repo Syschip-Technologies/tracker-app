@@ -170,9 +170,9 @@ async function confirm() {
     :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
   >
     <template #content>
-      <UCard class="space-y-4">
+      <UCard>
         <!-- Header -->
-        <div class="flex items-center justify-between gap-2 mb-1">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-default/60">
           <div class="text-sm text-muted">{{ props.date }}</div>
           <div class="text-base font-semibold text-center flex-1 truncate">
             {{ props.habit?.title }}
@@ -186,85 +186,87 @@ async function confirm() {
           />
         </div>
 
-        <!-- Show Entry -->
-        <div
-          class="rounded-md border border-default/60 bg-default/40 p-3 flex items-baseline justify-between"
-        >
-          <div class="text-sm text-muted">Recorded</div>
-          <div class="text-lg font-semibold text-default">
-            {{ total }}
-            <span v-if="isMeasured && measuredUnit">
-              {{ ' ' }}
-              {{ measuredUnit }}
-            </span>
+        <div class="pt-4 space-y-4">
+          <!-- Show Entry -->
+          <div
+            class="rounded-md border border-default/60 bg-default/40 p-3 flex items-baseline justify-between"
+          >
+            <div class="text-sm text-muted">Recorded</div>
+            <div class="text-lg font-semibold text-default">
+              {{ total }}
+              <span v-if="isMeasured && measuredUnit">
+                {{ ' ' }}
+                {{ measuredUnit }}
+              </span>
+            </div>
           </div>
-        </div>
 
-        <!-- Log Entry -->
-        <div class="space-y-3">
-          <div class="text-sm font-medium text-default">Log entry</div>
+          <!-- Log Entry -->
+          <div class="space-y-3">
+            <div class="text-sm font-medium text-default">Log entry</div>
 
-          <template v-if="trackingMode === 'boolean'">
-            <div class="flex items-center gap-3">
-              <div class="text-sm text-default">Completed</div>
-              <UInput
-                v-model.number="entries[0]"
-                type="number"
-                inputmode="numeric"
-                class="w-20 text-right"
-                :min="0"
-                :max="99"
-              />
-              <div class="text-sm text-default">time(s) today</div>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="space-y-2">
-              <div
-                v-for="(entry, idx) in entries"
-                :key="idx"
-                class="flex items-center gap-2"
-              >
+            <template v-if="trackingMode === 'boolean'">
+              <div class="flex items-center gap-3">
+                <div class="text-sm text-default">Completed</div>
                 <UInput
-                  v-model.number="entries[idx]"
+                  v-model.number="entries[0]"
                   type="number"
-                  inputmode="decimal"
-                  class="w-24 text-right"
+                  inputmode="numeric"
+                  class="w-20 text-right"
                   :min="0"
-                  :max="1_000_000"
+                  :max="99"
                 />
-                <span class="text-sm text-default">{{ measuredUnit }}</span>
-                <UButton
-                  v-if="entries.length > 1"
-                  icon="i-lucide-x"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  @click="removeEntry(idx)"
-                />
+                <div class="text-sm text-default">time(s) today</div>
               </div>
-              <div class="flex gap-2">
-                <UButton
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  icon="i-lucide-plus"
-                  @click="addEntry"
-                >
-                  Add another entry
-                </UButton>
-              </div>
-            </div>
-          </template>
+            </template>
 
-          <div class="flex items-center gap-2 pt-2">
-            <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
-              Reset
-            </UButton>
-            <UButton color="primary" :loading="saving" @click="confirm">
-              Confirm
-            </UButton>
+            <template v-else>
+              <div class="space-y-2">
+                <div
+                  v-for="(entry, idx) in entries"
+                  :key="idx"
+                  class="flex items-center gap-2"
+                >
+                  <UInput
+                    v-model.number="entries[idx]"
+                    type="number"
+                    inputmode="decimal"
+                    class="w-24 text-right"
+                    :min="0"
+                    :max="1_000_000"
+                  />
+                  <span class="text-sm text-default">{{ measuredUnit }}</span>
+                  <UButton
+                    v-if="entries.length > 1"
+                    icon="i-lucide-x"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    @click="removeEntry(idx)"
+                  />
+                </div>
+                <div class="flex gap-2">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    icon="i-lucide-plus"
+                    @click="addEntry"
+                  >
+                    Add another entry
+                  </UButton>
+                </div>
+              </div>
+            </template>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
+                Reset
+              </UButton>
+              <UButton color="primary" :loading="saving" @click="confirm">
+                Confirm
+              </UButton>
+            </div>
           </div>
         </div>
       </UCard>
