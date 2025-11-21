@@ -581,7 +581,6 @@ const handleSave = async () => {
       });
       close();
       resetForm();
-      if (toast && toast.add) toast.add({ title: 'Habit updated', color: 'success' });
     } else {
       await persistHabit(parsed.data);
       close();
