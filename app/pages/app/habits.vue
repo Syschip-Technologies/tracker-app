@@ -112,8 +112,8 @@ const allDays = computed<string[]>(() => {
   return list;
 });
 
-const TILE_SLOT_PX = 40; // approx per-day width (day cell + gap)
-const MIN_VISIBLE_DAYS = 10;
+const TILE_SLOT_PX = 36; // approx per-day width (day cell + gap)
+const MIN_VISIBLE_DAYS = 7;
 
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = ref<number>(MIN_VISIBLE_DAYS);
@@ -345,7 +345,7 @@ function handleSaved() {
             <div class="relative px-4 py-2 sm:px-6 lg:px-8">
               <div
                 ref="timelineRef"
-                class="grid gap-2"
+                class="habit-timeline-grid grid gap-2"
                 :style="timelineColsStyle"
               >
                 <div
@@ -382,17 +382,21 @@ function handleSaved() {
             </div>
             <div
               v-if="allDays.length > visibleDays.length"
-              class="px-4 pb-1 sm:px-6 lg:px-8"
+              class="px-4 pb-2 sm:px-6 lg:px-8"
             >
-              <input
-                type="range"
-                class="habit-scroll-range w-full"
-                :min="0"
-                :max="maxOffset"
-                :step="1"
-                :value="windowStart"
-                @input="handleScrollbarInput"
-              >
+              <div class="relative h-4">
+                <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
+                <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
+                <input
+                  type="range"
+                  class="habit-scroll-range"
+                  :min="0"
+                  :max="maxOffset"
+                  :step="1"
+                  :value="windowStart"
+                  @input="handleScrollbarInput"
+                >
+              </div>
             </div>
           </div>
 
@@ -458,7 +462,7 @@ function handleSaved() {
             <!-- Tiles -->
             <div class="border-t border-default/40">
               <div class="px-4 py-3 sm:px-6 lg:px-8">
-                <div class="grid gap-2" :style="timelineColsStyle">
+                <div class="habit-timeline-grid grid gap-2" :style="timelineColsStyle">
                   <div
                     v-for="d in visibleDays"
                     :key="d + habit.id"
