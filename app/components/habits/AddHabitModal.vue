@@ -801,18 +801,51 @@ function resetForm() {
                         </template>
                         <template v-else>
                           <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
-                            <div class="flex items-center gap-1">
-                              <UInput v-model.number="timeHours" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="hh" size="md" :min="0" :max="999" :step="1" />
+                            <div class="flex items-center gap-1 flex-none w-auto">
+                              <UInput
+                                v-model.number="timeHours"
+                                type="text"
+                                inputmode="numeric"
+                                pattern="[0-9]*"
+                                placeholder="hh"
+                                size="md"
+                                :min="0"
+                                :max="999"
+                                :step="1"
+                                class="w-auto"
+                              />
                               <span class="text-sm text-muted shrink-0">h</span>
                             </div>
                           </template>
-                          <div class="flex items-center gap-1">
-                            <UInput v-model.number="timeMinutes" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="mm" size="md" :min="0" :max="timeFormat === 'mm:ss' ? undefined : 59" :step="1" />
+                          <div class="flex items-center gap-1 flex-none w-auto">
+                            <UInput
+                              v-model.number="timeMinutes"
+                              type="text"
+                              inputmode="numeric"
+                              pattern="[0-9]*"
+                              placeholder="mm"
+                              size="md"
+                              :min="0"
+                              :max="timeFormat === 'mm:ss' ? undefined : 59"
+                              :step="1"
+                              class="w-auto"
+                            />
                             <span class="text-sm text-muted shrink-0">m</span>
                           </div>
                           <template v-if="timeFormat !== 'hh:mm'">
-                            <div class="flex items-center gap-1">
-                              <UInput v-model.number="timeSeconds" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="ss" size="md" :min="0" :max="59" :step="1" />
+                            <div class="flex items-center gap-1 flex-none w-auto">
+                              <UInput
+                                v-model.number="timeSeconds"
+                                type="text"
+                                inputmode="numeric"
+                                pattern="[0-9]*"
+                                placeholder="ss"
+                                size="md"
+                                :min="0"
+                                :max="59"
+                                :step="1"
+                                class="w-auto"
+                              />
                               <span class="text-sm text-muted shrink-0">s</span>
                             </div>
                           </template>
