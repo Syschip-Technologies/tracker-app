@@ -112,8 +112,8 @@ const allDays = computed<string[]>(() => {
   return list;
 });
 
-const TILE_SLOT_PX = 44; // approx per-day width (tile + gap)
-const MIN_VISIBLE_DAYS = 7;
+const TILE_SLOT_PX = 40; // approx per-day width (day cell + gap)
+const MIN_VISIBLE_DAYS = 10;
 
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = ref<number>(MIN_VISIBLE_DAYS);
@@ -300,6 +300,14 @@ const pageRight = () => {
   userAdjustedWindow.value = true;
 };
 
+const timelineColsStyle = computed(() => {
+  const count = visibleDays.value.length || 0;
+  if (!count) return {};
+  return {
+    gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`
+  };
+});
+
 const handleScrollbarInput = (event: Event) => {
   const target = event.target as HTMLInputElement | null;
   if (!target) return;
@@ -334,20 +342,12 @@ function handleSaved() {
             class="sticky left-0 z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
           />
           <div class="border-b border-default/40">
-            <div
-              ref="timelineRef"
-              class="flex items-end justify-between px-4 py-2 sm:px-6 lg:px-8 gap-3"
-            >
-              <UButton
-                icon="i-lucide-chevron-left"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                :disabled="!canPageLeft"
-                class="shrink-0"
-                @click="pageLeft"
-              />
-              <div class="flex flex-1 justify-center gap-2">
+            <div class="relative px-4 py-2 sm:px-6 lg:px-8">
+              <div
+                ref="timelineRef"
+                class="grid gap-2"
+                :style="timelineColsStyle"
+              >
                 <div
                   v-for="d in visibleDays"
                   :key="d"
@@ -362,22 +362,31 @@ function handleSaved() {
                 </div>
               </div>
               <UButton
+                icon="i-lucide-chevron-left"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :disabled="!canPageLeft"
+                class="absolute left-4 top-1/2 -translate-y-1/2"
+                @click="pageLeft"
+              />
+              <UButton
                 icon="i-lucide-chevron-right"
                 color="neutral"
                 variant="ghost"
                 size="xs"
                 :disabled="!canPageRight"
-                class="shrink-0"
+                class="absolute right-4 top-1/2 -translate-y-1/2"
                 @click="pageRight"
               />
             </div>
             <div
               v-if="allDays.length > visibleDays.length"
-              class="px-6 pb-2 lg:px-8"
+              class="px-4 pb-1 sm:px-6 lg:px-8"
             >
               <input
                 type="range"
-                class="w-full h-1.5 rounded-full bg-neutral-700/60 cursor-pointer accent-primary"
+                class="habit-scroll-range w-full"
                 :min="0"
                 :max="maxOffset"
                 :step="1"
@@ -448,21 +457,27 @@ function handleSaved() {
 
             <!-- Tiles -->
             <div class="border-t border-default/40">
-              <div class="flex items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
-                <button
-                  v-for="d in visibleDays"
-                  :key="d + habit.id"
-                  class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
-                  :class="colorClass(tileStateFor(habit, d))"
-                  @click="openModal(habit, d)"
-                >
-                  <span
-                    v-if="tileStateFor(habit, d).badge"
-                    class="text-[11px] font-semibold text-default"
+              <div class="px-4 py-3 sm:px-6 lg:px-8">
+                <div class="grid gap-2" :style="timelineColsStyle">
+                  <div
+                    v-for="d in visibleDays"
+                    :key="d + habit.id"
+                    class="flex items-center justify-center"
                   >
-                    {{ tileStateFor(habit, d).badge }}
-                  </span>
-                </button>
+                    <button
+                      class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
+                      :class="colorClass(tileStateFor(habit, d))"
+                      @click="openModal(habit, d)"
+                    >
+                      <span
+                        v-if="tileStateFor(habit, d).badge"
+                        class="text-[11px] font-semibold text-default"
+                      >
+                        {{ tileStateFor(habit, d).badge }}
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </template>
@@ -478,4 +493,3 @@ function handleSaved() {
     />
   </section>
 </template>
-
