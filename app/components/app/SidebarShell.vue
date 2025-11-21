@@ -439,7 +439,7 @@ watch(sidebarWidth, () => {
                   <span class="inline-flex w-5 justify-center">
                     <UIcon name="i-lucide-layout-panel-top" class="h-4 w-4" />
                   </span>
-                  <span class="truncate">Change Layout</span>
+                  <span class="truncate">Layout</span>
                 </span>
               </UButton>
               <template #content>

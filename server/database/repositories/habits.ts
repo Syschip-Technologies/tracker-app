@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, desc, sql } from 'drizzle-orm';
+import { and, eq, gte, lte, desc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { db } from '../client';
@@ -267,6 +267,27 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
     .run();
 
   return mapConfig({ ...configRow, createdAt: now, updatedAt: now } as HabitConfigRow);
+}
+
+export async function listHabitEntriesBulk(
+  userId: string,
+  habitIds: string[],
+  opts: { from?: string; to?: string } = {}
+) {
+  if (!habitIds.length) return [];
+  const rows = await db
+    .select()
+    .from(habitEntries)
+    .where(
+      and(
+        eq(habitEntries.userId, userId),
+        inArray(habitEntries.habitId, habitIds),
+        opts.from ? gte(habitEntries.entryDate, opts.from) : undefined,
+        opts.to ? lte(habitEntries.entryDate, opts.to) : undefined
+      )
+    )
+    .all() as HabitEntryRow[];
+  return rows.map(mapEntry);
 }
 
 export async function listHabitConfigVersions(userId: string, habitId: string) {
