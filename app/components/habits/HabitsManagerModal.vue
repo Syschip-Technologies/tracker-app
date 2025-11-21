@@ -95,9 +95,36 @@ function displayMeasurement(habit: any) {
   if (!cfg || cfg.trackingMode !== 'measured' || !cfg.measured) return '';
   const m = cfg.measured;
   const dir = normalizeDirection(cfg.direction) || 'at-least';
-  if (m.goalValue && (m.goalUnit || m.unit)) {
-    return `${dir === 'at-least' ? 'At least' : 'At most'} ${m.goalValue} ${(m.goalUnit || m.unit)}`;
+  const dirText = dir === 'at-least' ? 'At least' : 'At most';
+
+  if (m.category === 'time') {
+    if (m.goalValue != null && (m.goalUnit || m.unit)) {
+      return `${dirText} ${m.goalValue} ${(m.goalUnit || m.unit)}`;
+    }
+    if (m.goalParts) {
+      const hh = m.goalParts.hh ?? 0;
+      const mm = m.goalParts.mm ?? 0;
+      const ss = m.goalParts.ss ?? 0;
+      const fmt = (m.timeFormat || '').toLowerCase();
+      const pad2 = (n: number) => String(Math.max(0, n)).padStart(2, '0');
+      let rendered = '';
+      if (fmt === 'hh:mm:ss') {
+        rendered = `${hh}:${pad2(mm)}:${pad2(ss)}`;
+      } else if (fmt === 'hh:mm') {
+        rendered = `${hh}:${pad2(mm)}`;
+      } else if (fmt === 'mm:ss') {
+        rendered = `${pad2(mm)}:${pad2(ss)}`;
+      } else {
+        rendered = `${hh}:${pad2(mm)}:${pad2(ss)}`; // sensible fallback
+      }
+      return `${dirText} ${rendered}`;
+    }
   }
+
+  if (m.goalValue != null && (m.goalUnit || m.unit)) {
+    return `${dirText} ${m.goalValue} ${(m.goalUnit || m.unit)}`;
+  }
+
   if (m.category === 'count' && m.everyCount) {
     const label = m.everyCount === 1 ? (m.countLabelSingular || 'time') : (m.countLabelPlural || 'times');
     const period = m.cadenceInterval === 1 ? m.cadenceUnit : `${m.cadenceInterval} ${m.cadenceUnit}s`;
