@@ -162,7 +162,7 @@ function handleSaved() {
             <div
               class="border-t border-default/40 py-3 pr-4 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
             >
-              <div class="flex items-stretch gap-3">
+              <div class="flex items-stretch gap-2">
                 <div class="min-w-0 flex-1">
                   <div class="text-sm font-semibold text-default leading-snug break-words">
                     {{ habit.title }}
@@ -193,7 +193,7 @@ function handleSaved() {
                   </div>
                 </div>
 
-                <div class="flex flex-col items-end justify-center gap-1 shrink-0 w-[88px]">
+                <div class="flex items-center justify-end gap-1 shrink-0 w-[88px]">
                   <UButton
                     size="xs"
                     color="primary"
