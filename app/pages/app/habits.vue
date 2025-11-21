@@ -113,7 +113,7 @@ const allDays = computed<string[]>(() => {
 });
 
 const TILE_SLOT_PX = 36; // approx per-day width (day cell + gap)
-const MIN_VISIBLE_DAYS = 7;
+const MIN_VISIBLE_DAYS = 3;
 
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = ref<number>(MIN_VISIBLE_DAYS);
@@ -300,11 +300,13 @@ const pageRight = () => {
   userAdjustedWindow.value = true;
 };
 
+const DAY_CELL_PX = 32;
+
 const timelineColsStyle = computed(() => {
   const count = visibleDays.value.length || 0;
   if (!count) return {};
   return {
-    gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`
+    gridTemplateColumns: `repeat(${count}, ${DAY_CELL_PX}px)`
   };
 });
 
@@ -384,7 +386,7 @@ function handleSaved() {
               v-if="allDays.length > visibleDays.length"
               class="px-4 pb-2 sm:px-6 lg:px-8"
             >
-              <div class="relative h-4">
+              <div class="relative h-6">
                 <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
                 <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
                 <input
