@@ -112,11 +112,12 @@ const allDays = computed<string[]>(() => {
   return list;
 });
 
-const TILE_SLOT_PX = 40; // approx per-day width (day cell + gap)
-const MIN_VISIBLE_DAYS = 7;
+const DAY_WIDTH_PX = 36; // tile width (px)
+const DAY_GAP_PX = 8; // horizontal gap between days (px)
+const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
-const visibleCount = ref<number>(MIN_VISIBLE_DAYS);
+const visibleCount = ref<number>(0);
 const windowStart = ref(0);
 const userAdjustedWindow = ref(false);
 
@@ -195,13 +196,14 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
 
   const total = allDays.value.length;
   if (!total) {
-    visibleCount.value = MIN_VISIBLE_DAYS;
+    visibleCount.value = 0;
     windowStart.value = 0;
     return;
   }
 
-  const rawCount = Math.floor(containerWidth / TILE_SLOT_PX);
-  const nextCount = Math.max(MIN_VISIBLE_DAYS, Math.min(rawCount, total));
+  // Max number of day slots that keeps gap at or below DAY_GAP_PX.
+  const rawCount = Math.floor((containerWidth + DAY_GAP_PX) / TILE_SLOT_PX);
+  const nextCount = Math.min(Math.max(rawCount, 1), total);
   const prevCount = clampedVisibleCount.value || nextCount;
   const prevStart = windowStart.value;
   const prevEnd = prevStart + prevCount - 1;
@@ -499,3 +501,52 @@ function handleSaved() {
     />
   </section>
 </template>
+
+<style scoped>
+.habit-scroll-range {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  margin: 0;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: transparent;
+  cursor: pointer;
+}
+.habit-scroll-range:focus-visible {
+  outline: none;
+}
+.habit-scroll-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--ui-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
+}
+.habit-scroll-range::-moz-range-thumb,
+.habit-scroll-range::-ms-thumb {
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--ui-primary);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+}
+.habit-scroll-range::-webkit-slider-runnable-track,
+.habit-scroll-range::-moz-range-track,
+.habit-scroll-range::-ms-track {
+  height: 4px;
+  border-radius: 9999px;
+  background-color: transparent;
+  border-color: transparent;
+  color: transparent;
+}
+
+.habit-timeline-grid {
+  transition: grid-template-columns 160ms ease-out;
+}
+</style>
