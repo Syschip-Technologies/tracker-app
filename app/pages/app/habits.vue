@@ -7,7 +7,7 @@ definePageMeta({ appView: 'habits' });
 
 const habitsManager = useHabitsManager();
 const { items: habits } = useHabitsApi();
-const { map: entryMap, byDate, fetchEntries, upsertLocal } = useHabitEntries();
+const { byDate, fetchEntries } = useHabitEntries();
 
 const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
   const d = String(dir || '').toLowerCase().replace(/_/g, '-').trim();
@@ -73,35 +73,200 @@ const formatMeasuredCadence = (cfg: any) => {
 };
 
 const toKey = (d: Date) => d.toISOString().slice(0, 10);
-const days = computed(() => {
+const keyToDate = (key: string) => {
+  const [y, m, day] = key.split('-').map((p) => Number.parseInt(p, 10));
+  return new Date(y, (m || 1) - 1, day || 1);
+};
+
+const todayKey = computed(() => toKey(new Date()));
+
+const earliestStartDate = computed<string | null>(() => {
+  if (!habits.value?.length) return null;
+  return habits.value.reduce(
+    (min, h) => (h.startDate < min ? h.startDate : min),
+    habits.value[0].startDate
+  );
+});
+
+const allDays = computed<string[]>(() => {
   const list: string[] = [];
-  const now = new Date();
-  for (let i = 0; i < 14; i++) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    list.unshift(toKey(d));
+  const today = keyToDate(todayKey.value);
+  let start: Date;
+
+  if (earliestStartDate.value) {
+    start = keyToDate(earliestStartDate.value);
+  } else {
+    // Fallback: last 14 days when there are no habits yet.
+    start = new Date(today);
+    start.setDate(start.getDate() - 13);
+  }
+
+  // Ensure start is not after today
+  if (start > today) start = new Date(today);
+
+  const cursor = new Date(start);
+  while (cursor <= today) {
+    list.push(toKey(cursor));
+    cursor.setDate(cursor.getDate() + 1);
   }
   return list;
 });
 
-const todayKey = computed(() => toKey(new Date()));
+const TILE_SLOT_PX = 44; // approx per-day width (tile + gap)
+const MIN_VISIBLE_DAYS = 7;
+
+const timelineRef = ref<HTMLElement | null>(null);
+const visibleCount = ref<number>(MIN_VISIBLE_DAYS);
+const windowStart = ref(0);
+const userAdjustedWindow = ref(false);
+
+const maxOffset = computed(() => {
+  const total = allDays.value.length;
+  const count = Math.min(visibleCount.value, total || 0);
+  if (!total || !count || total <= count) return 0;
+  return total - count;
+});
+
+const clampedVisibleCount = computed(() => {
+  const total = allDays.value.length;
+  if (!total) return 0;
+  return Math.min(visibleCount.value, total);
+});
+
+const visibleDays = computed<string[]>(() => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count) return [];
+
+  const maxStart = Math.max(0, total - count);
+  const start = Math.min(Math.max(0, windowStart.value), maxStart);
+  const end = start + count;
+  return allDays.value.slice(start, end);
+});
+
+const todayIndex = computed(() => allDays.value.indexOf(todayKey.value));
+
+const windowIncludesToday = computed(() => {
+  const idx = todayIndex.value;
+  if (idx === -1) return false;
+  const count = clampedVisibleCount.value;
+  if (!count) return false;
+  const start = Math.min(
+    Math.max(0, windowStart.value),
+    Math.max(0, allDays.value.length - count)
+  );
+  const end = start + count - 1;
+  return idx >= start && idx <= end;
+});
+
+const canPageLeft = computed(() => windowStart.value > 0);
+const canPageRight = computed(() => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count) return false;
+  if (windowIncludesToday.value) return false;
+  return windowStart.value + count < total;
+});
 
 const loading = ref(false);
 const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
 
+const ensureWindowPinnedToToday = () => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count) return;
+
+  const idx = todayIndex.value === -1 ? total - 1 : todayIndex.value;
+  const maxStart = Math.max(0, total - count);
+  const start = Math.min(Math.max(0, idx - (count - 1)), maxStart);
+  windowStart.value = start;
+};
+
+let lastMeasuredWidth = 0;
+let resizeObserver: ResizeObserver | null = null;
+
+const recomputeVisibleCount = (containerWidth: number, options: { force?: boolean } = {}) => {
+  if (!containerWidth) return;
+  const diff = Math.abs(containerWidth - lastMeasuredWidth);
+  if (!options.force && diff < 4) return;
+  lastMeasuredWidth = containerWidth;
+
+  const total = allDays.value.length;
+  if (!total) {
+    visibleCount.value = MIN_VISIBLE_DAYS;
+    windowStart.value = 0;
+    return;
+  }
+
+  const rawCount = Math.floor(containerWidth / TILE_SLOT_PX);
+  const nextCount = Math.max(MIN_VISIBLE_DAYS, Math.min(rawCount, total));
+  const prevCount = clampedVisibleCount.value || nextCount;
+  const prevStart = windowStart.value;
+  const prevEnd = prevStart + prevCount - 1;
+
+  visibleCount.value = nextCount;
+
+  const maxStart = Math.max(0, total - nextCount);
+
+  if (userAdjustedWindow.value) {
+    const newStart = Math.min(Math.max(0, prevEnd - nextCount + 1), maxStart);
+    windowStart.value = newStart;
+  } else {
+    ensureWindowPinnedToToday();
+  }
+};
+
+const syncEntriesForRange = async () => {
+  const ids = (habits.value || []).map((h) => h.id);
+  const days = allDays.value;
+  if (!ids.length || !days.length) return;
+  await fetchEntries(ids, { from: days[0], to: days[days.length - 1] });
+};
+
 onMounted(async () => {
   loading.value = true;
   await habitsManager.open();
-  const ids = (habits.value || []).map(h => h.id);
-  if (ids.length) await fetchEntries(ids, { from: days.value[0], to: days.value[days.value.length - 1] });
+  await syncEntriesForRange();
   loading.value = false;
+
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      recomputeVisibleCount(entry.contentRect.width);
+    });
+    if (timelineRef.value) {
+      resizeObserver.observe(timelineRef.value);
+      const width = timelineRef.value.getBoundingClientRect().width;
+      recomputeVisibleCount(width, { force: true });
+    }
+  } else if (timelineRef.value) {
+    const width = timelineRef.value.getBoundingClientRect().width;
+    recomputeVisibleCount(width, { force: true });
+  }
 });
 
-watch(days, async () => {
-  const ids = (habits.value || []).map(h => h.id);
-  if (ids.length) await fetchEntries(ids, { from: days.value[0], to: days.value[days.value.length - 1] });
+watch(
+  () => allDays.value.slice(),
+  async () => {
+    await syncEntriesForRange();
+    if (timelineRef.value) {
+      recomputeVisibleCount(
+        timelineRef.value.getBoundingClientRect().width,
+        { force: true }
+      );
+    }
+  }
+);
+
+onBeforeUnmount(() => {
+  if (resizeObserver && timelineRef.value) {
+    resizeObserver.unobserve(timelineRef.value);
+  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
 });
 
 const tileStateFor = (habit: HabitV2, date: string): HabitTileState => {
@@ -114,6 +279,34 @@ const colorClass = (state: HabitTileState) => {
   if (state.color === 'warning') return 'bg-amber-400/70 border-amber-500';
   if (state.color === 'error') return 'bg-red-500/80 border-red-600';
   return 'bg-transparent border-default/60';
+};
+
+const pageLeft = () => {
+  if (!canPageLeft.value) return;
+  const count = clampedVisibleCount.value;
+  if (!count) return;
+  const next = Math.max(0, windowStart.value - count);
+  windowStart.value = next;
+  userAdjustedWindow.value = true;
+};
+
+const pageRight = () => {
+  if (!canPageRight.value) return;
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!count || !total) return;
+  const next = Math.min(windowStart.value + count, Math.max(0, total - count));
+  windowStart.value = next;
+  userAdjustedWindow.value = true;
+};
+
+const handleScrollbarInput = (event: Event) => {
+  const target = event.target as HTMLInputElement | null;
+  if (!target) return;
+  const next = Number.parseInt(target.value, 10);
+  if (Number.isNaN(next)) return;
+  windowStart.value = Math.min(Math.max(0, next), maxOffset.value);
+  userAdjustedWindow.value = true;
 };
 
 function openModal(habit: HabitV2, date: string) {
@@ -134,25 +327,63 @@ function handleSaved() {
     </div>
 
     <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
-      <div class="overflow-x-auto">
-        <div
-          class="min-w-max grid"
-          :style="{ gridTemplateColumns: `auto repeat(${days.length}, minmax(0,1fr))` }"
-        >
+      <div class="overflow-x-hidden">
+        <div class="grid grid-cols-[auto_minmax(0,1fr)]">
           <!-- Header row -->
           <div
-            class="flex flex-col justify-end pr-4 pb-2 sticky left-0 z-20 bg-default/95 backdrop-blur border-r border-default/60"
+            class="sticky left-0 z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
           />
-          <div
-            v-for="d in days"
-            :key="d"
-            class="text-center px-1 pb-2 border-b border-default/40"
-          >
-            <div class="text-[11px] text-muted">
-              {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+          <div class="border-b border-default/40">
+            <div
+              ref="timelineRef"
+              class="flex items-end justify-between px-4 py-2 sm:px-6 lg:px-8 gap-3"
+            >
+              <UButton
+                icon="i-lucide-chevron-left"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :disabled="!canPageLeft"
+                class="shrink-0"
+                @click="pageLeft"
+              />
+              <div class="flex flex-1 justify-center gap-2">
+                <div
+                  v-for="d in visibleDays"
+                  :key="d"
+                  class="text-center"
+                >
+                  <div class="text-[11px] text-muted">
+                    {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+                  </div>
+                  <div class="text-sm font-semibold text-default">
+                    {{ new Date(d + 'T00:00:00').getDate() }}
+                  </div>
+                </div>
+              </div>
+              <UButton
+                icon="i-lucide-chevron-right"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :disabled="!canPageRight"
+                class="shrink-0"
+                @click="pageRight"
+              />
             </div>
-            <div class="text-sm font-semibold text-default">
-              {{ new Date(d + 'T00:00:00').getDate() }}
+            <div
+              v-if="allDays.length > visibleDays.length"
+              class="px-6 pb-2 lg:px-8"
+            >
+              <input
+                type="range"
+                class="w-full h-1.5 rounded-full bg-neutral-700/60 cursor-pointer accent-primary"
+                :min="0"
+                :max="maxOffset"
+                :step="1"
+                :value="windowStart"
+                @input="handleScrollbarInput"
+              >
             </div>
           </div>
 
@@ -160,9 +391,9 @@ function handleSaved() {
           <template v-for="habit in habits" :key="habit.id">
             <!-- Info + actions (sticky) -->
             <div
-              class="border-t border-default/40 py-3 pr-4 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
+              class="border-t border-default/40 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
             >
-              <div class="flex items-stretch gap-2">
+              <div class="flex items-stretch gap-2 py-3 pr-4">
                 <div class="min-w-0 flex-1">
                   <div class="text-sm font-semibold text-default leading-snug break-words">
                     {{ habit.title }}
@@ -198,7 +429,7 @@ function handleSaved() {
                     size="xs"
                     color="primary"
                     class="flex flex-col items-center justify-center leading-tight px-2 py-1"
-                    @click="openModal(habit, toKey(new Date()))"
+                    @click="openModal(habit, todayKey)"
                   >
                     <span>Log</span>
                     <span>Today</span>
@@ -216,23 +447,23 @@ function handleSaved() {
             </div>
 
             <!-- Tiles -->
-            <div
-              v-for="d in days"
-              :key="d + habit.id"
-              class="border-t border-default/40 py-3 flex items-center justify-center"
-            >
-              <button
-                class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
-                :class="colorClass(tileStateFor(habit, d))"
-                @click="openModal(habit, d)"
-              >
-                <span
-                  v-if="tileStateFor(habit, d).badge"
-                  class="text-[11px] font-semibold text-default"
+            <div class="border-t border-default/40">
+              <div class="flex items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
+                <button
+                  v-for="d in visibleDays"
+                  :key="d + habit.id"
+                  class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
+                  :class="colorClass(tileStateFor(habit, d))"
+                  @click="openModal(habit, d)"
                 >
-                  {{ tileStateFor(habit, d).badge }}
-                </span>
-              </button>
+                  <span
+                    v-if="tileStateFor(habit, d).badge"
+                    class="text-[11px] font-semibold text-default"
+                  >
+                    {{ tileStateFor(habit, d).badge }}
+                  </span>
+                </button>
+              </div>
             </div>
           </template>
         </div>
@@ -247,3 +478,4 @@ function handleSaved() {
     />
   </section>
 </template>
+
