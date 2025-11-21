@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue';
 import { z } from 'zod';
 
 const emit = defineEmits<{ save: [habit: any] }>();
-const { isOpen, close } = useAddHabit();
+const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
 
 // Safer modal model: simple mirror
 const modalOpen = computed({
@@ -13,6 +13,10 @@ const modalOpen = computed({
 
 // Reset form when modal closes
 watch(isOpen, (v) => { if (!v) resetForm(); });
+
+const isEditMode = computed(() => mode.value === 'edit');
+const initialHabit = ref<any | null>(null);
+const applyScope = ref<'future' | 'history'>('future');
 
 // Form state
 const title = ref('');

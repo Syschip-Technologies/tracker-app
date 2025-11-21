@@ -612,7 +612,7 @@ const handleModalSave = async (patch: any) => {
                   :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
                   class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-stretch gap-x-2"
                 >
-                  <div class="flex h-full items-center justify-center">
+                  <div class="flex w-8 h-full items-center justify-center">
                     <span class="text-[11px] uppercase tracking-wide text-muted">W{{ week.weekNumber }}</span>
                   </div>
                   <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">

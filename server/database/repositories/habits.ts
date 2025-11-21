@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, desc } from 'drizzle-orm';
+import { and, eq, gte, lte, desc, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { db } from '../client';
@@ -84,7 +84,7 @@ function mapConfig(row?: HabitConfigRow | null) {
   });
 }
 
-function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null) {
+function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null, hasEntries = false) {
   return habitSchemaV2.parse({
     id: row.id,
     title: row.title,
@@ -95,6 +95,7 @@ function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null) {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     archivedAt: row.archivedAt ?? null,
+    hasEntries: !!hasEntries,
     currentConfig: mapConfig(configRow)
   });
 }
@@ -166,25 +167,33 @@ function resolveEffectiveFrom(
 
 export async function listHabits(userId: string) {
   const rows = await db
-    .select({ habit: habits, config: habitConfigVersions })
+    .select({
+      habit: habits,
+      config: habitConfigVersions,
+      hasEntries: sql<number>`exists(select 1 from ${habitEntries} he where he.user_id = ${userId} and he.habit_id = ${habits.id} limit 1)`
+    })
     .from(habits)
     .leftJoin(habitConfigVersions, eq(habits.currentConfigId, habitConfigVersions.id))
     .where(eq(habits.userId, userId))
     .all();
 
-  return rows.map((row) => mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null));
+  return rows.map((row) => mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null, !!row.hasEntries));
 }
 
 export async function getHabit(userId: string, habitId: string) {
   const row = await db
-    .select({ habit: habits, config: habitConfigVersions })
+    .select({
+      habit: habits,
+      config: habitConfigVersions,
+      hasEntries: sql<number>`exists(select 1 from ${habitEntries} he where he.user_id = ${userId} and he.habit_id = ${habitId} limit 1)`
+    })
     .from(habits)
     .leftJoin(habitConfigVersions, eq(habits.currentConfigId, habitConfigVersions.id))
     .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
     .get();
 
   if (!row) return null;
-  return mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null);
+  return mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null, !!row.hasEntries);
 }
 
 export async function createHabit(userId: string, payload: HabitCreateInput) {
