@@ -112,8 +112,8 @@ const allDays = computed<string[]>(() => {
   return list;
 });
 
-const TILE_SLOT_PX = 36; // approx per-day width (day cell + gap)
-const MIN_VISIBLE_DAYS = 3;
+const TILE_SLOT_PX = 40; // approx per-day width (day cell + gap)
+const MIN_VISIBLE_DAYS = 7;
 
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = ref<number>(MIN_VISIBLE_DAYS);
@@ -300,13 +300,11 @@ const pageRight = () => {
   userAdjustedWindow.value = true;
 };
 
-const DAY_CELL_PX = 32;
-
 const timelineColsStyle = computed(() => {
   const count = visibleDays.value.length || 0;
   if (!count) return {};
   return {
-    gridTemplateColumns: `repeat(${count}, ${DAY_CELL_PX}px)`
+    gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`
   };
 });
 
@@ -344,9 +342,11 @@ function handleSaved() {
             class="sticky left-0 z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
           />
           <div class="border-b border-default/40">
-            <div class="relative px-4 py-2 sm:px-6 lg:px-8">
+            <div
+              ref="timelineRef"
+              class="relative px-4 py-2 sm:px-6 lg:px-8"
+            >
               <div
-                ref="timelineRef"
                 class="habit-timeline-grid grid gap-2"
                 :style="timelineColsStyle"
               >
