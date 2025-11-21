@@ -239,14 +239,23 @@ onMounted(async () => {
       if (!entry) return;
       recomputeVisibleCount(entry.contentRect.width);
     });
-    if (timelineRef.value) {
-      resizeObserver.observe(timelineRef.value);
-      const width = timelineRef.value.getBoundingClientRect().width;
-      recomputeVisibleCount(width, { force: true });
+  }
+
+  await nextTick();
+  const el = timelineRef.value;
+  if (el) {
+    const width = el.getBoundingClientRect().width;
+    if (resizeObserver) {
+      resizeObserver.observe(el);
     }
-  } else if (timelineRef.value) {
-    const width = timelineRef.value.getBoundingClientRect().width;
     recomputeVisibleCount(width, { force: true });
+  } else {
+    // Fallback: show up to 14 days even if measurement fails.
+    const total = allDays.value.length;
+    if (total) {
+      visibleCount.value = Math.min(total, 14);
+      ensureWindowPinnedToToday();
+    }
   }
 });
 
