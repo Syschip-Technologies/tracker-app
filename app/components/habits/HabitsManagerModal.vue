@@ -106,17 +106,14 @@ function displayMeasurement(habit: any) {
       const mm = m.goalParts.mm ?? 0;
       const ss = m.goalParts.ss ?? 0;
       const fmt = (m.timeFormat || '').toLowerCase();
-      const pad2 = (n: number) => String(Math.max(0, n)).padStart(2, '0');
-      let rendered = '';
-      if (fmt === 'hh:mm:ss') {
-        rendered = `${hh}:${pad2(mm)}:${pad2(ss)}`;
-      } else if (fmt === 'hh:mm') {
-        rendered = `${hh}:${pad2(mm)}`;
-      } else if (fmt === 'mm:ss') {
-        rendered = `${pad2(mm)}:${pad2(ss)}`;
-      } else {
-        rendered = `${hh}:${pad2(mm)}:${pad2(ss)}`; // sensible fallback
-      }
+      const rendered =
+        fmt === 'hh:mm:ss'
+          ? `${hh}h ${mm}m ${ss}s`
+          : fmt === 'hh:mm'
+            ? `${hh}h ${mm}m`
+            : fmt === 'mm:ss'
+              ? `${mm}m ${ss}s`
+              : `${hh}h ${mm}m ${ss}s`;
       return `${dirText} ${rendered}`;
     }
   }
