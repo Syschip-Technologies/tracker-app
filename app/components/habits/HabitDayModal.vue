@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue';
-import type { HabitV2 } from '~/lib/domain/habits';
+import type { HabitEntry, HabitV2, HabitEntryInput } from '~~/lib/domain/habits';
+import { didHabitPeriodBecomeSatisfied } from '~~/lib/domain/habitProgress';
+import { useHabitEntries } from '~/composables/useHabitEntries';
 
 const props = defineProps<{
   open: boolean
@@ -13,7 +15,6 @@ const emit = defineEmits<{
   (e: 'saved'): void
 }>();
 
-// TODO: hook into real entries API
 const saving = ref(false);
 const entries = ref<number[]>([0]);
 const showAnimation = ref(false);
@@ -25,16 +26,46 @@ const isMeasured = computed(() => trackingMode.value === 'measured');
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? null);
 
+const { map: entriesMap, upsertLocal } = useHabitEntries();
+
+const currentEntry = computed<HabitEntry | null>(() => {
+  if (!props.habit || !props.date) return null;
+  const list = entriesMap.value[props.habit.id] || [];
+  return list.find((e) => e.entryDate === props.date) || null;
+});
+
 watch(() => props.open, (v) => {
   if (v) initDefaults();
 });
 
 function initDefaults() {
   showAnimation.value = false;
+  if (!props.habit || !props.date) {
+    entries.value = [0];
+    return;
+  }
+  const existing = currentEntry.value;
   if (trackingMode.value === 'boolean') {
+    if (existing && existing.valueCount != null) {
+      entries.value = [existing.valueCount];
+      return;
+    }
     const dir = goalDirection.value;
-    entries.value = [dir === 'at-most' ? 0 : 1];
+    const cfg = props.habit.currentConfig?.boolean;
+    const goal = cfg?.count ?? 1;
+    entries.value = [dir === 'at-most' ? 0 : goal];
   } else {
+    const m = props.habit.currentConfig?.measured;
+    if (existing && m) {
+      // For now we aggregate measured values as a single numeric.
+      // valueNumber is the primary source; valueCount may be used for count-style measured habits.
+      const base =
+        m.category === 'count'
+          ? existing.valueCount ?? 0
+          : existing.valueNumber ?? 0;
+      entries.value = [base];
+      return;
+    }
     const dir = goalDirection.value;
     const g = measuredGoal.value ?? 0;
     entries.value = [dir === 'at-most' ? 0 : g];
@@ -61,9 +92,67 @@ async function confirm() {
   saving.value = true;
   showAnimation.value = false;
   try {
-    // TODO: call real save API
-    await new Promise((r) => setTimeout(r, 150));
-    showAnimation.value = true; // pretend goal satisfied
+    const habit = props.habit;
+    const dateKey = props.date;
+    const config = habit.currentConfig;
+    if (!config) {
+      return;
+    }
+
+    const habitId = habit.id;
+    const beforeEntries = (entriesMap.value[habitId] || []).slice();
+
+    const basePayload: HabitEntryInput = {
+      entryDate: dateKey,
+      valueNumber: undefined,
+      valueCount: undefined,
+      valueParts: undefined,
+      note: undefined
+    };
+
+    if (trackingMode.value === 'boolean') {
+      const raw = Number(entries.value[0] ?? 0);
+      const clamped = Math.max(0, Math.min(999, Math.round(raw)));
+      basePayload.valueCount = clamped;
+      basePayload.valueNumber = null;
+    } else if (config.measured) {
+      const m = config.measured;
+      const sum = entries.value.reduce((acc, v) => acc + (Number(v) || 0), 0);
+      if (m.category === 'count') {
+        const clamped = Math.max(0, Math.min(1_000_000, Math.round(sum)));
+        basePayload.valueCount = clamped;
+        basePayload.valueNumber = null;
+      } else {
+        const safe = isFinite(sum) ? sum : 0;
+        basePayload.valueNumber = safe;
+        basePayload.valueCount = null;
+      }
+    }
+
+    const existing = currentEntry.value;
+    let saved: HabitEntry | null = null;
+
+    if (existing) {
+      saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries/${existing.id}`, {
+        method: 'PUT',
+        body: basePayload
+      });
+    } else {
+      saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries`, {
+        method: 'POST',
+        body: basePayload
+      });
+    }
+
+    if (saved) {
+      upsertLocal(saved);
+    }
+
+    const afterEntries = (entriesMap.value[habitId] || []).slice();
+    if (didHabitPeriodBecomeSatisfied(habit, beforeEntries, afterEntries, dateKey)) {
+      showAnimation.value = true;
+    }
+
     emit('saved');
   } finally {
     saving.value = false;

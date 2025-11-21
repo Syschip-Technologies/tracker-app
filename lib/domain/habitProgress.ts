@@ -1,0 +1,436 @@
+import type { HabitEntry, HabitGoalDirection, HabitV2 } from './habits';
+
+export type HabitTileColor = 'success' | 'warning' | 'error' | 'neutral';
+
+export type HabitTileState = {
+  color: HabitTileColor;
+  /**
+   * Optional fill amount between 0 and 1.
+   * Used for measured "at least" goals to show partial progress.
+   */
+  fill?: number;
+  /**
+   * Optional small badge text (typically a number) rendered in the tile.
+   */
+  badge?: string | null;
+};
+
+export type HabitPeriodStatus = {
+  start: string;
+  end: string;
+  /**
+   * Aggregated numeric value across the period.
+   * For boolean habits this is the total count.
+   * For measured habits this is the aggregated numeric value in the
+   * same logical unit as the goal (or seconds for time-parts).
+   */
+  actual: number;
+  /**
+   * Required value for the period, based on goal.
+   * null when the goal is not well-defined for aggregation.
+   */
+  required: number | null;
+  /**
+   * Whether the goal is satisfied for the period.
+   * null when the notion of satisfaction does not apply.
+   */
+  satisfied: boolean | null;
+};
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function dateKeyToDate(key: string): Date {
+  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
+  return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+}
+
+function formatDateKey(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function addDays(base: Date, days: number): Date {
+  return new Date(base.getTime() + days * MS_PER_DAY);
+}
+
+function clampFill(value: number | undefined): number | undefined {
+  if (value == null || Number.isNaN(value)) return undefined;
+  if (value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+
+function normalizeDirection(dir: HabitGoalDirection | string | undefined | null): HabitGoalDirection {
+  const raw = (dir || '').toString().toLowerCase().replace(/_/g, '-').trim();
+  if (raw === 'at-most' || raw === 'most' || raw === 'max' || raw === '<=') return 'at-most';
+  return 'at-least';
+}
+
+function isToday(dateKey: string, todayKey: string): boolean {
+  return dateKey === todayKey;
+}
+
+function isPast(dateKey: string, todayKey: string): boolean {
+  return dateKey < todayKey;
+}
+
+/**
+ * Derive the day-level visual state for a habit on a specific date.
+ * This follows the mapping described in the product spec:
+ * - Boolean "limit to" vs "at least"
+ * - Measured "limit to" vs "at least"
+ * - Missed entries treated as neutral or not-done based on missedEntryMode.
+ */
+export function getHabitDayTileState(
+  habit: HabitV2,
+  entry: HabitEntry | undefined,
+  dateKey: string,
+  todayKey: string
+): HabitTileState {
+  const config = habit.currentConfig;
+  if (!config) return { color: 'neutral' };
+
+  // Outside habit active window → neutral
+  if (dateKey < habit.startDate || (habit.endDate && dateKey > habit.endDate)) {
+    return { color: 'neutral' };
+  }
+
+  const today = isToday(dateKey, todayKey);
+  const past = isPast(dateKey, todayKey);
+  const hasEntry = !!entry;
+  const direction = normalizeDirection(config.direction as HabitGoalDirection);
+
+  // Boolean habits ---------------------------------------------------------
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const goal = config.boolean.count || 1;
+    const missedIsNotDone = habit.missedEntryMode === 'not-done';
+    let val = entry?.valueCount ?? 0;
+
+    if (!hasEntry) {
+      if (today) {
+        // Today + no entry → neutral, no badge
+        return { color: 'neutral', badge: null };
+      }
+      if (past && missedIsNotDone) {
+        // Past + not-done → treat as 0 with status
+        val = 0;
+      } else {
+        // Past + neutral, or future → neutral
+        return { color: 'neutral', badge: null };
+      }
+    }
+
+    // Now we have an effective value to evaluate.
+    if (direction === 'at-least') {
+      if (val <= 0) {
+        return { color: 'error', badge: '0' };
+      }
+      if (val < goal) {
+        return { color: 'warning', badge: String(val) };
+      }
+      return { color: 'success', badge: String(val) };
+    }
+
+    // at-most
+    if (val <= goal) {
+      return { color: 'success', badge: String(val) };
+    }
+    return { color: 'error', badge: String(val) };
+  }
+
+  // Measured habits --------------------------------------------------------
+  if (config.trackingMode === 'measured' && config.measured) {
+    const m = config.measured;
+    const missedIsNotDone = habit.missedEntryMode === 'not-done';
+    const goalParts = m.goalParts;
+    const goalValue = m.goalValue ?? null;
+
+    const val = getMeasuredEntryValue(entry, m);
+
+    if (!hasEntry) {
+      if (today) {
+        return { color: 'neutral', fill: 0 };
+      }
+      if (!past || !missedIsNotDone) {
+        return { color: 'neutral', fill: 0 };
+      }
+      // Past + not-done → treat as 0
+    }
+
+    if (direction === 'at-least') {
+      // We only compute fractional fill when there is a numeric goal.
+      const numericGoal = getMeasuredGoalNumeric(m);
+      if (numericGoal == null) {
+        // No clear numeric goal → treat as neutral when 0, success otherwise.
+        if (!val || val <= 0) return { color: 'error', fill: 0 };
+        return { color: 'success', fill: 1 };
+      }
+
+      if (!val || val <= 0) {
+        // 0: red outline (no progress)
+        return { color: 'error', fill: 0 };
+      }
+      if (val < numericGoal) {
+        // Partial: yellow with proportional fill
+        return {
+          color: 'warning',
+          fill: clampFill(val / (numericGoal || 1))
+        };
+      }
+      // Met or exceeded: green full
+      return { color: 'success', fill: 1 };
+    }
+
+    // direction === 'at-most'
+    const numericGoal = getMeasuredGoalNumeric(m);
+    if (numericGoal == null) {
+      // No numeric goal: treat 0 as success, non-zero as error.
+      if (!val || val <= 0) return { color: 'success', fill: 1 };
+      return { color: 'error', fill: 1 };
+    }
+
+    if (!val || val <= numericGoal) {
+      // Within limit: green full fill
+      return { color: 'success', fill: 1 };
+    }
+    // Over the cap: red full fill
+    return { color: 'error', fill: 1 };
+  }
+
+  return { color: 'neutral' };
+}
+
+/**
+ * Compute the period [start, end] that contains dateKey for a given habit.
+ * - For boolean habits, we use boolean.interval + boolean.unit.
+ * - For measured habits, we use measured.cadenceInterval + cadenceUnit.
+ */
+export function getHabitPeriodBounds(habit: HabitV2, dateKey: string): { start: string; end: string } {
+  const config = habit.currentConfig;
+  if (!config) {
+    return { start: dateKey, end: dateKey };
+  }
+
+  const useBooleanCadence = config.trackingMode === 'boolean' && config.boolean;
+  const useMeasuredCadence = config.trackingMode === 'measured' && config.measured;
+
+  let interval = 1;
+  let unit: 'day' | 'week' | 'month' = 'day';
+
+  if (useBooleanCadence && config.boolean) {
+    interval = config.boolean.interval || 1;
+    unit = config.boolean.unit || 'day';
+  } else if (useMeasuredCadence && config.measured) {
+    interval = config.measured.cadenceInterval || 1;
+    unit = config.measured.cadenceUnit || 'day';
+  }
+
+  const startDate = dateKeyToDate(habit.startDate);
+  const target = dateKeyToDate(dateKey);
+
+  if (unit === 'day') {
+    const diff = Math.max(0, Math.floor((target.getTime() - startDate.getTime()) / MS_PER_DAY));
+    const periodIndex = Math.floor(diff / interval);
+    const periodStart = addDays(startDate, periodIndex * interval);
+    const periodEnd = addDays(periodStart, interval - 1);
+    return {
+      start: formatDateKey(periodStart),
+      end: formatDateKey(periodEnd)
+    };
+  }
+
+  if (unit === 'week') {
+    const spanDays = interval * 7;
+    const diff = Math.max(0, Math.floor((target.getTime() - startDate.getTime()) / MS_PER_DAY));
+    const periodIndex = Math.floor(diff / spanDays);
+    const periodStart = addDays(startDate, periodIndex * spanDays);
+    const periodEnd = addDays(periodStart, spanDays - 1);
+    return {
+      start: formatDateKey(periodStart),
+      end: formatDateKey(periodEnd)
+    };
+  }
+
+  // month-based cadence
+  const startYear = startDate.getUTCFullYear();
+  const startMonth = startDate.getUTCMonth();
+  const targetYear = target.getUTCFullYear();
+  const targetMonth = target.getUTCMonth();
+
+  const monthsDiff = (targetYear - startYear) * 12 + (targetMonth - startMonth);
+  const periodIndex = Math.max(0, Math.floor(monthsDiff / interval));
+
+  const periodStart = new Date(Date.UTC(startYear, startMonth + periodIndex * interval, startDate.getUTCDate()));
+  const nextPeriodStart = new Date(Date.UTC(startYear, startMonth + (periodIndex + 1) * interval, startDate.getUTCDate()));
+  const periodEnd = addDays(nextPeriodStart, -1);
+
+  return {
+    start: formatDateKey(periodStart),
+    end: formatDateKey(periodEnd)
+  };
+}
+
+/**
+ * Aggregate entries across the habit's cadence period containing dateKey,
+ * returning total value and whether the goal is satisfied for that period.
+ */
+export function getHabitPeriodStatus(
+  habit: HabitV2,
+  entries: HabitEntry[],
+  dateKey: string
+): HabitPeriodStatus {
+  const config = habit.currentConfig;
+  if (!config) {
+    return { start: dateKey, end: dateKey, actual: 0, required: null, satisfied: null };
+  }
+
+  const { start, end } = getHabitPeriodBounds(habit, dateKey);
+  const inPeriod = entries.filter((e) => e.entryDate >= start && e.entryDate <= end);
+  const direction = normalizeDirection(config.direction as HabitGoalDirection);
+
+  // Boolean: sum valueCount across period
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const goal = config.boolean.count || 1;
+    const actual = inPeriod.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
+    let satisfied: boolean | null = null;
+    if (direction === 'at-least') {
+      satisfied = actual >= goal;
+    } else {
+      satisfied = actual <= goal;
+    }
+    return { start, end, actual, required: goal, satisfied };
+  }
+
+  // Measured: aggregate numeric based on category + time format
+  if (config.trackingMode === 'measured' && config.measured) {
+    const m = config.measured;
+    const goalNum = getMeasuredGoalNumeric(m);
+    const actual = inPeriod.reduce((acc, e) => acc + getMeasuredEntryValue(e, m), 0);
+
+    if (goalNum == null) {
+      return { start, end, actual, required: null, satisfied: null };
+    }
+
+    let satisfied: boolean | null = null;
+    if (direction === 'at-least') {
+      satisfied = actual >= goalNum;
+    } else {
+      satisfied = actual <= goalNum;
+    }
+
+    return { start, end, actual, required: goalNum, satisfied };
+  }
+
+  return { start, end, actual: 0, required: null, satisfied: null };
+}
+
+/**
+ * Decide whether a period became satisfied after an update.
+ * Used by the UI to trigger celebration animations exactly when a
+ * confirm transitions a period from "not satisfied" to "satisfied".
+ */
+export function didHabitPeriodBecomeSatisfied(
+  habit: HabitV2,
+  before: HabitEntry[],
+  after: HabitEntry[],
+  dateKey: string
+): boolean {
+  const prev = getHabitPeriodStatus(habit, before, dateKey);
+  const next = getHabitPeriodStatus(habit, after, dateKey);
+  if (prev.satisfied === null || next.satisfied === null) return false;
+  return prev.satisfied === false && next.satisfied === true;
+}
+
+// ---------------------------------------------------------------------------
+// Measured helpers
+// ---------------------------------------------------------------------------
+
+type MeasuredConfig = NonNullable<NonNullable<HabitV2['currentConfig']>['measured']>;
+
+function timePartsToSeconds(parts: { hh?: number | null; mm?: number | null; ss?: number | null }, fmt?: string | null) {
+  if (!parts) return 0;
+  const hh = parts.hh ?? 0;
+  const mm = parts.mm ?? 0;
+  const ss = parts.ss ?? 0;
+
+  const format = (fmt || '').toLowerCase();
+  if (format === 'mm:ss') {
+    return mm * 60 + ss;
+  }
+  // hh:mm or hh:mm:ss (or unknown) → treat hh,mm,ss in standard positions.
+  return hh * 3600 + mm * 60 + ss;
+}
+
+function timeNumberToSeconds(value: number, fmt?: string | null) {
+  const format = (fmt || '').toLowerCase();
+  if (format === 'minutes') return value * 60;
+  if (format === 'hours') return value * 3600;
+  // For parts-based formats we should prefer valueParts; if valueNumber is
+  // provided anyway, treat it as seconds.
+  return value;
+}
+
+/**
+ * Convert a measured goal to a numeric scalar used for comparisons.
+ * - Time (minutes/hours): convert goalValue to seconds.
+ * - Time (parts): convert goalParts to seconds.
+ * - Other measured: use goalValue directly.
+ */
+function getMeasuredGoalNumeric(m: MeasuredConfig): number | null {
+  if (m.category === 'time') {
+    const fmt = m.timeFormat;
+    if (fmt === 'minutes' || fmt === 'hours') {
+      if (m.goalValue == null) return null;
+      return timeNumberToSeconds(m.goalValue, fmt);
+    }
+    // For parts-based formats (hh:mm, mm:ss, hh:mm:ss) the goal is expressed
+    // as structured parts. For now we do not convert this into a scalar for
+    // aggregation; tiles will treat "any value > 0" as success.
+    return null;
+  }
+
+  // For "count" style measured goals we use everyCount when present.
+  if (m.category === 'count') {
+    if (m.everyCount != null) return m.everyCount;
+    return null;
+  }
+
+  // Other measured categories rely on goalValue.
+  if (m.goalValue == null) return null;
+  return m.goalValue;
+}
+
+/**
+ * Convert an entry's measured value into a numeric scalar consistent
+ * with getMeasuredGoalNumeric for the same config.
+ */
+function getMeasuredEntryValue(entry: HabitEntry | undefined, m: MeasuredConfig): number {
+  if (!entry) return 0;
+
+  if (m.category === 'time') {
+    const fmt = m.timeFormat;
+    if (fmt === 'minutes' || fmt === 'hours') {
+      const value = entry.valueNumber ?? 0;
+      return timeNumberToSeconds(value, fmt);
+    }
+    // parts-based formats
+    if (entry.valueParts) {
+      return timePartsToSeconds(entry.valueParts, fmt);
+    }
+    if (entry.valueNumber != null) {
+      // If valueNumber is present, assume it is already in seconds.
+      return entry.valueNumber;
+    }
+    return 0;
+  }
+
+  if (m.category === 'count') {
+    // Use valueCount for count-style measured habits.
+    return entry.valueCount ?? 0;
+  }
+
+  // Generic measured value
+  return entry.valueNumber ?? 0;
+}

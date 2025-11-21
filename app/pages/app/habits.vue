@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import HabitDayModal from '~/components/habits/HabitDayModal.vue';
+import type { HabitV2 } from '~~/lib/domain/habits';
+import { getHabitDayTileState, type HabitTileState } from '~~/lib/domain/habitProgress';
 
 definePageMeta({ appView: 'habits' });
 
 const habitsManager = useHabitsManager();
-const { items: habits, refresh } = useHabitsApi();
+const { items: habits } = useHabitsApi();
 const { map: entryMap, byDate, fetchEntries, upsertLocal } = useHabitEntries();
 
 const toKey = (d: Date) => d.toISOString().slice(0, 10);
@@ -18,6 +20,8 @@ const days = computed(() => {
   }
   return list;
 });
+
+const todayKey = computed(() => toKey(new Date()));
 
 const loading = ref(false);
 const modalOpen = ref(false);
@@ -37,55 +41,26 @@ watch(days, async () => {
   if (ids.length) await fetchEntries(ids, { from: days.value[0], to: days.value[days.value.length - 1] });
 });
 
-const statusFor = (habit: any, date: string) => {
+const tileStateFor = (habit: HabitV2, date: string): HabitTileState => {
   const entry = byDate.value[date]?.[habit.id];
-  const cfg = habit.currentConfig;
-  if (!cfg) return { color: 'neutral', badge: null, fill: 0 };
-  const direction = cfg.direction || 'at-least';
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    const val = entry?.valueCount ?? 0;
-    const goal = cfg.boolean.count || 1;
-    if (direction === 'at-least') {
-      if (val <= 0) return { color: 'error', badge: '0' };
-      if (val < goal) return { color: 'warning', badge: String(val) };
-      return { color: 'success', badge: String(val) };
-    } else {
-      if (val <= goal) return { color: 'success', badge: String(val) };
-      return { color: 'error', badge: String(val) };
-    }
-  }
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    const val = entry?.valueNumber ?? 0;
-    const goal = cfg.measured.goalValue ?? 0;
-    if (direction === 'at-least') {
-      if (val === 0) return { color: 'error' };
-      if (val < goal) return { color: 'warning', fill: Math.min(1, val / (goal || 1)) };
-      return { color: 'success', fill: 1 };
-    } else {
-      if (val <= goal) return { color: 'success', fill: 1 };
-      return { color: 'error', fill: 1 };
-    }
-  }
-  return { color: 'neutral' };
+  return getHabitDayTileState(habit, entry, date, todayKey.value);
 };
 
-const colorClass = (state: any) => {
+const colorClass = (state: HabitTileState) => {
   if (state.color === 'success') return 'bg-green-500/80 border-green-600';
   if (state.color === 'warning') return 'bg-amber-400/70 border-amber-500';
   if (state.color === 'error') return 'bg-red-500/80 border-red-600';
   return 'bg-transparent border-default/60';
 };
 
-function openModal(habit: any, date: string) {
+function openModal(habit: HabitV2, date: string) {
   modalHabit.value = habit;
   modalDate.value = date;
   modalOpen.value = true;
 }
 
 function handleSaved() {
-  // refresh entries after save
-  const ids = (habits.value || []).map(h => h.id);
-  if (ids.length) fetchEntries(ids, { from: days.value[0], to: days.value[days.value.length - 1] });
+  // Entries map is already updated via upsertLocal in HabitDayModal.
 }
 </script>
 
@@ -125,13 +100,22 @@ function handleSaved() {
           </div>
 
           <!-- Tiles -->
-          <div v-for="d in days" :key="d + habit.id" class="border-t border-default/40 py-3 flex items-center justify-center">
+          <div
+            v-for="d in days"
+            :key="d + habit.id"
+            class="border-t border-default/40 py-3 flex items-center justify-center"
+          >
             <button
               class="h-10 w-10 rounded-md border transition-colors flex items-center justify-center relative"
-              :class="colorClass(statusFor(habit, d))"
+              :class="colorClass(tileStateFor(habit, d))"
               @click="openModal(habit, d)"
             >
-              <span v-if="statusFor(habit, d).badge" class="text-[11px] font-semibold text-default">{{ statusFor(habit, d).badge }}</span>
+              <span
+                v-if="tileStateFor(habit, d).badge"
+                class="text-[11px] font-semibold text-default"
+              >
+                {{ tileStateFor(habit, d).badge }}
+              </span>
             </button>
           </div>
 

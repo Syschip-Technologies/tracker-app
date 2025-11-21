@@ -1,12 +1,5 @@
 import { ref, computed } from 'vue'
-
-export type HabitEntry = {
-  id: string
-  habitId: string
-  entryDate: string
-  valueNumber: number | null
-  valueCount: number | null
-}
+import type { HabitEntry } from '~/lib/domain/habits'
 
 export function useHabitEntries() {
   const map = ref<Record<string, HabitEntry[]>>({}) // habitId -> entries
