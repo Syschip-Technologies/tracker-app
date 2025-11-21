@@ -65,36 +65,72 @@ function handleSaved() {
 </script>
 
 <template>
-  <section class="px-4 sm:px-8 lg:px-12 py-6">
-    <div class="text-lg font-semibold text-default mb-4">Habits</div>
-    <div v-if="loading" class="text-sm text-muted">Loading...</div>
+  <section class="px-4 sm:px-8 lg:px-12 py-4">
+    <div v-if="loading" class="text-sm text-muted">Loading habits…</div>
 
     <div v-else class="overflow-x-auto">
-      <div class="grid" :style="{ gridTemplateColumns: `220px repeat(${days.length}, 1fr) 140px` }">
+      <div
+        class="min-w-max grid"
+        :style="{ gridTemplateColumns: `220px repeat(${days.length}, 1fr) 140px` }"
+      >
         <!-- Header row -->
-        <div class="flex flex-col items-start pr-4">
-          <div class="text-xs text-muted">Habit</div>
+        <div
+          class="flex flex-col justify-end pr-4 pb-2 sticky left-0 z-20 bg-default/95 backdrop-blur border-r border-default/60"
+        >
+          <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Habit
+          </div>
         </div>
-        <div v-for="d in days" :key="d" class="text-center px-1">
-          <div class="text-xs text-muted">{{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}</div>
-          <div class="text-sm font-semibold text-default">{{ new Date(d + 'T00:00:00').getDate() }}</div>
+        <div
+          v-for="d in days"
+          :key="d"
+          class="text-center px-1 pb-2 border-b border-default/40"
+        >
+          <div class="text-[11px] text-muted">
+            {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+          </div>
+          <div class="text-sm font-semibold text-default">
+            {{ new Date(d + 'T00:00:00').getDate() }}
+          </div>
         </div>
-        <div></div>
+        <div
+          class="flex items-end justify-end pl-3 pb-2 sticky right-0 z-20 bg-default/95 backdrop-blur border-l border-default/60"
+        >
+          <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Actions
+          </span>
+        </div>
 
         <!-- Habits rows -->
         <template v-for="habit in habits" :key="habit.id">
           <!-- Left info -->
-          <div class="border-t border-default/40 py-3 pr-4">
-            <div class="text-sm font-semibold text-default leading-snug break-words">{{ habit.title }}</div>
+          <div
+            class="border-t border-default/40 py-3 pr-4 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
+          >
+            <div class="text-sm font-semibold text-default leading-snug break-words">
+              {{ habit.title }}
+            </div>
             <div class="text-xs text-muted mt-1 leading-snug">
-              <template v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean">
+              <template
+                v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
+              >
                 {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }} ·
-                {{ habit.currentConfig.boolean.count }} time(s) every {{ habit.currentConfig.boolean.interval }} {{ habit.currentConfig.boolean.unit }}
+                {{ habit.currentConfig.boolean.count }} time(s) every
+                {{ habit.currentConfig.boolean.interval }} {{ habit.currentConfig.boolean.unit }}
               </template>
-              <template v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured">
+              <template
+                v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
+              >
                 {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }}
-                <span v-if="habit.currentConfig.measured.goalValue"> {{ habit.currentConfig.measured.goalValue }} {{ habit.currentConfig.measured.goalUnit || habit.currentConfig.measured.unit }} </span>
-                · Every {{ habit.currentConfig.measured.cadenceInterval }} {{ habit.currentConfig.measured.cadenceUnit }}
+                <span v-if="habit.currentConfig.measured.goalValue">
+                  {{ ' ' }}
+                  {{ habit.currentConfig.measured.goalValue }}
+                  {{ ' ' }}
+                  {{ habit.currentConfig.measured.goalUnit || habit.currentConfig.measured.unit }}
+                </span>
+                · Every
+                {{ habit.currentConfig.measured.cadenceInterval }}
+                {{ habit.currentConfig.measured.cadenceUnit }}
               </template>
             </div>
           </div>
@@ -106,7 +142,7 @@ function handleSaved() {
             class="border-t border-default/40 py-3 flex items-center justify-center"
           >
             <button
-              class="h-10 w-10 rounded-md border transition-colors flex items-center justify-center relative"
+              class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
               :class="colorClass(tileStateFor(habit, d))"
               @click="openModal(habit, d)"
             >
@@ -120,10 +156,19 @@ function handleSaved() {
           </div>
 
           <!-- Right actions -->
-          <div class="border-t border-default/40 py-3 pl-3 flex items-center gap-2">
-            <UButton size="sm" color="primary" @click="openModal(habit, toKey(new Date()) )">Log Day</UButton>
+          <div
+            class="border-t border-default/40 py-3 pl-3 flex items-center gap-2 sticky right-0 z-10 bg-default/90 backdrop-blur border-l border-default/60"
+          >
+            <UButton size="sm" color="primary" @click="openModal(habit, toKey(new Date()))">
+              Log Day
+            </UButton>
             <UDropdownMenu :items="[[{ label: 'Show chart (coming soon)', disabled: true }]]">
-              <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" />
+              <UButton
+                icon="i-lucide-more-vertical"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+              />
             </UDropdownMenu>
           </div>
         </template>
