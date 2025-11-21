@@ -189,7 +189,18 @@ let lastMeasuredWidth = 0;
 let resizeObserver: ResizeObserver | null = null;
 
 const recomputeVisibleCount = (containerWidth: number, options: { force?: boolean } = {}) => {
-  if (!containerWidth) return;
+  if (!containerWidth) {
+    // Degenerate case: fall back to a reasonable trailing window.
+    const total = allDays.value.length;
+    if (!total) {
+      visibleCount.value = 0;
+      windowStart.value = 0;
+      return;
+    }
+    visibleCount.value = Math.min(total, 14);
+    ensureWindowPinnedToToday();
+    return;
+  }
   const diff = Math.abs(containerWidth - lastMeasuredWidth);
   if (!options.force && diff < 4) return;
   lastMeasuredWidth = containerWidth;
@@ -250,12 +261,7 @@ onMounted(async () => {
     }
     recomputeVisibleCount(width, { force: true });
   } else {
-    // Fallback: show up to 14 days even if measurement fails.
-    const total = allDays.value.length;
-    if (total) {
-      visibleCount.value = Math.min(total, 14);
-      ensureWindowPinnedToToday();
-    }
+    recomputeVisibleCount(0, { force: true });
   }
 });
 
@@ -393,10 +399,7 @@ function handleSaved() {
                 @click="pageRight"
               />
             </div>
-            <div
-              v-if="allDays.length > visibleDays.length"
-              class="px-4 pb-2 sm:px-6 lg:px-8"
-            >
+            <div class="px-4 pb-2 sm:px-6 lg:px-8">
               <div class="relative h-6">
                 <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
                 <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
