@@ -801,7 +801,7 @@ function resetForm() {
                         </template>
                         <template v-else>
                           <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
-                            <div class="flex items-center gap-1 flex-none w-auto">
+                            <div class="flex items-center gap-1 flex-none">
                               <UInput
                                 v-model.number="timeHours"
                                 type="text"
@@ -812,12 +812,12 @@ function resetForm() {
                                 :min="0"
                                 :max="999"
                                 :step="1"
-                                class="w-auto"
+                                class="w-16"
                               />
                               <span class="text-sm text-muted shrink-0">h</span>
                             </div>
                           </template>
-                          <div class="flex items-center gap-1 flex-none w-auto">
+                          <div class="flex items-center gap-1 flex-none">
                             <UInput
                               v-model.number="timeMinutes"
                               type="text"
@@ -828,12 +828,12 @@ function resetForm() {
                               :min="0"
                               :max="timeFormat === 'mm:ss' ? undefined : 59"
                               :step="1"
-                              class="w-auto"
+                              class="w-12"
                             />
                             <span class="text-sm text-muted shrink-0">m</span>
                           </div>
                           <template v-if="timeFormat !== 'hh:mm'">
-                            <div class="flex items-center gap-1 flex-none w-auto">
+                            <div class="flex items-center gap-1 flex-none">
                               <UInput
                                 v-model.number="timeSeconds"
                                 type="text"
@@ -844,7 +844,7 @@ function resetForm() {
                                 :min="0"
                                 :max="59"
                                 :step="1"
-                                class="w-auto"
+                                class="w-12"
                               />
                               <span class="text-sm text-muted shrink-0">s</span>
                             </div>
