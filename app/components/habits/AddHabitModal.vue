@@ -812,7 +812,7 @@ function resetForm() {
                                 :min="0"
                                 :max="999"
                                 :step="1"
-                                class="w-16"
+                                :ui="{ base: 'w-16 px-2 py-1 text-right tabular-nums' }"
                               />
                               <span class="text-sm text-muted shrink-0">h</span>
                             </div>
@@ -828,7 +828,7 @@ function resetForm() {
                               :min="0"
                               :max="timeFormat === 'mm:ss' ? undefined : 59"
                               :step="1"
-                              class="w-12"
+                              :ui="{ base: 'w-16 px-2 py-1 text-right tabular-nums' }"
                             />
                             <span class="text-sm text-muted shrink-0">m</span>
                           </div>
@@ -844,7 +844,7 @@ function resetForm() {
                                 :min="0"
                                 :max="59"
                                 :step="1"
-                                class="w-12"
+                                :ui="{ base: 'w-16 px-2 py-1 text-right tabular-nums' }"
                               />
                               <span class="text-sm text-muted shrink-0">s</span>
                             </div>
