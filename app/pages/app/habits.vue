@@ -65,14 +65,19 @@ function handleSaved() {
 </script>
 
 <template>
-  <section class="px-0 py-4">
-    <div v-if="loading" class="text-sm text-muted">Loading habits…</div>
+  <section class="-mt-6 pb-6 sm:-mt-8">
+    <div v-if="loading" class="px-4 sm:px-6 lg:px-8 py-8 text-sm text-muted">
+      Loading habits…
+    </div>
 
-    <div v-else class="overflow-x-auto">
+    <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
       <div
-        class="min-w-max grid"
-        :style="{ gridTemplateColumns: `220px repeat(${days.length}, 1fr) 140px` }"
+        class="overflow-x-auto"
       >
+        <div
+          class="min-w-max grid"
+          :style="{ gridTemplateColumns: `220px repeat(${days.length}, 1fr) 140px` }"
+        >
         <!-- Header row -->
         <div
           class="flex flex-col justify-end pr-4 pb-2 sticky left-0 z-20 bg-default/95 backdrop-blur border-r border-default/60"
@@ -101,77 +106,78 @@ function handleSaved() {
           </span>
         </div>
 
-        <!-- Habits rows -->
-        <template v-for="habit in habits" :key="habit.id">
-          <!-- Left info -->
-          <div
-            class="border-t border-default/40 py-3 pr-4 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
-          >
-            <div class="text-sm font-semibold text-default leading-snug break-words">
-              {{ habit.title }}
-            </div>
-            <div class="text-xs text-muted mt-1 leading-snug">
-              <template
-                v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
-              >
-                {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }} ·
-                {{ habit.currentConfig.boolean.count }} time(s) every
-                {{ habit.currentConfig.boolean.interval }} {{ habit.currentConfig.boolean.unit }}
-              </template>
-              <template
-                v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
-              >
-                {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }}
-                <span v-if="habit.currentConfig.measured.goalValue">
-                  {{ ' ' }}
-                  {{ habit.currentConfig.measured.goalValue }}
-                  {{ ' ' }}
-                  {{ habit.currentConfig.measured.goalUnit || habit.currentConfig.measured.unit }}
-                </span>
-                · Every
-                {{ habit.currentConfig.measured.cadenceInterval }}
-                {{ habit.currentConfig.measured.cadenceUnit }}
-              </template>
-            </div>
-          </div>
-
-          <!-- Tiles -->
-          <div
-            v-for="d in days"
-            :key="d + habit.id"
-            class="border-t border-default/40 py-3 flex items-center justify-center"
-          >
-            <button
-              class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
-              :class="colorClass(tileStateFor(habit, d))"
-              @click="openModal(habit, d)"
+          <!-- Habits rows -->
+          <template v-for="habit in habits" :key="habit.id">
+            <!-- Left info -->
+            <div
+              class="border-t border-default/40 py-3 pr-4 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
             >
-              <span
-                v-if="tileStateFor(habit, d).badge"
-                class="text-[11px] font-semibold text-default"
-              >
-                {{ tileStateFor(habit, d).badge }}
-              </span>
-            </button>
-          </div>
+              <div class="text-sm font-semibold text-default leading-snug break-words">
+                {{ habit.title }}
+              </div>
+              <div class="text-xs text-muted mt-1 leading-snug">
+                <template
+                  v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
+                >
+                  {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }} ·
+                  {{ habit.currentConfig.boolean.count }} time(s) every
+                  {{ habit.currentConfig.boolean.interval }} {{ habit.currentConfig.boolean.unit }}
+                </template>
+                <template
+                  v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
+                >
+                  {{ habit.currentConfig.direction === 'at-most' ? 'Limit to' : 'At least' }}
+                  <span v-if="habit.currentConfig.measured.goalValue">
+                    {{ ' ' }}
+                    {{ habit.currentConfig.measured.goalValue }}
+                    {{ ' ' }}
+                    {{ habit.currentConfig.measured.goalUnit || habit.currentConfig.measured.unit }}
+                  </span>
+                  · Every
+                  {{ habit.currentConfig.measured.cadenceInterval }}
+                  {{ habit.currentConfig.measured.cadenceUnit }}
+                </template>
+              </div>
+            </div>
 
-          <!-- Right actions -->
-          <div
-            class="border-t border-default/40 py-3 pl-3 flex items-center gap-2 sticky right-0 z-10 bg-default/90 backdrop-blur border-l border-default/60"
-          >
-            <UButton size="sm" color="primary" @click="openModal(habit, toKey(new Date()))">
-              Log Day
-            </UButton>
-            <UDropdownMenu :items="[[{ label: 'Show chart (coming soon)', disabled: true }]]">
-              <UButton
-                icon="i-lucide-more-vertical"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-              />
-            </UDropdownMenu>
-          </div>
-        </template>
+            <!-- Tiles -->
+            <div
+              v-for="d in days"
+              :key="d + habit.id"
+              class="border-t border-default/40 py-3 flex items-center justify-center"
+            >
+              <button
+                class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
+                :class="colorClass(tileStateFor(habit, d))"
+                @click="openModal(habit, d)"
+              >
+                <span
+                  v-if="tileStateFor(habit, d).badge"
+                  class="text-[11px] font-semibold text-default"
+                >
+                  {{ tileStateFor(habit, d).badge }}
+                </span>
+              </button>
+            </div>
+
+            <!-- Right actions -->
+            <div
+              class="border-t border-default/40 py-3 pl-3 flex items-center gap-2 sticky right-0 z-10 bg-default/90 backdrop-blur border-l border-default/60"
+            >
+              <UButton size="sm" color="primary" @click="openModal(habit, toKey(new Date()))">
+                Log Day
+              </UButton>
+              <UDropdownMenu :items="[[{ label: 'Show chart (coming soon)', disabled: true }]]">
+                <UButton
+                  icon="i-lucide-more-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                />
+              </UDropdownMenu>
+            </div>
+          </template>
+        </div>
       </div>
     </div>
 
