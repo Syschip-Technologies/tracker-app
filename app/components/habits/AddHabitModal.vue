@@ -802,17 +802,17 @@ function resetForm() {
                         <template v-else>
                           <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
                             <div class="flex items-center gap-1">
-                              <UInput v-model.number="timeHours" type="number" placeholder="hh" size="md" class="w-12 sm:w-14" :min="0" :max="999" :step="1" />
+                              <UInput v-model.number="timeHours" type="number" placeholder="hh" size="md" class="w-12 sm:w-14" :min="0" :max="999" :step="1" inputmode="numeric" />
                               <span class="text-sm text-muted shrink-0">h</span>
                             </div>
                           </template>
                           <div class="flex items-center gap-1">
-                            <UInput v-model.number="timeMinutes" type="number" placeholder="mm" size="md" class="w-12 sm:w-14" :min="0" :max="timeFormat === 'mm:ss' ? undefined : 59" :step="1" />
+                            <UInput v-model.number="timeMinutes" type="number" placeholder="mm" size="md" class="w-12 sm:w-14" :min="0" :max="timeFormat === 'mm:ss' ? undefined : 59" :step="1" inputmode="numeric" />
                             <span class="text-sm text-muted shrink-0">m</span>
                           </div>
                           <template v-if="timeFormat !== 'hh:mm'">
                             <div class="flex items-center gap-1">
-                              <UInput v-model.number="timeSeconds" type="number" placeholder="ss" size="md" class="w-12 sm:w-14" :min="0" :max="59" :step="1" />
+                              <UInput v-model.number="timeSeconds" type="number" placeholder="ss" size="md" class="w-12 sm:w-14" :min="0" :max="59" :step="1" inputmode="numeric" />
                               <span class="text-sm text-muted shrink-0">s</span>
                             </div>
                           </template>
