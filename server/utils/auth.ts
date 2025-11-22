@@ -1,7 +1,6 @@
 import type { H3Event } from 'h3';
 import { createError, setResponseHeader } from 'h3';
 import { serverSupabaseUser } from '#supabase/server';
-import { getDemoSession } from './demo';
 
 type AuthMeta = {
   userId: string;
@@ -10,6 +9,16 @@ type AuthMeta = {
 };
 
 const AUTH_CONTEXT_KEY = Symbol.for('tracker-app-auth');
+
+type DemoModule = typeof import('./demo');
+let demoModulePromise: Promise<DemoModule> | null = null;
+
+async function getDemoModule(): Promise<DemoModule> {
+  if (!demoModulePromise) {
+    demoModulePromise = import('./demo');
+  }
+  return demoModulePromise;
+}
 
 export function getRequestAuth(event: H3Event): AuthMeta | null {
   return (Reflect.get(event.context, AUTH_CONTEXT_KEY) as AuthMeta | null) ?? null;
@@ -30,6 +39,7 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   }
 
   if (allowDemo) {
+    const { getDemoSession } = await getDemoModule();
     const demo = getDemoSession(event);
     if (demo) {
       if (event.node.req.method && event.node.req.method !== 'GET') {
@@ -43,9 +53,10 @@ export async function requireUserId(event: H3Event, options: { allowDemo?: boole
   throw createError({ statusCode: 401, statusMessage: 'Unauthorized' });
 }
 
-export function isDemoRequest(event: H3Event): boolean {
+export async function isDemoRequest(event: H3Event): Promise<boolean> {
   const meta = getRequestAuth(event);
   if (meta) return meta.isDemo;
+  const { getDemoSession } = await getDemoModule();
   const demo = getDemoSession(event);
   return !!demo;
 }
