@@ -1,7 +1,7 @@
 import { and, eq, gte, lte, desc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
-import { db } from '../client';
+import { getDb } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
 import {
   habitCreateSchema,
@@ -27,6 +27,7 @@ type HabitEntryInsert = typeof habitEntries.$inferInsert;
 
 const nowIso = () => new Date().toISOString();
 const todayKey = () => new Date().toISOString().slice(0, 10);
+const db = getDb();
 
 function serializeParts(parts?: Record<string, unknown> | null) {
   if (!parts) return null;

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { db } from '~~/server/database/client'
+import { getDb } from '~~/server/database/client'
 import { days, userPreferences as userPreferencesTable } from '~~/server/database/schema'
 import { and, eq } from 'drizzle-orm'
 
@@ -47,6 +47,7 @@ function parseSqlValues(row: string): (string | null)[] {
 }
 
 export default defineEventHandler(async (event) => {
+  const db = getDb()
   const body = await readBody<{ userId?: string, file?: string }>(event)
   const userId = body?.userId
   if (!userId) {

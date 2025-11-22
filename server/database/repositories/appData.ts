@@ -1,4 +1,4 @@
-import { db } from '../client';
+import { getDb } from '../client';
 import { dayHabits, days, habits } from '../schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
@@ -18,6 +18,7 @@ type DayHabitRow = InferSelectModel<typeof dayHabits>;
 
 export async function fetchAppData(userId: string): Promise<AppData> {
   try {
+    const db = getDb();
     const [dayRows, habitRows, dayHabitRows] = await Promise.all([
       db.select().from(days).where(eq(days.userId, userId)),
       db.select().from(habits).where(eq(habits.userId, userId)),
@@ -81,6 +82,7 @@ export async function saveAppData(userId: string, payload: unknown) {
   const parsed = parseAppData(payload);
   const validHabitIds = new Set(parsed.habits.map((habit) => habit.id));
   const now = nowIso();
+  const db = getDb();
 
   if (parsed.days.length === 0) {
     // No diary entries to persist; still upsert habits to keep titles in sync
@@ -177,6 +179,7 @@ export async function saveAppData(userId: string, payload: unknown) {
 
 export async function upsertDayEntry(userId: string, dateKey: string, patch: Partial<any>) {
   const now = nowIso();
+  const db = getDb();
 
   const existingDayResult = await db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all();
   const existingDay = (existingDayResult as { results?: DayRow[] | null })?.results?.[0];

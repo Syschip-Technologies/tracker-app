@@ -1,4 +1,4 @@
-import { db } from '~~/server/database/client';
+import { getDb } from '~~/server/database/client';
 import { sql } from 'drizzle-orm';
 // readBody is auto-imported
 
@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
     return { error: 'userId is required' };
   }
 
+  const db = getDb();
   // Run raw updates to avoid dialect quirks with IS NULL
   const res1 = await db.run(sql`UPDATE habits SET user_id = ${userId} WHERE user_id IS NULL`);
   const res2 = await db.run(sql`UPDATE days SET user_id = ${userId} WHERE user_id IS NULL`);
@@ -35,4 +36,3 @@ export default defineEventHandler(async (event) => {
     }
   };
 });
-
