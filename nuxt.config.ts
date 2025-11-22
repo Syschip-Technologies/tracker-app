@@ -95,7 +95,10 @@ export default defineNuxtConfig({
     database: true,
     kv: true,
     blob: true,
-    cache: true
+    cache: true,
+    // Always use NuxtHub's remote database proxy (Preview + Production).
+    // This avoids relying on a local Cloudflare D1 binding named `DB`.
+    remote: true
   },
   supabase: {
     redirect: false,
@@ -120,12 +123,6 @@ export default defineNuxtConfig({
         autoRefreshToken: false,
       },
     },
-  },
-  // In local development, target the Preview environment DB by default
-  $development: {
-    hub: {
-      remote: 'true'
-    }
   },
   experimental: {
     buildCache: false,
