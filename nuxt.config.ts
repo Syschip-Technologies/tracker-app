@@ -97,6 +97,11 @@ export default defineNuxtConfig({
     blob: true,
     cache: true
   },
+  $development: {
+    hub: {
+      remote: true
+    }
+  },
   supabase: {
     redirect: false,
     redirectOptions: {
