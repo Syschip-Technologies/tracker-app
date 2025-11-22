@@ -95,10 +95,7 @@ export default defineNuxtConfig({
     database: true,
     kv: true,
     blob: true,
-    cache: true,
-    // Always use NuxtHub's remote database proxy (Preview + Production).
-    // This avoids relying on a local Cloudflare D1 binding named `DB`.
-    remote: true
+    cache: true
   },
   supabase: {
     redirect: false,
