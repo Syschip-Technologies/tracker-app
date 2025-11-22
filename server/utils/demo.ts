@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { getCookie, getQuery, setCookie, type H3Event } from 'h3';
 import { desc, eq } from 'drizzle-orm';
-import { db } from '~~/server/database/client';
+import { getDb } from '~~/server/database/client';
 import { dayHabits, days, habitConfigVersions, habitEntries, habits } from '~~/server/database/schema';
 import { DEMO_AUTH_COOKIE, DEMO_MODE_COOKIE, DEMO_SESSION_TTL_SECONDS } from '~~/lib/constants/demo';
 import { createHabit } from '~~/server/database/repositories/habits';
@@ -98,6 +98,7 @@ export function clearDemoCookies(event: H3Event) {
 }
 
 export async function deleteDemoUserData(userId: string) {
+  const db = getDb();
   await db.delete(habitEntries).where(eq(habitEntries.userId, userId)).run();
   await db.delete(habitConfigVersions).where(eq(habitConfigVersions.userId, userId)).run();
   await db.delete(dayHabits).where(eq(dayHabits.userId, userId)).run();
@@ -110,6 +111,7 @@ function futureExpiry() {
 }
 
 async function getLatestDemoDay() {
+  const db = getDb();
   const latest = await db
     .select({ date: days.date })
     .from(days)
@@ -272,6 +274,7 @@ async function createHabitSet(userId: string, payloads: HabitCreateInput[]): Pro
 // Removed measurement entry seeding for demo base (no-op)
 
 async function seedDiaryData(userId: string, habitLookup: Record<string, string>) {
+  const db = getDb();
   const today = new Date();
   const todayKey = formatDateKey(today);
   const maxSpanDays = 60;
