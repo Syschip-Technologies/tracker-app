@@ -27,7 +27,6 @@ type HabitEntryInsert = typeof habitEntries.$inferInsert;
 
 const nowIso = () => new Date().toISOString();
 const todayKey = () => new Date().toISOString().slice(0, 10);
-const db = getDb();
 
 function serializeParts(parts?: Record<string, unknown> | null) {
   if (!parts) return null;
@@ -167,6 +166,7 @@ function resolveEffectiveFrom(
 }
 
 export async function listHabits(userId: string) {
+  const db = getDb();
   const rows = await db
     .select({
       habit: habits,
@@ -182,6 +182,7 @@ export async function listHabits(userId: string) {
 }
 
 export async function getHabit(userId: string, habitId: string) {
+  const db = getDb();
   const row = await db
     .select({
       habit: habits,
@@ -204,7 +205,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
   const now = nowIso();
   const startDate = parsed.startDate ?? todayKey();
   const missedEntryMode = parsed.missedEntryMode ?? 'neutral';
-
+  const db = getDb();
   await db.insert(habits).values({
     id: habitId,
     userId,
@@ -240,7 +241,7 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   if (parsed.endDate !== undefined) updatePayload.endDate = parsed.endDate ?? null;
   if (parsed.missedEntryMode !== undefined) updatePayload.missedEntryMode = parsed.missedEntryMode;
   if (parsed.archivedAt !== undefined) updatePayload.archivedAt = parsed.archivedAt ?? null;
-
+  const db = getDb();
   await db.update(habits)
     .set(updatePayload)
     .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
@@ -251,6 +252,7 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
 
 export async function createHabitConfigVersion(userId: string, habitId: string, payload: HabitConfigInput) {
   const parsed = habitConfigInputSchema.parse(payload);
+  const db = getDb();
   const habitRow = await db.select().from(habits).where(and(eq(habits.userId, userId), eq(habits.id, habitId))).get<HabitRow | undefined>();
   if (!habitRow) {
     throw createError({ statusCode: 404, statusMessage: 'Habit not found' });
@@ -276,6 +278,7 @@ export async function listHabitEntriesBulk(
   opts: { from?: string; to?: string } = {}
 ) {
   if (!habitIds.length) return [];
+  const db = getDb();
   const rows = await db
     .select()
     .from(habitEntries)
@@ -292,6 +295,7 @@ export async function listHabitEntriesBulk(
 }
 
 export async function listHabitConfigVersions(userId: string, habitId: string) {
+  const db = getDb();
   const rows = await db
     .select()
     .from(habitConfigVersions)
@@ -311,6 +315,7 @@ export async function listHabitEntries(userId: string, habitId: string, opts?: {
     conditions.push(lte(habitEntries.entryDate, opts.to));
   }
 
+  const db = getDb();
   const rows = await db
     .select()
     .from(habitEntries)
@@ -322,6 +327,7 @@ export async function listHabitEntries(userId: string, habitId: string, opts?: {
 }
 
 async function getHabitEntry(userId: string, habitId: string, entryId: string) {
+  const db = getDb();
   const row = await db
     .select()
     .from(habitEntries)
@@ -347,7 +353,7 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
     createdAt: now,
     updatedAt: now
   };
-
+  const db = getDb();
   await db.insert(habitEntries).values(insertRow).run();
   return await getHabitEntry(userId, habitId, entryId);
 }
@@ -369,7 +375,7 @@ export async function updateHabitEntry(
   if (parsed.valueCount !== undefined) updatePayload.valueCount = parsed.valueCount ?? null;
   if (parsed.valueParts !== undefined) updatePayload.valueParts = parsed.valueParts ? serializeParts(parsed.valueParts) : null;
   if (parsed.note !== undefined) updatePayload.note = parsed.note ?? null;
-
+  const db = getDb();
   await db.update(habitEntries)
     .set(updatePayload)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
@@ -379,12 +385,14 @@ export async function updateHabitEntry(
 }
 
 export async function deleteHabitEntry(userId: string, habitId: string, entryId: string) {
+  const db = getDb();
   await db.delete(habitEntries)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
     .run();
 }
 
 export async function deleteHabit(userId: string, habitId: string) {
+  const db = getDb();
   await db.delete(habits)
     .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
     .run();
