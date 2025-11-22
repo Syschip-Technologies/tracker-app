@@ -15,3 +15,13 @@ export function getDb(): DbInstance {
 }
 
 export type DbClient = DbInstance;
+
+// Backwards-compatible lazy export for code that still imports { db }.
+// This avoids calling hubDatabase() at module load while keeping the db API surface.
+export const db: DbClient = new Proxy({} as DbClient, {
+  get(_target, prop, receiver) {
+    const instance = getDb() as any;
+    const value = Reflect.get(instance, prop, receiver);
+    return typeof value === 'function' ? value.bind(instance) : value;
+  }
+}) as DbClient;
