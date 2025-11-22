@@ -354,7 +354,7 @@ function handleSaved() {
       <div class="space-y-4">
         <div class="flex items-center gap-3">
           <USkeleton class="h-6 w-36" />
-          <USkeleton class="h-4 w-20" />
+          <USkeleton class="h-6 w-20" />
         </div>
         <USkeleton class="h-24 w-full" />
         <USkeleton class="h-24 w-full" />
