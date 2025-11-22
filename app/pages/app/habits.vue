@@ -6,7 +6,8 @@ import { getHabitDayTileState, type HabitTileState } from '~~/lib/domain/habitPr
 definePageMeta({ appView: 'habits' });
 
 const habitsManager = useHabitsManager();
-const { items: habits } = useHabitsApi();
+const habitsApi = useHabitsApi();
+const { items: habits } = habitsApi;
 const { byDate, fetchEntries } = useHabitEntries();
 
 const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
@@ -240,7 +241,9 @@ const syncEntriesForRange = async () => {
 
 onMounted(async () => {
   loading.value = true;
-  await habitsManager.open();
+  if (habits.value.length === 0) {
+    await habitsApi.refresh();
+  }
   await syncEntriesForRange();
   loading.value = false;
 
@@ -347,8 +350,16 @@ function handleSaved() {
 
 <template>
   <section class="-mt-6 pb-6 sm:-mt-8">
-    <div v-if="loading" class="px-4 sm:px-6 lg:px-8 py-8 text-sm text-muted">
-      Loading habits…
+    <div v-if="loading" class="px-4 sm:px-6 lg:px-8 py-8">
+      <div class="space-y-4">
+        <div class="flex items-center gap-3">
+          <USkeleton class="h-6 w-36" />
+          <USkeleton class="h-4 w-20" />
+        </div>
+        <USkeleton class="h-24 w-full" />
+        <USkeleton class="h-24 w-full" />
+        <USkeleton class="h-24 w-2/3" />
+      </div>
     </div>
 
     <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
