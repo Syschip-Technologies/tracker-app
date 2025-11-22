@@ -1,4 +1,4 @@
-# Tracker App
+# Tracker App 
 
 A fast, joyful daily tracker to log mood, check off habits, and jot a one‑liner in under 20 seconds. Built with Nuxt 4, Nuxt UI, and NuxtHub (SQLite + Drizzle) for secure sync and simple deploys.
 
@@ -17,7 +17,7 @@ A fast, joyful daily tracker to log mood, check off habits, and jot a one‑line
 - Nuxt 4 + Nitro (`server/`) and the `app/` directory layout
 - Nuxt UI 4 for components and styling tokens
 - NuxtHub: D1 (SQLite), KV, Blob, Cache; Cloudflare Module preset
-- Drizzle ORM + Drizzle Kit for schema and migrations
+- Drizzle ORM + Drizzle Kit for schema and migrations 
 - Supabase Auth (cookies on server, PKCE in client)
 - Tailwind v4 and design tokens in CSS variables
 
