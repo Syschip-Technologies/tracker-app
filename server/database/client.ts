@@ -2,7 +2,16 @@ import { drizzle } from 'drizzle-orm/d1';
 import type { D1Database } from '@cloudflare/workers-types';
 import * as schema from './schema';
 
-const database = hubDatabase() as unknown as D1Database;
+type DbInstance = ReturnType<typeof drizzle>;
 
-export const db = drizzle(database, { schema });
-export type DbClient = typeof db;
+let dbInstance: DbInstance | null = null;
+
+export function getDb(): DbInstance {
+  if (!dbInstance) {
+    const database = hubDatabase() as unknown as D1Database;
+    dbInstance = drizzle(database, { schema });
+  }
+  return dbInstance;
+}
+
+export type DbClient = DbInstance;

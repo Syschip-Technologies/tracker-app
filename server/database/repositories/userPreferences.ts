@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../client';
+import { getDb } from '../client';
 import { userPreferences as userPreferencesTable } from '../schema';
 import {
   userPreferencesSchema,
@@ -32,6 +32,7 @@ export async function fetchUserPreferences(userId: string): Promise<{
   prefs: UserPreferences;
   updatedAt: string | null;
 }> {
+  const db = getDb();
   const row = await db
     .select()
     .from(userPreferencesTable)
@@ -69,6 +70,7 @@ export async function upsertUserPreferences(
   const updatedAt = nowIso();
   const payload = JSON.stringify(merged);
 
+  const db = getDb();
   await db
     .insert(userPreferencesTable)
     .values({

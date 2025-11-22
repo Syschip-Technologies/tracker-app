@@ -1,5 +1,5 @@
 import { disableCache, requireUserId } from '~~/server/utils/auth';
-import { db } from '~~/server/database/client';
+import { getDb } from '~~/server/database/client';
 import { sql } from 'drizzle-orm';
 import {
   DIARY_SEARCH_MIN_CHARS,
@@ -34,6 +34,7 @@ type SearchRow = {
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);
   disableCache(event);
+  const db = getDb();
 
   const queryParams = getQuery(event);
   const rawQuery = (Array.isArray(queryParams.q) ? queryParams.q[0] : queryParams.q) ?? '';
