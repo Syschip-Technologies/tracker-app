@@ -129,8 +129,8 @@ const handleUpdatePassword = async (event: any) => {
 
       // Redirect after short delay
       setTimeout(() => {
-        console.log('Redirecting to home page...');
-        navigateTo('/');
+        console.log('Redirecting to app...');
+        navigateTo('/app');
       }, 2000);
     } else {
       console.error('No user data returned from updateUser');
