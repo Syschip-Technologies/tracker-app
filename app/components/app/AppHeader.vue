@@ -275,13 +275,13 @@ const handleExitDemoButton = async () => {
         <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
-            <div class="w-45 space-y-2 p-2.5">
-              <div class="flex items-center justify-between pl-2.5">
+            <div class="grid grid-rows-3 w-48 p-2.5">
+              <div class="flex flex-row w-full items-center px-2.5 gap-2 justify-between transition-colors h-full ">
                 <div class="flex items-center gap-2">
                   <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
                   <span class="text-sm font-medium pt-0.5 ml-0.5">Theme</span>
                 </div>
-                <UFieldGroup size="xs" class="rounded-full bg-muted/60">
+                <UFieldGroup size="xs" class="rounded-full h-2/3 bg-muted/60">
                   <UButton
                     variant="ghost"
                     color="neutral"
@@ -317,7 +317,7 @@ const handleExitDemoButton = async () => {
                 label="Settings"
                 color="neutral"
                 variant="ghost"
-                class="w-full justify-start transition-colors hover:bg-neutral-700/30 py-1"
+                class="w-full justify-start transition-colors hover:bg-neutral-700/30 h-full "
                 size="md"
                 icon="i-lucide-settings-2"
                 @click="openOptionsModal"
@@ -328,7 +328,7 @@ const handleExitDemoButton = async () => {
                 label="Sign Out"
                 color="error"
                 variant="ghost"
-                class="w-full py-1 justify-start transition-colors hover:bg-error/10"
+                class="w-full h-full justify-start transition-colors hover:bg-error/10 "
                 size="md"
                 icon="i-lucide-log-out"
                 @click="handleSignOut"
