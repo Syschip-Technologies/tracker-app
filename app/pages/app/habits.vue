@@ -467,7 +467,7 @@ function handleSaved() {
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative px-4 py-2 sm:px-6 lg:px-8"
+                class="relative px-4 py-1.5 sm:px-6 lg:px-8"
               >
                 <div
                   class="habit-timeline-grid grid gap-3"
@@ -492,7 +492,7 @@ function handleSaved() {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageLeft"
-                  class="absolute left-4 top-1/2 -translate-y-1/2"
+                  class="absolute left-4 top-[55%] -translate-y-1/2"
                   @click="pageLeft"
                 />
                 <UButton
@@ -501,11 +501,11 @@ function handleSaved() {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageRight"
-                  class="absolute right-4 top-1/2 -translate-y-1/2"
+                  class="absolute right-4 top-[55%] -translate-y-1/2"
                   @click="pageRight"
                 />
               </div>
-              <div class="px-4 pb-2 sm:px-6 lg:px-8">
+              <div class="px-4 pb-1.5 sm:px-6 lg:px-8">
                 <div class="relative h-6">
                   <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
                   <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
