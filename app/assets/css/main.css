@@ -228,3 +228,125 @@ body {
   min-width: var(--reka-select-trigger-width);
   max-width: min(90vw, 28rem);
 }
+
+/* ==========================================================================
+   App-level custom primitives & transitions
+   These styles support complex UI primitives (e.g. custom scrollbars,
+   transitions) that are not easily expressed via Nuxt UI + Tailwind alone.
+   Keep selectors specific and tied to app components/pages.
+   ========================================================================== */
+
+/* Habits timeline horizontal scrollbar */
+.habit-scroll-range {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  margin: 0;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: transparent;
+  border: none;
+  z-index: 10;
+  cursor: pointer;
+}
+.habit-scroll-range:focus-visible {
+  outline: none;
+}
+.habit-scroll-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--ui-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
+}
+.habit-scroll-range::-moz-range-thumb {
+  -moz-appearance: none;
+  appearance: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--ui-primary);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+}
+.habit-scroll-range::-ms-thumb {
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--ui-primary);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+}
+.habit-scroll-range::-webkit-slider-runnable-track,
+.habit-scroll-range::-moz-range-track,
+.habit-scroll-range::-moz-range-progress,
+.habit-scroll-range::-ms-track {
+  height: 4px;
+  border-radius: 9999px;
+  background-color: transparent;
+  border: none;
+  color: transparent;
+}
+
+.habit-scroll-track {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 4px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ui-border) 70%, transparent);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.habit-scroll-track::before,
+.habit-scroll-track::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ui-border) 85%, transparent);
+}
+.habit-scroll-track::before {
+  left: 0;
+}
+.habit-scroll-track::after {
+  right: 0;
+}
+
+/* Landing page hero flip transition */
+.flip-vert-enter-active,
+.flip-vert-leave-active {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
+  transform-style: preserve-3d;
+}
+.flip-vert-enter-from { transform: rotateX(-90deg); opacity: 0; }
+.flip-vert-enter-to   { transform: rotateX(0deg);    opacity: 1; }
+.flip-vert-leave-from { transform: rotateX(0deg);    opacity: 1; }
+.flip-vert-leave-to   { transform: rotateX(90deg);   opacity: 0; }
+
+/* Sidebar shell slide / fade transition */
+.sidebar-fade-enter-active,
+.sidebar-fade-leave-active {
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.sidebar-fade-enter-from,
+.sidebar-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Utility: prevent wrapping in specific sidebar labels */
+.nowrap {
+  white-space: nowrap;
+}
