@@ -176,8 +176,6 @@ const maxOffset = computed(() => {
   return total - count;
 });
 
-const pageSize = computed(() => clampedVisibleCount.value || 1);
-
 const visibleDays = computed<string[]>(() => {
   const total = allDays.value.length;
   const count = clampedVisibleCount.value;
@@ -187,15 +185,6 @@ const visibleDays = computed<string[]>(() => {
   const start = Math.min(Math.max(0, windowStart.value), maxStart);
   const end = start + count;
   return allDays.value.slice(start, end);
-});
-
-const totalPages = computed(() => {
-  const size = pageSize.value;
-  if (!size) return 1;
-  const earliest = earliestAllowedStartIndex.value;
-  const max = maxOffset.value;
-  const extent = Math.max(0, max - earliest);
-  return extent === 0 ? 1 : Math.floor(extent / size) + 1;
 });
 
 const todayIndex = computed(() => allDays.value.indexOf(todayKey.value));
@@ -227,25 +216,45 @@ const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
 
+const maxPageIndex = computed(() => {
+  const size = clampedVisibleCount.value || 1;
+  const total = allDays.value.length;
+  if (!total || !size) return 0;
+  const maxStart = Math.max(0, total - size);
+  // Number of full window-sized steps from the rightmost window back to
+  // the earliest possible window.
+  return Math.ceil(maxStart / size);
+});
+
 const currentPageIndex = computed({
+  // Slider index measured from the left, but windows are anchored from
+  // the right so that the rightmost position always shows the window
+  // containing today.
   get() {
-    const size = pageSize.value;
-    if (!size) return 0;
-    const base = earliestAllowedStartIndex.value;
-    const raw = (windowStart.value - base) / size;
-    const pages = totalPages.value;
-    if (!Number.isFinite(raw)) return 0;
-    const idx = Math.round(raw);
-    return Math.min(Math.max(idx, 0), pages - 1);
+    const size = clampedVisibleCount.value || 1;
+    const total = allDays.value.length;
+    if (!total || !size) return 0;
+    const maxStart = Math.max(0, total - size);
+    const maxIdx = maxPageIndex.value;
+    if (maxIdx === 0) return 0;
+
+    const raw = (maxStart - windowStart.value) / size;
+    let fromRight = Number.isFinite(raw) ? Math.ceil(raw) : 0;
+    fromRight = Math.min(Math.max(fromRight, 0), maxIdx);
+    const idx = maxIdx - fromRight;
+    return idx;
   },
   set(nextIndex: number) {
-    const size = pageSize.value;
-    const pages = totalPages.value;
-    if (!size || !pages) return;
-    const clampedIndex = Math.min(Math.max(nextIndex, 0), pages - 1);
-    const base = earliestAllowedStartIndex.value;
-    const start = base + clampedIndex * size;
-    windowStart.value = Math.min(start, maxOffset.value);
+    const size = clampedVisibleCount.value || 1;
+    const total = allDays.value.length;
+    if (!total || !size) return;
+    const maxStart = Math.max(0, total - size);
+    const maxIdx = maxPageIndex.value;
+    let idx = Math.min(Math.max(nextIndex, 0), maxIdx);
+    const fromRight = maxIdx - idx;
+    let start = maxStart - fromRight * size;
+    if (start < 0) start = 0;
+    windowStart.value = start;
     userAdjustedWindow.value = true;
   }
 });
@@ -388,17 +397,12 @@ const colorClass = (state: HabitTileState) => {
 
 const pageLeft = () => {
   if (!canPageLeft.value) return;
-  const idx = currentPageIndex.value;
-  if (idx <= 0) return;
-  currentPageIndex.value = idx - 1;
+  currentPageIndex.value = currentPageIndex.value - 1;
 };
 
 const pageRight = () => {
   if (!canPageRight.value) return;
-  const idx = currentPageIndex.value;
-  const pages = totalPages.value;
-  if (idx >= pages - 1) return;
-  currentPageIndex.value = idx + 1;
+  currentPageIndex.value = currentPageIndex.value + 1;
 };
 
 const timelineColsStyle = computed(() => {
@@ -462,12 +466,12 @@ function handleSaved() {
           <div class="grid grid-cols-[16rem_minmax(0,1fr)]">
             <!-- Header row -->
             <div
-              class="sticky left-0 z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
+              class="sticky z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
             />
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative px-4 py-1.5 sm:px-6 lg:px-8"
+                class="relative px-4 sm:px-6 lg:px-8"
               >
                 <div
                   class="habit-timeline-grid grid gap-3"
@@ -492,7 +496,7 @@ function handleSaved() {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageLeft"
-                  class="absolute left-4 top-[55%] -translate-y-1/2"
+                  class="absolute left-2 top-[55%] -translate-y-1/2"
                   @click="pageLeft"
                 />
                 <UButton
@@ -501,19 +505,19 @@ function handleSaved() {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageRight"
-                  class="absolute right-4 top-[55%] -translate-y-1/2"
+                  class="absolute right-2 top-[55%] -translate-y-1/2"
                   @click="pageRight"
                 />
               </div>
-              <div class="px-4 pb-1.5 sm:px-6 lg:px-8">
-                <div class="relative h-6">
+              <div class="px-4 sm:px-6 lg:px-8">
+                <div class="relative h-3">
                   <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
                   <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
                   <input
                     type="range"
                     class="habit-scroll-range"
                     :min="0"
-                    :max="Math.max(totalPages - 1, 0)"
+                    :max="maxPageIndex"
                     step="1"
                     :value="currentPageIndex"
                     @input="handleScrollbarInput"
@@ -673,9 +677,28 @@ function handleSaved() {
 .habit-scroll-range::-ms-track {
   height: 4px;
   border-radius: 9999px;
-  background-color: transparent;
   border: none;
   color: transparent;
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--ui-border) 55%, transparent),
+      color-mix(in srgb, var(--ui-border) 55%, transparent)
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--ui-border) 80%, transparent),
+      color-mix(in srgb, var(--ui-border) 80%, transparent)
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--ui-border) 80%, transparent),
+      color-mix(in srgb, var(--ui-border) 80%, transparent)
+    );
+  background-repeat: no-repeat;
+  background-position: center center, left center, right center;
+  background-size: calc(100% - 16px) 2px, 1px 4px, 1px 4px;
+  background-color: transparent;
 }
 
 .habit-timeline-grid {
