@@ -120,7 +120,7 @@ const allDays = computed<string[]>(() => {
 });
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 8; // horizontal gap between days (px)
+const DAY_GAP_PX = 12; // horizontal gap between days (px) - slightly larger for clearer separation
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -381,7 +381,7 @@ function handleSaved() {
               class="relative px-4 py-2 sm:px-6 lg:px-8"
             >
               <div
-                class="habit-timeline-grid grid gap-2"
+                class="habit-timeline-grid grid gap-3"
                 :style="timelineColsStyle"
               >
                 <div
@@ -495,7 +495,7 @@ function handleSaved() {
             <!-- Tiles -->
             <div class="border-t border-default/40">
               <div class="px-4 py-3 sm:px-6 lg:px-8">
-                <div class="habit-timeline-grid grid gap-2" :style="timelineColsStyle">
+                <div class="habit-timeline-grid grid gap-3" :style="timelineColsStyle">
                   <div
                     v-for="d in visibleDays"
                     :key="d + habit.id"
