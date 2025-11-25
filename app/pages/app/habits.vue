@@ -74,6 +74,8 @@ const formatMeasuredCadence = (cfg: any) => {
   return `Every ${unitLabel}`;
 };
 
+const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
+
 const toKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const keyToDate = (key: string) => {
@@ -81,7 +83,7 @@ const keyToDate = (key: string) => {
   return new Date(y, (m || 1) - 1, day || 1);
 };
 
-const todayKey = computed(() => makeTodayKey());
+const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
 const DAY_GAP_PX = 12; // horizontal gap between days (px)
@@ -94,11 +96,13 @@ const userAdjustedWindow = useState<boolean>('habits.timeline.userAdjustedWindow
 const timelineInitialised = useState<boolean>('habits.timeline.initialised', () => false);
 
 const earliestStartDate = computed<string | null>(() => {
-  if (!habits.value?.length) return null;
-  return habits.value.reduce(
-    (min, h) => (h.startDate < min ? h.startDate : min),
-    habits.value[0].startDate
-  );
+  const list = habits.value ?? [];
+  if (!list.length) return null;
+  const initial = list[0].startDate ?? todayKey.value;
+  return list.reduce((min, habit) => {
+    const candidate = habit.startDate ?? todayKey.value;
+    return candidate < min ? candidate : min;
+  }, initial);
 });
 
 const allDays = computed<string[]>(() => {
@@ -207,7 +211,91 @@ const visibleDays = computed<string[]>(() => {
   return allDays.value.slice(start, end);
 });
 
+type MonthSpan = {
+  start: number;
+  end: number;
+  label: string;
+  size: number;
+};
+
+const monthSpans = computed<MonthSpan[]>(() => {
+  const days = visibleDays.value;
+  if (!days.length) return [];
+
+  const spans: MonthSpan[] = [];
+  let currentKey: string | null = null;
+  let currentStart = 0;
+
+  const makeKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
+  const pushSpan = (key: string, start: number, end: number) => {
+    const [yStr, mStr] = key.split('-');
+    const year = Number.parseInt(yStr, 10);
+    const month = Number.parseInt(mStr, 10);
+    const labelDate = new Date(Number.isFinite(year) ? year : new Date().getFullYear(), Number.isFinite(month) ? month : 0, 1);
+    spans.push({
+      start,
+      end,
+      size: end - start + 1,
+      label: monthFormatter.format(labelDate)
+    });
+  };
+
+  for (let i = 0; i < days.length; i++) {
+    const dayKey = days[i];
+    if (!dayKey) continue;
+    const date = keyToDate(dayKey);
+    const key = makeKey(date);
+    if (currentKey == null) {
+      currentKey = key;
+      currentStart = i;
+      continue;
+    }
+
+    if (key === currentKey) continue;
+
+    pushSpan(currentKey, currentStart, i - 1);
+    currentKey = key;
+    currentStart = i;
+  }
+
+  if (currentKey != null) {
+    pushSpan(currentKey, currentStart, days.length - 1);
+  }
+
+  return spans;
+});
+
+const monthBoundaries = computed<number[]>(() => {
+  if (!monthSpans.value.length) return [];
+  return monthSpans.value.slice(1).map((span) => span.start);
+});
+
+const isMonthBoundaryAt = (index: number) => {
+  if (index <= 0) return false;
+  const days = visibleDays.value;
+  const prevMonth = keyToDate(days[index - 1]).getMonth();
+  const currMonth = keyToDate(days[index]).getMonth();
+  return prevMonth !== currMonth;
+};
+
 const todayIndex = computed(() => allDays.value.indexOf(todayKey.value));
+
+const weekdayIndexForKey = (key: string) => {
+  const d = keyToDate(key);
+  // 0 = Sunday, 1 = Monday, ...
+  return d.getDay();
+};
+
+const isWeekBoundaryAt = (index: number) => {
+  const days = visibleDays.value;
+  if (index <= 0 || index >= days.length) return false;
+  const prev = days[index - 1];
+  const curr = days[index];
+  if (!prev || !curr) return false;
+  const prevDay = weekdayIndexForKey(prev);
+  const currDay = weekdayIndexForKey(curr);
+  return prevDay === 0 && currDay === 1;
+};
 
 const windowIncludesToday = computed(() => {
   const idx = todayIndex.value;
@@ -501,30 +589,63 @@ function handleSaved() {
                 ref="timelineRef"
                 class="relative px-4 sm:px-6 lg:px-8"
               >
-                <div
-                  class="habit-timeline-grid grid gap-3"
-                  :style="timelineColsStyle"
-                >
-                  <div
-                    v-for="d in visibleDays"
-                    :key="d"
-                    class="text-center"
-                  >
-                    <div class="text-[11px] text-muted">
-                      {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+                <div class="relative">
+                  <div class="space-y-1 relative">
+                    <!-- Month labels row -->
+                    <div
+                      class="grid gap-3"
+                      :style="timelineColsStyle"
+                    >
+                    <div
+                      v-for="span in monthSpans"
+                      :key="`${span.label}-${span.start}-${span.end}`"
+                      class="flex items-end"
+                      :class="span.size <= 2 ? 'justify-start' : 'justify-center'"
+                      :style="{ gridColumn: `${span.start + 1} / ${span.end + 2}` }"
+                    >
+                      <span
+                        class="text-[14px] tracking-[0.12em] truncate"
+                      >
+                        {{ span.label }}
+                      </span>
                     </div>
-                    <div class="text-sm font-semibold text-default">
-                      {{ new Date(d + 'T00:00:00').getDate() }}
+                  </div>
+
+                  <!-- Days of week + dates row -->
+                  <div
+                    class="habit-timeline-grid grid gap-3 "
+                    :style="timelineColsStyle"
+                  >
+                    <div
+                      v-for="(d, idx) in visibleDays"
+                      :key="d"
+                      class="relative text-center"
+                    >
+                      <div
+                        v-if="isMonthBoundaryAt(idx)"
+                        class="absolute -top-full bottom-0 -left-1.5 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                      />
+                      <div
+                        v-if="isWeekBoundaryAt(idx)"
+                        class="absolute top-0 bottom-0 -left-1.5 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                      />
+                      <div class="text-[11px] text-muted">
+                        {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+                      </div>
+                      <div class="text-sm font-semibold text-default">
+                        {{ new Date(d + 'T00:00:00').getDate() }}
+                      </div>
                     </div>
                   </div>
                 </div>
+              </div>
                 <UButton
                   icon="i-lucide-chevron-left"
                   color="neutral"
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageLeft"
-                  class="absolute left-2 top-[55%] -translate-y-1/2"
+                  class="absolute left-2 top-[55%] -translate-y-1/2 backdrop-blur"
                   @click="pageLeft"
                 />
                 <UButton
@@ -619,10 +740,14 @@ function handleSaved() {
                 <div class="px-4 py-3 sm:px-6 lg:px-8">
                   <div class="habit-timeline-grid grid gap-3" :style="timelineColsStyle">
                     <div
-                      v-for="d in visibleDays"
+                      v-for="(d, idx) in visibleDays"
                       :key="d + habit.id"
-                      class="flex items-center justify-center"
+                      class="relative flex items-center justify-center"
                     >
+                      <!-- <div
+                        v-if="isWeekBoundaryAt(idx)"
+                        class="absolute top-1 bottom-1 -left-[0.375rem] w-[0.8px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                      /> -->
                       <button
                         class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
                         :class="colorClass(tileStateFor(habit, d))"
