@@ -128,6 +128,32 @@ const visibleCount = ref<number>(0);
 const windowStart = ref(0);
 const userAdjustedWindow = ref(false);
 
+// Earliest index the window is allowed to scroll back to, based on logs / 30 days ago.
+const earliestAllowedStartIndex = computed(() => {
+  const days = allDays.value;
+  const total = days.length;
+  if (!total) return 0;
+
+  const today = keyToDate(todayKey.value);
+  const thirtyAgo = new Date(today);
+  thirtyAgo.setDate(thirtyAgo.getDate() - 30);
+  const thirtyKey = toKey(thirtyAgo);
+
+  const loggedDates = Object.keys(byDate.value || {});
+  let earliestLogged: string | null = null;
+  if (loggedDates.length) {
+    earliestLogged = loggedDates.reduce((min, d) => (d < min ? d : min), loggedDates[0]);
+  }
+
+  let limitKey = thirtyKey;
+  if (earliestLogged && earliestLogged < thirtyKey) {
+    limitKey = earliestLogged;
+  }
+
+  const idx = days.findIndex(d => d >= limitKey);
+  return idx === -1 ? 0 : idx;
+});
+
 const maxOffset = computed(() => {
   const total = allDays.value.length;
   const count = Math.min(visibleCount.value || total || 0, total || 0);
@@ -191,7 +217,8 @@ const ensureWindowPinnedToToday = () => {
 
   const idx = todayIndex.value === -1 ? total - 1 : todayIndex.value;
   const maxStart = Math.max(0, total - count);
-  const start = Math.min(Math.max(0, idx - (count - 1)), maxStart);
+  const rawStart = Math.min(Math.max(0, idx - (count - 1)), maxStart);
+  const start = Math.max(earliestAllowedStartIndex.value, rawStart);
   windowStart.value = start;
 };
 
@@ -311,7 +338,7 @@ const pageLeft = () => {
   if (!canPageLeft.value) return;
   const count = clampedVisibleCount.value;
   if (!count) return;
-  const next = Math.max(0, windowStart.value - count);
+  const next = Math.max(earliestAllowedStartIndex.value, windowStart.value - count);
   windowStart.value = next;
   userAdjustedWindow.value = true;
 };
@@ -337,9 +364,16 @@ const timelineColsStyle = computed(() => {
 const handleScrollbarInput = (event: Event) => {
   const target = event.target as HTMLInputElement | null;
   if (!target) return;
-  const next = Number.parseInt(target.value, 10);
-  if (Number.isNaN(next)) return;
-  windowStart.value = Math.min(Math.max(0, next), maxOffset.value);
+  const raw = Number.parseInt(target.value, 10);
+  if (Number.isNaN(raw)) return;
+  const pageSize = clampedVisibleCount.value || 1;
+  const clamped = Math.min(Math.max(earliestAllowedStartIndex.value, raw), maxOffset.value);
+  const pageIndex = Math.round(clamped / pageSize);
+  const newStart = Math.min(
+    maxOffset.value,
+    Math.max(earliestAllowedStartIndex.value, pageIndex * pageSize)
+  );
+  windowStart.value = newStart;
   userAdjustedWindow.value = true;
 };
 
@@ -425,7 +459,7 @@ function handleSaved() {
                   class="habit-scroll-range"
                   :min="0"
                   :max="maxOffset"
-                  :step="1"
+                  :step="clampedVisibleCount || 1"
                   :value="windowStart"
                   @input="handleScrollbarInput"
                 >
