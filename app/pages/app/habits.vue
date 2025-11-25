@@ -124,7 +124,7 @@ const userAdjustedWindow = ref(false);
 
 const maxOffset = computed(() => {
   const total = allDays.value.length;
-  const count = Math.min(visibleCount.value, total || 0);
+  const count = Math.min(visibleCount.value || total || 0, total || 0);
   if (!total || !count || total <= count) return 0;
   return total - count;
 });
@@ -132,7 +132,10 @@ const maxOffset = computed(() => {
 const clampedVisibleCount = computed(() => {
   const total = allDays.value.length;
   if (!total) return 0;
-  return Math.min(visibleCount.value, total);
+  // Before we've measured the container, default to showing all days
+  // so the header row doesn't "flash" in later.
+  const count = visibleCount.value || total;
+  return Math.min(count, total);
 });
 
 const visibleDays = computed<string[]>(() => {
