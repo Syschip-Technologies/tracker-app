@@ -196,7 +196,7 @@ const windowIncludesToday = computed(() => {
   return idx >= start && idx <= end;
 });
 
-const canPageLeft = computed(() => windowStart.value > 0);
+const canPageLeft = computed(() => windowStart.value > earliestAllowedStartIndex.value);
 const canPageRight = computed(() => {
   const total = allDays.value.length;
   const count = clampedVisibleCount.value;
@@ -457,7 +457,7 @@ function handleSaved() {
                 <input
                   type="range"
                   class="habit-scroll-range"
-                  :min="0"
+                  :min="earliestAllowedStartIndex"
                   :max="maxOffset"
                   :step="clampedVisibleCount || 1"
                   :value="windowStart"
