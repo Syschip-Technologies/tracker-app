@@ -120,7 +120,7 @@ export const habitConfigVersionSchema = z.object({
   updatedAt: isoDateTimeSchema
 });
 
-export const habitSchemaV2 = z.object({
+export const habitSchema = z.object({
   id: habitIdSchema,
   title: z.string(),
   description: z.string().nullable().optional(),
@@ -168,4 +168,4 @@ export type HabitUpdateInput = z.infer<typeof habitUpdateSchema>;
 export type HabitConfigVersion = z.infer<typeof habitConfigVersionSchema>;
 export type HabitEntryInput = z.infer<typeof habitEntryInputSchema>;
 export type HabitEntry = z.infer<typeof habitEntrySchema>;
-export type HabitV2 = z.infer<typeof habitSchemaV2>;
+export type Habit = z.infer<typeof habitSchema>;

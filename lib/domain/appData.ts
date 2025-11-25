@@ -7,7 +7,7 @@ export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
 
 export const habitIdSchema = z.string().min(1);
 
-export const habitSchema = z.object({
+export const appDataHabitSchema = z.object({
   id: habitIdSchema,
   title: z.string().min(1),
   startDate: dateKeySchema,
@@ -30,12 +30,12 @@ export const dayEntrySchema = z.object({
 export const appDataSchema = z.object({
   version: z.literal(1).default(1),
   days: z.array(dayEntrySchema),
-  habits: z.array(habitSchema)
+  habits: z.array(appDataHabitSchema)
 });
 
 export type DateKey = z.infer<typeof dateKeySchema>;
 export type DayColor = z.infer<typeof dayColorSchema>;
-export type Habit = z.infer<typeof habitSchema>;
+export type AppDataHabit = z.infer<typeof appDataHabitSchema>;
 export type DayEntry = z.infer<typeof dayEntrySchema>;
 export type AppData = z.infer<typeof appDataSchema>;
 

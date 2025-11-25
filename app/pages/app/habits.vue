@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import HabitDayModal from '~/components/habits/HabitDayModal.vue';
-import type { HabitV2 } from '~~/lib/domain/habits';
+import type { Habit } from '~~/lib/domain/habits';
 import { getHabitDayTileState, type HabitTileState } from '~~/lib/domain/habitProgress';
+import { todayKey as makeTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'habits' });
 
@@ -73,13 +74,14 @@ const formatMeasuredCadence = (cfg: any) => {
   return `Every ${unitLabel}`;
 };
 
-const toKey = (d: Date) => d.toISOString().slice(0, 10);
+const toKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const keyToDate = (key: string) => {
   const [y, m, day] = key.split('-').map((p) => Number.parseInt(p, 10));
   return new Date(y, (m || 1) - 1, day || 1);
 };
 
-const todayKey = computed(() => toKey(new Date()));
+const todayKey = computed(() => makeTodayKey());
 
 const earliestStartDate = computed<string | null>(() => {
   if (!habits.value?.length) return null;
@@ -93,13 +95,17 @@ const allDays = computed<string[]>(() => {
   const list: string[] = [];
   const today = keyToDate(todayKey.value);
   let start: Date;
+  // Minimum window: allow scrolling back roughly 3 screens of days
+  // even if there are no historic logs yet.
+  const MIN_BACK_DAYS = 42;
+  const fallbackStart = new Date(today);
+  fallbackStart.setDate(fallbackStart.getDate() - (MIN_BACK_DAYS - 1));
 
   if (earliestStartDate.value) {
-    start = keyToDate(earliestStartDate.value);
+    const earliest = keyToDate(earliestStartDate.value);
+    start = earliest < fallbackStart ? earliest : fallbackStart;
   } else {
-    // Fallback: last 14 days when there are no habits yet.
-    start = new Date(today);
-    start.setDate(start.getDate() - 13);
+    start = fallbackStart;
   }
 
   // Ensure start is not after today
@@ -289,7 +295,7 @@ onBeforeUnmount(() => {
   resizeObserver = null;
 });
 
-const tileStateFor = (habit: HabitV2, date: string): HabitTileState => {
+const tileStateFor = (habit: Habit, date: string): HabitTileState => {
   const entry = byDate.value[date]?.[habit.id];
   return getHabitDayTileState(habit, entry, date, todayKey.value);
 };
@@ -337,7 +343,7 @@ const handleScrollbarInput = (event: Event) => {
   userAdjustedWindow.value = true;
 };
 
-function openModal(habit: HabitV2, date: string) {
+function openModal(habit: Habit, date: string) {
   modalHabit.value = habit;
   modalDate.value = date;
   modalOpen.value = true;

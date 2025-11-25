@@ -1,6 +1,6 @@
 import type { FetchOptions } from 'ofetch'
 import type { AppData, DayEntry } from '~/lib/domain/appData'
-import type { HabitCreateInput, HabitV2 } from '~/lib/domain/habits'
+import type { HabitCreateInput, Habit } from '~/lib/domain/habits'
 
 export default defineNuxtPlugin(() => {
   if (import.meta.server) return;
@@ -10,8 +10,8 @@ export default defineNuxtPlugin(() => {
 
   const diaryBase = useState<AppData | null>('demo:diary-base', () => null)
   const diaryOverlay = useState<Record<string, DayEntry | null>>('demo:diary-overlay', () => ({}))
-  const habitsBase = useState<HabitV2[] | null>('demo:habits-base', () => null)
-  const habitsOverlay = useState<{ added: HabitV2[]; removed: string[] }>('demo:habits-overlay', () => ({ added: [], removed: [] }))
+  const habitsBase = useState<Habit[] | null>('demo:habits-base', () => null)
+  const habitsOverlay = useState<{ added: Habit[]; removed: string[] }>('demo:habits-overlay', () => ({ added: [], removed: [] }))
   const user = useSupabaseUser()
 
   const exitDemoLocally = async () => {
@@ -38,7 +38,7 @@ export default defineNuxtPlugin(() => {
     }
   )
 
-  const buildHabitFromCreate = (payload: HabitCreateInput): HabitV2 => {
+  const buildHabitFromCreate = (payload: HabitCreateInput): Habit => {
     const now = new Date().toISOString()
     const habitId = payload.id ?? (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `demo-habit-${Date.now()}`)
     const effectiveFrom = payload.config.effectiveFrom ?? payload.startDate ?? now.slice(0, 10)
@@ -83,7 +83,7 @@ export default defineNuxtPlugin(() => {
     return { version: base.version, days: mergedDays, habits: base.habits }
   }
 
-  const mergeHabits = (base: HabitV2[]): HabitV2[] => {
+  const mergeHabits = (base: Habit[]): Habit[] => {
     habitsBase.value = base
     const removed = new Set(habitsOverlay.value.removed)
     const added = habitsOverlay.value.added.filter(habit => !removed.has(habit.id))
@@ -176,7 +176,7 @@ export default defineNuxtPlugin(() => {
         return mergeDiary(base)
       }
       if (url.startsWith('/api/habits')) {
-        const base = await originalFetch<HabitV2[]>(request, options)
+        const base = await originalFetch<Habit[]>(request, options)
         return mergeHabits(base)
       }
       return originalFetch(request, options)
