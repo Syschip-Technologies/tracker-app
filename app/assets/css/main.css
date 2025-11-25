@@ -110,33 +110,6 @@
 }
 
 /* ==========================================================================
-   Global base styles & typography
-   ========================================================================== */
-
-body {
-  font-family: var(--font-sans, var(--font-sans-default));
-  font-feature-settings: "liga", "kern";
-}
-
-:is(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--font-display, var(--font-display-default));
-}
-
-/* Month accordion headers and counters use title font */
-.month-accordion-header,
-.month-accordion-counter {
-  font-family: var(--font-display, var(--font-display-default));
-}
-
-/* App shell */
-.app-sidebar {
-  border-top-right-radius: var(--ui-radius, 0.5rem);
-  border-bottom-right-radius: var(--ui-radius, 0.5rem);
-  background-color: var(--app-sidebar-bg, var(--ui-bg-muted));
-}
-
-
-/* ==========================================================================
    Font utility classes
    --------------------------------------------------------------------------
    Pre-declare all available fonts so Nuxt Fonts processes them at build time.
@@ -231,29 +204,44 @@ body {
   --app-sidebar-toggle-bg: var(--color-stone-600);
 }
 
-/* Nuxt UI Select: ensure dropdown content is at least as wide as its trigger
-   while allowing it to grow to fit content and remain viewport-safe. */
-[data-select-content] {
-  /* Fit content but never smaller than the trigger width exposed by Nuxt UI */
-  width: fit-content;
-  min-width: var(--reka-select-trigger-width);
-  max-width: min(90vw, 28rem);
+/* ==========================================================================
+   Global base styles & typography
+   ========================================================================== */
+
+body {
+  font-family: var(--font-sans, var(--font-sans-default));
+  font-feature-settings: "liga", "kern";
+}
+
+:is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-display, var(--font-display-default));
+}
+
+/* Month accordion headers and counters use title font */
+.month-accordion-header,
+.month-accordion-counter {
+  font-family: var(--font-display, var(--font-display-default));
+}
+
+/* App shell */
+.app-sidebar {
+  border-top-right-radius: var(--ui-radius, 0.5rem);
+  border-bottom-right-radius: var(--ui-radius, 0.5rem);
+  background-color: var(--app-sidebar-bg, var(--ui-bg-muted));
 }
 
 /* ==========================================================================
    App-level custom primitives & transitions
-   These styles support complex UI primitives (e.g. custom scrollbars,
-   transitions) that are not easily expressed via Nuxt UI + Tailwind alone.
-   Keep selectors specific and tied to app components/pages.
+   These styles support complex UI primitives
    ========================================================================== */
 
 /* Habits timeline horizontal scrollbar */
 .habit-scroll-range {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: auto;
-  bottom: 0;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 50%;
+  bottom: auto;
   margin: 0;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -322,17 +310,20 @@ body {
   content: '';
   position: absolute;
   top: 50%;
-  transform: translateY(-50%);
-  width: 1px;
+  width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--ui-border) 85%, transparent);
+  background-color: var(--ui-primary);
 }
 .habit-scroll-track::before {
   left: 0;
+  transform: translate(-50%, -50%);
+  clip-path: inset(0 0 0 50%);
 }
 .habit-scroll-track::after {
   right: 0;
+  transform: translate(50%, -50%);
+  clip-path: inset(0 50% 0 0);
 }
 
 /* Landing page hero flip transition */
