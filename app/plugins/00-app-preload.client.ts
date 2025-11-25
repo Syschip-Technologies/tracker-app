@@ -1,0 +1,21 @@
+export default defineNuxtPlugin(() => {
+  // Preload diary data from aggregated app-data endpoint
+  const { loadData } = useDiaryData();
+  try {
+    // Non-blocking; loadData internally no-ops if fresh (TTL and in-flight guard)
+    loadData({ silent: true });
+  } catch {
+    // ignore
+  }
+
+  // Preload habits list so Habits view and manager open warm
+  const { refresh } = useHabitsApi();
+  try {
+    // Fire-and-forget; refresh will skip network if data is fresh or already loading
+    refresh({ silent: true });
+  } catch {
+    // ignore
+  }
+}
+)
+
