@@ -238,8 +238,8 @@ body {
 /* Habits timeline horizontal scrollbar */
 .habit-scroll-range {
   position: absolute;
-  left: 0.75rem;
-  right: 0.75rem;
+  left: 0;
+  right: 0;
   top: 50%;
   bottom: auto;
   margin: 0;
@@ -253,6 +253,7 @@ body {
   border: none;
   z-index: 10;
   cursor: pointer;
+  transform: translateY(-50%);
 }
 .habit-scroll-range:focus-visible {
   outline: none;
@@ -295,8 +296,8 @@ body {
 
 .habit-scroll-track {
   position: absolute;
-  left: 0.75rem;
-  right: 0.75rem;
+  left: 0;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   height: 4px;
@@ -318,12 +319,12 @@ body {
 .habit-scroll-track::before {
   left: 0;
   transform: translate(-50%, -50%);
-  clip-path: inset(0 0 0 50%);
+  clip-path: inset(0 50% 0 0);
 }
 .habit-scroll-track::after {
   right: 0;
   transform: translate(50%, -50%);
-  clip-path: inset(0 50% 0 0);
+  clip-path: inset(0 0 0 50%);
 }
 
 /* Landing page hero flip transition */
