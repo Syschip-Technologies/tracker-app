@@ -4,7 +4,7 @@ definePageMeta({ layout: 'landing', ssr: true })
 
 <template>
   <section class="py-8 lg:py-12">
-    <div class="mx-auto w-full max-w-screen-2xl px-3 sm:px-4 lg:px-6">
+    <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
       <div class="max-w-3xl">
       <h1 class="font-display text-2xl font-semibold tracking-tight mb-4">Privacy Policy</h1>
       <UCard>

@@ -328,6 +328,12 @@ onBeforeUnmount(() => {
   resizeObserver = null;
 });
 
+onBeforeMount(() => {
+  // Initialise the window so that the first rendered header row already
+  // includes today, even before width measurements kick in.
+  ensureWindowPinnedToToday();
+});
+
 const tileStateFor = (habit: Habit, date: string): HabitTileState => {
   const entry = byDate.value[date]?.[habit.id];
   return getHabitDayTileState(habit, entry, date, todayKey.value);
