@@ -4,7 +4,8 @@ definePageMeta({ layout: 'landing', ssr: true })
 
 <template>
   <section class="py-8 lg:py-12">
-    <UContainer class="max-w-3xl !px-3 sm:!px-4 lg:!px-6">
+    <div class="mx-auto w-full max-w-screen-2xl px-3 sm:px-4 lg:px-6">
+      <div class="max-w-3xl">
       <h1 class="font-display text-2xl font-semibold tracking-tight mb-4">Terms of Service</h1>
       <UCard>
         <p class="text-sm text-muted">
@@ -12,6 +13,7 @@ definePageMeta({ layout: 'landing', ssr: true })
           By using Tracker, you agree to abide by these terms and our privacy policy.
         </p>
       </UCard>
-    </UContainer>
+      </div>
+    </div>
   </section>
 </template>

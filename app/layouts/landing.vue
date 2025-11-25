@@ -21,7 +21,7 @@ const footerLinks = {
   <div class="landing-layout min-h-screen bg-default text-default flex flex-col">
     <!-- Top Nav -->
     <header class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
-      <UContainer class="py-3 !px-3 sm:!px-4 lg:!px-6">
+      <div class="mx-auto w-full max-w-screen-2xl py-3 px-3 sm:px-4 lg:px-6">
         <div class="grid grid-cols-3 items-center font-display w-full">
           <!-- Left: Logo -->
           <div class="flex items-center gap-2">
@@ -46,7 +46,7 @@ const footerLinks = {
             </UButton>
           </div>
         </div>
-  </UContainer>
+      </div>
     </header>
 
     <!-- Page -->
@@ -56,7 +56,7 @@ const footerLinks = {
 
     <!-- Footer -->
     <footer class="mt-8 border-t border-default/60 bg-default/60">
-      <UContainer class="py-8 grid gap-6 sm:grid-cols-2">
+      <div class="mx-auto w-full max-w-screen-2xl py-8 px-3 sm:px-4 lg:px-6 grid gap-6 sm:grid-cols-2">
         <div>
           <div class="flex items-center gap-2">
             <Logo class="h-5 w-5" />
@@ -78,7 +78,7 @@ const footerLinks = {
             </div>
           </div>
         </div>
-      </UContainer>
+      </div>
       <div class="text-center text-xs text-muted pb-6">© {{ new Date().getFullYear() }} Tracker</div>
     </footer>
   </div>

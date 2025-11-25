@@ -48,8 +48,8 @@ const features = [
 <template>
   <!-- Hero -->
   <section class="min-h-[calc(100vh-3.5rem)] flex items-center pt-8 pb-12 lg:pt-10 lg:pb-16">
-    <UContainer class="grid gap-8 lg:grid-cols-2 items-center !px-3 sm:!px-4 lg:!px-6">
-      <div>
+    <div class="mx-auto w-full max-w-screen-2xl grid gap-8 lg:grid-cols-2 items-center px-3 sm:px-4 lg:px-6">
+      <div class="max-w-xl">
         <h1 class="font-display text-4xl sm:text-5xl font-semibold tracking-tight">
           A Visual Canvas for your
           <span class="inline-block relative h-[1em] align-baseline" aria-live="polite" aria-atomic="true">
@@ -95,12 +95,12 @@ const features = [
           </UCarousel>
         </UCard>
       </div>
-    </UContainer>
+    </div>
   </section>
 
   <!-- Features 2×3 -->
   <section class="py-8 lg:py-12">
-    <UContainer class="!px-3 sm:!px-4 lg:!px-6">
+    <div class="mx-auto w-full max-w-screen-2xl px-3 sm:px-4 lg:px-6">
       <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <UCard v-for="f in features" :key="f.title">
           <template #header>
@@ -112,7 +112,7 @@ const features = [
           <p class="text-sm text-muted">{{ f.body }}</p>
         </UCard>
       </div>
-    </UContainer>
+    </div>
   </section>
 </template>
 
