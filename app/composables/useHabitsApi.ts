@@ -1,5 +1,41 @@
 import type { HabitCreateInput, HabitConfigInput, HabitV2 } from '~/lib/domain/habits'
 
+const HABITS_STORAGE_KEY = 'tracker.habits.v2';
+const HABITS_LAST_KEY = 'tracker.habits.last.v2';
+const HABITS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+
+type RetryError = { response?: { status?: number }; statusCode?: number };
+
+async function retryWithBackoff<T>(
+  fn: () => Promise<T>,
+  options: { maxRetries?: number; initialDelay?: number; maxDelay?: number; onRetry?: (attempt: number, error: unknown) => void } = {}
+): Promise<T> {
+  const { maxRetries = 3, initialDelay = 300, maxDelay = 3000, onRetry = () => {} } = options;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      const typedError = err as RetryError;
+      const status = typedError.response?.status ?? typedError.statusCode;
+      // Do not retry on 4xx or when max retries exceeded
+      if (attempt >= maxRetries || (status && status >= 400 && status < 500)) {
+        throw err;
+      }
+
+      const exponentialDelay = Math.min(initialDelay * Math.pow(2, attempt), maxDelay);
+      const jitter = Math.random() * 0.3 * exponentialDelay;
+      const delay = exponentialDelay + jitter;
+      onRetry(attempt + 1, err);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+
+  throw lastError;
+}
+
 export type ModalHabit = {
   title: string
   startDate: string
@@ -14,24 +50,129 @@ export type ModalHabit = {
 }
 
 export function useHabitsApi() {
-  const items = useState<HabitV2[]>('habits.api.items', () => [])
-  const loading = useState<boolean>('habits.api.loading', () => false)
-  const error = useState<string | null>('habits.api.error', () => null)
+  const items = useState<HabitV2[]>('habits.api.items', () => []);
+  const loading = useState<boolean>('habits.api.loading', () => false);
+  const error = useState<string | null>('habits.api.error', () => null);
+  const lastFetchedAt = useState<number | null>('habits.api.lastFetched', () => null);
+  const hydrated = useState<boolean>('habits.api.hydrated', () => false);
+  const inFlight = useState<Promise<void> | null>('habits.api.inflight', () => null);
 
-  const refresh = async () => {
-    loading.value = true
-    error.value = null
+  const { isDemoMode } = useDemoMode();
+  const isClient = import.meta.client;
+
+  const readPersisted = () => {
+    if (!isClient || isDemoMode.value) return null;
     try {
-      const res = await $fetch<HabitV2[]>('/api/habits')
-      items.value = res
-    } catch (e) {
-      const dataMessage = (e as { data?: string })?.data
-      const message = e instanceof Error ? e.message : undefined
-      error.value = dataMessage ?? message ?? 'Failed to load habits'
-    } finally {
-      loading.value = false
+      const raw = localStorage.getItem(HABITS_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as HabitV2[];
+      return Array.isArray(parsed) ? parsed : null;
+    } catch (err) {
+      console.warn('[useHabitsApi] Failed to read cached habits', err);
+      return null;
     }
+  };
+
+  const readLastFetched = () => {
+    if (!isClient || isDemoMode.value) return null;
+    try {
+      const raw = localStorage.getItem(HABITS_LAST_KEY);
+      if (!raw) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    } catch (err) {
+      console.warn('[useHabitsApi] Failed to read habits cache timestamp', err);
+      return null;
+    }
+  };
+
+  const persist = () => {
+    if (!isClient || isDemoMode.value) return;
+    try {
+      localStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(items.value));
+      if (lastFetchedAt.value != null) {
+        localStorage.setItem(HABITS_LAST_KEY, String(lastFetchedAt.value));
+      }
+    } catch (err) {
+      console.warn('[useHabitsApi] Failed to persist habits cache', err);
+    }
+  };
+
+  const resetLocal = () => {
+    items.value = [];
+    lastFetchedAt.value = null;
+    if (isClient && !isDemoMode.value) {
+      try {
+        localStorage.removeItem(HABITS_STORAGE_KEY);
+        localStorage.removeItem(HABITS_LAST_KEY);
+      } catch (err) {
+        console.warn('[useHabitsApi] Failed to clear habits cache', err);
+      }
+    }
+  };
+
+  const isStale = (now = Date.now()) => {
+    const ts = lastFetchedAt.value ?? 0;
+    return now - ts > HABITS_CACHE_TTL_MS;
+  };
+
+  // Hydrate from localStorage on first client use
+  if (isClient && !hydrated.value && !isDemoMode.value) {
+    const cached = readPersisted();
+    if (cached) {
+      items.value = cached;
+    }
+    const ts = readLastFetched();
+    if (ts) {
+      lastFetchedAt.value = ts;
+    }
+    hydrated.value = true;
+  } else if (!hydrated.value) {
+    hydrated.value = true;
   }
+
+  const refresh = async (opts: { silent?: boolean; force?: boolean } = {}) => {
+    if (inFlight.value) return inFlight.value;
+
+    const mustFetch = !!opts.force || items.value.length === 0 || isStale();
+    if (!mustFetch) {
+      return Promise.resolve();
+    }
+
+    const silent = !!opts.silent || items.value.length > 0;
+    if (!silent) loading.value = true;
+    error.value = null;
+
+    const p = (async () => {
+      try {
+        const res = await retryWithBackoff(
+          () => $fetch<HabitV2[]>('/api/habits'),
+          {
+            maxRetries: 3,
+            initialDelay: 300,
+            onRetry: (attempt, err) => {
+              const message = err instanceof Error ? err.message : String(err ?? '');
+              console.warn(`[useHabitsApi] Retry attempt ${attempt}/3 after error:`, message);
+            }
+          }
+        );
+        items.value = res;
+        lastFetchedAt.value = Date.now();
+        persist();
+      } catch (e) {
+        const dataMessage = (e as { data?: string })?.data;
+        const message = e instanceof Error ? e.message : undefined;
+        error.value = dataMessage ?? message ?? 'Failed to load habits (after retries)';
+        console.error('[useHabitsApi] refresh failed after all retries:', e);
+      } finally {
+        if (!silent) loading.value = false;
+        inFlight.value = null;
+      }
+    })();
+
+    inFlight.value = p;
+    await p;
+  };
 
   const mapModalToCreate = (habit: ModalHabit): HabitCreateInput => {
     const mode = habit.tracking.mode
@@ -161,20 +302,40 @@ export function useHabitsApi() {
       }
     }
 
-    await refresh();
+    await refresh({ force: true, silent: true });
     return items.value.find((h) => h.id === habitId) || null;
   };
 
   const createFromModal = async (modalHabit: ModalHabit) => {
     const payload = mapModalToCreate(modalHabit)
     const created = await $fetch<HabitV2>('/api/habits', { method: 'POST', body: payload })
-    await refresh()
+    await refresh({ force: true, silent: true })
     return created
   }
 
   const deleteHabit = async (id: string) => {
     await $fetch(`/api/habits/${id}`, { method: 'DELETE' })
-    await refresh()
+    await refresh({ force: true, silent: true })
+  }
+
+  // Auth integration: mirror diary behavior so caches reset per session
+  if (isClient) {
+    const supabase = useSupabaseClient();
+    supabase.auth.onAuthStateChange(async (event) => {
+      if (event === 'SIGNED_OUT') {
+        resetLocal();
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        resetLocal();
+        try {
+          await refresh({ silent: true, force: true });
+        } catch (err) {
+          console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+        }
+      }
+    });
   }
 
   return {

@@ -241,9 +241,8 @@ const syncEntriesForRange = async () => {
 
 onMounted(async () => {
   loading.value = true;
-  if (habits.value.length === 0) {
-    await habitsApi.refresh();
-  }
+  // Ensure habits list is loaded using shared cached loader.
+  await habitsApi.refresh({ silent: true });
   await syncEntriesForRange();
   loading.value = false;
 

@@ -6,7 +6,7 @@ export function useHabitsManager() {
 
   const open = async () => {
     isOpen.value = true
-    if (api.items.value.length === 0) await api.refresh()
+    await api.refresh({ silent: true })
   }
   const close = () => { isOpen.value = false }
   const toggle = () => { isOpen.value = !isOpen.value }
