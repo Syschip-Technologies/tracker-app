@@ -120,7 +120,7 @@ const allDays = computed<string[]>(() => {
 });
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 12; // horizontal gap between days (px) - slightly larger for clearer separation
+const DAY_GAP_PX = 12; // horizontal gap between days (px)
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -154,20 +154,19 @@ const earliestAllowedStartIndex = computed(() => {
   return idx === -1 ? 0 : idx;
 });
 
-const maxOffset = computed(() => {
-  const total = allDays.value.length;
-  const count = Math.min(visibleCount.value || total || 0, total || 0);
-  if (!total || !count || total <= count) return 0;
-  return total - count;
-});
-
 const clampedVisibleCount = computed(() => {
+  const DEFAULT_WINDOW_DAYS = 14;
   const total = allDays.value.length;
   if (!total) return 0;
-  // Before we've measured the container, default to showing all days
-  // so the header row doesn't "flash" in later.
-  const count = visibleCount.value || total;
-  return Math.min(count, total);
+  const base = visibleCount.value || Math.min(DEFAULT_WINDOW_DAYS, total);
+  return Math.min(base, total);
+});
+
+const maxOffset = computed(() => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count || total <= count) return 0;
+  return total - count;
 });
 
 const visibleDays = computed<string[]>(() => {
@@ -404,7 +403,7 @@ function handleSaved() {
 
     <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
       <div class="overflow-x-hidden">
-        <div class="grid grid-cols-[auto_minmax(0,1fr)]">
+        <div class="grid grid-cols-[16rem_minmax(0,1fr)]">
           <!-- Header row -->
           <div
             class="sticky left-0 z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
