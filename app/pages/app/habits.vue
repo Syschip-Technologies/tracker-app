@@ -88,9 +88,10 @@ const DAY_GAP_PX = 12; // horizontal gap between days (px)
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
-const visibleCount = ref<number>(0);
-const windowStart = ref(0);
-const userAdjustedWindow = ref(false);
+const visibleCount = useState<number>('habits.timeline.visibleCount', () => 0);
+const windowStart = useState<number>('habits.timeline.windowStart', () => 0);
+const userAdjustedWindow = useState<boolean>('habits.timeline.userAdjustedWindow', () => false);
+const timelineInitialised = useState<boolean>('habits.timeline.initialised', () => false);
 
 const earliestStartDate = computed<string | null>(() => {
   if (!habits.value?.length) return null;
@@ -175,6 +176,8 @@ const maxOffset = computed(() => {
   return total - count;
 });
 
+const pageSize = computed(() => clampedVisibleCount.value || 1);
+
 const visibleDays = computed<string[]>(() => {
   const total = allDays.value.length;
   const count = clampedVisibleCount.value;
@@ -184,6 +187,15 @@ const visibleDays = computed<string[]>(() => {
   const start = Math.min(Math.max(0, windowStart.value), maxStart);
   const end = start + count;
   return allDays.value.slice(start, end);
+});
+
+const totalPages = computed(() => {
+  const size = pageSize.value;
+  if (!size) return 1;
+  const earliest = earliestAllowedStartIndex.value;
+  const max = maxOffset.value;
+  const extent = Math.max(0, max - earliest);
+  return extent === 0 ? 1 : Math.floor(extent / size) + 1;
 });
 
 const todayIndex = computed(() => allDays.value.indexOf(todayKey.value));
@@ -214,6 +226,29 @@ const loading = computed(() => habitsLoading.value && habits.value.length === 0)
 const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
+
+const currentPageIndex = computed({
+  get() {
+    const size = pageSize.value;
+    if (!size) return 0;
+    const base = earliestAllowedStartIndex.value;
+    const raw = (windowStart.value - base) / size;
+    const pages = totalPages.value;
+    if (!Number.isFinite(raw)) return 0;
+    const idx = Math.round(raw);
+    return Math.min(Math.max(idx, 0), pages - 1);
+  },
+  set(nextIndex: number) {
+    const size = pageSize.value;
+    const pages = totalPages.value;
+    if (!size || !pages) return;
+    const clampedIndex = Math.min(Math.max(nextIndex, 0), pages - 1);
+    const base = earliestAllowedStartIndex.value;
+    const start = base + clampedIndex * size;
+    windowStart.value = Math.min(start, maxOffset.value);
+    userAdjustedWindow.value = true;
+  }
+});
 
 const ensureWindowPinnedToToday = () => {
   const total = allDays.value.length;
@@ -291,21 +326,32 @@ onMounted(async () => {
       recomputeVisibleCount(entry.contentRect.width);
     });
   }
+
+  await nextTick();
+  const el = timelineRef.value;
+  if (el) {
+    const width = el.getBoundingClientRect().width;
+    if (resizeObserver) {
+      resizeObserver.observe(el);
+    }
+    recomputeVisibleCount(width, { force: true });
+  } else {
+    recomputeVisibleCount(0, { force: true });
+  }
+
   // Entries fill in tile states but do not affect layout, so we can
   // load them without blocking initial UI.
   syncEntriesForRange();
 });
 
-watch(
-  () => timelineRef.value,
-  (el) => {
-    if (!el || !resizeObserver) return;
-    const width = el.getBoundingClientRect().width;
-    if (!width) return;
-    recomputeVisibleCount(width, { force: true });
-    resizeObserver.observe(el);
-  }
-);
+onBeforeMount(() => {
+  // For a fresh session (full reload / first visit), pin the window so
+  // that the header row includes today. When navigating away and back
+  // within the same session, preserve the previous windowStart instead.
+  if (timelineInitialised.value) return;
+  ensureWindowPinnedToToday();
+  timelineInitialised.value = true;
+});
 
 watch(
   () => allDays.value.slice(),
@@ -328,12 +374,6 @@ onBeforeUnmount(() => {
   resizeObserver = null;
 });
 
-onBeforeMount(() => {
-  // Initialise the window so that the first rendered header row already
-  // includes today, even before width measurements kick in.
-  ensureWindowPinnedToToday();
-});
-
 const tileStateFor = (habit: Habit, date: string): HabitTileState => {
   const entry = byDate.value[date]?.[habit.id];
   return getHabitDayTileState(habit, entry, date, todayKey.value);
@@ -348,21 +388,17 @@ const colorClass = (state: HabitTileState) => {
 
 const pageLeft = () => {
   if (!canPageLeft.value) return;
-  const count = clampedVisibleCount.value;
-  if (!count) return;
-  const next = Math.max(earliestAllowedStartIndex.value, windowStart.value - count);
-  windowStart.value = next;
-  userAdjustedWindow.value = true;
+  const idx = currentPageIndex.value;
+  if (idx <= 0) return;
+  currentPageIndex.value = idx - 1;
 };
 
 const pageRight = () => {
   if (!canPageRight.value) return;
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!count || !total) return;
-  const next = Math.min(windowStart.value + count, Math.max(0, total - count));
-  windowStart.value = next;
-  userAdjustedWindow.value = true;
+  const idx = currentPageIndex.value;
+  const pages = totalPages.value;
+  if (idx >= pages - 1) return;
+  currentPageIndex.value = idx + 1;
 };
 
 const timelineColsStyle = computed(() => {
@@ -378,15 +414,7 @@ const handleScrollbarInput = (event: Event) => {
   if (!target) return;
   const raw = Number.parseInt(target.value, 10);
   if (Number.isNaN(raw)) return;
-  const pageSize = clampedVisibleCount.value || 1;
-  const clamped = Math.min(Math.max(earliestAllowedStartIndex.value, raw), maxOffset.value);
-  const pageIndex = Math.round(clamped / pageSize);
-  const newStart = Math.min(
-    maxOffset.value,
-    Math.max(earliestAllowedStartIndex.value, pageIndex * pageSize)
-  );
-  windowStart.value = newStart;
-  userAdjustedWindow.value = true;
+  currentPageIndex.value = raw;
 };
 
 function openModal(habit: Habit, date: string) {
@@ -484,10 +512,10 @@ function handleSaved() {
                   <input
                     type="range"
                     class="habit-scroll-range"
-                    :min="earliestAllowedStartIndex"
-                    :max="maxOffset"
-                    :step="clampedVisibleCount || 1"
-                    :value="windowStart"
+                    :min="0"
+                    :max="Math.max(totalPages - 1, 0)"
+                    step="1"
+                    :value="currentPageIndex"
                     @input="handleScrollbarInput"
                   >
                 </div>
@@ -601,17 +629,21 @@ function handleSaved() {
   top: auto;
   bottom: 0;
   margin: 0;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   width: 100%;
   height: 4px;
   border-radius: 9999px;
   background-color: transparent;
+  border: none;
   cursor: pointer;
 }
 .habit-scroll-range:focus-visible {
   outline: none;
 }
 .habit-scroll-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
   appearance: none;
   width: 40px;
   height: 4px;
@@ -619,7 +651,15 @@ function handleSaved() {
   background-color: var(--ui-primary);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
 }
-.habit-scroll-range::-moz-range-thumb,
+.habit-scroll-range::-moz-range-thumb {
+  -moz-appearance: none;
+  appearance: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--ui-primary);
+  border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+}
 .habit-scroll-range::-ms-thumb {
   width: 40px;
   height: 4px;
@@ -629,11 +669,12 @@ function handleSaved() {
 }
 .habit-scroll-range::-webkit-slider-runnable-track,
 .habit-scroll-range::-moz-range-track,
+.habit-scroll-range::-moz-range-progress,
 .habit-scroll-range::-ms-track {
   height: 4px;
   border-radius: 9999px;
   background-color: transparent;
-  border-color: transparent;
+  border: none;
   color: transparent;
 }
 
