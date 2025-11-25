@@ -524,7 +524,7 @@ function handleSaved() {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageLeft"
-                  class="absolute left-1 top-[55%] -translate-y-1/2"
+                  class="absolute left-2 top-[55%] -translate-y-1/2"
                   @click="pageLeft"
                 />
                 <UButton
@@ -538,7 +538,7 @@ function handleSaved() {
                 />
               </div>
               <div class="px-4 sm:px-6 lg:px-8">
-                <div class="relative h-3">
+                <div class="relative h-6">
                   <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
                   <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
                   <div class="habit-scroll-track" />
