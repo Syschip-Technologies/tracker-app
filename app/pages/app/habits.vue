@@ -587,7 +587,7 @@ function handleSaved() {
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative px-4 sm:px-6 lg:px-8"
+                class="relative px-8"
               >
                 <div class="relative">
                   <div class="space-y-1 relative">
@@ -641,27 +641,25 @@ function handleSaved() {
               </div>
                 <UButton
                   icon="i-lucide-chevron-left"
-                  color="neutral"
+                  color="primary"
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageLeft"
-                  class="absolute left-2 top-[55%] -translate-y-1/2 backdrop-blur"
+                  class="absolute left-2.5 top-[55%] -translate-y-1/2 backdrop-blur"
                   @click="pageLeft"
                 />
                 <UButton
                   icon="i-lucide-chevron-right"
-                  color="neutral"
+                  color="primary"
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageRight"
-                  class="absolute right-2 top-[55%] -translate-y-1/2"
+                  class="absolute right-2.5 top-[55%] -translate-y-1/2 backdrop-blur"
                   @click="pageRight"
                 />
               </div>
-              <div class="px-4 sm:px-6 lg:px-8">
+              <div class="px-2">
                 <div class="relative h-6">
-                  <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
-                  <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
                   <div class="habit-scroll-track" />
                   <input
                     type="range"

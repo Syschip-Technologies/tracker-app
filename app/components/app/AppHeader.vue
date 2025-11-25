@@ -275,7 +275,7 @@ const handleExitDemoButton = async () => {
         <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
-            <div class="grid grid-rows-3 w-48 p-2.5">
+            <div class="grid grid-rows-3 w-48 p-2">
               <div class="flex flex-row w-full items-center px-2.5 gap-2 justify-between transition-colors h-full ">
                 <div class="flex items-center gap-2">
                   <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />

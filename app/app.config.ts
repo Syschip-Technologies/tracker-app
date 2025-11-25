@@ -9,6 +9,11 @@ export default defineAppConfig({
         content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw] z-[100]'
       }
     },
+    popover: {
+      slots: {
+        content: 'rounded-sm'
+      }
+    },
     selectMenu: {
       slots: {
         trigger: 'w-fit min-w-0',
@@ -42,7 +47,7 @@ export default defineAppConfig({
       }
     },
     card: {
-      base: 'rounded-xl border border-default/70 bg-elevated'
+      base: 'rounded-md border border-default/70 bg-elevated'
     }
   }
 });

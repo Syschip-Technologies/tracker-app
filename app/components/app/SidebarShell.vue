@@ -294,7 +294,7 @@ watch(sidebarWidth, () => {
   <div v-if="autoCollapse && !open && !headerAnchored" class="fixed left-0 top-0 bottom-0 z-40">
     <!-- subtle visible handle -->
     <div
-      class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-md"
+      class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-sm"
       @mouseenter="onEnterEdge"
       aria-label="Open sidebar"
     />
@@ -317,7 +317,7 @@ watch(sidebarWidth, () => {
     <div
       v-show="open || !autoCollapse"
       :class="[
-        'app-sidebar border border-default shadow-sm rounded-r-xs',
+        'app-sidebar border border-default shadow-sm rounded-r-sm',
         autoCollapse ? '' : 'backdrop-blur-md'
       ]"
       :style="sidebarStyle"
@@ -426,7 +426,7 @@ watch(sidebarWidth, () => {
             <UPopover
               v-model:open="layoutPopoverOpen"
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"
-              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
+              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-sm shadow-md' }"
             >
               <UButton
                 color="neutral"
@@ -462,7 +462,7 @@ watch(sidebarWidth, () => {
             <UPopover
               v-model:open="otherOptionsPopoverOpen"
               :content="{ side: 'right', align: 'center', sideOffset: 20 }"
-              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-md shadow-md' }"
+              :ui="{ content: 'bg-[var(--app-sidebar-bg)] ring ring-default rounded-sm shadow-md' }"
             >
               <UButton
                 color="neutral"
