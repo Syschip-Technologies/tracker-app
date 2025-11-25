@@ -83,6 +83,34 @@ const keyToDate = (key: string) => {
 
 const todayKey = computed(() => makeTodayKey());
 
+const DAY_WIDTH_PX = 36; // tile width (px)
+const DAY_GAP_PX = 12; // horizontal gap between days (px)
+const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
+
+const timelineRef = ref<HTMLElement | null>(null);
+const visibleCount = ref<number>(0);
+const windowStart = ref(0);
+const userAdjustedWindow = ref(false);
+const initialLayoutReady = ref(false);
+const viewBootstrapped = ref(false);
+
+const clampedVisibleCount = computed(() => {
+  const DEFAULT_WINDOW_DAYS = 14;
+  const total = allDays.value.length;
+  if (!total) return 0;
+  const base = visibleCount.value || Math.min(DEFAULT_WINDOW_DAYS, total);
+  return Math.min(base, total);
+});
+
+const maxOffset = computed(() => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count || total <= count) return 0;
+  return total - count;
+});
+
+const viewReady = computed(() => initialLayoutReady.value && viewBootstrapped.value);
+
 const earliestStartDate = computed<string | null>(() => {
   if (!habits.value?.length) return null;
   return habits.value.reduce(
@@ -119,16 +147,9 @@ const allDays = computed<string[]>(() => {
   return list;
 });
 
-const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 12; // horizontal gap between days (px)
-const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
-
-const timelineRef = ref<HTMLElement | null>(null);
-const visibleCount = ref<number>(0);
-const windowStart = ref(0);
-const userAdjustedWindow = ref(false);
-
 // Earliest index the window is allowed to scroll back to, based on logs / 30 days ago.
+// We compute the earliest *window start* such that the window still contains the limit day,
+// so near the boundary paging continues to move in full window-sized steps.
 const earliestAllowedStartIndex = computed(() => {
   const days = allDays.value;
   const total = days.length;
@@ -150,23 +171,12 @@ const earliestAllowedStartIndex = computed(() => {
     limitKey = earliestLogged;
   }
 
-  const idx = days.findIndex(d => d >= limitKey);
-  return idx === -1 ? 0 : idx;
-});
+  const count = clampedVisibleCount.value || Math.min(14, total);
+  const idx = days.findIndex((d) => d >= limitKey);
+  if (idx === -1) return 0;
 
-const clampedVisibleCount = computed(() => {
-  const DEFAULT_WINDOW_DAYS = 14;
-  const total = allDays.value.length;
-  if (!total) return 0;
-  const base = visibleCount.value || Math.min(DEFAULT_WINDOW_DAYS, total);
-  return Math.min(base, total);
-});
-
-const maxOffset = computed(() => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count || total <= count) return 0;
-  return total - count;
+  const earliestStartForLimit = Math.max(0, idx - count + 1);
+  return earliestStartForLimit;
 });
 
 const visibleDays = computed<string[]>(() => {
@@ -265,6 +275,10 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   } else {
     ensureWindowPinnedToToday();
   }
+
+  if (!initialLayoutReady.value) {
+    initialLayoutReady.value = true;
+  }
 };
 
 const syncEntriesForRange = async () => {
@@ -298,6 +312,8 @@ onMounted(async () => {
   } else {
     recomputeVisibleCount(0, { force: true });
   }
+
+  viewBootstrapped.value = true;
 });
 
 watch(
@@ -389,178 +405,194 @@ function handleSaved() {
 
 <template>
   <section class="-mt-6 pb-6 sm:-mt-8">
-    <div v-if="loading" class="px-4 sm:px-6 lg:px-8 py-8">
-      <div class="space-y-4">
-        <div class="flex items-center gap-3">
-          <USkeleton class="h-6 w-36" />
-          <USkeleton class="h-6 w-20" />
+    <ClientOnly>
+      <template #fallback>
+        <div class="px-4 sm:px-6 lg:px-8 py-8">
+          <div class="space-y-4">
+            <div class="flex items-center gap-3">
+              <USkeleton class="h-6 w-36" />
+              <USkeleton class="h-6 w-20" />
+            </div>
+            <USkeleton class="h-24 w-full" />
+            <USkeleton class="h-24 w-full" />
+            <USkeleton class="h-24 w-2/3" />
+          </div>
         </div>
-        <USkeleton class="h-24 w-full" />
-        <USkeleton class="h-24 w-full" />
-        <USkeleton class="h-24 w-2/3" />
-      </div>
-    </div>
+      </template>
 
-    <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
-      <div class="overflow-x-hidden">
-        <div class="grid grid-cols-[16rem_minmax(0,1fr)]">
-          <!-- Header row -->
-          <div
-            class="sticky left-0 z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
-          />
-          <div class="border-b border-default/40">
+      <div v-if="!viewReady" class="px-4 sm:px-6 lg:px-8 py-8">
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <USkeleton class="h-6 w-36" />
+            <USkeleton class="h-6 w-20" />
+          </div>
+          <USkeleton class="h-24 w-full" />
+          <USkeleton class="h-24 w-full" />
+          <USkeleton class="h-24 w-2/3" />
+        </div>
+      </div>
+
+      <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
+        <div class="overflow-x-hidden">
+          <div class="grid grid-cols-[16rem_minmax(0,1fr)]">
+            <!-- Header row -->
             <div
-              ref="timelineRef"
-              class="relative px-4 py-2 sm:px-6 lg:px-8"
-            >
+              class="sticky left-0 z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
+            />
+            <div class="border-b border-default/40">
               <div
-                class="habit-timeline-grid grid gap-3"
-                :style="timelineColsStyle"
+                ref="timelineRef"
+                class="relative px-4 py-2 sm:px-6 lg:px-8"
               >
                 <div
-                  v-for="d in visibleDays"
-                  :key="d"
-                  class="text-center"
+                  class="habit-timeline-grid grid gap-3"
+                  :style="timelineColsStyle"
                 >
-                  <div class="text-[11px] text-muted">
-                    {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
-                  </div>
-                  <div class="text-sm font-semibold text-default">
-                    {{ new Date(d + 'T00:00:00').getDate() }}
-                  </div>
-                </div>
-              </div>
-              <UButton
-                icon="i-lucide-chevron-left"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                :disabled="!canPageLeft"
-                class="absolute left-4 top-1/2 -translate-y-1/2"
-                @click="pageLeft"
-              />
-              <UButton
-                icon="i-lucide-chevron-right"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                :disabled="!canPageRight"
-                class="absolute right-4 top-1/2 -translate-y-1/2"
-                @click="pageRight"
-              />
-            </div>
-            <div class="px-4 pb-2 sm:px-6 lg:px-8">
-              <div class="relative h-6">
-                <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
-                <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
-                <input
-                  type="range"
-                  class="habit-scroll-range"
-                  :min="earliestAllowedStartIndex"
-                  :max="maxOffset"
-                  :step="clampedVisibleCount || 1"
-                  :value="windowStart"
-                  @input="handleScrollbarInput"
-                >
-              </div>
-            </div>
-          </div>
-
-          <!-- Habits rows -->
-          <template v-for="habit in habits" :key="habit.id">
-            <!-- Info + actions (sticky) -->
-            <div
-              class="border-t border-default/40 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
-            >
-              <div class="flex items-stretch gap-2 py-3 pr-4">
-                <div class="min-w-0 flex-1">
-                  <div class="text-sm font-semibold text-default leading-snug break-words">
-                    {{ habit.title }}
-                  </div>
-                  <div class="mt-1 text-xs text-muted flex flex-wrap items-center gap-2 leading-snug">
-                    <template
-                      v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
-                    >
-                      <span>
-                        {{ normalizeDirection(habit.currentConfig.direction) === 'at-most' ? 'Limit to' : 'At least' }}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {{ formatBooleanFrequency(habit.currentConfig.boolean) }}
-                      </span>
-                    </template>
-                    <template
-                      v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
-                    >
-                      <span>
-                        {{ formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction) }}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {{ formatMeasuredCadence(habit.currentConfig.measured) }}
-                      </span>
-                    </template>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-end gap-1 shrink-0 w-[88px]">
-                  <UButton
-                    size="xs"
-                    color="primary"
-                    class="flex flex-col items-center justify-center leading-tight px-2 py-1"
-                    @click="openModal(habit, todayKey)"
-                  >
-                    <span>Log</span>
-                    <span>Today</span>
-                  </UButton>
-                  <UDropdownMenu :items="[[{ label: 'Show chart (coming soon)', disabled: true }]]">
-                    <UButton
-                      icon="i-lucide-more-vertical"
-                      color="neutral"
-                      variant="ghost"
-                      size="xs"
-                    />
-                  </UDropdownMenu>
-                </div>
-              </div>
-            </div>
-
-            <!-- Tiles -->
-            <div class="border-t border-default/40">
-              <div class="px-4 py-3 sm:px-6 lg:px-8">
-                <div class="habit-timeline-grid grid gap-3" :style="timelineColsStyle">
                   <div
                     v-for="d in visibleDays"
-                    :key="d + habit.id"
-                    class="flex items-center justify-center"
+                    :key="d"
+                    class="text-center"
                   >
-                    <button
-                      class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
-                      :class="colorClass(tileStateFor(habit, d))"
-                      @click="openModal(habit, d)"
-                    >
-                      <span
-                        v-if="tileStateFor(habit, d).badge"
-                        class="text-[11px] font-semibold text-default"
-                      >
-                        {{ tileStateFor(habit, d).badge }}
-                      </span>
-                    </button>
+                    <div class="text-[11px] text-muted">
+                      {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+                    </div>
+                    <div class="text-sm font-semibold text-default">
+                      {{ new Date(d + 'T00:00:00').getDate() }}
+                    </div>
                   </div>
+                </div>
+                <UButton
+                  icon="i-lucide-chevron-left"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :disabled="!canPageLeft"
+                  class="absolute left-4 top-1/2 -translate-y-1/2"
+                  @click="pageLeft"
+                />
+                <UButton
+                  icon="i-lucide-chevron-right"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :disabled="!canPageRight"
+                  class="absolute right-4 top-1/2 -translate-y-1/2"
+                  @click="pageRight"
+                />
+              </div>
+              <div class="px-4 pb-2 sm:px-6 lg:px-8">
+                <div class="relative h-6">
+                  <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
+                  <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
+                  <input
+                    type="range"
+                    class="habit-scroll-range"
+                    :min="earliestAllowedStartIndex"
+                    :max="maxOffset"
+                    :step="clampedVisibleCount || 1"
+                    :value="windowStart"
+                    @input="handleScrollbarInput"
+                  >
                 </div>
               </div>
             </div>
-          </template>
-        </div>
-      </div>
-    </div>
 
-    <HabitDayModal
-      v-model:open="modalOpen"
-      :habit="modalHabit"
-      :date="modalDate"
-      @saved="handleSaved"
-    />
+            <!-- Habits rows -->
+            <template v-for="habit in habits" :key="habit.id">
+              <!-- Info + actions (sticky) -->
+              <div
+                class="border-t border-default/40 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
+              >
+                <div class="flex items-stretch gap-2 py-3 pr-4">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold text-default leading-snug break-words">
+                      {{ habit.title }}
+                    </div>
+                    <div class="mt-1 text-xs text-muted flex flex-wrap items-center gap-2 leading-snug">
+                      <template
+                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
+                      >
+                        <span>
+                          {{ normalizeDirection(habit.currentConfig.direction) === 'at-most' ? 'Limit to' : 'At least' }}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {{ formatBooleanFrequency(habit.currentConfig.boolean) }}
+                        </span>
+                      </template>
+                      <template
+                        v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
+                      >
+                        <span>
+                          {{ formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction) }}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {{ formatMeasuredCadence(habit.currentConfig.measured) }}
+                        </span>
+                      </template>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-end gap-1 shrink-0 w-[88px]">
+                    <UButton
+                      size="xs"
+                      color="primary"
+                      class="flex flex-col items-center justify-center leading-tight px-2 py-1"
+                      @click="openModal(habit, todayKey)"
+                    >
+                      <span>Log</span>
+                      <span>Today</span>
+                    </UButton>
+                    <UDropdownMenu :items="[[{ label: 'Show chart (coming soon)', disabled: true }]]">
+                      <UButton
+                        icon="i-lucide-more-vertical"
+                        color="neutral"
+                        variant="ghost"
+                        size="xs"
+                      />
+                    </UDropdownMenu>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tiles -->
+              <div class="border-t border-default/40">
+                <div class="px-4 py-3 sm:px-6 lg:px-8">
+                  <div class="habit-timeline-grid grid gap-3" :style="timelineColsStyle">
+                    <div
+                      v-for="d in visibleDays"
+                      :key="d + habit.id"
+                      class="flex items-center justify-center"
+                    >
+                      <button
+                        class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
+                        :class="colorClass(tileStateFor(habit, d))"
+                        @click="openModal(habit, d)"
+                      >
+                        <span
+                          v-if="tileStateFor(habit, d).badge"
+                          class="text-[11px] font-semibold text-default"
+                        >
+                          {{ tileStateFor(habit, d).badge }}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <HabitDayModal
+          v-model:open="modalOpen"
+          :habit="modalHabit"
+          :date="modalDate"
+          @saved="handleSaved"
+        />
+      </div>
+    </ClientOnly>
   </section>
 </template>
 

@@ -51,9 +51,7 @@ const footerLinks = {
 
     <!-- Page -->
     <main class="flex-1">
-      <UContainer class="py-12 sm:py-16">
-        <slot />
-      </UContainer>
+      <slot />
     </main>
 
     <!-- Footer -->
