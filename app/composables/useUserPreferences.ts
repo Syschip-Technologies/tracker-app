@@ -49,6 +49,7 @@ const writeLocalCache = (prefs: UserPreferences, updatedAt: string | null) => {
 export function useUserPreferences() {
   const colorMode = import.meta.client ? useColorMode() : { preference: 'system' as const };
   const user = useSupabaseUser();
+  const { isDemoMode } = useDemoMode();
   const baseDefaults: UserPreferences = {
     ...schemaDefaults
   };
@@ -146,7 +147,7 @@ export function useUserPreferences() {
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
     ...baseDefaults,
-    ...cookieDefaults
+    ...(isDemoMode.value ? {} : cookieDefaults)
   }));
 
   const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
@@ -167,11 +168,13 @@ export function useUserPreferences() {
     document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
 
-    // Persist as cookies for SSR pre-paint
-    try {
-      document.cookie = `tracker-font-body=${encodeURIComponent(String(bodyFont))};path=/;max-age=31536000`;
-      document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
-    } catch {}
+    // Persist as cookies for SSR pre-paint (skip in demo mode to keep demo preferences ephemeral)
+    if (!isDemoMode.value) {
+      try {
+        document.cookie = `tracker-font-body=${encodeURIComponent(String(bodyFont))};path=/;max-age=31536000`;
+        document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
+      } catch {}
+    }
   };
 
   const applyNeutralPalette = (palette: NeutralPalette) => {
@@ -181,10 +184,12 @@ export function useUserPreferences() {
     const target = isDark ? palette : 'neutral';
     if (!app.ui) app.ui = {};
     app.ui.colors = { ...(app.ui.colors || {}), neutral: target };
-    // Keep SSR and pre-paint in sync
+    // Keep SSR and pre-paint in sync (but do not persist cookies in demo mode)
     try {
       document.documentElement.setAttribute('data-neutral', palette as unknown as string);
-      document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
+      if (!isDemoMode.value) {
+        document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
+      }
     } catch {}
   };
 
@@ -219,7 +224,9 @@ export function useUserPreferences() {
       if (currentNeutral !== merged.neutralPalette) {
         applyNeutralPalette(merged.neutralPalette);
       }
-      writeLocalCache(merged, manualUpdatedAt.value);
+      if (!isDemoMode.value) {
+        writeLocalCache(merged, manualUpdatedAt.value);
+      }
     }
     // server: no remap
 
@@ -229,9 +236,11 @@ export function useUserPreferences() {
   };
 
   if (import.meta.client && !isHydrated.value) {
-    const cached = readLocalCache();
-    if (cached) {
-      applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+    if (!isDemoMode.value) {
+      const cached = readLocalCache();
+      if (cached) {
+        applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+      }
     }
     isHydrated.value = true;
   }
@@ -327,9 +336,11 @@ export function useUserPreferences() {
     }
     const stamp = manualUpdatedAt.value ?? new Date().toISOString();
     manualUpdatedAt.value = stamp;
-    writeLocalCache(state.value, stamp);
-    if (user.value) {
-      pushPreferences(state.value);
+    if (!isDemoMode.value) {
+      writeLocalCache(state.value, stamp);
+      if (user.value) {
+        pushPreferences(state.value);
+      }
     }
   }, 600);
 
@@ -340,7 +351,9 @@ export function useUserPreferences() {
       const stamp = new Date().toISOString();
       manualUpdatedAt.value = stamp;
       isDirty.value = true;
-      schedulePersist();
+      if (!isDemoMode.value) {
+        schedulePersist();
+      }
     },
     { deep: true }
   );
@@ -375,7 +388,9 @@ export function useUserPreferences() {
     if (state.value.sidebarPinned === value) return;
     state.value = { ...state.value, sidebarPinned: value };
     if (import.meta.client) {
-      try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+      if (!isDemoMode.value) {
+        try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+      }
     }
   };
 
@@ -427,10 +442,12 @@ export function useUserPreferences() {
     if (state.value.diaryYear === nextYear && state.value.diaryMonth === nextMonth) return;
     state.value = { ...state.value, diaryYear: nextYear, diaryMonth: nextMonth };
     if (import.meta.client) {
-      try {
-        document.cookie = `tracker-diary-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
-        document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
-      } catch {}
+      if (!isDemoMode.value) {
+        try {
+          document.cookie = `tracker-diary-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
+          document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
+        } catch {}
+      }
     }
   };
 
@@ -439,7 +456,9 @@ export function useUserPreferences() {
     if (state.value.diaryMonth === nextMonth) return;
     state.value = { ...state.value, diaryMonth: nextMonth };
     if (import.meta.client) {
-      try { document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch {}
+      if (!isDemoMode.value) {
+        try { document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch {}
+      }
     }
   };
 
@@ -447,9 +466,37 @@ export function useUserPreferences() {
     if (state.value.diaryShowMonths === value) return;
     state.value = { ...state.value, diaryShowMonths: value };
     if (import.meta.client) {
-      try { document.cookie = `tracker-diary-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+      if (!isDemoMode.value) {
+        try { document.cookie = `tracker-diary-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+      }
     }
   };
+
+  if (import.meta.client) {
+    const preDemoSnapshot = useState<UserPreferences | null>('user.preferences.preDemoSnapshot', () => null);
+    const preDemoUpdatedAt = useState<string | null>('user.preferences.preDemoUpdatedAt', () => null);
+
+    watch(
+      () => isDemoMode.value,
+      (active, wasActive) => {
+        if (active === wasActive) return;
+
+        if (active) {
+          if (!preDemoSnapshot.value) {
+            preDemoSnapshot.value = { ...state.value };
+            preDemoUpdatedAt.value = manualUpdatedAt.value;
+          }
+          applyPreferences(baseDefaults, { updatedAt: null });
+        } else {
+          if (preDemoSnapshot.value) {
+            applyPreferences(preDemoSnapshot.value, { updatedAt: preDemoUpdatedAt.value });
+          }
+          preDemoSnapshot.value = null;
+          preDemoUpdatedAt.value = null;
+        }
+      }
+    );
+  }
 
   // removed setNeutralColor
 
