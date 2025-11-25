@@ -91,25 +91,6 @@ const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = ref<number>(0);
 const windowStart = ref(0);
 const userAdjustedWindow = ref(false);
-const initialLayoutReady = ref(false);
-const viewBootstrapped = ref(false);
-
-const clampedVisibleCount = computed(() => {
-  const DEFAULT_WINDOW_DAYS = 14;
-  const total = allDays.value.length;
-  if (!total) return 0;
-  const base = visibleCount.value || Math.min(DEFAULT_WINDOW_DAYS, total);
-  return Math.min(base, total);
-});
-
-const maxOffset = computed(() => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count || total <= count) return 0;
-  return total - count;
-});
-
-const viewReady = computed(() => initialLayoutReady.value && viewBootstrapped.value);
 
 const earliestStartDate = computed<string | null>(() => {
   if (!habits.value?.length) return null;
@@ -177,6 +158,21 @@ const earliestAllowedStartIndex = computed(() => {
 
   const earliestStartForLimit = Math.max(0, idx - count + 1);
   return earliestStartForLimit;
+});
+
+const clampedVisibleCount = computed(() => {
+  const DEFAULT_WINDOW_DAYS = 14;
+  const total = allDays.value.length;
+  if (!total) return 0;
+  const base = visibleCount.value || Math.min(DEFAULT_WINDOW_DAYS, total);
+  return Math.min(base, total);
+});
+
+const maxOffset = computed(() => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count || total <= count) return 0;
+  return total - count;
 });
 
 const visibleDays = computed<string[]>(() => {
@@ -275,10 +271,6 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   } else {
     ensureWindowPinnedToToday();
   }
-
-  if (!initialLayoutReady.value) {
-    initialLayoutReady.value = true;
-  }
 };
 
 const syncEntriesForRange = async () => {
@@ -291,7 +283,6 @@ const syncEntriesForRange = async () => {
 onMounted(async () => {
   // Ensure habits list is loaded using shared cached loader.
   await habitsApi.refresh({ silent: habits.value.length > 0 });
-  await syncEntriesForRange();
 
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
@@ -300,21 +291,21 @@ onMounted(async () => {
       recomputeVisibleCount(entry.contentRect.width);
     });
   }
-
-  await nextTick();
-  const el = timelineRef.value;
-  if (el) {
-    const width = el.getBoundingClientRect().width;
-    if (resizeObserver) {
-      resizeObserver.observe(el);
-    }
-    recomputeVisibleCount(width, { force: true });
-  } else {
-    recomputeVisibleCount(0, { force: true });
-  }
-
-  viewBootstrapped.value = true;
+  // Entries fill in tile states but do not affect layout, so we can
+  // load them without blocking initial UI.
+  syncEntriesForRange();
 });
+
+watch(
+  () => timelineRef.value,
+  (el) => {
+    if (!el || !resizeObserver) return;
+    const width = el.getBoundingClientRect().width;
+    if (!width) return;
+    recomputeVisibleCount(width, { force: true });
+    resizeObserver.observe(el);
+  }
+);
 
 watch(
   () => allDays.value.slice(),
@@ -420,7 +411,7 @@ function handleSaved() {
         </div>
       </template>
 
-      <div v-if="!viewReady" class="px-4 sm:px-6 lg:px-8 py-8">
+      <div v-if="loading" class="px-4 sm:px-6 lg:px-8 py-8">
         <div class="space-y-4">
           <div class="flex items-center gap-3">
             <USkeleton class="h-6 w-36" />

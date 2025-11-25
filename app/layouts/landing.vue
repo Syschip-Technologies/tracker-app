@@ -21,7 +21,7 @@ const footerLinks = {
   <div class="landing-layout min-h-screen bg-default text-default flex flex-col">
     <!-- Top Nav -->
     <header class="border-b border-default/60 bg-default/80 backdrop-blur sticky top-0 z-10">
-      <UContainer class="py-3">
+      <UContainer class="py-2 !px-3 sm:!px-4 lg:!px-6">
         <div class="grid grid-cols-3 items-center font-display w-full">
           <!-- Left: Logo -->
           <div class="flex items-center gap-2">
