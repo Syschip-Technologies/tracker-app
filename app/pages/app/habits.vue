@@ -7,7 +7,7 @@ definePageMeta({ appView: 'habits' });
 
 const habitsManager = useHabitsManager();
 const habitsApi = useHabitsApi();
-const { items: habits } = habitsApi;
+const { items: habits, loading: habitsLoading } = habitsApi;
 const { byDate, fetchEntries } = useHabitEntries();
 
 const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
@@ -170,7 +170,7 @@ const canPageRight = computed(() => {
   return windowStart.value + count < total;
 });
 
-const loading = ref(false);
+const loading = computed(() => habitsLoading.value && habits.value.length === 0);
 const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
@@ -240,11 +240,9 @@ const syncEntriesForRange = async () => {
 };
 
 onMounted(async () => {
-  loading.value = true;
   // Ensure habits list is loaded using shared cached loader.
-  await habitsApi.refresh({ silent: true });
+  await habitsApi.refresh({ silent: habits.value.length > 0 });
   await syncEntriesForRange();
-  loading.value = false;
 
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
