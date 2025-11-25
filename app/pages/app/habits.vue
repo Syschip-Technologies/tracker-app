@@ -513,6 +513,7 @@ function handleSaved() {
                 <div class="relative h-3">
                   <div class="absolute inset-x-0 top-0 h-px bg-default/40" />
                   <div class="absolute inset-x-0 bottom-0 h-px bg-default/40" />
+                  <div class="habit-scroll-track" />
                   <input
                     type="range"
                     class="habit-scroll-range"
@@ -641,6 +642,7 @@ function handleSaved() {
   border-radius: 9999px;
   background-color: transparent;
   border: none;
+  z-index: 10;
   cursor: pointer;
 }
 .habit-scroll-range:focus-visible {
@@ -654,25 +656,6 @@ function handleSaved() {
   border-radius: 9999px;
   background-color: var(--ui-primary);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
-  background-image:
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--ui-border) 70%, transparent),
-      color-mix(in srgb, var(--ui-border) 70%, transparent)
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--ui-border) 85%, transparent),
-      color-mix(in srgb, var(--ui-border) 85%, transparent)
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--ui-border) 85%, transparent),
-      color-mix(in srgb, var(--ui-border) 85%, transparent)
-    );
-  background-repeat: no-repeat;
-  background-position: center center, left 1px center, right 1px center;
-  background-size: 70% 2px, 1px 4px, 1px 4px;
 }
 .habit-scroll-range::-moz-range-thumb {
   -moz-appearance: none;
@@ -682,25 +665,6 @@ function handleSaved() {
   border-radius: 9999px;
   background-color: var(--ui-primary);
   border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
-  background-image:
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--ui-border) 70%, transparent),
-      color-mix(in srgb, var(--ui-border) 70%, transparent)
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--ui-border) 85%, transparent),
-      color-mix(in srgb, var(--ui-border) 85%, transparent)
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--ui-border) 85%, transparent),
-      color-mix(in srgb, var(--ui-border) 85%, transparent)
-    );
-  background-repeat: no-repeat;
-  background-position: center center, left 1px center, right 1px center;
-  background-size: 70% 2px, 1px 4px, 1px 4px;
 }
 .habit-scroll-range::-ms-thumb {
   width: 40px;
@@ -708,25 +672,6 @@ function handleSaved() {
   border-radius: 9999px;
   background-color: var(--ui-primary);
   border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
-  background-image:
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--ui-border) 70%, transparent),
-      color-mix(in srgb, var(--ui-border) 70%, transparent)
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--ui-border) 85%, transparent),
-      color-mix(in srgb, var(--ui-border) 85%, transparent)
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--ui-border) 85%, transparent),
-      color-mix(in srgb, var(--ui-border) 85%, transparent)
-    );
-  background-repeat: no-repeat;
-  background-position: center center, left 1px center, right 1px center;
-  background-size: 70% 2px, 1px 4px, 1px 4px;
 }
 .habit-scroll-range::-webkit-slider-runnable-track,
 .habit-scroll-range::-moz-range-track,
@@ -737,6 +682,36 @@ function handleSaved() {
   background-color: transparent;
   border: none;
   color: transparent;
+}
+
+.habit-scroll-track {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 4px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ui-border) 70%, transparent);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.habit-scroll-track::before,
+.habit-scroll-track::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ui-border) 85%, transparent);
+}
+.habit-scroll-track::before {
+  left: 0;
+}
+.habit-scroll-track::after {
+  right: 0;
 }
 
 .habit-timeline-grid {
