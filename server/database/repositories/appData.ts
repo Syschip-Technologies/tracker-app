@@ -2,7 +2,7 @@ import { getDb } from '../client';
 import { dayHabits, days, habits } from '../schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
-import { appDataUpsertSchema, dayEntrySchema, habitSchema } from '~~/lib/domain/appData';
+import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
 
 const nowIso = () => new Date().toISOString();
@@ -53,7 +53,7 @@ export async function fetchAppData(userId: string): Promise<AppData> {
 
     const habitEntries: AppData['habits'] = [];
     for (const row of habitRows) {
-      const result = habitSchema.safeParse({
+      const result = appDataHabitSchema.safeParse({
         id: row.id,
         title: row.title,
         startDate: row.startDate,

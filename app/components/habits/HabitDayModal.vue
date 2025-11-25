@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue';
-import type { HabitEntry, HabitV2, HabitEntryInput } from '~~/lib/domain/habits';
+import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 import { didHabitPeriodBecomeSatisfied } from '~~/lib/domain/habitProgress';
 import { useHabitEntries } from '~/composables/useHabitEntries';
 
 const props = defineProps<{
   open: boolean
-  habit: HabitV2 | null
+  habit: Habit | null
   date: string | null
 }>();
 

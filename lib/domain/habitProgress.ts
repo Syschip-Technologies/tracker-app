@@ -1,4 +1,4 @@
-import type { HabitEntry, HabitGoalDirection, HabitV2 } from './habits';
+import type { HabitEntry, HabitGoalDirection, Habit } from './habits';
 
 export type HabitTileColor = 'success' | 'warning' | 'error' | 'neutral';
 
@@ -84,7 +84,7 @@ function isPast(dateKey: string, todayKey: string): boolean {
  * - Missed entries treated as neutral or not-done based on missedEntryMode.
  */
 export function getHabitDayTileState(
-  habit: HabitV2,
+  habit: Habit,
   entry: HabitEntry | undefined,
   dateKey: string,
   todayKey: string
@@ -207,7 +207,7 @@ export function getHabitDayTileState(
  * - For boolean habits, we use boolean.interval + boolean.unit.
  * - For measured habits, we use measured.cadenceInterval + cadenceUnit.
  */
-export function getHabitPeriodBounds(habit: HabitV2, dateKey: string): { start: string; end: string } {
+export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: string; end: string } {
   const config = habit.currentConfig;
   if (!config) {
     return { start: dateKey, end: dateKey };
@@ -277,7 +277,7 @@ export function getHabitPeriodBounds(habit: HabitV2, dateKey: string): { start: 
  * returning total value and whether the goal is satisfied for that period.
  */
 export function getHabitPeriodStatus(
-  habit: HabitV2,
+  habit: Habit,
   entries: HabitEntry[],
   dateKey: string
 ): HabitPeriodStatus {
@@ -332,7 +332,7 @@ export function getHabitPeriodStatus(
  * confirm transitions a period from "not satisfied" to "satisfied".
  */
 export function didHabitPeriodBecomeSatisfied(
-  habit: HabitV2,
+  habit: Habit,
   before: HabitEntry[],
   after: HabitEntry[],
   dateKey: string
@@ -347,7 +347,8 @@ export function didHabitPeriodBecomeSatisfied(
 // Measured helpers
 // ---------------------------------------------------------------------------
 
-type MeasuredConfig = NonNullable<NonNullable<HabitV2['currentConfig']>['measured']>;
+type MeasuredConfig = NonNullable<NonNullable<Habit['currentConfig']>['measured']>;
+
 
 function timePartsToSeconds(parts: { hh?: number | null; mm?: number | null; ss?: number | null }, fmt?: string | null) {
   if (!parts) return 0;

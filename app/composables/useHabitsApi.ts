@@ -1,7 +1,7 @@
-import type { HabitCreateInput, HabitConfigInput, HabitV2 } from '~/lib/domain/habits'
+import type { HabitCreateInput, HabitConfigInput, Habit } from '~/lib/domain/habits'
 
-const HABITS_STORAGE_KEY = 'tracker.habits.v2';
-const HABITS_LAST_KEY = 'tracker.habits.last.v2';
+const HABITS_STORAGE_KEY = 'tracker.habits';
+const HABITS_LAST_KEY = 'tracker.habits.last';
 const HABITS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 type RetryError = { response?: { status?: number }; statusCode?: number };
@@ -50,7 +50,7 @@ export type ModalHabit = {
 }
 
 export function useHabitsApi() {
-  const items = useState<HabitV2[]>('habits.api.items', () => []);
+  const items = useState<Habit[]>('habits.api.items', () => []);
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.api.lastFetched', () => null);
@@ -65,7 +65,7 @@ export function useHabitsApi() {
     try {
       const raw = localStorage.getItem(HABITS_STORAGE_KEY);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as HabitV2[];
+      const parsed = JSON.parse(raw) as Habit[];
       return Array.isArray(parsed) ? parsed : null;
     } catch (err) {
       console.warn('[useHabitsApi] Failed to read cached habits', err);
@@ -146,7 +146,7 @@ export function useHabitsApi() {
     const p = (async () => {
       try {
         const res = await retryWithBackoff(
-          () => $fetch<HabitV2[]>('/api/habits'),
+          () => $fetch<Habit[]>('/api/habits'),
           {
             maxRetries: 3,
             initialDelay: 300,
@@ -260,7 +260,7 @@ export function useHabitsApi() {
   const updateHabitFromModal = async (
     habitId: string,
     modalHabit: ModalHabit,
-    opts: { applyScope?: 'future' | 'history'; original?: HabitV2 }
+    opts: { applyScope?: 'future' | 'history'; original?: Habit }
   ) => {
     const orig = opts.original;
     const patch: Partial<HabitCreateInput> = {};
@@ -308,7 +308,7 @@ export function useHabitsApi() {
 
   const createFromModal = async (modalHabit: ModalHabit) => {
     const payload = mapModalToCreate(modalHabit)
-    const created = await $fetch<HabitV2>('/api/habits', { method: 'POST', body: payload })
+    const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload })
     await refresh({ force: true, silent: true })
     return created
   }

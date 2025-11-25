@@ -9,7 +9,7 @@ import {
   habitConfigInputSchema,
   habitEntryInputSchema,
   habitEntryUpdateSchema,
-  habitSchemaV2,
+  habitSchema,
   habitConfigVersionSchema,
   habitEntrySchema,
   type HabitCreateInput,
@@ -85,7 +85,7 @@ function mapConfig(row?: HabitConfigRow | null) {
 }
 
 function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null, hasEntries = false) {
-  return habitSchemaV2.parse({
+  return habitSchema.parse({
     id: row.id,
     title: row.title,
     description: row.description ?? null,
