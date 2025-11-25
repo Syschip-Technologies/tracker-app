@@ -1,13 +1,15 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* Theme customizations */
+/* ==========================================================================
+   Design tokens & Tailwind @theme
+   --------------------------------------------------------------------------
+   - Global radii, colors, and component tokens live in @theme and CSS vars.
+   - Keep only design tokens here; no layout or component-specific styles.
+   ========================================================================== */
 @theme {
   --ui-radius: 0.5rem;
 }
-
-/* Custom palettes (static) */
-
 
 :root {
   /* Font family defaults; actual values are injected pre-paint */
@@ -107,6 +109,10 @@
   --ui-ghost-outline: var(--ui-color-neutral-800);
 }
 
+/* ==========================================================================
+   Global base styles & typography
+   ========================================================================== */
+
 body {
   font-family: var(--font-sans, var(--font-sans-default));
   font-feature-settings: "liga", "kern";
@@ -122,6 +128,7 @@ body {
   font-family: var(--font-display, var(--font-display-default));
 }
 
+/* App shell */
 .app-sidebar {
   border-top-right-radius: var(--ui-radius, 0.5rem);
   border-bottom-right-radius: var(--ui-radius, 0.5rem);
@@ -129,8 +136,11 @@ body {
 }
 
 
-
-/* Pre-declare all available fonts so Nuxt Fonts processes them at build time */
+/* ==========================================================================
+   Font utility classes
+   --------------------------------------------------------------------------
+   Pre-declare all available fonts so Nuxt Fonts processes them at build time.
+   ========================================================================== */
 .font-ibm-plex-sans { font-family: 'IBM Plex Sans', sans-serif; }
 .font-figtree { font-family: 'Figtree', sans-serif; }
 .font-source-sans-3 { font-family: 'Source Sans 3', sans-serif; }
@@ -138,6 +148,7 @@ body {
 .font-inter { font-family: 'Inter', sans-serif; }
 .font-geist { font-family: 'Geist', sans-serif; }
 
+/* Generic fade transition used by various overlays */
 .fade-enter-active,
 .fade-leave-active { transition: opacity 150ms ease; }
 .fade-enter-from,
