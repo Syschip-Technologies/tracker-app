@@ -19,7 +19,7 @@ const faqs = [
 
 <template>
   <section class="py-8 lg:py-12">
-    <div class="mx-auto w-full max-w-screen-2xl px-3 sm:px-4 lg:px-6">
+    <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
       <div class="text-center max-w-2xl mx-auto">
         <h1 class="font-display text-3xl sm:text-4xl font-semibold tracking-tight">Simple, fair pricing</h1>
         <p class="text-muted mt-3">Start free. Upgrade when you’re ready.</p>
