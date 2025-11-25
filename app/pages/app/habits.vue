@@ -491,7 +491,7 @@ function handleSaved() {
 
       <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
         <div class="overflow-x-hidden">
-          <div class="grid grid-cols-[16rem_minmax(0,1fr)]">
+          <div class="grid grid-cols-[minmax(16rem,max-content)_minmax(0,1fr)]">
             <!-- Header row -->
             <div
               class="sticky z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
@@ -524,7 +524,7 @@ function handleSaved() {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageLeft"
-                  class="absolute left-2 top-[55%] -translate-y-1/2"
+                  class="absolute left-1 top-[55%] -translate-y-1/2"
                   @click="pageLeft"
                 />
                 <UButton
@@ -566,7 +566,7 @@ function handleSaved() {
                     <div class="text-sm font-semibold text-default leading-snug break-words">
                       {{ habit.title }}
                     </div>
-                    <div class="mt-1 text-xs text-muted flex flex-wrap items-center gap-2 leading-snug">
+                    <div class="mt-1 text-xs text-muted flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
                       <template
                         v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
                       >
