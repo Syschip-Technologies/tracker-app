@@ -628,12 +628,3 @@ watch(sidebarWidth, () => {
 
   <DiarySearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>
-
-<style scoped>
-.sidebar-fade-enter-active,
-.sidebar-fade-leave-active { transition: opacity 320ms ease, transform 320ms ease; }
-.sidebar-fade-enter-from,
-.sidebar-fade-leave-to { opacity: 0; transform: translateY(-4px); }
-/* ensure no wrapping */
-.nowrap { white-space: nowrap; }
-</style>

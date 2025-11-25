@@ -129,14 +129,16 @@ const allDays = computed<string[]>(() => {
   return list;
 });
 
-// Earliest index the window is allowed to scroll back to, based on logs / 30 days ago.
-// We compute the earliest *window start* such that the window still contains the limit day,
-// so near the boundary paging continues to move in full window-sized steps.
 const earliestAllowedStartIndex = computed(() => {
   const days = allDays.value;
   const total = days.length;
   if (!total) return 0;
 
+  const count = clampedVisibleCount.value || Math.min(14, total);
+  if (!count) return 0;
+
+  // Limit date: either 30 days ago or the earliest logged habit date,
+  // whichever is earlier.
   const today = keyToDate(todayKey.value);
   const thirtyAgo = new Date(today);
   thirtyAgo.setDate(thirtyAgo.getDate() - 30);
@@ -153,12 +155,30 @@ const earliestAllowedStartIndex = computed(() => {
     limitKey = earliestLogged;
   }
 
-  const count = clampedVisibleCount.value || Math.min(14, total);
-  const idx = days.findIndex((d) => d >= limitKey);
-  if (idx === -1) return 0;
+  const limitIdx = days.findIndex(d => d >= limitKey);
+  if (limitIdx === -1) return 0;
 
-  const earliestStartForLimit = Math.max(0, idx - count + 1);
-  return earliestStartForLimit;
+  // Compute the start index of the "today window" ignoring any limit.
+  const todayIdxRaw = days.indexOf(todayKey.value);
+  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
+  const maxStart = Math.max(0, total - count);
+  const pinnedStart = Math.min(Math.max(0, todayIdx - (count - 1)), maxStart);
+
+  // If the limit date is already within the today window, we cannot
+  // scroll back at all.
+  if (limitIdx >= pinnedStart && limitIdx <= pinnedStart + count - 1) {
+    return pinnedStart;
+  }
+
+  // Otherwise, find how many full window-sized steps we can move back
+  // from the today window until the limit date first enters the window.
+  const maxSteps = Math.floor(pinnedStart / count);
+  const delta = pinnedStart - limitIdx;
+  const minStepsNeeded = Math.max(0, Math.ceil(delta / count));
+  const steps = Math.min(maxSteps, minStepsNeeded);
+  const earliestStart = pinnedStart - steps * count;
+
+  return Math.max(0, earliestStart);
 });
 
 const clampedVisibleCount = computed(() => {
@@ -220,40 +240,48 @@ const maxPageIndex = computed(() => {
   const size = clampedVisibleCount.value || 1;
   const total = allDays.value.length;
   if (!total || !size) return 0;
-  const maxStart = Math.max(0, total - size);
-  // Number of full window-sized steps from the rightmost window back to
-  // the earliest possible window.
-  return Math.ceil(maxStart / size);
+
+  const earliest = earliestAllowedStartIndex.value;
+  const latestStart = Math.max(earliest, Math.max(0, total - size));
+  const range = latestStart - earliest;
+  if (range <= 0) return 0;
+
+  return Math.floor(range / size);
 });
 
 const currentPageIndex = computed({
-  // Slider index measured from the left, but windows are anchored from
-  // the right so that the rightmost position always shows the window
-  // containing today.
+  // Slider index measured from the left, anchored at the earliest
+  // allowed window. The rightmost position corresponds to the window
+  // that includes today.
   get() {
     const size = clampedVisibleCount.value || 1;
     const total = allDays.value.length;
     if (!total || !size) return 0;
-    const maxStart = Math.max(0, total - size);
+
+    const earliest = earliestAllowedStartIndex.value;
     const maxIdx = maxPageIndex.value;
     if (maxIdx === 0) return 0;
 
-    const raw = (maxStart - windowStart.value) / size;
-    let fromRight = Number.isFinite(raw) ? Math.ceil(raw) : 0;
-    fromRight = Math.min(Math.max(fromRight, 0), maxIdx);
-    const idx = maxIdx - fromRight;
+    const raw = (windowStart.value - earliest) / size;
+    let idx = Number.isFinite(raw) ? Math.round(raw) : 0;
+    if (idx < 0) idx = 0;
+    if (idx > maxIdx) idx = maxIdx;
     return idx;
   },
   set(nextIndex: number) {
     const size = clampedVisibleCount.value || 1;
     const total = allDays.value.length;
     if (!total || !size) return;
-    const maxStart = Math.max(0, total - size);
+
+    const earliest = earliestAllowedStartIndex.value;
+    const maxStart = Math.max(earliest, Math.max(0, total - size));
     const maxIdx = maxPageIndex.value;
+
     let idx = Math.min(Math.max(nextIndex, 0), maxIdx);
-    const fromRight = maxIdx - idx;
-    let start = maxStart - fromRight * size;
-    if (start < 0) start = 0;
+    let start = earliest + idx * size;
+    if (start > maxStart) start = maxStart;
+    if (start < earliest) start = earliest;
+
     windowStart.value = start;
     userAdjustedWindow.value = true;
   }
@@ -625,96 +653,3 @@ function handleSaved() {
     </ClientOnly>
   </section>
 </template>
-
-<style scoped>
-.habit-scroll-range {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: auto;
-  bottom: 0;
-  margin: 0;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 4px;
-  border-radius: 9999px;
-  background-color: transparent;
-  border: none;
-  z-index: 10;
-  cursor: pointer;
-}
-.habit-scroll-range:focus-visible {
-  outline: none;
-}
-.habit-scroll-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 40px;
-  height: 4px;
-  border-radius: 9999px;
-  background-color: var(--ui-primary);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
-}
-.habit-scroll-range::-moz-range-thumb {
-  -moz-appearance: none;
-  appearance: none;
-  width: 40px;
-  height: 4px;
-  border-radius: 9999px;
-  background-color: var(--ui-primary);
-  border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
-}
-.habit-scroll-range::-ms-thumb {
-  width: 40px;
-  height: 4px;
-  border-radius: 9999px;
-  background-color: var(--ui-primary);
-  border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
-}
-.habit-scroll-range::-webkit-slider-runnable-track,
-.habit-scroll-range::-moz-range-track,
-.habit-scroll-range::-moz-range-progress,
-.habit-scroll-range::-ms-track {
-  height: 4px;
-  border-radius: 9999px;
-  background-color: transparent;
-  border: none;
-  color: transparent;
-}
-
-.habit-scroll-track {
-  position: absolute;
-  left: 0.75rem;
-  right: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  height: 4px;
-  border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--ui-border) 70%, transparent);
-  opacity: 0.9;
-  pointer-events: none;
-}
-.habit-scroll-track::before,
-.habit-scroll-track::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1px;
-  height: 8px;
-  border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--ui-border) 85%, transparent);
-}
-.habit-scroll-track::before {
-  left: 0;
-}
-.habit-scroll-track::after {
-  right: 0;
-}
-
-.habit-timeline-grid {
-  transition: grid-template-columns 160ms ease-out;
-}
-</style>
