@@ -192,9 +192,11 @@ const clampedVisibleCount = computed(() => {
 
 const windowSize = computed(() => clampedVisibleCount.value);
 
-// Earliest allowed window start index so that the earliest scrollable day
-// (earliest habit entry vs 30 days back) is still inside the window.
-const minStartIndex = computed(() => {
+// Allowed window start range [earliestStartIndex, latestStartIndex] such that:
+// - the earliest scrollable day (earliest habit entry vs 30 days back) is
+//   inside the leftmost window
+// - there exists a window whose range includes today
+const earliestStartIndex = computed(() => {
   const total = allDays.value.length;
   const count = windowSize.value;
   if (!total || !count) return 0;
@@ -202,24 +204,30 @@ const minStartIndex = computed(() => {
   const limitIdx = earliestScrollIndex.value;
   // Earliest start such that limitIdx ∈ [start, start + count - 1].
   const rawStart = limitIdx - (count - 1);
-  const lastPossibleStart = Math.max(0, total - count);
-  const start = Math.max(0, rawStart);
-  return Math.min(start, lastPossibleStart);
+  return Math.max(0, rawStart);
 });
 
-const lastWindowStartIndex = computed(() => {
+const latestStartIndex = computed(() => {
   const total = allDays.value.length;
   const count = windowSize.value;
   if (!total || !count) return 0;
-  return Math.max(0, total - count);
+
+  const todayIdxRaw = todayIndex.value;
+  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
+
+  // Latest start that still keeps today inside the window and within bounds.
+  const maxStartByToday = todayIdx - (count - 1);
+  const maxStartByRange = total - count;
+  const raw = Math.min(maxStartByToday, maxStartByRange);
+  return Math.max(0, raw);
 });
 
 // Number of discrete windows in the allowed range.
 const maxWindowIndex = computed(() => {
   const count = windowSize.value;
   if (!count) return 0;
-  const minStart = minStartIndex.value;
-  const lastStart = lastWindowStartIndex.value;
+  const minStart = earliestStartIndex.value;
+  const lastStart = latestStartIndex.value;
   if (lastStart <= minStart) return 0;
   const span = lastStart - minStart;
   return Math.max(0, Math.floor(span / count));
@@ -250,9 +258,19 @@ const windowStart = computed(() => {
   const total = allDays.value.length;
   const count = windowSize.value;
   if (!total || !count) return 0;
-  const minStart = minStartIndex.value;
-  const lastStart = lastWindowStartIndex.value;
-  let start = minStart + windowIndex.value * count;
+  const minStart = earliestStartIndex.value;
+  const lastStart = latestStartIndex.value;
+  const idx = windowIndex.value;
+  const maxIdx = maxWindowIndex.value;
+
+  // Ensure the final window is anchored to the latestStartIndex so the
+  // range always includes today even when the span is not a multiple of
+  // windowSize.
+  if (idx >= maxIdx) {
+    return Math.max(0, lastStart);
+  }
+
+  let start = minStart + idx * count;
   if (start > lastStart) start = lastStart;
   if (start < 0) start = 0;
   return start;
@@ -395,7 +413,7 @@ const ensureWindowPinnedToToday = () => {
 
   // Snap to the window index that still includes today while respecting
   // the earliest scrollable date.
-  const minStart = minStartIndex.value;
+  const minStart = earliestStartIndex.value;
   const maxIdx = maxWindowIndex.value;
   if (maxIdx <= 0) {
     windowIndexState.value = 0;
