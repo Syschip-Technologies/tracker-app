@@ -139,43 +139,51 @@ const earliestAllowedStartIndex = computed(() => {
   const total = days.length;
   if (!total) return 0;
 
-  const todayIdxRaw = days.indexOf(todayKey.value);
-  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
+  const count = clampedVisibleCount.value || Math.min(14, total);
+  if (!count) return 0;
 
-  // Base limit date: 30 days ago from today.
+  // Limit date: either 30 days ago or the earliest logged habit date,
+  // whichever is earlier.
   const today = keyToDate(todayKey.value);
   const thirtyAgo = new Date(today);
   thirtyAgo.setDate(thirtyAgo.getDate() - 30);
   const thirtyKey = toKey(thirtyAgo);
 
-  // Optional override: earliest logged habit date. If we have history
-  // further back than 30 days, allow scrolling to that as well.
   const loggedDates = Object.keys(byDate.value || {});
-  let earliestLoggedIdx: number | null = null;
+  let earliestLogged: string | null = null;
   if (loggedDates.length) {
-    const earliestLoggedKey = loggedDates.reduce(
-      (min, d) => (d < min ? d : min),
-      loggedDates[0]
-    );
-    const idx = days.findIndex((d) => d >= earliestLoggedKey);
-    if (idx !== -1) earliestLoggedIdx = idx;
+    earliestLogged = loggedDates.reduce((min, d) => (d < min ? d : min), loggedDates[0]);
   }
 
-  let limitIdx = days.findIndex((d) => d >= thirtyKey);
-  if (limitIdx === -1) limitIdx = 0;
-
-  if (earliestLoggedIdx != null) {
-    limitIdx = Math.min(limitIdx, earliestLoggedIdx);
+  let limitKey = thirtyKey;
+  if (earliestLogged && earliestLogged < thirtyKey) {
+    limitKey = earliestLogged;
   }
 
-  const count = clampedVisibleCount.value || Math.min(14, total);
-  if (!count) return 0;
+  const limitIdx = days.findIndex(d => d >= limitKey);
+  if (limitIdx === -1) return 0;
 
+  // Compute the start index of the "today window" ignoring any limit.
+  const todayIdxRaw = days.indexOf(todayKey.value);
+  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
   const maxStart = Math.max(0, total - count);
+  const pinnedStart = Math.min(Math.max(0, todayIdx - (count - 1)), maxStart);
 
-  // Do not allow the earliest start to be after today or beyond the
-  // latest valid start index.
-  return Math.min(limitIdx, maxStart, todayIdx);
+  // If the limit date is already within the today window, we cannot
+  // scroll back at all.
+  if (limitIdx >= pinnedStart && limitIdx <= pinnedStart + count - 1) {
+    return pinnedStart;
+  }
+
+  // Otherwise, find how many full window-sized steps we can move back
+  // from the today window until the limit date first enters the window.
+  const maxSteps = Math.floor(pinnedStart / count);
+  const delta = pinnedStart - limitIdx;
+  const minStepsNeeded = Math.max(0, Math.ceil(delta / count));
+  const steps = Math.min(maxSteps, minStepsNeeded);
+  const earliestStart = pinnedStart - steps * count;
+
+  return Math.max(0, earliestStart);
 });
 
 const clampedVisibleCount = computed(() => {
@@ -303,107 +311,57 @@ const windowIncludesToday = computed(() => {
   return idx >= start && idx <= end;
 });
 
-const pinnedStartIndex = computed(() => {
+// Slider range: expressed directly in day indices so we preserve
+// continuity even when the viewport (and thus visibleCount) changes.
+const sliderMin = computed(() => earliestAllowedStartIndex.value);
+const sliderMax = computed(() => {
   const total = allDays.value.length;
   const count = clampedVisibleCount.value;
-  if (!total || !count) return 0;
+  if (!total || !count) return sliderMin.value;
 
   const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
-  const maxStart = Math.max(0, total - count);
-  const rawStart = Math.min(Math.max(0, todayIdxVal - (count - 1)), maxStart);
-  return Math.max(earliestAllowedStartIndex.value, rawStart);
+  const maxStartByRange = Math.max(0, total - count);
+  const maxStartByToday = Math.max(0, todayIdxVal - (count - 1));
+  const pinnedStart = Math.min(maxStartByRange, maxStartByToday);
+  return Math.max(sliderMin.value, pinnedStart);
 });
 
-const canPageLeft = computed(() => windowStart.value > earliestAllowedStartIndex.value);
-const canPageRight = computed(() => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count) return false;
-  if (windowIncludesToday.value) return false;
-  return windowStart.value + count < total;
+const sliderValue = computed({
+  get() {
+    const min = sliderMin.value;
+    const max = sliderMax.value;
+    if (max <= min) return min;
+    const start = Math.min(Math.max(windowStart.value, min), max);
+    return start;
+  },
+  set(v: number) {
+    const min = sliderMin.value;
+    const max = sliderMax.value;
+    let next = v;
+    if (Number.isNaN(next)) return;
+    if (next < min) next = min;
+    if (next > max) next = max;
+    windowStart.value = next;
+    userAdjustedWindow.value = true;
+  }
 });
+
+const canPageLeft = computed(() => windowStart.value > sliderMin.value);
+const canPageRight = computed(() => windowStart.value < sliderMax.value);
 
 const loading = computed(() => habitsLoading.value && habits.value.length === 0);
 const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
 
-const maxPageIndex = computed(() => {
-  const size = clampedVisibleCount.value || 1;
-  const total = allDays.value.length;
-  if (!total || !size) return 0;
-
-  const earliest = earliestAllowedStartIndex.value;
-  const pinned = pinnedStartIndex.value;
-  if (pinned <= earliest) return 0;
-
-  const range = pinned - earliest;
-  // Use ceil so the rightmost index always maps back to the pinned window.
-  return Math.ceil(range / size);
-});
-
-const currentPageIndex = computed({
-  // Slider index measured from the left, anchored at the earliest
-  // allowed window. The rightmost position corresponds to the window
-  // that includes today.
-  get() {
-    const size = clampedVisibleCount.value || 1;
-    const total = allDays.value.length;
-    if (!total || !size) return 0;
-
-    const earliest = earliestAllowedStartIndex.value;
-    const maxIdx = maxPageIndex.value;
-    if (maxIdx === 0) return 0;
-
-    const pinned = pinnedStartIndex.value;
-
-    // If our current window includes today, treat it as the rightmost
-    // position to keep the thumb pinned visually even when the viewport
-    // resizes and the window grows.
-    if (windowIncludesToday.value && windowStart.value >= pinnedStartIndex.value) {
-      return maxIdx;
-    }
-
-    const raw = (windowStart.value - earliest) / size;
-    let idx = Number.isFinite(raw) ? Math.round(raw) : 0;
-    if (idx < 0) idx = 0;
-    if (idx > maxIdx) idx = maxIdx;
-    return idx;
-  },
-  set(nextIndex: number) {
-    const size = clampedVisibleCount.value || 1;
-    const total = allDays.value.length;
-    if (!total || !size) return;
-
-    const earliest = earliestAllowedStartIndex.value;
-    const maxIdx = maxPageIndex.value;
-
-    let idx = Math.min(Math.max(nextIndex, 0), maxIdx);
-
-    // Rightmost position should always snap to the pinned "today"
-    // window. Other positions are measured from the earliest start.
-    let start: number;
-    if (idx >= maxIdx) {
-      start = pinnedStartIndex.value;
-    } else {
-      start = earliest + idx * size;
-    }
-
-    const maxStart = Math.max(earliest, Math.max(0, total - size));
-    if (start > maxStart) start = maxStart;
-    if (start < earliest) start = earliest;
-
-    windowStart.value = start;
-    userAdjustedWindow.value = true;
-  }
-});
-
 const ensureWindowPinnedToToday = () => {
   const total = allDays.value.length;
   const count = clampedVisibleCount.value;
   if (!total || !count) return;
 
-  windowStart.value = pinnedStartIndex.value;
+  // Snap to the rightmost window that still includes today within the
+  // allowed scroll range.
+  windowStart.value = sliderMax.value;
 };
 
 let lastMeasuredWidth = 0;
@@ -539,12 +497,22 @@ const colorClass = (state: HabitTileState) => {
 
 const pageLeft = () => {
   if (!canPageLeft.value) return;
-  currentPageIndex.value = currentPageIndex.value - 1;
+  const count = clampedVisibleCount.value;
+  if (!count) return;
+  const min = sliderMin.value;
+  const next = Math.max(min, windowStart.value - count);
+  windowStart.value = next;
+  userAdjustedWindow.value = true;
 };
 
 const pageRight = () => {
   if (!canPageRight.value) return;
-  currentPageIndex.value = currentPageIndex.value + 1;
+  const count = clampedVisibleCount.value;
+  if (!count) return;
+  const max = sliderMax.value;
+  const next = Math.min(max, windowStart.value + count);
+  windowStart.value = next;
+  userAdjustedWindow.value = true;
 };
 
 const timelineColsStyle = computed(() => {
@@ -560,7 +528,7 @@ const handleScrollbarInput = (event: Event) => {
   if (!target) return;
   const raw = Number.parseInt(target.value, 10);
   if (Number.isNaN(raw)) return;
-  currentPageIndex.value = raw;
+  sliderValue.value = raw;
 };
 
 function openModal(habit: Habit, date: string) {
@@ -695,10 +663,10 @@ function handleEditHabit(habit: Habit) {
                   <input
                     type="range"
                     class="habit-scroll-range"
-                    :min="0"
-                    :max="maxPageIndex"
+                    :min="sliderMin"
+                    :max="sliderMax"
                     step="1"
-                    :value="currentPageIndex"
+                    :value="sliderValue"
                     @input="handleScrollbarInput"
                   >
                 </div>
