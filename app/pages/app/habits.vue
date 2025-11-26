@@ -521,8 +521,23 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   visibleCount.value = bestCount;
   dayGapPx.value = bestGap;
 
+  // Keep index in range
+  const maxIdx = maxWindowIndex.value;
+  if (windowIndexState.value > maxIdx) {
+    windowIndexState.value = maxIdx;
+  }
+
+  // If the current window no longer includes today after the resize,
+  // re-pin to today (highest priority), even if user had adjusted before.
+  if (!windowIncludesToday.value) {
+    ensureWindowPinnedToToday();
+    userAdjustedWindow.value = false;
+    return;
+  }
+
+  // Otherwise, preserve user-adjusted position when possible.
   if (userAdjustedWindow.value) {
-    windowIndexState.value = Math.min(prevIndex, maxWindowIndex.value);
+    windowIndexState.value = Math.min(prevIndex, maxIdx);
   } else {
     ensureWindowPinnedToToday();
   }
@@ -543,14 +558,26 @@ onMounted(async () => {
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
-      recomputeVisibleCount(entry.contentRect.width);
+      let width = entry.contentRect.width;
+      if (entry.target) {
+        const styles = getComputedStyle(entry.target as Element);
+        const pad =
+          Number.parseFloat(styles.paddingLeft || '0') +
+          Number.parseFloat(styles.paddingRight || '0');
+        width = Math.max(0, width - pad);
+      }
+      recomputeVisibleCount(width);
     });
   }
 
   await nextTick();
   const el = timelineRef.value;
   if (el) {
-    const width = el.getBoundingClientRect().width;
+    const styles = getComputedStyle(el);
+    const pad =
+      Number.parseFloat(styles.paddingLeft || '0') +
+      Number.parseFloat(styles.paddingRight || '0');
+    const width = Math.max(0, el.getBoundingClientRect().width - pad);
     if (resizeObserver) {
       resizeObserver.observe(el);
     }
