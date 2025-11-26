@@ -87,11 +87,13 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 12; // horizontal gap between days (px)
-const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
+const DAY_GAP_PX = 12; // baseline gap between days (px)
+const MIN_DAY_GAP_PX = 8;
+const MAX_DAY_GAP_PX = 18;
 
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = useState<number>('habits.timeline.visibleCount', () => 0);
+const dayGapPx = useState<number>('habits.timeline.dayGapPx', () => DAY_GAP_PX);
 // Index of the current window in the discrete sequence of windows.
 const windowIndexState = useState<number>('habits.timeline.windowIndex', () => 0);
 const userAdjustedWindow = useState<boolean>('habits.timeline.userAdjustedWindow', () => false);
@@ -407,15 +409,18 @@ const ensureWindowPinnedToToday = () => {
     return;
   }
 
-  const low = Math.ceil((todayIdx - (count - 1) - minStart) / count);
-  const high = Math.floor((todayIdx - minStart) / count);
+  // Find the window index whose range contains today.
+  let chosen = 0;
+  for (let k = 0; k <= maxIdx; k++) {
+    const start = minStart + k * count;
+    const end = start + count - 1;
+    if (todayIdx >= start && todayIdx <= end) {
+      chosen = k;
+      break;
+    }
+  }
 
-  let k = high;
-  if (k < low) k = low;
-  if (k < 0) k = 0;
-  if (k > maxIdx) k = maxIdx;
-
-  windowIndexState.value = k;
+  windowIndexState.value = chosen;
 };
 
 let lastMeasuredWidth = 0;
@@ -449,10 +454,54 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
     return;
   }
 
-  // Max number of day slots that keeps gap at or below DAY_GAP_PX.
-  const rawCount = Math.floor((containerWidth + DAY_GAP_PX) / TILE_SLOT_PX);
-  const nextCount = Math.min(Math.max(rawCount, 1), total);
-  visibleCount.value = nextCount;
+  // Choose the largest count such that we can keep the horizontal gap
+  // between tiles within [MIN_DAY_GAP_PX, MAX_DAY_GAP_PX].
+  const maxColumns = Math.min(
+    total,
+    Math.max(1, Math.floor(containerWidth / (DAY_WIDTH_PX + MIN_DAY_GAP_PX)))
+  );
+
+  let bestCount = 1;
+  let bestGap = MIN_DAY_GAP_PX;
+
+  for (let count = maxColumns; count >= 1; count--) {
+    if (count === 1) {
+      // Single day: we don't care about gap between tiles, just use baseline.
+      const minWidth = DAY_WIDTH_PX;
+      if (minWidth <= containerWidth) {
+        bestCount = 1;
+        bestGap = DAY_GAP_PX;
+        break;
+      }
+      continue;
+    }
+
+    const minWidth = count * DAY_WIDTH_PX + (count - 1) * MIN_DAY_GAP_PX;
+    if (minWidth > containerWidth) {
+      continue;
+    }
+
+    const maxWidth = count * DAY_WIDTH_PX + (count - 1) * MAX_DAY_GAP_PX;
+
+    if (maxWidth < containerWidth) {
+      // Even with max gap we can't fully fill the width, but it's fine:
+      // we keep gap at MAX_DAY_GAP_PX and let the container have side gutters.
+      bestCount = count;
+      bestGap = MAX_DAY_GAP_PX;
+      break;
+    }
+
+    // We can choose a gap in [MIN, MAX] that exactly fills the width.
+    const gap = (containerWidth - count * DAY_WIDTH_PX) / (count - 1);
+    if (gap >= MIN_DAY_GAP_PX && gap <= MAX_DAY_GAP_PX) {
+      bestCount = count;
+      bestGap = gap;
+      break;
+    }
+  }
+
+  visibleCount.value = bestCount;
+  dayGapPx.value = bestGap;
 
   if (userAdjustedWindow.value) {
     windowIndexState.value = Math.min(prevIndex, maxWindowIndex.value);
@@ -559,8 +608,10 @@ const pageRight = () => {
 const timelineColsStyle = computed(() => {
   const count = visibleDays.value.length || 0;
   if (!count) return {};
+  const gap = dayGapPx.value || DAY_GAP_PX;
   return {
-    gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`
+    gridTemplateColumns: `repeat(${count}, ${DAY_WIDTH_PX}px)`,
+    columnGap: `${gap}px`
   };
 });
 
@@ -633,7 +684,7 @@ function handleEditHabit(habit: Habit) {
                   <div class="space-y-2 relative">
                     <!-- Month labels row -->
                     <div
-                      class="grid gap-3"
+                      class="grid"
                       :style="timelineColsStyle"
                     >
                     <div
@@ -653,7 +704,7 @@ function handleEditHabit(habit: Habit) {
 
                   <!-- Days of week + dates row -->
                   <div
-                    class="habit-timeline-grid grid gap-3 "
+                    class="habit-timeline-grid grid"
                     :style="timelineColsStyle"
                   >
                     <div
@@ -781,7 +832,7 @@ function handleEditHabit(habit: Habit) {
               <!-- Tiles -->
               <div class="border-t border-default/40">
                 <div class="px-4 py-3 sm:px-6 lg:px-8">
-                  <div class="habit-timeline-grid grid gap-3" :style="timelineColsStyle">
+                  <div class="habit-timeline-grid grid" :style="timelineColsStyle">
                     <div
                       v-for="(d, idx) in visibleDays"
                       :key="d + habit.id"
