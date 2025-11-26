@@ -293,6 +293,32 @@ const windowIncludesToday = computed(() => {
   return idx >= start && idx <= end;
 });
 
+// Discrete window start positions (expressed in start indices) that the
+// pager and scrollbar should snap to. Each step represents a full
+// "window" of days in the header row.
+const windowStarts = computed<number[]>(() => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count) return [];
+
+  const min = sliderMin.value;
+  const max = sliderMax.value;
+  if (max < min) return [];
+
+  const starts: number[] = [];
+  let start = min;
+
+  while (start <= max && starts.length < 512) {
+    starts.push(start);
+    if (start === max) break;
+    const next = Math.min(max, start + count);
+    if (next === start) break;
+    start = next;
+  }
+
+  return starts;
+});
+
 // Slider range: expressed directly in day indices so we preserve
 // continuity even when the viewport (and thus visibleCount) changes.
 const sliderMin = computed(() => earliestAllowedStartIndex.value);
@@ -313,17 +339,24 @@ const sliderValue = computed({
     const min = sliderMin.value;
     const max = sliderMax.value;
     if (max <= min) return min;
-    const start = Math.min(Math.max(windowStart.value, min), max);
-    return start;
+    const count = clampedVisibleCount.value || 1;
+    const clampedStart = Math.min(Math.max(windowStart.value, min), max);
+    const offset = clampedStart - min;
+    const snapped = min + Math.round(offset / count) * count;
+    return Math.min(Math.max(snapped, min), max);
   },
   set(v: number) {
     const min = sliderMin.value;
     const max = sliderMax.value;
+    const count = clampedVisibleCount.value || 1;
+    if (Number.isNaN(v)) return;
     let next = v;
-    if (Number.isNaN(next)) return;
     if (next < min) next = min;
     if (next > max) next = max;
-    windowStart.value = next;
+    const offset = next - min;
+    const snapped = min + Math.round(offset / count) * count;
+    const clamped = Math.min(Math.max(snapped, min), max);
+    windowStart.value = clamped;
     userAdjustedWindow.value = true;
   }
 });
@@ -372,22 +405,66 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
     return;
   }
 
+  // Capture the previous window so we can find the new window that
+  // overlaps with it the most when the viewport/sidebar width changes.
+  const prevCount = clampedVisibleCount.value || 0;
+  const prevStart = windowStart.value;
+  const prevEnd = prevCount ? prevStart + prevCount - 1 : -1;
+
   // Max number of day slots that keeps gap at or below DAY_GAP_PX.
   const rawCount = Math.floor((containerWidth + DAY_GAP_PX) / TILE_SLOT_PX);
   const nextCount = Math.min(Math.max(rawCount, 1), total);
-  const prevCount = clampedVisibleCount.value || nextCount;
-  const prevStart = windowStart.value;
-  const prevEnd = prevStart + prevCount - 1;
 
   visibleCount.value = nextCount;
 
-  const maxStart = Math.max(0, total - nextCount);
+  const count = clampedVisibleCount.value;
+  const starts = windowStarts.value;
 
-  if (userAdjustedWindow.value) {
-    const newStart = Math.min(Math.max(0, prevEnd - nextCount + 1), maxStart);
-    windowStart.value = newStart;
-  } else {
+  if (!count || !starts.length) {
     ensureWindowPinnedToToday();
+    return;
+  }
+
+  // If we don't have a meaningful previous window, just pin to today.
+  if (!Number.isFinite(prevStart) || !prevCount || prevEnd < 0) {
+    windowStart.value = starts[starts.length - 1];
+    return;
+  }
+
+  // Choose the new window with the highest overlap with the previous
+  // one. If there is a tie, prefer the window that includes today.
+  let bestStart = starts[0];
+  let bestOverlap = -1;
+  const todayIdxVal = todayIndex.value;
+
+  for (const start of starts) {
+    const end = Math.min(start + count - 1, total - 1);
+    const overlapStart = Math.max(prevStart, start);
+    const overlapEnd = Math.min(prevEnd, end);
+    const overlap = overlapEnd >= overlapStart ? (overlapEnd - overlapStart + 1) : 0;
+
+    const bestEnd = Math.min(bestStart + count - 1, total - 1);
+    const bestOverlapStart = Math.max(prevStart, bestStart);
+    const bestOverlapEnd = Math.min(prevEnd, bestEnd);
+    const bestCurrentOverlap = bestOverlapEnd >= bestOverlapStart ? (bestOverlapEnd - bestOverlapStart + 1) : 0;
+
+    const windowIncludesTodayNow = todayIdxVal >= start && todayIdxVal <= end;
+    const windowIncludesTodayBest = todayIdxVal >= bestStart && todayIdxVal <= bestEnd;
+
+    if (overlap > bestOverlap || (overlap === bestOverlap && !windowIncludesTodayBest && windowIncludesTodayNow)) {
+      bestOverlap = overlap;
+      bestStart = start;
+    } else if (bestOverlap < bestCurrentOverlap) {
+      // Keep track of the real overlap for the current best window.
+      bestOverlap = bestCurrentOverlap;
+    }
+  }
+
+  if (bestOverlap <= 0) {
+    // Fall back to the window that pins to today.
+    windowStart.value = starts[starts.length - 1];
+  } else {
+    windowStart.value = bestStart;
   }
 };
 
@@ -646,7 +723,7 @@ function handleEditHabit(habit: Habit) {
                     class="habit-scroll-range"
                     :min="sliderMin"
                     :max="sliderMax"
-                    step="1"
+                    :step="clampedVisibleCount || 1"
                     :value="sliderValue"
                     @input="handleScrollbarInput"
                   >
