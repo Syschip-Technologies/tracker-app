@@ -188,39 +188,28 @@ const earliestAllowedStartIndex = computed(() => {
   const limitIdx = earliestLimitIndex.value;
   const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
 
-  // Span (in days) from the limiting date up to today, inclusive.
-  const spanDays = Math.max(0, todayIdxVal - limitIdx + 1);
-  const windowCount = Math.max(1, Math.ceil(spanDays / count));
-
   // Start index for the last window (the one that ends on today).
   const maxStartByRange = Math.max(0, total - count);
   const maxStartByToday = Math.max(0, todayIdxVal - (count - 1));
   const pinnedStart = Math.min(maxStartByRange, maxStartByToday);
 
-  // Choose the earliest window depending on how many whole windows we
-  // need to cover from the limiting date through today:
-  // - If only one window is needed, it must be the pinned one that ends
-  //   on today.
-  // - If two windows are needed, anchor the first window so that it
-  //   starts exactly at the limiting date (this matches the expected
-  //   behaviour: e.g. 14 Oct – 5 Nov, then 4–26 Nov).
-  // - For three or more windows, step left in full window widths from
-  //   the pinned window.
-  let earliestStart: number;
-  if (windowCount === 1) {
-    earliestStart = pinnedStart;
-  } else if (windowCount === 2) {
-    earliestStart = limitIdx;
-  } else {
-    earliestStart = Math.max(0, pinnedStart - (windowCount - 1) * count);
-  }
-
-  // Safety: ensure the limiting date is still inside the first window.
-  if (!(earliestStart <= limitIdx && limitIdx <= earliestStart + count - 1)) {
-    const minAllowed = Math.max(0, limitIdx - (count - 1));
-    const maxAllowed = limitIdx;
-    if (earliestStart < minAllowed) earliestStart = minAllowed;
-    if (earliestStart > maxAllowed) earliestStart = maxAllowed;
+  // Step left from the pinned window in full window widths until the
+  // limiting date is inside (or we reach the start of the timeline).
+  // This guarantees:
+  // - the last window always ends at today, and
+  // - the earliest window contains the limiting date.
+  let earliestStart = pinnedStart;
+  while (true) {
+    const prev = earliestStart - count;
+    if (prev <= 0) {
+      earliestStart = 0;
+      break;
+    }
+    if (prev <= limitIdx) {
+      earliestStart = prev;
+      break;
+    }
+    earliestStart = prev;
   }
 
   return earliestStart;
