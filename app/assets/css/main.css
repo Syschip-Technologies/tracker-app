@@ -35,6 +35,7 @@
   --app-sidebar-bg: var(--ui-color-neutral-200);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--ui-color-neutral-300);
+  --app-sidebar-dark-toggle-bg: var(--color-neutral-800);
 
   /* Diary card tokens (light) */
   --diary-red-bg: var(--color-red-300);
@@ -80,6 +81,7 @@
   --app-sidebar-bg: var(--ui-color-neutral-800);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--ui-color-neutral-600);
+  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 
   /* Diary card tokens (dark) */
   --diary-red-bg: var(--color-red-900);
@@ -137,6 +139,7 @@
   --app-sidebar-bg: var(--color-slate-100);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-slate-200);
+  --app-sidebar-dark-toggle-bg: var(--color-slate-600);
 }
 :root[data-neutral="gray"] {
   --ui-bg: var(--color-gray-50);
@@ -146,6 +149,7 @@
   --app-sidebar-bg: var(--color-gray-100);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-gray-200);
+  --app-sidebar-dark-toggle-bg: var(--color-gray-600);
 }
 :root[data-neutral="zinc"] {
   --ui-bg: var(--color-zinc-50);
@@ -155,6 +159,7 @@
   --app-sidebar-bg: var(--color-zinc-100);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-zinc-200);
+  --app-sidebar-dark-toggle-bg: var(--color-zinc-600);
 }
 :root[data-neutral="stone"] {
   --ui-bg: var(--color-stone-50);
@@ -164,6 +169,7 @@
   --app-sidebar-bg: var(--color-stone-100);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-stone-200);
+  --app-sidebar-dark-toggle-bg: var(--color-stone-600);
 }
 
 /* Dark mode */
@@ -175,6 +181,7 @@
   --app-sidebar-bg: var(--color-slate-800);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-slate-600);
+  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 .dark[data-neutral="gray"] {
   --ui-bg: var(--color-gray-900);
@@ -184,6 +191,7 @@
   --app-sidebar-bg: var(--color-gray-800);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-gray-600);
+  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 .dark[data-neutral="zinc"] {
   --ui-bg: var(--color-zinc-900);
@@ -193,6 +201,7 @@
   --app-sidebar-bg: var(--color-zinc-800);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-zinc-600);
+  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 .dark[data-neutral="stone"] {
   --ui-bg: var(--color-stone-900);
@@ -202,6 +211,7 @@
   --app-sidebar-bg: var(--color-stone-800);
   --app-sidebar-popover-bg: var(--app-sidebar-bg);
   --app-sidebar-toggle-bg: var(--color-stone-600);
+  --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 }
 
 /* ==========================================================================
