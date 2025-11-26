@@ -142,16 +142,16 @@ const clampedVisibleCount = computed(() => {
   return Math.min(base, total);
 });
 
-const earliestAllowedStartIndex = computed(() => {
+// Index (into allDays) of the earliest date that should be included
+// in the scrolling window logic. This is the oldest of:
+// - 30 days ago
+// - the earliest habit start date
+// - the earliest day that has any logged habit entry.
+const earliestLimitIndex = computed(() => {
   const days = allDays.value;
   const total = days.length;
   if (!total) return 0;
 
-  const count = clampedVisibleCount.value || Math.min(14, total);
-  if (!count) return 0;
-
-  // Determine the limiting date: either 30 days ago or the earliest
-  // logged habit entry, whichever is further back in time.
   const today = keyToDate(todayKey.value);
   const thirtyAgo = new Date(today);
   thirtyAgo.setDate(thirtyAgo.getDate() - 30);
@@ -163,16 +163,52 @@ const earliestAllowedStartIndex = computed(() => {
     earliestLogged = loggedDates.reduce((min, d) => (d < min ? d : min), loggedDates[0]);
   }
 
+  const earliestHabitStart = earliestStartDate.value;
+
   let limitKey = thirtyKey;
-  if (earliestLogged && earliestLogged < thirtyKey) {
+  if (earliestHabitStart && earliestHabitStart < limitKey) {
+    limitKey = earliestHabitStart;
+  }
+  if (earliestLogged && earliestLogged < limitKey) {
     limitKey = earliestLogged;
   }
 
   const limitIdx = days.findIndex((d) => d >= limitKey);
-  if (limitIdx === -1) return 0;
+  return limitIdx === -1 ? 0 : limitIdx;
+});
 
-  // Earliest start such that the limiting date is still inside the window.
-  const earliestStart = Math.max(0, limitIdx - (count - 1));
+const earliestAllowedStartIndex = computed(() => {
+  const days = allDays.value;
+  const total = days.length;
+  if (!total) return 0;
+
+  const count = clampedVisibleCount.value || Math.min(14, total);
+  if (!count) return 0;
+
+  const limitIdx = earliestLimitIndex.value;
+  const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
+
+  // Span (in days) from the limiting date up to today, inclusive.
+  const spanDays = Math.max(0, todayIdxVal - limitIdx + 1);
+  const windowCount = Math.max(1, Math.ceil(spanDays / count));
+
+  // Start index for the last window (the one that ends on today).
+  const maxStartByRange = Math.max(0, total - count);
+  const maxStartByToday = Math.max(0, todayIdxVal - (count - 1));
+  const pinnedStart = Math.min(maxStartByRange, maxStartByToday);
+
+  // Move left in whole-window steps until we've covered the limiting
+  // date. This gives us the earliest start index for the first window.
+  let earliestStart = Math.max(0, pinnedStart - (windowCount - 1) * count);
+
+  // Safety: ensure the limiting date is still inside the first window.
+  if (!(earliestStart <= limitIdx && limitIdx <= earliestStart + count - 1)) {
+    const minAllowed = Math.max(0, limitIdx - (count - 1));
+    const maxAllowed = limitIdx;
+    if (earliestStart < minAllowed) earliestStart = minAllowed;
+    if (earliestStart > maxAllowed) earliestStart = maxAllowed;
+  }
+
   return earliestStart;
 });
 
