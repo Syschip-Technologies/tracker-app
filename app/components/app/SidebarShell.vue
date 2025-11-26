@@ -253,6 +253,18 @@ const layoutOptions = [
 const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light'|'dark'|null)) : null;
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serverMode ?? 'light' } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (theme.value === 'system' ? (colorMode.value as 'light' | 'dark') : (theme.value as 'light' | 'dark')));
+const sidebarLightThemeButtonClasses = computed(() => [
+  'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
+  effectiveTheme.value === 'light'
+    ? 'bg-[var(--color-white)] text-[var(--ui-color-neutral-950)]'
+    : 'bg-[var(--ui-color-neutral-50)] text-[var(--ui-color-neutral-700)] hover:!bg-[var(--ui-color-neutral-100)]'
+]);
+const sidebarDarkThemeButtonClasses = computed(() => [
+  'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
+  effectiveTheme.value === 'dark'
+    ? 'bg-[var(--ui-color-neutral-900)] text-[var(--color-white)]'
+    : 'bg-[var(--ui-color-neutral-800)] text-[var(--ui-color-neutral-200)] hover:!bg-[var(--ui-color-neutral-700)]'
+]);
 
 // Habits actions
 const { open: openHabitsManager } = useHabitsManager();
@@ -573,12 +585,7 @@ watch(sidebarWidth, () => {
                   color="neutral"
                   size="xs"
                   icon="i-lucide-sun"
-                  :class="[
-                    'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
-                  effectiveTheme === 'light'
-                    ? 'bg-[var(--color-white)] text-[var(--ui-color-neutral-950)] ring-1 ring-[var(--ui-color-neutral-300)] shadow-sm hover:!bg-[var(--ui-color-neutral-100)]'
-                    : 'bg-[var(--ui-color-neutral-50)] text-[var(--ui-color-neutral-700)] hover:!bg-[var(--ui-color-neutral-100)]'
-                  ]"
+                  :class="sidebarLightThemeButtonClasses"
                   :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
                   aria-label="Light theme"
                   @click="setTheme('light')"
@@ -588,12 +595,7 @@ watch(sidebarWidth, () => {
                   color="neutral"
                   size="xs"
                   icon="i-lucide-moon-star"
-                  :class="[
-                    'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
-                  effectiveTheme === 'dark'
-                    ? 'bg-[var(--ui-color-neutral-900)] text-[var(--color-white)] ring-1 ring-[var(--ui-color-neutral-900)] shadow-sm hover:!bg-[var(--ui-color-neutral-800)]'
-                    : 'bg-[var(--ui-color-neutral-800)] text-[var(--color-white)] hover:!bg-[var(--ui-color-neutral-700)]'
-                  ]"
+                  :class="sidebarDarkThemeButtonClasses"
                   :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
                   aria-label="Dark theme"
                   @click="setTheme('dark')"

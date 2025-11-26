@@ -505,10 +505,17 @@ const tileStateFor = (habit: Habit, date: string): HabitTileState => {
 };
 
 const colorClass = (state: HabitTileState) => {
-  if (state.color === 'success') return 'bg-green-500/80 border-green-600';
-  if (state.color === 'warning') return 'bg-amber-400/70 border-amber-500';
-  if (state.color === 'error') return 'bg-red-500/80 border-red-600';
-  return 'bg-transparent border-default/60';
+  if (state.color === 'success') {
+    return 'bg-[var(--diary-green-bg)] border-[var(--diary-green-bg)] text-[var(--diary-green-text)]';
+  }
+  if (state.color === 'warning') {
+    return 'bg-[var(--diary-yellow-bg)] border-[var(--diary-yellow-bg)] text-[var(--diary-yellow-text)]';
+  }
+  if (state.color === 'error') {
+    return 'bg-[var(--diary-red-bg)] border-[var(--diary-red-bg)] text-[var(--diary-red-text)]';
+  }
+  // neutral / no entry
+  return 'bg-[var(--diary-neutral-bg)] border-default/60 text-[var(--diary-neutral-fg)]';
 };
 
 const pageLeft = () => {
@@ -753,7 +760,7 @@ function handleSaved() {
                       >
                         <span
                           v-if="tileStateFor(habit, d).badge"
-                          class="text-[11px] font-semibold text-default"
+                          class="text-[11px] font-semibold"
                         >
                           {{ tileStateFor(habit, d).badge }}
                         </span>
