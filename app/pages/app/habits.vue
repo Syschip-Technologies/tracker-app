@@ -10,6 +10,7 @@ const habitsManager = useHabitsManager();
 const habitsApi = useHabitsApi();
 const { items: habits, loading: habitsLoading } = habitsApi;
 const { byDate, fetchEntries } = useHabitEntries();
+const { openEdit: openEditHabit } = useAddHabit();
 
 const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
   const d = String(dir || '').toLowerCase().replace(/_/g, '-').trim();
@@ -553,6 +554,11 @@ function openModal(habit: Habit, date: string) {
 function handleSaved() {
   // Entries map is already updated via upsertLocal in HabitDayModal.
 }
+
+function handleEditHabit(habit: Habit) {
+  if (!habit) return;
+  openEditHabit(habit, { hasEntries: !!habit.hasEntries });
+}
 </script>
 
 <template>
@@ -728,7 +734,12 @@ function handleSaved() {
                       <span>Log</span>
                       <span>Today</span>
                     </UButton>
-                    <UDropdownMenu :items="[[{ label: 'Show chart (coming soon)', disabled: true }]]">
+                    <UDropdownMenu
+                      :items="[[ 
+                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
+                        { label: 'Show chart (coming soon)', disabled: true }
+                      ]]"
+                    >
                       <UButton
                         icon="i-lucide-more-vertical"
                         color="neutral"
