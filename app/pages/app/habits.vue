@@ -110,9 +110,10 @@ const allDays = computed<string[]>(() => {
   const list: string[] = [];
   const today = keyToDate(todayKey.value);
   let start: Date;
-  // Minimum window: allow scrolling back roughly 3 screens of days
-  // even if there are no historic logs yet.
-  const MIN_BACK_DAYS = 46;
+  // Minimum window: allow scrolling back a generous history so that
+  // whole windows (for different viewport widths) can be formed while
+  // still covering the lookback range.
+  const MIN_BACK_DAYS = 80;
   const fallbackStart = new Date(today);
   fallbackStart.setDate(fallbackStart.getDate() - (MIN_BACK_DAYS - 1));
 
@@ -154,7 +155,7 @@ const earliestLimitIndex = computed(() => {
 
   const today = keyToDate(todayKey.value);
   const thirtyAgo = new Date(today);
-  thirtyAgo.setDate(thirtyAgo.getDate() - 30);
+  thirtyAgo.setDate(thirtyAgo.getDate() - 60);
   const thirtyKey = toKey(thirtyAgo);
 
   const loggedDates = Object.keys(byDate.value || {});
@@ -197,12 +198,13 @@ const earliestAllowedStartIndex = computed(() => {
     return pinnedStart;
   }
 
-  // Otherwise, compute how many whole windows we can step back from
-  // the pinned window while keeping the limiting date inside the
-  // earliest window. In terms of indices, there is at most one integer
-  // n such that the window [pinnedStart - n*count, pinnedStart - n*count
-  // + count - 1] contains limitIdx; it is:
-  const n = Math.max(0, Math.floor((todayIdxVal - limitIdx) / count));
+  // Otherwise, step left from the pinned window in full window widths
+  // until the earliest window still contains the limiting date. In
+  // index terms there is at most one integer n such that the window
+  // [pinnedStart - n*count, pinnedStart - n*count + count - 1] contains
+  // limitIdx; it is:
+  let n = Math.ceil((pinnedStart - limitIdx) / count);
+  if (n < 0) n = 0;
 
   let earliestStart = pinnedStart - n * count;
   if (earliestStart < 0) earliestStart = 0;
