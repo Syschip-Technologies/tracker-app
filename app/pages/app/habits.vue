@@ -112,7 +112,7 @@ const allDays = computed<string[]>(() => {
   let start: Date;
   // Minimum window: allow scrolling back roughly 3 screens of days
   // even if there are no historic logs yet.
-  const MIN_BACK_DAYS = 42;
+  const MIN_BACK_DAYS = 46;
   const fallbackStart = new Date(today);
   fallbackStart.setDate(fallbackStart.getDate() - (MIN_BACK_DAYS - 1));
 
@@ -189,28 +189,23 @@ const earliestAllowedStartIndex = computed(() => {
   const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
 
   // Start index for the last window (the one that ends on today).
-  const maxStartByRange = Math.max(0, total - count);
-  const maxStartByToday = Math.max(0, todayIdxVal - (count - 1));
-  const pinnedStart = Math.min(maxStartByRange, maxStartByToday);
+  const pinnedStart = Math.max(0, todayIdxVal - (count - 1));
 
-  // Step left from the pinned window in full window widths until the
-  // limiting date is inside (or we reach the start of the timeline).
-  // This guarantees:
-  // - the last window always ends at today, and
-  // - the earliest window contains the limiting date.
-  let earliestStart = pinnedStart;
-  while (true) {
-    const prev = earliestStart - count;
-    if (prev <= 0) {
-      earliestStart = 0;
-      break;
-    }
-    if (prev <= limitIdx) {
-      earliestStart = prev;
-      break;
-    }
-    earliestStart = prev;
+  // If the limiting date is already inside the pinned window, that
+  // window is also the earliest one we need to show.
+  if (limitIdx >= pinnedStart) {
+    return pinnedStart;
   }
+
+  // Otherwise, compute how many whole windows we can step back from
+  // the pinned window while keeping the limiting date inside the
+  // earliest window. In terms of indices, there is at most one integer
+  // n such that the window [pinnedStart - n*count, pinnedStart - n*count
+  // + count - 1] contains limitIdx; it is:
+  const n = Math.max(0, Math.floor((todayIdxVal - limitIdx) / count));
+
+  let earliestStart = pinnedStart - n * count;
+  if (earliestStart < 0) earliestStart = 0;
 
   return earliestStart;
 });
