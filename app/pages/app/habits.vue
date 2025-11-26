@@ -92,16 +92,10 @@ const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = useState<number>('habits.timeline.visibleCount', () => 0);
-const windowStart = useState<number>('habits.timeline.windowStart', () => 0);
+// Index of the current window in the discrete sequence of windows.
+const windowIndexState = useState<number>('habits.timeline.windowIndex', () => 0);
 const userAdjustedWindow = useState<boolean>('habits.timeline.userAdjustedWindow', () => false);
 const timelineInitialised = useState<boolean>('habits.timeline.initialised', () => false);
-const clampStart = (value: number) => {
-  const min = sliderMin.value;
-  const max = sliderMax.value;
-  if (value < min) return min;
-  if (value > max) return max;
-  return value;
-};
 
 const earliestStartDate = computed<string | null>(() => {
   const list = habits.value ?? [];
@@ -186,28 +180,6 @@ const earliestScrollIndex = computed(() => {
   return Math.max(0, Math.min(limitIdx, total - 1));
 });
 
-const earliestAllowedStartIndex = computed(() => {
-  const days = allDays.value;
-  const total = days.length;
-  if (!total) return 0;
-
-  const count = clampedVisibleCount.value || Math.min(14, total);
-  if (!count) return 0;
-
-  // We never want to show days beyond today.
-  const todayIdxRaw = days.indexOf(todayKey.value);
-  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
-  const maxStart = Math.max(0, todayIdx - (count - 1));
-
-  // Base limit from dates (earliest habit entry vs 30 days back).
-  const baseLimit = earliestScrollIndex.value;
-
-  // Clamp into the valid start range. This ensures that at the leftmost
-  // position the days row always still contains the chosen limit date,
-  // and we never start beyond what can fit before today.
-  return Math.min(baseLimit, maxStart);
-});
-
 const clampedVisibleCount = computed(() => {
   const DEFAULT_WINDOW_DAYS = 14;
   const total = allDays.value.length;
@@ -216,23 +188,81 @@ const clampedVisibleCount = computed(() => {
   return Math.min(base, total);
 });
 
-const maxOffset = computed(() => {
+const windowSize = computed(() => clampedVisibleCount.value);
+
+// Earliest allowed window start index so that the earliest scrollable day
+// (earliest habit entry vs 30 days back) is still inside the window.
+const minStartIndex = computed(() => {
   const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count || total <= count) return 0;
-  return total - count;
+  const count = windowSize.value;
+  if (!total || !count) return 0;
+
+  const limitIdx = earliestScrollIndex.value;
+  // Earliest start such that limitIdx ∈ [start, start + count - 1].
+  const rawStart = limitIdx - (count - 1);
+  const lastPossibleStart = Math.max(0, total - count);
+  const start = Math.max(0, rawStart);
+  return Math.min(start, lastPossibleStart);
+});
+
+const lastWindowStartIndex = computed(() => {
+  const total = allDays.value.length;
+  const count = windowSize.value;
+  if (!total || !count) return 0;
+  return Math.max(0, total - count);
+});
+
+// Number of discrete windows in the allowed range.
+const maxWindowIndex = computed(() => {
+  const count = windowSize.value;
+  if (!count) return 0;
+  const minStart = minStartIndex.value;
+  const lastStart = lastWindowStartIndex.value;
+  if (lastStart <= minStart) return 0;
+  const span = lastStart - minStart;
+  return Math.max(0, Math.floor(span / count));
+});
+
+// Normalized window index (0..maxWindowIndex).
+const windowIndex = computed({
+  get() {
+    const maxIdx = maxWindowIndex.value;
+    let idx = windowIndexState.value;
+    if (idx < 0) idx = 0;
+    if (idx > maxIdx) idx = maxIdx;
+    return idx;
+  },
+  set(v: number) {
+    if (Number.isNaN(v)) return;
+    const maxIdx = maxWindowIndex.value;
+    let idx = Math.floor(v);
+    if (idx < 0) idx = 0;
+    if (idx > maxIdx) idx = maxIdx;
+    windowIndexState.value = idx;
+    userAdjustedWindow.value = true;
+  }
+});
+
+// Start index of the current window in day space.
+const windowStart = computed(() => {
+  const total = allDays.value.length;
+  const count = windowSize.value;
+  if (!total || !count) return 0;
+  const minStart = minStartIndex.value;
+  const lastStart = lastWindowStartIndex.value;
+  let start = minStart + windowIndex.value * count;
+  if (start > lastStart) start = lastStart;
+  if (start < 0) start = 0;
+  return start;
 });
 
 const visibleDays = computed<string[]>(() => {
   const days = allDays.value;
   const total = days.length;
-  const count = clampedVisibleCount.value;
+  const count = windowSize.value;
   if (!total || !count) return [];
 
-  const minStart = sliderMin.value;
-  const maxStart = sliderMax.value;
-  const raw = windowStart.value;
-  const start = Math.min(Math.max(raw, minStart), maxStart);
+  const start = windowStart.value;
   const end = start + count;
   return days.slice(start, end);
 });
@@ -326,46 +356,30 @@ const isWeekBoundaryAt = (index: number) => {
 const windowIncludesToday = computed(() => {
   const idx = todayIndex.value;
   if (idx === -1) return false;
-  const count = clampedVisibleCount.value;
+  const count = windowSize.value;
   if (!count) return false;
-  const minStart = sliderMin.value;
-  const maxStart = sliderMax.value;
-  const start = Math.min(Math.max(windowStart.value, minStart), maxStart);
-  const end = start + count - 1;
+  const total = allDays.value.length;
+  if (!total) return false;
+  const start = windowStart.value;
+  const end = Math.min(start + count - 1, total - 1);
   return idx >= start && idx <= end;
 });
 
-// Slider range: expressed directly in day indices so we preserve
-// continuity even when the viewport (and thus visibleCount) changes.
-const sliderMin = computed(() => earliestAllowedStartIndex.value);
-const sliderMax = computed(() => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count) return sliderMin.value;
-
-  const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
-  const maxStartByRange = Math.max(0, total - count);
-  const maxStartByToday = Math.max(0, todayIdxVal - (count - 1));
-  const pinnedStart = Math.min(maxStartByRange, maxStartByToday);
-  return Math.max(sliderMin.value, pinnedStart);
-});
+// Slider operates in window-index space: each step is one full window.
+const sliderMin = computed(() => 0);
+const sliderMax = computed(() => maxWindowIndex.value);
 
 const sliderValue = computed({
   get() {
-    const min = sliderMin.value;
-    const max = sliderMax.value;
-    if (max <= min) return min;
-    return clampStart(windowStart.value);
+    return windowIndex.value;
   },
   set(v: number) {
-    if (Number.isNaN(v)) return;
-    windowStart.value = clampStart(v);
-    userAdjustedWindow.value = true;
+    windowIndex.value = v;
   }
 });
 
-const canPageLeft = computed(() => sliderValue.value > sliderMin.value);
-const canPageRight = computed(() => sliderValue.value < sliderMax.value);
+const canPageLeft = computed(() => windowIndex.value > sliderMin.value);
+const canPageRight = computed(() => windowIndex.value < sliderMax.value);
 
 const loading = computed(() => habitsLoading.value && habits.value.length === 0);
 const modalOpen = ref(false);
@@ -374,30 +388,52 @@ const modalDate = ref<string | null>(null);
 
 const ensureWindowPinnedToToday = () => {
   const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
+  const count = windowSize.value;
   if (!total || !count) return;
 
-  // Snap to the rightmost window that still includes today within the
-  // allowed scroll range.
-  windowStart.value = sliderMax.value;
+  // Snap to the window index that still includes today while respecting
+  // the earliest scrollable date.
+  const minStart = minStartIndex.value;
+  const maxIdx = maxWindowIndex.value;
+  if (maxIdx <= 0) {
+    windowIndexState.value = 0;
+    return;
+  }
+
+  const todayIdxRaw = todayIndex.value;
+  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
+  if (todayIdx < minStart) {
+    windowIndexState.value = 0;
+    return;
+  }
+
+  const low = Math.ceil((todayIdx - (count - 1) - minStart) / count);
+  const high = Math.floor((todayIdx - minStart) / count);
+
+  let k = high;
+  if (k < low) k = low;
+  if (k < 0) k = 0;
+  if (k > maxIdx) k = maxIdx;
+
+  windowIndexState.value = k;
 };
 
 let lastMeasuredWidth = 0;
 let resizeObserver: ResizeObserver | null = null;
 
 const recomputeVisibleCount = (containerWidth: number, options: { force?: boolean } = {}) => {
-  const prevStart = sliderValue.value;
+  const total = allDays.value.length;
+  const prevIndex = windowIndex.value;
 
   if (!containerWidth) {
     // Degenerate case: fall back to a reasonable trailing window.
-    const total = allDays.value.length;
     if (!total) {
       visibleCount.value = 0;
       return;
     }
     visibleCount.value = Math.min(total, 14);
     if (userAdjustedWindow.value) {
-      windowStart.value = clampStart(prevStart);
+      windowIndexState.value = Math.min(prevIndex, maxWindowIndex.value);
     } else {
       ensureWindowPinnedToToday();
     }
@@ -407,10 +443,9 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   if (!options.force && diff < 4) return;
   lastMeasuredWidth = containerWidth;
 
-  const total = allDays.value.length;
   if (!total) {
     visibleCount.value = 0;
-    windowStart.value = 0;
+    windowIndexState.value = 0;
     return;
   }
 
@@ -420,7 +455,7 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   visibleCount.value = nextCount;
 
   if (userAdjustedWindow.value) {
-    windowStart.value = clampStart(prevStart);
+    windowIndexState.value = Math.min(prevIndex, maxWindowIndex.value);
   } else {
     ensureWindowPinnedToToday();
   }
@@ -513,24 +548,12 @@ const colorClass = (state: HabitTileState) => {
 
 const pageLeft = () => {
   if (!canPageLeft.value) return;
-  const count = clampedVisibleCount.value;
-  if (!count) return;
-  const min = sliderMin.value;
-  const base = sliderValue.value;
-  const next = Math.max(min, base - count);
-  windowStart.value = next;
-  userAdjustedWindow.value = true;
+  windowIndex.value = windowIndex.value - 1;
 };
 
 const pageRight = () => {
   if (!canPageRight.value) return;
-  const count = clampedVisibleCount.value;
-  if (!count) return;
-  const max = sliderMax.value;
-  const base = sliderValue.value;
-  const next = Math.min(max, base + count);
-  windowStart.value = next;
-  userAdjustedWindow.value = true;
+  windowIndex.value = windowIndex.value + 1;
 };
 
 const timelineColsStyle = computed(() => {
@@ -683,7 +706,7 @@ function handleEditHabit(habit: Habit) {
                     class="habit-scroll-range"
                     :min="sliderMin"
                     :max="sliderMax"
-                    :step="clampedVisibleCount || 1"
+                    step="1"
                     :value="sliderValue"
                     @input="handleScrollbarInput"
                   >
