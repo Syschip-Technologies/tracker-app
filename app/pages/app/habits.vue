@@ -113,7 +113,7 @@ const allDays = computed<string[]>(() => {
   // Minimum window: allow scrolling back a generous history so that
   // whole windows (for different viewport widths) can be formed while
   // still covering the lookback range.
-  const MIN_BACK_DAYS = 80;
+  const MIN_BACK_DAYS = 360;
   const fallbackStart = new Date(today);
   fallbackStart.setDate(fallbackStart.getDate() - (MIN_BACK_DAYS - 1));
 
@@ -155,7 +155,7 @@ const earliestLimitIndex = computed(() => {
 
   const today = keyToDate(todayKey.value);
   const thirtyAgo = new Date(today);
-  thirtyAgo.setDate(thirtyAgo.getDate() - 60);
+  thirtyAgo.setDate(thirtyAgo.getDate() - 30);
   const thirtyKey = toKey(thirtyAgo);
 
   const loggedDates = Object.keys(byDate.value || {});
