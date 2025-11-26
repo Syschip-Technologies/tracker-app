@@ -150,8 +150,8 @@ const earliestAllowedStartIndex = computed(() => {
   const count = clampedVisibleCount.value || Math.min(14, total);
   if (!count) return 0;
 
-  // Limit date: either 30 days ago or the earliest logged habit date,
-  // whichever is earlier.
+  // Determine the limiting date: either 30 days ago or the earliest
+  // logged habit entry, whichever is further back in time.
   const today = keyToDate(todayKey.value);
   const thirtyAgo = new Date(today);
   thirtyAgo.setDate(thirtyAgo.getDate() - 30);
@@ -168,30 +168,12 @@ const earliestAllowedStartIndex = computed(() => {
     limitKey = earliestLogged;
   }
 
-  const limitIdx = days.findIndex(d => d >= limitKey);
+  const limitIdx = days.findIndex((d) => d >= limitKey);
   if (limitIdx === -1) return 0;
 
-  // Compute the start index of the "today window" ignoring any limit.
-  const todayIdxRaw = days.indexOf(todayKey.value);
-  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
-  const maxStart = Math.max(0, total - count);
-  const pinnedStart = Math.min(Math.max(0, todayIdx - (count - 1)), maxStart);
-
-  // If the limit date is already within the today window, we cannot
-  // scroll back at all.
-  if (limitIdx >= pinnedStart && limitIdx <= pinnedStart + count - 1) {
-    return pinnedStart;
-  }
-
-  // Otherwise, find how many full window-sized steps we can move back
-  // from the today window until the limit date first enters the window.
-  const maxSteps = Math.floor(pinnedStart / count);
-  const delta = pinnedStart - limitIdx;
-  const minStepsNeeded = Math.max(0, Math.ceil(delta / count));
-  const steps = Math.min(maxSteps, minStepsNeeded);
-  const earliestStart = pinnedStart - steps * count;
-
-  return Math.max(0, earliestStart);
+  // Earliest start such that the limiting date is still inside the window.
+  const earliestStart = Math.max(0, limitIdx - (count - 1));
+  return earliestStart;
 });
 
 const maxOffset = computed(() => {
@@ -356,37 +338,12 @@ const modalDate = ref<string | null>(null);
 
 const ensureWindowPinnedToToday = () => {
   const total = allDays.value.length;
-  const count = windowSize.value;
+  const count = clampedVisibleCount.value;
   if (!total || !count) return;
 
-  // Snap to the window index that still includes today while respecting
-  // the earliest scrollable date.
-  const minStart = earliestStartIndex.value;
-  const maxIdx = maxWindowIndex.value;
-  if (maxIdx <= 0) {
-    windowIndexState.value = 0;
-    return;
-  }
-
-  const todayIdxRaw = todayIndex.value;
-  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
-  if (todayIdx < minStart) {
-    windowIndexState.value = 0;
-    return;
-  }
-
-  // Find the window index whose range contains today.
-  let chosen = 0;
-  for (let k = 0; k <= maxIdx; k++) {
-    const start = minStart + k * count;
-    const end = start + count - 1;
-    if (todayIdx >= start && todayIdx <= end) {
-      chosen = k;
-      break;
-    }
-  }
-
-  windowIndexState.value = chosen;
+  // Snap to the rightmost window that still includes today within the
+  // allowed scroll range.
+  windowStart.value = sliderMax.value;
 };
 
 let lastMeasuredWidth = 0;
