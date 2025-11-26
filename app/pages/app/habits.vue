@@ -139,51 +139,43 @@ const earliestAllowedStartIndex = computed(() => {
   const total = days.length;
   if (!total) return 0;
 
-  const count = clampedVisibleCount.value || Math.min(14, total);
-  if (!count) return 0;
+  const todayIdxRaw = days.indexOf(todayKey.value);
+  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
 
-  // Limit date: either 30 days ago or the earliest logged habit date,
-  // whichever is earlier.
+  // Base limit date: 30 days ago from today.
   const today = keyToDate(todayKey.value);
   const thirtyAgo = new Date(today);
   thirtyAgo.setDate(thirtyAgo.getDate() - 30);
   const thirtyKey = toKey(thirtyAgo);
 
+  // Optional override: earliest logged habit date. If we have history
+  // further back than 30 days, allow scrolling to that as well.
   const loggedDates = Object.keys(byDate.value || {});
-  let earliestLogged: string | null = null;
+  let earliestLoggedIdx: number | null = null;
   if (loggedDates.length) {
-    earliestLogged = loggedDates.reduce((min, d) => (d < min ? d : min), loggedDates[0]);
+    const earliestLoggedKey = loggedDates.reduce(
+      (min, d) => (d < min ? d : min),
+      loggedDates[0]
+    );
+    const idx = days.findIndex((d) => d >= earliestLoggedKey);
+    if (idx !== -1) earliestLoggedIdx = idx;
   }
 
-  let limitKey = thirtyKey;
-  if (earliestLogged && earliestLogged < thirtyKey) {
-    limitKey = earliestLogged;
+  let limitIdx = days.findIndex((d) => d >= thirtyKey);
+  if (limitIdx === -1) limitIdx = 0;
+
+  if (earliestLoggedIdx != null) {
+    limitIdx = Math.min(limitIdx, earliestLoggedIdx);
   }
 
-  const limitIdx = days.findIndex(d => d >= limitKey);
-  if (limitIdx === -1) return 0;
+  const count = clampedVisibleCount.value || Math.min(14, total);
+  if (!count) return 0;
 
-  // Compute the start index of the "today window" ignoring any limit.
-  const todayIdxRaw = days.indexOf(todayKey.value);
-  const todayIdx = todayIdxRaw === -1 ? total - 1 : todayIdxRaw;
   const maxStart = Math.max(0, total - count);
-  const pinnedStart = Math.min(Math.max(0, todayIdx - (count - 1)), maxStart);
 
-  // If the limit date is already within the today window, we cannot
-  // scroll back at all.
-  if (limitIdx >= pinnedStart && limitIdx <= pinnedStart + count - 1) {
-    return pinnedStart;
-  }
-
-  // Otherwise, find how many full window-sized steps we can move back
-  // from the today window until the limit date first enters the window.
-  const maxSteps = Math.floor(pinnedStart / count);
-  const delta = pinnedStart - limitIdx;
-  const minStepsNeeded = Math.max(0, Math.ceil(delta / count));
-  const steps = Math.min(maxSteps, minStepsNeeded);
-  const earliestStart = pinnedStart - steps * count;
-
-  return Math.max(0, earliestStart);
+  // Do not allow the earliest start to be after today or beyond the
+  // latest valid start index.
+  return Math.min(limitIdx, maxStart, todayIdx);
 });
 
 const clampedVisibleCount = computed(() => {
@@ -311,6 +303,17 @@ const windowIncludesToday = computed(() => {
   return idx >= start && idx <= end;
 });
 
+const pinnedStartIndex = computed(() => {
+  const total = allDays.value.length;
+  const count = clampedVisibleCount.value;
+  if (!total || !count) return 0;
+
+  const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
+  const maxStart = Math.max(0, total - count);
+  const rawStart = Math.min(Math.max(0, todayIdxVal - (count - 1)), maxStart);
+  return Math.max(earliestAllowedStartIndex.value, rawStart);
+});
+
 const canPageLeft = computed(() => windowStart.value > earliestAllowedStartIndex.value);
 const canPageRight = computed(() => {
   const total = allDays.value.length;
@@ -331,11 +334,12 @@ const maxPageIndex = computed(() => {
   if (!total || !size) return 0;
 
   const earliest = earliestAllowedStartIndex.value;
-  const latestStart = Math.max(earliest, Math.max(0, total - size));
-  const range = latestStart - earliest;
-  if (range <= 0) return 0;
+  const pinned = pinnedStartIndex.value;
+  if (pinned <= earliest) return 0;
 
-  return Math.floor(range / size);
+  const range = pinned - earliest;
+  // Use ceil so the rightmost index always maps back to the pinned window.
+  return Math.ceil(range / size);
 });
 
 const currentPageIndex = computed({
@@ -351,6 +355,15 @@ const currentPageIndex = computed({
     const maxIdx = maxPageIndex.value;
     if (maxIdx === 0) return 0;
 
+    const pinned = pinnedStartIndex.value;
+
+    // If our current window includes today, treat it as the rightmost
+    // position to keep the thumb pinned visually even when the viewport
+    // resizes and the window grows.
+    if (windowIncludesToday.value && windowStart.value >= pinnedStartIndex.value) {
+      return maxIdx;
+    }
+
     const raw = (windowStart.value - earliest) / size;
     let idx = Number.isFinite(raw) ? Math.round(raw) : 0;
     if (idx < 0) idx = 0;
@@ -363,11 +376,20 @@ const currentPageIndex = computed({
     if (!total || !size) return;
 
     const earliest = earliestAllowedStartIndex.value;
-    const maxStart = Math.max(earliest, Math.max(0, total - size));
     const maxIdx = maxPageIndex.value;
 
     let idx = Math.min(Math.max(nextIndex, 0), maxIdx);
-    let start = earliest + idx * size;
+
+    // Rightmost position should always snap to the pinned "today"
+    // window. Other positions are measured from the earliest start.
+    let start: number;
+    if (idx >= maxIdx) {
+      start = pinnedStartIndex.value;
+    } else {
+      start = earliest + idx * size;
+    }
+
+    const maxStart = Math.max(earliest, Math.max(0, total - size));
     if (start > maxStart) start = maxStart;
     if (start < earliest) start = earliest;
 
@@ -381,11 +403,7 @@ const ensureWindowPinnedToToday = () => {
   const count = clampedVisibleCount.value;
   if (!total || !count) return;
 
-  const idx = todayIndex.value === -1 ? total - 1 : todayIndex.value;
-  const maxStart = Math.max(0, total - count);
-  const rawStart = Math.min(Math.max(0, idx - (count - 1)), maxStart);
-  const start = Math.max(earliestAllowedStartIndex.value, rawStart);
-  windowStart.value = start;
+  windowStart.value = pinnedStartIndex.value;
 };
 
 let lastMeasuredWidth = 0;
