@@ -180,10 +180,10 @@ export function useUserPreferences() {
   const applyNeutralPalette = (palette: NeutralPalette) => {
     if (!import.meta.client) return;
     const app = useAppConfig() as any;
-    const isDark = (colorMode as any)?.value === 'dark';
-    const target = isDark ? palette : 'neutral';
     if (!app.ui) app.ui = {};
-    app.ui.colors = { ...(app.ui.colors || {}), neutral: target };
+    // Always map Nuxt UI's neutral scale to the selected palette so
+    // light and dark themes both reflect the current neutral choice.
+    app.ui.colors = { ...(app.ui.colors || {}), neutral: palette };
     // Keep SSR and pre-paint in sync (but do not persist cookies in demo mode)
     try {
       document.documentElement.setAttribute('data-neutral', palette as unknown as string);

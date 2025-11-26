@@ -765,7 +765,7 @@ function handleEditHabit(habit: Habit) {
                         class="absolute top-1 bottom-1 -left-[0.375rem] w-[0.8px] rounded-full bg-[var(--ui-color-neutral-500)]"
                       /> -->
                       <button
-                        class="h-9 w-9 rounded-md border transition-all duration-150 flex items-center justify-center relative hover:-translate-y-0.5 hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        class="h-9 w-9 rounded-md border transition-all duration-150 flex items-center justify-center relative hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         :class="colorClass(tileStateFor(habit, d))"
                         @click="openModal(habit, d)"
                       >

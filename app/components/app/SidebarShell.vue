@@ -255,12 +255,18 @@ const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serve
 const effectiveTheme = computed<'light' | 'dark'>(() => (theme.value === 'system' ? (colorMode.value as 'light' | 'dark') : (theme.value as 'light' | 'dark')));
 const sidebarLightThemeButtonClasses = computed(() => [
   'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
-  'bg-[var(--color-neutral-50)] text-[var(--ui-color-neutral-800)] hover:bg-[var(--color-neutral-200)]',
+  'bg-[var(--ui-color-neutral-50)] text-[var(--ui-color-neutral-800)] hover:bg-[var(--ui-color-neutral-200)]',
   effectiveTheme.value === 'light' ? 'ring-1 ring-[var(--ui-color-neutral-300)] shadow-sm' : ''
 ]);
+const sidebarDarkBg = computed(() =>
+  effectiveTheme.value === 'dark'
+    ? 'bg-[var(--ui-color-neutral-900)]'
+    : 'bg-[var(--ui-color-neutral-800)]'
+);
 const sidebarDarkThemeButtonClasses = computed(() => [
   'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
-  'bg-[var(--ui-color-neutral-800)] text-[var(--ui-color-neutral-400)] hover:bg-[var(--ui-color-neutral-700)]',
+  sidebarDarkBg.value,
+  'text-[var(--ui-color-neutral-400)] hover:bg-[var(--ui-color-neutral-700)]',
   effectiveTheme.value === 'dark' ? 'ring-1 ring-[var(--ui-color-neutral-700)] shadow-sm' : ''
 ]);
 
