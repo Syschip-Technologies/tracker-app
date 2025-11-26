@@ -241,6 +241,7 @@ const {
   theme,
   setTheme
 } = useUserPreferences();
+const { showMonths, setShowMonths } = useDiaryScope();
 
 const layoutOptions = [
   { label: 'Calendar', value: 'calendar', icon: 'i-lucide-calendar-days' },
@@ -480,6 +481,14 @@ watch(sidebarWidth, () => {
               </UButton>
               <template #content>
                 <div class="p-3 w-64 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-medium">Show Entire Year</span>
+                    <USwitch
+                      :model-value="!showMonths"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="(val) => setShowMonths(!val)"
+                    />
+                  </div>
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5">
                       <span class="text-sm">Month Flow Dividers</span>

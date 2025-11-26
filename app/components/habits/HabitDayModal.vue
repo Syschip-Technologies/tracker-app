@@ -166,7 +166,8 @@ async function confirm() {
 <template>
   <UModal
     :open="props.open"
-    @close="emit('update:open', false)"
+    :dismissible="true"
+    @update:open="emit('update:open', $event)"
     :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
   >
     <template #content>

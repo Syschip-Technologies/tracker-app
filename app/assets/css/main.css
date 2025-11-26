@@ -315,16 +315,19 @@ body {
   height: 8px;
   border-radius: 9999px;
   background-color: var(--ui-primary);
+  z-index: 20;
 }
 .habit-scroll-track::before {
   left: 0;
   transform: translate(-50%, -50%);
   clip-path: inset(0 50% 0 0);
+  z-index: 20;
 }
 .habit-scroll-track::after {
   right: 0;
   transform: translate(50%, -50%);
   clip-path: inset(0 0 0 50%);
+  z-index: 20;
 }
 
 /* Landing page hero flip transition */
