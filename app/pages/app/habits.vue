@@ -197,9 +197,23 @@ const earliestAllowedStartIndex = computed(() => {
   const maxStartByToday = Math.max(0, todayIdxVal - (count - 1));
   const pinnedStart = Math.min(maxStartByRange, maxStartByToday);
 
-  // Move left in whole-window steps until we've covered the limiting
-  // date. This gives us the earliest start index for the first window.
-  let earliestStart = Math.max(0, pinnedStart - (windowCount - 1) * count);
+  // Choose the earliest window depending on how many whole windows we
+  // need to cover from the limiting date through today:
+  // - If only one window is needed, it must be the pinned one that ends
+  //   on today.
+  // - If two windows are needed, anchor the first window so that it
+  //   starts exactly at the limiting date (this matches the expected
+  //   behaviour: e.g. 14 Oct – 5 Nov, then 4–26 Nov).
+  // - For three or more windows, step left in full window widths from
+  //   the pinned window.
+  let earliestStart: number;
+  if (windowCount === 1) {
+    earliestStart = pinnedStart;
+  } else if (windowCount === 2) {
+    earliestStart = limitIdx;
+  } else {
+    earliestStart = Math.max(0, pinnedStart - (windowCount - 1) * count);
+  }
 
   // Safety: ensure the limiting date is still inside the first window.
   if (!(earliestStart <= limitIdx && limitIdx <= earliestStart + count - 1)) {
