@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue';
 import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
-import { didHabitPeriodBecomeSatisfied } from '~~/lib/domain/habitProgress';
+import { didHabitPeriodBecomeSatisfied, getHabitDayTileState } from '~~/lib/domain/habitProgress';
 import { useHabitEntries } from '~/composables/useHabitEntries';
+import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
   open: boolean
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 const saving = ref(false);
 const entries = ref<number[]>([0]);
 const showAnimation = ref(false);
+const today = computed(() => todayKey());
 
 const goalDirection = computed(() => props.habit?.currentConfig?.direction ?? 'at-least');
 const trackingMode = computed(() => props.habit?.currentConfig?.trackingMode ?? 'boolean');
@@ -32,6 +34,70 @@ const currentEntry = computed<HabitEntry | null>(() => {
   if (!props.habit || !props.date) return null;
   const list = entriesMap.value[props.habit.id] || [];
   return list.find((e) => e.entryDate === props.date) || null;
+});
+
+const tileState = computed(() => {
+  if (!props.habit || !props.date) return null;
+  return getHabitDayTileState(props.habit, currentEntry.value || undefined, props.date, today.value);
+});
+
+const statusChip = computed(() => {
+  if (!tileState.value) return { label: 'Not available', color: 'neutral', dot: 'var(--ui-color-neutral-500)' };
+  const direction = goalDirection.value;
+  const map: Record<string, { label: string; color: 'neutral' | 'success' | 'warning' | 'danger'; dot: string }> = {
+    success: { label: 'Goal met', color: 'success', dot: 'var(--ui-success)' },
+    warning: { label: 'In progress', color: 'warning', dot: 'var(--ui-warning)' },
+    error: { label: direction === 'at-most' ? 'Over limit' : 'Below goal', color: 'danger', dot: 'var(--ui-danger)' },
+    neutral: { label: 'Not logged', color: 'neutral', dot: 'var(--ui-color-neutral-500)' }
+  };
+  return map[tileState.value.color] || map.neutral;
+});
+
+const formattedDate = computed(() => {
+  if (!props.date) return '';
+  const d = new Date(props.date + 'T00:00:00');
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+});
+
+function formatTimeParts(parts?: { hh?: number; mm?: number; ss?: number }) {
+  if (!parts) return '';
+  const hh = String(parts.hh ?? 0).padStart(2, '0');
+  const mm = String(parts.mm ?? 0).padStart(2, '0');
+  const ss = String(parts.ss ?? 0).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+const goalSummary = computed(() => {
+  const cfg = props.habit?.currentConfig;
+  if (!cfg) return '';
+
+  const dirText = goalDirection.value === 'at-least' ? 'At least' : 'Limit to';
+
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    const count = cfg.boolean.count ?? 1;
+    const unit = cfg.boolean.unit;
+    const interval = cfg.boolean.interval ?? 1;
+    const unitLabel = interval > 1 ? `${interval} ${unit}s` : unit;
+    return `${dirText} ${count} time${count === 1 ? '' : 's'} / ${unitLabel}`;
+  }
+
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    const m = cfg.measured;
+    const cadenceUnit = m.cadenceUnit;
+    const cadence = m.cadenceInterval > 1 ? `${m.cadenceInterval} ${cadenceUnit}s` : cadenceUnit;
+
+    let goalText = '';
+    if (m.goalParts) {
+      goalText = formatTimeParts(m.goalParts);
+    } else if (m.goalValue != null) {
+      goalText = `${m.goalValue} ${m.goalUnit || m.unit || ''}`.trim();
+    } else {
+      goalText = 'Goal not set';
+    }
+    return `${dirText} ${goalText} every ${cadence}`;
+  }
+
+  return '';
 });
 
 watch(() => props.open, (v) => {
@@ -168,106 +234,138 @@ async function confirm() {
     :open="props.open"
     :dismissible="true"
     @update:open="emit('update:open', $event)"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-xl z-[90]' }"
   >
     <template #content>
-      <UCard>
+      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
         <!-- Header -->
-        <div class="flex items-center justify-between gap-2 pb-3 border-b border-default/60">
-          <div class="text-sm text-muted">{{ props.date }}</div>
-          <div class="text-base font-semibold text-center flex-1 truncate">
-            {{ props.habit?.title }}
+        <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
+          <div class="min-w-0 space-y-1">
+            <div class="text-xs uppercase tracking-[0.14em] text-muted">Selected date</div>
+            <div class="text-base font-semibold text-default leading-tight">
+              {{ formattedDate }}
+            </div>
+            <div v-if="goalSummary" class="text-xs text-muted leading-snug">
+              {{ goalSummary }}
+            </div>
           </div>
-          <UButton
-            icon="i-lucide-x"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            @click="emit('update:open', false)"
-          />
+          <div class="flex items-start gap-2 shrink-0">
+            <UBadge
+              :color="statusChip.color"
+              variant="soft"
+              size="md"
+              :ui="{
+                base: 'inline-flex items-center gap-2',
+                rounded: 'rounded-full',
+                padding: 'px-3 py-1.5',
+                font: 'font-medium'
+              }"
+            >
+              <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: statusChip.dot }" />
+              <span>{{ statusChip.label }}</span>
+            </UBadge>
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              @click="emit('update:open', false)"
+            />
+          </div>
         </div>
 
-        <div class="pt-4 space-y-4">
-          <!-- Show Entry -->
-          <div
-            class="rounded-md border border-default/60 bg-default/40 p-3 flex items-baseline justify-between"
-          >
-            <div class="text-sm text-muted">Recorded</div>
-            <div class="text-lg font-semibold text-default">
+        <!-- Recorded summary -->
+        <div
+          class="rounded-lg border border-default/60 bg-default/40 p-4 flex items-center justify-between gap-3"
+        >
+          <div class="space-y-1">
+            <div class="text-xs uppercase tracking-[0.12em] text-muted">Recorded</div>
+            <div class="text-xl font-semibold text-default leading-tight">
               {{ total }}
-              <span v-if="isMeasured && measuredUnit">
-                {{ ' ' }}
+              <span v-if="isMeasured && measuredUnit" class="text-sm font-medium text-muted">
                 {{ measuredUnit }}
               </span>
             </div>
           </div>
+          <div
+            v-if="isMeasured && entries.length > 1"
+            class="text-xs text-muted"
+          >
+            {{ entries.length }} entries
+          </div>
+        </div>
 
-          <!-- Log Entry -->
-          <div class="space-y-3">
+        <!-- Log Entry -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
             <div class="text-sm font-medium text-default">Log entry</div>
+            <div class="text-xs text-muted" v-if="isMeasured">Auto‑sums multiple entries</div>
+          </div>
 
-            <template v-if="trackingMode === 'boolean'">
-              <div class="flex items-center gap-3">
-                <div class="text-sm text-default">Completed</div>
-                <UInput
-                  v-model.number="entries[0]"
-                  type="number"
-                  inputmode="numeric"
-                  class="w-20 text-right"
-                  :min="0"
-                  :max="99"
-                />
-                <div class="text-sm text-default">time(s) today</div>
-              </div>
-            </template>
-
-            <template v-else>
-              <div class="space-y-2">
-                <div
-                  v-for="(entry, idx) in entries"
-                  :key="idx"
-                  class="flex items-center gap-2"
-                >
-                  <UInput
-                    v-model.number="entries[idx]"
-                    type="number"
-                    inputmode="decimal"
-                    class="w-24 text-right"
-                    :min="0"
-                    :max="1_000_000"
-                  />
-                  <span class="text-sm text-default">{{ measuredUnit }}</span>
-                  <UButton
-                    v-if="entries.length > 1"
-                    icon="i-lucide-x"
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    @click="removeEntry(idx)"
-                  />
-                </div>
-                <div class="flex gap-2">
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    icon="i-lucide-plus"
-                    @click="addEntry"
-                  >
-                    Add another entry
-                  </UButton>
-                </div>
-              </div>
-            </template>
-
-            <div class="flex items-center justify-end gap-2 pt-2">
-              <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
-                Reset
-              </UButton>
-              <UButton color="primary" :loading="saving" @click="confirm">
-                Confirm
-              </UButton>
+          <template v-if="trackingMode === 'boolean'">
+            <div class="flex items-center gap-3">
+              <div class="text-sm text-default">Completed</div>
+              <UInput
+                v-model.number="entries[0]"
+                type="number"
+                inputmode="numeric"
+                class="w-24 text-right"
+                :min="0"
+                :max="99"
+              />
+              <div class="text-sm text-default">time(s) today</div>
             </div>
+          </template>
+
+          <template v-else>
+            <div class="space-y-2">
+              <div
+                v-for="(entry, idx) in entries"
+                :key="idx"
+                class="flex items-center gap-3"
+              >
+                <div class="text-xs text-muted w-10 text-right">
+                  #{{ idx + 1 }}
+                </div>
+                <UInput
+                  v-model.number="entries[idx]"
+                  type="number"
+                  inputmode="decimal"
+                  class="w-28 text-right"
+                  :min="0"
+                  :max="1_000_000"
+                />
+                <span class="text-sm text-default truncate">{{ measuredUnit }}</span>
+                <UButton
+                  v-if="entries.length > 1"
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  @click="removeEntry(idx)"
+                />
+              </div>
+              <div class="flex gap-2">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  icon="i-lucide-plus"
+                  @click="addEntry"
+                >
+                  Add another entry
+                </UButton>
+              </div>
+            </div>
+          </template>
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
+              Reset
+            </UButton>
+            <UButton color="primary" :loading="saving" @click="confirm">
+              Confirm
+            </UButton>
           </div>
         </div>
       </UCard>
