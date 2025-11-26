@@ -172,6 +172,19 @@ const handleExitDemoButton = async () => {
     await exitDemo();
   }
 };
+
+const lightThemeButtonClasses = computed(() => [
+  'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
+  theme.value === 'light'
+    ? 'bg-[var(--color-white)] text-[var(--ui-color-neutral-950)] ring-1 ring-[var(--ui-color-neutral-300)] shadow-sm hover:!bg-[var(--ui-color-neutral-100)]'
+    : 'bg-[var(--ui-color-neutral-50)] text-[var(--ui-color-neutral-700)] hover:!bg-[var(--ui-color-neutral-100)]'
+]);
+const darkThemeButtonClasses = computed(() => [
+  'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
+  theme.value === 'dark'
+    ? 'bg-[color-mix(in srgb, var(--ui-color-neutral-900) 70%, var(--ui-color-neutral-700) 30%)] text-[var(--color-white)] ring-1 ring-[color-mix(in srgb, var(--ui-color-neutral-900) 45%, var(--ui-color-neutral-700) 55%)] shadow-sm hover:!bg-[color-mix(in srgb, var(--ui-color-neutral-900) 60%, var(--ui-color-neutral-700) 40%)]'
+    : 'bg-[var(--ui-color-neutral-800)] text-[var(--color-white)] hover:!bg-[var(--ui-color-neutral-700)]'
+]);
 </script>
 
 <template>
@@ -287,12 +300,7 @@ const handleExitDemoButton = async () => {
                     color="neutral"
                     icon="i-lucide-sun"
                     size="xs"
-                    :class="[
-                      'rounded-l-full rounded-r-none px-2 transition-colors',
-                      theme === 'light'
-                        ? 'bg-[var(--color-white)] text-[var(--ui-color-neutral-950)] ring-1 ring-[var(--ui-color-neutral-300)] shadow-sm hover:!bg-[var(--ui-color-neutral-100)]'
-                        : 'bg-[var(--ui-color-neutral-50)] text-[var(--ui-color-neutral-700)] hover:!bg-[var(--ui-color-neutral-100)]'
-                    ]"
+                    :class="lightThemeButtonClasses"
                     aria-label="Light theme"
                     @click="setTheme('light')"
                   />
@@ -301,12 +309,7 @@ const handleExitDemoButton = async () => {
                     color="neutral"
                     icon="i-lucide-moon-star"
                     size="xs"
-                    :class="[
-                      'rounded-r-full rounded-l-none px-2 transition-colors',
-                      theme === 'dark'
-                        ? 'bg-[var(--ui-color-neutral-900)] text-[var(--color-white)] ring-1 ring-[var(--ui-color-neutral-900)] shadow-sm hover:!bg-[var(--ui-color-neutral-800)]'
-                        : 'bg-[var(--ui-color-neutral-800)] text-[var(--color-white)] hover:!bg-[var(--ui-color-neutral-700)]'
-                    ]"
+                    :class="darkThemeButtonClasses"
                     aria-label="Dark theme"
                     @click="setTheme('dark')"
                   />

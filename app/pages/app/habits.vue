@@ -590,7 +590,7 @@ function handleSaved() {
                 class="relative px-8"
               >
                 <div class="relative">
-                  <div class="space-y-1 relative">
+                  <div class="space-y-2 relative">
                     <!-- Month labels row -->
                     <div
                       class="grid gap-3"
@@ -604,7 +604,7 @@ function handleSaved() {
                       :style="{ gridColumn: `${span.start + 1} / ${span.end + 2}` }"
                     >
                       <span
-                        class="text-[14px] tracking-[0.12em] truncate"
+                        class="text-[14px] tracking-[0.12em] uppercase truncate"
                       >
                         {{ span.label }}
                       </span>
@@ -747,7 +747,7 @@ function handleSaved() {
                         class="absolute top-1 bottom-1 -left-[0.375rem] w-[0.8px] rounded-full bg-[var(--ui-color-neutral-500)]"
                       /> -->
                       <button
-                        class="h-9 w-9 rounded-md border transition-colors flex items-center justify-center relative"
+                        class="h-9 w-9 rounded-md border transition-colors duration-150 flex items-center justify-center relative hover:bg-muted/30 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         :class="colorClass(tileStateFor(habit, d))"
                         @click="openModal(habit, d)"
                       >
