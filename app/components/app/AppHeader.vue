@@ -178,12 +178,18 @@ const resolvedTheme = computed<'light' | 'dark'>(() => (theme.value === 'system'
 
 const lightThemeButtonClasses = computed(() => [
   'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',
-  'bg-[var(--color-neutral-50)] text-[var(--ui-color-neutral-800)] hover:bg-[var(--color-neutral-200)]',
+  'bg-[var(--ui-color-neutral-50)] text-[var(--ui-color-neutral-800)] hover:bg-[var(--ui-color-neutral-200)]',
   resolvedTheme.value === 'light' ? 'ring-1 ring-[var(--ui-color-neutral-300)] shadow-sm' : ''
 ]);
+const headerDarkBg = computed(() =>
+  resolvedTheme.value === 'dark'
+    ? 'bg-[var(--ui-color-neutral-900)]'
+    : 'bg-[var(--ui-color-neutral-800)]'
+);
 const darkThemeButtonClasses = computed(() => [
   'rounded-r-full rounded-l-none px-2 transition-colors flex-1 h-full',
-  'bg-[var(--ui-color-neutral-800)] text-[var(--ui-color-neutral-400)] hover:bg-[var(--ui-color-neutral-700)]',
+  headerDarkBg.value,
+  'text-[var(--ui-color-neutral-400)] hover:bg-[var(--ui-color-neutral-700)]',
   resolvedTheme.value === 'dark' ? 'ring-1 ring-[var(--ui-color-neutral-700)] shadow-sm' : ''
 ]);
 </script>
@@ -286,7 +292,7 @@ const darkThemeButtonClasses = computed(() => [
         >
           Exit Demo
         </UButton>
-        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
+        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8, class: 'bg-neutral-50 dark:bg-neutral-800' }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
             <div class="grid grid-rows-3 w-48 p-2">
@@ -295,7 +301,7 @@ const darkThemeButtonClasses = computed(() => [
                   <UIcon name="i-lucide-palette" class="h-4 w-4 text-muted" />
                   <span class="text-sm font-medium pt-0.5 ml-0.5">Theme</span>
                 </div>
-                <UFieldGroup size="xs" class="rounded-full h-2/3 bg-muted/60">
+                <UFieldGroup size="xs" class="rounded-full h-3/4 bg-muted/60">
                   <UButton
                     variant="ghost"
                     color="neutral"
