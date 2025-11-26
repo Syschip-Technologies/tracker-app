@@ -95,6 +95,13 @@ const visibleCount = useState<number>('habits.timeline.visibleCount', () => 0);
 const windowStart = useState<number>('habits.timeline.windowStart', () => 0);
 const userAdjustedWindow = useState<boolean>('habits.timeline.userAdjustedWindow', () => false);
 const timelineInitialised = useState<boolean>('habits.timeline.initialised', () => false);
+const clampStart = (value: number) => {
+  const min = sliderMin.value;
+  const max = sliderMax.value;
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+};
 
 const earliestStartDate = computed<string | null>(() => {
   const list = habits.value ?? [];
@@ -348,17 +355,11 @@ const sliderValue = computed({
     const min = sliderMin.value;
     const max = sliderMax.value;
     if (max <= min) return min;
-    const start = Math.min(Math.max(windowStart.value, min), max);
-    return start;
+    return clampStart(windowStart.value);
   },
   set(v: number) {
-    const min = sliderMin.value;
-    const max = sliderMax.value;
-    let next = v;
-    if (Number.isNaN(next)) return;
-    if (next < min) next = min;
-    if (next > max) next = max;
-    windowStart.value = next;
+    if (Number.isNaN(v)) return;
+    windowStart.value = clampStart(v);
     userAdjustedWindow.value = true;
   }
 });
@@ -385,6 +386,8 @@ let lastMeasuredWidth = 0;
 let resizeObserver: ResizeObserver | null = null;
 
 const recomputeVisibleCount = (containerWidth: number, options: { force?: boolean } = {}) => {
+  const prevStart = sliderValue.value;
+
   if (!containerWidth) {
     // Degenerate case: fall back to a reasonable trailing window.
     const total = allDays.value.length;
@@ -393,7 +396,11 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
       return;
     }
     visibleCount.value = Math.min(total, 14);
-    ensureWindowPinnedToToday();
+    if (userAdjustedWindow.value) {
+      windowStart.value = clampStart(prevStart);
+    } else {
+      ensureWindowPinnedToToday();
+    }
     return;
   }
   const diff = Math.abs(containerWidth - lastMeasuredWidth);
@@ -411,6 +418,12 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   const rawCount = Math.floor((containerWidth + DAY_GAP_PX) / TILE_SLOT_PX);
   const nextCount = Math.min(Math.max(rawCount, 1), total);
   visibleCount.value = nextCount;
+
+  if (userAdjustedWindow.value) {
+    windowStart.value = clampStart(prevStart);
+  } else {
+    ensureWindowPinnedToToday();
+  }
 };
 
 const syncEntriesForRange = async () => {
@@ -670,7 +683,7 @@ function handleEditHabit(habit: Habit) {
                     class="habit-scroll-range"
                     :min="sliderMin"
                     :max="sliderMax"
-                    step="1"
+                    :step="clampedVisibleCount || 1"
                     :value="sliderValue"
                     @input="handleScrollbarInput"
                   >
