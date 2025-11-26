@@ -257,7 +257,7 @@ body {
   -moz-appearance: none;
   appearance: none;
   width: calc(100% - 1.6rem);
-  height: 4px;
+  height: 10px;
   border-radius: 9999px;
   background-color: transparent;
   border: none;
@@ -272,7 +272,7 @@ body {
   -webkit-appearance: none;
   appearance: none;
   width: 40px;
-  height: 4px;
+  height: 10px;
   border-radius: 9999px;
   background-color: var(--ui-primary);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
@@ -281,7 +281,7 @@ body {
   -moz-appearance: none;
   appearance: none;
   width: 60px;
-  height: 4px;
+  height: 6px;
   border-radius: 9999px;
   background-color: var(--ui-primary);
   border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
@@ -310,7 +310,7 @@ body {
   right: 0.8rem;
   top: 50%;
   transform: translateY(-50%);
-  height: 4px;
+  height: 10px;
   border-radius: 9999px;
   background-color: color-mix(in srgb, var(--ui-border) 70%, transparent);
   opacity: 0.9;
