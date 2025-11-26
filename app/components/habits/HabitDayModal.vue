@@ -27,8 +27,9 @@ const trackingMode = computed(() => props.habit?.currentConfig?.trackingMode ?? 
 const isMeasured = computed(() => trackingMode.value === 'measured');
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
-const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? null);
+const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? 0);
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
+const measuredFormatLower = computed(() => (measuredFormat.value || '').toLowerCase());
 const measuredCategory = computed(() => props.habit?.currentConfig?.measured?.category || null);
 const isTimePartsFormat = computed(() => {
   if (measuredCategory.value !== 'time') return false;
@@ -59,12 +60,6 @@ const statusChip = computed(() => {
     neutral: { label: 'Not logged', color: 'neutral', dot: 'var(--ui-color-neutral-500)' }
   };
   return map[tileState.value.color] || map.neutral;
-});
-
-const formattedDate = computed(() => {
-  if (!props.date) return '';
-  const d = new Date(props.date + 'T00:00:00');
-  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 });
 
 function formatTimeParts(parts?: { hh?: number; mm?: number; ss?: number }) {
@@ -334,9 +329,9 @@ async function confirm() {
         <!-- Header -->
         <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
           <div class="min-w-0 space-y-1">
-            <div class="text-xs uppercase tracking-[0.14em] text-muted">Selected date</div>
-            <div class="text-base font-semibold text-default leading-tight">
-              {{ formattedDate }}
+            <div class="text-xs uppercase tracking-[0.14em] text-muted">Habit</div>
+            <div class="text-lg font-semibold text-default leading-tight truncate">
+              {{ props.habit?.title }}
             </div>
             <div v-if="goalSummary" class="text-xs text-muted leading-snug">
               {{ goalSummary }}
@@ -436,6 +431,7 @@ async function confirm() {
                       :max="999"
                       placeholder="hh"
                     />
+                    <span v-if="measuredFormatLower === 'hh:mm' || measuredFormatLower === 'hh:mm:ss'" class="text-sm text-muted">h</span>
                     <span class="text-sm text-muted">:</span>
                     <UInput
                       v-model.number="entriesParts[idx].mm"
@@ -446,6 +442,7 @@ async function confirm() {
                       :max="59"
                       placeholder="mm"
                     />
+                    <span v-if="measuredFormatLower === 'hh:mm' || measuredFormatLower === 'hh:mm:ss' || measuredFormatLower === 'mm:ss'" class="text-sm text-muted">m</span>
                     <span v-if="(measuredFormat || '').toLowerCase() === 'hh:mm:ss'" class="text-sm text-muted">:</span>
                     <UInput
                       v-if="(measuredFormat || '').toLowerCase() === 'hh:mm:ss' || (measuredFormat || '').toLowerCase() === 'mm:ss'"
@@ -457,6 +454,7 @@ async function confirm() {
                       :max="59"
                       placeholder="ss"
                     />
+                    <span v-if="(measuredFormat || '').toLowerCase() === 'hh:mm:ss' || (measuredFormat || '').toLowerCase() === 'mm:ss'" class="text-sm text-muted">s</span>
                   </div>
                 </template>
                 <template v-else>
