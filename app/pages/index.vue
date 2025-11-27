@@ -4,7 +4,7 @@ definePageMeta({ layout: 'landing', ssr: true });
 // Use global color mode so theme-aware accents work with the main toggle
 const colorMode = useColorMode()
 
-const slides = ['Diary', 'Habits', 'Timeline'] as const
+const slides = ['Journal', 'Habits', 'Timeline'] as const
 const carouselIndex = ref<number>(0)
 
 // Rotating word in headline
@@ -36,7 +36,7 @@ onBeforeUnmount(() => {
 })
 
 const features = [
-  { title: 'Lightning‑fast diary', body: 'Jot a line in seconds and move on.', icon: 'i-lucide-bolt' },
+  { title: 'Lightning‑fast journal', body: 'Jot a line in seconds and move on.', icon: 'i-lucide-bolt' },
   { title: 'Habit streaks', body: 'Build consistency and celebrate wins.', icon: 'i-lucide-flame' },
   { title: 'Week / Month / Calendar', body: 'See your days from every angle.', icon: 'i-lucide-calendar-range' },
   { title: 'Smart autosave', body: 'Edits persist instantly and safely.', icon: 'i-lucide-cloud-lightning' },
@@ -87,7 +87,7 @@ const features = [
             <template #default="{ item }">
               <div class="aspect-[16/10] bg-default/40 grid place-items-center text-muted">
                 <div class="text-center">
-                  <UIcon :name="item === 'Diary' ? 'i-lucide-notebook-pen' : item === 'Habits' ? 'i-lucide-check-square' : 'i-lucide-timer'" class="h-8 w-8 mb-3" />
+                  <UIcon :name="item === 'Journal' ? 'i-lucide-notebook-pen' : item === 'Habits' ? 'i-lucide-check-square' : 'i-lucide-timer'" class="h-8 w-8 mb-3" />
                   <p class="text-sm">Screenshot placeholder — {{ item }}</p>
                 </div>
               </div>

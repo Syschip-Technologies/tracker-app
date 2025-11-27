@@ -2,9 +2,9 @@ import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { getDb } from '~~/server/database/client';
 import { sql } from 'drizzle-orm';
 import {
-  DIARY_SEARCH_MIN_CHARS,
-  DIARY_SEARCH_DEFAULT_LIMIT,
-  DIARY_SEARCH_MAX_LIMIT
+  JOURNAL_SEARCH_MIN_CHARS,
+  JOURNAL_SEARCH_DEFAULT_LIMIT,
+  JOURNAL_SEARCH_MAX_LIMIT
 } from '~~/lib/constants/search';
 
 const sanitizeToken = (token: string) => token
@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
   const rawQuery = (Array.isArray(queryParams.q) ? queryParams.q[0] : queryParams.q) ?? '';
   const trimmed = rawQuery.trim();
 
-  if (trimmed.length < DIARY_SEARCH_MIN_CHARS) {
+  if (trimmed.length < JOURNAL_SEARCH_MIN_CHARS) {
     return { query: trimmed, results: [] };
   }
 
@@ -50,10 +50,10 @@ export default defineEventHandler(async (event) => {
   }
 
   const limitParam = Array.isArray(queryParams.limit) ? queryParams.limit[0] : queryParams.limit;
-  const parsedLimit = Number(limitParam ?? DIARY_SEARCH_DEFAULT_LIMIT);
+  const parsedLimit = Number(limitParam ?? JOURNAL_SEARCH_DEFAULT_LIMIT);
   const limit = Number.isFinite(parsedLimit)
-    ? Math.min(Math.max(1, parsedLimit), DIARY_SEARCH_MAX_LIMIT)
-    : DIARY_SEARCH_DEFAULT_LIMIT;
+    ? Math.min(Math.max(1, parsedLimit), JOURNAL_SEARCH_MAX_LIMIT)
+    : JOURNAL_SEARCH_DEFAULT_LIMIT;
 
   let result;
   try {
@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
       LIMIT ${limit}
     `);
   } catch (err: any) {
-    console.error('[search/diary] query failed', {
+    console.error('[search/journal] query failed', {
       userId,
       query: trimmed,
       ftsQuery,

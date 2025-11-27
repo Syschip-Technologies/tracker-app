@@ -35,9 +35,9 @@ const faqs = [
             <h3 class="font-semibold">Free</h3>
           </template>
           <div class="text-3xl font-semibold">$0</div>
-          <p class="text-sm text-muted">Diary edits for current year. Up to 3 habits.</p>
+          <p class="text-sm text-muted">Journal edits for current year. Up to 3 habits.</p>
           <ul class="mt-4 space-y-2 text-sm">
-            <li>• Current year diary editing</li>
+            <li>• Current year journal editing</li>
             <li>• Up to 3 habits</li>
             <li>• Local export</li>
           </ul>
@@ -55,9 +55,9 @@ const faqs = [
             </div>
           </template>
           <div class="text-3xl font-semibold">{{ price.plus }} <span class="text-base font-normal text-muted">{{ price.cadence }}</span></div>
-          <p class="text-sm text-muted">Unlimited diary, unlimited habits.</p>
+          <p class="text-sm text-muted">Unlimited journal, unlimited habits.</p>
           <ul class="mt-4 space-y-2 text-sm">
-            <li>• Unlimited diary editing</li>
+            <li>• Unlimited journal editing</li>
             <li>• Unlimited habits</li>
             <li>• Priority support</li>
           </ul>

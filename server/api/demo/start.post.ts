@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const session = await startDemoSession(event);
   return {
     ok: true,
-    redirectTo: '/app/diary?demo=1',
+    redirectTo: '/app/journal?demo=1',
     userId: session.uid,
     expiresAt: session.expiresAt
   };

@@ -577,16 +577,16 @@ const tileStateFor = (habit: Habit, date: string): HabitTileState => {
 
 const colorClass = (state: HabitTileState) => {
   if (state.color === 'success') {
-    return 'bg-[var(--diary-green-bg)] border-[var(--diary-green-bg)] text-[var(--diary-green-text)]';
+    return 'bg-[var(--journal-green-bg)] border-[var(--journal-green-bg)] text-[var(--journal-green-text)]';
   }
   if (state.color === 'warning') {
-    return 'bg-[var(--diary-yellow-bg)] border-[var(--diary-yellow-bg)] text-[var(--diary-yellow-text)]';
+    return 'bg-[var(--journal-yellow-bg)] border-[var(--journal-yellow-bg)] text-[var(--journal-yellow-text)]';
   }
   if (state.color === 'error') {
-    return 'bg-[var(--diary-red-bg)] border-[var(--diary-red-bg)] text-[var(--diary-red-text)]';
+    return 'bg-[var(--journal-red-bg)] border-[var(--journal-red-bg)] text-[var(--journal-red-text)]';
   }
   // neutral / no entry
-  return 'bg-[var(--diary-neutral-bg)] border-default/60 text-[var(--diary-neutral-fg)]';
+  return 'bg-[var(--journal-neutral-bg)] border-default/60 text-[var(--journal-neutral-fg)]';
 };
 
 const pageLeft = () => {

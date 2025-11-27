@@ -44,7 +44,7 @@ const samplePayload: AppData = {
     {
       date: '2024-01-02',
       text: 'First journal entry',
-      diaryEntry: 'Testing the drizzle-backed autosave layer.',
+      journalEntry: 'Testing the drizzle-backed autosave layer.',
       color: 'green',
       completedHabits: ['h_sample'],
       createdAt: new Date().toISOString(),

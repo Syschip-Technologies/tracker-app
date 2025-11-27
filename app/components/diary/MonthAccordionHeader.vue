@@ -28,20 +28,20 @@ const counterChips = computed(() => ([
 const moodStyle = (key: string) => {
   if (key === 'green') {
     return {
-      backgroundColor: 'var(--diary-green-bg)',
-      color: 'var(--diary-green-fg)'
+      backgroundColor: 'var(--journal-green-bg)',
+      color: 'var(--journal-green-fg)'
     } as Record<string, string>;
   }
   if (key === 'yellow') {
     return {
-      backgroundColor: 'var(--diary-yellow-bg)',
-      color: 'var(--diary-yellow-fg)'
+      backgroundColor: 'var(--journal-yellow-bg)',
+      color: 'var(--journal-yellow-fg)'
     } as Record<string, string>;
   }
   if (key === 'red') {
     return {
-      backgroundColor: 'var(--diary-red-bg)',
-      color: 'var(--diary-red-fg)'
+      backgroundColor: 'var(--journal-red-bg)',
+      color: 'var(--journal-red-fg)'
     } as Record<string, string>;
   }
   return {} as Record<string, string>;

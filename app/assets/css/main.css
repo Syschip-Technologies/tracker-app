@@ -37,23 +37,23 @@
   --app-sidebar-toggle-bg: var(--ui-color-neutral-300);
   --app-sidebar-dark-toggle-bg: var(--color-neutral-800);
 
-  /* Diary card tokens (light) */
-  --diary-red-bg: var(--color-red-300);
-  --diary-red-fg: var(--color-orange-900); /* Original: for accordion counters */
-  --diary-red-text: var(--ui-color-neutral-950); /* Card text: darkest token */
-  --diary-yellow-bg: var(--color-orange-200);
-  --diary-yellow-fg: var(--color-orange-900); /* Original: for accordion counters */
-  --diary-yellow-text: var(--ui-color-neutral-950); /* Card text: darkest token */
-  --diary-green-bg: var(--color-green-300);
-  --diary-green-fg: var(--color-green-900); /* Original: for accordion counters */
-  --diary-green-text: var(--ui-color-neutral-950); /* Card text: darkest token */
-  --diary-neutral-bg: var(--ui-bg-muted);
-  --diary-neutral-fg: var(--ui-text);
+  /* Journal card tokens (light) */
+  --journal-red-bg: var(--color-red-300);
+  --journal-red-fg: var(--color-orange-900); /* Original: for accordion counters */
+  --journal-red-text: var(--ui-color-neutral-950); /* Card text: darkest token */
+  --journal-yellow-bg: var(--color-orange-200);
+  --journal-yellow-fg: var(--color-orange-900); /* Original: for accordion counters */
+  --journal-yellow-text: var(--ui-color-neutral-950); /* Card text: darkest token */
+  --journal-green-bg: var(--color-green-300);
+  --journal-green-fg: var(--color-green-900); /* Original: for accordion counters */
+  --journal-green-text: var(--ui-color-neutral-950); /* Card text: darkest token */
+  --journal-neutral-bg: var(--ui-bg-muted);
+  --journal-neutral-fg: var(--ui-text);
 
-  /* Diary badge tokens (light) */
-  --diary-red-badge: var(--color-red-300);
-  --diary-yellow-badge: var(--color-orange-300);
-  --diary-green-badge: var(--color-green-300);
+  /* Journal badge tokens (light) */
+  --journal-red-badge: var(--color-red-300);
+  --journal-yellow-badge: var(--color-orange-300);
+  --journal-green-badge: var(--color-green-300);
 
   /* Brand mapping */
   --ui-primary: var(--ui-color-primary-500);
@@ -83,24 +83,24 @@
   --app-sidebar-toggle-bg: var(--ui-color-neutral-600);
   --app-sidebar-dark-toggle-bg: var(--app-sidebar-toggle-bg);
 
-  /* Diary card tokens (dark) */
-  --diary-red-bg: var(--color-red-900);
-  --diary-red-fg: var(--color-red-100); /* Original: for accordion counters */
-  --diary-red-text: var(--color-white); /* Card text: whitest token */
-  --diary-yellow-bg: rgb(255 137 4 / 0.55); /* orange-400 */
-  /* --diary-yellow-bg: rgb(253 199 0 / 0.55); yellow-500 */
-  --diary-yellow-fg: var(--color-orange-100); /* Original: for accordion counters */
-  --diary-yellow-text: var(--color-white); /* Card text: whitest token */
-  --diary-green-bg: var(--color-green-800);
-  --diary-green-fg: var(--color-green-100); /* Original: for accordion counters */
-  --diary-green-text: var(--color-white); /* Card text: whitest token */
-  --diary-neutral-bg: var(--ui-bg-muted);
-  --diary-neutral-fg: var(--ui-text);
+  /* Journal card tokens (dark) */
+  --journal-red-bg: var(--color-red-900);
+  --journal-red-fg: var(--color-red-100); /* Original: for accordion counters */
+  --journal-red-text: var(--color-white); /* Card text: whitest token */
+  --journal-yellow-bg: rgb(255 137 4 / 0.55); /* orange-400 */
+  /* --journal-yellow-bg: rgb(253 199 0 / 0.55); yellow-500 */
+  --journal-yellow-fg: var(--color-orange-100); /* Original: for accordion counters */
+  --journal-yellow-text: var(--color-white); /* Card text: whitest token */
+  --journal-green-bg: var(--color-green-800);
+  --journal-green-fg: var(--color-green-100); /* Original: for accordion counters */
+  --journal-green-text: var(--color-white); /* Card text: whitest token */
+  --journal-neutral-bg: var(--ui-bg-muted);
+  --journal-neutral-fg: var(--ui-text);
 
-  /* Diary badge tokens (dark) */
-  --diary-red-badge: var(--color-red-700);
-  --diary-yellow-badge: rgb(255 137 4 / 0.8); /* orange-500 */
-  --diary-green-badge: var(--color-green-700);
+  /* Journal badge tokens (dark) */
+  --journal-red-badge: var(--color-red-700);
+  --journal-yellow-badge: rgb(255 137 4 / 0.8); /* orange-500 */
+  --journal-green-badge: var(--color-green-700);
 
   /* Brand mapping: lighter shade on dark */
   --ui-primary: var(--ui-color-primary-400);

@@ -80,7 +80,7 @@ export default defineEventHandler(async (event) => {
             .values({
               date: String(date),
               text: String(text ?? ''),
-              diaryEntry: diary === null ? null : String(diary),
+              journalEntry: diary === null ? null : String(diary),
               color: String(color ?? 'neutral'),
               createdAt: String(createdAt ?? new Date().toISOString()),
               updatedAt: String(updatedAt ?? new Date().toISOString()),
@@ -90,7 +90,7 @@ export default defineEventHandler(async (event) => {
               target: [days.userId, days.date],
               set: {
                 text: String(text ?? ''),
-                diaryEntry: diary === null ? null : String(diary),
+                journalEntry: diary === null ? null : String(diary),
                 color: String(color ?? 'neutral'),
                 updatedAt: String(updatedAt ?? new Date().toISOString())
               }

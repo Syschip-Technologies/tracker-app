@@ -318,7 +318,7 @@ export function useHabitsApi() {
     await refresh({ force: true, silent: true })
   }
 
-  // Auth integration: mirror diary behavior so caches reset per session
+  // Auth integration: mirror journal behavior so caches reset per session
   if (isClient) {
     const supabase = useSupabaseClient();
     supabase.auth.onAuthStateChange(async (event) => {

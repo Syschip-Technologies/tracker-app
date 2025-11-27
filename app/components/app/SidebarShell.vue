@@ -8,7 +8,7 @@ const props = withDefaults(defineProps<{
 
 const router = useRouter();
 const route = useRoute();
-const editDayInput = useState<string>('diary.editDayInput', () => '');
+const editDayInput = useState<string>('journal.editDayInput', () => '');
 const todayIso = todayKey();
 
 const submitEditDay = () => {
@@ -16,7 +16,7 @@ const submitEditDay = () => {
   if (!target) {
     return;
   }
-  window.dispatchEvent(new CustomEvent('diary:go-to-day', { detail: target }));
+  window.dispatchEvent(new CustomEvent('journal:go-to-day', { detail: target }));
   editDayInput.value = '';
 };
 
@@ -27,7 +27,7 @@ const openSearchModal = () => {
 
 const handleSearchSelect = (dateKey: string) => {
   if (!dateKey) return;
-  window.dispatchEvent(new CustomEvent('diary:go-to-day', { detail: dateKey }));
+  window.dispatchEvent(new CustomEvent('journal:go-to-day', { detail: dateKey }));
 };
 
 // Sidebar behavior (derive from persisted preference)
@@ -163,10 +163,10 @@ watch(anyPopoverOpen, (isOpen) => {
 });
 
 // View navigation and active state
-const current = computed<'home' | 'diary' | 'habits'>(() => {
+const current = computed<'home' | 'journal' | 'habits'>(() => {
   const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
-  if (p.startsWith('/app/diary')) return 'diary';
+  if (p.startsWith('/app/journal') || p.startsWith('/app/diary')) return 'journal';
   if (p.startsWith('/app/habits')) return 'habits';
   return 'home';
 });
@@ -187,7 +187,7 @@ const activeView = computed(() => pendingView.value ?? current.value);
 // Whether there are any view-specific options to display
 const hasOptions = computed(() => {
   const v = pendingView.value ?? current.value;
-  return v === 'diary' || v === 'habits';
+  return v === 'journal' || v === 'habits';
 });
 const viewButtonClass = (view: string) => {
   const base = 'justify-start px-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
@@ -232,8 +232,8 @@ const sidebarStyle = computed(() => {
 
 // Theme + settings + view preferences
 const {
-  diaryLayout,
-  setDiaryLayout,
+  journalLayout,
+  setJournalLayout,
   showMonthFlowWeekSeparator,
   setMonthFlowWeekSeparator,
   expandMonthsWithData,
@@ -241,7 +241,7 @@ const {
   theme,
   setTheme
 } = useUserPreferences();
-const { showMonths, setShowMonths } = useDiaryScope();
+const { showMonths, setShowMonths } = useJournalScope();
 
 const layoutOptions = [
   { label: 'Calendar', value: 'calendar', icon: 'i-lucide-calendar-days' },
@@ -364,17 +364,17 @@ watch(sidebarWidth, () => {
             <span class="truncate">Home</span>
           </UButton>
           <UButton
-            :variant="activeView === 'diary' ? 'solid' : 'ghost'"
-            :color="activeView === 'diary' ? 'primary' : 'neutral'"
-            :class="viewButtonClass('diary')"
+            :variant="activeView === 'journal' ? 'solid' : 'ghost'"
+            :color="activeView === 'journal' ? 'primary' : 'neutral'"
+            :class="viewButtonClass('journal')"
             size="md"
-            to="/app/diary"
-            @click="pendingView='diary'"
+            to="/app/journal"
+            @click="pendingView='journal'"
           >
             <span class="inline-flex w-5 justify-center">
               <UIcon name="i-lucide-notebook-pen" class="h-4 w-4" />
             </span>
-            <span class="truncate">Diary</span>
+            <span class="truncate">Journal</span>
           </UButton>
           <UButton
             :variant="activeView === 'habits' ? 'solid' : 'ghost'"
@@ -398,8 +398,8 @@ watch(sidebarWidth, () => {
           <div class="h-px flex-1 bg-neutral-600/40" />
         </div>
 
-        <!-- Diary options -->
-        <template v-if="(pendingView ?? current)==='diary'">
+        <!-- Journal options -->
+        <template v-if="(pendingView ?? current)==='journal'">
           <div class="flex flex-col gap-1">
             <div class="px-2 py-1">
               <div class="flex items-center gap-2 text-sm font-medium text-default mb-3">
@@ -463,10 +463,10 @@ watch(sidebarWidth, () => {
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
                   <URadioGroup
-                    :model-value="diaryLayout"
+                    :model-value="journalLayout"
                     :items="layoutOptions"
                     orientation="vertical"
-                    @update:model-value="(v) => setDiaryLayout(v as any)"
+                    @update:model-value="(v) => setJournalLayout(v as any)"
                   >
                     <template #label="{ item }">
                       <span class="text-sm">{{ item.label }}</span>
@@ -641,5 +641,5 @@ watch(sidebarWidth, () => {
     </Transition>
   </div>
 
-  <DiarySearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
+  <JournalSearchModal v-model:open="searchModalOpen" @select="handleSearchSelect" />
 </template>

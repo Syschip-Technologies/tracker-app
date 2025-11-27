@@ -1,27 +1,27 @@
 <script setup lang="ts">
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
-// Client-only rendering for diary to avoid SSR width issues
+// Client-only rendering for journal to avoid SSR width issues
 // Use auth middleware and default layout to show email verification banner
 definePageMeta({ 
   middleware: 'auth',
-  appView: 'diary'
+  appView: 'journal'
 });
 
 const { setStatus } = useSaveStatus();
 const {
   mode,
   showMonthFlowWeekSeparator,
-  diaryLayout,
+  journalLayout,
   expandMonthsWithData
 } = useUserPreferences();
-const isMonthFlowLayout = computed(() => diaryLayout.value === 'month-flow');
-const isCalendarLayout = computed(() => diaryLayout.value === 'calendar');
-const isWeekFlowLayout = computed(() => diaryLayout.value === 'week-flow');
-const { data, loading, dataReady, loadData, getDay, upsertDay } = useDiaryData();
+const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
+const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
+const isWeekFlowLayout = computed(() => journalLayout.value === 'week-flow');
+const { data, loading, dataReady, loadData, getDay, upsertDay } = useJournalData();
 
-const { year, month, showMonths, setAvailableYears } = useDiaryScope();
-const editDayInput = useState<string>('diary.editDayInput', () => '');
+const { year, month, showMonths, setAvailableYears } = useJournalScope();
+const editDayInput = useState<string>('journal.editDayInput', () => '');
 
 const today = todayKey();
 const selectedEntry = ref<string | null>(null);
@@ -124,7 +124,7 @@ const submitEditDay = () => {
   if (!target) {
     return;
   }
-  window.dispatchEvent(new CustomEvent('diary:go-to-day', { detail: target }));
+  window.dispatchEvent(new CustomEvent('journal:go-to-day', { detail: target }));
   editDayInput.value = '';
 };
 
@@ -194,9 +194,9 @@ const months = computed<MonthSummary[]>(() => {
 
     const hasEntries = entriesThisMonth.some(entry => {
       const text = (entry.text ?? '').trim();
-      const diary = (entry.diaryEntry ?? '').trim();
+      const journal = (entry.journalEntry ?? '').trim();
       return text.length > 0
-        || diary.length > 0
+        || journal.length > 0
         || entry.completedHabits.length > 0
         || entry.color !== 'neutral';
     });
@@ -422,7 +422,7 @@ const weeksByMonth = computed(() => {
 // Load data on mount
 onMounted(async () => {
   if (import.meta.client) {
-    window.addEventListener('diary:go-to-day', handleGoToDayEvent as EventListener);
+    window.addEventListener('journal:go-to-day', handleGoToDayEvent as EventListener);
   }
 
   // Non-blocking: always load silently if we already have cache
@@ -440,12 +440,12 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (import.meta.client) {
-    window.removeEventListener('diary:go-to-day', handleGoToDayEvent as EventListener);
+    window.removeEventListener('journal:go-to-day', handleGoToDayEvent as EventListener);
   }
 });
 
 // Watch for layout changes and scroll to bottom if mode is 'recent'
-watch(diaryLayout, async () => {
+watch(journalLayout, async () => {
   if (mode.value === 'recent') {
     await nextTick();
     window.scrollTo({
@@ -493,7 +493,7 @@ const handleModalSave = async (patch: any) => {
   }
 };
 
-// Dedicated diary page; no tab state needed here
+// Dedicated journal page; no tab state needed here
 </script>
 
 <template>
@@ -616,7 +616,7 @@ const handleModalSave = async (patch: any) => {
                     <span class="text-[11px] uppercase tracking-wide text-muted">W{{ week.weekNumber }}</span>
                   </div>
                   <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">
-                    <DiaryCard
+                    <JournalCard
                       v-if="slot"
                       class="h-full"
                       layout="fill"
@@ -665,8 +665,8 @@ const handleModalSave = async (patch: any) => {
         </div>
       </div>
 
-      <!-- Diary Entry Modal -->
-      <DiaryModal
+      <!-- Journal Entry Modal -->
+      <JournalModal
         v-model:is-open="modalOpen"
         :date-key="selectedEntry || today"
         :entry="selectedEntry ? getDay(selectedEntry) : undefined"

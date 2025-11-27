@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
-export const diaryLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
+export const journalLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
 const coerceFont = (v: unknown) => (v === 'source-sans-pro' ? 'source-sans-3' : v);
 const CURRENT_YEAR = new Date().getFullYear();
 const CURRENT_MONTH = new Date().getMonth() + 1;
@@ -17,7 +17,7 @@ export const titleFontSchema = z.preprocess(
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 
 export const userPreferencesSchema = z.object({
-  diaryLayout: diaryLayoutSchema.default('calendar'),
+  journalLayout: journalLayoutSchema.default('calendar'),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
   expandMonthsWithData: z.boolean().default(false),
@@ -26,9 +26,9 @@ export const userPreferencesSchema = z.object({
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
   neutralPalette: neutralPaletteSchema.default('neutral'),
-  diaryYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
-  diaryMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
-  diaryShowMonths: z.boolean().default(true),
+  journalYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
+  journalMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
+  journalShowMonths: z.boolean().default(true),
   // Internal: used for demo base dataset freshness/versioning; harmless for real users
   demoInternalVersion: z.number().int().default(0)
 });
@@ -37,7 +37,7 @@ export const userPreferencesPatchSchema = userPreferencesSchema.partial();
 
 export type ThemePreference = z.infer<typeof themePreferenceSchema>;
 export type ViewMode = z.infer<typeof viewModeSchema>;
-export type DiaryLayout = z.infer<typeof diaryLayoutSchema>;
+export type JournalLayout = z.infer<typeof journalLayoutSchema>;
 export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;

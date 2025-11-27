@@ -74,7 +74,7 @@ export const habitEntries = sqliteTable('habit_entries', {
 export const days = sqliteTable('days', {
   date: text('date').notNull(),
   text: text('text').notNull(),
-  diaryEntry: text('diary_entry'),
+  journalEntry: text('diary_entry'),
   color: text('color').notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),

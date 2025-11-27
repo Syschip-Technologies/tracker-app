@@ -154,34 +154,34 @@ export async function ensureDemoBaseFresh(force = false) {
   }
 }
 
-type DiaryMood = 'green' | 'yellow' | 'red' | 'neutral';
+type JournalMood = 'green' | 'yellow' | 'red' | 'neutral';
 
 const curatedDayTemplates: Array<{
   daysAgo: number;
-  color: DiaryMood;
+  color: JournalMood;
   summary: string;
-  diary?: string;
+  journal?: string;
   habits?: Partial<Record<'deepWork' | 'shutdown' | 'hydration' | 'screen', boolean>>;
 }> = [
   {
     daysAgo: 2,
     color: 'green',
     summary: 'Coffee before sunrise, deep work block was actually fun, and I shut the laptop before dinner.',
-    diary: 'Blocked two hours, fixed the onboarding bug, then biked to tacos with Bea. Felt like I was steering the day instead of reacting to it.',
+    journal: 'Blocked two hours, fixed the onboarding bug, then biked to tacos with Bea. Felt like I was steering the day instead of reacting to it.',
     habits: { deepWork: true, shutdown: true, hydration: true, screen: true }
   },
   {
     daysAgo: 4,
     color: 'yellow',
     summary: 'Back-to-back calls, but I kept sneaking outside to reset.',
-    diary: 'Roadmap review, latte with Sam, and a lo-fi cleanup session. Not magic, but I stayed steady.',
+    journal: 'Roadmap review, latte with Sam, and a lo-fi cleanup session. Not magic, but I stayed steady.',
     habits: { deepWork: true, shutdown: false, hydration: true, screen: false }
   },
   {
     daysAgo: 6,
     color: 'red',
     summary: 'Barely slept, spilled coffee, limped through my to-dos.',
-    diary: 'Canceled non-essentials, wrote the absolute minimum, curled up with a heating pad. Tomorrow me can deal with the rest.',
+    journal: 'Canceled non-essentials, wrote the absolute minimum, curled up with a heating pad. Tomorrow me can deal with the rest.',
     habits: { deepWork: false, shutdown: false, hydration: true, screen: false }
   },
   {
@@ -194,21 +194,21 @@ const curatedDayTemplates: Array<{
     daysAgo: 11,
     color: 'green',
     summary: 'Started with a run and ended with sketching layout ideas on the couch.',
-    diary: 'Stretching, journaling, the migration work, ramen with Rory. Felt like I hit all my little rituals.',
+    journal: 'Stretching, journaling, the migration work, ramen with Rory. Felt like I hit all my little rituals.',
     habits: { deepWork: true, shutdown: true, hydration: true, screen: true }
   },
   {
     daysAgo: 14,
     color: 'yellow',
     summary: 'Juggling act, but breaks + water refills saved me.',
-    diary: 'Took calls from the balcony, squeezed in yoga, and told Slack I was offline at six.',
+    journal: 'Took calls from the balcony, squeezed in yoga, and told Slack I was offline at six.',
     habits: { deepWork: true, shutdown: true, hydration: false, screen: true }
   },
   {
     daysAgo: 18,
     color: 'red',
     summary: 'Quicksand morning, slightly better afternoon.',
-    diary: 'Allergies plus alerts made the morning rough. Wrote down three tiny wins so it wasn’t a total wash.',
+    journal: 'Allergies plus alerts made the morning rough. Wrote down three tiny wins so it wasn’t a total wash.',
     habits: { deepWork: false, shutdown: false, hydration: false, screen: false }
   },
   {
@@ -221,28 +221,28 @@ const curatedDayTemplates: Array<{
     daysAgo: 27,
     color: 'green',
     summary: 'Pairing session lit a spark and I walked to the park at sunset.',
-    diary: 'Paired with Jordan, shipped a tiny fix, called my sister from the park bench. Mood stayed bright.',
+    journal: 'Paired with Jordan, shipped a tiny fix, called my sister from the park bench. Mood stayed bright.',
     habits: { deepWork: true, shutdown: true, hydration: true, screen: true }
   },
   {
     daysAgo: 33,
     color: 'yellow',
     summary: 'Half sparkly, half foggy, called it a draw.',
-    diary: 'Read a chapter at lunch, wrangled spreadsheets later, slurped noodles with a comfort show at night.',
+    journal: 'Read a chapter at lunch, wrangled spreadsheets later, slurped noodles with a comfort show at night.',
     habits: { deepWork: true, shutdown: false, hydration: true, screen: true }
   },
   {
     daysAgo: 38,
     color: 'red',
     summary: 'Energy never really showed up, but I kept nudging forward.',
-    diary: 'Overthought every sentence until I texted the group chat. Ended with tea, heat pack, and permission to rest.',
+    journal: 'Overthought every sentence until I texted the group chat. Ended with tea, heat pack, and permission to rest.',
     habits: { deepWork: false, shutdown: true, hydration: true, screen: false }
   },
   {
     daysAgo: 45,
     color: 'neutral',
     summary: 'Weekend-style day: farmer’s market, playlists, minimal laptop time.',
-    diary: 'Watered plants, walked to the market, left the laptop zipped shut. Needed the quiet.',
+    journal: 'Watered plants, walked to the market, left the laptop zipped shut. Needed the quiet.',
     habits: { hydration: true }
   }
 ];
@@ -273,7 +273,7 @@ async function createHabitSet(userId: string, payloads: HabitCreateInput[]): Pro
 // If needed later, re‑enable with conflict-safe batching.
 // Removed measurement entry seeding for demo base (no-op)
 
-async function seedDiaryData(userId: string, habitLookup: Record<string, string>) {
+async function seedJournalData(userId: string, habitLookup: Record<string, string>) {
   const db = getDb();
   const today = new Date();
   const todayKey = formatDateKey(today);
@@ -301,7 +301,7 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
     dayRows.push({
       date: dateKey,
       text: template.summary,
-      diaryEntry: template.diary ?? null,
+      journalEntry: template.journal ?? null,
       color: template.color,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -329,7 +329,7 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
     dayRows.push({
       date: todayKey,
       text: '',
-      diaryEntry: null,
+      journalEntry: null,
       color: 'neutral',
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -345,7 +345,7 @@ async function seedDiaryData(userId: string, habitLookup: Record<string, string>
         target: [days.userId, days.date],
         set: {
           text: row.text,
-          diaryEntry: row.diaryEntry ?? null,
+          journalEntry: row.journalEntry ?? null,
           color: row.color,
           updatedAt: row.updatedAt,
         },
@@ -440,7 +440,7 @@ export async function seedDemoData(userId: string) {
 
   const lookup = await createHabitSet(userId, habitPayloads);
 
-  await seedDiaryData(userId, lookup);
+  await seedJournalData(userId, lookup);
 }
 
 export async function startDemoSession(event: H3Event) {

@@ -8,8 +8,8 @@ export default defineNuxtPlugin(() => {
   const { isDemoMode } = useDemoMode()
   const originalFetch = nuxtApp.$fetch
 
-  const diaryBase = useState<AppData | null>('demo:diary-base', () => null)
-  const diaryOverlay = useState<Record<string, DayEntry | null>>('demo:diary-overlay', () => ({}))
+  const journalBase = useState<AppData | null>('demo:journal-base', () => null)
+  const journalOverlay = useState<Record<string, DayEntry | null>>('demo:journal-overlay', () => ({}))
   const habitsBase = useState<Habit[] | null>('demo:habits-base', () => null)
   const habitsOverlay = useState<{ added: Habit[]; removed: string[] }>('demo:habits-overlay', () => ({ added: [], removed: [] }))
   const user = useSupabaseUser()
@@ -66,9 +66,9 @@ export default defineNuxtPlugin(() => {
     }
   }
 
-  const mergeDiary = (base: AppData): AppData => {
-    diaryBase.value = base
-    const overlayEntries = diaryOverlay.value
+  const mergeJournal = (base: AppData): AppData => {
+    journalBase.value = base
+    const overlayEntries = journalOverlay.value
     const overlayList = Object.entries(overlayEntries)
       .filter(([, entry]) => entry)
       .map(([, entry]) => entry as DayEntry)
@@ -91,16 +91,16 @@ export default defineNuxtPlugin(() => {
     return [...baseFiltered, ...added]
   }
 
-  const applyDiaryWrite = (dateKey: string, patch: Partial<DayEntry>) => {
+  const applyJournalWrite = (dateKey: string, patch: Partial<DayEntry>) => {
     const now = new Date().toISOString()
-    const baseEntry = diaryOverlay.value[dateKey] ?? diaryBase.value?.days.find(day => day.date === dateKey)
+    const baseEntry = journalOverlay.value[dateKey] ?? journalBase.value?.days.find(day => day.date === dateKey)
 
     const fallbackEntry: DayEntry = baseEntry
       ? { ...baseEntry }
       : {
           date: dateKey,
           text: '',
-          diaryEntry: null,
+          journalEntry: null,
           color: 'neutral',
           completedHabits: [],
           createdAt: now,
@@ -114,7 +114,7 @@ export default defineNuxtPlugin(() => {
     const updatedEntry: DayEntry = {
       ...fallbackEntry,
       text: patch.text !== undefined ? patch.text : fallbackEntry.text ?? '',
-      diaryEntry: patch.diaryEntry !== undefined ? patch.diaryEntry : fallbackEntry.diaryEntry ?? null,
+      journalEntry: patch.journalEntry !== undefined ? patch.journalEntry : fallbackEntry.journalEntry ?? null,
       color: patch.color ?? fallbackEntry.color ?? 'neutral',
       completedHabits,
       createdAt: fallbackEntry.createdAt ?? now,
@@ -123,22 +123,22 @@ export default defineNuxtPlugin(() => {
 
     const hasContent =
       updatedEntry.text.trim().length > 0 ||
-      (updatedEntry.diaryEntry ?? '').trim().length > 0 ||
+      (updatedEntry.journalEntry ?? '').trim().length > 0 ||
       updatedEntry.completedHabits.length > 0 ||
       updatedEntry.color !== 'neutral'
 
     if (!hasContent) {
-      const existsInBase = diaryBase.value?.days.some(day => day.date === dateKey)
+      const existsInBase = journalBase.value?.days.some(day => day.date === dateKey)
       if (existsInBase) {
-        diaryOverlay.value = { ...diaryOverlay.value, [dateKey]: null }
+        journalOverlay.value = { ...journalOverlay.value, [dateKey]: null }
       } else {
-        const { [dateKey]: _removed, ...rest } = diaryOverlay.value
-        diaryOverlay.value = rest
+        const { [dateKey]: _removed, ...rest } = journalOverlay.value
+        journalOverlay.value = rest
       }
       return null
     }
 
-    diaryOverlay.value = { ...diaryOverlay.value, [dateKey]: updatedEntry }
+    journalOverlay.value = { ...journalOverlay.value, [dateKey]: updatedEntry }
     return updatedEntry
   }
 
@@ -173,7 +173,7 @@ export default defineNuxtPlugin(() => {
     if (method === 'GET') {
       if (url.startsWith('/api/app-data')) {
         const base = await originalFetch<AppData>(request, options)
-        return mergeDiary(base)
+        return mergeJournal(base)
       }
       if (url.startsWith('/api/habits')) {
         const base = await originalFetch<Habit[]>(request, options)
@@ -184,7 +184,7 @@ export default defineNuxtPlugin(() => {
 
     if (url.startsWith('/api/day/')) {
       const dateKey = url.split('/').pop() ?? ''
-      const entry = applyDiaryWrite(dateKey, (options.body ?? {}) as Partial<DayEntry>)
+      const entry = applyJournalWrite(dateKey, (options.body ?? {}) as Partial<DayEntry>)
       return entry ?? null
     }
 

@@ -4,7 +4,7 @@ A fast, joyful daily tracker to log mood, check off habits, and jot a one‑line
 
 ## Features
 
-- Diary: per‑day color (green/yellow/red/neutral), quick one‑liner, optional long entry
+- Journal: per‑day color (green/yellow/red/neutral), quick one‑liner, optional long entry
 - Habits: mark completions per day (foundation in place; UI iterating)
 - Views: calendar, month‑flow, and week‑flow modes with month/year picker
 - Preferences: theme (system/light/dark), fonts, neutral palette, sidebar pinning
@@ -53,10 +53,10 @@ Build & Deploy
 
 - `app/` — Nuxt 4 app directory
   - `pages/` — landing, auth, and app routes (e.g., `app/pages/app/diary.vue`)
-  - `components/` — UI (App header/sidebar, Diary/Habits components)
+  - `components/` — UI (App header/sidebar, Journal/Habits components)
   - `layouts/` — `default` (app shell), `landing` (marketing)
   - `assets/css/main.css` — tokens and global utilities
-  - `composables/` — data (diary, prefs), UI state, auth helpers
+  - `composables/` — data (journal, prefs), UI state, auth helpers
 - `server/` — Nitro API, DB client and repos
   - `api/` — REST endpoints (see below)
   - `database/` — Drizzle schema, migrations, repositories
@@ -66,7 +66,7 @@ Build & Deploy
 
 ## API Endpoints (server)
 
-- `GET /api/app-data` — current user’s diary + habits snapshot
+- `GET /api/app-data` — current user’s journal + habits snapshot
 - `PUT /api/app-data` — replace snapshot (developer tool)
 - `PUT /api/day/:date` — upsert a single day (optimistic UI target)
 - `GET /api/preferences` — user preferences
@@ -84,9 +84,9 @@ Developer utilities
 
 ## Data Model (simplified)
 
-- Day: `{ date, text, diaryEntry?, color, completedHabits[], createdAt, updatedAt }`
+-- Day: `{ date, text, journalEntry?, color, completedHabits[], createdAt, updatedAt }`
 - Habit: `{ id, title, startDate, completedAt?, description?, createdAt, updatedAt }`
-- Preferences: theme, fonts, neutral palette, diary layout, sidebar, month scope
+- Preferences: theme, fonts, neutral palette, journal layout, sidebar, month scope
 
 See `lib/domain/appData.ts` and `lib/domain/userPreferences.ts` for Zod schemas.
 
