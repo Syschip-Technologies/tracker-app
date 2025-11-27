@@ -1,4 +1,607 @@
-<template>
-  <DiaryPage />
-</template>
+<script setup lang="ts">
+// Components are auto-imported via Nuxt components configuration (moved to /app)
 
+// Client-only rendering for journal to avoid SSR width issues
+// Use auth middleware and default layout to show email verification banner
+definePageMeta({ 
+  middleware: 'auth',
+  appView: 'journal'
+});
+
+const { setStatus } = useSaveStatus();
+const {
+  mode,
+  showMonthFlowWeekSeparator,
+  journalLayout,
+  expandMonthsWithData
+} = useUserPreferences();
+const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
+const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
+const isWeekFlowLayout = computed(() => journalLayout.value === 'week-flow');
+const { data, loading, dataReady, loadData, getDay, upsertDay } = useJournalData();
+
+const { year, month, showMonths, setAvailableYears } = useJournalScope();
+const editDayInput = useState<string>('journal.editDayInput', () => '');
+
+const today = todayKey();
+const selectedEntry = ref<string | null>(null);
+const modalOpen = ref(false);
+const pendingGoToDay = ref<string | null>(null);
+
+// Accordion expansion state keyed by YYYY-MM
+const expandedMonths = ref<Set<string>>(new Set());
+const monthMetadata = ref<Map<string, MonthSummary>>(new Map());
+const manualMonthOverrides = ref<Map<string, boolean>>(new Map());
+
+const monthKey = (y: number, m: number) => `${y}-${String(m).padStart(2,'0')}`;
+const isMonthExpanded = (y: number, m: number) => {
+  if (showMonths.value) {
+    return year.value === y && month.value === m;
+  }
+  return expandedMonths.value.has(monthKey(y, m));
+};
+const defaultExpansionForMonth = (month: MonthSummary) => {
+  if (month.year === todayYear && month.month === todayMonth) {
+    return true;
+  }
+  if (month.isEmpty) {
+    return false;
+  }
+  return expandMonthsWithData.value;
+};
+const applyExpansionState = () => {
+  if (showMonths.value) {
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+    return;
+  }
+  const map = monthMetadata.value;
+  const overrides = manualMonthOverrides.value;
+  const final = new Set<string>();
+
+  map.forEach((month, key) => {
+    const override = overrides.get(key);
+    const defaultExpanded = defaultExpansionForMonth(month);
+    const shouldExpand = override !== undefined ? override : defaultExpanded;
+    if (shouldExpand) {
+      final.add(key);
+    }
+  });
+
+  expandedMonths.value = final;
+};
+const toggleMonth = (y: number, m: number) => {
+  if (showMonths.value) {
+    return;
+  }
+  const key = monthKey(y, m);
+  const meta = monthMetadata.value.get(key);
+  if (!meta) {
+    return;
+  }
+
+  const currentState = expandedMonths.value.has(key);
+  const nextState = !currentState;
+  const defaultState = defaultExpansionForMonth(meta);
+
+  const overrides = new Map(manualMonthOverrides.value);
+  if (nextState === defaultState) {
+    overrides.delete(key);
+  } else {
+    overrides.set(key, nextState);
+  }
+  manualMonthOverrides.value = overrides;
+  applyExpansionState();
+};
+
+const handleCardClick = (dateKey: string) => {
+  selectedEntry.value = dateKey;
+  modalOpen.value = true;
+};
+
+const openDayFromSidebar = (dateKey: string) => {
+  const normalized = dateKey.trim();
+  if (!normalized) {
+    return;
+  }
+
+  if (!dataReady.value) {
+    pendingGoToDay.value = normalized;
+    return;
+  }
+
+  handleCardClick(normalized);
+};
+
+const handleGoToDayEvent = (event: Event) => {
+  const detail = (event as CustomEvent<string>).detail;
+  if (typeof detail === 'string') {
+    openDayFromSidebar(detail);
+  }
+};
+
+const submitEditDay = () => {
+  const target = editDayInput.value.trim();
+  if (!target) {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent('journal:go-to-day', { detail: target }));
+  editDayInput.value = '';
+};
+
+const [todayYearStr = '0', todayMonthStr = '0'] = today.split('-');
+const todayYear = Number.parseInt(todayYearStr, 10);
+const todayMonth = Number.parseInt(todayMonthStr, 10);
+
+type MonthSummary = {
+  month: number;
+  year: number;
+  label: string;
+  days: string[];
+  visibleDays: string[];
+  counts: { green: number; yellow: number; red: number };
+  isEmpty: boolean;
+};
+
+const months = computed<MonthSummary[]>(() => {
+  // Build a list of year-month pairs to render based on entries
+  const hasEntries = data.value.days.length > 0;
+  const sorted = [...(data.value.days || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const earliest = sorted[0]?.date || null;
+  const earliestY = earliest ? Number(earliest.split('-')[0]) : null;
+  const earliestM = earliest ? Number(earliest.split('-')[1]) : null;
+
+  const buildRange = (y1: number, m1: number, y2: number, m2: number) => {
+    const out: Array<{ year: number; month: number }> = [];
+    let y = y1, m = m1;
+    while (y < y2 || (y === y2 && m <= m2)) {
+      out.push({ year: y, month: m });
+      m += 1; if (m > 12) { m = 1; y += 1; }
+    }
+    return out;
+  };
+
+  let ymList: Array<{ year: number; month: number }> = [];
+  if (!hasEntries) {
+    const prevM = todayMonth === 1 ? 12 : todayMonth - 1;
+    const prevY = todayMonth === 1 ? todayYear - 1 : todayYear;
+    ymList = [
+      { year: prevY, month: prevM },
+      { year: todayYear, month: todayMonth }
+    ];
+  } else {
+    const startYear = earliestY ?? todayYear;
+    const startMonth = earliestM ?? todayMonth;
+    const endYear = todayYear;
+    const endMonth = todayMonth;
+    ymList = buildRange(startYear, startMonth, endYear, endMonth);
+  }
+
+  const summaries: MonthSummary[] = ymList.map(({ year, month }) => {
+    const label = new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const days = data.value.days
+      .filter(d => {
+        const [y, m] = d.date.split('-').map(v => Number(v));
+        return y === year && m === month;
+      })
+      .map(d => d.date)
+      .sort((a, b) => a.localeCompare(b));
+
+    const visibleDays = showMonths.value && year === year && month === month
+      ? days
+      : days.filter(dateKey => dateKey <= today);
+
+    // Compute color counters (ignore 'neutral')
+    const entriesThisMonth = days
+      .map(dk => getDay(dk))
+      .filter((entry): entry is NonNullable<typeof entry> => !!entry);
+
+    const hasEntries = entriesThisMonth.some(entry => {
+      const text = (entry.text ?? '').trim();
+      const journal = (entry.journalEntry ?? '').trim();
+      return text.length > 0
+        || journal.length > 0
+        || entry.completedHabits.length > 0
+        || entry.color !== 'neutral';
+    });
+
+    const counts = entriesThisMonth.reduce((acc, e) => {
+      if (e.color === 'green') acc.green++;
+      else if (e.color === 'yellow') acc.yellow++;
+      else if (e.color === 'red') acc.red++;
+      return acc;
+    }, { green: 0, yellow: 0, red: 0 });
+    const isEmpty = !hasEntries;
+
+    return {
+      month,
+      year,
+      label,
+      days,
+      visibleDays,
+      counts,
+      isEmpty
+    };
+  });
+
+  const meta = new Map<string, MonthSummary>();
+  for (const summary of summaries) {
+    meta.set(monthKey(summary.year, summary.month), summary);
+  }
+  monthMetadata.value = meta;
+
+  return summaries;
+});
+
+const visibleMonths = computed(() => {
+  if (!showMonths.value) return months.value;
+  const key = monthKey(year.value, month.value);
+  const summary = monthMetadata.value.get(key);
+  return summary ? [summary] : [];
+});
+
+// Week layout helpers
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+type WeekMeta = {
+  id: string;
+  year: number;
+  month: number;
+  weekNumber: number;
+  slots: (string | null)[];
+};
+
+const parseDateKeyToUTC = (dateKey: string) => {
+  const [y = '1970', m = '1', d = '1'] = dateKey.split('-');
+  return new Date(Date.UTC(Number.parseInt(y, 10), Number.parseInt(m, 10) - 1, Number.parseInt(d, 10)));
+};
+
+const getWeekdayIndex = (dateKey: string) => {
+  const date = parseDateKeyToUTC(dateKey);
+  const day = date.getUTCDay();
+  return (day + 6) % 7;
+};
+
+const getISOWeekInfo = (dateKey: string) => {
+  const date = parseDateKeyToUTC(dateKey);
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNum = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return { year: d.getUTCFullYear(), week: weekNum };
+};
+
+const weeksByMonth = computed(() => {
+  const map = new Map<string, { year: number; month: number; label: string; isEmpty: boolean; counts: { green: number; yellow: number; red: number }; weeks: WeekMeta[] }>();
+
+  for (const monthSummary of months.value) {
+    const key = monthKey(monthSummary.year, monthSummary.month);
+    const weeks: WeekMeta[] = [];
+    const weeksById = new Map<string, WeekMeta>();
+
+    const allDays = monthSummary.days;
+    for (const dateKey of allDays) {
+      const { year: weekYear, week: weekNumber } = getISOWeekInfo(dateKey);
+      const id = `${weekYear}-W${weekNumber}`;
+      let weekMeta = weeksById.get(id);
+      if (!weekMeta) {
+        weekMeta = {
+          id,
+          year: weekYear,
+          month: monthSummary.month,
+          weekNumber,
+          slots: Array(7).fill(null)
+        };
+        weeksById.set(id, weekMeta);
+        weeks.push(weekMeta);
+      }
+
+      const weekdayIndex = getWeekdayIndex(dateKey);
+      weekMeta.slots[weekdayIndex] = dateKey;
+    }
+
+    // Filter to only weeks that have at least one day <= today
+    const filteredWeeks = weeks.filter(week =>
+      week.slots.some(dateKey => dateKey != null && dateKey <= today)
+    );
+
+    // Compute color counts for the month
+    const entriesThisMonth = monthSummary.days
+      .map(dk => getDay(dk))
+      .filter((entry): entry is NonNullable<typeof entry> => !!entry);
+
+    const counts = entriesThisMonth.reduce((acc, e) => {
+      if (e.color === 'green') acc.green++;
+      else if (e.color === 'yellow') acc.yellow++;
+      else if (e.color === 'red') acc.red++;
+      return acc;
+    }, { green: 0, yellow: 0, red: 0 });
+
+    const isEmpty = !entriesThisMonth.length;
+
+    map.set(key, {
+      year: monthSummary.year,
+      month: monthSummary.month,
+      label: monthSummary.label,
+      isEmpty,
+      counts,
+      weeks: filteredWeeks
+    });
+  }
+
+  return Array.from(map.values());
+});
+
+// Watch for month metadata changes to recompute expansion defaults
+watch(
+  () => ({
+    monthMetaSize: monthMetadata.value.size,
+    todayYear,
+    todayMonth,
+    expandMonthsWithData: expandMonthsWithData.value,
+  }),
+  () => {
+    applyExpansionState();
+  },
+  { deep: true, immediate: true }
+);
+
+// Load data on mount
+onMounted(async () => {
+  if (import.meta.client) {
+    window.addEventListener('journal:go-to-day', handleGoToDayEvent as EventListener);
+  }
+
+  // Non-blocking: always load silently if we already have cache
+  loadData({ silent: dataReady.value });
+  
+  // Scroll to bottom (current month) if mode is 'recent'
+  if (mode.value === 'recent') {
+    await nextTick();
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'smooth'
+    });
+  }
+});
+
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener('journal:go-to-day', handleGoToDayEvent as EventListener);
+  }
+});
+
+// Watch for layout changes and scroll to bottom if mode is 'recent'
+watch(journalLayout, async () => {
+  if (mode.value === 'recent') {
+    await nextTick();
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'smooth'
+    });
+  }
+});
+
+watch(dataReady, (ready) => {
+  if (ready && pendingGoToDay.value) {
+    handleCardClick(pendingGoToDay.value);
+    pendingGoToDay.value = null;
+  }
+});
+
+// When data becomes ready (first load without cache), scroll for 'recent' mode
+watch(dataReady, async (ready) => {
+  if (ready && mode.value === 'recent') {
+    await nextTick();
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'smooth'
+    });
+  }
+});
+
+const handleModalClose = () => {
+  modalOpen.value = false;
+};
+
+const handleModalSave = async (patch: Partial<DayEntry>) => {
+  if (!selectedEntry.value) {
+    return;
+  }
+
+  const dateKey = selectedEntry.value;
+  setStatus('Saving');
+
+  try {
+    await upsertDay(dateKey, patch);
+    setStatus('Saved');
+  } catch (err) {
+    setStatus('Error saving');
+    console.error('Failed to save:', err);
+  }
+};
+
+// Dedicated journal page; no tab state needed here
+</script>
+
+<template>
+  <section class="-mt-6 pb-6 sm:-mt-8">
+    <ClientOnly>
+      <template #fallback>
+        <div class="px-4 sm:px-6 lg:px-8 py-8">
+          <div class="space-y-4">
+            <div class="flex items-center gap-3">
+              <USkeleton class="h-6 w-36" />
+              <USkeleton class="h-6 w-20" />
+            </div>
+            <USkeleton class="h-24 w-full" />
+            <USkeleton class="h-24 w-full" />
+            <USkeleton class="h-24 w-2/3" />
+          </div>
+        </div>
+      </template>
+
+      <div v-if="!dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <USkeleton class="h-6 w-36" />
+            <USkeleton class="h-4 w-20" />
+          </div>
+          <USkeleton class="h-24 w-full" />
+          <USkeleton class="h-24 w-full" />
+          <USkeleton class="h-24 w-2/3" />
+        </div>
+      </div>
+      <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
+        
+        <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center px-4 sm:px-6" style="min-height: calc(100vh - var(--app-header-h, 48px));">
+          <UCard class="w-full max-w-md text-center">
+            <template #header>
+              <h3 class="font-display text-lg font-semibold tracking-tight">No entries for {{ year }}</h3>
+            </template>
+            <p class="text-sm text-muted">Choose a date to add your first entry for this year.</p>
+            <div class="mt-5 flex items-center justify-center gap-3">
+              <UInput
+                v-model="editDayInput"
+                type="date"
+                size="sm"
+                class="w-40"
+                :max="today"
+              />
+              <UButton
+                color="primary"
+                variant="solid"
+                size="md"
+                :disabled="!editDayInput"
+                @click="submitEditDay"
+              >
+                Edit Day
+              </UButton>
+            </div>
+          </UCard>
+        </div>
+
+        <!-- Month Flow Layout -->
+        <div v-else-if="isMonthFlowLayout" class="space-y-8">
+          <div
+            v-for="monthSummary in visibleMonths"
+            :key="`${monthSummary.year}-${monthSummary.month}`"
+            class="space-y-3"
+          >
+            <MonthAccordionHeader
+              :label="monthSummary.label"
+              :counts="monthSummary.counts"
+              :is-empty="monthSummary.isEmpty"
+              :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
+              :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
+              :disabled="showMonths"
+              @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
+            />
+
+            <div v-if="isMonthExpanded(monthSummary.year, monthSummary.month)" class="space-y-2">
+              <MonthFlowRows
+                :days="monthSummary.visibleDays"
+                :get-day="getDay"
+                :today="today"
+                @open-day="handleCardClick"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Calendar Layout -->
+        <div v-else-if="isCalendarLayout" class="space-y-8">
+          <div
+            v-for="monthSummary in weeksByMonth"
+            :key="`${monthSummary.year}-${monthSummary.month}`"
+            class="space-y-4"
+          >
+            <MonthAccordionHeader
+              :label="monthSummary.label"
+              :counts="monthSummary.counts"
+              :is-empty="monthSummary.isEmpty"
+              :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
+              :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
+              :disabled="showMonths"
+              @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
+            />
+
+            <template v-if="isMonthExpanded(monthSummary.year, monthSummary.month)">
+              <div class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-center gap-x-2 px-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+                <div></div>
+                <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
+                  {{ weekday }}
+                </span>
+              </div>
+
+              <div v-if="monthSummary.weeks.length > 0" class="space-y-3">
+                <div
+                  v-for="week in monthSummary.weeks"
+                  :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
+                  class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-stretch gap-x-2"
+                >
+                  <div class="flex w-8 h-full items-center justify-center">
+                    <span class="text-[11px] uppercase tracking-wide text-muted">W{{ week.weekNumber }}</span>
+                  </div>
+                  <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">
+                    <JournalCard
+                      v-if="slot"
+                      class="h-full"
+                      layout="fill"
+                      :show-weekday="false"
+                      :date-key="slot"
+                      :entry="getDay(slot)"
+                      :is-today="slot === today"
+                      @click="handleCardClick(slot)"
+                    />
+                    <div v-else class="h-full" aria-hidden="true" />
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Week Flow Layout -->
+        <div v-else class="space-y-8">
+          <div
+            v-for="monthSummary in weeksByMonth"
+            :key="`${monthSummary.year}-${monthSummary.month}`"
+            class="space-y-4"
+          >
+            <MonthAccordionHeader
+              :label="monthSummary.label"
+              :counts="monthSummary.counts"
+              :is-empty="monthSummary.isEmpty"
+              :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
+              :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
+              :disabled="showMonths"
+              @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
+            />
+
+            <div v-if="isMonthExpanded(monthSummary.year, monthSummary.month) && monthSummary.weeks.length > 0" class="space-y-3">
+              <WeekFlowRow
+                v-for="week in monthSummary.weeks"
+                :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
+                :week="week"
+                :get-day="getDay"
+                :today="today"
+                @open-day="handleCardClick"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Journal Entry Modal -->
+      <JournalModal
+        v-model:is-open="modalOpen"
+        :date-key="selectedEntry || today"
+        :entry="selectedEntry ? getDay(selectedEntry) : undefined"
+        @close="handleModalClose"
+        @save="handleModalSave"
+      />
+
+    </ClientOnly>
+  </section>
+</template>
