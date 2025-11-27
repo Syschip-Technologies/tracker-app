@@ -123,9 +123,9 @@ const widthCache = new Map<string, Map<number, number>>();
 const isEntryEmpty = (entry?: DayEntry | null) => {
   if (!entry) return true;
   const text = entry.text?.trim() ?? '';
-  const diary = entry.diaryEntry?.trim() ?? '';
+  const journal = entry.journalEntry?.trim() ?? '';
   const habits = entry.completedHabits?.length ?? 0;
-  return text.length === 0 && diary.length === 0 && habits === 0;
+  return text.length === 0 && journal.length === 0 && habits === 0;
 };
 
 function widthForLines(dateKey: string, text: string, lines: number): number {
@@ -422,7 +422,7 @@ watch(() => showMonthFlowWeekSeparator.value, () => scheduleBuild());
         >
           <div class="mx-auto" style="width:2.5px; height:70%; background-color: var(--ui-color-neutral-600);"></div>
         </div>
-        <DiaryCard
+        <JournalCard
           v-else
           class="flex-shrink-0"
           :date-key="item.dateKey!"

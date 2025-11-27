@@ -94,10 +94,10 @@ const emptyStateWidth = computed(() => {
 
 // Color class mapping
 const colorClasses: Record<DayColor, string> = {
-  red: 'bg-[var(--diary-red-bg)] text-[var(--diary-red-text)]',
-  yellow: 'bg-[var(--diary-yellow-bg)] text-[var(--diary-yellow-text)]',
-  green: 'bg-[var(--diary-green-bg)] text-[var(--diary-green-text)]',
-  neutral: 'bg-[var(--diary-neutral-bg)] text-[var(--diary-neutral-fg)]'
+  red: 'bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]',
+  yellow: 'bg-[var(--journal-yellow-bg)] text-[var(--journal-yellow-text)]',
+  green: 'bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]',
+  neutral: 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]'
 };
 
 const cardWidth = computed(() => {
@@ -163,7 +163,7 @@ const todayClasses = computed(() =>
   <div
     :style="cardStyle"
     :class="[
-      'diary-card p-3 box-border cursor-pointer transition-all duration-200',
+      'journal-card p-3 box-border cursor-pointer transition-all duration-200',
       'shadow-sm hover:shadow-md hover:-translate-y-1',
       'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
       'border border-black/5 dark:border-white/10',

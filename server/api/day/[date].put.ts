@@ -5,7 +5,7 @@ import { disableCache, requireUserId } from '~~/server/utils/auth';
 
 const PatchSchema = z.object({
   text: z.string().optional(),
-  diaryEntry: z.string().optional().nullable(),
+  journalEntry: z.string().optional().nullable(),
   color: z.enum(['red', 'yellow', 'green', 'neutral']).optional(),
   completedHabits: z.array(z.string()).optional()
 });

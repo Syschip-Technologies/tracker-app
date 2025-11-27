@@ -1,6 +1,6 @@
 export default defineNuxtPlugin(() => {
-  // Preload diary data from aggregated app-data endpoint
-  const { loadData } = useDiaryData();
+  // Preload journal data from aggregated app-data endpoint
+  const { loadData } = useJournalData();
   try {
     // Non-blocking; loadData internally no-ops if fresh (TTL and in-flight guard)
     loadData({ silent: true });
@@ -18,4 +18,3 @@ export default defineNuxtPlugin(() => {
   }
 }
 )
-

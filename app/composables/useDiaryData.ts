@@ -1,22 +1,22 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
 
-const STORAGE_KEY = 'tracker.diary.v1';
-const STORAGE_LAST_KEY = 'tracker.diary.last.v1';
+const STORAGE_KEY = 'tracker.journal.v1';
+const STORAGE_LAST_KEY = 'tracker.journal.last.v1';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
-export function useDiaryData() {
+export function useJournalData() {
   const supabase = useSupabaseClient();
   const { isDemoMode } = useDemoMode();
 
   const createEmptyState = (): AppData => ({ version: 1, days: [], habits: [] });
 
-  const data = useState<AppData>('diary:data', createEmptyState);
-  const loading = useState<boolean>('diary:loading', () => false);
-  const initialLoaded = useState<boolean>('diary:ready', () => false);
-  const error = useState<string | null>('diary:error', () => null);
-  const lastFetchedAt = useState<number | null>('diary:lastFetched', () => null);
-  const hydrated = useState<boolean>('diary:hydrated', () => false);
-  const inFlightState = useState<Promise<void> | null>('diary:inflight', () => null);
+  const data = useState<AppData>('journal:data', createEmptyState);
+  const loading = useState<boolean>('journal:loading', () => false);
+  const initialLoaded = useState<boolean>('journal:ready', () => false);
+  const error = useState<string | null>('journal:error', () => null);
+  const lastFetchedAt = useState<number | null>('journal:lastFetched', () => null);
+  const hydrated = useState<boolean>('journal:hydrated', () => false);
+  const inFlightState = useState<Promise<void> | null>('journal:inflight', () => null);
 
   const isClient = import.meta.client;
 
@@ -30,7 +30,7 @@ export function useDiaryData() {
         return parsed;
       }
     } catch (err) {
-      console.warn('[useDiaryData] Failed to read cached diary data', err);
+      console.warn('[useJournalData] Failed to read cached journal data', err);
     }
     return null;
   };
@@ -43,7 +43,7 @@ export function useDiaryData() {
       const n = Number(raw);
       return Number.isFinite(n) ? n : null;
     } catch (err) {
-      console.warn('[useDiaryData] Failed to read diary cache timestamp', err);
+      console.warn('[useJournalData] Failed to read journal cache timestamp', err);
     }
     return null;
   };
@@ -56,7 +56,7 @@ export function useDiaryData() {
         localStorage.setItem(STORAGE_LAST_KEY, String(lastFetchedAt.value));
       }
     } catch (err) {
-      console.warn('[useDiaryData] Failed to persist diary cache', err);
+      console.warn('[useJournalData] Failed to persist journal cache', err);
     }
   };
 
@@ -69,7 +69,7 @@ export function useDiaryData() {
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(STORAGE_LAST_KEY);
       } catch (err) {
-        console.warn('[useDiaryData] Failed to clear diary cache', err);
+        console.warn('[useJournalData] Failed to clear journal cache', err);
       }
     }
   };
@@ -146,7 +146,7 @@ export function useDiaryData() {
             initialDelay: 300,
             onRetry: (attempt, err) => {
               const message = err instanceof Error ? err.message : String(err ?? '');
-              console.warn(`[useDiaryData] Retry attempt ${attempt}/3 after error:`, message);
+              console.warn(`[useJournalData] Retry attempt ${attempt}/3 after error:`, message);
             }
           }
         );
@@ -157,7 +157,7 @@ export function useDiaryData() {
       } catch (e) {
         const message = e instanceof Error ? e.message : 'Failed to load data';
         error.value = `${message} (after retries)`;
-        console.error('[useDiaryData] Load failed after all retries:', e);
+        console.error('[useJournalData] Load failed after all retries:', e);
       } finally {
         if (!silent) loading.value = false;
         inFlightState.value = null;
@@ -179,7 +179,7 @@ export function useDiaryData() {
         try {
           await loadData({ silent: true, force: true });
         } catch (err) {
-          console.warn('[useDiaryData] Auth-triggered refresh failed', err);
+          console.warn('[useJournalData] Auth-triggered refresh failed', err);
         }
       }
     });
@@ -203,7 +203,7 @@ export function useDiaryData() {
       : {
           date: dateKey,
           text: '',
-          diaryEntry: null,
+          journalEntry: null,
           color: 'neutral',
           completedHabits: [],
           createdAt: now,
@@ -219,7 +219,7 @@ export function useDiaryData() {
     const optimisticEntry: DayEntry = {
       ...baseEntry,
       text: patch.text !== undefined ? patch.text : baseEntry.text ?? '',
-      diaryEntry: patch.diaryEntry !== undefined ? patch.diaryEntry : baseEntry.diaryEntry ?? null,
+      journalEntry: patch.journalEntry !== undefined ? patch.journalEntry : baseEntry.journalEntry ?? null,
       color: patch.color ?? baseEntry.color ?? 'neutral',
       completedHabits,
       createdAt: baseEntry.createdAt ?? now,
@@ -228,7 +228,7 @@ export function useDiaryData() {
 
     const hasContent =
       optimisticEntry.text.trim().length > 0 ||
-      (optimisticEntry.diaryEntry ?? '').trim().length > 0 ||
+      (optimisticEntry.journalEntry ?? '').trim().length > 0 ||
       optimisticEntry.completedHabits.length > 0 ||
       optimisticEntry.color !== 'neutral';
 
@@ -268,7 +268,7 @@ export function useDiaryData() {
           initialDelay: 200,
           onRetry: (attempt, err) => {
             const message = err instanceof Error ? err.message : String(err ?? '');
-            console.warn(`[useDiaryData] Save retry ${attempt}/2 for ${dateKey}:`, message);
+            console.warn(`[useJournalData] Save retry ${attempt}/2 for ${dateKey}:`, message);
           }
         }
       );
@@ -286,7 +286,7 @@ export function useDiaryData() {
     } catch (e) {
       data.value = snapshot;
       error.value = 'Failed to save data';
-      console.error('[useDiaryData] Save failed after retries:', e);
+      console.error('[useJournalData] Save failed after retries:', e);
       persist();
       throw e;
     }

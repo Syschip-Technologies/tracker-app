@@ -3,7 +3,7 @@ import {
   userPreferencesSchema,
   type UserPreferences,
   type ViewMode,
-  type DiaryLayout,
+  type JournalLayout,
   type ThemePreference,
   type BodyFont,
   type TitleFont,
@@ -117,9 +117,9 @@ export function useUserPreferences() {
   const titleCookie = getCookie('tracker-font-title');
   const neutralCookie = getCookie('tracker-neutral');
   const pinnedCookie = getCookie('tracker-sidebar-pinned');
-  const showMonthsCookie = getCookie('tracker-diary-show-months');
-  const yearCookie = getCookie('tracker-diary-year');
-  const monthCookie = getCookie('tracker-diary-month');
+  const showMonthsCookie = getCookie('tracker-journal-show-months');
+  const yearCookie = getCookie('tracker-journal-year');
+  const monthCookie = getCookie('tracker-journal-month');
 
   if (bodyCookie && fontMap[bodyCookie]) {
     cookieDefaults.bodyFont = bodyCookie as BodyFont;
@@ -134,15 +134,15 @@ export function useUserPreferences() {
     cookieDefaults.sidebarPinned = pinnedCookie === '1' || pinnedCookie === 'true';
   }
   if (showMonthsCookie != null) {
-    cookieDefaults.diaryShowMonths = showMonthsCookie === '1' || showMonthsCookie === 'true';
+    cookieDefaults.journalShowMonths = showMonthsCookie === '1' || showMonthsCookie === 'true';
   }
   if (yearCookie) {
     const y = Number(yearCookie);
-    if (Number.isFinite(y)) cookieDefaults.diaryYear = clampYear(y);
+    if (Number.isFinite(y)) cookieDefaults.journalYear = clampYear(y);
   }
   if (monthCookie) {
     const m = Number(monthCookie);
-    if (Number.isFinite(m)) cookieDefaults.diaryMonth = clampMonth(m, cookieDefaults.diaryYear ?? clampYear(new Date().getFullYear()));
+    if (Number.isFinite(m)) cookieDefaults.journalMonth = clampMonth(m, cookieDefaults.journalYear ?? clampYear(new Date().getFullYear()));
   }
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
@@ -379,9 +379,9 @@ export function useUserPreferences() {
     state.value = { ...state.value, mode: value };
   };
 
-  const setDiaryLayout = (value: DiaryLayout) => {
-    if (state.value.diaryLayout === value) return;
-    state.value = { ...state.value, diaryLayout: value };
+  const setJournalLayout = (value: JournalLayout) => {
+    if (state.value.journalLayout === value) return;
+    state.value = { ...state.value, journalLayout: value };
   };
 
   const setSidebarPinned = (value: boolean) => {
@@ -436,38 +436,38 @@ export function useUserPreferences() {
     }
   };
 
-  const setDiaryYear = (value: number) => {
+  const setJournalYear = (value: number) => {
     const nextYear = clampYear(value);
-    const nextMonth = clampMonth(state.value.diaryMonth, nextYear);
-    if (state.value.diaryYear === nextYear && state.value.diaryMonth === nextMonth) return;
-    state.value = { ...state.value, diaryYear: nextYear, diaryMonth: nextMonth };
+    const nextMonth = clampMonth(state.value.journalMonth, nextYear);
+    if (state.value.journalYear === nextYear && state.value.journalMonth === nextMonth) return;
+    state.value = { ...state.value, journalYear: nextYear, journalMonth: nextMonth };
     if (import.meta.client) {
       if (!isDemoMode.value) {
         try {
-          document.cookie = `tracker-diary-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
-          document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
+          document.cookie = `tracker-journal-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
+          document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
         } catch {}
       }
     }
   };
 
-  const setDiaryMonth = (value: number) => {
-    const nextMonth = clampMonth(value, state.value.diaryYear);
-    if (state.value.diaryMonth === nextMonth) return;
-    state.value = { ...state.value, diaryMonth: nextMonth };
+  const setJournalMonth = (value: number) => {
+    const nextMonth = clampMonth(value, state.value.journalYear);
+    if (state.value.journalMonth === nextMonth) return;
+    state.value = { ...state.value, journalMonth: nextMonth };
     if (import.meta.client) {
       if (!isDemoMode.value) {
-        try { document.cookie = `tracker-diary-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch {}
+        try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch {}
       }
     }
   };
 
-  const setDiaryShowMonths = (value: boolean) => {
-    if (state.value.diaryShowMonths === value) return;
-    state.value = { ...state.value, diaryShowMonths: value };
+  const setJournalShowMonths = (value: boolean) => {
+    if (state.value.journalShowMonths === value) return;
+    state.value = { ...state.value, journalShowMonths: value };
     if (import.meta.client) {
       if (!isDemoMode.value) {
-        try { document.cookie = `tracker-diary-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+        try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
       }
     }
   };
@@ -502,7 +502,7 @@ export function useUserPreferences() {
 
   return {
     mode: computed(() => state.value.mode),
-    diaryLayout: computed(() => state.value.diaryLayout),
+    journalLayout: computed(() => state.value.journalLayout),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     sidebarPinned: computed(() => state.value.sidebarPinned),
@@ -510,16 +510,16 @@ export function useUserPreferences() {
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
     neutralPalette: computed(() => state.value.neutralPalette),
-    diaryYear: computed(() => state.value.diaryYear),
-    diaryMonth: computed(() => state.value.diaryMonth),
-    diaryShowMonths: computed(() => state.value.diaryShowMonths),
+    journalYear: computed(() => state.value.journalYear),
+    journalMonth: computed(() => state.value.journalMonth),
+    journalShowMonths: computed(() => state.value.journalShowMonths),
     // neutralColor removed
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
     setMode,
-    setDiaryLayout,
+    setJournalLayout,
     setSidebarPinned,
     setMonthFlowWeekSeparator,
     setExpandMonthsWithData,
@@ -527,8 +527,8 @@ export function useUserPreferences() {
     setBodyFont,
     setTitleFont,
     setNeutralPalette,
-    setDiaryYear,
-    setDiaryMonth,
-    setDiaryShowMonths
+    setJournalYear,
+    setJournalMonth,
+    setJournalShowMonths
   };
 }

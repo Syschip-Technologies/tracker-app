@@ -15,19 +15,19 @@ const emit = defineEmits<{
 
 // Local state for entry data
 const summary = ref('');
-const diaryEntry = ref('');
+const journalEntry = ref('');
 const color = ref<DayColor>('neutral');
 const suppressCloseSave = ref(false);
 
 const hasChanges = () => {
   const entry = props.entry;
   const baseText = entry?.text ?? '';
-  const baseDiary = entry?.diaryEntry ?? '';
+  const baseJournal = entry?.journalEntry ?? '';
   const baseColor = entry?.color ?? 'neutral';
 
   return (
     summary.value !== baseText ||
-    diaryEntry.value !== baseDiary ||
+    journalEntry.value !== baseJournal ||
     color.value !== baseColor
   );
 };
@@ -37,7 +37,7 @@ const emitSaveIfChanged = () => {
 
   emit('save', {
     text: summary.value,
-    diaryEntry: diaryEntry.value,
+    journalEntry: journalEntry.value,
     color: color.value
   });
 };
@@ -66,7 +66,7 @@ const dateInfo = computed(() => {
   };
 });
 
-// Mood options mapped to diary design tokens (see main.css: --diary-*-bg/fg and --diary-*-badge)
+// Mood options mapped to journal design tokens (see main.css: --journal-*-bg/fg and --journal-*-badge)
 const moodOptions: Array<{ value: DayColor; label: string }> = [
   { value: 'red', label: 'Challenging' },
   { value: 'yellow', label: 'Okay' },
@@ -79,29 +79,29 @@ const selectedClass = (v: DayColor) => {
   // Use !important Tailwind utilities to ensure our bg overrides internal variant styles.
   if (v === 'neutral') {
     return [
-      'bg-[var(--diary-neutral-bg)] text-[var(--diary-neutral-fg)]',
-      'hover:!bg-[var(--diary-neutral-bg)] focus:!bg-[var(--diary-neutral-bg)] active:!bg-[var(--diary-neutral-bg)]',
+      'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
+      'hover:!bg-[var(--journal-neutral-bg)] focus:!bg-[var(--journal-neutral-bg)] active:!bg-[var(--journal-neutral-bg)]',
       'hover:brightness-95'
     ].join(' ');
   }
   if (v === 'red') {
     return [
-      'bg-[var(--diary-red-badge)] text-[var(--diary-red-fg)]',
-      'hover:!bg-[var(--diary-red-badge)] focus:!bg-[var(--diary-red-badge)] active:!bg-[var(--diary-red-badge)]',
+      'bg-[var(--journal-red-badge)] text-[var(--journal-red-fg)]',
+      'hover:!bg-[var(--journal-red-badge)] focus:!bg-[var(--journal-red-badge)] active:!bg-[var(--journal-red-badge)]',
       'hover:brightness-95'
     ].join(' ');
   }
   if (v === 'yellow') {
     return [
-      'bg-[var(--diary-yellow-badge)] text-[var(--diary-yellow-fg)]',
-      'hover:!bg-[var(--diary-yellow-badge)] focus:!bg-[var(--diary-yellow-badge)] active:!bg-[var(--diary-yellow-badge)]',
+      'bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)]',
+      'hover:!bg-[var(--journal-yellow-badge)] focus:!bg-[var(--journal-yellow-badge)] active:!bg-[var(--journal-yellow-badge)]',
       'hover:brightness-95'
     ].join(' ');
   }
   if (v === 'green') {
     return [
-      'bg-[var(--diary-green-badge)] text-[var(--diary-green-fg)]',
-      'hover:!bg-[var(--diary-green-badge)] focus:!bg-[var(--diary-green-badge)] active:!bg-[var(--diary-green-badge)]',
+      'bg-[var(--journal-green-badge)] text-[var(--journal-green-fg)]',
+      'hover:!bg-[var(--journal-green-badge)] focus:!bg-[var(--journal-green-badge)] active:!bg-[var(--journal-green-badge)]',
       'hover:brightness-95'
     ].join(' ');
   }
@@ -110,11 +110,11 @@ const selectedClass = (v: DayColor) => {
 
 const outlineClass = (v: DayColor) => {
   if (v === 'neutral') {
-    return 'text-[var(--diary-neutral-fg)] ring-1 ring-inset ring-[var(--diary-neutral-bg)] bg-transparent';
+    return 'text-[var(--journal-neutral-fg)] ring-1 ring-inset ring-[var(--journal-neutral-bg)] bg-transparent';
   }
-  if (v === 'red') return 'text-[var(--diary-red-fg)] ring-1 ring-inset ring-[var(--diary-red-badge)] bg-transparent';
-  if (v === 'yellow') return 'text-[var(--diary-yellow-fg)] ring-1 ring-inset ring-[var(--diary-yellow-badge)] bg-transparent';
-  if (v === 'green') return 'text-[var(--diary-green-fg)] ring-1 ring-inset ring-[var(--diary-green-badge)] bg-transparent';
+  if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
+  if (v === 'yellow') return 'text-[var(--journal-yellow-fg)] ring-1 ring-inset ring-[var(--journal-yellow-badge)] bg-transparent';
+  if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
   return '';
 };
 
@@ -129,9 +129,9 @@ watch(
       summary.value = entryText;
     }
 
-    const entryDiary = entry?.diaryEntry ?? '';
-    if (entryDiary !== diaryEntry.value) {
-      diaryEntry.value = entryDiary;
+    const entryJournal = entry?.journalEntry ?? '';
+    if (entryJournal !== journalEntry.value) {
+      journalEntry.value = entryJournal;
     }
 
     const entryColor = entry?.color ?? 'neutral';
@@ -216,12 +216,12 @@ watch(
             />
           </div>
 
-          <!-- Diary Entry -->
+          <!-- Journal Entry -->
           <div>
-            <label class="block text-sm font-medium text-default mb-2">Diary Entry</label>
+            <label class="block text-sm font-medium text-default mb-2">Journal Entry</label>
             <UTextarea
-              v-model="diaryEntry"
-              placeholder="Write your full diary entry here... You can use **markdown** for formatting."
+              v-model="journalEntry"
+              placeholder="Write your full journal entry here... You can use **markdown** for formatting."
               :rows="10"
               autoresize
               class="w-full"

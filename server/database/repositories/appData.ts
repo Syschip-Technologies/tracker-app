@@ -38,7 +38,7 @@ export async function fetchAppData(userId: string): Promise<AppData> {
       const result = dayEntrySchema.safeParse({
         date: row.date,
         text: row.text,
-        diaryEntry: row.diaryEntry,
+        journalEntry: row.journalEntry,
         color: row.color,
         completedHabits: completedMap.get(row.date) ?? [],
         createdAt: row.createdAt,
@@ -85,7 +85,7 @@ export async function saveAppData(userId: string, payload: unknown) {
   const db = getDb();
 
   if (parsed.days.length === 0) {
-    // No diary entries to persist; still upsert habits to keep titles in sync
+    // No journal entries to persist; still upsert habits to keep titles in sync
     for (const habit of parsed.habits) {
       await db.insert(habits)
         .values({
@@ -143,7 +143,7 @@ export async function saveAppData(userId: string, payload: unknown) {
       .values({
         date: day.date,
         text: day.text ?? '',
-        diaryEntry: day.diaryEntry ?? null,
+        journalEntry: day.journalEntry ?? null,
         color: day.color,
         createdAt: day.createdAt ?? now,
         updatedAt: day.updatedAt ?? now,
@@ -153,7 +153,7 @@ export async function saveAppData(userId: string, payload: unknown) {
         target: [days.userId, days.date],
         set: {
           text: day.text ?? '',
-          diaryEntry: day.diaryEntry ?? null,
+          journalEntry: day.journalEntry ?? null,
           color: day.color,
           updatedAt: day.updatedAt ?? now
         }
@@ -192,7 +192,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
 
   // Resolve final values combining existing entry with patch
   const textValue = (patch.text ?? existingDay?.text ?? '').trim();
-  const diaryValue = (patch.diaryEntry ?? existingDay?.diaryEntry ?? '').trim();
+  const journalValue = (patch.journalEntry ?? existingDay?.journalEntry ?? '').trim();
   const colorValue = patch.color ?? existingDay?.color ?? 'neutral';
 
   // Build completed habits list
@@ -209,7 +209,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
 
   const hasContent =
     textValue.length > 0 ||
-    diaryValue.length > 0 ||
+    journalValue.length > 0 ||
     completedHabitsFinal.length > 0 ||
     colorValue !== 'neutral';
 
@@ -226,7 +226,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     .values({
       date: dateKey,
       text: textValue,
-      diaryEntry: diaryValue || null,
+      journalEntry: journalValue || null,
       color: colorValue,
       createdAt: createdAtValue,
       updatedAt: updatedAtValue,
@@ -236,7 +236,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
       target: [days.userId, days.date],
       set: {
         text: textValue,
-        diaryEntry: diaryValue || null,
+        journalEntry: journalValue || null,
         color: colorValue,
         updatedAt: updatedAtValue
       }
@@ -256,7 +256,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   return dayEntrySchema.parse({
     date: dateKey,
     text: textValue,
-    diaryEntry: diaryValue || null,
+    journalEntry: journalValue || null,
     color: colorValue,
     completedHabits: completedHabitsFinal,
     createdAt: createdAtValue,

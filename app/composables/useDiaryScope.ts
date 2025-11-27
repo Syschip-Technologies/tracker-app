@@ -16,21 +16,21 @@ const MONTH_LABELS = [
   'December'
 ] as const;
 
-export function useDiaryScope() {
+export function useJournalScope() {
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
 
   const {
-    diaryYear,
-    diaryMonth,
-    diaryShowMonths,
-    setDiaryYear,
-    setDiaryMonth,
-    setDiaryShowMonths
+    journalYear,
+    journalMonth,
+    journalShowMonths,
+    setJournalYear,
+    setJournalMonth,
+    setJournalShowMonths
   } = useUserPreferences();
 
-  const availableYearsState = useState<number[]>('diary.scope.availableYears', () => [diaryYear.value ?? currentYear]);
+  const availableYearsState = useState<number[]>('journal.scope.availableYears', () => [journalYear.value ?? currentYear]);
 
   const availableYears = computed(() => availableYearsState.value);
   const monthOptions = MONTH_LABELS.map((label, index) => ({
@@ -39,23 +39,23 @@ export function useDiaryScope() {
   }));
 
   const year = computed({
-    get: () => diaryYear.value ?? currentYear,
+    get: () => journalYear.value ?? currentYear,
     set: (value: number) => {
-      setDiaryYear(value);
+      setJournalYear(value);
     }
   });
 
   const month = computed({
-    get: () => diaryMonth.value ?? currentMonth,
+    get: () => journalMonth.value ?? currentMonth,
     set: (value: number) => {
-      setDiaryMonth(value);
+      setJournalMonth(value);
     }
   });
 
   const showMonths = computed({
-    get: () => diaryShowMonths.value ?? true,
+    get: () => journalShowMonths.value ?? true,
     set: (value: boolean) => {
-      setDiaryShowMonths(value);
+      setJournalShowMonths(value);
     }
   });
 
@@ -73,19 +73,19 @@ export function useDiaryScope() {
 
     availableYearsState.value = merged;
     if (!merged.includes(year.value)) {
-      setDiaryYear(currentYear);
+      setJournalYear(currentYear);
     }
   };
 
   const setYear = (value: number) => {
     const currentYear = now.getFullYear();
-    setDiaryYear(value);
+    setJournalYear(value);
   };
   const setMonth = (value: number) => {
-    setDiaryMonth(value);
+    setJournalMonth(value);
   };
-  const setShowMonths = (value: boolean) => { setDiaryShowMonths(value); };
-  const toggleShowMonths = () => { setDiaryShowMonths(!showMonths.value); };
+  const setShowMonths = (value: boolean) => { setJournalShowMonths(value); };
+  const toggleShowMonths = () => { setJournalShowMonths(!showMonths.value); };
 
   watch(year, (value) => {
     if (!availableYearsState.value.includes(value)) {
@@ -100,8 +100,8 @@ export function useDiaryScope() {
       nextMonth = 12;
       nextYear -= 1;
     }
-    setDiaryMonth(nextMonth);
-    setDiaryYear(nextYear);
+    setJournalMonth(nextMonth);
+    setJournalYear(nextYear);
     if (!availableYearsState.value.includes(nextYear)) {
       setAvailableYears([...availableYearsState.value, nextYear]);
     }
@@ -116,12 +116,12 @@ export function useDiaryScope() {
     }
     // Do not allow selection beyond current month/year
     if (nextYear > currentYear || (nextYear === currentYear && nextMonth > currentMonth)) {
-      setDiaryYear(currentYear);
-      setDiaryMonth(currentMonth);
+      setJournalYear(currentYear);
+      setJournalMonth(currentMonth);
       return;
     }
-    setDiaryMonth(nextMonth);
-    setDiaryYear(nextYear);
+    setJournalMonth(nextMonth);
+    setJournalYear(nextYear);
     if (!availableYearsState.value.includes(nextYear)) {
       setAvailableYears([...availableYearsState.value, nextYear]);
     }

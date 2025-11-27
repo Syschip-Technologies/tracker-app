@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { useDiarySearch, type DiarySearchResult } from '~/composables/useDiarySearch';
+import { useJournalSearch, type JournalSearchResult } from '~/composables/useJournalSearch';
 import {
-  DIARY_SEARCH_MIN_CHARS,
-  DIARY_SEARCH_DEFAULT_LIMIT,
-  DIARY_SEARCH_SNIPPET_START,
-  DIARY_SEARCH_SNIPPET_END
+  JOURNAL_SEARCH_MIN_CHARS,
+  JOURNAL_SEARCH_DEFAULT_LIMIT,
+  JOURNAL_SEARCH_SNIPPET_START,
+  JOURNAL_SEARCH_SNIPPET_END
 } from '~~/lib/constants/search';
 
 const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ select: [date: string] }>();
 
 const searchField = ref('');
-const searchInputRef = useTemplateRef<any>('diary-search-input');
-const { results, search, loading, error, reset, lastQuery } = useDiarySearch();
+const searchInputRef = useTemplateRef<any>('journal-search-input');
+const { results, search, loading, error, reset, lastQuery } = useJournalSearch();
 
-const minChars = DIARY_SEARCH_MIN_CHARS;
+const minChars = JOURNAL_SEARCH_MIN_CHARS;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 const hasMinChars = computed(() => searchField.value.trim().length >= minChars);
@@ -76,12 +76,12 @@ const escapeHtml = (value: string) =>
     }
   });
 
-const parseSnippet = (result: DiarySearchResult) => {
+const parseSnippet = (result: JournalSearchResult) => {
   const source = result.snippet || result.fallback || '';
   const segments: Array<{ text: string; match: boolean }> = [];
   let cursor = 0;
   while (cursor < source.length) {
-    const startIdx = source.indexOf(DIARY_SEARCH_SNIPPET_START, cursor);
+    const startIdx = source.indexOf(JOURNAL_SEARCH_SNIPPET_START, cursor);
     if (startIdx === -1) {
       const remainder = source.slice(cursor);
       if (remainder) {
@@ -94,8 +94,8 @@ const parseSnippet = (result: DiarySearchResult) => {
       segments.push({ text: source.slice(cursor, startIdx), match: false });
     }
 
-    const highlightStart = startIdx + DIARY_SEARCH_SNIPPET_START.length;
-    const endIdx = source.indexOf(DIARY_SEARCH_SNIPPET_END, highlightStart);
+    const highlightStart = startIdx + JOURNAL_SEARCH_SNIPPET_START.length;
+    const endIdx = source.indexOf(JOURNAL_SEARCH_SNIPPET_END, highlightStart);
     if (endIdx === -1) {
       segments.push({ text: source.slice(highlightStart), match: true });
       cursor = source.length;
@@ -103,7 +103,7 @@ const parseSnippet = (result: DiarySearchResult) => {
     }
 
     segments.push({ text: source.slice(highlightStart, endIdx), match: true });
-    cursor = endIdx + DIARY_SEARCH_SNIPPET_END.length;
+    cursor = endIdx + JOURNAL_SEARCH_SNIPPET_END.length;
   }
 
   const matchCount = segments.filter((segment) => segment.match && segment.text.trim().length > 0).length;
@@ -139,7 +139,7 @@ const matchLabel = (count: number) => {
   return count === 1 ? '1 match' : `${count} matches`;
 };
 
-const hitsCapReached = computed(() => decoratedResults.value.length >= DIARY_SEARCH_DEFAULT_LIMIT);
+const hitsCapReached = computed(() => decoratedResults.value.length >= JOURNAL_SEARCH_DEFAULT_LIMIT);
 
 const handleSelect = (date: string) => {
   emit('select', date);
@@ -153,7 +153,7 @@ const handleSelect = (date: string) => {
       <div class="flex h-[520px] flex-col">
         <div class="flex items-center gap-2">
           <UInput
-            ref="diary-search-input"
+            ref="journal-search-input"
             v-model="searchField"
             placeholder="Search Entries..."
             class="w-full"
@@ -196,7 +196,7 @@ const handleSelect = (date: string) => {
               <div class="text-xs text-muted px-1 uppercase tracking-wide flex items-center gap-2">
                 <span>{{ decoratedResults.length }} {{ decoratedResults.length === 1 ? 'match' : 'matches' }}</span>
                 <span v-if="hitsCapReached" class="text-[11px] text-muted/80 normal-case">
-                  Showing top {{ DIARY_SEARCH_DEFAULT_LIMIT }} — refine to narrow.
+                  Showing top {{ JOURNAL_SEARCH_DEFAULT_LIMIT }} — refine to narrow.
                 </span>
               </div>
 

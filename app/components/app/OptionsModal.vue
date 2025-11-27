@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ViewMode, DiaryLayout, ThemePreference, BodyFont, TitleFont } from '~~/lib/domain/userPreferences';
+import type { ViewMode, JournalLayout, ThemePreference, BodyFont, TitleFont } from '~~/lib/domain/userPreferences';
 
 const props = defineProps<{
   open: boolean;

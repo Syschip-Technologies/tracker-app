@@ -18,7 +18,7 @@ const {
   setShowMonths,
   goPrevMonth,
   goNextMonth
-} = useDiaryScope();
+} = useJournalScope();
 
 // Measure header height and expose as CSS var
 const headerEl = ref<HTMLElement | null>(null);
@@ -88,14 +88,14 @@ const formatSegment = (segment: string) => segment
 
 const knownViewLabels: Record<string, string> = {
   home: 'Home',
-  diary: 'Diary',
+  journal: 'Journal',
   habits: 'Habits'
 };
 
-const currentView = computed<'home' | 'diary' | 'habits'>(() => {
+const currentView = computed<'home' | 'journal' | 'habits'>(() => {
   const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
-  if (p.startsWith('/app/diary'))   return 'diary';
+  if (p.startsWith('/app/journal') || p.startsWith('/app/diary'))   return 'journal';
   if (p.startsWith('/app/habits'))  return 'habits';
   return 'home';
 });
@@ -225,7 +225,7 @@ const darkThemeButtonClasses = computed(() => [
         </template>
       </UBreadcrumb>
 
-      <div v-if="route.path.startsWith('/app/diary')" class="flex flex-1 items-center justify-center">
+      <div v-if="route.path.startsWith('/app/journal') || route.path.startsWith('/app/diary')" class="flex flex-1 items-center justify-center">
         <div class="flex items-center gap-2 rounded-full bg-[var(--ui-bg-muted)]/60 px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// DiaryCard is auto-imported
+// JournalCard is auto-imported
 import type { DayEntry } from '../../../lib/domain/appData';
 
 type WeekMeta = {
@@ -33,7 +33,7 @@ const EMPTY_CARD_MIN = 32; // shaved by ~20px to start empties tighter
 const HORIZONTAL_PADDING = 24; // Reserve space on left and right to match other views
 const MIN_CONTENT_WIDTH = 48;
 const HEADER_MIN_WIDTH = 74;
-const HEADER_PAD = 24; // px padding used around header text (matches DiaryCard/MonthFlow)
+const HEADER_PAD = 24; // px padding used around header text (matches JournalCard/MonthFlow)
 const MIN_CARD_WIDTH = Math.max(MIN_CONTENT_WIDTH, HEADER_MIN_WIDTH);
 const CARD_TEXT_PADDING = 24;
 const TEXT_EDGE_BUFFER = 12;
@@ -66,7 +66,7 @@ const getHeaderFontSpec = () => {
 };
 
 const headerMinWidthForDate = (dateKey: string): number => {
-  // Build label: "D | Wed" to match DiaryCard header
+  // Build label: "D | Wed" to match JournalCard header
   const [y, m, d] = dateKey.split('-').map(n => parseInt(n, 10));
   const date = new Date(y || 1970, (m || 1) - 1, d || 1);
   const weekdayShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][date.getDay()] ?? 'Sun';
@@ -142,9 +142,9 @@ let queuedReset = false;
 const isEntryEmpty = (entry?: DayEntry | null) => {
   if (!entry) return true;
   const text = entry.text?.trim() ?? '';
-  const diary = entry.diaryEntry?.trim() ?? '';
+  const journal = entry.journalEntry?.trim() ?? '';
   const habits = entry.completedHabits?.length ?? 0;
-  return text.length === 0 && diary.length === 0 && habits === 0;
+  return text.length === 0 && journal.length === 0 && habits === 0;
 };
 
 const fitsWithinRow = () => !logicalOverflow;
@@ -550,7 +550,7 @@ const contentSignature = () =>
     return [
       dateKey,
       entry.text ?? '',
-      entry.diaryEntry ?? '',
+      entry.journalEntry ?? '',
       entry.color ?? 'neutral',
       entry.completedHabits?.join(',') ?? ''
     ].join('|');
@@ -666,7 +666,7 @@ const handleClick = (dateKey: string) => {
       }"
     >
       <template v-for="(key, idx) in slotKeys" :key="key">
-        <DiaryCard
+        <JournalCard
           v-if="!String(key).startsWith('__ghost_')"
           class="flex-shrink-0"
           :date-key="key"

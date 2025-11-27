@@ -9,7 +9,7 @@ definePageMeta({ appView: 'home' });
         <h1 class="font-display text-xl font-semibold tracking-tight">Home</h1>
       </template>
       <p class="text-sm text-muted leading-relaxed">
-        Welcome to your tracker. Use the sidebar to open Diary, Habits and other views. This Home view will soon surface quick stats and highlights.
+        Welcome to your tracker. Use the sidebar to open Journal, Habits and other views. This Home view will soon surface quick stats and highlights.
       </p>
     </UCard>
   </section>

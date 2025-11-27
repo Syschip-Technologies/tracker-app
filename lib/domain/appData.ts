@@ -20,7 +20,7 @@ export const appDataHabitSchema = z.object({
 export const dayEntrySchema = z.object({
   date: dateKeySchema,
   text: z.string().default(''),
-  diaryEntry: z.string().optional().nullable(),
+  journalEntry: z.string().optional().nullable(),
   color: dayColorSchema,
   completedHabits: z.array(habitIdSchema).default([]),
   createdAt: isoDateTimeSchema,
