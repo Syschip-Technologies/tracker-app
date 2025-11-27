@@ -1,48 +1,120 @@
-import { ref, computed } from 'vue'
-import type { HabitEntry } from '~/lib/domain/habits'
+import { computed } from 'vue';
+import type { HabitEntry } from '~/lib/domain/habits';
+
+const HABIT_ENTRIES_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 export function useHabitEntries() {
-  const map = ref<Record<string, HabitEntry[]>>({}) // habitId -> entries
-  const loading = ref(false)
-  const error = ref<string | null>(null)
+  // Persist entries in Nuxt app state so they survive view switches.
+  const map = useState<Record<string, HabitEntry[]>>('habits.entries.map', () => ({})); // habitId -> entries
+  const loading = useState<boolean>('habits.entries.loading', () => false);
+  const error = useState<string | null>('habits.entries.error', () => null);
+  const lastFetchedAt = useState<number | null>('habits.entries.lastFetched', () => null);
+  const lastRequestKey = useState<string | null>('habits.entries.lastKey', () => null);
+  const inFlight = useState<Promise<void> | null>('habits.entries.inflight', () => null);
 
   const byDate = computed(() => {
-    const out: Record<string, Record<string, HabitEntry>> = {}
+    const out: Record<string, Record<string, HabitEntry>> = {};
     Object.values(map.value).forEach(list => {
       list.forEach(e => {
-        const d = e.entryDate
-        out[d] ||= {}
-        out[d][e.habitId] = e
-      })
-    })
-    return out
-  })
+        const d = e.entryDate;
+        out[d] ||= {};
+        out[d][e.habitId] = e;
+      });
+    });
+    return out;
+  });
 
-  const fetchEntries = async (habitIds: string[], params: { from?: string; to?: string } = {}) => {
-    if (!habitIds.length) return
-    loading.value = true
-    error.value = null
-    try {
-      const res = await $fetch<Record<string, HabitEntry[]>>('/api/habits/entries', { // implement route later
-        method: 'POST',
-        body: { habitIds, ...params }
-      })
-      map.value = res
-    } catch (e: any) {
-      const msg = (e?.data as any)?.message || e?.message || 'Failed to load entries'
-      error.value = msg
-    } finally {
-      loading.value = false
+  const buildRequestKey = (habitIds: string[], params: { from?: string; to?: string } = {}) => {
+    const sortedIds = [...habitIds].sort();
+    const from = params.from ?? '';
+    const to = params.to ?? '';
+    return `${from}::${to}::${sortedIds.join(',')}`;
+  };
+
+  const isStale = (now = Date.now()) => {
+    const ts = lastFetchedAt.value ?? 0;
+    return now - ts > HABIT_ENTRIES_CACHE_TTL_MS;
+  };
+
+  const resetLocal = () => {
+    map.value = {};
+    lastFetchedAt.value = null;
+    lastRequestKey.value = null;
+    error.value = null;
+    loading.value = false;
+    inFlight.value = null;
+  };
+
+  const fetchEntries = async (
+    habitIds: string[],
+    params: { from?: string; to?: string } = {},
+    opts: { force?: boolean } = {}
+  ) => {
+    if (!habitIds.length) return;
+
+    const requestKey = buildRequestKey(habitIds, params);
+
+    // Collapse concurrent fetches.
+    if (inFlight.value) {
+      return inFlight.value;
     }
-  }
+
+    const mustFetch =
+      !!opts.force ||
+      !lastRequestKey.value ||
+      lastRequestKey.value !== requestKey ||
+      isStale();
+
+    if (!mustFetch) {
+      return Promise.resolve();
+    }
+
+    loading.value = true;
+    error.value = null;
+
+    const p = (async () => {
+      try {
+        const res = await $fetch<Record<string, HabitEntry[]>>('/api/habits/entries', {
+          method: 'POST',
+          body: { habitIds, ...params }
+        });
+        map.value = res;
+        lastFetchedAt.value = Date.now();
+        lastRequestKey.value = requestKey;
+      } catch (e: any) {
+        const msg = (e?.data as any)?.message || e?.message || 'Failed to load entries';
+        error.value = msg;
+      } finally {
+        loading.value = false;
+        inFlight.value = null;
+      }
+    })();
+
+    inFlight.value = p;
+    await p;
+  };
 
   const upsertLocal = (entry: HabitEntry) => {
-    const list = map.value[entry.habitId] ? [...map.value[entry.habitId]] : []
-    const idx = list.findIndex((e) => e.entryDate === entry.entryDate)
-    if (idx === -1) list.push(entry)
-    else list.splice(idx, 1, entry)
-    map.value = { ...map.value, [entry.habitId]: list }
+    const list = map.value[entry.habitId] ? [...map.value[entry.habitId]] : [];
+    const idx = list.findIndex((e) => e.entryDate === entry.entryDate);
+    if (idx === -1) list.push(entry);
+    else list.splice(idx, 1, entry);
+    map.value = { ...map.value, [entry.habitId]: list };
+  };
+
+  if (import.meta.client) {
+    const supabase = useSupabaseClient();
+    supabase.auth.onAuthStateChange(async (event) => {
+      if (event === 'SIGNED_OUT') {
+        resetLocal();
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        resetLocal();
+      }
+    });
   }
 
-  return { map, byDate, loading, error, fetchEntries, upsertLocal }
+  return { map, byDate, loading, error, fetchEntries, upsertLocal };
 }
