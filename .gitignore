@@ -36,3 +36,4 @@ build-state-diff.patch
 database.sql
 /markdowner
 agent-commit.sh
+/.serena

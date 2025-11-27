@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { DayEntry } from '~/lib/domain/appData';
+
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
 // Client-only rendering for journal to avoid SSR width issues
@@ -168,35 +170,37 @@ const months = computed<MonthSummary[]>(() => {
       { year: prevY, month: prevM },
       { year: todayYear, month: todayMonth }
     ];
+  } else if (earliestY === todayYear && earliestM === todayMonth) {
+    const prevM = todayMonth === 1 ? 12 : todayMonth - 1;
+    const prevY = todayMonth === 1 ? todayYear - 1 : todayYear;
+    ymList = [
+      { year: prevY, month: prevM },
+      { year: todayYear, month: todayMonth }
+    ];
   } else {
-    const startYear = earliestY ?? todayYear;
-    const startMonth = earliestM ?? todayMonth;
-    const endYear = todayYear;
-    const endMonth = todayMonth;
-    ymList = buildRange(startYear, startMonth, endYear, endMonth);
+    ymList = buildRange(earliestY!, earliestM!, todayYear, todayMonth);
   }
 
-  const summaries: MonthSummary[] = ymList.map(({ year: ymYear, month: ymMonth }) => {
-    const label = new Date(ymYear, ymMonth - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    const days = data.value.days
-      .filter(d => {
-        const [y, m] = d.date.split('-').map(v => Number(v));
-        return y === ymYear && m === ymMonth;
-      })
-      .map(d => d.date)
-      .sort((a, b) => a.localeCompare(b));
+  return ymList.map(({ year: ymYear, month: ymMonth }) => {
+    const days = getMonthDays(ymYear, ymMonth);
 
-    const isSelectedMonth = showMonths.value && ymYear === year.value && ymMonth === month.value;
-    const visibleDays = isSelectedMonth
-      ? days
-      : days.filter(dateKey => dateKey <= today);
+    const filteredDays = days.filter((dateKey) => {
+      const entry = getDay(dateKey);
+      const hasText = (entry?.text ?? '').trim().length > 0;
+      const isToday = dateKey === today;
+      const isPast = dateKey < today;
+      return hasText || isToday || isPast;
+    });
 
-    // Compute color counters (ignore 'neutral')
+    const visibleDays = filteredDays.length > 0
+      ? filteredDays
+      : days.filter((dateKey) => dateKey <= today);
+
     const entriesThisMonth = days
-      .map(dk => getDay(dk))
+      .map((dk) => getDay(dk))
       .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
-    const hasEntries = entriesThisMonth.some(entry => {
+    const hasEntries = entriesThisMonth.some((entry) => {
       const text = (entry.text ?? '').trim();
       const journal = (entry.journalEntry ?? '').trim();
       return text.length > 0
@@ -205,12 +209,17 @@ const months = computed<MonthSummary[]>(() => {
         || entry.color !== 'neutral';
     });
 
-    const counts = entriesThisMonth.reduce((acc, e) => {
-      if (e.color === 'green') acc.green++;
-      else if (e.color === 'yellow') acc.yellow++;
-      else if (e.color === 'red') acc.red++;
-      return acc;
-    }, { green: 0, yellow: 0, red: 0 });
+    const counts = entriesThisMonth.reduce(
+      (acc, e) => {
+        if (e.color === 'green') acc.green++;
+        else if (e.color === 'yellow') acc.yellow++;
+        else if (e.color === 'red') acc.red++;
+        return acc;
+      },
+      { green: 0, yellow: 0, red: 0 }
+    );
+
+    const label = monthLabel(ymYear, ymMonth);
     const isEmpty = !hasEntries;
 
     return {
@@ -223,21 +232,124 @@ const months = computed<MonthSummary[]>(() => {
       isEmpty
     };
   });
-
-  const meta = new Map<string, MonthSummary>();
-  for (const summary of summaries) {
-    meta.set(monthKey(summary.year, summary.month), summary);
-  }
-  monthMetadata.value = meta;
-
-  return summaries;
 });
 
-const visibleMonths = computed(() => {
-  if (!showMonths.value) return months.value;
-  const key = monthKey(year.value, month.value);
-  const summary = monthMetadata.value.get(key);
-  return summary ? [summary] : [];
+const monthsByYear = computed(() => {
+  const map = new Map<number, MonthSummary[]>();
+  for (const summary of months.value) {
+    const list = map.get(summary.year) ?? [];
+    list.push(summary);
+    map.set(summary.year, list);
+  }
+  map.forEach((list) => list.sort((a, b) => a.month - b.month));
+  return map;
+});
+
+const availableYearsFromData = computed(() => {
+  const years = new Set<number>();
+  for (const day of data.value.days) {
+    const [yStr] = day.date.split('-');
+    const y = Number.parseInt(yStr, 10);
+    if (!Number.isNaN(y)) {
+      years.add(y);
+    }
+  }
+  return Array.from(years).sort((a, b) => a - b);
+});
+
+watch(availableYearsFromData, (years) => {
+  setAvailableYears(years);
+}, { immediate: true });
+
+function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSummary {
+  const existing = months.value.find((m) => m.year === targetYear && m.month === targetMonth);
+  if (existing) {
+    return existing;
+  }
+
+  const days = getMonthDays(targetYear, targetMonth);
+  const label = monthLabel(targetYear, targetMonth);
+
+  return {
+    month: targetMonth,
+    year: targetYear,
+    label,
+    days,
+    visibleDays: days,
+    counts: { green: 0, yellow: 0, red: 0 },
+    isEmpty: true
+  };
+}
+
+const visibleMonths = computed<MonthSummary[]>(() => {
+  if (showMonths.value) {
+    return [ensureMonthSummary(year.value, month.value)];
+  }
+  return monthsByYear.value.get(year.value) ?? [];
+});
+
+watch(visibleMonths, (list) => {
+  const nextMap = new Map<string, MonthSummary>();
+  for (const month of list) {
+    nextMap.set(monthKey(month.year, month.month), month);
+  }
+  monthMetadata.value = nextMap;
+
+  if (showMonths.value) {
+    manualMonthOverrides.value = new Map();
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+    return;
+  }
+
+  const overrides = new Map(manualMonthOverrides.value);
+  overrides.forEach((_value, key) => {
+    const meta = nextMap.get(key);
+    if (!meta) {
+      overrides.delete(key);
+      return;
+    }
+    if (meta.isEmpty) {
+      overrides.delete(key);
+    }
+  });
+  manualMonthOverrides.value = overrides;
+
+  applyExpansionState();
+}, { deep: true, immediate: true });
+
+watch(expandMonthsWithData, () => {
+  if (showMonths.value) {
+    return;
+  }
+  const overrides = new Map(manualMonthOverrides.value);
+  overrides.forEach((value, key) => {
+    const meta = monthMetadata.value.get(key);
+    if (!meta) {
+      overrides.delete(key);
+      return;
+    }
+    const defaultState = defaultExpansionForMonth(meta);
+    if (value === defaultState) {
+      overrides.delete(key);
+    }
+  });
+  manualMonthOverrides.value = overrides;
+  applyExpansionState();
+});
+
+watch(showMonths, (value) => {
+  if (value) {
+    manualMonthOverrides.value = new Map();
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+  } else {
+    applyExpansionState();
+  }
+});
+
+watch([year, month], () => {
+  if (showMonths.value) {
+    expandedMonths.value = new Set([monthKey(year.value, month.value)]);
+  }
 });
 
 // Week layout helpers
@@ -245,10 +357,11 @@ const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as cons
 
 type WeekMeta = {
   id: string;
-  year: number;
-  month: number;
   weekNumber: number;
+  weekYear: number;
   slots: (string | null)[];
+  days: string[];
+  direction: 'ltr' | 'rtl';
 };
 
 const parseDateKeyToUTC = (dateKey: string) => {
@@ -259,93 +372,68 @@ const parseDateKeyToUTC = (dateKey: string) => {
 const getWeekdayIndex = (dateKey: string) => {
   const date = parseDateKeyToUTC(dateKey);
   const day = date.getUTCDay();
+  // Convert to ISO weekday index (Mon = 0, Sun = 6)
   return (day + 6) % 7;
 };
 
 const getISOWeekInfo = (dateKey: string) => {
   const date = parseDateKeyToUTC(dateKey);
-  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNum = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return { year: d.getUTCFullYear(), week: weekNum };
+  const day = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  const weekYear = date.getUTCFullYear();
+  return { week, year: weekYear };
 };
 
 const weeksByMonth = computed(() => {
-  const map = new Map<string, { year: number; month: number; label: string; isEmpty: boolean; counts: { green: number; yellow: number; red: number }; weeks: WeekMeta[] }>();
+  const originMap = new Map<string, number>();
+  const sourceMonths = visibleMonths.value;
 
-  for (const monthSummary of months.value) {
-    const key = monthKey(monthSummary.year, monthSummary.month);
-    const weeks: WeekMeta[] = [];
-    const weeksById = new Map<string, WeekMeta>();
+  return sourceMonths.map((month, monthIndex) => {
+    const weekList: WeekMeta[] = [];
+    const weekMap = new Map<string, WeekMeta>();
 
-    const allDays = monthSummary.days;
-    for (const dateKey of allDays) {
-      const { year: weekYear, week: weekNumber } = getISOWeekInfo(dateKey);
-      const id = `${weekYear}-W${weekNumber}`;
-      let weekMeta = weeksById.get(id);
+    for (const dateKey of month.visibleDays) {
+      const { week, year } = getISOWeekInfo(dateKey);
+      const id = `${year}-W${week}`;
+
+      if (!originMap.has(id)) {
+        originMap.set(id, monthIndex);
+      }
+
+      let weekMeta = weekMap.get(id);
       if (!weekMeta) {
         weekMeta = {
           id,
-          year: weekYear,
-          month: monthSummary.month,
-          weekNumber,
-          slots: Array(7).fill(null)
+          weekNumber: week,
+          weekYear: year,
+          slots: Array.from({ length: 7 }, () => null),
+          days: [],
+          direction: 'ltr'
         };
-        weeksById.set(id, weekMeta);
-        weeks.push(weekMeta);
+        weekMap.set(id, weekMeta);
+        weekList.push(weekMeta);
       }
 
-      const weekdayIndex = getWeekdayIndex(dateKey);
-      weekMeta.slots[weekdayIndex] = dateKey;
+      const weekdayIdx = getWeekdayIndex(dateKey);
+      weekMeta.slots[weekdayIdx] = dateKey;
+      weekMeta.days.push(dateKey);
     }
 
-    // Filter to only weeks that have at least one day <= today
-    const filteredWeeks = weeks.filter(week =>
-      week.slots.some(dateKey => dateKey != null && dateKey <= today)
-    );
-
-    // Compute color counts for the month
-    const entriesThisMonth = monthSummary.days
-      .map(dk => getDay(dk))
-      .filter((entry): entry is NonNullable<typeof entry> => !!entry);
-
-    const counts = entriesThisMonth.reduce((acc, e) => {
-      if (e.color === 'green') acc.green++;
-      else if (e.color === 'yellow') acc.yellow++;
-      else if (e.color === 'red') acc.red++;
-      return acc;
-    }, { green: 0, yellow: 0, red: 0 });
-
-    const isEmpty = !entriesThisMonth.length;
-
-    map.set(key, {
-      year: monthSummary.year,
-      month: monthSummary.month,
-      label: monthSummary.label,
-      isEmpty,
-      counts,
-      weeks: filteredWeeks
+    weekList.forEach((weekMeta) => {
+      weekMeta.days.sort((a, b) => getWeekdayIndex(a) - getWeekdayIndex(b));
+      const hasMonday = weekMeta.slots[0] !== null;
+      const hasSunday = weekMeta.slots[6] !== null;
+      weekMeta.direction = !hasMonday && hasSunday ? 'rtl' : 'ltr';
     });
-  }
 
-  return Array.from(map.values());
+    return {
+      ...month,
+      weeks: weekList.filter(week => week.slots.some(Boolean))
+    };
+  });
 });
-
-// Watch for month metadata changes to recompute expansion defaults
-watch(
-  () => ({
-    monthMetaSize: monthMetadata.value.size,
-    todayYear,
-    todayMonth,
-    expandMonthsWithData: expandMonthsWithData.value,
-  }),
-  () => {
-    applyExpansionState();
-  },
-  { deep: true, immediate: true }
-);
 
 // Load data on mount
 onMounted(async () => {
