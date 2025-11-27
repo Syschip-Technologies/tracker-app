@@ -95,7 +95,7 @@ const knownViewLabels: Record<string, string> = {
 const currentView = computed<'home' | 'journal' | 'habits'>(() => {
   const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
-  if (p.startsWith('/app/journal') || p.startsWith('/app/diary'))   return 'journal';
+  if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits'))  return 'habits';
   return 'home';
 });
@@ -225,7 +225,7 @@ const darkThemeButtonClasses = computed(() => [
         </template>
       </UBreadcrumb>
 
-      <div v-if="route.path.startsWith('/app/journal') || route.path.startsWith('/app/diary')" class="flex flex-1 items-center justify-center">
+      <div v-if="route.path.startsWith('/app/journal')" class="flex flex-1 items-center justify-center">
         <div class="flex items-center gap-2 rounded-full bg-[var(--ui-bg-muted)]/60 px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"

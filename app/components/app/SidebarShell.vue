@@ -166,7 +166,7 @@ watch(anyPopoverOpen, (isOpen) => {
 const current = computed<'home' | 'journal' | 'habits'>(() => {
   const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
-  if (p.startsWith('/app/journal') || p.startsWith('/app/diary')) return 'journal';
+  if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits')) return 'habits';
   return 'home';
 });

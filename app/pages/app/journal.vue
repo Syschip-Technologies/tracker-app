@@ -176,17 +176,18 @@ const months = computed<MonthSummary[]>(() => {
     ymList = buildRange(startYear, startMonth, endYear, endMonth);
   }
 
-  const summaries: MonthSummary[] = ymList.map(({ year, month }) => {
-    const label = new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const summaries: MonthSummary[] = ymList.map(({ year: ymYear, month: ymMonth }) => {
+    const label = new Date(ymYear, ymMonth - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     const days = data.value.days
       .filter(d => {
         const [y, m] = d.date.split('-').map(v => Number(v));
-        return y === year && m === month;
+        return y === ymYear && m === ymMonth;
       })
       .map(d => d.date)
       .sort((a, b) => a.localeCompare(b));
 
-    const visibleDays = showMonths.value && year === year && month === month
+    const isSelectedMonth = showMonths.value && ymYear === year.value && ymMonth === month.value;
+    const visibleDays = isSelectedMonth
       ? days
       : days.filter(dateKey => dateKey <= today);
 
@@ -213,8 +214,8 @@ const months = computed<MonthSummary[]>(() => {
     const isEmpty = !hasEntries;
 
     return {
-      month,
-      year,
+      month: ymMonth,
+      year: ymYear,
       label,
       days,
       visibleDays,
