@@ -52,7 +52,7 @@ Build & Deploy
 ## Project Structure
 
 - `app/` — Nuxt 4 app directory
-  - `pages/` — landing, auth, and app routes (e.g., `app/pages/app/diary.vue`)
+  - `pages/` — landing, auth, and app routes (e.g., `app/pages/app/journal.vue`)
   - `components/` — UI (App header/sidebar, Journal/Habits components)
   - `layouts/` — `default` (app shell), `landing` (marketing)
   - `assets/css/main.css` — tokens and global utilities
