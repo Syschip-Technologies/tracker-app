@@ -37,3 +37,4 @@ database.sql
 /markdowner
 agent-commit.sh
 /.serena
+/*.png

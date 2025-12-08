@@ -226,7 +226,7 @@ const darkThemeButtonClasses = computed(() => [
       </UBreadcrumb>
 
       <div v-if="route.path.startsWith('/app/journal')" class="flex flex-1 items-center justify-center">
-        <div class="flex items-center gap-2 rounded-full bg-[var(--ui-bg-muted)]/60 px-2 py-1.5">
+        <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"
             variant="ghost"

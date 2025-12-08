@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, desc, sql, inArray } from 'drizzle-orm';
+import { and, eq, gte, lte, desc, asc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
@@ -176,6 +176,7 @@ export async function listHabits(userId: string) {
     .from(habits)
     .leftJoin(habitConfigVersions, eq(habits.currentConfigId, habitConfigVersions.id))
     .where(eq(habits.userId, userId))
+    .orderBy(asc(habits.createdAt))
     .all();
 
   return rows.map((row) => mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null, !!row.hasEntries));
