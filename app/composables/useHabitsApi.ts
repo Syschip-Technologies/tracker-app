@@ -202,7 +202,9 @@ export function useHabitsApi() {
       const m = habit.tracking.measurement || {}
       const cat = m.category as string
       const cadence = m.cadence || { interval: 1, unit: 'day' }
-      const direction = (m.goal?.direction ?? habit.tracking.direction ?? 'at-least') as 'at-least'|'at-most'
+      // For measured habits, prefer the explicit tracking.direction
+      // (set by the modal) and fall back to any embedded goal.direction.
+      const direction = (habit.tracking.direction ?? m.goal?.direction ?? 'at-least') as 'at-least'|'at-most'
       base.config.direction = direction
       const out: {
         category: string
