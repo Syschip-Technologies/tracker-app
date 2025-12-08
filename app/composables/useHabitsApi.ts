@@ -265,66 +265,100 @@ export function useHabitsApi() {
     opts: { applyScope?: 'future' | 'history'; original?: Habit }
   ) => {
     const orig = opts.original;
-    const patch: Partial<HabitCreateInput> = {};
+    if (!orig) {
+      return null;
+    }
 
-    if (orig) {
-      if (modalHabit.title && modalHabit.title !== orig.title) patch.title = modalHabit.title;
-      if (modalHabit.endDate !== undefined && modalHabit.endDate !== orig.endDate) patch.endDate = modalHabit.endDate ?? null;
-      if (modalHabit.missedEntryMode && modalHabit.missedEntryMode !== orig.missedEntryMode) {
-        patch.missedEntryMode = modalHabit.missedEntryMode;
-      }
-    } else {
-      patch.title = modalHabit.title;
-      patch.endDate = modalHabit.endDate ?? null;
+    // Snapshot for rollback
+    const snapshot = [...items.value];
+
+    // Build optimistic next habit
+    const nextCreate = mapModalToCreate(modalHabit);
+    const nextConfig = nextCreate.config;
+    nextConfig.applyScope = opts.applyScope ?? 'future';
+    nextConfig.effectiveFrom = nextConfig.effectiveFrom ?? orig.startDate;
+
+    const patch: Partial<HabitCreateInput> = {};
+    if (modalHabit.title && modalHabit.title !== orig.title) patch.title = modalHabit.title;
+    if (modalHabit.endDate !== undefined && modalHabit.endDate !== orig.endDate) patch.endDate = modalHabit.endDate ?? null;
+    if (modalHabit.missedEntryMode && modalHabit.missedEntryMode !== orig.missedEntryMode) {
       patch.missedEntryMode = modalHabit.missedEntryMode;
     }
 
-    if (Object.keys(patch).length > 0) {
-      await $fetch(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
+    const currentConfig = orig.currentConfig;
+    const currentDir = currentConfig?.direction ?? 'at-least';
+    const nextDir = nextConfig.direction ?? currentDir;
+    const directionChanged = currentDir !== nextDir;
+
+    let shouldCreateConfig = false;
+
+    if (modalHabit.tracking.mode === 'measured') {
+      const currentMeasured = currentConfig?.measured ? {
+        ...currentConfig.measured,
+        goalUnit: currentConfig.measured.goalUnit ?? currentConfig.measured.unit
+      } as HabitConfigInput['measured'] : undefined;
+      const nextMeasured = nextConfig.measured;
+      const currentSignature = measuredGoalSignature(currentMeasured);
+      const nextSignature = measuredGoalSignature(nextMeasured);
+      const goalChanged = currentSignature !== nextSignature;
+      shouldCreateConfig = goalChanged || directionChanged;
+    } else if (modalHabit.tracking.mode === 'boolean') {
+      const currentBoolean = currentConfig?.boolean ?? null;
+      const nextBoolean = nextConfig.boolean ?? null;
+      const booleanChanged = JSON.stringify(currentBoolean) !== JSON.stringify(nextBoolean);
+      shouldCreateConfig = booleanChanged || directionChanged;
     }
 
-    // Config version updates for goal/direction changes
-    if (orig) {
-      const nextCreate = mapModalToCreate(modalHabit);
-      const nextConfig = nextCreate.config;
-      nextConfig.applyScope = opts.applyScope ?? 'future';
-      nextConfig.effectiveFrom = nextConfig.effectiveFrom ?? orig.startDate;
+    // Apply optimistic update to local items
+    const idx = items.value.findIndex((h) => h.id === habitId);
+    if (idx !== -1) {
+      const existing = items.value[idx];
+      const optimistic: Habit = {
+        ...existing,
+        title: patch.title ?? existing.title,
+        endDate: patch.endDate ?? existing.endDate,
+        missedEntryMode: patch.missedEntryMode ?? existing.missedEntryMode,
+        currentConfig: shouldCreateConfig
+          ? {
+              ...(existing.currentConfig ?? nextConfig),
+              trackingMode: nextConfig.trackingMode,
+              direction: nextConfig.direction ?? currentDir,
+              boolean: nextConfig.boolean ?? null,
+              measured: nextConfig.measured ?? null
+            }
+          : existing.currentConfig
+      };
+      const nextItems = [...items.value];
+      nextItems.splice(idx, 1, optimistic);
+      items.value = nextItems;
+      lastFetchedAt.value = Date.now();
+      persist();
+    }
 
-      const currentConfig = orig.currentConfig;
-      const currentDir = currentConfig?.direction ?? 'at-least';
-      const nextDir = nextConfig.direction ?? currentDir;
-      const directionChanged = currentDir !== nextDir;
-
-      let shouldCreateConfig = false;
-
-      if (modalHabit.tracking.mode === 'measured') {
-        const currentMeasured = currentConfig?.measured ? {
-          ...currentConfig.measured,
-          goalUnit: currentConfig.measured.goalUnit ?? currentConfig.measured.unit
-        } as HabitConfigInput['measured'] : undefined;
-        const nextMeasured = nextConfig.measured;
-        const currentSignature = measuredGoalSignature(currentMeasured);
-        const nextSignature = measuredGoalSignature(nextMeasured);
-        const goalChanged = currentSignature !== nextSignature;
-        shouldCreateConfig = goalChanged || directionChanged;
-      } else if (modalHabit.tracking.mode === 'boolean') {
-        const currentBoolean = currentConfig?.boolean ?? null;
-        const nextBoolean = nextConfig.boolean ?? null;
-        const booleanChanged = JSON.stringify(currentBoolean) !== JSON.stringify(nextBoolean);
-        shouldCreateConfig = booleanChanged || directionChanged;
+    try {
+      if (Object.keys(patch).length > 0) {
+        await $fetch(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
       }
 
       if (shouldCreateConfig) {
         await $fetch(`/api/habits/${habitId}/configs`, { method: 'POST', body: nextConfig });
       }
+    } catch (err) {
+      // Roll back optimistic update
+      console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
+      items.value = snapshot;
+      persist();
+      throw err;
     }
 
-    await refresh({ force: true, silent: true });
     return items.value.find((h) => h.id === habitId) || null;
   };
 
   const createFromModal = async (modalHabit: ModalHabit) => {
     const payload = mapModalToCreate(modalHabit);
+    // Snapshot for rollback
+    const snapshot = [...items.value];
+
     const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
 
     // Append new habit at the end of the current list so that it
@@ -337,8 +371,20 @@ export function useHabitsApi() {
   }
 
   const deleteHabit = async (id: string) => {
-    await $fetch(`/api/habits/${id}`, { method: 'DELETE' })
-    await refresh({ force: true, silent: true })
+    const snapshot = [...items.value];
+    const next = items.value.filter(h => h.id !== id);
+    items.value = next;
+    lastFetchedAt.value = Date.now();
+    persist();
+
+    try {
+      await $fetch(`/api/habits/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
+      items.value = snapshot;
+      persist();
+      throw err;
+    }
   }
 
   // Auth integration: mirror journal behavior so caches reset per session
