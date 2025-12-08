@@ -547,7 +547,9 @@ const handleSave = async () => {
   const habit = {
     title: title.value.trim(),
     frequency: { count: frequencyCount.value, interval: frequencyInterval.value, unit: frequencyUnit.value },
-    tracking: { mode: trackingMode.value, measurement: measurementConfig, ...(trackingMode.value === 'boolean' ? { direction: goalDirection.value } : {}) },
+    // Always carry direction for both boolean and measured tracking so
+    // downstream mapping can reliably persist it.
+    tracking: { mode: trackingMode.value, measurement: measurementConfig, direction: goalDirection.value },
     missedEntryMode: missedEntryMode.value,
     startDate: startDate.value,
     endDate: endDate.value
