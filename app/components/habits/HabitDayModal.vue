@@ -284,30 +284,55 @@ async function confirm() {
     }
 
     const existing = currentEntry.value;
-    let saved: HabitEntry | null = null;
 
-    if (existing) {
-      saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries/${existing.id}`, {
-        method: 'PUT',
-        body: basePayload
-      });
-    } else {
-      saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries`, {
-        method: 'POST',
-        body: basePayload
-      });
-    }
+    // Build an optimistic entry for immediate UI feedback.
+    const optimistic: HabitEntry = {
+      id: existing?.id ?? `${habitId}:${dateKey}`,
+      habitId,
+      entryDate: dateKey,
+      valueNumber: basePayload.valueNumber ?? null,
+      valueCount: basePayload.valueCount ?? null,
+      valueParts: basePayload.valueParts ?? null,
+      note: basePayload.note ?? null,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
 
-    if (saved) {
-      upsertLocal(saved);
-    }
+    upsertLocal(optimistic);
 
-    const afterEntries = (entriesMap.value[habitId] || []).slice();
-    if (didHabitPeriodBecomeSatisfied(habit, beforeEntries, afterEntries, dateKey)) {
+    const afterEntriesOptimistic = (entriesMap.value[habitId] || []).slice();
+    if (didHabitPeriodBecomeSatisfied(habit, beforeEntries, afterEntriesOptimistic, dateKey)) {
       showAnimation.value = true;
     }
 
-    emit('saved');
+    try {
+      let saved: HabitEntry | null = null;
+      if (existing) {
+        saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries/${existing.id}`, {
+          method: 'PUT',
+          body: basePayload
+        });
+      } else {
+        saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries`, {
+          method: 'POST',
+          body: basePayload
+        });
+      }
+
+      if (saved) {
+        upsertLocal(saved);
+      } else {
+        // If server responded without a body, fall back to optimistic entry.
+        upsertLocal(optimistic);
+      }
+
+      emit('saved');
+    } catch (err) {
+      // Roll back optimistic change on failure.
+      const list = beforeEntries;
+      entriesMap.value = { ...entriesMap.value, [habitId]: list };
+      console.error('[HabitDayModal] failed to save entry', err);
+    }
   } finally {
     saving.value = false;
     emit('update:open', false);
