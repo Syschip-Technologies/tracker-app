@@ -319,7 +319,13 @@ const currentGoalSignature = computed(() => {
   });
 });
 
-const goalChanged = computed(() => currentGoalSignature.value !== initialGoalSignature.value);
+const initialDirection = computed(() => initialHabit.value?.currentConfig?.direction ?? 'at-least');
+const currentDirection = computed(() => goalDirection.value);
+
+const goalChanged = computed(() =>
+  currentGoalSignature.value !== initialGoalSignature.value ||
+  currentDirection.value !== initialDirection.value
+);
 const lockedStructure = computed(() => isEditMode.value && hasEntries.value);
 const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
 

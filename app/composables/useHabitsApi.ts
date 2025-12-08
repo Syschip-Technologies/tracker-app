@@ -281,23 +281,38 @@ export function useHabitsApi() {
       await $fetch(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
     }
 
-    // Config version only for measured goal changes (others are locked after entries)
-    if (modalHabit.tracking.mode === 'measured') {
+    // Config version updates for goal/direction changes
+    if (orig) {
       const nextCreate = mapModalToCreate(modalHabit);
       const nextConfig = nextCreate.config;
       nextConfig.applyScope = opts.applyScope ?? 'future';
-      nextConfig.effectiveFrom = nextConfig.effectiveFrom ?? orig?.startDate;
+      nextConfig.effectiveFrom = nextConfig.effectiveFrom ?? orig.startDate;
 
-      const currentMeasured = orig?.currentConfig?.measured;
-      const currentSignature = measuredGoalSignature(currentMeasured ? {
-        ...currentMeasured,
-        goalUnit: currentMeasured.goalUnit ?? currentMeasured.unit
-      } as any : undefined);
-      const nextSignature = measuredGoalSignature(nextConfig.measured);
+      const currentConfig = orig.currentConfig;
+      const currentDir = currentConfig?.direction ?? 'at-least';
+      const nextDir = nextConfig.direction ?? currentDir;
+      const directionChanged = currentDir !== nextDir;
 
-      const goalChanged = currentSignature !== nextSignature;
+      let shouldCreateConfig = false;
 
-      if (goalChanged) {
+      if (modalHabit.tracking.mode === 'measured') {
+        const currentMeasured = currentConfig?.measured ? {
+          ...currentConfig.measured,
+          goalUnit: currentConfig.measured.goalUnit ?? currentConfig.measured.unit
+        } as HabitConfigInput['measured'] : undefined;
+        const nextMeasured = nextConfig.measured;
+        const currentSignature = measuredGoalSignature(currentMeasured);
+        const nextSignature = measuredGoalSignature(nextMeasured);
+        const goalChanged = currentSignature !== nextSignature;
+        shouldCreateConfig = goalChanged || directionChanged;
+      } else if (modalHabit.tracking.mode === 'boolean') {
+        const currentBoolean = currentConfig?.boolean ?? null;
+        const nextBoolean = nextConfig.boolean ?? null;
+        const booleanChanged = JSON.stringify(currentBoolean) !== JSON.stringify(nextBoolean);
+        shouldCreateConfig = booleanChanged || directionChanged;
+      }
+
+      if (shouldCreateConfig) {
         await $fetch(`/api/habits/${habitId}/configs`, { method: 'POST', body: nextConfig });
       }
     }
