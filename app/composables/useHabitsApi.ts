@@ -307,10 +307,16 @@ export function useHabitsApi() {
   };
 
   const createFromModal = async (modalHabit: ModalHabit) => {
-    const payload = mapModalToCreate(modalHabit)
-    const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload })
-    await refresh({ force: true, silent: true })
-    return created
+    const payload = mapModalToCreate(modalHabit);
+    const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
+
+    // Append new habit at the end of the current list so that it
+    // appears at the bottom in custom-ordered views (Habit Manager, timeline).
+    items.value = [...(items.value || []), created];
+    lastFetchedAt.value = Date.now();
+    persist();
+
+    return created;
   }
 
   const deleteHabit = async (id: string) => {
