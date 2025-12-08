@@ -71,7 +71,7 @@ export const habitEntries = sqliteTable('habit_entries', {
   habitDateIdx: index('idx_habit_entries_habit_date').on(table.userId, table.habitId, table.entryDate)
 }));
 
-export const days = sqliteTable('journal_days', {
+export const days = sqliteTable('days', {
   date: text('date').notNull(),
   text: text('summary').notNull(),
   journalEntry: text('journal_entry'),
