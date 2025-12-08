@@ -59,20 +59,20 @@ export default defineEventHandler(async (event) => {
   try {
     result = await db.run(sql`
       SELECT
-        j.date AS date,
+        d.date AS date,
         COALESCE(
-          snippet(journal_days_fts, -1, '[[__H__]]', '[[/__H__]]', '…', 24),
-          substr(j.summary, 1, 160)
+          snippet(days_fts, -1, '[[__H__]]', '[[/__H__]]', '…', 24),
+          substr(d.summary, 1, 160)
         ) AS snippet,
-        bm25(journal_days_fts) AS score,
-        j.summary AS summary,
-        j.journal_entry AS journal_entry
-      FROM journal_days_fts
-      JOIN journal_days j ON j.rowid = journal_days_fts.rowid
-      WHERE j.user_id = ${userId}
-        AND journal_days_fts MATCH ${ftsQuery}
+        bm25(days_fts) AS score,
+        d.summary AS summary,
+        d.journal_entry AS journal_entry
+      FROM days_fts
+      JOIN days d ON d.rowid = days_fts.rowid
+      WHERE d.user_id = ${userId}
+        AND days_fts MATCH ${ftsQuery}
       -- Sort strictly by most recent date to oldest as requested
-      ORDER BY j.date DESC
+      ORDER BY d.date DESC
       LIMIT ${limit}
     `);
   } catch (err: any) {

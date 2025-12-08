@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const db = getDb();
-  const daysBy = await db.run(sql`SELECT user_id, COUNT(*) as c FROM journal_days GROUP BY user_id`);
+  const daysBy = await db.run(sql`SELECT user_id, COUNT(*) as c FROM days GROUP BY user_id`);
   const habitsBy = await db.run(sql`SELECT user_id, COUNT(*) as c FROM habits GROUP BY user_id`);
   const linksBy = await db.run(sql`SELECT user_id, COUNT(*) as c FROM day_habits GROUP BY user_id`);
 
