@@ -6,7 +6,7 @@ import { todayKey as makeTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'habits' });
 
-const habitsManager = useHabitsManager();
+const { removeHabit } = useHabitsManager();
 const habitsApi = useHabitsApi();
 const { items: habits, loading: habitsLoading } = habitsApi;
 const { byDate, fetchEntries } = useHabitEntries();
@@ -404,6 +404,7 @@ const loading = computed(() => habitsLoading.value && habits.value.length === 0)
 const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
+const deletingId = ref<string | null>(null);
 
 const ensureWindowPinnedToToday = () => {
   const total = allDays.value.length;
@@ -639,6 +640,19 @@ function handleEditHabit(habit: Habit) {
   if (!habit) return;
   openEditHabit(habit, { hasEntries: !!habit.hasEntries });
 }
+
+async function handleDeleteHabit(habit: Habit) {
+  if (!habit || deletingId.value) return;
+  deletingId.value = habit.id;
+  try {
+    await removeHabit(habit.id);
+  } catch (e: any) {
+    // eslint-disable-next-line no-console
+    console.error('[Habits] delete from timeline failed', e);
+  } finally {
+    deletingId.value = null;
+  }
+}
 </script>
 
 <template>
@@ -817,7 +831,8 @@ function handleEditHabit(habit: Habit) {
                     <UDropdownMenu
                       :items="[[ 
                         { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
-                        { label: 'Show chart (coming soon)', disabled: true }
+                        { label: 'Show chart (coming soon)', disabled: true },
+                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
                       ]]"
                     >
                       <UButton
@@ -825,6 +840,8 @@ function handleEditHabit(habit: Habit) {
                         color="neutral"
                         variant="ghost"
                         size="xs"
+                        :loading="deletingId === habit.id"
+                        :disabled="deletingId === habit.id"
                       />
                     </UDropdownMenu>
                   </div>
