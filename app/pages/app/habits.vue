@@ -9,7 +9,7 @@ definePageMeta({ appView: 'habits' });
 const { removeHabit } = useHabitsManager();
 const habitsApi = useHabitsApi();
 const { items: habits, loading: habitsLoading } = habitsApi;
-const { byDate, fetchEntries } = useHabitEntries();
+const { byDate, fetchEntries, loading: entriesLoading } = useHabitEntries();
 const { openEdit: openEditHabit } = useAddHabit();
 
 const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
@@ -400,7 +400,25 @@ const sliderValue = computed({
 const canPageLeft = computed(() => windowStart.value > sliderMin.value);
 const canPageRight = computed(() => windowStart.value < sliderMax.value);
 
-const loading = computed(() => habitsLoading.value && habits.value.length === 0);
+const loading = computed(() => {
+  const noHabits = habits.value.length === 0;
+  const hasAnyEntry = Object.keys(byDate.value).length > 0;
+
+  // Initial load while we have no habits yet.
+  if (habitsLoading.value && noHabits) {
+    return true;
+  }
+
+  // Keep the skeleton visible while the first entries fetch is in
+  // flight and we don't yet have any entry data to render badges or
+  // colors. Once we have some entry data cached, further background
+  // refreshes won't block the UI.
+  if (entriesLoading.value && !hasAnyEntry) {
+    return true;
+  }
+
+  return false;
+});
 const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
@@ -516,6 +534,12 @@ onMounted(async () => {
   // Ensure habits list is loaded using shared cached loader.
   await habitsApi.refresh({ silent: habits.value.length > 0 });
 
+  // Kick off entries fetch for the current visible range as early as
+  // possible so that badges and colors are ready by the time we drop
+  // the skeleton. The loading flag above will keep the skeleton
+  // visible while this initial fetch is in progress.
+  syncEntriesForRange();
+
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -535,10 +559,6 @@ onMounted(async () => {
   } else {
     recomputeVisibleCount(0, { force: true });
   }
-
-  // Entries fill in tile states but do not affect layout, so we can
-  // load them without blocking initial UI.
-  syncEntriesForRange();
 });
 
 onBeforeMount(() => {
@@ -684,7 +704,10 @@ async function handleDeleteHabit(habit: Habit) {
         </div>
       </div>
 
-      <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
+      <div
+        class="-mx-3 sm:-mx-8 lg:-mx-12"
+        :class="loading ? 'opacity-0 pointer-events-none' : ''"
+      >
         <div class="overflow-x-hidden">
           <div class="grid grid-cols-[minmax(16rem,max-content)_minmax(0,1fr)]">
             <!-- Header row -->
