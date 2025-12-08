@@ -21,6 +21,8 @@ export function useJournalSearch() {
   const error = ref<string | null>(null);
   const lastQuery = ref('');
   let controller: AbortController | null = null;
+  let lastSearchId = 0;
+  let activeSearchId = 0;
 
   const reset = () => {
     results.value = [];
@@ -43,29 +45,54 @@ export function useJournalSearch() {
       controller.abort();
     }
 
-    controller = new AbortController();
+    const currentSearchId = ++lastSearchId;
+    activeSearchId = currentSearchId;
+
+    const localController = new AbortController();
+    controller = localController;
     loading.value = true;
     error.value = null;
 
     try {
       const response = await $fetch<SearchResponse>('/api/search/journal', {
         query: { q: trimmed, limit },
-        signal: controller.signal
+        signal: localController.signal
       });
+      if (activeSearchId !== currentSearchId) {
+        // A newer search has started; ignore this result.
+        return [] as JournalSearchResult[];
+      }
       results.value = response.results;
       lastQuery.value = trimmed;
       return response.results;
     } catch (err: any) {
-      if (err?.name === 'AbortError') {
+      const isAbort =
+        localController.signal.aborted ||
+        err?.name === 'AbortError' ||
+        err?.code === 'ABORT_ERR' ||
+        err?.statusCode === 499 ||
+        (typeof err?.message === 'string' &&
+          err.message.toLowerCase().includes('aborted'));
+
+      if (isAbort) {
+        // Treat aborted/cancelled searches as a no-op.
         return [] as JournalSearchResult[];
       }
+
+      if (activeSearchId !== currentSearchId) {
+        // An error from an outdated search should not surface in the UI.
+        return [] as JournalSearchResult[];
+      }
+
       // Log the real error for debugging, but only show a generic message in the UI.
       // eslint-disable-next-line no-console
       console.error('[useJournalSearch] search failed for query:', trimmed, err);
       error.value = 'Search failed. Please try again.';
       return [] as JournalSearchResult[];
     } finally {
-      loading.value = false;
+      if (activeSearchId === currentSearchId) {
+        loading.value = false;
+      }
     }
   };
 
@@ -78,4 +105,3 @@ export function useJournalSearch() {
     reset,
   };
 }
-
