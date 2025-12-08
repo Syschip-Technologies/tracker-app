@@ -880,15 +880,11 @@ async function handleDeleteHabit(habit: Habit) {
                       :key="d + habit.id"
                       class="relative flex items-center justify-center"
                     >
-                      <!-- <div
-                        v-if="isWeekBoundaryAt(idx)"
-                        class="absolute top-1 bottom-1 -left-[0.375rem] w-[0.8px] rounded-full bg-[var(--ui-color-neutral-500)]"
-                      /> -->
                       <button
-                        class="h-9 w-9 rounded-xl border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none"
+                        class="h-9 w-9 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none"
                         :class="[
                           colorClass(tileStateFor(habit, d)),
-                          d === todayKey ? 'ring-2 ring-primary/50' : ''
+                          d === todayKey ? 'ring-2 ring-primary/70' : ''
                         ]"
                         @click="openModal(habit, d)"
                       >
