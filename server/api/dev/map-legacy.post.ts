@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
   const db = getDb();
   // Run raw updates to avoid dialect quirks with IS NULL
   const res1 = await db.run(sql`UPDATE habits SET user_id = ${userId} WHERE user_id IS NULL`);
-  const res2 = await db.run(sql`UPDATE days SET user_id = ${userId} WHERE user_id IS NULL`);
+  const res2 = await db.run(sql`UPDATE journal_days SET user_id = ${userId} WHERE user_id IS NULL`);
   const res3 = await db.run(sql`UPDATE day_habits SET user_id = ${userId} WHERE user_id IS NULL`);
 
   return {
