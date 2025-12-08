@@ -498,7 +498,7 @@ watch(sidebarWidth, () => {
               <template #content>
                 <div class="p-3 w-64 space-y-3">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-medium">Show Entire Year</span>
+                    <span class="text-sm">Show Entire Year</span>
                     <USwitch
                       :model-value="!showMonths"
                       :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
@@ -521,7 +521,7 @@ watch(sidebarWidth, () => {
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5">
                       <span class="text-sm">Expand Months with Data</span>
-                      <UTooltip text="Automatically expand months that contain entries" :content="{ side: 'top' }">
+                      <UTooltip text="Automatically expand months with entries in entire year view" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
