@@ -164,10 +164,9 @@ function initDefaults() {
       entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
       return;
     }
-    const dir = goalDirection.value;
-    const cfg = props.habit.currentConfig?.boolean;
-    const goal = cfg?.count ?? 1;
-    entries.value = [dir === 'at-most' ? 0 : goal];
+    // For days with no existing entry, always start from 0 regardless
+    // of goal direction or target frequency.
+    entries.value = [0];
     entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
   } else {
     const m = props.habit.currentConfig?.measured;
@@ -187,14 +186,14 @@ function initDefaults() {
       }
       return;
     }
-    const dir = goalDirection.value;
-    const g = measuredGoal.value ?? 0;
     if (isTimePartsFormat.value) {
-      const partsDefault = secondsToParts(dir === 'at-most' ? 0 : g, measuredFormat.value || 'hh:mm:ss');
-      entriesParts.value = [partsDefault];
-      entries.value = [partsToSeconds(partsDefault, measuredFormat.value || 'hh:mm:ss')];
+      // For time-based goals, default to 0 duration for untouched days.
+      const zeroParts = secondsToParts(0, measuredFormat.value || 'hh:mm:ss');
+      entriesParts.value = [zeroParts];
+      entries.value = [0];
     } else {
-      entries.value = [dir === 'at-most' ? 0 : g];
+      // For other measured categories, default to 0 for untouched days.
+      entries.value = [0];
       entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
     }
   }

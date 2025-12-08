@@ -30,12 +30,12 @@ export const expectedSchema = {
       PRIMARY KEY (user_id, id)
     )`
   },
-  days: {
-    columns: ['date', 'text', 'diary_entry', 'color', 'created_at', 'updated_at', 'user_id'],
-    createSql: `CREATE TABLE days (
+  journal_days: {
+    columns: ['date', 'summary', 'journal_entry', 'color', 'created_at', 'updated_at', 'user_id'],
+    createSql: `CREATE TABLE journal_days (
       date TEXT NOT NULL,
-      text TEXT NOT NULL,
-      diary_entry TEXT,
+      summary TEXT NOT NULL,
+      journal_entry TEXT,
       color TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
@@ -50,7 +50,7 @@ export const expectedSchema = {
       habit_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       PRIMARY KEY (user_id, day_date, habit_id),
-      FOREIGN KEY (user_id, day_date) REFERENCES days(user_id, date) ON DELETE CASCADE,
+      FOREIGN KEY (user_id, day_date) REFERENCES journal_days(user_id, date) ON DELETE CASCADE,
       FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
     )`
   },
@@ -115,6 +115,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS habit_entries',
   'DROP TABLE IF EXISTS habit_config_versions',
   'DROP TABLE IF EXISTS day_habits',
+  'DROP TABLE IF EXISTS journal_days',
   'DROP TABLE IF EXISTS days',
   'DROP TABLE IF EXISTS habits'
 ];
