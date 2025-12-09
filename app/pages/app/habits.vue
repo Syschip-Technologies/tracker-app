@@ -85,6 +85,21 @@ const formatMeasuredCadence = (cfg: any) => {
 
 const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 
+const ordinalSuffix = (day: number) => {
+  const v = day % 100;
+  if (v >= 11 && v <= 13) return 'th';
+  switch (day % 10) {
+    case 1:
+      return 'st';
+    case 2:
+      return 'nd';
+    case 3:
+      return 'rd';
+    default:
+      return 'th';
+  }
+};
+
 const toKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const keyToDate = (key: string) => {
@@ -618,6 +633,73 @@ const tileStateFor = (habit: Habit, date: string): HabitTileState => {
   return getHabitDayTileState(habit, entry, date, todayKey.value);
 };
 
+const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
+  const config = habit.currentConfig;
+  if (!config) return null;
+
+  const entry = byDate.value[date]?.[habit.id];
+  const d = keyToDate(date);
+  const day = d.getDate();
+  const labelDate = `${day}${ordinalSuffix(day)} ${monthFormatter.format(d)}`;
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const count = entry?.valueCount ?? 0;
+    const timesLabel = count === 1 ? 'time' : 'times';
+    return `${count} ${timesLabel} on ${labelDate}`;
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    const m = config.measured;
+
+    if (m.category === 'time') {
+      const fmt = (m.timeFormat || '').toLowerCase();
+      let valueText: string;
+
+      if ((fmt === 'minutes' || fmt === 'hours') && entry?.valueNumber != null) {
+        const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
+        const v = entry.valueNumber ?? 0;
+        valueText = `${v} ${unit}`;
+      } else if (entry?.valueParts) {
+        const parts = entry.valueParts;
+        const hh = parts.hh ?? 0;
+        const mm = parts.mm ?? 0;
+        const ss = parts.ss ?? 0;
+
+        if (fmt === 'hh:mm') {
+          valueText = `${hh}h ${mm}m`;
+        } else if (fmt === 'mm:ss') {
+          valueText = `${mm}m ${ss}s`;
+        } else if (fmt === 'hh:mm:ss') {
+          valueText = `${hh}h ${mm}m ${ss}s`;
+        } else {
+          valueText = `${hh}h ${mm}m ${ss}s`;
+        }
+      } else {
+        const unit = m.unit || 'sec';
+        const v = entry?.valueNumber ?? 0;
+        valueText = `${v} ${unit}`;
+      }
+
+      return `${valueText} on ${labelDate}`;
+    }
+
+    if (m.category === 'count') {
+      const count = entry?.valueCount ?? 0;
+      const singular = m.countLabelSingular || 'time';
+      const plural = m.countLabelPlural || 'times';
+      const label = count === 1 ? singular : plural;
+      return `${count} ${label} on ${labelDate}`;
+    }
+
+    const unit = m.unit || m.goalUnit || '';
+    const v = entry?.valueNumber ?? 0;
+    const unitPart = unit ? ` ${unit}` : '';
+    return `${v}${unitPart} on ${labelDate}`;
+  }
+
+  return null;
+};
+
 const colorClass = (state: HabitTileState) => {
   if (state.color === 'success') {
     return 'bg-[var(--journal-green-bg)] border-[var(--journal-green-bg)] text-[var(--journal-green-text)]';
@@ -1012,22 +1094,26 @@ async function handleDeleteHabit(habit: Habit) {
                       :key="d + habit.id"
                       class="relative flex items-center justify-center"
                     >
-                      <button
+                      <UTooltip
                         v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
-                        class="h-9 w-9 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none"
-                        :class="[
-                          colorClass(tileStateFor(habit, d)),
-                          d === todayKey ? 'ring-2 ring-primary/70' : ''
-                        ]"
-                        @click="openModal(habit, d)"
+                        :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
-                        <span
-                          v-if="tileStateFor(habit, d).badge"
-                          class="text-[11px] font-semibold"
+                        <button
+                          class="h-9 w-9 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none"
+                          :class="[
+                            colorClass(tileStateFor(habit, d)),
+                            d === todayKey ? 'ring-2 ring-primary/70' : ''
+                          ]"
+                          @click="openModal(habit, d)"
                         >
-                          {{ tileStateFor(habit, d).badge }}
-                        </span>
-                      </button>
+                          <span
+                            v-if="tileStateFor(habit, d).badge"
+                            class="text-[11px] font-semibold"
+                          >
+                            {{ tileStateFor(habit, d).badge }}
+                          </span>
+                        </button>
+                      </UTooltip>
                     </div>
                   </div>
                 </div>
