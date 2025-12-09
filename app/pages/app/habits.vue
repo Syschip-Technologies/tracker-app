@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import HabitDayModal from '~/components/habits/HabitDayModal.vue';
-import type { Habit } from '~~/lib/domain/habits';
-import { getHabitDayTileState, type HabitTileState } from '~~/lib/domain/habitProgress';
+import type { Habit, HabitEntry } from '~~/lib/domain/habits';
+import { getHabitDayTileState, type HabitTileState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'habits' });
@@ -18,14 +18,20 @@ const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
   return 'at-least';
 };
 
-const formatBooleanFrequency = (cfg: any) => {
+const formatBooleanCount = (cfg: any) => {
   if (!cfg) return '';
   const count = Number(cfg.count || 0);
+  if (!count) return '';
+  const timesLabel = count === 1 ? 'time' : 'times';
+  return `${count} ${timesLabel}`;
+};
+
+const formatBooleanCadence = (cfg: any) => {
+  if (!cfg) return '';
   const interval = Number(cfg.interval || 1);
   const unit = String(cfg.unit || 'day');
-  const timesLabel = count === 1 ? 'time' : 'times';
-  const periodUnit = interval === 1 ? unit : `${interval} ${unit}s`;
-  return `${count} ${timesLabel} every ${periodUnit}`;
+  const unitLabel = interval === 1 ? unit : `${interval} ${unit}s`;
+  return `Every ${unitLabel}`;
 };
 
 const formatMeasuredGoal = (cfg: any, dir: any) => {
@@ -133,6 +139,20 @@ const allDays = computed<string[]>(() => {
     cursor.setDate(cursor.getDate() + 1);
   }
   return list;
+});
+
+// Map habitId -> list of entries across all dates. This powers
+// multi-day window aggregation for the grouped bands in the UI.
+const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
+  const out: Record<string, HabitEntry[]> = {};
+  const by = byDate.value || {};
+  for (const dateKey of Object.keys(by)) {
+    const perDay = by[dateKey] || {};
+    for (const habitId of Object.keys(perDay)) {
+      (out[habitId] ||= []).push(perDay[habitId] as HabitEntry);
+    }
+  }
+  return out;
 });
 
 const clampedVisibleCount = computed(() => {
@@ -610,6 +630,100 @@ const colorClass = (state: HabitTileState) => {
   return 'bg-[var(--journal-neutral-bg)] border-default/60 text-[var(--journal-neutral-fg)]';
 };
 
+type HabitPeriodSpan = {
+  startIndex: number;
+  endIndex: number;
+  start: string;
+  end: string;
+  color: HabitTileState['color'];
+};
+
+const usesMultiDayCadence = (habit: Habit): boolean => {
+  const config = habit.currentConfig;
+  if (!config) return false;
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const interval = config.boolean.interval || 1;
+    const unit = config.boolean.unit || 'day';
+    return unit !== 'day' || interval > 1;
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    const interval = config.measured.cadenceInterval || 1;
+    const unit = config.measured.cadenceUnit || 'day';
+    return unit !== 'day' || interval > 1;
+  }
+
+  return false;
+};
+
+const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
+  if (!usesMultiDayCadence(habit)) return [];
+
+  const days = visibleDays.value;
+  if (!days.length) return [];
+
+  const entries = entriesByHabit.value[habit.id] || [];
+  const spans: HabitPeriodSpan[] = [];
+
+  let current: HabitPeriodSpan | null = null;
+
+  for (let idx = 0; idx < days.length; idx++) {
+    const dateKey = days[idx];
+
+    // Skip days outside the habit's active window.
+    if (dateKey < habit.startDate || (habit.endDate && dateKey > habit.endDate)) {
+      continue;
+    }
+
+    const visual = getHabitPeriodVisualState(habit, entries, dateKey, todayKey.value);
+    const { start, end, color } = visual;
+
+    if (color === 'neutral') {
+      // Flush any open span before a neutral segment.
+      if (current && current.color !== 'neutral') {
+        spans.push(current);
+      }
+      current = null;
+      continue;
+    }
+
+    if (!current || current.start !== start || current.end !== end) {
+      if (current && current.color !== 'neutral') {
+        spans.push(current);
+      }
+      current = {
+        startIndex: idx,
+        endIndex: idx,
+        start,
+        end,
+        color
+      };
+    } else {
+      current.endIndex = idx;
+    }
+  }
+
+  if (current && current.color !== 'neutral') {
+    spans.push(current);
+  }
+
+  return spans;
+};
+
+const groupBandClass = (color: HabitTileState['color']) => {
+  if (color === 'success') {
+    return 'bg-[var(--journal-green-bg)] border-[var(--journal-green-bg)]';
+  }
+  if (color === 'warning') {
+    return 'bg-[var(--journal-yellow-bg)] border-[var(--journal-yellow-bg)]';
+  }
+  if (color === 'error') {
+    return 'bg-[var(--journal-red-bg)] border-[var(--journal-red-bg)]';
+  }
+  return 'bg-transparent border-transparent';
+};
+
 const pageLeft = () => {
   if (!canPageLeft.value) return;
   const count = clampedVisibleCount.value;
@@ -743,7 +857,7 @@ async function handleDeleteHabit(habit: Habit) {
 
                   <!-- Days of week + dates row -->
                   <div
-                    class="habit-timeline-grid grid gap-3 "
+                    class="habit-timeline-grid grid gap-3"
                     :style="timelineColsStyle"
                   >
                     <div
@@ -810,21 +924,25 @@ async function handleDeleteHabit(habit: Habit) {
               <div
                 class="border-t border-default/40 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
               >
-                <div class="flex items-stretch gap-2 py-3 pr-4">
-                  <div class="min-w-0 flex-1">
+                <div class="flex items-stretch gap-1 py-3 pr-4">
+                  <div class="min-w-0 grid grid-rows-2">
                     <div class="text-sm font-semibold text-default leading-snug break-words">
                       {{ habit.title }}
                     </div>
-                    <div class="mt-1 text-xs text-muted flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
+                    <div class="text-xs text-muted/70 flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
                       <template
                         v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
                       >
                         <span>
                           {{ normalizeDirection(habit.currentConfig.direction) === 'at-most' ? 'Limit to' : 'At least' }}
                         </span>
-                        <span>·</span>
-                        <span>
-                          {{ formatBooleanFrequency(habit.currentConfig.boolean) }}
+                        <span v-if="formatBooleanCount(habit.currentConfig.boolean)">·</span>
+                        <span v-if="formatBooleanCount(habit.currentConfig.boolean)">
+                          {{ formatBooleanCount(habit.currentConfig.boolean) }}
+                        </span>
+                        <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">·</span>
+                        <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">
+                          {{ formatBooleanCadence(habit.currentConfig.boolean) }}
                         </span>
                       </template>
                       <template
@@ -845,7 +963,7 @@ async function handleDeleteHabit(habit: Habit) {
                     <UButton
                       size="xs"
                       color="primary"
-                      class="flex flex-col items-center justify-center leading-tight px-2 py-1"
+                      class="flex flex-col rounded-sm items-center justify-center leading-tight px-1.5 py-1.5"
                       @click="openModal(habit, todayKey)"
                     >
                       <span>Log</span>
@@ -872,9 +990,28 @@ async function handleDeleteHabit(habit: Habit) {
               </div>
 
               <!-- Tiles -->
-              <div class="border-t border-default/40">
-                <div class="px-4 py-3 sm:px-6 lg:px-8">
-                  <div class="habit-timeline-grid grid gap-3" :style="timelineColsStyle">
+              <div class="grid px-8 items-center border-t border-default/40">
+                <div class="relative">
+                  <div class="habit-timeline-grid relative grid gap-3" :style="timelineColsStyle">
+                    <!-- Multi-day period bands -->
+                    <div
+                      v-if="habitPeriodSpans(habit).length"
+                      class="pointer-events-none absolute inset-0 grid gap-3"
+                      :style="timelineColsStyle"
+                    >
+                      <div
+                        v-for="span in habitPeriodSpans(habit)"
+                        :key="`${habit.id}-${span.start}-${span.end}`"
+                        class="flex items-center"
+                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
+                      >
+                        <div
+                          class="w-full h-9 rounded-sm border"
+                          :class="groupBandClass(span.color)"
+                        />
+                      </div>
+                    </div>
+
                     <div
                       v-for="(d, idx) in visibleDays"
                       :key="d + habit.id"

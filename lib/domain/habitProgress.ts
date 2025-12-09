@@ -327,6 +327,79 @@ export function getHabitPeriodStatus(
 }
 
 /**
+ * Map a habit's cadence period (covering dateKey) to a coarse visual
+ * state for multi‑day grouping in the timeline. This does not affect
+ * day‑level tiles; it is used only for the background band that
+ * spans a period.
+ *
+ * Rules (aggregated over the period):
+ * - At most:
+ *   - error (red) as soon as the aggregated value exceeds the limit.
+ *   - success (green) once the period is fully in the past and the
+ *     aggregated value is within the limit.
+ *   - neutral while the period is current or future and still
+ *     within the limit.
+ * - At least:
+ *   - success (green) as soon as the aggregated value meets/exceeds
+ *     the target.
+ *   - warning (yellow) when aggregated value is > 0 but below the
+ *     target, for both count and measured goals.
+ *   - error (red) for past/current periods with 0 progress when
+ *     missedEntryMode is 'not-done'; otherwise neutral.
+ */
+export function getHabitPeriodVisualState(
+  habit: Habit,
+  entries: HabitEntry[],
+  dateKey: string,
+  todayKey: string
+): { start: string; end: string; color: HabitTileColor } {
+  const config = habit.currentConfig;
+  const base = getHabitPeriodStatus(habit, entries, dateKey);
+  const { start, end, actual, required } = base;
+
+  if (!config || required == null) {
+    return { start, end, color: 'neutral' };
+  }
+
+  const direction = normalizeDirection(config.direction as HabitGoalDirection);
+  const position: 'past' | 'current' | 'future' =
+    start > todayKey ? 'future' : end < todayKey ? 'past' : 'current';
+
+  let color: HabitTileColor = 'neutral';
+
+  if (direction === 'at-most') {
+    if (actual > required) {
+      // Over the limit → fail fast.
+      color = 'error';
+    } else if (position === 'past') {
+      // Entire window is behind us and we stayed within the cap.
+      color = 'success';
+    } else {
+      color = 'neutral';
+    }
+    return { start, end, color };
+  }
+
+  // direction === 'at-least'
+  if (actual >= required) {
+    color = 'success';
+  } else if (actual > 0) {
+    // Partial progress but not yet at the goal.
+    color = 'warning';
+  } else {
+    if (position === 'future') {
+      color = 'neutral';
+    } else if (habit.missedEntryMode === 'not-done') {
+      color = 'error';
+    } else {
+      color = 'neutral';
+    }
+  }
+
+  return { start, end, color };
+}
+
+/**
  * Decide whether a period became satisfied after an update.
  * Used by the UI to trigger celebration animations exactly when a
  * confirm transitions a period from "not satisfied" to "satisfied".
@@ -386,9 +459,12 @@ function getMeasuredGoalNumeric(m: MeasuredConfig): number | null {
       if (m.goalValue == null) return null;
       return timeNumberToSeconds(m.goalValue, fmt);
     }
-    // For parts-based formats (hh:mm, mm:ss, hh:mm:ss) the goal is expressed
-    // as structured parts. For now we do not convert this into a scalar for
-    // aggregation; tiles will treat "any value > 0" as success.
+    // Parts-based formats (hh:mm, mm:ss, hh:mm:ss) – convert goalParts
+    // into a scalar (seconds) so we can aggregate and compare over
+    // multi-day windows.
+    if (m.goalParts) {
+      return timePartsToSeconds(m.goalParts, fmt);
+    }
     return null;
   }
 
