@@ -18,12 +18,14 @@ const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
   return 'at-least';
 };
 
-const formatBooleanCount = (cfg: any) => {
+const formatBooleanPrimary = (cfg: any, dir: any) => {
   if (!cfg) return '';
   const count = Number(cfg.count || 0);
   if (!count) return '';
+  const direction = normalizeDirection(dir);
+  const dirText = direction === 'at-most' ? 'Limit to' : 'At least';
   const timesLabel = count === 1 ? 'time' : 'times';
-  return `${count} ${timesLabel}`;
+  return `${dirText} ${count} ${timesLabel}`;
 };
 
 const formatBooleanCadence = (cfg: any) => {
@@ -679,17 +681,13 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
     const visual = getHabitPeriodVisualState(habit, entries, dateKey, todayKey.value);
     const { start, end, color } = visual;
 
-    if (color === 'neutral') {
-      // Flush any open span before a neutral segment.
-      if (current && current.color !== 'neutral') {
-        spans.push(current);
-      }
-      current = null;
-      continue;
-    }
-
-    if (!current || current.start !== start || current.end !== end) {
-      if (current && current.color !== 'neutral') {
+    if (
+      !current ||
+      current.start !== start ||
+      current.end !== end ||
+      current.color !== color
+    ) {
+      if (current) {
         spans.push(current);
       }
       current = {
@@ -704,7 +702,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
     }
   }
 
-  if (current && current.color !== 'neutral') {
+  if (current) {
     spans.push(current);
   }
 
@@ -721,7 +719,8 @@ const groupBandClass = (color: HabitTileState['color']) => {
   if (color === 'error') {
     return 'bg-[var(--journal-red-bg)] border-[var(--journal-red-bg)]';
   }
-  return 'bg-transparent border-transparent';
+  // neutral: show a subtle grouping band.
+  return 'bg-[var(--journal-neutral-bg)] border-default/60';
 };
 
 const pageLeft = () => {
@@ -819,14 +818,14 @@ async function handleDeleteHabit(habit: Habit) {
       </div>
 
       <div
-        class="-mx-3 sm:-mx-8 lg:-mx-12"
+        class="-mx-12"
         :class="loading ? 'opacity-0 pointer-events-none' : ''"
       >
         <div class="overflow-x-hidden">
           <div class="grid grid-cols-[minmax(16rem,max-content)_minmax(0,1fr)]">
             <!-- Header row -->
             <div
-              class="sticky z-20 bg-default/95 backdrop-blur border-b border-r border-default/60"
+              class="sticky z-20 backdrop-blur border-b border-r border-default/60"
             />
             <div class="border-b border-default/40">
               <div
@@ -922,10 +921,10 @@ async function handleDeleteHabit(habit: Habit) {
             <template v-for="habit in habits" :key="habit.id">
               <!-- Info + actions (sticky) -->
               <div
-                class="border-t border-default/40 sticky left-0 z-10 bg-default/90 backdrop-blur border-r border-default/60"
+                class="border-t border-default/40 sticky left-0 z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="flex items-stretch gap-1 py-3 pr-4">
-                  <div class="min-w-0 grid grid-rows-2">
+                <div class="grid grid-cols-[1fr_auto] items-stretch gap-2 py-3 pr-4">
+                  <div class="min-w-0 grid grid-rows-2 items-center">
                     <div class="text-sm font-semibold text-default leading-snug break-words">
                       {{ habit.title }}
                     </div>
@@ -934,11 +933,7 @@ async function handleDeleteHabit(habit: Habit) {
                         v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
                       >
                         <span>
-                          {{ normalizeDirection(habit.currentConfig.direction) === 'at-most' ? 'Limit to' : 'At least' }}
-                        </span>
-                        <span v-if="formatBooleanCount(habit.currentConfig.boolean)">·</span>
-                        <span v-if="formatBooleanCount(habit.currentConfig.boolean)">
-                          {{ formatBooleanCount(habit.currentConfig.boolean) }}
+                          {{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}
                         </span>
                         <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">·</span>
                         <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">
@@ -963,7 +958,7 @@ async function handleDeleteHabit(habit: Habit) {
                     <UButton
                       size="xs"
                       color="primary"
-                      class="flex flex-col rounded-sm items-center justify-center leading-tight px-1.5 py-1.5"
+                      class="flex flex-col rounded-sm items-center justify-center leading-tight px-2 py-2"
                       @click="openModal(habit, todayKey)"
                     >
                       <span>Log</span>

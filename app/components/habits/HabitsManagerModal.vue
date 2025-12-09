@@ -60,16 +60,20 @@ const handleDeleteHabit = async (habit: any) => {
   }
 }
 
-const isBooleanHabit = (habit: any) => habit?.currentConfig?.trackingMode === 'boolean' && !!habit?.currentConfig?.boolean;
-const isMeasuredHabit = (habit: any) => habit?.currentConfig?.trackingMode === 'measured' && !!habit?.currentConfig?.measured;
+const isBooleanHabit = (habit: any) =>
+  habit?.currentConfig?.trackingMode === 'boolean' && !!habit?.currentConfig?.boolean;
+const isMeasuredHabit = (habit: any) =>
+  habit?.currentConfig?.trackingMode === 'measured' && !!habit?.currentConfig?.measured;
 
-const formatBooleanCount = (habit: any) => {
+const formatBooleanPrimary = (habit: any) => {
   const cfg = habit.currentConfig?.boolean;
   if (!cfg) return '';
   const count = Number(cfg.count || 0);
   if (!count) return '';
+  const dir = normalizeDirection(habit.currentConfig?.direction) || 'at-least';
+  const dirText = dir === 'at-least' ? 'At least' : 'At most';
   const label = count === 1 ? 'time' : 'times';
-  return `${count} ${label}`;
+  return `${dirText} ${count} ${label}`;
 };
 
 const formatBooleanCadence = (habit: any) => {
@@ -177,11 +181,7 @@ function displayMeasurement(habit: any) {
                   <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
                   <div class="flex items-center gap-2 text-xs text-muted shrink-0">
                     <template v-if="isBooleanHabit(habit)">
-                      <span v-if="habit.currentConfig?.direction">
-                        {{ normalizeDirection(habit.currentConfig.direction) === 'at-least' ? 'At least' : 'At most' }}
-                      </span>
-                      <span v-if="habit.currentConfig?.direction && formatBooleanCount(habit)">·</span>
-                      <span v-if="formatBooleanCount(habit)">{{ formatBooleanCount(habit) }}</span>
+                      <span v-if="formatBooleanPrimary(habit)">{{ formatBooleanPrimary(habit) }}</span>
                       <span v-if="formatBooleanCadence(habit)">·</span>
                       <span v-if="formatBooleanCadence(habit)">{{ formatBooleanCadence(habit) }}</span>
                     </template>
