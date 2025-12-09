@@ -655,12 +655,12 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
       const fmt = (m.timeFormat || '').toLowerCase();
       let valueText: string;
 
-      if ((fmt === 'minutes' || fmt === 'hours') && entry?.valueNumber != null) {
+      if (fmt === 'minutes' || fmt === 'hours') {
         const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
-        const v = entry.valueNumber ?? 0;
+        const v = entry?.valueNumber ?? 0;
         valueText = `${v} ${unit}`;
-      } else if (entry?.valueParts) {
-        const parts = entry.valueParts;
+      } else {
+        const parts = entry?.valueParts || {};
         const hh = parts.hh ?? 0;
         const mm = parts.mm ?? 0;
         const ss = parts.ss ?? 0;
@@ -674,10 +674,6 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
         } else {
           valueText = `${hh}h ${mm}m ${ss}s`;
         }
-      } else {
-        const unit = m.unit || 'sec';
-        const v = entry?.valueNumber ?? 0;
-        valueText = `${v} ${unit}`;
       }
 
       return `${valueText} on ${labelDate}`;
