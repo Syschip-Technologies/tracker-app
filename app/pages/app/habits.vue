@@ -1095,10 +1095,10 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
                         <button
-                          class="h-8.5 w-8.5 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none ring-2 ring-transparent"
+                          class="h-8.5 w-8.5 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none"
                           :class="[
                             colorClass(tileStateFor(habit, d)),
-                            d === todayKey ? 'ring-primary/70' : ''
+                            d === todayKey ? 'ring-2 ring-primary/70' : ''
                           ]"
                           @click="openModal(habit, d)"
                         >
