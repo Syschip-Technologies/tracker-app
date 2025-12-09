@@ -110,7 +110,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 12; // horizontal gap between days (px)
+const DAY_GAP_PX = 18; // horizontal gap between days (px)
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -789,16 +789,16 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 
 const groupBandClass = (color: HabitTileState['color']) => {
   if (color === 'success') {
-    return 'bg-[var(--journal-green-bg)] border-[var(--journal-green-bg)]';
+    return 'bg-[var(--journal-green-bg)] border-[color-mix(in_srgb,var(--journal-green-bg)_70%,transparent)]';
   }
   if (color === 'warning') {
-    return 'bg-[var(--journal-yellow-bg)] border-[var(--journal-yellow-bg)]';
+    return 'bg-[var(--journal-yellow-bg)] border-[color-mix(in_srgb,var(--journal-yellow-bg)_70%,transparent)]';
   }
   if (color === 'error') {
-    return 'bg-[var(--journal-red-bg)] border-[var(--journal-red-bg)]';
+    return 'bg-[var(--journal-red-bg)] border-[color-mix(in_srgb,var(--journal-red-bg)_70%,transparent)]';
   }
   // neutral: show a subtle grouping band.
-  return 'bg-[var(--journal-neutral-bg)] border-default/60';
+  return 'bg-[var(--ui-color-neutral-700)] border-default';
 };
 
 const pageLeft = () => {
@@ -1063,23 +1063,23 @@ async function handleDeleteHabit(habit: Habit) {
               </div>
 
               <!-- Tiles -->
-              <div class="grid px-8 items-center border-t border-default/40">
-                <div class="relative">
-                  <div class="habit-timeline-grid relative grid gap-3" :style="timelineColsStyle">
+              <div class="grid px-8 items-center border-t border-default/40 ">
+                <div class="relative h-full">
+                  <div class="habit-timeline-grid relative grid gap-3 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid gap-3"
+                      class="pointer-events-none absolute inset-0 grid gap-1.5 h-full"
                       :style="timelineColsStyle"
                     >
                       <div
                         v-for="span in habitPeriodSpans(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
-                        class="flex items-center"
+                        class="flex items-center h-full"
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="w-full h-10 rounded-2xl border-2"
+                          class="w-full h-[75%] rounded-lg  "
                           :class="groupBandClass(span.color)"
                         />
                       </div>
@@ -1095,10 +1095,10 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
                         <button
-                          class="h-9 w-9 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none"
+                          class="h-8.5 w-8.5 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none ring-2 ring-transparent"
                           :class="[
                             colorClass(tileStateFor(habit, d)),
-                            d === todayKey ? 'ring-2 ring-primary/70' : ''
+                            d === todayKey ? 'ring-primary/70' : ''
                           ]"
                           @click="openModal(habit, d)"
                         >
