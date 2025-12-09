@@ -1008,11 +1008,12 @@ async function handleDeleteHabit(habit: Habit) {
                     </div>
 
                     <div
-                      v-for="(d, idx) in visibleDays"
+                      v-for="d in visibleDays"
                       :key="d + habit.id"
                       class="relative flex items-center justify-center"
                     >
                       <button
+                        v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
                         class="h-9 w-9 rounded-sm border box-border cursor-pointer transition-all duration-200 flex items-center justify-center relative shadow-sm hover:shadow-md hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none"
                         :class="[
                           colorClass(tileStateFor(habit, d)),
