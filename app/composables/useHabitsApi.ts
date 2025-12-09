@@ -252,10 +252,19 @@ export function useHabitsApi() {
 
   const measuredGoalSignature = (cfg?: HabitConfigInput['measured']) => {
     if (!cfg) return 'none';
-    const partsSig = cfg.goalParts ? JSON.stringify(cfg.goalParts) : '';
-    const valueSig = cfg.goalValue != null ? `${cfg.goalValue}` : '';
-    const unitSig = cfg.goalUnit || cfg.unit || '';
     const fmt = cfg.timeFormat || '';
+    const unitSig = cfg.goalUnit || cfg.unit || '';
+
+    let valueSig = '';
+    let partsSig = '';
+
+    if (cfg.category === 'count') {
+      valueSig = cfg.everyCount != null ? `${cfg.everyCount}` : '';
+    } else {
+      partsSig = cfg.goalParts ? JSON.stringify(cfg.goalParts) : '';
+      valueSig = cfg.goalValue != null ? `${cfg.goalValue}` : '';
+    }
+
     return [cfg.category, fmt, valueSig, unitSig, partsSig].join('|');
   };
 
@@ -280,6 +289,7 @@ export function useHabitsApi() {
 
     const patch: Partial<HabitCreateInput> = {};
     if (modalHabit.title && modalHabit.title !== orig.title) patch.title = modalHabit.title;
+    if (modalHabit.startDate && modalHabit.startDate !== orig.startDate) patch.startDate = modalHabit.startDate;
     if (modalHabit.endDate !== undefined && modalHabit.endDate !== orig.endDate) patch.endDate = modalHabit.endDate ?? null;
     if (modalHabit.missedEntryMode && modalHabit.missedEntryMode !== orig.missedEntryMode) {
       patch.missedEntryMode = modalHabit.missedEntryMode;
@@ -316,6 +326,7 @@ export function useHabitsApi() {
       const optimistic: Habit = {
         ...existing,
         title: patch.title ?? existing.title,
+        startDate: patch.startDate ?? existing.startDate,
         endDate: patch.endDate ?? existing.endDate,
         missedEntryMode: patch.missedEntryMode ?? existing.missedEntryMode,
         currentConfig: shouldCreateConfig
