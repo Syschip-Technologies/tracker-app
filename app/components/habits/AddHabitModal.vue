@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 const emit = defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
+const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 
 // Safer modal model: simple mirror
 const modalOpen = computed({
@@ -66,9 +67,14 @@ const hydrateFromHabit = (habit: any) => {
   }
 };
 
-watch([mode, targetHabit, isOpen], ([m, habit, open]) => {
+watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
   if (open && m === 'edit' && habit) {
     hydrateFromHabit(habit);
+    try {
+      await fetchEntries([habit.id]);
+    } catch (err) {
+      console.error('[AddHabitModal] Failed to preload entries for edit habit', err);
+    }
   }
   if (!open) {
     initialHabit.value = null;
@@ -79,6 +85,14 @@ watch([mode, targetHabit, isOpen], ([m, habit, open]) => {
 const isEditMode = computed(() => mode.value === 'edit');
 const initialHabit = ref<any | null>(null);
 const applyScope = ref<'future' | 'history'>('future');
+
+const earliestEntryDate = computed<string | null>(() => {
+  const id = initialHabit.value?.id;
+  if (!id) return null;
+  const list = habitEntriesMap.value[id] || [];
+  if (!list.length) return null;
+  return list.reduce((min, e) => (e.entryDate < min ? e.entryDate : min), list[0].entryDate);
+});
 
 // Form state
 const title = ref('');
@@ -269,22 +283,54 @@ const measuredBounds = computed(() => {
   return { min: 0, max: 1_000_000_000, step: 1, decimals: 0, integerOnly: true };
 });
 
-const measuredSignature = (opts: { category?: string; timeFormat?: string; goalValue?: number | null; goalParts?: any; goalUnit?: string; unit?: string }) => {
-  const partsSig = opts.goalParts ? JSON.stringify(opts.goalParts) : '';
-  const valueSig = opts.goalValue != null ? `${opts.goalValue}` : '';
-  const unitSig = opts.goalUnit || opts.unit || '';
+const measuredSignature = (opts: {
+  category?: string;
+  timeFormat?: string;
+  goalValue?: number | null;
+  goalParts?: any;
+  goalUnit?: string;
+  unit?: string;
+  everyCount?: number | null;
+}) => {
   const fmtSig = opts.timeFormat || '';
+  const unitSig = opts.goalUnit || opts.unit || '';
+
+  let valueSig = '';
+  let partsSig = '';
+
+  if (opts.category === 'count') {
+    valueSig = opts.everyCount != null ? `${opts.everyCount}` : '';
+  } else {
+    valueSig = opts.goalValue != null ? `${opts.goalValue}` : '';
+    partsSig = opts.goalParts ? JSON.stringify(opts.goalParts) : '';
+  }
+
   return [opts.category || '', fmtSig, valueSig, unitSig, partsSig].join('|');
 };
 
 const initialGoalSignature = computed(() => {
   const cfg = initialHabit.value?.currentConfig;
   if (!cfg || cfg.trackingMode !== 'measured' || !cfg.measured) return '';
+  if (cfg.measured.category === 'count') {
+    return measuredSignature({
+      category: 'count',
+      everyCount: cfg.measured.everyCount ?? null,
+      unit: cfg.measured.cadenceUnit
+    });
+  }
+  if (cfg.measured.category === 'time') {
+    return measuredSignature({
+      category: 'time',
+      timeFormat: cfg.measured.timeFormat,
+      goalValue: cfg.measured.goalValue ?? null,
+      goalParts: cfg.measured.goalParts,
+      goalUnit: cfg.measured.goalUnit || cfg.measured.unit,
+      unit: cfg.measured.unit
+    });
+  }
   return measuredSignature({
     category: cfg.measured.category,
-    timeFormat: cfg.measured.timeFormat,
     goalValue: cfg.measured.goalValue ?? null,
-    goalParts: cfg.measured.goalParts,
     goalUnit: cfg.measured.goalUnit || cfg.measured.unit,
     unit: cfg.measured.unit
   });
@@ -308,6 +354,14 @@ const currentGoalSignature = computed(() => {
       timeFormat: timeFormat.value,
       goalParts: parts,
       goalUnit: measurementUnit.value
+    });
+  }
+
+  if (measurementCategory.value === 'count') {
+    return measuredSignature({
+      category: 'count',
+      everyCount: measurementEveryCount.value ?? null,
+      unit: measurementEveryUnit.value
     });
   }
 
@@ -501,6 +555,27 @@ const handleSave = async () => {
   if (saving.value) return;
   if (!canSave.value) return;
   saving.value = true;
+
+  const editingExisting = isEditMode.value && !!initialHabit.value;
+  if (editingExisting && hasEntries.value && initialHabit.value?.id) {
+    try {
+      await fetchEntries([initialHabit.value.id]);
+    } catch (err) {
+      console.error('[AddHabitModal] Failed to fetch entries before validating start date', err);
+    }
+    const earliest = earliestEntryDate.value;
+    if (earliest && startDate.value > earliest) {
+      saving.value = false;
+      if (toast && toast.add) {
+        toast.add({
+          title: 'Start date must be on or before first entry',
+          description: `The first recorded day for this habit is ${earliest}. Choose a start date on or before this.`,
+          color: 'error'
+        });
+      }
+      return;
+    }
+  }
 
   const measurementConfig = trackingMode.value === 'measured'
     ? (
@@ -787,7 +862,7 @@ function resetForm() {
                         </template>
                       </USelectMenu>
                       <template v-if="measurementCategory === 'count'">
-                        <USelect v-model="measurementEveryCount" :disabled="lockedStructure" :items="countOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                        <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                         <span class="text-sm text-default font-medium shrink-0">{{ countLabelDisplay }}</span>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
                         <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
@@ -938,7 +1013,7 @@ function resetForm() {
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <UFormField label="Start Date">
-                        <UInput v-model="startDate" type="date" size="md" class="w-full" :disabled="lockedStructure" />
+                        <UInput v-model="startDate" type="date" size="md" class="w-full" />
                       </UFormField>
                       <UFormField label="End Date (optional)">
                         <UInput v-model="endDate" type="date" size="md" class="w-full" placeholder="Never" />
