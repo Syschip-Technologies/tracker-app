@@ -63,15 +63,22 @@ const handleDeleteHabit = async (habit: any) => {
 const isBooleanHabit = (habit: any) => habit?.currentConfig?.trackingMode === 'boolean' && !!habit?.currentConfig?.boolean;
 const isMeasuredHabit = (habit: any) => habit?.currentConfig?.trackingMode === 'measured' && !!habit?.currentConfig?.measured;
 
-const formatBooleanFrequency = (habit: any) => {
+const formatBooleanCount = (habit: any) => {
   const cfg = habit.currentConfig?.boolean;
   if (!cfg) return '';
   const count = Number(cfg.count || 0);
+  if (!count) return '';
+  const label = count === 1 ? 'time' : 'times';
+  return `${count} ${label}`;
+};
+
+const formatBooleanCadence = (habit: any) => {
+  const cfg = habit.currentConfig?.boolean;
+  if (!cfg) return '';
   const interval = Number(cfg.interval || 1);
   const unit = String(cfg.unit || 'day');
-  const times = count === 1 ? 'time' : 'times';
   const unitLabel = interval === 1 ? unit : `${interval} ${unit}s`;
-  return `${count} ${times} every ${unitLabel}`;
+  return `Every ${unitLabel}`;
 };
 
 const formatMeasuredCadence = (habit: any) => {
@@ -79,7 +86,8 @@ const formatMeasuredCadence = (habit: any) => {
   if (!m) return '';
   const interval = Number(m.cadenceInterval || 1);
   const unit = String(m.cadenceUnit || 'day');
-  return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
+  const unitLabel = interval === 1 ? unit : `${interval} ${unit}s`;
+  return `Every ${unitLabel}`;
 };
 
 function normalizeDirection(dir: any): 'at-least' | 'at-most' | null {
@@ -169,10 +177,13 @@ function displayMeasurement(habit: any) {
                   <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
                   <div class="flex items-center gap-2 text-xs text-muted shrink-0">
                     <template v-if="isBooleanHabit(habit)">
-                      <span v-if="habit.currentConfig?.direction">{{ normalizeDirection(habit.currentConfig.direction) === 'at-least' ? 'At least' : 'At most' }}</span>
-                      <span v-if="habit.currentConfig?.direction">·</span>
-                      <span>{{ formatBooleanFrequency(habit) }}</span>
-                      <span>·</span>
+                      <span v-if="habit.currentConfig?.direction">
+                        {{ normalizeDirection(habit.currentConfig.direction) === 'at-least' ? 'At least' : 'At most' }}
+                      </span>
+                      <span v-if="habit.currentConfig?.direction && formatBooleanCount(habit)">·</span>
+                      <span v-if="formatBooleanCount(habit)">{{ formatBooleanCount(habit) }}</span>
+                      <span v-if="formatBooleanCadence(habit)">·</span>
+                      <span v-if="formatBooleanCadence(habit)">{{ formatBooleanCadence(habit) }}</span>
                     </template>
                     <template v-else-if="isMeasuredHabit(habit)">
                       <span>{{ displayMeasurement(habit) }}</span>
