@@ -242,6 +242,19 @@ export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: st
   }
 
   if (unit === 'week') {
+    if (interval === 1) {
+      // Calendar week: Monday–Sunday (ISO-style), independent of habit start.
+      const day = target.getUTCDay(); // 0 = Sun, 1 = Mon, ...
+      const diffToMonday = (day + 6) % 7; // Mon -> 0, Sun -> 6
+      const periodStart = addDays(target, -diffToMonday);
+      const periodEnd = addDays(periodStart, 6);
+      return {
+        start: formatDateKey(periodStart),
+        end: formatDateKey(periodEnd)
+      };
+    }
+
+    // Multi-week cadences remain anchored to habit.startDate.
     const spanDays = interval * 7;
     const diff = Math.max(0, Math.floor((target.getTime() - startDate.getTime()) / MS_PER_DAY));
     const periodIndex = Math.floor(diff / spanDays);
@@ -254,11 +267,22 @@ export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: st
   }
 
   // month-based cadence
-  const startYear = startDate.getUTCFullYear();
-  const startMonth = startDate.getUTCMonth();
   const targetYear = target.getUTCFullYear();
   const targetMonth = target.getUTCMonth();
 
+  if (unit === 'month' && interval === 1) {
+    // Calendar month: first to last day of that month.
+    const periodStart = new Date(Date.UTC(targetYear, targetMonth, 1));
+    const periodEnd = new Date(Date.UTC(targetYear, targetMonth + 1, 0));
+    return {
+      start: formatDateKey(periodStart),
+      end: formatDateKey(periodEnd)
+    };
+  }
+
+  // Multi-month cadences remain anchored to habit.startDate.
+  const startYear = startDate.getUTCFullYear();
+  const startMonth = startDate.getUTCMonth();
   const monthsDiff = (targetYear - startYear) * 12 + (targetMonth - startMonth);
   const periodIndex = Math.max(0, Math.floor(monthsDiff / interval));
 

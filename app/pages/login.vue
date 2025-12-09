@@ -406,7 +406,7 @@ async function tryDemo() {
   clearDemoClientCaches();
   try {
     const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start`, { method: 'POST' });
-    const target = response.redirectTo || '/app/diary?demo=1';
+    const target = response.redirectTo || '/app/journal?demo=1';
     await navigateTo(target, { replace: true });
   } catch (err) {
     // Always show a generic message; hide server internals
