@@ -1001,7 +1001,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="w-full h-9 rounded-sm border"
+                          class="w-full h-10 rounded-2xl border-2"
                           :class="groupBandClass(span.color)"
                         />
                       </div>
