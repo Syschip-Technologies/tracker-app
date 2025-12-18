@@ -408,22 +408,28 @@ watch(sidebarWidth, () => {
                 </span>
                 <span class="leading-none">Edit Day</span>
               </div>
-              <div class="grid grid-cols-[auto_0.8fr] items-center gap-2">
-                <UInput
-                  v-model="editDayInput"
-                  type="date"
-                  size="sm"
-                  :max="todayIso"
-                />
-                <UButton
-                  icon="i-lucide-arrow-right"
-                  class="justify-center"
-                  color="primary"
-                  variant="solid"
-                  size="xs"
-                  :disabled="!editDayInput"
-                  @click="submitEditDay"
-                />
+              <div class="flex justify-center">
+                <div class="grid grid-cols-[auto_1.8rem] w-full gap-2 items-center">
+                  <UInput
+                    v-model="editDayInput"
+                    type="date"
+                    size="sm"
+                    placeholder="Search..."
+                    :max="todayIso"
+                    :ui="{ 
+                      base: 'flex justify-center',
+                      }"
+                  />
+                  <UButton
+                    icon="i-lucide-arrow-right"
+                    class="justify-center rounded-full h-[90%] aspect-square"
+                    color="primary"
+                    variant="solid"
+                    size="xs"
+                    :disabled="!editDayInput"
+                    @click="submitEditDay"
+                  />
+                </div>
               </div>
             </div>
 
