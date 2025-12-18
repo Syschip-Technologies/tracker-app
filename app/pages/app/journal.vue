@@ -575,7 +575,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
           <div
             v-for="monthSummary in visibleMonths"
             :key="`${monthSummary.year}-${monthSummary.month}`"
-            class="space-y-3"
+            class="space-y-4"
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
@@ -603,7 +603,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
           <div
             v-for="monthSummary in weeksByMonth"
             :key="`${monthSummary.year}-${monthSummary.month}`"
-            class="space-y-4"
+            class="space-y-6"
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
@@ -612,6 +612,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
               :disabled="showMonths"
+              :class="'ml-10'"
               @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
             />
 
@@ -665,6 +666,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
               :disabled="showMonths"
+              :class="'ml-10'"
               @toggle="toggleMonth(monthSummary.year, monthSummary.month)"
             />
 

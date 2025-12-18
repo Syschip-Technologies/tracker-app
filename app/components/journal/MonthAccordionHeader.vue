@@ -58,7 +58,7 @@ const handleClick = () => {
 <template>
   <button
     type="button"
-    class="group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 transition-colors sm:gap-3.5"
+    class="group flex w-full items-center gap-3 rounded-xl py-1.5 transition-colors sm:gap-3.5"
     :class="[
       props.disabled
         ? 'cursor-default opacity-95'
