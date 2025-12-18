@@ -157,6 +157,11 @@ const cardStyle = computed(() => {
 const todayClasses = computed(() =>
   props.isToday ? 'ring-2 ring-primary/50' : ''
 );
+
+const hasJournalEntry = computed(() => {
+  const journal = props.entry?.journalEntry?.trim() ?? '';
+  return journal.length > 0;
+});
 </script>
 
 <template>
@@ -174,8 +179,14 @@ const todayClasses = computed(() =>
     @click="emit('click')"
   >
     <!-- Card header -->
-    <div class="flex items-center justify-start gap-2 pb-2">
+    <div class="flex items-center justify-between gap-2 pb-2">
       <span class="text-xs font-medium">{{ headerLabel }}</span>
+      <UIcon
+        v-if="hasJournalEntry"
+        name="i-lucide-notebook-pen"
+        class="text-[13px] text-muted"
+        aria-hidden="true"
+      />
     </div>
 
     <!-- Entry text -->

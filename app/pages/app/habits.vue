@@ -110,7 +110,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 15; // horizontal gap between days (px)
+const DAY_GAP_PX = 12; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -860,7 +860,9 @@ const timelineColsStyle = computed(() => {
   const count = visibleDays.value.length || 0;
   if (!count) return {};
   return {
-    gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`
+    gridTemplateColumns: `repeat(${count}, ${DAY_WIDTH_PX}px)`,
+    columnGap: `${DAY_GAP_PX}px`,
+    justifyContent: 'center'
   };
 });
 
@@ -949,7 +951,7 @@ async function handleDeleteHabit(habit: Habit) {
                   <div class="space-y-2 relative">
                     <!-- Month labels row -->
                     <div
-                      class="grid gap-3"
+                      class="grid gap-0"
                       :style="timelineColsStyle"
                     >
                     <div
@@ -969,7 +971,7 @@ async function handleDeleteHabit(habit: Habit) {
 
                   <!-- Days of week + dates row -->
                   <div
-                    class="habit-timeline-grid grid gap-3"
+                    class="habit-timeline-grid grid gap-0"
                     :style="timelineColsStyle"
                   >
                     <div
@@ -1100,11 +1102,11 @@ async function handleDeleteHabit(habit: Habit) {
               <!-- Tiles -->
               <div class="grid px-8 items-center border-t border-default/40">
                 <div class="relative h-full">
-                  <div class="habit-timeline-grid relative grid gap-3 h-full" :style="timelineColsStyle">
+                  <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid items-center h-full gap-3"
+                      class="pointer-events-none absolute inset-0 grid items-center h-full gap-0"
                       :style="timelineColsStyle"
                     >
                       <div
@@ -1114,7 +1116,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band -mx-1 w-full h-[75%] border"
+                          class="habit-period-band w-full h-[75%] border"
                           :class="[
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
