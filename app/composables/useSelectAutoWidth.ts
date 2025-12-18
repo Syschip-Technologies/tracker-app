@@ -44,7 +44,12 @@ export function useSelectAutoWidth(
     const childSpans = Array.from(root.children).filter((el) => el instanceof HTMLElement && el.tagName === 'SPAN') as HTMLElement[];
     const textSpan = childSpans.find((el) => (el.textContent ?? '').trim().length > 0);
     // Common USelect structure: [leading?, value, trailing?]
-    return textSpan ?? childSpans[1] ?? childSpans[0] ?? root;
+    if (textSpan) return textSpan;
+    if (childSpans[1]) return childSpans[1];
+    if (childSpans[0]) return childSpans[0];
+
+    const anySpan = root.querySelector('span');
+    return (anySpan instanceof HTMLElement ? anySpan : root);
   };
 
   const measure = async () => {
@@ -72,9 +77,20 @@ export function useSelectAutoWidth(
       clone.style.width = 'max-content';
       clone.style.minWidth = '0';
       clone.style.maxWidth = 'none';
+      clone.style.display = 'inline-flex';
       container.appendChild(clone);
 
       const valueNode = findValueNode(clone);
+      // Some Select trigger implementations put the value in a flex item that
+      // shrinks/truncates. For measurement we force it to contribute its full
+      // content width.
+      valueNode.style.flex = '0 0 auto';
+      valueNode.style.minWidth = 'auto';
+      valueNode.style.maxWidth = 'none';
+      valueNode.style.whiteSpace = 'nowrap';
+      valueNode.style.overflow = 'visible';
+      valueNode.style.textOverflow = 'clip';
+      valueNode.classList.remove('truncate');
 
       let max = 0;
       for (const label of labels) {

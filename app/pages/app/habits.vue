@@ -110,7 +110,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 12; // horizontal gap between days (px), matches Tailwind gap-3
+const DAY_GAP_PX = 15; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -826,14 +826,14 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
     return 'rounded-none border-l-0 border-r-0';
   }
   if (left) {
-    return 'rounded-r-sm rounded-l-none border-l-0';
+    return 'rounded-r-md rounded-l-none border-l-0';
   }
   if (right) {
-    return 'rounded-l-sm rounded-r-none border-r-0';
+    return 'rounded-l-md rounded-r-none border-r-0';
   }
 
   // Fully contained period.
-  return 'rounded-sm';
+  return 'rounded-md';
 };
 
 const pageLeft = () => {
@@ -872,7 +872,7 @@ const timelineColsStyle = computed(() => {
 // This uses only structural positioning + Tailwind calc widths (no pixel math):
 // widen every band symmetrically into the adjacent day gaps by 4px/side so the
 // tile-to-band border spacing is consistent even for first/last periods.
-const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+0.5rem)]';
+const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+0.6rem)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -963,7 +963,7 @@ async function handleDeleteHabit(habit: Habit) {
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative px-8"
+                class="relative"
               >
                 <div class="relative">
                   <div class="space-y-2 relative">
@@ -1134,7 +1134,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border border-dotted border-[var(--ui-color-neutral-400)]"
+                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border border-solid border-[var(--ui-color-neutral-500)]"
                           :class="[
                             bandXClass(),
                             // groupBandClass(span.color),
