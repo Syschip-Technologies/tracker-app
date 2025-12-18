@@ -5,7 +5,12 @@ export default eventHandler(async (event) => {
   if (import.meta.prerender) return
 
   const { pathname } = parseURL(event.path)
-  const redirects = await hubKV().get<{ [key: string]: string }>('redirects')
+  let redirects: { [key: string]: string } | null = null
+  try {
+    redirects = await hubKV().get<{ [key: string]: string }>('redirects')
+  } catch {
+    return
+  }
 
   if (redirects?.[pathname]) {
     return sendRedirect(event, redirects[pathname])
