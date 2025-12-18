@@ -125,22 +125,41 @@ const monthItemsForYear = computed(() => {
   return items;
 });
 const { widestLabel: widestMonthLabel, labelForValue: monthLabelForValue } = useSelectLabelSizing(monthItemsForYear);
+
+const coerceInt = (value: unknown): number | null => {
+  if (typeof value === 'number') {
+    const n = Number.isFinite(value) ? Math.trunc(value) : NaN;
+    return Number.isFinite(n) ? n : null;
+  }
+  if (typeof value === 'string') {
+    const n = Number.parseInt(value, 10);
+    return Number.isFinite(n) ? n : null;
+  }
+  if (value && typeof value === 'object') {
+    const v = (value as any).value ?? (value as any).id ?? (value as any).key;
+    return coerceInt(v);
+  }
+  return null;
+};
+
+const displayMonthLabel = (modelValue: unknown) => {
+  const normalized = coerceInt(modelValue);
+  if (normalized == null) return '';
+  return monthLabelForValue(normalized);
+};
+
 const yearModel = computed({
   get: () => year.value,
   set: (value: number | string) => {
-    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
-    if (!Number.isNaN(numeric)) {
-      setYear(numeric);
-    }
+    const numeric = coerceInt(value);
+    if (numeric != null) setYear(numeric);
   }
 });
 const monthModel = computed({
   get: () => month.value,
   set: (value: number | string) => {
-    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
-    if (!Number.isNaN(numeric)) {
-      setMonth(numeric);
-    }
+    const numeric = coerceInt(value);
+    if (numeric != null) setMonth(numeric);
   }
 });
 const handlePrev = () => {
@@ -253,7 +272,7 @@ const darkThemeButtonClasses = computed(() => [
                     class="col-start-1 row-start-1"
                     :class="modelValue ? ui.value({}) : ui.placeholder({})"
                   >
-                    {{ modelValue ? monthLabelForValue(modelValue) : 'Month' }}
+                    {{ modelValue ? (displayMonthLabel(modelValue) || 'Month') : 'Month' }}
                   </span>
                   <span
                     class="col-start-1 row-start-1 invisible whitespace-nowrap"
