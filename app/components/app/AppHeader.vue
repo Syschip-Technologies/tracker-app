@@ -252,7 +252,7 @@ const darkThemeButtonClasses = computed(() => [
 	              :items="monthItemsForYear"
 	              placeholder="Month"
 	              size="md"
-	              class="w-fit min-w-0 font-medium"
+	              class="w-fit min-w-0 font-medium text-left"
 	              :ui="{ content: 'min-w-fit' }"
 	              :style="{ '--month-select-extra': '0.25rem' }"
 	            >
@@ -260,7 +260,7 @@ const darkThemeButtonClasses = computed(() => [
 	                <SelectWidestTrigger
 	                  :model-value="modelValue"
 	                  :ui="ui"
-	                  placeholder="Month"
+	                  placeholder=""
 	                  :label="monthLabelForModelValue(modelValue)"
 	                  :sizer-text="monthSelectSizerText"
 	                  extra="var(--month-select-extra)"
