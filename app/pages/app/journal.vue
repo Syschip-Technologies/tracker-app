@@ -514,10 +514,10 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
 </script>
 
 <template>
-  <section class="-mt-6 pb-0 sm:-mt-8">
+  <section>
     <ClientOnly>
       <template #fallback>
-        <div class="px-4 sm:px-6 lg:px-8 py-8">
+        <div class="px-4 sm:px-6 lg:px-8">
           <div class="space-y-4">
             <div class="flex items-center gap-3">
               <USkeleton class="h-6 w-36" />
@@ -530,7 +530,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
         </div>
       </template>
 
-      <div v-if="!dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
+      <div v-if="!dataReady" class="px-4 sm:px-6 lg:px-8">
         <div class="space-y-4">
           <div class="flex items-center gap-3">
             <USkeleton class="h-6 w-36" />
