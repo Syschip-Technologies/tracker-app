@@ -1121,7 +1121,7 @@ async function handleDeleteHabit(habit: Habit) {
                       :style="timelineColsStyle"
                     >
                       <div
-                        v-for="(span, spanIndex) in spansForHabit(habit)"
+                        v-for="span in spansForHabit(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
                         class="relative h-full"
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
@@ -1131,8 +1131,7 @@ async function handleDeleteHabit(habit: Habit) {
                           :class="[
                             bandXClass(),
                             groupBandClass(span.color),
-                            groupBandShapeClass(span),
-                            // keep open-ended edges via border-l-0 / border-r-0 in groupBandShapeClass
+                            groupBandShapeClass(span)
                           ]"
                         />
                       </div>
