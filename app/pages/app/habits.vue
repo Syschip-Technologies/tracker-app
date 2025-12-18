@@ -1098,23 +1098,27 @@ async function handleDeleteHabit(habit: Habit) {
               </div>
 
               <!-- Tiles -->
-              <div class="grid px-8 items-center border-t border-default/40 ">
+              <div class="grid px-8 items-center border-t border-default/40 border-yellow-400 border">
                 <div class="relative h-full">
                   <div class="habit-timeline-grid relative grid gap-3 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid items-center gap-0 h-full"
+                      class="pointer-events-none absolute inset-0 grid items-center h-full -px-8 justify-center gap-3"
                       :style="timelineColsStyle"
                     >
                       <div
-                        v-for="span in habitPeriodSpans(habit)"
+                        v-for="(span, spanIndex) in habitPeriodSpans(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
                         class="flex items-center h-full"
-                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
+                        :style="{
+                          gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}`,
+                          '--habit-period-pad-left': spanIndex > 0 ? '4px' : '0px',
+                          '--habit-period-pad-right': spanIndex < habitPeriodSpans(habit).length - 1 ? '4px' : '0px'
+                        }"
                       >
                         <div
-                          class="habit-period-band w-[92%] mx-auto h-[75%] border"
+                          class="habit-period-band w-full h-[75%] border"
                           :class="[
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
