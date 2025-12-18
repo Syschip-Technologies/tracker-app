@@ -15,6 +15,11 @@ type UseSelectAutoWidthOptions = {
   valueNodeSelector?: string;
   font?: string;       // canvas font string, e.g., "14px 'Outfit', sans-serif" (fallback mode only)
   paddingPx?: number;  // extra px to add for icons/padding (fallback mode only)
+  /**
+   * Extra width to add on top of the measured trigger width (in rem).
+   * Useful when you want a little breathing room without tying to px.
+   */
+  extraRem?: number;
   minPx?: number;      // minimum width in px
   maxPx?: number;      // maximum width in px
 };
@@ -33,11 +38,18 @@ export function useSelectAutoWidth(
     valueNodeSelector,
     font,
     paddingPx = 28, // allow for caret + internal padding
+    extraRem = 0,
     minPx = 96,
     maxPx = 320
   } = opts;
 
-  const width = ref<string | null>(null);
+  const measuredPx = ref<number | null>(null);
+  const width = computed(() => {
+    const px = measuredPx.value;
+    if (px == null) return null;
+    if (!extraRem) return `${px}px`;
+    return `calc(${px}px + ${extraRem}rem)`;
+  });
   let rootObserver: MutationObserver | null = null;
 
   const getLabels = () => {
@@ -58,7 +70,7 @@ export function useSelectAutoWidth(
   const measureFromElementClone = async (trigger: HTMLElement) => {
     const labels = getLabels();
     if (!labels.length) {
-      width.value = `${minPx}px`;
+      measuredPx.value = minPx;
       return;
     }
 
@@ -96,7 +108,7 @@ export function useSelectAutoWidth(
       }
 
       const clamped = Math.max(minPx, Math.min(maxPx, Math.ceil(max)));
-      width.value = `${clamped}px`;
+      measuredPx.value = clamped;
     } finally {
       container.remove();
     }
@@ -107,7 +119,7 @@ export function useSelectAutoWidth(
       const labels = getLabels();
       const longest = labels.reduce((max, s) => (s.length > max.length ? s : max), '');
       const est = Math.max(minPx, Math.min(maxPx, longest.length * 8 + paddingPx));
-      width.value = `${est}px`;
+      measuredPx.value = est;
       return;
     }
 
@@ -125,7 +137,7 @@ export function useSelectAutoWidth(
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      width.value = `${minPx}px`;
+      measuredPx.value = minPx;
       return;
     }
     const fontFamily = (() => {
@@ -151,7 +163,7 @@ export function useSelectAutoWidth(
     ctx.font = fontSpec;
     const textWidth = ctx.measureText(longest || '0').width;
     const total = Math.max(minPx, Math.min(maxPx, Math.ceil(textWidth + paddingPx)));
-    width.value = `${total}px`;
+    measuredPx.value = total;
   };
 
   // Initial measure on mount, and whenever options change
@@ -185,5 +197,5 @@ export function useSelectAutoWidth(
     );
   }
 
-  return { width: computed(() => width.value) };
+  return { width };
 }
