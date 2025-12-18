@@ -32,8 +32,21 @@ export function useSelectLabelSizing<T = DefaultSelectItem>(
   const labelOf = opts.labelOf ?? ((it: T) => defaultLabelOf(it as unknown as DefaultSelectItem));
   const valueOf = opts.valueOf ?? ((it: T) => defaultValueOf(it as unknown as DefaultSelectItem));
 
+  const normalizeItems = (raw: unknown): T[] => {
+    if (!Array.isArray(raw)) return [];
+    // USelect supports grouped items (array of arrays)
+    const flattened = raw.some(Array.isArray) ? (raw as unknown[]).flat() : raw;
+    return (flattened as T[]).filter(Boolean);
+  };
+
+  const equalsValue = (a: unknown, b: unknown) => {
+    if (a === b) return true;
+    if (a == null || b == null) return false;
+    return String(a) === String(b);
+  };
+
   const widestLabel = computed(() => {
-    const items = toValue(itemsSource) || [];
+    const items = normalizeItems(toValue(itemsSource));
     return items.reduce((best, it) => {
       const label = labelOf(it) ?? '';
       return label.length > best.length ? label : best;
@@ -41,11 +54,11 @@ export function useSelectLabelSizing<T = DefaultSelectItem>(
   });
 
   const labelForValue = (value: unknown) => {
-    const items = toValue(itemsSource) || [];
-    const found = items.find((it) => valueOf(it) === value);
+    if (value == null) return '';
+    const items = normalizeItems(toValue(itemsSource));
+    const found = items.find((it) => equalsValue(valueOf(it), value));
     return found ? (labelOf(found) ?? '') : '';
   };
 
   return { widestLabel, labelForValue, labelOf, valueOf };
 }
-
