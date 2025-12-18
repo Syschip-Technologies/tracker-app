@@ -124,6 +124,15 @@ const monthItemsForYear = computed(() => {
   }
   return items;
 });
+const monthSelectWidth = computed(() => {
+  const longest = monthItemsForYear.value.reduce((max, item) => {
+    const len = String(item.label ?? '').length;
+    return len > max ? len : max;
+  }, 0);
+  // add padding allowance for icon/padding; 4ch buffer feels right for current UI
+  const totalCh = Math.max(6, longest + 4);
+  return `${totalCh}ch`;
+});
 const yearModel = computed({
   get: () => year.value,
   set: (value: number | string) => {
@@ -242,7 +251,8 @@ const darkThemeButtonClasses = computed(() => [
               :items="monthItemsForYear"
               placeholder="Month"
               size="md"
-              class="w-fit min-w-0 font-medium"
+              class="font-medium"
+              :style="{ width: monthSelectWidth }"
             />
           </Transition>
           <USelect

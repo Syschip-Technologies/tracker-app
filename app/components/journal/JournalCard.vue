@@ -183,10 +183,9 @@ const hasJournalEntry = computed(() => {
       <span class="text-xs font-medium">{{ headerLabel }}</span>
       <UIcon
         v-if="hasJournalEntry"
-        name="i-lucide-notebook-pen"
-        class="text-[13px] text-muted"
+        name="i-lucide-notebook-text"
         aria-hidden="true"
-      />
+      ></UIcon>
     </div>
 
     <!-- Entry text -->
