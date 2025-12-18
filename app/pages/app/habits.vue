@@ -1134,10 +1134,10 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border"
+                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border border-dashed"
                           :class="[
                             bandXClass(),
-                            groupBandClass(span.color),
+                            // groupBandClass(span.color),
                             groupBandShapeClass(span),
                             span.partialLeft ? 'habit-period-band--partial-left' : '',
                             span.partialRight ? 'habit-period-band--partial-right' : ''

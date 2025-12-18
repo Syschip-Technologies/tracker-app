@@ -127,15 +127,16 @@ const monthItemsForYear = computed(() => {
 const monthSelectRef = ref<any>(null);
 const monthSelectEl = computed<HTMLElement | null>(() => {
   if (!import.meta.client) return null;
-  const el = monthSelectRef.value?.$el as HTMLElement | undefined;
-  return el instanceof HTMLElement ? el : null;
+  const root = monthSelectRef.value?.$el as HTMLElement | undefined;
+  if (!(root instanceof HTMLElement)) return null;
+  const button = root.querySelector?.('button');
+  return (button instanceof HTMLElement ? button : root);
 });
-const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, {
-  element: monthSelectEl,
-  paddingPx: 32,
-  extraRem: 0.5,
-  minPx: 96,
-  maxPx: 320
+const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, { element: monthSelectEl });
+const MONTH_SELECT_EXTRA_REM = 0.5;
+const monthSelectStyle = computed(() => {
+  if (!monthSelectWidth.value) return undefined;
+  return { width: `calc(${monthSelectWidth.value} + ${MONTH_SELECT_EXTRA_REM}rem)` };
 });
 const yearModel = computed({
   get: () => year.value,
@@ -257,7 +258,7 @@ const darkThemeButtonClasses = computed(() => [
               placeholder="Month"
               size="md"
               class="w-fit min-w-0 font-medium"
-              :style="monthSelectWidth ? { width: monthSelectWidth } : undefined"
+              :style="monthSelectStyle"
             />
           </Transition>
           <USelect
