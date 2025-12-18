@@ -125,7 +125,6 @@ const monthItemsForYear = computed(() => {
   return items;
 });
 const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, {
-  font: "14px 'Outfit', sans-serif",
   paddingPx: 32,
   minPx: 96,
   maxPx: 320
