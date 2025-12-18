@@ -110,7 +110,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 18; // horizontal gap between days (px)
+const DAY_GAP_PX = 15; // horizontal gap between days (px)
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -805,8 +805,15 @@ const groupBandClass = (color: HabitTileState['color']) => {
   if (color === 'error') {
     return 'bg-[var(--journal-red-bg)] border-[var(--journal-red-bg)]';
   }
-  // neutral: show a subtle grouping band.
-  return 'bg-[var(--journal-neutral-bg)] border-default/60';
+  // neutral: use dedicated habit band neutral token.
+  return 'bg-[var(--habit-period-neutral-bg)] border-default/60';
+};
+
+const bandBorderColor = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'var(--journal-green-bg)';
+  if (color === 'warning') return 'var(--journal-yellow-bg)';
+  if (color === 'error') return 'var(--journal-red-bg)';
+  return 'var(--habit-period-neutral-bg)';
 };
 
 const groupBandShapeClass = (span: HabitPeriodSpan) => {
@@ -1103,8 +1110,15 @@ async function handleDeleteHabit(habit: Habit) {
                       <div
                         v-for="span in habitPeriodSpans(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
-                        class="flex items-center h-full"
-                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
+                        class="habit-period-span flex items-center h-full"
+                        :class="[
+                          span.partialLeft ? 'habit-period-span--partial-left' : '',
+                          span.partialRight ? 'habit-period-span--partial-right' : ''
+                        ]"
+                        :style="{
+                          gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}`,
+                          '--habit-period-border-color': bandBorderColor(span.color)
+                        }"
                       >
                         <div
                           class="w-full h-[75%] border"
