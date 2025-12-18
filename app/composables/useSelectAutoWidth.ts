@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toValue, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
 
 type Option = { label?: string } | string | number;
 
@@ -13,21 +13,13 @@ type UseSelectAutoWidthOptions = {
    * Defaults to first <span> with non-empty text.
    */
   valueNodeSelector?: string;
-  font?: string;       // canvas font string, e.g., "14px 'Outfit', sans-serif" (fallback mode only)
-  paddingPx?: number;  // extra px to add for icons/padding (fallback mode only)
-  /**
-   * Extra width to add on top of the measured trigger width (in rem).
-   * Useful when you want a little breathing room without tying to px.
-   */
-  extraRem?: number;
   minPx?: number;      // minimum width in px
   maxPx?: number;      // maximum width in px
 };
 
 /**
  * Compute a stable select width based on the longest option label.
- * Uses canvas text measurement on the client; falls back to a simple
- * character-based heuristic during SSR.
+ * Uses DOM clone measurement so it stays correct across font/size/theme changes.
  */
 export function useSelectAutoWidth(
   optionsSource: MaybeRefOrGetter<Option[]>,
@@ -36,21 +28,13 @@ export function useSelectAutoWidth(
   const {
     element,
     valueNodeSelector,
-    font,
-    paddingPx = 28, // allow for caret + internal padding
-    extraRem = 0,
     minPx = 96,
     maxPx = 320
   } = opts;
 
-  const measuredPx = ref<number | null>(null);
-  const width = computed(() => {
-    const px = measuredPx.value;
-    if (px == null) return null;
-    if (!extraRem) return `${px}px`;
-    return `calc(${px}px + ${extraRem}rem)`;
-  });
-  let rootObserver: MutationObserver | null = null;
+  const widthPx = ref<number | null>(null);
+  const width = computed(() => (widthPx.value == null ? null : `${widthPx.value}px`));
+  let fontsHandler: (() => void) | null = null;
 
   const getLabels = () => {
     const options = toValue(optionsSource) || [];
@@ -70,7 +54,7 @@ export function useSelectAutoWidth(
   const measureFromElementClone = async (trigger: HTMLElement) => {
     const labels = getLabels();
     if (!labels.length) {
-      measuredPx.value = minPx;
+      widthPx.value = minPx;
       return;
     }
 
@@ -108,94 +92,56 @@ export function useSelectAutoWidth(
       }
 
       const clamped = Math.max(minPx, Math.min(maxPx, Math.ceil(max)));
-      measuredPx.value = clamped;
+      widthPx.value = clamped;
     } finally {
       container.remove();
     }
   };
 
-  const measure = () => {
-    if (typeof window === 'undefined') {
-      const labels = getLabels();
-      const longest = labels.reduce((max, s) => (s.length > max.length ? s : max), '');
-      const est = Math.max(minPx, Math.min(maxPx, longest.length * 8 + paddingPx));
-      measuredPx.value = est;
-      return;
-    }
-
+  const measure = async () => {
+    if (typeof window === 'undefined') return;
     const trigger = element ? toValue(element) : null;
-    if (trigger) {
-      // schedule async measurement (clone-based)
-      void measureFromElementClone(trigger);
-      return;
-    }
-
-    // Fallback: canvas measurement using derived font
-    const labels = getLabels();
-    const longest = labels.reduce((max, s) => (s.length > max.length ? s : max), '');
-
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      measuredPx.value = minPx;
-      return;
-    }
-    const fontFamily = (() => {
-      try {
-        const css = getComputedStyle(document.documentElement).getPropertyValue('--font-sans')?.trim();
-        if (css) return css;
-      } catch {
-        // ignore
-      }
-      return 'sans-serif';
-    })();
-    const fontSize = (() => {
-      try {
-        const bodySize = getComputedStyle(document.body).fontSize;
-        if (bodySize) return bodySize;
-      } catch {
-        // ignore
-      }
-      return '14px';
-    })();
-    const fontSpec = font ?? `${fontSize} ${fontFamily}`;
-
-    ctx.font = fontSpec;
-    const textWidth = ctx.measureText(longest || '0').width;
-    const total = Math.max(minPx, Math.min(maxPx, Math.ceil(textWidth + paddingPx)));
-    measuredPx.value = total;
+    if (!trigger) return;
+    await measureFromElementClone(trigger);
   };
 
   // Initial measure on mount, and whenever options change
   onMounted(() => {
-    measure();
+    void measure();
 
-    if (typeof window !== 'undefined') {
-      // If the app switches fonts by updating root classes or CSS variables,
-      // re-measure to keep the computed width correct.
+    // Fonts can load asynchronously; re-measure when they finish loading.
+    if (typeof document !== 'undefined' && (document as any).fonts) {
+      const fonts = (document as any).fonts as FontFaceSet;
+      fonts.ready?.then(() => measure());
+      fontsHandler = () => void measure();
       try {
-        rootObserver = new MutationObserver(() => measure());
-        rootObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+        fonts.addEventListener('loadingdone', fontsHandler);
       } catch {
         // ignore
       }
     }
   });
   onBeforeUnmount(() => {
-    rootObserver?.disconnect();
-    rootObserver = null;
+    if (typeof document !== 'undefined' && (document as any).fonts && fontsHandler) {
+      try {
+        ((document as any).fonts as FontFaceSet).removeEventListener('loadingdone', fontsHandler);
+      } catch {
+        // ignore
+      }
+    }
+    fontsHandler = null;
   });
   watch(
     () => toValue(optionsSource),
-    () => measure(),
+    () => void measure(),
     { deep: true }
   );
   if (element) {
     watch(
       () => toValue(element),
-      () => measure()
+      () => void measure()
     );
   }
 
-  return { width };
+  return { width, widthPx };
 }

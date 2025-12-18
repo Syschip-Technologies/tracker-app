@@ -359,7 +359,7 @@ body {
   height: 0;
   border-top-style: dashed;
   border-top-width: 3px;
-  border-top-color: color-mix(in srgb, var(--habit-period-border-color, currentColor) 85%, white);
+  /* border-top-color: var(--habit-period-neutral-bg); */
 }
 .habit-period-band--partial-left::before {
   top: 0;
