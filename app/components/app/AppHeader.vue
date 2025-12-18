@@ -124,15 +124,7 @@ const monthItemsForYear = computed(() => {
   }
   return items;
 });
-const monthSelectRef = ref<any>(null);
-const monthSelectEl = computed<HTMLElement | null>(() => {
-  if (!import.meta.client) return null;
-  const root = monthSelectRef.value?.$el as HTMLElement | undefined;
-  if (!(root instanceof HTMLElement)) return null;
-  const button = root.querySelector?.('button');
-  return (button instanceof HTMLElement ? button : root);
-});
-const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, { element: monthSelectEl });
+const { widestLabel: widestMonthLabel, labelForValue: monthLabelForValue } = useSelectLabelSizing(monthItemsForYear);
 const yearModel = computed({
   get: () => year.value,
   set: (value: number | string) => {
@@ -247,14 +239,32 @@ const darkThemeButtonClasses = computed(() => [
           <Transition name="fade">
             <USelect
               v-if="showMonths"
-              ref="monthSelectRef"
               v-model="monthModel"
               :items="monthItemsForYear"
               placeholder="Month"
               size="md"
-              class="w-fit min-w-0 font-medium"
-              :style="monthSelectWidth ? { width: `calc(${monthSelectWidth} + 0.5rem)` } : undefined"
-            />
+              class="font-medium"
+              :ui="{ content: 'min-w-fit' }"
+              :style="{ '--select-extra': '0.5rem' }"
+            >
+              <template #default="{ modelValue, ui }">
+                <span class="inline-grid">
+                  <span
+                    class="col-start-1 row-start-1"
+                    :class="modelValue ? ui.value : ui.placeholder"
+                  >
+                    {{ modelValue ? monthLabelForValue(modelValue) : 'Month' }}
+                  </span>
+                  <span
+                    class="col-start-1 row-start-1 invisible whitespace-nowrap"
+                    :style="{ paddingRight: 'var(--select-extra)' }"
+                    aria-hidden="true"
+                  >
+                    {{ widestMonthLabel }}
+                  </span>
+                </span>
+              </template>
+            </USelect>
           </Transition>
           <USelect
             v-model="yearModel"
