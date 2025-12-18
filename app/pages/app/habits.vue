@@ -716,6 +716,8 @@ type HabitPeriodSpan = {
   start: string;
   end: string;
   color: HabitTileState['color'];
+  partialLeft?: boolean;
+  partialRight?: boolean;
 };
 
 const usesMultiDayCadence = (habit: Habit): boolean => {
@@ -744,6 +746,8 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
   if (!days.length) return [];
 
   const entries = entriesByHabit.value[habit.id] || [];
+  const firstVisible = days[0];
+  const lastVisible = days[days.length - 1];
   const spans: HabitPeriodSpan[] = [];
 
   let current: HabitPeriodSpan | null = null;
@@ -768,12 +772,16 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
       if (current) {
         spans.push(current);
       }
+      const partialLeft = start < firstVisible;
+      const partialRight = end > lastVisible;
       current = {
         startIndex: idx,
         endIndex: idx,
         start,
         end,
-        color
+        color,
+        partialLeft,
+        partialRight
       };
     } else {
       current.endIndex = idx;
@@ -789,16 +797,36 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 
 const groupBandClass = (color: HabitTileState['color']) => {
   if (color === 'success') {
-    return 'bg-[var(--journal-green-bg)] border-[color-mix(in_srgb,var(--journal-green-bg)_70%,transparent)]';
+    return 'bg-[var(--journal-green-bg)] border-[var(--journal-green-bg)]';
   }
   if (color === 'warning') {
-    return 'bg-[var(--journal-yellow-bg)] border-[color-mix(in_srgb,var(--journal-yellow-bg)_70%,transparent)]';
+    return 'bg-[var(--journal-yellow-bg)] border-[var(--journal-yellow-bg)]';
   }
   if (color === 'error') {
-    return 'bg-[var(--journal-red-bg)] border-[color-mix(in_srgb,var(--journal-red-bg)_70%,transparent)]';
+    return 'bg-[var(--journal-red-bg)] border-[var(--journal-red-bg)]';
   }
   // neutral: show a subtle grouping band.
-  return 'bg-[var(--ui-color-neutral-700)] border-default';
+  return 'bg-[var(--journal-neutral-bg)] border-default/60';
+};
+
+const groupBandShapeClass = (span: HabitPeriodSpan) => {
+  const left = span.partialLeft;
+  const right = span.partialRight;
+
+  // Partial periods get square edge and a slightly softer presence.
+  if (left && right) {
+    // Window fully inside a much longer period.
+    return 'rounded-none border-l-0 border-r-0 opacity-80';
+  }
+  if (left) {
+    return 'rounded-r-sm rounded-l-none border-l-0 opacity-80';
+  }
+  if (right) {
+    return 'rounded-l-sm rounded-r-none border-r-0 opacity-80';
+  }
+
+  // Fully contained period.
+  return 'rounded-sm';
 };
 
 const pageLeft = () => {
@@ -1069,7 +1097,7 @@ async function handleDeleteHabit(habit: Habit) {
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid gap-1.5 h-full"
+                      class="pointer-events-none absolute inset-0 grid items-center -mx-1 gap-1.5 h-full"
                       :style="timelineColsStyle"
                     >
                       <div
@@ -1079,8 +1107,8 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="w-full h-[75%] rounded-lg  "
-                          :class="groupBandClass(span.color)"
+                          class="w-full h-[75%] border"
+                          :class="[groupBandClass(span.color), groupBandShapeClass(span)]"
                         />
                       </div>
                     </div>
@@ -1095,7 +1123,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
                         <button
-                          class="rounded-sm border box-border cursor-pointer shadow-sm hover:shadow-md flex items-center justify-center relative hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+                          class="rounded-sm border box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
                           :class="[
                             colorClass(tileStateFor(habit, d)),
                             d === todayKey ? 'h-8.5 w-8.5 ring-2 ring-primary/70' : 'h-9 w-9'

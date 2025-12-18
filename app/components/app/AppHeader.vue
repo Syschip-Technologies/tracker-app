@@ -242,7 +242,7 @@ const darkThemeButtonClasses = computed(() => [
               :items="monthItemsForYear"
               placeholder="Month"
               size="md"
-              class="w-fit min-w-0 font-medium border-none"
+              class="w-fit min-w-0 font-medium"
             />
           </Transition>
           <USelect
