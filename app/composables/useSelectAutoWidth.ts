@@ -10,11 +10,11 @@ type UseSelectAutoWidthOptions = {
   element?: MaybeRefOrGetter<HTMLElement | null>;
   /**
    * Optional selector to locate the node that contains the displayed label.
-   * Defaults to first <span> with non-empty text.
+   * Defaults to a best-effort value span in the trigger.
    */
   valueNodeSelector?: string;
-  minPx?: number;      // minimum width in px
-  maxPx?: number;      // maximum width in px
+  minPx?: number; // minimum width in px
+  maxPx?: number; // maximum width in px
 };
 
 /**
@@ -25,12 +25,7 @@ export function useSelectAutoWidth(
   optionsSource: MaybeRefOrGetter<Option[]>,
   opts: UseSelectAutoWidthOptions = {}
 ) {
-  const {
-    element,
-    valueNodeSelector,
-    minPx = 96,
-    maxPx = 320
-  } = opts;
+  const { element, valueNodeSelector, minPx = 96, maxPx = 320 } = opts;
 
   const widthPx = ref<number | null>(null);
   const width = computed(() => (widthPx.value == null ? null : `${widthPx.value}px`));
@@ -46,19 +41,20 @@ export function useSelectAutoWidth(
       const el = root.querySelector(valueNodeSelector);
       if (el instanceof HTMLElement) return el;
     }
-    const spans = Array.from(root.querySelectorAll('span'));
-    const textSpan = spans.find((el) => (el.textContent ?? '').trim().length > 0);
-    return textSpan ?? root;
+    const childSpans = Array.from(root.children).filter((el) => el instanceof HTMLElement && el.tagName === 'SPAN') as HTMLElement[];
+    const textSpan = childSpans.find((el) => (el.textContent ?? '').trim().length > 0);
+    // Common USelect structure: [leading?, value, trailing?]
+    return textSpan ?? childSpans[1] ?? childSpans[0] ?? root;
   };
 
-  const measureFromElementClone = async (trigger: HTMLElement) => {
-    const labels = getLabels();
-    if (!labels.length) {
-      widthPx.value = minPx;
-      return;
-    }
+  const measure = async () => {
+    if (typeof window === 'undefined') return;
+    const trigger = element ? toValue(element) : null;
+    if (!trigger) return;
 
-    // Ensure DOM is stable (especially when toggling show/hide)
+    const labels = getLabels();
+    if (!labels.length) return;
+
     await nextTick();
 
     const container = document.createElement('div');
@@ -72,21 +68,17 @@ export function useSelectAutoWidth(
 
     try {
       const clone = trigger.cloneNode(true) as HTMLElement;
-      // Remove any inline width constraints so it can size naturally
-      clone.style.width = 'auto';
+      // Ensure the clone sizes to content (ignore any injected/fixed widths).
+      clone.style.width = 'max-content';
       clone.style.minWidth = '0';
       clone.style.maxWidth = 'none';
-
-      // Avoid duplicate ids if any
-      clone.removeAttribute('id');
-
       container.appendChild(clone);
+
       const valueNode = findValueNode(clone);
 
       let max = 0;
       for (const label of labels) {
         valueNode.textContent = label;
-        // force layout read
         const w = clone.getBoundingClientRect().width;
         if (w > max) max = w;
       }
@@ -96,13 +88,6 @@ export function useSelectAutoWidth(
     } finally {
       container.remove();
     }
-  };
-
-  const measure = async () => {
-    if (typeof window === 'undefined') return;
-    const trigger = element ? toValue(element) : null;
-    if (!trigger) return;
-    await measureFromElementClone(trigger);
   };
 
   // Initial measure on mount, and whenever options change
