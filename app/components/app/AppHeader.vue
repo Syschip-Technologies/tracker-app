@@ -124,42 +124,31 @@ const monthItemsForYear = computed(() => {
   }
   return items;
 });
-const { widestLabel: widestMonthLabel, labelForValue: monthLabelForValue } = useSelectLabelSizing(monthItemsForYear);
-
-const coerceInt = (value: unknown): number | null => {
-  if (typeof value === 'number') {
-    const n = Number.isFinite(value) ? Math.trunc(value) : NaN;
-    return Number.isFinite(n) ? n : null;
-  }
-  if (typeof value === 'string') {
-    const n = Number.parseInt(value, 10);
-    return Number.isFinite(n) ? n : null;
-  }
-  if (value && typeof value === 'object') {
-    const v = (value as any).value ?? (value as any).id ?? (value as any).key;
-    return coerceInt(v);
-  }
-  return null;
-};
-
-const displayMonthLabel = (modelValue: unknown) => {
-  const normalized = coerceInt(modelValue);
-  if (normalized == null) return '';
-  return monthLabelForValue(normalized);
-};
-
+const monthSelectRef = ref<any>(null);
+const monthSelectEl = computed<HTMLElement | null>(() => {
+  if (!import.meta.client) return null;
+  const root = monthSelectRef.value?.$el as HTMLElement | undefined;
+  if (!(root instanceof HTMLElement)) return null;
+  const button = root.querySelector?.('button');
+  return (button instanceof HTMLElement ? button : root);
+});
+const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, { element: monthSelectEl });
 const yearModel = computed({
   get: () => year.value,
   set: (value: number | string) => {
-    const numeric = coerceInt(value);
-    if (numeric != null) setYear(numeric);
+    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+    if (!Number.isNaN(numeric)) {
+      setYear(numeric);
+    }
   }
 });
 const monthModel = computed({
   get: () => month.value,
   set: (value: number | string) => {
-    const numeric = coerceInt(value);
-    if (numeric != null) setMonth(numeric);
+    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+    if (!Number.isNaN(numeric)) {
+      setMonth(numeric);
+    }
   }
 });
 const handlePrev = () => {
@@ -258,32 +247,15 @@ const darkThemeButtonClasses = computed(() => [
           <Transition name="fade">
             <USelect
               v-if="showMonths"
+              ref="monthSelectRef"
               v-model="monthModel"
               :items="monthItemsForYear"
               placeholder="Month"
               size="md"
               class="font-medium"
               :ui="{ content: 'min-w-fit' }"
-              :style="{ '--month-select-extra': '0.5rem' }"
-            >
-              <template #default="{ modelValue, ui }">
-                <span class="inline-grid">
-                  <span
-                    class="col-start-1 row-start-1"
-                    :class="modelValue ? ui.value({}) : ui.placeholder({})"
-                  >
-                    {{ modelValue ? (displayMonthLabel(modelValue) || 'Month') : 'Month' }}
-                  </span>
-                  <span
-                    class="col-start-1 row-start-1 invisible whitespace-nowrap"
-                    :style="{ paddingRight: 'var(--month-select-extra)' }"
-                    aria-hidden="true"
-                  >
-                    {{ widestMonthLabel }}
-                  </span>
-                </span>
-              </template>
-            </USelect>
+              :style="monthSelectWidth ? { width: `calc(${monthSelectWidth} + 0.5rem)` } : undefined"
+            />
           </Transition>
           <USelect
             v-model="yearModel"

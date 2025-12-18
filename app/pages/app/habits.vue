@@ -797,16 +797,23 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 
 const groupBandClass = (color: HabitTileState['color']) => {
   if (color === 'success') {
-    return 'bg-[var(--journal-green-bg)] border-[var(--habit-period-success-border)]';
+    return 'bg-[var(--journal-green-bg)] border-[var(--journal-green-bg)]';
   }
   if (color === 'warning') {
-    return 'bg-[var(--journal-yellow-bg)] border-[var(--habit-period-warning-border)]';
+    return 'bg-[var(--journal-yellow-bg)] border-[var(--journal-yellow-bg)]';
   }
   if (color === 'error') {
-    return 'bg-[var(--journal-red-bg)] border-[var(--habit-period-error-border)]';
+    return 'bg-[var(--journal-red-bg)] border-[var(--journal-red-bg)]';
   }
-  // neutral: outline only, no fill.
-  return 'bg-transparent border-[var(--habit-period-neutral-border)]';
+  // neutral: use dedicated habit band neutral token.
+  return 'bg-[var(--habit-period-neutral-bg)] border-default/60';
+};
+
+const bandBorderColor = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'var(--journal-green-bg)';
+  if (color === 'warning') return 'var(--journal-yellow-bg)';
+  if (color === 'error') return 'var(--journal-red-bg)';
+  return 'var(--habit-period-neutral-bg)';
 };
 
 const groupBandShapeClass = (span: HabitPeriodSpan) => {
@@ -1121,18 +1128,21 @@ async function handleDeleteHabit(habit: Habit) {
                       :style="timelineColsStyle"
                     >
                       <div
-                        v-for="span in spansForHabit(habit)"
+                        v-for="(span, spanIndex) in spansForHabit(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
                         class="relative h-full"
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border border-solid"
+                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border border-solid border-[var(--ui-color-neutral-500)]"
                           :class="[
                             bandXClass(),
-                            groupBandClass(span.color),
-                            groupBandShapeClass(span)
+                            // groupBandClass(span.color),
+                            groupBandShapeClass(span),
+                            span.partialLeft ? 'habit-period-band--partial-left' : '',
+                            span.partialRight ? 'habit-period-band--partial-right' : ''
                           ]"
+                          :style="{ '--habit-period-border-color': bandBorderColor(span.color) }"
                         />
                       </div>
                     </div>

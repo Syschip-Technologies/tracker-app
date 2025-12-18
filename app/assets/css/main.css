@@ -56,10 +56,7 @@
   --journal-green-badge: var(--color-green-300);
 
   /* Habits timeline period bands */
-  --habit-period-neutral-border: color-mix(in srgb, var(--ui-text-muted) 55%, transparent);
-  --habit-period-success-border: color-mix(in srgb, var(--journal-green-bg) 78%, black);
-  --habit-period-warning-border: color-mix(in srgb, var(--journal-yellow-bg) 78%, black);
-  --habit-period-error-border: color-mix(in srgb, var(--journal-red-bg) 78%, black);
+  --habit-period-neutral-bg: var(--ui-color-neutral-700);
 
   /* Brand mapping */
   --ui-primary: var(--ui-color-primary-500);
@@ -104,10 +101,7 @@
   --journal-neutral-fg: var(--ui-text);
 
   /* Habits timeline period bands */
-  --habit-period-neutral-border: color-mix(in srgb, var(--ui-text-muted) 55%, transparent);
-  --habit-period-success-border: color-mix(in srgb, var(--journal-green-bg) 78%, black);
-  --habit-period-warning-border: color-mix(in srgb, var(--journal-yellow-bg) 78%, black);
-  --habit-period-error-border: color-mix(in srgb, var(--journal-red-bg) 78%, black);
+  --habit-period-neutral-bg: var(--ui-color-neutral-700);
 
   /* Journal badge tokens (dark) */
   --journal-red-badge: var(--color-red-700);
@@ -350,6 +344,42 @@ body {
   transform: translate(50%, -50%);
   clip-path: inset(0 0 0 50%);
   z-index: 20;
+}
+
+/* Habits period band stubs for partial cadence windows */
+.habit-period-band {
+  position: relative;
+}
+.habit-period-band--partial-left::before,
+.habit-period-band--partial-left::after,
+.habit-period-band--partial-right::before,
+.habit-period-band--partial-right::after {
+  content: '';
+  position: absolute;
+  height: 0;
+  border-top-style: dashed;
+  /* border-top-width: 3px; */
+  /* border-top-color: var(--habit-period-neutral-bg); */
+}
+.habit-period-band--partial-left::before {
+  top: 0;
+  left: -14px;
+  right: 100%;
+}
+.habit-period-band--partial-left::after {
+  bottom: 0;
+  left: -14px;
+  right: 100%;
+}
+.habit-period-band--partial-right::before {
+  top: 0;
+  left: 100%;
+  right: 14px;
+}
+.habit-period-band--partial-right::after {
+  bottom: 0;
+  left: 100%;
+  right: 14px;
 }
 
 /* Landing page hero flip transition */
