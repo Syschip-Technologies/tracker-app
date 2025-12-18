@@ -870,20 +870,9 @@ const timelineColsStyle = computed(() => {
 // inter-period visual gap than the tile gap.
 //
 // This uses only structural positioning + Tailwind calc widths (no pixel math):
-// - internal bands widen into the adjacent column gaps by 4px per side
-// - first/last bands widen only toward the inside (so edges don't overshoot)
-const bandXClass = (spanIndex: number, spanCount: number) => {
-  if (spanCount <= 1) {
-    return 'left-0 w-full';
-  }
-  if (spanIndex === 0) {
-    return 'left-0 w-[calc(100%+0.25rem)]';
-  }
-  if (spanIndex === spanCount - 1) {
-    return 'right-0 w-[calc(100%+0.25rem)]';
-  }
-  return 'left-1/2 -translate-x-1/2 w-[calc(100%+0.5rem)]';
-};
+// widen every band symmetrically into the adjacent day gaps by 4px/side so the
+// tile-to-band border spacing is consistent even for first/last periods.
+const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+0.5rem)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -1147,7 +1136,7 @@ async function handleDeleteHabit(habit: Habit) {
                         <div
                           class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border"
                           :class="[
-                            bandXClass(spanIndex, spansForHabit(habit).length),
+                            bandXClass(),
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
                             span.partialLeft ? 'habit-period-band--partial-left' : '',

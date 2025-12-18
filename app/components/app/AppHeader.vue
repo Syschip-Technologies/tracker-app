@@ -124,7 +124,14 @@ const monthItemsForYear = computed(() => {
   }
   return items;
 });
+const monthSelectRef = ref<any>(null);
+const monthSelectEl = computed<HTMLElement | null>(() => {
+  if (!import.meta.client) return null;
+  const el = monthSelectRef.value?.$el as HTMLElement | undefined;
+  return el instanceof HTMLElement ? el : null;
+});
 const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, {
+  element: monthSelectEl,
   paddingPx: 32,
   minPx: 96,
   maxPx: 320
@@ -243,6 +250,7 @@ const darkThemeButtonClasses = computed(() => [
           <Transition name="fade">
             <USelect
               v-if="showMonths"
+              ref="monthSelectRef"
               v-model="monthModel"
               :items="monthItemsForYear"
               placeholder="Month"
