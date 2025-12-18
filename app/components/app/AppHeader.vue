@@ -133,6 +133,7 @@ const monthSelectEl = computed<HTMLElement | null>(() => {
 const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, {
   element: monthSelectEl,
   paddingPx: 32,
+  extraRem: 0.5,
   minPx: 96,
   maxPx: 320
 });
