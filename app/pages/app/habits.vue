@@ -113,12 +113,6 @@ const DAY_WIDTH_PX = 36; // tile width (px)
 const DAY_GAP_PX = 12; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
-// Visual gap between cadence period bands, independent of the tile gap.
-// Note: Must be <= DAY_GAP_PX to avoid overlaps. (If we ever want larger, we
-// should shrink bands symmetrically instead.)
-const PERIOD_BAND_GAP_PX = 4; // matches Tailwind gap-1 (4px)
-const PERIOD_BAND_OVERHANG_PX = Math.max(0, (DAY_GAP_PX - PERIOD_BAND_GAP_PX) / 2);
-
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = useState<number>('habits.timeline.visibleCount', () => 0);
 const windowStart = useState<number>('habits.timeline.windowStart', () => 0);
@@ -872,24 +866,34 @@ const timelineColsStyle = computed(() => {
   };
 });
 
-const timelineWidthPx = computed(() => {
-  const count = visibleDays.value.length || 0;
-  if (!count) return 0;
-  return count * DAY_WIDTH_PX + (count - 1) * DAY_GAP_PX;
-});
-
-const periodBandsOverlayWidthPx = computed(() => {
-  const base = timelineWidthPx.value;
-  if (!base) return 0;
-  return base + 2 * PERIOD_BAND_OVERHANG_PX;
-});
-
-const periodBandLeftPx = (span: HabitPeriodSpan) => span.startIndex * TILE_SLOT_PX;
-const periodBandWidthPx = (span: HabitPeriodSpan) => {
-  const dayCount = span.endIndex - span.startIndex + 1;
-  const base = dayCount * DAY_WIDTH_PX + (dayCount - 1) * DAY_GAP_PX;
-  return base + 2 * PERIOD_BAND_OVERHANG_PX;
+// Keep period bands centered over their tile span while allowing a smaller
+// inter-period visual gap than the tile gap.
+//
+// This uses only structural positioning + Tailwind calc widths (no pixel math):
+// - internal bands widen into the adjacent column gaps by 4px per side
+// - first/last bands widen only toward the inside (so edges don't overshoot)
+const bandXClass = (spanIndex: number, spanCount: number) => {
+  if (spanCount <= 1) {
+    return 'left-0 w-full';
+  }
+  if (spanIndex === 0) {
+    return 'left-0 w-[calc(100%+0.25rem)]';
+  }
+  if (spanIndex === spanCount - 1) {
+    return 'right-0 w-[calc(100%+0.25rem)]';
+  }
+  return 'left-1/2 -translate-x-1/2 w-[calc(100%+0.5rem)]';
 };
+
+const habitPeriodSpansById = computed(() => {
+  const map = new Map<string, HabitPeriodSpan[]>();
+  for (const habit of habits.value ?? []) {
+    map.set(habit.id, habitPeriodSpans(habit));
+  }
+  return map;
+});
+
+const spansForHabit = (habit: Habit) => habitPeriodSpansById.value.get(habit.id) ?? [];
 
 const handleScrollbarInput = (event: Event) => {
   const target = event.target as HTMLInputElement | null;
@@ -1130,28 +1134,26 @@ async function handleDeleteHabit(habit: Habit) {
                   <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
-                      v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0"
+                      v-if="spansForHabit(habit).length"
+                      class="pointer-events-none absolute inset-0 grid items-center gap-0"
+                      :style="timelineColsStyle"
                     >
                       <div
-                        class="absolute inset-y-0 left-1/2 h-full -translate-x-1/2"
-                        :style="{ width: `${periodBandsOverlayWidthPx}px` }"
+                        v-for="(span, spanIndex) in spansForHabit(habit)"
+                        :key="`${habit.id}-${span.start}-${span.end}`"
+                        class="relative h-full"
+                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          v-for="span in habitPeriodSpans(habit)"
-                          :key="`${habit.id}-${span.start}-${span.end}`"
                           class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border"
                           :class="[
+                            bandXClass(spanIndex, spansForHabit(habit).length),
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
                             span.partialLeft ? 'habit-period-band--partial-left' : '',
                             span.partialRight ? 'habit-period-band--partial-right' : ''
                           ]"
-                          :style="{
-                            left: `${periodBandLeftPx(span)}px`,
-                            width: `${periodBandWidthPx(span)}px`,
-                            '--habit-period-border-color': bandBorderColor(span.color)
-                          }"
+                          :style="{ '--habit-period-border-color': bandBorderColor(span.color) }"
                         />
                       </div>
                     </div>
