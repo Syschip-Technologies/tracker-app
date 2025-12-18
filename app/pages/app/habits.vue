@@ -915,7 +915,7 @@ async function handleDeleteHabit(habit: Habit) {
 </script>
 
 <template>
-  <section class="-mt-6 pb-6 sm:-mt-8">
+  <section>
     <ClientOnly>
       <template #fallback>
         <div class="px-4 sm:px-6 lg:px-8 py-8">
