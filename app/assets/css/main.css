@@ -358,28 +358,28 @@ body {
   position: absolute;
   height: 0;
   border-top-style: dashed;
-  border-top-width: 2px;
-  border-top-color: var(--habit-period-border-color, currentColor);
+  border-top-width: 3px;
+  border-top-color: color-mix(in srgb, var(--habit-period-border-color, currentColor) 85%, white);
 }
 .habit-period-band--partial-left::before {
-  top: 0.125rem;
-  left: -10px;
+  top: 0;
+  left: -14px;
   right: 100%;
 }
 .habit-period-band--partial-left::after {
-  bottom: 0.125rem;
-  left: -10px;
+  bottom: 0;
+  left: -14px;
   right: 100%;
 }
 .habit-period-band--partial-right::before {
-  top: 0.125rem;
+  top: 0;
   left: 100%;
-  right: -10px;
+  right: -14px;
 }
 .habit-period-band--partial-right::after {
-  bottom: 0.125rem;
+  bottom: 0;
   left: 100%;
-  right: -10px;
+  right: -14px;
 }
 
 /* Landing page hero flip transition */
