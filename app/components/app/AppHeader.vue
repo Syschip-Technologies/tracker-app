@@ -245,6 +245,7 @@ const darkThemeButtonClasses = computed(() => [
               size="md"
               class="font-medium"
               :ui="{ content: 'min-w-fit' }"
+              :style="{ '--month-select-extra': '0.5rem' }"
             >
               <template #default="{ modelValue, ui }">
                 <span class="inline-grid">
@@ -256,7 +257,7 @@ const darkThemeButtonClasses = computed(() => [
                   </span>
                   <span
                     class="col-start-1 row-start-1 invisible whitespace-nowrap"
-                    :style="{ paddingRight: '0.5rem' }"
+                    :style="{ paddingRight: 'var(--month-select-extra)' }"
                     aria-hidden="true"
                   >
                     {{ widestMonthLabel }}

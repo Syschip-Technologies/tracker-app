@@ -32,6 +32,14 @@ export function useSelectLabelSizing<T = DefaultSelectItem>(
   const labelOf = opts.labelOf ?? ((it: T) => defaultLabelOf(it as unknown as DefaultSelectItem));
   const valueOf = opts.valueOf ?? ((it: T) => defaultValueOf(it as unknown as DefaultSelectItem));
 
+  const safeToValue = (): unknown => {
+    try {
+      return toValue(itemsSource);
+    } catch {
+      return [];
+    }
+  };
+
   const normalizeItems = (raw: unknown): T[] => {
     if (!Array.isArray(raw)) return [];
     // USelect supports grouped items (array of arrays). Avoid .flat/.some on
@@ -49,6 +57,22 @@ export function useSelectLabelSizing<T = DefaultSelectItem>(
     return out;
   };
 
+  const safeLabelOf = (item: T): string => {
+    try {
+      return String(labelOf(item) ?? '');
+    } catch {
+      return '';
+    }
+  };
+
+  const safeValueOf = (item: T): unknown => {
+    try {
+      return valueOf(item);
+    } catch {
+      return undefined;
+    }
+  };
+
   const equalsValue = (a: unknown, b: unknown) => {
     if (a === b) return true;
     if (a == null || b == null) return false;
@@ -56,18 +80,20 @@ export function useSelectLabelSizing<T = DefaultSelectItem>(
   };
 
   const widestLabel = computed(() => {
-    const items = normalizeItems(toValue(itemsSource));
-    return items.reduce((best, it) => {
-      const label = labelOf(it) ?? '';
-      return label.length > best.length ? label : best;
-    }, '');
+    const items = normalizeItems(safeToValue());
+    let best = '';
+    for (const it of items) {
+      const label = safeLabelOf(it);
+      if (label.length > best.length) best = label;
+    }
+    return best;
   });
 
   const labelForValue = (value: unknown) => {
     if (value == null) return '';
-    const items = normalizeItems(toValue(itemsSource));
-    const found = items.find((it) => equalsValue(valueOf(it), value));
-    return found ? (labelOf(found) ?? '') : '';
+    const items = normalizeItems(safeToValue());
+    const found = items.find((it) => equalsValue(safeValueOf(it), value));
+    return found ? safeLabelOf(found) : '';
   };
 
   return { widestLabel, labelForValue, labelOf, valueOf };
