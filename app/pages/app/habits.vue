@@ -110,7 +110,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 15; // horizontal gap between days (px), matches Tailwind gap-3
+const DAY_GAP_PX = 18; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -865,7 +865,7 @@ const timelineColsStyle = computed(() => {
 // This uses only structural positioning + Tailwind calc widths (no pixel math):
 // widen every band symmetrically into the adjacent day gaps by 4px/side so the
 // tile-to-band border spacing is consistent even for first/last periods.
-const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+0.6rem)]';
+const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+0.8rem)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -1014,7 +1014,7 @@ async function handleDeleteHabit(habit: Habit) {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageLeft"
-                  class="absolute left-2.5 top-[55%] -translate-y-1/2 backdrop-blur"
+                  class="absolute left-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
                   @click="pageLeft"
                 />
                 <UButton
@@ -1023,7 +1023,7 @@ async function handleDeleteHabit(habit: Habit) {
                   variant="ghost"
                   size="xs"
                   :disabled="!canPageRight"
-                  class="absolute right-2.5 top-[55%] -translate-y-1/2 backdrop-blur"
+                  class="absolute right-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
                   @click="pageRight"
                 />
               </div>

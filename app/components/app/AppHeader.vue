@@ -114,24 +114,25 @@ const breadcrumbItems = computed(() => {
 
 const showMonthsPopover = ref(false);
 const yearItems = computed(() => availableYears.value.map((y) => ({ label: String(y), value: y })));
-const monthItemsForYear = computed(() => {
-  const items = monthOptions.slice();
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  if (year.value === currentYear) {
-    return items.filter((m) => (m.value as number) <= currentMonth);
-  }
-  return items;
-});
-const monthSelectRef = ref<any>(null);
-const monthSelectEl = computed<HTMLElement | null>(() => {
-  if (!import.meta.client) return null;
-  const root = monthSelectRef.value?.$el as HTMLElement | undefined;
-  if (!(root instanceof HTMLElement)) return null;
-  const button = root.querySelector?.('button');
-  return (button instanceof HTMLElement ? button : root);
-});
+	const monthItemsForYear = computed(() => {
+	  const items = monthOptions.slice();
+	  const now = new Date();
+	  const currentYear = now.getFullYear();
+	  const currentMonth = now.getMonth() + 1;
+	  if (year.value === currentYear) {
+	    return items.filter((m) => (m.value as number) <= currentMonth);
+	  }
+	  return items;
+	});
+	const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItemsForYear, { placeholder: 'Month' });
+	const monthSelectRef = ref<any>(null);
+	const monthSelectEl = computed<HTMLElement | null>(() => {
+	  if (!import.meta.client) return null;
+	  const root = monthSelectRef.value?.$el as HTMLElement | undefined;
+	  if (!(root instanceof HTMLElement)) return null;
+	  const button = root.querySelector?.('button');
+	  return (button instanceof HTMLElement ? button : root);
+	});
 // const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, { element: monthSelectEl });
 const yearModel = computed({
   get: () => year.value,
@@ -244,17 +245,29 @@ const darkThemeButtonClasses = computed(() => [
             :disabled="!showMonths"
             @click="handlePrev"
           />
-          <Transition name="fade">
-            <USelect
-              v-if="showMonths"
-              v-model="monthModel"
-              :items="monthItemsForYear"
-              placeholder="Month"
-              size="md"
-              class="font-medium"
-              :ui="{ content: 'min-w-fit' }"
-            />
-          </Transition>
+	          <Transition name="fade">
+	            <USelect
+	              v-if="showMonths"
+	              v-model="monthModel"
+	              :items="monthItemsForYear"
+	              placeholder="Month"
+	              size="md"
+	              class="w-fit min-w-0 font-medium"
+	              :ui="{ content: 'min-w-fit' }"
+	              :style="{ '--month-select-extra': '0.25rem' }"
+	            >
+	              <template #default="{ modelValue, ui }">
+	                <SelectWidestTrigger
+	                  :model-value="modelValue"
+	                  :ui="ui"
+	                  placeholder="Month"
+	                  :label="monthLabelForModelValue(modelValue)"
+	                  :sizer-text="monthSelectSizerText"
+	                  extra="var(--month-select-extra)"
+	                />
+	              </template>
+	            </USelect>
+	          </Transition>
           <USelect
             v-model="yearModel"
             :items="yearItems"
