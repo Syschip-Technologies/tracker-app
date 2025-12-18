@@ -55,6 +55,9 @@
   --journal-yellow-badge: var(--color-orange-300);
   --journal-green-badge: var(--color-green-300);
 
+  /* Habits timeline period bands */
+  --habit-period-neutral-bg: var(--ui-color-neutral-700);
+
   /* Brand mapping */
   --ui-primary: var(--ui-color-primary-500);
   --ui-primary-foreground: var(--color-white);
@@ -96,6 +99,9 @@
   --journal-green-text: var(--color-white); /* Card text: whitest token */
   --journal-neutral-bg: var(--ui-bg-muted);
   --journal-neutral-fg: var(--ui-text);
+
+  /* Habits timeline period bands */
+  --habit-period-neutral-bg: var(--ui-color-neutral-700);
 
   /* Journal badge tokens (dark) */
   --journal-red-badge: var(--color-red-700);
@@ -338,6 +344,42 @@ body {
   transform: translate(50%, -50%);
   clip-path: inset(0 0 0 50%);
   z-index: 20;
+}
+
+/* Habits period band stubs for partial cadence windows */
+.habit-period-span {
+  position: relative;
+}
+.habit-period-span--partial-left::before,
+.habit-period-span--partial-left::after,
+.habit-period-span--partial-right::before,
+.habit-period-span--partial-right::after {
+  content: '';
+  position: absolute;
+  height: 0;
+  border-top-style: dashed;
+  border-top-width: 1px;
+  border-top-color: var(--habit-period-border-color, currentColor);
+}
+.habit-period-span--partial-left::before {
+  top: 1px;
+  left: -6px;
+  right: 100%;
+}
+.habit-period-span--partial-left::after {
+  bottom: 1px;
+  left: -6px;
+  right: 100%;
+}
+.habit-period-span--partial-right::before {
+  top: 1px;
+  left: 100%;
+  right: -6px;
+}
+.habit-period-span--partial-right::after {
+  bottom: 1px;
+  left: 100%;
+  right: -6px;
 }
 
 /* Landing page hero flip transition */
