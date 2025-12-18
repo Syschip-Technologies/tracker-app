@@ -19,7 +19,7 @@ export function useSelectAutoWidth(
   opts: UseSelectAutoWidthOptions = {}
 ) {
   const {
-    font = "14px 'Outfit', sans-serif",
+    font,
     paddingPx = 28, // allow for caret + internal padding
     minPx = 96,
     maxPx = 320
@@ -47,7 +47,29 @@ export function useSelectAutoWidth(
       width.value = `${minPx}px`;
       return;
     }
-    ctx.font = font;
+    const fontFamily = (() => {
+      try {
+        const css = getComputedStyle(document.documentElement).getPropertyValue('--font-sans')?.trim();
+        if (css) return css;
+      } catch {
+        // ignore
+      }
+      return 'sans-serif';
+    })();
+    const fontSize = (() => {
+      try {
+        const root = getComputedStyle(document.documentElement).getPropertyValue('--font-size-base')?.trim();
+        if (root) return root;
+        const bodySize = getComputedStyle(document.body).fontSize;
+        if (bodySize) return bodySize;
+      } catch {
+        // ignore
+      }
+      return '14px';
+    })();
+    const fontSpec = font ?? `${fontSize} ${fontFamily}`;
+
+    ctx.font = fontSpec;
     const textWidth = ctx.measureText(longest || '0').width;
     const total = Math.max(minPx, Math.min(maxPx, Math.ceil(textWidth + paddingPx)));
     width.value = `${total}px`;
