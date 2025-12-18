@@ -816,11 +816,6 @@ const bandBorderColor = (color: HabitTileState['color']) => {
   return 'var(--habit-period-neutral-bg)';
 };
 
-// Keep habit period bands centered over their tile spans while still allowing
-// an inter-period visual gap that is independent of the tile gap.
-const PERIOD_BAND_GAP_PX = 4; // 1 * 4px (Tailwind gap-1 equivalent)
-const PERIOD_BAND_EDGE_PAD_PX = PERIOD_BAND_GAP_PX / 2;
-
 const groupBandShapeClass = (span: HabitPeriodSpan) => {
   const left = span.partialLeft;
   const right = span.partialRight;
@@ -1116,14 +1111,10 @@ async function handleDeleteHabit(habit: Habit) {
                         v-for="span in habitPeriodSpans(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
                         class="flex items-center h-full"
-                        :style="{
-                          gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}`,
-                          '--habit-period-pad-left': `${PERIOD_BAND_EDGE_PAD_PX}px`,
-                          '--habit-period-pad-right': `${PERIOD_BAND_EDGE_PAD_PX}px`
-                        }"
+                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band w-full h-[75%] border"
+                          class="habit-period-band -mx-1 w-full h-[75%] border"
                           :class="[
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
