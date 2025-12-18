@@ -1110,19 +1110,18 @@ async function handleDeleteHabit(habit: Habit) {
                       <div
                         v-for="span in habitPeriodSpans(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
-                        class="habit-period-span flex items-center h-full"
-                        :class="[
-                          span.partialLeft ? 'habit-period-span--partial-left' : '',
-                          span.partialRight ? 'habit-period-span--partial-right' : ''
-                        ]"
-                        :style="{
-                          gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}`,
-                          '--habit-period-border-color': bandBorderColor(span.color)
-                        }"
+                        class="flex items-center h-full"
+                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="w-full h-[75%] border"
-                          :class="[groupBandClass(span.color), groupBandShapeClass(span)]"
+                          class="habit-period-band w-full h-[75%] border"
+                          :class="[
+                            groupBandClass(span.color),
+                            groupBandShapeClass(span),
+                            span.partialLeft ? 'habit-period-band--partial-left' : '',
+                            span.partialRight ? 'habit-period-band--partial-right' : ''
+                          ]"
+                          :style="{ '--habit-period-border-color': bandBorderColor(span.color) }"
                         />
                       </div>
                     </div>

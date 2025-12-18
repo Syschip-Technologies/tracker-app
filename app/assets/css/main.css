@@ -347,39 +347,39 @@ body {
 }
 
 /* Habits period band stubs for partial cadence windows */
-.habit-period-span {
+.habit-period-band {
   position: relative;
 }
-.habit-period-span--partial-left::before,
-.habit-period-span--partial-left::after,
-.habit-period-span--partial-right::before,
-.habit-period-span--partial-right::after {
+.habit-period-band--partial-left::before,
+.habit-period-band--partial-left::after,
+.habit-period-band--partial-right::before,
+.habit-period-band--partial-right::after {
   content: '';
   position: absolute;
   height: 0;
   border-top-style: dashed;
-  border-top-width: 1px;
+  border-top-width: 2px;
   border-top-color: var(--habit-period-border-color, currentColor);
 }
-.habit-period-span--partial-left::before {
-  top: 1px;
-  left: -6px;
+.habit-period-band--partial-left::before {
+  top: 0.125rem;
+  left: -10px;
   right: 100%;
 }
-.habit-period-span--partial-left::after {
-  bottom: 1px;
-  left: -6px;
+.habit-period-band--partial-left::after {
+  bottom: 0.125rem;
+  left: -10px;
   right: 100%;
 }
-.habit-period-span--partial-right::before {
-  top: 1px;
+.habit-period-band--partial-right::before {
+  top: 0.125rem;
   left: 100%;
-  right: -6px;
+  right: -10px;
 }
-.habit-period-span--partial-right::after {
-  bottom: 1px;
+.habit-period-band--partial-right::after {
+  bottom: 0.125rem;
   left: 100%;
-  right: -6px;
+  right: -10px;
 }
 
 /* Landing page hero flip transition */
