@@ -1104,7 +1104,7 @@ async function handleDeleteHabit(habit: Habit) {
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid items-center gap-3 h-full"
+                      class="pointer-events-none absolute inset-0 grid items-center gap-0 h-full"
                       :style="timelineColsStyle"
                     >
                       <div
@@ -1114,9 +1114,9 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band w-full h-[75%] border border-dashed border-white/40"
+                          class="habit-period-band w-[92%] mx-auto h-[75%] border"
                           :class="[
-                            // groupBandClass(span.color),
+                            groupBandClass(span.color),
                             groupBandShapeClass(span),
                             span.partialLeft ? 'habit-period-band--partial-left' : '',
                             span.partialRight ? 'habit-period-band--partial-right' : ''
