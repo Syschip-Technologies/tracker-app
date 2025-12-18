@@ -349,6 +349,8 @@ body {
 /* Habits period band stubs for partial cadence windows */
 .habit-period-band {
   position: relative;
+  margin-left: var(--habit-period-pad-left, 0);
+  margin-right: var(--habit-period-pad-right, 0);
 }
 .habit-period-band--partial-left::before,
 .habit-period-band--partial-left::after,
