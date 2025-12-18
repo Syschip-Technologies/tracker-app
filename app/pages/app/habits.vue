@@ -820,16 +820,16 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
   const left = span.partialLeft;
   const right = span.partialRight;
 
-  // Partial periods get square edge and a slightly softer presence.
+  // Partial periods get square edges without changing color intensity.
   if (left && right) {
     // Window fully inside a much longer period.
-    return 'rounded-none border-l-0 border-r-0 opacity-80';
+    return 'rounded-none border-l-0 border-r-0';
   }
   if (left) {
-    return 'rounded-r-sm rounded-l-none border-l-0 opacity-80';
+    return 'rounded-r-sm rounded-l-none border-l-0';
   }
   if (right) {
-    return 'rounded-l-sm rounded-r-none border-r-0 opacity-80';
+    return 'rounded-l-sm rounded-r-none border-r-0';
   }
 
   // Fully contained period.
@@ -1104,7 +1104,7 @@ async function handleDeleteHabit(habit: Habit) {
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid items-center h-full -px-8 justify-center gap-3"
+                      class="pointer-events-none absolute inset-0 grid items-center h-full -px-8 justify-center gap-1"
                       :style="timelineColsStyle"
                     >
                       <div
