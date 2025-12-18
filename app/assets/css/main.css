@@ -358,7 +358,7 @@ body {
   position: absolute;
   height: 0;
   border-top-style: dashed;
-  border-top-width: 3px;
+  /* border-top-width: 3px; */
   /* border-top-color: var(--habit-period-neutral-bg); */
 }
 .habit-period-band--partial-left::before {
@@ -374,12 +374,12 @@ body {
 .habit-period-band--partial-right::before {
   top: 0;
   left: 100%;
-  right: -14px;
+  right: 14px;
 }
 .habit-period-band--partial-right::after {
   bottom: 0;
   left: 100%;
-  right: -14px;
+  right: 14px;
 }
 
 /* Landing page hero flip transition */
