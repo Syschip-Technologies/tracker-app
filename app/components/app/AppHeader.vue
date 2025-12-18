@@ -124,6 +124,12 @@ const monthItemsForYear = computed(() => {
   }
   return items;
 });
+const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, {
+  font: "14px 'Outfit', sans-serif",
+  paddingPx: 32,
+  minPx: 96,
+  maxPx: 320
+});
 const yearModel = computed({
   get: () => year.value,
   set: (value: number | string) => {
@@ -243,6 +249,7 @@ const darkThemeButtonClasses = computed(() => [
               placeholder="Month"
               size="md"
               class="w-fit min-w-0 font-medium"
+              :style="monthSelectWidth ? { width: monthSelectWidth } : undefined"
             />
           </Transition>
           <USelect
