@@ -113,6 +113,12 @@ const DAY_WIDTH_PX = 36; // tile width (px)
 const DAY_GAP_PX = 12; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
+// Visual gap between cadence period bands, independent of the tile gap.
+// Note: Must be <= DAY_GAP_PX to avoid overlaps. (If we ever want larger, we
+// should shrink bands symmetrically instead.)
+const PERIOD_BAND_GAP_PX = 4; // matches Tailwind gap-1 (4px)
+const PERIOD_BAND_OVERHANG_PX = Math.max(0, (DAY_GAP_PX - PERIOD_BAND_GAP_PX) / 2);
+
 const timelineRef = ref<HTMLElement | null>(null);
 const visibleCount = useState<number>('habits.timeline.visibleCount', () => 0);
 const windowStart = useState<number>('habits.timeline.windowStart', () => 0);
@@ -866,6 +872,25 @@ const timelineColsStyle = computed(() => {
   };
 });
 
+const timelineWidthPx = computed(() => {
+  const count = visibleDays.value.length || 0;
+  if (!count) return 0;
+  return count * DAY_WIDTH_PX + (count - 1) * DAY_GAP_PX;
+});
+
+const periodBandsOverlayWidthPx = computed(() => {
+  const base = timelineWidthPx.value;
+  if (!base) return 0;
+  return base + 2 * PERIOD_BAND_OVERHANG_PX;
+});
+
+const periodBandLeftPx = (span: HabitPeriodSpan) => span.startIndex * TILE_SLOT_PX;
+const periodBandWidthPx = (span: HabitPeriodSpan) => {
+  const dayCount = span.endIndex - span.startIndex + 1;
+  const base = dayCount * DAY_WIDTH_PX + (dayCount - 1) * DAY_GAP_PX;
+  return base + 2 * PERIOD_BAND_OVERHANG_PX;
+};
+
 const handleScrollbarInput = (event: Event) => {
   const target = event.target as HTMLInputElement | null;
   if (!target) return;
@@ -1095,7 +1120,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :disabled="deletingId === habit.id"
                       />
                     </UDropdownMenu>
-                  </div>
+                  </div> 
                 </div>
               </div>
 
@@ -1106,24 +1131,27 @@ async function handleDeleteHabit(habit: Habit) {
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid items-center h-full gap-0"
-                      :style="timelineColsStyle"
+                      class="pointer-events-none absolute inset-0"
                     >
                       <div
-                        v-for="span in habitPeriodSpans(habit)"
-                        :key="`${habit.id}-${span.start}-${span.end}`"
-                        class="flex items-center h-full"
-                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
+                        class="absolute inset-y-0 left-1/2 h-full -translate-x-1/2"
+                        :style="{ width: `${periodBandsOverlayWidthPx}px` }"
                       >
                         <div
-                          class="habit-period-band -mx-1 w-full h-[75%] border"
+                          v-for="span in habitPeriodSpans(habit)"
+                          :key="`${habit.id}-${span.start}-${span.end}`"
+                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 border"
                           :class="[
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
                             span.partialLeft ? 'habit-period-band--partial-left' : '',
                             span.partialRight ? 'habit-period-band--partial-right' : ''
                           ]"
-                          :style="{ '--habit-period-border-color': bandBorderColor(span.color) }"
+                          :style="{
+                            left: `${periodBandLeftPx(span)}px`,
+                            width: `${periodBandWidthPx(span)}px`,
+                            '--habit-period-border-color': bandBorderColor(span.color)
+                          }"
                         />
                       </div>
                     </div>
