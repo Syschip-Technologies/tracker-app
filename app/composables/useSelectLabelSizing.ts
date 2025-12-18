@@ -34,9 +34,19 @@ export function useSelectLabelSizing<T = DefaultSelectItem>(
 
   const normalizeItems = (raw: unknown): T[] => {
     if (!Array.isArray(raw)) return [];
-    // USelect supports grouped items (array of arrays)
-    const flattened = raw.some(Array.isArray) ? (raw as unknown[]).flat() : raw;
-    return (flattened as T[]).filter(Boolean);
+    // USelect supports grouped items (array of arrays). Avoid .flat/.some on
+    // unknown values to keep this safe under all build targets.
+    const out: T[] = [];
+    for (const item of raw as unknown[]) {
+      if (Array.isArray(item)) {
+        for (const sub of item) {
+          if (sub) out.push(sub as T);
+        }
+      } else if (item) {
+        out.push(item as T);
+      }
+    }
+    return out;
   };
 
   const equalsValue = (a: unknown, b: unknown) => {
