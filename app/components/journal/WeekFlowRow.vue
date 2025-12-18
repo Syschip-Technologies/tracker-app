@@ -30,7 +30,17 @@ const MAX_CARD_WIDTH = 640;
 const TWO_LINE_TARGET_WIDTH = 156; // target width that comfortably fits two lines
 const EMPTY_CARD_TARGET = 64;
 const EMPTY_CARD_MIN = 32; // shaved by ~20px to start empties tighter
-const HORIZONTAL_PADDING = 24; // Reserve space on left and right to match other views
+const getHorizontalPaddingPx = (el: HTMLElement | null) => {
+  if (!import.meta.client || !el) return 0;
+  try {
+    const css = getComputedStyle(el);
+    const left = Number.parseFloat(css.paddingLeft || '0') || 0;
+    const right = Number.parseFloat(css.paddingRight || '0') || 0;
+    return left + right;
+  } catch {
+    return 0;
+  }
+};
 const MIN_CONTENT_WIDTH = 48;
 const HEADER_MIN_WIDTH = 74;
 const HEADER_PAD = 24; // px padding used around header text (matches JournalCard/MonthFlow)
@@ -466,9 +476,9 @@ const ensureRowFits = async (reset: boolean) => {
     }
 
     const rawRowWidth = row.clientWidth ?? row.getBoundingClientRect().width ?? 0;
-    const containerWidth = Math.max(0, rawRowWidth - (HORIZONTAL_PADDING * 2));
-  const renderedCount = showGhosts.value ? DAYS_IN_WEEK : Math.max(0, props.week.days.length);
-  const totalGap = Math.max(0, (Math.max(0, renderedCount - 1)) * GAP_SIZE_PX);
+    const containerWidth = Math.max(0, rawRowWidth - getHorizontalPaddingPx(rowRef.value));
+    const renderedCount = showGhosts.value ? DAYS_IN_WEEK : Math.max(0, props.week.days.length);
+    const totalGap = Math.max(0, (Math.max(0, renderedCount - 1)) * GAP_SIZE_PX);
     const availableForCards = Math.max(0, containerWidth - totalGap);
 
     if (availableForCards <= 0) {
@@ -652,18 +662,13 @@ const handleClick = (dateKey: string) => {
 </script>
 
 <template>
-  <div ref="containerRef" class="flex items-stretch gap-3">
+  <div ref="containerRef" class="grid grid-cols-[3.5rem_auto] -ml-4">
     <div class="flex w-8 flex-shrink-0 items-center justify-center">
       <span class="text-[11px] uppercase tracking-wide text-muted">W{{ props.week.weekNumber }}</span>
     </div>
     <div
       ref="rowRef"
-      class="flex w-full min-w-0 flex-nowrap items-stretch gap-2"
-      :style="{
-        paddingLeft: `${HORIZONTAL_PADDING}px`,
-        paddingRight: `${HORIZONTAL_PADDING}px`,
-        boxSizing: 'border-box'
-      }"
+      class="flex w-full min-w-0 flex-nowrap items-stretch space-x-2 border border-red-500"
     >
       <template v-for="(key, idx) in slotKeys" :key="key">
         <JournalCard

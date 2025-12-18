@@ -944,7 +944,6 @@ async function handleDeleteHabit(habit: Habit) {
       </div>
 
       <div
-        class="-mx-12"
         :class="loading ? 'opacity-0 pointer-events-none' : ''"
       >
         <div class="overflow-x-hidden">

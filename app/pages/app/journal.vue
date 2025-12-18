@@ -530,7 +530,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
         </div>
       </template>
 
-      <div v-if="!dataReady" class="px-4 sm:px-6 lg:px-8">
+      <div v-if="!dataReady">
         <div class="space-y-4">
           <div class="flex items-center gap-3">
             <USkeleton class="h-6 w-36" />
@@ -541,9 +541,9 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
           <USkeleton class="h-24 w-2/3" />
         </div>
       </div>
-      <div v-else class="-mx-3 sm:-mx-8 lg:-mx-12">
+      <div>
         
-        <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center px-4 sm:px-6" style="min-height: calc(100vh - var(--app-header-h, 48px));">
+        <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center" style="min-height: calc(100vh - var(--app-header-h, 48px));">
           <UCard class="w-full max-w-md text-center">
             <template #header>
               <h3 class="font-display text-lg font-semibold tracking-tight">No entries for {{ year }}</h3>
@@ -627,7 +627,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
                 <div
                   v-for="week in monthSummary.weeks"
                   :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
-                  class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-stretch gap-x-2"
+                  class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-stretch -ml-4 space-x-2"
                 >
                   <div class="flex w-8 h-full items-center justify-center">
                     <span class="text-[11px] uppercase tracking-wide text-muted">W{{ week.weekNumber }}</span>
