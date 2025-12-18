@@ -816,6 +816,11 @@ const bandBorderColor = (color: HabitTileState['color']) => {
   return 'var(--habit-period-neutral-bg)';
 };
 
+// Keep habit period bands centered over their tile spans while still allowing
+// an inter-period visual gap that is independent of the tile gap.
+const PERIOD_BAND_GAP_PX = 4; // 1 * 4px (Tailwind gap-1 equivalent)
+const PERIOD_BAND_EDGE_PAD_PX = PERIOD_BAND_GAP_PX / 2;
+
 const groupBandShapeClass = (span: HabitPeriodSpan) => {
   const left = span.partialLeft;
   const right = span.partialRight;
@@ -1098,23 +1103,23 @@ async function handleDeleteHabit(habit: Habit) {
               </div>
 
               <!-- Tiles -->
-              <div class="grid px-8 items-center border-t border-default/40 border-yellow-400 border">
+              <div class="grid px-8 items-center border-t border-default/40">
                 <div class="relative h-full">
                   <div class="habit-timeline-grid relative grid gap-3 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
                       v-if="habitPeriodSpans(habit).length"
-                      class="pointer-events-none absolute inset-0 grid items-center h-full -px-8 justify-center gap-1"
+                      class="pointer-events-none absolute inset-0 grid items-center h-full gap-3"
                       :style="timelineColsStyle"
                     >
                       <div
-                        v-for="(span, spanIndex) in habitPeriodSpans(habit)"
+                        v-for="span in habitPeriodSpans(habit)"
                         :key="`${habit.id}-${span.start}-${span.end}`"
                         class="flex items-center h-full"
                         :style="{
                           gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}`,
-                          '--habit-period-pad-left': spanIndex > 0 ? '4px' : '0px',
-                          '--habit-period-pad-right': spanIndex < habitPeriodSpans(habit).length - 1 ? '4px' : '0px'
+                          '--habit-period-pad-left': `${PERIOD_BAND_EDGE_PAD_PX}px`,
+                          '--habit-period-pad-right': `${PERIOD_BAND_EDGE_PAD_PX}px`
                         }"
                       >
                         <div
