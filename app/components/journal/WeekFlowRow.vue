@@ -668,7 +668,7 @@ const handleClick = (dateKey: string) => {
     </div>
     <div
       ref="rowRef"
-      class="flex w-full min-w-0 flex-nowrap items-stretch space-x-2 border border-red-500"
+      class="flex w-full min-w-0 flex-nowrap items-stretch space-x-2"
     >
       <template v-for="(key, idx) in slotKeys" :key="key">
         <JournalCard
