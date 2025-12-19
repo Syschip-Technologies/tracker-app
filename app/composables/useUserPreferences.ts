@@ -167,6 +167,8 @@ export function useUserPreferences() {
 
     document.documentElement.style.setProperty('--font-sans', bodyFontFamily);
     document.documentElement.style.setProperty('--font-display', titleFontFamily);
+    document.documentElement.style.setProperty('--font-title', titleFontFamily);
+    ensureFontsLoaded(bodyFont, titleFont);
 
     // Persist as cookies for SSR pre-paint (skip in demo mode to keep demo preferences ephemeral)
     if (!isDemoMode.value) {
@@ -175,6 +177,21 @@ export function useUserPreferences() {
         document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
       } catch {}
     }
+  };
+
+  const ensureFontsLoaded = (bodyFont: BodyFont, titleFont: TitleFont) => {
+    if (!import.meta.client) return;
+    try {
+      const fontSet = document.fonts;
+      if (!fontSet?.load) return;
+
+      const bodyFamily = fontMap[String(bodyFont)];
+      const titleFamily = fontMap[String(titleFont)];
+      for (const w of [400, 500, 600]) {
+        void fontSet.load(`${w} 1em "${bodyFamily}"`);
+        void fontSet.load(`${w} 1em "${titleFamily}"`);
+      }
+    } catch {}
   };
 
   const applyNeutralPalette = (palette: NeutralPalette) => {
@@ -218,6 +235,10 @@ export function useUserPreferences() {
       if (typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== merged.theme) {
         colorMode.preference = merged.theme;
       }
+      // Always ensure the active fonts are requested, even when CSS vars match,
+      // otherwise the browser can remain on fallback until a user-triggered change.
+      ensureFontsLoaded(merged.bodyFont, merged.titleFont);
+
       if (currentSans.trim() !== expectedBody || currentDisplay.trim() !== expectedTitle) {
         applyFonts(merged.bodyFont, merged.titleFont);
       }
@@ -242,6 +263,18 @@ export function useUserPreferences() {
         applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
       }
     }
+    // On a true first load there may be no cache yet, and we still want the selected
+    // fonts to be requested immediately (and set CSS vars for consistent rendering).
+    try {
+      const html = document.documentElement;
+      const hasSans = html.style.getPropertyValue('--font-sans').trim().length > 0;
+      const hasDisplay = html.style.getPropertyValue('--font-display').trim().length > 0;
+      if (!hasSans || !hasDisplay) {
+        applyFonts(state.value.bodyFont, state.value.titleFont);
+      } else {
+        ensureFontsLoaded(state.value.bodyFont, state.value.titleFont);
+      }
+    } catch {}
     isHydrated.value = true;
   }
 
