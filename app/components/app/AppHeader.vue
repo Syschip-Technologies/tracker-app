@@ -239,9 +239,9 @@ const darkThemeButtonClasses = computed(() => [
         <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"
-            variant="ghost"
+            variant="subtle"
             color="neutral"
-            size="sm"
+            size="xs"
             :disabled="!showMonths"
             @click="handlePrev"
           />
@@ -254,7 +254,7 @@ const darkThemeButtonClasses = computed(() => [
 	              size="md"
 	              class="w-fit min-w-0 font-medium text-left"
 	              :ui="{ content: 'min-w-fit' }"
-	              :style="{ '--month-select-extra': '0.25rem' }"
+	              :style="{ '--month-select-extra': '0rem' }"
 	            >
 	              <template #default="{ modelValue, ui }">
 	                <SelectWidestTrigger
@@ -277,18 +277,18 @@ const darkThemeButtonClasses = computed(() => [
           />
           <UButton
             icon="i-lucide-chevron-right"
-            variant="ghost"
+            variant="subtle"
             color="neutral"
-            size="sm"
+            size="xs"
             :disabled="!showMonths"
             @click="handleNext"
           />
           <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
             <UButton
               icon="i-lucide-chevron-down"
-              variant="ghost"
+              variant="subtle"
               color="neutral"
-              size="sm"
+              size="xs"
               :aria-expanded="showMonthsPopover"
             />
             <template #content>
@@ -306,7 +306,7 @@ const darkThemeButtonClasses = computed(() => [
       <div class="ml-auto flex items-center gap-2">
         <UButton
           v-if="isDemoMode"
-          variant="soft"
+          variant="subtle"
           color="primary"
           size="sm"
           icon="i-lucide-flask-conical"
@@ -315,7 +315,7 @@ const darkThemeButtonClasses = computed(() => [
         >
           Exit Demo
         </UButton>
-        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8, class: 'bg-neutral-50 dark:bg-neutral-800' }">
+        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8, class: 'bg-var(ui-color-neutral-50) dark:bg-neutral-800' }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
             <div class="grid grid-rows-3 w-48 p-2">

@@ -110,7 +110,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 18; // horizontal gap between days (px), matches Tailwind gap-3
+const DAY_GAP_PX = 20; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -955,7 +955,7 @@ async function handleDeleteHabit(habit: Habit) {
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative"
+                class="relative px-4"
               >
                 <div class="relative">
                   <div class="space-y-2 relative">
@@ -981,7 +981,7 @@ async function handleDeleteHabit(habit: Habit) {
 
                   <!-- Days of week + dates row -->
                   <div
-                    class="habit-timeline-grid grid gap-0"
+                    class="habit-timeline-grid grid "
                     :style="timelineColsStyle"
                   >
                     <div
@@ -1046,9 +1046,9 @@ async function handleDeleteHabit(habit: Habit) {
             <template v-for="habit in habits" :key="habit.id">
               <!-- Info + actions (sticky) -->
               <div
-                class="border-t border-default/40 sticky left-0 z-10 backdrop-blur border-r border-default/60"
+                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="grid grid-cols-[1fr_auto] items-stretch gap-2 py-3 pr-4">
+                <div class="grid grid-cols-[1fr_auto] items-stretch gap-2 py-3">
                   <div class="min-w-0 grid grid-rows-2 items-center">
                     <div class="text-sm font-semibold text-default leading-snug break-words">
                       {{ habit.title }}
@@ -1110,7 +1110,7 @@ async function handleDeleteHabit(habit: Habit) {
               </div>
 
               <!-- Tiles -->
-              <div class="grid px-8 items-center border-t border-default/40">
+              <div class="grid items-center border-t border-default/60">
                 <div class="relative h-full">
                   <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->

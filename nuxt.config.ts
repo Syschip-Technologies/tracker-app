@@ -4,6 +4,8 @@ export default defineNuxtConfig({
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
   future: { compatibilityVersion: 4 },
+  // Work around sporadic source-map WASM "unreachable" errors in dev error parsing.
+  sourcemap: { client: false, server: false },
   // Nuxt Modules
   // https://nuxt.com/modules
   alias: {
