@@ -16,6 +16,10 @@
   --font-sans-default: 'Source Sans 3', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-display-default: 'Outfit', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-title-default: var(--font-display-default);
+  /* Tailwind preflight uses --font-sans/--font-mono; set defaults so landing routes render correctly. */
+  --font-sans: var(--font-sans-default);
+  --font-display: var(--font-display-default);
+  --font-title: var(--font-title-default);
   --app-header-h: 56px;
 
   /* Color scheme */
