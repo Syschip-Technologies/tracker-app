@@ -357,19 +357,22 @@ async function confirm() {
               {{ dateInfo.dayNum || '--' }}
             </div>
             <div class="min-w-0">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 min-w-0">
                 <h3 class="text-lg font-semibold text-default leading-tight truncate">
-                  {{ dateInfo.weekday || props.date }}
+                  {{ props.habit?.title || 'Habit' }}
                 </h3>
-                <span v-if="props.date === today" class="text-xs font-medium text-muted">(Today)</span>
+                <span v-if="props.date === today" class="text-xs font-medium text-muted shrink-0">Today</span>
               </div>
-              <p class="text-sm text-muted">
-                {{ dateInfo.monthName }} {{ dateInfo.dayNum }}{{ dateInfo.year ? `, ${dateInfo.year}` : '' }}
-              </p>
-              <div class="text-sm font-medium text-default truncate">
-                {{ props.habit?.title }}
+
+              <div class="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                <span class="text-default font-medium">{{ dateInfo.weekday || '' }}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {{ dateInfo.monthName }} {{ dateInfo.dayNum }}{{ dateInfo.year ? `, ${dateInfo.year}` : '' }}
+                </span>
               </div>
-              <div v-if="goalSummary" class="text-xs text-muted leading-snug">
+
+              <div v-if="goalSummary" class="mt-1 text-xs text-muted leading-snug truncate">
                 {{ goalSummary }}
               </div>
             </div>
