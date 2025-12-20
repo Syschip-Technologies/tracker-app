@@ -707,7 +707,7 @@ const colorClass = (state: HabitTileState) => {
     return 'bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]';
   }
   // neutral / no entry
-  return 'bg-[var(--journal-neutral-bg)] border-default/60 text-[var(--journal-neutral-fg)]';
+  return 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]';
 };
 
 const isMeasureStyleHabit = (habit: Habit): boolean => {
@@ -724,30 +724,7 @@ const measureFillClass = (color: HabitTileState['color']) => {
   return 'bg-transparent';
 };
 
-const ringClassForColor = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'ring-2 ring-[color:var(--journal-green-bg)]';
-  if (color === 'warning') return 'ring-2 ring-[color:var(--journal-yellow-bg)]';
-  if (color === 'error') return 'ring-2 ring-[color:var(--journal-red-bg)]';
-  return 'ring-2 ring-[color:var(--journal-neutral-bg)]';
-};
-
-const tileRingClass = (state: HabitTileState, opts: { isToday: boolean; isSingleDay: boolean }) => {
-  if (opts.isSingleDay && state.color === 'success' && state.exceeded) {
-    return 'ring-2 ring-[color:var(--habit-exceeded-ring)]';
-  }
-  if (opts.isToday) {
-    return 'ring-2 ring-primary/70';
-  }
-  return ringClassForColor(state.color);
-};
-
-const bandRingClass = (span: HabitPeriodSpan) => {
-  const isExceeded = span.required != null && span.actual > span.required;
-  if (isExceeded) {
-    return 'ring-2 ring-[color:var(--habit-exceeded-ring)]';
-  }
-  return ringClassForColor(span.color);
-};
+const todayRingClass = (isToday: boolean) => (isToday ? 'ring-2 ring-primary/70' : '');
 
 type HabitPeriodSpan = {
   startIndex: number;
@@ -842,13 +819,13 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
   return spans;
 };
 
-const groupBandClass = (span: HabitPeriodSpan) => bandRingClass(span);
-
-const groupBandFillClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (color === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (color === 'error') return 'bg-[var(--journal-red-bg)]';
-  return 'bg-transparent';
+const groupBandClass = (span: HabitPeriodSpan) => {
+  // Period bands: no borders, no ring. Neutral stays neutral;
+  // non-neutral uses the journal fill color.
+  if (span.color === 'success') return 'bg-[var(--journal-green-bg)]/70';
+  if (span.color === 'warning') return 'bg-[var(--journal-yellow-bg)]';
+  if (span.color === 'error') return 'bg-[var(--journal-red-bg)]';
+  return 'bg-[var(--habit-period-neutral)]';
 };
 
 const spanForIndex = (habit: Habit, index: number): HabitPeriodSpan | null => {
@@ -885,13 +862,13 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
   // Partial periods get square edges without changing color intensity.
   if (left && right) {
     // Window fully inside a much longer period.
-    return 'rounded-none';
+    return 'rounded-none border-l-0 border-r-0';
   }
   if (left) {
-    return 'rounded-r-md rounded-l-none';
+    return 'rounded-r-md rounded-l-none border-l-0';
   }
   if (right) {
-    return 'rounded-l-md rounded-r-none';
+    return 'rounded-l-md rounded-r-none border-r-0';
   }
 
   // Fully contained period.
@@ -1148,7 +1125,7 @@ async function handleDeleteHabit(habit: Habit) {
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-end gap-2 shrink-0 w-[88px] mr-2">
+                  <div class="flex items-center justify-end gap-1 shrink-0 w-[88px]">
                     <UButton
                       size="xs"
                       color="primary"
@@ -1195,24 +1172,13 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 relative"
+                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 overflow-hidden relative"
                           :class="[
                             bandXClass(),
                             groupBandClass(span),
                             groupBandShapeClass(span)
                           ]"
                         >
-                          <div
-                            class="absolute inset-0 overflow-hidden"
-                            :class="groupBandShapeClass(span)"
-                          >
-                            <div
-                              v-if="span.color !== 'neutral' && span.fill > 0"
-                              class="absolute inset-y-0 left-0"
-                              :class="groupBandFillClass(span.color)"
-                              :style="percentStyle(span.fill)"
-                            />
-                          </div>
                         </div>
                       </div>
                     </div>
@@ -1231,12 +1197,12 @@ async function handleDeleteHabit(habit: Habit) {
                           :class="[
                             isMeasureStyleHabit(habit)
                               ? [
-                                  'relative bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
-                                  tileRingClass(tileStateForUi(habit, d, dIdx), { isToday: d === todayKey, isSingleDay: !usesMultiDayCadence(habit) })
+                                  'relative overflow-hidden bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
+                                  todayRingClass(d === todayKey)
                                 ]
                               : [
                                   colorClass(tileStateForUi(habit, d, dIdx)),
-                                  tileRingClass(tileStateForUi(habit, d, dIdx), { isToday: d === todayKey, isSingleDay: !usesMultiDayCadence(habit) })
+                                  todayRingClass(d === todayKey)
                                 ],
                             'h-10 w-12'
                           ]"
@@ -1244,17 +1210,13 @@ async function handleDeleteHabit(habit: Habit) {
                         >
                           <div
                             v-if="isMeasureStyleHabit(habit) && !usesMultiDayCadence(habit)"
-                            class="absolute inset-0 overflow-hidden rounded-[inherit]"
-                          >
-                            <div
-                              class="absolute inset-y-0 left-0"
-                              :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
-                              :style="percentStyle(tileStateFor(habit, d).fill)"
-                            />
-                          </div>
+                            class="absolute inset-y-0 left-0"
+                            :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
+                            :style="percentStyle(tileStateFor(habit, d).fill)"
+                          />
                           <span
                             v-if="!isMeasureStyleHabit(habit) && tileStateForUi(habit, d, dIdx).badge"
-                            class="relative text-[11px] font-semibold"
+                            class="relative text-sm text-muted font-semibold"
                           >
                             {{ tileStateForUi(habit, d, dIdx).badge }}
                           </span>
