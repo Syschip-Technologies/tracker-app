@@ -729,7 +729,7 @@ const todayRingClass = (isToday: boolean) => (isToday ? 'ring-2 ring-primary/70'
 const exceededRingClass = (state: HabitTileState, isSingleDay: boolean) => {
   if (!isSingleDay) return '';
   if (state.color !== 'success' || !state.exceeded) return '';
-  return 'ring-2 ring-[var(--habit-period-success-border-strong)]';
+  return 'ring-2 ring-[color:var(--habit-period-success-border-strong)]';
 };
 
 type HabitPeriodSpan = {
@@ -829,7 +829,7 @@ const groupBandClass = (span: HabitPeriodSpan) => {
   const isExceeded = span.required != null && span.actual > span.required;
   if (!isExceeded) return '';
   // Show exceeded as a darker-green ring around the period band.
-  return 'ring-2 ring-[var(--habit-period-success-border-strong)]';
+  return 'ring-2 ring-[color:var(--habit-period-success-border-strong)]';
 };
 
 const groupBandFillClass = (color: HabitTileState['color']) => {
@@ -1136,7 +1136,7 @@ async function handleDeleteHabit(habit: Habit) {
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-end gap-1 shrink-0 w-[88px]">
+                  <div class="flex items-center justify-end gap-2 shrink-0 w-[88px] mr-2">
                     <UButton
                       size="xs"
                       color="primary"
