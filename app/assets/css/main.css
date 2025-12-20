@@ -62,6 +62,7 @@
   /* Habits timeline period bands */
   --habit-period-neutral-border: color-mix(in srgb, var(--ui-text-muted) 55%, transparent);
   --habit-period-success-border: color-mix(in srgb, var(--journal-green-bg) 78%, black);
+  --habit-period-success-border-strong: color-mix(in srgb, var(--journal-green-bg) 62%, black);
   --habit-period-warning-border: color-mix(in srgb, var(--journal-yellow-bg) 78%, black);
   --habit-period-error-border: color-mix(in srgb, var(--journal-red-bg) 78%, black);
 
@@ -110,6 +111,7 @@
   /* Habits timeline period bands */
   --habit-period-neutral-border: color-mix(in srgb, var(--ui-text-muted) 55%, transparent);
   --habit-period-success-border: color-mix(in srgb, var(--journal-green-bg) 78%, black);
+  --habit-period-success-border-strong: color-mix(in srgb, var(--journal-green-bg) 62%, black);
   --habit-period-warning-border: color-mix(in srgb, var(--journal-yellow-bg) 78%, black);
   --habit-period-error-border: color-mix(in srgb, var(--journal-red-bg) 78%, black);
 

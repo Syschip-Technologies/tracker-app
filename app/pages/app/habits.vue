@@ -733,7 +733,7 @@ const measureBorderClass = (color: HabitTileState['color']) => {
 
 const exceededStrokeClass = (state: HabitTileState) => {
   if (state.color !== 'success' || !state.exceeded) return '';
-  return 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border)]';
+  return 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border-strong)]';
 };
 
 type HabitPeriodSpan = {
@@ -1197,7 +1197,7 @@ async function handleDeleteHabit(habit: Habit) {
                             bandXClass(),
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
-                            span.exceeded ? 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border)]' : ''
+                            span.exceeded ? 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border-strong)]' : ''
                           ]"
                         >
                           <div
