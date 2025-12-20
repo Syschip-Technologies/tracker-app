@@ -858,7 +858,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 const groupBandClass = (span: HabitPeriodSpan) => {
   const color = span.color;
   if (color === 'success') {
-    const isExceeded = span.exceeded ?? (span.required != null && span.actual > span.required);
+    const isExceeded = span.required != null && span.actual > span.required;
     const border = isExceeded
       ? 'border-[var(--habit-period-success-border-strong)]'
       : 'border-[var(--habit-period-success-border)]';
