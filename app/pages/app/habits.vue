@@ -724,42 +724,12 @@ const measureFillClass = (color: HabitTileState['color']) => {
   return 'bg-transparent';
 };
 
-const measureBorderClass = (state: HabitTileState, isMultiDay: boolean) => {
-  if (state.color === 'success') {
-    // For multi-day cadences, keep tiles consistent; only the group band
-    // outline conveys exceeded vs met.
-    if (isMultiDay) {
-      return 'border-[var(--habit-period-success-border)]';
-    }
-    if (state.exceeded) {
-      return 'border-[var(--habit-period-success-border-strong)]';
-    }
-    return 'border-[var(--habit-period-success-border)]';
-  }
-  if (state.color === 'warning') return 'border-[var(--habit-period-warning-border)]';
-  if (state.color === 'error') return 'border-[var(--habit-period-error-border)]';
-  return 'border-default/60';
-};
+const todayRingClass = (isToday: boolean) => (isToday ? 'ring-2 ring-primary/70' : '');
 
-const tileBorderClass = (state: HabitTileState, isMultiDay: boolean) => {
-  if (state.color === 'success') {
-    if (isMultiDay) {
-      // Period/group handles exceeded; tiles just use the standard green outline.
-      return 'border-[var(--habit-period-success-border)]';
-    }
-    if (state.exceeded) {
-      return 'border-[var(--habit-period-success-border-strong)]';
-    }
-    return 'border-[var(--habit-period-success-border)]';
-  }
-  if (state.color === 'warning') {
-    return 'border-[var(--journal-yellow-bg)]';
-  }
-  if (state.color === 'error') {
-    return 'border-[var(--journal-red-bg)]';
-  }
-  // neutral keeps default outline from colorClass.
-  return '';
+const exceededRingClass = (state: HabitTileState, isSingleDay: boolean) => {
+  if (!isSingleDay) return '';
+  if (state.color !== 'success' || !state.exceeded) return '';
+  return 'ring-2 ring-[var(--habit-period-success-border-strong)]';
 };
 
 type HabitPeriodSpan = {
@@ -856,22 +826,10 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 };
 
 const groupBandClass = (span: HabitPeriodSpan) => {
-  const color = span.color;
-  if (color === 'success') {
-    const isExceeded = span.required != null && span.actual > span.required;
-    const border = isExceeded
-      ? 'border-[var(--habit-period-success-border-strong)]'
-      : 'border-[var(--habit-period-success-border)]';
-    return `bg-transparent ${border}`;
-  }
-  if (color === 'warning') {
-    return 'bg-transparent border-[var(--habit-period-warning-border)]';
-  }
-  if (color === 'error') {
-    return 'bg-transparent border-[var(--habit-period-error-border)]';
-  }
-  // neutral: outline only, no fill.
-  return 'bg-transparent border-[var(--habit-period-neutral-border)]';
+  const isExceeded = span.required != null && span.actual > span.required;
+  if (!isExceeded) return '';
+  // Show exceeded as a darker-green ring around the period band.
+  return 'ring-2 ring-[var(--habit-period-success-border-strong)]';
 };
 
 const groupBandFillClass = (color: HabitTileState['color']) => {
@@ -1225,7 +1183,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 border border-solid overflow-hidden relative"
+                          class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 overflow-hidden relative"
                           :class="[
                             bandXClass(),
                             groupBandClass(span),
@@ -1252,18 +1210,20 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
                         <button
-                          class="relative rounded-sm border box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+                          class="relative rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
                           :class="[
                             isMeasureStyleHabit(habit)
                               ? [
                                   'relative overflow-hidden bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
-                                  measureBorderClass(tileStateForUi(habit, d, dIdx), usesMultiDayCadence(habit))
+                                  todayRingClass(d === todayKey),
+                                  exceededRingClass(tileStateForUi(habit, d, dIdx), !usesMultiDayCadence(habit))
                                 ]
                               : [
                                   colorClass(tileStateForUi(habit, d, dIdx)),
-                                  tileBorderClass(tileStateForUi(habit, d, dIdx), usesMultiDayCadence(habit))
+                                  todayRingClass(d === todayKey),
+                                  exceededRingClass(tileStateForUi(habit, d, dIdx), !usesMultiDayCadence(habit))
                                 ],
-                            d === todayKey ? 'h-8.5 w-8.5 ring-2 ring-primary/70' : 'h-10 w-12'
+                            'h-10 w-12'
                           ]"
                           @click="openModal(habit, d)"
                         >
