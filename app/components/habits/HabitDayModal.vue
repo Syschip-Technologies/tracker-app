@@ -353,7 +353,7 @@ async function confirm() {
 	        <!-- Header -->
         <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
           <div class="flex items-center gap-4 min-w-0">
-            <div class="flex items-center justify-center w-12 h-12 rounded-full bg-primary text-white text-xl font-semibold">
+            <div class="flex items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
               {{ dateInfo.dayNum || '--' }}
             </div>
             <div class="min-w-0">
