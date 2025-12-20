@@ -1183,7 +1183,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
                         <div
-                          class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 overflow-hidden relative"
+                          class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 relative"
                           :class="[
                             bandXClass(),
                             groupBandClass(span),
@@ -1191,11 +1191,16 @@ async function handleDeleteHabit(habit: Habit) {
                           ]"
                         >
                           <div
-                            v-if="span.color !== 'neutral' && span.fill > 0"
-                            class="absolute inset-y-0 left-0"
-                            :class="groupBandFillClass(span.color)"
-                            :style="percentStyle(span.fill)"
-                          />
+                            class="absolute inset-0 overflow-hidden"
+                            :class="groupBandShapeClass(span)"
+                          >
+                            <div
+                              v-if="span.color !== 'neutral' && span.fill > 0"
+                              class="absolute inset-y-0 left-0"
+                              :class="groupBandFillClass(span.color)"
+                              :style="percentStyle(span.fill)"
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1214,7 +1219,7 @@ async function handleDeleteHabit(habit: Habit) {
                           :class="[
                             isMeasureStyleHabit(habit)
                               ? [
-                                  'relative overflow-hidden bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
+                                  'relative bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
                                   todayRingClass(d === todayKey),
                                   exceededRingClass(tileStateForUi(habit, d, dIdx), !usesMultiDayCadence(habit))
                                 ]
@@ -1229,10 +1234,14 @@ async function handleDeleteHabit(habit: Habit) {
                         >
                           <div
                             v-if="isMeasureStyleHabit(habit) && !usesMultiDayCadence(habit)"
-                            class="absolute inset-y-0 left-0"
-                            :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
-                            :style="percentStyle(tileStateFor(habit, d).fill)"
-                          />
+                            class="absolute inset-0 overflow-hidden rounded-[inherit]"
+                          >
+                            <div
+                              class="absolute inset-y-0 left-0"
+                              :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
+                              :style="percentStyle(tileStateFor(habit, d).fill)"
+                            />
+                          </div>
                           <span
                             v-if="!isMeasureStyleHabit(habit) && tileStateForUi(habit, d, dIdx).badge"
                             class="relative text-[11px] font-semibold"
