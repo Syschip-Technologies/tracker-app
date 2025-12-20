@@ -344,17 +344,17 @@ async function confirm() {
 	    <template #content>
 	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
-	        <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
-	          <div class="min-w-0 space-y-1">
-	            <div class="text-xs uppercase tracking-[0.14em] text-muted">Log for</div>
-	            <div class="text-lg font-semibold text-default leading-tight truncate">
-	              {{ dateLabel || props.date }}
-	              <span v-if="props.date === today" class="ml-2 text-xs font-medium text-muted">(Today)</span>
-	            </div>
-	            <div v-if="goalSummary" class="text-sm text-muted leading-snug">
-	              {{ goalSummary }}
-	            </div>
-	          </div>
+        <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
+          <div class="min-w-0 space-y-1">
+            <div class="text-xs uppercase tracking-[0.14em] text-muted">Log for</div>
+            <div class="text-lg font-semibold text-default leading-tight truncate">
+              {{ dateLabel || props.date }}
+              <span v-if="props.date === today" class="ml-2 text-xs font-medium text-muted">(Today)</span>
+            </div>
+            <div v-if="goalSummary" class="text-sm text-muted leading-snug">
+              {{ goalSummary }}
+            </div>
+          </div>
 	          <div class="flex items-start gap-2 shrink-0">
 	            <UButton
 	              icon="i-lucide-x"
@@ -366,16 +366,16 @@ async function confirm() {
 	          </div>
 	        </div>
 	
-	        <!-- Recorded summary -->
-	        <div class="space-y-3">
-	          <div
-	            class="rounded-lg border border-default/60 bg-[var(--ui-color-neutral-50)] dark:bg-[var(--ui-color-neutral-900)] p-4 flex items-center justify-between gap-3"
-	          >
-	            <div class="space-y-1">
-	              <div class="text-xs uppercase tracking-[0.12em] text-muted">Recorded</div>
-	              <div class="text-xl font-semibold text-default leading-tight">
-	                <template v-if="isTimePartsFormat">
-	                  {{ formattedTotalForDisplay }}
+        <!-- Recorded summary -->
+        <div class="space-y-3">
+          <div
+            class="rounded-lg border border-default/60 bg-[var(--ui-color-neutral-100)] dark:bg-[var(--ui-color-neutral-800)] p-4 flex items-center justify-between gap-3"
+          >
+            <div class="space-y-1">
+              <div class="text-xs uppercase tracking-[0.12em] text-muted">Recorded</div>
+              <div class="text-xl font-semibold text-default leading-tight">
+                <template v-if="isTimePartsFormat">
+                  {{ formattedTotalForDisplay }}
 	                </template>
 	                <template v-else>
 	                  {{ total }}
@@ -395,15 +395,25 @@ async function confirm() {
 	          <div class="h-px w-full bg-default/60" />
 	        </div>
 	
-	        <!-- Log Entry -->
-	        <div class="space-y-3">
-	          <div class="flex items-center justify-between gap-2">
-	            <div class="text-sm font-medium text-default">Log entry</div>
-	          </div>
-	
-	          <template v-if="trackingMode === 'boolean'">
+        <!-- Log Entry -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-base font-semibold text-default">Log entry</div>
+            <UButton
+              v-if="trackingMode === 'measured'"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              icon="i-lucide-plus"
+              @click="addEntry"
+            >
+              Add entry
+            </UButton>
+          </div>
+
+          <template v-if="trackingMode === 'boolean'">
             <div class="flex items-center gap-3">
-              <div class="text-sm text-default">Completed</div>
+              <div class="text-sm font-medium text-default">Completed</div>
               <UInput
                 v-model.number="entries[0]"
                 type="number"
@@ -416,20 +426,20 @@ async function confirm() {
             </div>
           </template>
 
-	          <template v-else>
-	            <div class="space-y-2">
-	              <div
-	                v-for="(entry, idx) in (isTimePartsFormat ? entriesParts : entries)"
-	                :key="idx"
-	                class="flex flex-wrap items-center gap-3"
-	              >
-	                <div class="text-sm text-muted w-10 text-right">
-	                  #{{ idx + 1 }}
-	                </div>
-	                <template v-if="isTimePartsFormat">
-	                  <div class="flex items-center gap-2">
-	                    <UInput
-	                      v-model.number="entriesParts[idx].hh"
+          <template v-else>
+            <div class="space-y-2">
+              <div
+                v-for="(entry, idx) in (isTimePartsFormat ? entriesParts : entries)"
+                :key="idx"
+                class="flex flex-wrap items-center gap-3"
+              >
+                <div class="text-sm text-muted w-16 text-right">
+                  Entry {{ idx + 1 }}
+                </div>
+                <template v-if="isTimePartsFormat">
+                  <div class="flex items-center gap-2">
+                    <UInput
+                      v-model.number="entriesParts[idx].hh"
                       type="number"
                       inputmode="numeric"
                       class="w-16 text-right"
@@ -481,19 +491,8 @@ async function confirm() {
                   color="neutral"
                   variant="ghost"
                   size="xs"
-	                  @click="removeEntry(idx)"
-	                />
-	              </div>
-	              <div class="flex gap-2">
-	                <UButton
-	                  color="neutral"
-	                  variant="ghost"
-                  size="xs"
-                  icon="i-lucide-plus"
-                  @click="addEntry"
-                >
-                  Add another entry
-                </UButton>
+                  @click="removeEntry(idx)"
+                />
               </div>
             </div>
           </template>
