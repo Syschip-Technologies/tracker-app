@@ -733,7 +733,8 @@ const measureBorderClass = (color: HabitTileState['color']) => {
 
 const exceededStrokeClass = (state: HabitTileState) => {
   if (state.color !== 'success' || !state.exceeded) return '';
-  return 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border-strong)]';
+  // Use a pseudo-element so we don't fight Tailwind shadow utilities.
+  return "after:content-[''] after:pointer-events-none after:absolute after:inset-[2px] after:rounded-[inherit] after:border after:border-[var(--habit-period-success-border-strong)]";
 };
 
 type HabitPeriodSpan = {
@@ -1197,7 +1198,7 @@ async function handleDeleteHabit(habit: Habit) {
                             bandXClass(),
                             groupBandClass(span.color),
                             groupBandShapeClass(span),
-                            span.exceeded ? 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border-strong)]' : ''
+                            span.exceeded ? \"after:content-[''] after:pointer-events-none after:absolute after:inset-[2px] after:rounded-[inherit] after:border after:border-[var(--habit-period-success-border-strong)]\" : ''
                           ]"
                         >
                           <div
@@ -1220,7 +1221,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
                         <button
-                          class="rounded-sm border box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+                          class="relative rounded-sm border box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
                           :class="[
                             isMeasureStyleHabit(habit)
                               ? [
