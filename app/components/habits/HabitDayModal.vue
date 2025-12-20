@@ -386,32 +386,31 @@ async function confirm() {
         </div>
 	
         <!-- Recorded summary -->
-        <div class="space-y-3">
+        <div class="pb-4 border-b border-default/60">
           <div
-            class="rounded-lg border border-default/60 bg-[var(--ui-color-neutral-50)] dark:bg-[var(--ui-color-neutral-800)] p-4 flex items-center justify-between gap-3"
+            class="rounded-lg border border-default/60 bg-muted/40 dark:bg-muted/20 p-4 flex items-center justify-between gap-3"
           >
             <div class="space-y-1">
               <div class="text-xs uppercase tracking-[0.12em] text-muted">Recorded</div>
               <div class="text-xl font-semibold text-default leading-tight">
                 <template v-if="isTimePartsFormat">
                   {{ formattedTotalForDisplay }}
-	                </template>
-	                <template v-else>
-	                  {{ total }}
-	                  <span v-if="isMeasured && measuredUnit" class="text-sm font-medium text-muted">
-	                    {{ measuredUnit }}
-	                  </span>
-	                </template>
-	              </div>
-	            </div>
-	            <div
-	              v-if="isMeasured && (isTimePartsFormat ? entriesParts.length > 1 : entries.length > 1)"
-	              class="text-sm text-muted"
-	            >
-	              {{ isTimePartsFormat ? entriesParts.length : entries.length }} entries
-	            </div>
-	          </div>
-          <div class="h-px w-full bg-[var(--ui-color-neutral-200)] dark:bg-[var(--ui-color-neutral-700)]" />
+                </template>
+                <template v-else>
+                  {{ total }}
+                  <span v-if="isMeasured && measuredUnit" class="text-sm font-medium text-muted">
+                    {{ measuredUnit }}
+                  </span>
+                </template>
+              </div>
+            </div>
+            <div
+              v-if="isMeasured && (isTimePartsFormat ? entriesParts.length > 1 : entries.length > 1)"
+              class="text-sm text-muted"
+            >
+              {{ isTimePartsFormat ? entriesParts.length : entries.length }} entries
+            </div>
+          </div>
         </div>
 	
         <!-- Log Entry -->
