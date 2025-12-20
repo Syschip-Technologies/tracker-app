@@ -13,6 +13,10 @@ export type HabitTileState = {
    * Optional small badge text (typically a number) rendered in the tile.
    */
   badge?: string | null;
+  /**
+   * True when an at-least goal has been exceeded (value > goal).
+   */
+  exceeded?: boolean;
 };
 
 export type HabitPeriodStatus = {
@@ -48,6 +52,7 @@ export type HabitPeriodStackState = {
   fill: number;
   actual: number;
   required: number | null;
+  exceeded?: boolean;
 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -143,7 +148,7 @@ export function getHabitDayTileState(
       if (val < goal) {
         return { color: 'warning', badge: String(val) };
       }
-      return { color: 'success', badge: String(val) };
+      return { color: 'success', badge: String(val), exceeded: val > goal };
     }
 
     // at-most
@@ -192,7 +197,7 @@ export function getHabitDayTileState(
         };
       }
       // Met or exceeded: green full
-      return { color: 'success', fill: 1, badge };
+      return { color: 'success', fill: 1, badge, exceeded: val > numericGoal };
     }
 
     // direction === 'at-most'
@@ -447,6 +452,8 @@ export function getHabitPeriodStackState(
 ): HabitPeriodStackState {
   const status = getHabitPeriodStatus(habit, entries, dateKey);
   const visual = getHabitPeriodVisualState(habit, entries, dateKey, todayKey);
+  const config = habit.currentConfig;
+  const direction = normalizeDirection(config?.direction as HabitGoalDirection);
 
   const required = status.required;
   const actual = status.actual;
@@ -460,7 +467,8 @@ export function getHabitPeriodStackState(
     }
   }
 
-  return { ...visual, fill, actual, required };
+  const exceeded = direction === 'at-least' && required != null && actual > required;
+  return { ...visual, fill, actual, required, exceeded };
 }
 
 /**
