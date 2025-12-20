@@ -21,14 +21,21 @@ const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
 const showAnimation = ref(false);
 const today = computed(() => todayKey());
-const dateLabel = computed(() => {
-  if (!props.date) return '';
+const dateInfo = computed(() => {
+  if (!props.date) {
+    return { weekday: '', monthName: '', dayNum: '', year: '' };
+  }
   try {
     const [y, m, d] = props.date.split('-').map(n => Number.parseInt(n, 10));
     const dt = new Date(y || 1970, (m || 1) - 1, d || 1);
-    return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    return {
+      weekday: dt.toLocaleDateString(undefined, { weekday: 'long' }),
+      monthName: dt.toLocaleDateString(undefined, { month: 'long' }),
+      dayNum: d ? String(d) : '',
+      year: y ? String(y) : ''
+    };
   } catch {
-    return props.date;
+    return { weekday: '', monthName: '', dayNum: '', year: '' };
   }
 });
 
@@ -345,31 +352,43 @@ async function confirm() {
 	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
         <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
-          <div class="min-w-0 space-y-1">
-            <div class="text-xs uppercase tracking-[0.14em] text-muted">Log for</div>
-            <div class="text-lg font-semibold text-default leading-tight truncate">
-              {{ dateLabel || props.date }}
-              <span v-if="props.date === today" class="ml-2 text-xs font-medium text-muted">(Today)</span>
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="flex items-center justify-center w-12 h-12 rounded-full bg-primary text-white text-xl font-semibold">
+              {{ dateInfo.dayNum || '--' }}
             </div>
-            <div v-if="goalSummary" class="text-sm text-muted leading-snug">
-              {{ goalSummary }}
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-lg font-semibold text-default leading-tight truncate">
+                  {{ dateInfo.weekday || props.date }}
+                </h3>
+                <span v-if="props.date === today" class="text-xs font-medium text-muted">(Today)</span>
+              </div>
+              <p class="text-sm text-muted">
+                {{ dateInfo.monthName }} {{ dateInfo.dayNum }}{{ dateInfo.year ? `, ${dateInfo.year}` : '' }}
+              </p>
+              <div class="text-sm font-medium text-default truncate">
+                {{ props.habit?.title }}
+              </div>
+              <div v-if="goalSummary" class="text-xs text-muted leading-snug">
+                {{ goalSummary }}
+              </div>
             </div>
           </div>
-	          <div class="flex items-start gap-2 shrink-0">
-	            <UButton
-	              icon="i-lucide-x"
-	              color="neutral"
-	              variant="ghost"
-	              size="sm"
-	              @click="emit('update:open', false)"
-	            />
-	          </div>
-	        </div>
+          <div class="flex items-start gap-2 shrink-0">
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              @click="emit('update:open', false)"
+            />
+          </div>
+        </div>
 	
         <!-- Recorded summary -->
         <div class="space-y-3">
           <div
-            class="rounded-lg border border-default/60 bg-[var(--ui-color-neutral-100)] dark:bg-[var(--ui-color-neutral-800)] p-4 flex items-center justify-between gap-3"
+            class="rounded-lg border border-default/60 bg-[var(--ui-color-neutral-50)] dark:bg-[var(--ui-color-neutral-800)] p-4 flex items-center justify-between gap-3"
           >
             <div class="space-y-1">
               <div class="text-xs uppercase tracking-[0.12em] text-muted">Recorded</div>
@@ -392,8 +411,8 @@ async function confirm() {
 	              {{ isTimePartsFormat ? entriesParts.length : entries.length }} entries
 	            </div>
 	          </div>
-	          <div class="h-px w-full bg-default/60" />
-	        </div>
+          <div class="h-px w-full bg-[var(--ui-color-neutral-200)] dark:bg-[var(--ui-color-neutral-700)]" />
+        </div>
 	
         <!-- Log Entry -->
         <div class="space-y-3">
