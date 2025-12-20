@@ -1235,12 +1235,6 @@ async function handleDeleteHabit(habit: Habit) {
                             :class="groupBandFillClass(span.color)"
                             :style="percentStyle(span.fill)"
                           />
-                          <div
-                            v-if="span.exceeded"
-                            class="pointer-events-none absolute inset-[1px] border-2 border-[var(--habit-period-success-border-strong)]"
-                            :class="groupBandShapeClass(span)"
-                            style="border-radius: inherit;"
-                          />
                         </div>
                       </div>
                     </div>
@@ -1275,11 +1269,6 @@ async function handleDeleteHabit(habit: Habit) {
                             class="absolute inset-y-0 left-0"
                             :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
                             :style="percentStyle(tileStateFor(habit, d).fill)"
-                          />
-                          <div
-                            v-if="tileStateForUi(habit, d, dIdx).color === 'success' && tileStateForUi(habit, d, dIdx).exceeded"
-                            class="pointer-events-none absolute inset-[1px] border-2 border-[var(--habit-period-success-border-strong)]"
-                            style="border-radius: inherit;"
                           />
                           <span
                             v-if="!isMeasureStyleHabit(habit) && tileStateForUi(habit, d, dIdx).badge"
