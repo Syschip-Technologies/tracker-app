@@ -364,14 +364,6 @@ async function confirm() {
                 <span v-if="props.date === today" class="text-xs font-medium text-muted shrink-0">Today</span>
               </div>
 
-              <div class="flex flex-wrap items-center gap-x-2 text-sm text-muted">
-                <span class="text-default font-medium">{{ dateInfo.weekday || '' }}</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {{ dateInfo.monthName }} {{ dateInfo.dayNum }}{{ dateInfo.year ? `, ${dateInfo.year}` : '' }}
-                </span>
-              </div>
-
               <div v-if="goalSummary" class="mt-1 text-xs text-muted leading-snug truncate">
                 {{ goalSummary }}
               </div>
