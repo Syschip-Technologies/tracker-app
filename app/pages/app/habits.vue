@@ -724,12 +724,29 @@ const measureFillClass = (color: HabitTileState['color']) => {
   return 'bg-transparent';
 };
 
-const todayRingClass = (isToday: boolean) => (isToday ? 'ring-2 ring-primary/70' : '');
+const ringClassForColor = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'ring-2 ring-[color:var(--journal-green-bg)]';
+  if (color === 'warning') return 'ring-2 ring-[color:var(--journal-yellow-bg)]';
+  if (color === 'error') return 'ring-2 ring-[color:var(--journal-red-bg)]';
+  return 'ring-2 ring-[color:var(--journal-neutral-bg)]';
+};
 
-const exceededRingClass = (state: HabitTileState, isSingleDay: boolean) => {
-  if (!isSingleDay) return '';
-  if (state.color !== 'success' || !state.exceeded) return '';
-  return 'ring-2 ring-[color:var(--habit-period-success-border-strong)]';
+const tileRingClass = (state: HabitTileState, opts: { isToday: boolean; isSingleDay: boolean }) => {
+  if (opts.isSingleDay && state.color === 'success' && state.exceeded) {
+    return 'ring-2 ring-[color:var(--habit-exceeded-ring)]';
+  }
+  if (opts.isToday) {
+    return 'ring-2 ring-primary/70';
+  }
+  return ringClassForColor(state.color);
+};
+
+const bandRingClass = (span: HabitPeriodSpan) => {
+  const isExceeded = span.required != null && span.actual > span.required;
+  if (isExceeded) {
+    return 'ring-2 ring-[color:var(--habit-exceeded-ring)]';
+  }
+  return ringClassForColor(span.color);
 };
 
 type HabitPeriodSpan = {
@@ -825,12 +842,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
   return spans;
 };
 
-const groupBandClass = (span: HabitPeriodSpan) => {
-  const isExceeded = span.required != null && span.actual > span.required;
-  if (!isExceeded) return '';
-  // Show exceeded as a darker-green ring around the period band.
-  return 'ring-2 ring-[color:var(--habit-period-success-border-strong)]';
-};
+const groupBandClass = (span: HabitPeriodSpan) => bandRingClass(span);
 
 const groupBandFillClass = (color: HabitTileState['color']) => {
   if (color === 'success') return 'bg-[var(--journal-green-bg)]';
@@ -873,13 +885,13 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
   // Partial periods get square edges without changing color intensity.
   if (left && right) {
     // Window fully inside a much longer period.
-    return 'rounded-none border-l-0 border-r-0';
+    return 'rounded-none';
   }
   if (left) {
-    return 'rounded-r-md rounded-l-none border-l-0';
+    return 'rounded-r-md rounded-l-none';
   }
   if (right) {
-    return 'rounded-l-md rounded-r-none border-r-0';
+    return 'rounded-l-md rounded-r-none';
   }
 
   // Fully contained period.
@@ -1220,13 +1232,11 @@ async function handleDeleteHabit(habit: Habit) {
                             isMeasureStyleHabit(habit)
                               ? [
                                   'relative bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
-                                  todayRingClass(d === todayKey),
-                                  exceededRingClass(tileStateForUi(habit, d, dIdx), !usesMultiDayCadence(habit))
+                                  tileRingClass(tileStateForUi(habit, d, dIdx), { isToday: d === todayKey, isSingleDay: !usesMultiDayCadence(habit) })
                                 ]
                               : [
                                   colorClass(tileStateForUi(habit, d, dIdx)),
-                                  todayRingClass(d === todayKey),
-                                  exceededRingClass(tileStateForUi(habit, d, dIdx), !usesMultiDayCadence(habit))
+                                  tileRingClass(tileStateForUi(habit, d, dIdx), { isToday: d === todayKey, isSingleDay: !usesMultiDayCadence(habit) })
                                 ],
                             'h-10 w-12'
                           ]"
