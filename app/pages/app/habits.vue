@@ -731,6 +731,11 @@ const measureBorderClass = (color: HabitTileState['color']) => {
   return 'border-default/60';
 };
 
+const exceededStrokeClass = (state: HabitTileState) => {
+  if (state.color !== 'success' || !state.exceeded) return '';
+  return 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border)]';
+};
+
 type HabitPeriodSpan = {
   startIndex: number;
   endIndex: number;
@@ -739,6 +744,7 @@ type HabitPeriodSpan = {
   color: HabitTileState['color'];
   fill: number;
   actual: number;
+  exceeded?: boolean;
   partialLeft?: boolean;
   partialRight?: boolean;
 };
@@ -784,7 +790,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
     }
 
     const visual = getHabitPeriodStackState(habit, entries, dateKey, todayKey.value);
-    const { start, end, color, fill, actual } = visual;
+    const { start, end, color, fill, actual, exceeded } = visual;
 
     if (
       !current ||
@@ -805,6 +811,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
         color,
         fill,
         actual,
+        exceeded,
         partialLeft,
         partialRight
       };
@@ -1189,7 +1196,8 @@ async function handleDeleteHabit(habit: Habit) {
                           :class="[
                             bandXClass(),
                             groupBandClass(span.color),
-                            groupBandShapeClass(span)
+                            groupBandShapeClass(span),
+                            span.exceeded ? 'shadow-[inset_0_0_0_1px_var(--habit-period-success-border)]' : ''
                           ]"
                         >
                           <div
@@ -1217,9 +1225,10 @@ async function handleDeleteHabit(habit: Habit) {
                             isMeasureStyleHabit(habit)
                               ? [
                                   'relative overflow-hidden bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
-                                  measureBorderClass(tileStateForUi(habit, d, dIdx).color)
+                                  measureBorderClass(tileStateForUi(habit, d, dIdx).color),
+                                  exceededStrokeClass(tileStateForUi(habit, d, dIdx))
                                 ]
-                              : colorClass(tileStateForUi(habit, d, dIdx)),
+                              : [colorClass(tileStateForUi(habit, d, dIdx)), exceededStrokeClass(tileStateForUi(habit, d, dIdx))],
                             d === todayKey ? 'h-8.5 w-8.5 ring-2 ring-primary/70' : 'h-10 w-12'
                           ]"
                           @click="openModal(habit, d)"
