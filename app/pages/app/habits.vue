@@ -770,6 +770,7 @@ type HabitPeriodSpan = {
   color: HabitTileState['color'];
   fill: number;
   actual: number;
+  required?: number | null;
   exceeded?: boolean;
   partialLeft?: boolean;
   partialRight?: boolean;
@@ -816,7 +817,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
     }
 
     const visual = getHabitPeriodStackState(habit, entries, dateKey, todayKey.value);
-    const { start, end, color, fill, actual, exceeded } = visual;
+    const { start, end, color, fill, actual, exceeded, required } = visual;
 
     if (
       !current ||
@@ -837,6 +838,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
         color,
         fill,
         actual,
+        required,
         exceeded,
         partialLeft,
         partialRight
@@ -856,7 +858,8 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 const groupBandClass = (span: HabitPeriodSpan) => {
   const color = span.color;
   if (color === 'success') {
-    const border = span.exceeded
+    const isExceeded = span.exceeded ?? (span.required != null && span.actual > span.required);
+    const border = isExceeded
       ? 'border-[var(--habit-period-success-border-strong)]'
       : 'border-[var(--habit-period-success-border)]';
     return `bg-transparent ${border}`;
