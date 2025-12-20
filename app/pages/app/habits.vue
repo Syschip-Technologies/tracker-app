@@ -731,12 +731,6 @@ const measureBorderClass = (color: HabitTileState['color']) => {
   return 'border-default/60';
 };
 
-const exceededStrokeClass = (state: HabitTileState) => {
-  if (state.color !== 'success' || !state.exceeded) return '';
-  // Use a pseudo-element so we don't fight Tailwind shadow utilities.
-  return "after:content-[''] after:pointer-events-none after:absolute after:inset-[2px] after:rounded-[inherit] after:border after:border-[var(--habit-period-success-border-strong)]";
-};
-
 type HabitPeriodSpan = {
   startIndex: number;
   endIndex: number;
@@ -1197,8 +1191,7 @@ async function handleDeleteHabit(habit: Habit) {
                           :class="[
                             bandXClass(),
                             groupBandClass(span.color),
-                            groupBandShapeClass(span),
-                            span.exceeded ? \"after:content-[''] after:pointer-events-none after:absolute after:inset-[2px] after:rounded-[inherit] after:border after:border-[var(--habit-period-success-border-strong)]\" : ''
+                            groupBandShapeClass(span)
                           ]"
                         >
                           <div
@@ -1206,6 +1199,12 @@ async function handleDeleteHabit(habit: Habit) {
                             class="absolute inset-y-0 left-0"
                             :class="groupBandFillClass(span.color)"
                             :style="percentStyle(span.fill)"
+                          />
+                          <div
+                            v-if="span.exceeded"
+                            class="pointer-events-none absolute inset-[1px] border-2 border-[var(--habit-period-success-border-strong)]"
+                            :class="groupBandShapeClass(span)"
+                            style="border-radius: inherit;"
                           />
                         </div>
                       </div>
@@ -1226,10 +1225,9 @@ async function handleDeleteHabit(habit: Habit) {
                             isMeasureStyleHabit(habit)
                               ? [
                                   'relative overflow-hidden bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
-                                  measureBorderClass(tileStateForUi(habit, d, dIdx).color),
-                                  exceededStrokeClass(tileStateForUi(habit, d, dIdx))
+                                  measureBorderClass(tileStateForUi(habit, d, dIdx).color)
                                 ]
-                              : [colorClass(tileStateForUi(habit, d, dIdx)), exceededStrokeClass(tileStateForUi(habit, d, dIdx))],
+                              : colorClass(tileStateForUi(habit, d, dIdx)),
                             d === todayKey ? 'h-8.5 w-8.5 ring-2 ring-primary/70' : 'h-10 w-12'
                           ]"
                           @click="openModal(habit, d)"
@@ -1240,9 +1238,14 @@ async function handleDeleteHabit(habit: Habit) {
                             :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
                             :style="percentStyle(tileStateFor(habit, d).fill)"
                           />
+                          <div
+                            v-if="tileStateForUi(habit, d, dIdx).color === 'success' && tileStateForUi(habit, d, dIdx).exceeded"
+                            class="pointer-events-none absolute inset-[1px] border-2 border-[var(--habit-period-success-border-strong)]"
+                            style="border-radius: inherit;"
+                          />
                           <span
                             v-if="!isMeasureStyleHabit(habit) && tileStateForUi(habit, d, dIdx).badge"
-                            class="text-[11px] font-semibold"
+                            class="relative text-[11px] font-semibold"
                           >
                             {{ tileStateForUi(habit, d, dIdx).badge }}
                           </span>
