@@ -37,6 +37,19 @@ export type HabitPeriodStatus = {
   satisfied: boolean | null;
 };
 
+export type HabitPeriodStackState = {
+  start: string;
+  end: string;
+  color: HabitTileColor;
+  /**
+   * Fill amount between 0 and 1 used for stacked progress visuals.
+   * Derived from actual/required when required is known.
+   */
+  fill: number;
+  actual: number;
+  required: number | null;
+};
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function dateKeyToDate(key: string): Date {
@@ -144,17 +157,15 @@ export function getHabitDayTileState(
   if (config.trackingMode === 'measured' && config.measured) {
     const m = config.measured;
     const missedIsNotDone = habit.missedEntryMode === 'not-done';
-    const goalParts = m.goalParts;
-    const goalValue = m.goalValue ?? null;
-
     const val = getMeasuredEntryValue(entry, m);
+    const badge = m.category === 'count' ? String(entry?.valueCount ?? 0) : null;
 
     if (!hasEntry) {
       if (today) {
-        return { color: 'neutral', fill: 0 };
+        return { color: 'neutral', fill: 0, badge: null };
       }
       if (!past || !missedIsNotDone) {
-        return { color: 'neutral', fill: 0 };
+        return { color: 'neutral', fill: 0, badge: null };
       }
       // Past + not-done → treat as 0
     }
@@ -164,39 +175,40 @@ export function getHabitDayTileState(
       const numericGoal = getMeasuredGoalNumeric(m);
       if (numericGoal == null) {
         // No clear numeric goal → treat as neutral when 0, success otherwise.
-        if (!val || val <= 0) return { color: 'error', fill: 0 };
-        return { color: 'success', fill: 1 };
+        if (!val || val <= 0) return { color: 'error', fill: 0, badge };
+        return { color: 'success', fill: 1, badge };
       }
 
       if (!val || val <= 0) {
         // 0: red outline (no progress)
-        return { color: 'error', fill: 0 };
+        return { color: 'error', fill: 0, badge };
       }
       if (val < numericGoal) {
         // Partial: yellow with proportional fill
         return {
           color: 'warning',
-          fill: clampFill(val / (numericGoal || 1))
+          fill: clampFill(val / (numericGoal || 1)),
+          badge
         };
       }
       // Met or exceeded: green full
-      return { color: 'success', fill: 1 };
+      return { color: 'success', fill: 1, badge };
     }
 
     // direction === 'at-most'
     const numericGoal = getMeasuredGoalNumeric(m);
-    if (numericGoal == null) {
+    if (numericGoal == null || numericGoal <= 0) {
       // No numeric goal: treat 0 as success, non-zero as error.
-      if (!val || val <= 0) return { color: 'success', fill: 1 };
-      return { color: 'error', fill: 1 };
+      if (!val || val <= 0) return { color: 'success', fill: 0, badge };
+      return { color: 'error', fill: 1, badge };
     }
 
     if (!val || val <= numericGoal) {
-      // Within limit: green full fill
-      return { color: 'success', fill: 1 };
+      // Within limit: green fill proportional to usage vs cap.
+      return { color: 'success', fill: clampFill(val / numericGoal) ?? 0, badge };
     }
     // Over the cap: red full fill
-    return { color: 'error', fill: 1 };
+    return { color: 'error', fill: 1, badge };
   }
 
   return { color: 'neutral' };
@@ -421,6 +433,34 @@ export function getHabitPeriodVisualState(
   }
 
   return { start, end, color };
+}
+
+/**
+ * Period-level stacked fill information used for visualizing progress
+ * across cadence windows.
+ */
+export function getHabitPeriodStackState(
+  habit: Habit,
+  entries: HabitEntry[],
+  dateKey: string,
+  todayKey: string
+): HabitPeriodStackState {
+  const status = getHabitPeriodStatus(habit, entries, dateKey);
+  const visual = getHabitPeriodVisualState(habit, entries, dateKey, todayKey);
+
+  const required = status.required;
+  const actual = status.actual;
+
+  let fill = 0;
+  if (required != null) {
+    if (required <= 0) {
+      fill = actual > 0 ? 1 : 0;
+    } else {
+      fill = clampFill(actual / required) ?? 0;
+    }
+  }
+
+  return { ...visual, fill, actual, required };
 }
 
 /**
