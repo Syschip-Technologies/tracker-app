@@ -829,19 +829,28 @@ const measureTileStackFillFor = (habit: Habit, date: string, index: number): num
   return 0;
 };
 
+const measureGroupColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
+  const span = spanForIndex(habit, index);
+  return span?.color ?? tileStateForUi(habit, date, index).color;
+};
+
 const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   if (!isMeasureStyleHabit(habit)) return '';
 
   const hasReport = measureDayHasReport(habit, date);
   const isPast = date < todayKey.value;
   const missedIsNotDone = habit.missedEntryMode === 'not-done';
+  const span = spanForIndex(habit, index);
+  const allowMissingInGroup = !!span && span.color !== 'neutral';
 
   // Suppress marks for "neutral missed days" (and for any unreported
   // non-past days), so the grid doesn't imply a failure when we intentionally
   // treat missing entries as neutral.
-  if (!hasReport && (!isPast || !missedIsNotDone)) return '';
+  if (!hasReport) {
+    if (!isPast) return '';
+    if (!missedIsNotDone && !allowMissingInGroup) return '';
+  }
 
-  const span = spanForIndex(habit, index);
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   const nonZero = measureDayIsNonZero(habit, date);
 
@@ -1353,7 +1362,7 @@ async function handleDeleteHabit(habit: Habit) {
 	                          :class="[
 	                            isMeasureStyleHabit(habit) ? 'relative overflow-hidden' : '',
 	                            isMeasureStyleHabit(habit)
-	                              ? measureTileClass(habit, tileStateForUi(habit, d, dIdx).color)
+	                              ? measureTileClass(habit, measureGroupColorFor(habit, d, dIdx))
 	                              : colorClass(tileStateForUi(habit, d, dIdx)),
 	                            todayRingClass(d === todayKey),
 	                            'h-10 w-12'
@@ -1361,9 +1370,9 @@ async function handleDeleteHabit(habit: Habit) {
 	                          @click="openModal(habit, d)"
 	                        >
 	                          <div
-	                            v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, tileStateForUi(habit, d, dIdx).color) && (measureTileStackFillFor(habit, d, dIdx) ?? 0) > 0"
+	                            v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx)) && (measureTileStackFillFor(habit, d, dIdx) ?? 0) > 0"
 	                            class="absolute inset-y-0 left-0"
-	                            :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
+	                            :class="measureFillClass(measureGroupColorFor(habit, d, dIdx))"
 	                            :style="percentStyle(measureTileStackFillFor(habit, d, dIdx))"
 	                          />
                           <span
