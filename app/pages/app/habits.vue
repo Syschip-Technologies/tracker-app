@@ -787,11 +787,6 @@ const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boo
   return color === 'success';
 };
 
-const utcDayNumber = (key: string): number => {
-  const [y, m, d] = String(key).split('-').map((p) => Number.parseInt(p, 10));
-  return Math.floor(Date.UTC(y || 1970, (m || 1) - 1, d || 1) / 86400000);
-};
-
 const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
   const base = measureShowsProgress(habit, color) ? measureTrackClass(color) : measureFillClass(color);
   return `${base}`;
@@ -802,31 +797,18 @@ const measureTileClass = (habit: Habit, color: HabitTileState['color']) => {
   return `${base} ${measureTextClass(color)}`;
 };
 
-const measureFillFor = (habit: Habit, date: string): number | undefined => {
-  if (!isMeasureStyleHabit(habit)) return undefined;
+const measureFillFor = (habit: Habit, date: string): number => {
+  if (!isMeasureStyleHabit(habit)) return 0;
   return tileStateFor(habit, date).fill ?? 0;
 };
 
-const measureTileStackFillFor = (habit: Habit, date: string, index: number): number => {
-  if (!isMeasureStyleHabit(habit)) return 0;
+const measureTileInGroup = (habit: Habit, index: number): boolean => {
+  if (!isMeasureStyleHabit(habit)) return false;
+  return spanForIndex(habit, index) != null;
+};
 
-  const span = spanForIndex(habit, index);
-  if (!span) return measureFillFor(habit, date) ?? 0;
-
-  const startDay = utcDayNumber(span.start);
-  const endDay = utcDayNumber(span.end);
-  const periodLen = Math.max(1, (endDay - startDay) + 1);
-
-  const rawFill = Math.max(0, Math.min(1, span.fill ?? 0));
-  const total = rawFill * periodLen;
-  const full = Math.floor(total);
-  const remainder = total - full;
-
-  const offset = utcDayNumber(date) - startDay;
-  if (offset < 0 || offset >= periodLen) return 0;
-  if (offset < full) return 1;
-  if (offset === full) return remainder;
-  return 0;
+const measureGroupTileClass = (habit: Habit, color: HabitTileState['color']) => {
+  return `${measureBandClass(habit, color)} ${measureTextClass(color)}`;
 };
 
 const measureGroupColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
@@ -980,13 +962,6 @@ const groupBandClass = (span: HabitPeriodSpan) => {
   if (span.color === 'warning') return 'bg-[var(--journal-yellow-bg)]/60';
   if (span.color === 'error') return 'bg-[var(--journal-red-bg)]/60';
   return 'bg-[var(--habit-period-neutral)]';
-};
-
-const groupBandFillClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--habit-group-green-bg)]/85';
-  if (color === 'warning') return 'bg-[var(--habit-group-yellow-bg)]/85';
-  if (color === 'error') return 'bg-[var(--habit-group-red-bg)]/85';
-  return 'bg-transparent';
 };
 
 const spanForIndex = (habit: Habit, index: number): HabitPeriodSpan | null => {
@@ -1366,7 +1341,9 @@ async function handleDeleteHabit(habit: Habit) {
 	                          :class="[
 	                            isMeasureStyleHabit(habit) ? 'relative overflow-hidden' : '',
 	                            isMeasureStyleHabit(habit)
-	                              ? measureTileClass(habit, measureGroupColorFor(habit, d, dIdx))
+	                              ? (measureTileInGroup(habit, dIdx)
+	                                  ? measureGroupTileClass(habit, measureGroupColorFor(habit, d, dIdx))
+	                                  : measureTileClass(habit, measureGroupColorFor(habit, d, dIdx)))
 	                              : colorClass(tileStateForUi(habit, d, dIdx)),
 	                            todayRingClass(d === todayKey),
 	                            'h-10 w-12'
@@ -1374,10 +1351,10 @@ async function handleDeleteHabit(habit: Habit) {
 	                          @click="openModal(habit, d)"
 	                        >
 	                          <div
-	                            v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx)) && (measureTileStackFillFor(habit, d, dIdx) ?? 0) > 0"
+	                            v-if="isMeasureStyleHabit(habit) && !measureTileInGroup(habit, dIdx) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx)) && measureFillFor(habit, d) > 0"
 	                            class="absolute inset-y-0 left-0"
 	                            :class="measureFillClass(measureGroupColorFor(habit, d, dIdx))"
-	                            :style="percentStyle(measureTileStackFillFor(habit, d, dIdx))"
+	                            :style="percentStyle(measureFillFor(habit, d))"
 	                          />
                           <span
                             v-if="isMeasureStyleHabit(habit)"
