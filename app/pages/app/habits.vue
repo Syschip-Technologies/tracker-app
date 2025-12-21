@@ -753,8 +753,30 @@ const measureDayIsNonZero = (habit: Habit, date: string): boolean => {
   return (entry.valueNumber ?? 0) > 0;
 };
 
+const measureDayHasReport = (habit: Habit, date: string): boolean => {
+  const entry = byDate.value[date]?.[habit.id];
+  if (!entry) return false;
+  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+};
+
+const measureFillFor = (habit: Habit, date: string, index: number): number | undefined => {
+  if (!isMeasureStyleHabit(habit)) return undefined;
+  const span = spanForIndex(habit, index);
+  if (span) return span.fill;
+  return tileStateFor(habit, date).fill;
+};
+
 const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   if (!isMeasureStyleHabit(habit)) return '';
+
+  const hasReport = measureDayHasReport(habit, date);
+  const isPast = date < todayKey.value;
+  const missedIsNotDone = habit.missedEntryMode === 'not-done';
+
+  // Suppress marks for "neutral missed days" (and for any unreported
+  // non-past days), so the grid doesn't imply a failure when we intentionally
+  // treat missing entries as neutral.
+  if (!hasReport && (!isPast || !missedIsNotDone)) return '';
 
   const span = spanForIndex(habit, index);
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
@@ -1261,9 +1283,9 @@ async function handleDeleteHabit(habit: Habit) {
                           @click="openModal(habit, d)"
                         >
                           <div
-                            v-if="isMeasureStyleHabit(habit) && !usesMultiDayCadence(habit)"
-                            class="absolute inset-y-0 left-0 bg-black/10 dark:bg-white/10"
-                            :style="percentStyle(tileStateFor(habit, d).fill)"
+                            v-if="isMeasureStyleHabit(habit) && (measureFillFor(habit, d, dIdx) ?? 0) > 0"
+                            class="absolute inset-y-0 left-0 bg-black/15 dark:bg-white/15"
+                            :style="percentStyle(measureFillFor(habit, d, dIdx))"
                           />
                           <span
                             v-if="isMeasureStyleHabit(habit)"
