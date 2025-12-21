@@ -759,19 +759,33 @@ const measureDayHasReport = (habit: Habit, date: string): boolean => {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 };
 
+const measureTileBgClass = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'bg-[var(--journal-green-bg)]/40 text-[var(--journal-green-text)]';
+  if (color === 'warning') return 'bg-[var(--journal-yellow-bg)]/40 text-[var(--journal-yellow-text)]';
+  if (color === 'error') return 'bg-[var(--journal-red-bg)]/40 text-[var(--journal-red-text)]';
+  return 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]';
+};
+
+const measureTileFillClass = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'bg-[var(--habit-group-green-bg)]/85';
+  if (color === 'warning') return 'bg-[var(--habit-group-yellow-bg)]/85';
+  if (color === 'error') return 'bg-[var(--habit-group-red-bg)]/85';
+  return 'bg-[var(--ui-color-neutral-400)]/35';
+};
+
 const utcDayNumber = (key: string): number => {
   const [y, m, d] = String(key).split('-').map((p) => Number.parseInt(p, 10));
   return Math.floor(Date.UTC(y || 1970, (m || 1) - 1, d || 1) / 86400000);
 };
 
-const measureTileFillFor = (habit: Habit, date: string, index: number): number | undefined => {
+const measureFillFor = (habit: Habit, date: string, index: number): number | undefined => {
   if (!isMeasureStyleHabit(habit)) return undefined;
 
   const span = spanForIndex(habit, index);
   if (!span) return tileStateFor(habit, date).fill;
 
-  // Distribute the period fill across the actual period days from left → right,
-  // so grouped cadence shows progress across individual tiles (not uniformly in each tile).
+  // For grouped cadence windows, distribute the period fill across the
+  // period days left → right so progress reads like a stack.
   const startDay = utcDayNumber(span.start);
   const endDay = utcDayNumber(span.end);
   const periodLen = Math.max(1, (endDay - startDay) + 1);
@@ -794,14 +808,13 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   const hasReport = measureDayHasReport(habit, date);
   const isPast = date < todayKey.value;
   const missedIsNotDone = habit.missedEntryMode === 'not-done';
-  const span = spanForIndex(habit, index);
-  const allowMissingMarksInGroup = !!span && span.color !== 'neutral';
 
   // Suppress marks for "neutral missed days" (and for any unreported
   // non-past days), so the grid doesn't imply a failure when we intentionally
   // treat missing entries as neutral.
-  if (!hasReport && !allowMissingMarksInGroup && (!isPast || !missedIsNotDone)) return '';
+  if (!hasReport && (!isPast || !missedIsNotDone)) return '';
 
+  const span = spanForIndex(habit, index);
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   const nonZero = measureDayIsNonZero(habit, date);
 
@@ -921,12 +934,18 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 };
 
 const groupBandClass = (span: HabitPeriodSpan) => {
-  // Period bands: no borders, no ring. Neutral stays neutral;
-  // non-neutral uses the journal fill color.
-  if (span.color === 'success') return 'bg-[var(--habit-group-green-bg)]/90';
-  if (span.color === 'warning') return 'bg-[var(--journal-yellow-bg)]/60';
-  if (span.color === 'error') return 'bg-[var(--journal-red-bg)]/60';
+  // Period band background (lighter shade). Fill is drawn separately.
+  if (span.color === 'success') return 'bg-[var(--journal-green-bg)]/30';
+  if (span.color === 'warning') return 'bg-[var(--journal-yellow-bg)]/30';
+  if (span.color === 'error') return 'bg-[var(--journal-red-bg)]/30';
   return 'bg-[var(--habit-period-neutral)]';
+};
+
+const groupBandFillClass = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'bg-[var(--habit-group-green-bg)]/85';
+  if (color === 'warning') return 'bg-[var(--habit-group-yellow-bg)]/85';
+  if (color === 'error') return 'bg-[var(--habit-group-red-bg)]/85';
+  return 'bg-[var(--ui-color-neutral-400)]/35';
 };
 
 const spanForIndex = (habit: Habit, index: number): HabitPeriodSpan | null => {
@@ -1274,17 +1293,23 @@ async function handleDeleteHabit(habit: Habit) {
                         class="relative h-full"
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
-                        <div
-                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 overflow-hidden relative"
-                          :class="[
-                            bandXClass(),
-                            groupBandClass(span),
-                            groupBandShapeClass(span)
-                          ]"
-                        >
-                        </div>
-                      </div>
-                    </div>
+	                        <div
+	                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 overflow-hidden relative"
+	                          :class="[
+	                            bandXClass(),
+	                            groupBandClass(span),
+	                            groupBandShapeClass(span)
+	                          ]"
+	                        >
+	                          <div
+	                            v-if="(span.fill ?? 0) > 0"
+	                            class="absolute inset-y-0 left-0"
+	                            :class="groupBandFillClass(span.color)"
+	                            :style="percentStyle(span.fill)"
+	                          />
+	                        </div>
+	                      </div>
+	                    </div>
 
                     <div
                       v-for="(d, dIdx) in visibleDays"
@@ -1295,21 +1320,24 @@ async function handleDeleteHabit(habit: Habit) {
                         v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
-                        <button
-                          class="relative rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
-                          :class="[
-                            isMeasureStyleHabit(habit) ? 'relative overflow-hidden' : '',
-                            colorClass(tileStateForUi(habit, d, dIdx)),
-                            todayRingClass(d === todayKey),
-                            'h-10 w-12'
-                          ]"
-                          @click="openModal(habit, d)"
-                        >
-                          <div
-                            v-if="isMeasureStyleHabit(habit) && (measureTileFillFor(habit, d, dIdx) ?? 0) > 0"
-                            class="absolute inset-y-0 left-0 bg-black/25 dark:bg-white/20"
-                            :style="percentStyle(measureTileFillFor(habit, d, dIdx))"
-                          />
+	                        <button
+	                          class="relative rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+	                          :class="[
+	                            isMeasureStyleHabit(habit) ? 'relative overflow-hidden' : '',
+	                            isMeasureStyleHabit(habit)
+	                              ? measureTileBgClass(tileStateForUi(habit, d, dIdx).color)
+	                              : colorClass(tileStateForUi(habit, d, dIdx)),
+	                            todayRingClass(d === todayKey),
+	                            'h-10 w-12'
+	                          ]"
+	                          @click="openModal(habit, d)"
+	                        >
+	                          <div
+	                            v-if="isMeasureStyleHabit(habit) && (measureFillFor(habit, d, dIdx) ?? 0) > 0"
+	                            class="absolute inset-y-0 left-0"
+	                            :class="measureTileFillClass(tileStateForUi(habit, d, dIdx).color)"
+	                            :style="percentStyle(measureFillFor(habit, d, dIdx))"
+	                          />
                           <span
                             v-if="isMeasureStyleHabit(habit)"
                             class="relative text-base font-semibold leading-none select-none"
