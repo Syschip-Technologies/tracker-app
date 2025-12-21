@@ -62,6 +62,9 @@
   --habit-group-green-bg: var(--color-green-500);
   --habit-group-yellow-bg: var(--color-orange-300);
   --habit-group-red-bg: var(--color-red-400);
+  --habit-group-green-track: color-mix(in srgb, var(--habit-group-green-bg) 70%, black);
+  --habit-group-yellow-track: color-mix(in srgb, var(--habit-group-yellow-bg) 70%, black);
+  --habit-group-red-track: color-mix(in srgb, var(--habit-group-red-bg) 70%, black);
 
   /* Habits timeline period bands */
   --habit-period-neutral: var(--ui-color-neutral-200);
@@ -115,6 +118,9 @@
   --habit-group-green-bg: var(--color-green-700);
   --habit-group-yellow-bg: var(--color-orange-300);
   --habit-group-red-bg: var(--color-red-800);
+  --habit-group-green-track: color-mix(in srgb, var(--habit-group-green-bg) 82%, black);
+  --habit-group-yellow-track: color-mix(in srgb, var(--habit-group-yellow-bg) 82%, black);
+  --habit-group-red-track: color-mix(in srgb, var(--habit-group-red-bg) 82%, black);
 
 
   /* Habits timeline period bands */
