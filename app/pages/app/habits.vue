@@ -759,11 +759,33 @@ const measureDayHasReport = (habit: Habit, date: string): boolean => {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 };
 
-const measureFillFor = (habit: Habit, date: string, index: number): number | undefined => {
+const utcDayNumber = (key: string): number => {
+  const [y, m, d] = String(key).split('-').map((p) => Number.parseInt(p, 10));
+  return Math.floor(Date.UTC(y || 1970, (m || 1) - 1, d || 1) / 86400000);
+};
+
+const measureTileFillFor = (habit: Habit, date: string, index: number): number | undefined => {
   if (!isMeasureStyleHabit(habit)) return undefined;
+
   const span = spanForIndex(habit, index);
-  if (span) return span.fill;
-  return tileStateFor(habit, date).fill;
+  if (!span) return tileStateFor(habit, date).fill;
+
+  // Distribute the period fill across the actual period days from left → right,
+  // so grouped cadence shows progress across individual tiles (not uniformly in each tile).
+  const startDay = utcDayNumber(span.start);
+  const endDay = utcDayNumber(span.end);
+  const periodLen = Math.max(1, (endDay - startDay) + 1);
+
+  const rawFill = Math.max(0, Math.min(1, span.fill ?? 0));
+  const total = rawFill * periodLen;
+  const full = Math.floor(total);
+  const remainder = total - full;
+
+  const offset = utcDayNumber(date) - startDay;
+  if (offset < 0 || offset >= periodLen) return 0;
+  if (offset < full) return 1;
+  if (offset === full) return remainder;
+  return 0;
 };
 
 const measureMarkFor = (habit: Habit, date: string, index: number): string => {
@@ -772,13 +794,14 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   const hasReport = measureDayHasReport(habit, date);
   const isPast = date < todayKey.value;
   const missedIsNotDone = habit.missedEntryMode === 'not-done';
+  const span = spanForIndex(habit, index);
+  const allowMissingMarksInGroup = !!span && span.color !== 'neutral';
 
   // Suppress marks for "neutral missed days" (and for any unreported
   // non-past days), so the grid doesn't imply a failure when we intentionally
   // treat missing entries as neutral.
-  if (!hasReport && (!isPast || !missedIsNotDone)) return '';
+  if (!hasReport && !allowMissingMarksInGroup && (!isPast || !missedIsNotDone)) return '';
 
-  const span = spanForIndex(habit, index);
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   const nonZero = measureDayIsNonZero(habit, date);
 
@@ -1283,9 +1306,9 @@ async function handleDeleteHabit(habit: Habit) {
                           @click="openModal(habit, d)"
                         >
                           <div
-                            v-if="isMeasureStyleHabit(habit) && (measureFillFor(habit, d, dIdx) ?? 0) > 0"
-                            class="absolute inset-y-0 left-0 bg-black/15 dark:bg-white/15"
-                            :style="percentStyle(measureFillFor(habit, d, dIdx))"
+                            v-if="isMeasureStyleHabit(habit) && (measureTileFillFor(habit, d, dIdx) ?? 0) > 0"
+                            class="absolute inset-y-0 left-0 bg-black/25 dark:bg-white/20"
+                            :style="percentStyle(measureTileFillFor(habit, d, dIdx))"
                           />
                           <span
                             v-if="isMeasureStyleHabit(habit)"
