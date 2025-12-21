@@ -59,6 +59,10 @@
   --journal-yellow-badge: var(--color-orange-300);
   --journal-green-badge: var(--color-green-300);
 
+  --habit-group-green-bg: var(--color-green-500);
+  --habit-group-yellow-bg: var(--color-orange-300);
+  --habit-group-red-bg: var(--color-red-400);
+
   /* Habits timeline period bands */
   --habit-period-neutral: var(--ui-color-neutral-200);
   --habit-period-success-border: color-mix(in srgb, var(--journal-green-bg) 78%, black);
@@ -107,6 +111,11 @@
   --journal-green-text: var(--color-white); /* Card text: whitest token */
   --journal-neutral-bg: var(--ui-bg-muted);
   --journal-neutral-fg: var(--ui-text);
+
+  --habit-group-green-bg: var(--color-green-700);
+  --habit-group-yellow-bg: var(--color-orange-300);
+  --habit-group-red-bg: var(--color-red-800);
+
 
   /* Habits timeline period bands */
   --habit-period-neutral: var(--ui-color-neutral-700);

@@ -822,9 +822,9 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 const groupBandClass = (span: HabitPeriodSpan) => {
   // Period bands: no borders, no ring. Neutral stays neutral;
   // non-neutral uses the journal fill color.
-  if (span.color === 'success') return 'bg-[var(--journal-green-bg)]/70';
-  if (span.color === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (span.color === 'error') return 'bg-[var(--journal-red-bg)]';
+  if (span.color === 'success') return 'bg-[var(--habit-group-green-bg)]/90';
+  if (span.color === 'warning') return 'bg-[var(--journal-yellow-bg)]/60';
+  if (span.color === 'error') return 'bg-[var(--journal-red-bg)]/60';
   return 'bg-[var(--habit-period-neutral)]';
 };
 
@@ -840,8 +840,10 @@ const tileStateForUi = (habit: Habit, date: string, index: number): HabitTileSta
   if (!span) return base;
 
   const entry = byDate.value[date]?.[habit.id];
-  const hasEntry = !!entry;
-  const shouldImputeZeroBadge = !hasEntry && span.actual > 0 && base.badge == null && !isMeasureStyleHabit(habit);
+  const hasReport =
+    entry != null && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null);
+  const shouldImputeZeroBadge =
+    !hasReport && span.actual > 0 && base.badge == null && !isMeasureStyleHabit(habit);
 
   return {
     ...base,
@@ -1018,7 +1020,7 @@ async function handleDeleteHabit(habit: Habit) {
                       :style="{ gridColumn: `${span.start + 1} / ${span.end + 2}` }"
                     >
                       <span
-                        class="text-[14px] tracking-[0.12em] uppercase truncate"
+                        class="text-md tracking-[0.12em] uppercase truncate"
                       >
                         {{ span.label }}
                       </span>
@@ -1043,7 +1045,7 @@ async function handleDeleteHabit(habit: Habit) {
                         v-if="isWeekBoundaryAt(idx)"
                         class="absolute top-0 bottom-0 -left-1.5 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
                       />
-                      <div class="text-[11px] text-muted">
+                      <div class="text-xs text-muted">
                         {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
                       </div>
                       <div class="text-sm font-semibold text-default">
@@ -1125,7 +1127,7 @@ async function handleDeleteHabit(habit: Habit) {
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-end gap-1 shrink-0 w-[88px]">
+                  <div class="flex items-center justify-end gap-2 shrink-0 w-[88px] mr-2">
                     <UButton
                       size="xs"
                       color="primary"

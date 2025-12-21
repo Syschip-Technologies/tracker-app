@@ -39,7 +39,17 @@ export type HabitPeriodStatus = {
    * null when the notion of satisfaction does not apply.
    */
   satisfied: boolean | null;
+  /**
+   * Whether the user has explicitly reported any value in this period.
+   * A report includes an explicit 0.
+   */
+  hasReports: boolean;
 };
+
+function hasHabitEntryReport(entry: HabitEntry | undefined): boolean {
+  if (!entry) return false;
+  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+}
 
 export type HabitPeriodStackState = {
   start: string;
@@ -117,7 +127,7 @@ export function getHabitDayTileState(
 
   const today = isToday(dateKey, todayKey);
   const past = isPast(dateKey, todayKey);
-  const hasEntry = !!entry;
+  const hasReport = hasHabitEntryReport(entry);
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
 
   // Boolean habits ---------------------------------------------------------
@@ -126,7 +136,7 @@ export function getHabitDayTileState(
     const missedIsNotDone = habit.missedEntryMode === 'not-done';
     let val = entry?.valueCount ?? 0;
 
-    if (!hasEntry) {
+    if (!hasReport) {
       if (today) {
         // Today + no entry → neutral, no badge
         return { color: 'neutral', badge: null };
@@ -162,10 +172,12 @@ export function getHabitDayTileState(
   if (config.trackingMode === 'measured' && config.measured) {
     const m = config.measured;
     const missedIsNotDone = habit.missedEntryMode === 'not-done';
+    const hasReport = hasHabitEntryReport(entry);
     const val = getMeasuredEntryValue(entry, m);
-    const badge = m.category === 'count' ? String(entry?.valueCount ?? 0) : null;
+    const badge =
+      m.category === 'count' ? String(hasReport ? (entry?.valueCount ?? 0) : 0) : null;
 
-    if (!hasEntry) {
+    if (!hasReport) {
       if (today) {
         return { color: 'neutral', fill: 0, badge: null };
       }
@@ -324,34 +336,36 @@ export function getHabitPeriodStatus(
 ): HabitPeriodStatus {
   const config = habit.currentConfig;
   if (!config) {
-    return { start: dateKey, end: dateKey, actual: 0, required: null, satisfied: null };
+    return { start: dateKey, end: dateKey, actual: 0, required: null, satisfied: null, hasReports: false };
   }
 
   const { start, end } = getHabitPeriodBounds(habit, dateKey);
   const inPeriod = entries.filter((e) => e.entryDate >= start && e.entryDate <= end);
+  const reportedInPeriod = inPeriod.filter((e) => hasHabitEntryReport(e));
+  const hasReports = reportedInPeriod.length > 0;
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
 
   // Boolean: sum valueCount across period
   if (config.trackingMode === 'boolean' && config.boolean) {
     const goal = config.boolean.count || 1;
-    const actual = inPeriod.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
+    const actual = reportedInPeriod.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
     let satisfied: boolean | null = null;
     if (direction === 'at-least') {
       satisfied = actual >= goal;
     } else {
       satisfied = actual <= goal;
     }
-    return { start, end, actual, required: goal, satisfied };
+    return { start, end, actual, required: goal, satisfied, hasReports };
   }
 
   // Measured: aggregate numeric based on category + time format
   if (config.trackingMode === 'measured' && config.measured) {
     const m = config.measured;
     const goalNum = getMeasuredGoalNumeric(m);
-    const actual = inPeriod.reduce((acc, e) => acc + getMeasuredEntryValue(e, m), 0);
+    const actual = reportedInPeriod.reduce((acc, e) => acc + getMeasuredEntryValue(e, m), 0);
 
     if (goalNum == null) {
-      return { start, end, actual, required: null, satisfied: null };
+      return { start, end, actual, required: null, satisfied: null, hasReports };
     }
 
     let satisfied: boolean | null = null;
@@ -361,10 +375,10 @@ export function getHabitPeriodStatus(
       satisfied = actual <= goalNum;
     }
 
-    return { start, end, actual, required: goalNum, satisfied };
+    return { start, end, actual, required: goalNum, satisfied, hasReports };
   }
 
-  return { start, end, actual: 0, required: null, satisfied: null };
+  return { start, end, actual: 0, required: null, satisfied: null, hasReports };
 }
 
 /**
@@ -396,48 +410,67 @@ export function getHabitPeriodVisualState(
 ): { start: string; end: string; color: HabitTileColor } {
   const config = habit.currentConfig;
   const base = getHabitPeriodStatus(habit, entries, dateKey);
-  const { start, end, actual, required } = base;
+  const { start, end, actual, required, hasReports } = base;
 
   if (!config || required == null) {
     return { start, end, color: 'neutral' };
   }
 
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
-  const position: 'past' | 'current' | 'future' =
-    start > todayKey ? 'future' : end < todayKey ? 'past' : 'current';
+  const isFuture = start > todayKey;
+  const isStrictPast = end < todayKey;
+  const hasFutureDays = end > todayKey;
 
-  let color: HabitTileColor = 'neutral';
+  if (isFuture) {
+    return { start, end, color: 'neutral' };
+  }
 
   if (direction === 'at-most') {
     if (actual > required) {
-      // Over the limit → fail fast.
-      color = 'error';
-    } else if (position === 'past') {
-      // Entire window is behind us and we stayed within the cap.
-      color = 'success';
-    } else {
-      color = 'neutral';
+      // Over the limit → fail fast (even if the window isn't complete yet).
+      return { start, end, color: 'error' };
     }
-    return { start, end, color };
+
+    // If there are future days remaining in the window, we don't decide yet.
+    if (hasFutureDays) {
+      return { start, end, color: 'neutral' };
+    }
+
+    if (isStrictPast) {
+      if (!hasReports) {
+        return { start, end, color: habit.missedEntryMode === 'not-done' ? 'success' : 'neutral' };
+      }
+      return { start, end, color: 'success' };
+    }
+
+    // Window ends today (still editable) → neutral until it's behind us.
+    return { start, end, color: 'neutral' };
   }
 
   // direction === 'at-least'
   if (actual >= required) {
-    color = 'success';
-  } else if (actual > 0) {
-    // Partial progress but not yet at the goal.
-    color = 'warning';
-  } else {
-    if (position === 'future') {
-      color = 'neutral';
-    } else if (habit.missedEntryMode === 'not-done') {
-      color = 'error';
-    } else {
-      color = 'neutral';
-    }
+    // Met or exceeded: succeed immediately, even if window isn't complete yet.
+    return { start, end, color: 'success' };
   }
 
-  return { start, end, color };
+  // If there are future days remaining in the window, we don't decide yet.
+  if (hasFutureDays) {
+    return { start, end, color: 'neutral' };
+  }
+
+  if (!hasReports) {
+    // No explicit reports in this period → defer to neutral behavior, but only once it's in the past.
+    if (isStrictPast && habit.missedEntryMode === 'not-done') {
+      return { start, end, color: 'error' };
+    }
+    return { start, end, color: 'neutral' };
+  }
+
+  if (actual > 0) {
+    return { start, end, color: 'warning' };
+  }
+  // Explicitly reported zero across the period.
+  return { start, end, color: 'error' };
 }
 
 /**
