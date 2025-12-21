@@ -238,6 +238,22 @@ const goalValueTime = ref<number | null>(null);
 const timeHours = ref<number | null>(null);
 const timeMinutes = ref<number | null>(null);
 const timeSeconds = ref<number | null>(null);
+
+type TimePartsModel = { hh?: number; mm?: number; ss?: number };
+const goalTimeParts = computed<TimePartsModel>({
+  get() {
+    return {
+      hh: timeHours.value ?? 0,
+      mm: timeMinutes.value ?? 0,
+      ss: timeSeconds.value ?? 0
+    };
+  },
+  set(next) {
+    timeHours.value = next.hh ?? 0;
+    timeMinutes.value = next.mm ?? 0;
+    timeSeconds.value = next.ss ?? 0;
+  }
+});
 const timeUnitLabel = computed(() => {
   if (timeFormat.value === 'hours') return (goalValueTime.value ?? 0) === 1 ? 'hr' : 'hrs';
   // minutes default
@@ -883,55 +899,10 @@ function resetForm() {
                           <span class="text-sm shrink-0">{{ timeUnitLabel }}</span>
                         </template>
                         <template v-else>
-                          <template v-if="timeFormat === 'hh:mm' || timeFormat === 'hh:mm:ss'">
-                            <div class="flex items-center gap-1 flex-none">
-                              <UInput
-                                v-model.number="timeHours"
-                                type="text"
-                                inputmode="numeric"
-                                pattern="[0-9]*"
-                                placeholder="hh"
-                                size="md"
-                                :min="0"
-                                :max="999"
-                                :step="1"
-                                :ui="{ base: 'w-14 px-3 py-1.5 text-right tabular-nums' }"
-                              />
-                              <span class="text-sm text-muted shrink-0">h</span>
-                            </div>
-                          </template>
-                          <div class="flex items-center gap-1 flex-none">
-                            <UInput
-                              v-model.number="timeMinutes"
-                              type="text"
-                              inputmode="numeric"
-                              pattern="[0-9]*"
-                              placeholder="mm"
-                              size="md"
-                              :min="0"
-                              :max="timeFormat === 'mm:ss' ? undefined : 59"
-                              :step="1"
-                              :ui="{ base: 'w-14 px-3 py-1.5 text-right tabular-nums' }"
-                            />
-                            <span class="text-sm text-muted shrink-0">m</span>
-                          </div>
-                          <template v-if="timeFormat !== 'hh:mm'">
-                            <div class="flex items-center gap-1 flex-none">
-                              <UInput
-                                v-model.number="timeSeconds"
-                                type="text"
-                                inputmode="numeric"
-                                pattern="[0-9]*"
-                                placeholder="ss"
-                                size="md"
-                                :min="0"
-                                :max="59"
-                                :step="1"
-                                :ui="{ base: 'w-14 px-3 py-1.5 text-right tabular-nums' }"
-                              />
-                              <span class="text-sm text-muted shrink-0">s</span>
-                            </div>
-                          </template>
+                          <TimePartsInput
+                            v-model="goalTimeParts"
+                            :format="timeFormat"
+                          />
                         </template>
                         <span class="text-sm text-default font-medium shrink-0">every</span>
                         <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />

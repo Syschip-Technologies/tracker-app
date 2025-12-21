@@ -451,39 +451,10 @@ async function confirm() {
                 </div>
                 <template v-if="isTimePartsFormat">
                   <div class="flex items-center gap-2">
-                    <UInput
-                      v-model.number="entriesParts[idx].hh"
-                      type="number"
-                      inputmode="numeric"
-                      class="w-16 text-right"
-                      :min="0"
-                      :max="999"
-                      placeholder="hh"
+                    <TimePartsInput
+                      v-model="entriesParts[idx]"
+                      :format="measuredFormatLower"
                     />
-                    <span v-if="measuredFormatLower === 'hh:mm' || measuredFormatLower === 'hh:mm:ss'" class="text-sm text-muted">h</span>
-                    <span class="text-sm text-muted">:</span>
-                    <UInput
-                      v-model.number="entriesParts[idx].mm"
-                      type="number"
-                      inputmode="numeric"
-                      class="w-14 text-right"
-                      :min="0"
-                      :max="59"
-                      placeholder="mm"
-                    />
-                    <span v-if="measuredFormatLower === 'hh:mm' || measuredFormatLower === 'hh:mm:ss' || measuredFormatLower === 'mm:ss'" class="text-sm text-muted">m</span>
-                    <span v-if="(measuredFormat || '').toLowerCase() === 'hh:mm:ss'" class="text-sm text-muted">:</span>
-                    <UInput
-                      v-if="(measuredFormat || '').toLowerCase() === 'hh:mm:ss' || (measuredFormat || '').toLowerCase() === 'mm:ss'"
-                      v-model.number="entriesParts[idx].ss"
-                      type="number"
-                      inputmode="numeric"
-                      class="w-14 text-right"
-                      :min="0"
-                      :max="59"
-                      placeholder="ss"
-                    />
-                    <span v-if="(measuredFormat || '').toLowerCase() === 'hh:mm:ss' || (measuredFormat || '').toLowerCase() === 'mm:ss'" class="text-sm text-muted">s</span>
                   </div>
                 </template>
                 <template v-else>
