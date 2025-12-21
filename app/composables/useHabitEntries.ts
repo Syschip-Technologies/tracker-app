@@ -78,7 +78,13 @@ export function useHabitEntries() {
           method: 'POST',
           body: { habitIds, ...params }
         });
-        map.value = res;
+        // Merge response into existing map to avoid wiping entries for
+        // habits that were not part of this request (e.g. editing a single habit).
+        const next = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
+        for (const habitId of habitIds) {
+          next[habitId] = res[habitId] ?? [];
+        }
+        map.value = next;
         lastFetchedAt.value = Date.now();
         lastRequestKey.value = requestKey;
       } catch (e: any) {
