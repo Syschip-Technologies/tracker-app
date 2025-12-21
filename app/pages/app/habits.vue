@@ -769,7 +769,7 @@ const measureFillClass = (color: HabitTileState['color']) => {
 const measureTrackClass = (color: HabitTileState['color']) => {
   if (color === 'success') return 'bg-[var(--habit-group-green-track)]';
   if (color === 'warning') return 'bg-[var(--habit-group-yellow-track)]';
-  if (color === 'error') return 'bg-[var(--habit-group-red-bg)]';
+  if (color === 'error') return 'bg-[var(--habit-group-red-track)]';
   return 'bg-[var(--journal-neutral-bg)]';
 };
 
@@ -847,8 +847,12 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   // non-past days), so the grid doesn't imply a failure when we intentionally
   // treat missing entries as neutral.
   if (!hasReport) {
-    if (!isPast) return '';
-    if (!missedIsNotDone && !allowMissingInGroup) return '';
+    // For grouped (non-neutral) periods, always show the day mark so 0/missing
+    // days are explicitly indicated (per spec), regardless of missedEntryMode.
+    if (!allowMissingInGroup) {
+      if (!isPast) return '';
+      if (!missedIsNotDone) return '';
+    }
   }
 
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
