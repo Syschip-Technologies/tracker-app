@@ -31,35 +31,35 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 let habitsSortOrderEnsured = false;
 async function ensureHabitsSortOrderColumn() {
   if (habitsSortOrderEnsured) return;
-  const db = getDb();
+  // Lazy migration for dev environments where migrations haven't run yet.
+  // Use the underlying D1 driver so we can reliably distinguish duplicate-column errors
+  // (drizzle wraps some SQL errors as "Failed query: ...").
+  const d1 = hubDatabase() as any;
   try {
-    // Fast path: column exists.
-    await db.run(sql`select sort_order from habits limit 1`);
-    habitsSortOrderEnsured = true;
-    return;
+    await d1.prepare('ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0').run();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err ?? '');
-    if (!/no such column:.*sort_order/i.test(message)) {
+    // Column already exists → ok.
+    if (!/duplicate column name:.*sort_order/i.test(message)) {
       // Unknown failure; don't mask it.
       throw err;
     }
   }
 
-  // Lazy migration for dev environments where migrations haven't run yet.
-  await db.run(sql`alter table habits add column sort_order integer not null default 0`);
-  await db.run(sql`
-    update habits
-    set sort_order = (
-      select count(*)
-      from habits h2
-      where h2.user_id = habits.user_id
-        and (
+  // Backfill deterministic order (safe to re-run).
+  await d1.prepare(`
+    UPDATE habits
+    SET sort_order = (
+      SELECT COUNT(*)
+      FROM habits h2
+      WHERE h2.user_id = habits.user_id
+        AND (
           h2.created_at < habits.created_at
-          or (h2.created_at = habits.created_at and h2.id <= habits.id)
+          OR (h2.created_at = habits.created_at AND h2.id <= habits.id)
         )
     ) - 1
-  `);
-  await db.run(sql`create index if not exists idx_habits_user_sort_order on habits(user_id, sort_order)`);
+  `).run();
+  await d1.prepare('CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)').run();
 
   habitsSortOrderEnsured = true;
 }
