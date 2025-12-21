@@ -300,16 +300,23 @@ export async function reorderHabits(userId: string, orderedIds: string[]) {
   const remaining = existingIds.filter((id) => !requestedSet.has(id));
   const finalOrder = [...requested, ...remaining];
 
-  await db.transaction(async (tx) => {
-    for (let i = 0; i < finalOrder.length; i++) {
-      const id = finalOrder[i];
-      await tx
-        .update(habits)
-        .set({ sortOrder: i, updatedAt: now })
-        .where(and(eq(habits.userId, userId), eq(habits.id, id)))
-        .run();
-    }
-  });
+  if (finalOrder.length === 0) {
+    return [];
+  }
+
+  // Cloudflare D1 doesn't support multi-statement transactions (BEGIN/COMMIT)
+  // in the same way as a full SQLite database. Use a single UPDATE statement
+  // with CASE to keep this deterministic and avoid partial writes.
+  await db.run(sql`
+    update ${habits}
+    set
+      ${habits.sortOrder} = case ${habits.id}
+        ${sql.join(finalOrder.map((id, i) => sql`when ${id} then ${i}`), sql` `)}
+        else ${habits.sortOrder}
+      end,
+      ${habits.updatedAt} = ${now}
+    where ${and(eq(habits.userId, userId), inArray(habits.id, finalOrder))}
+  `);
 
   return finalOrder;
 }
