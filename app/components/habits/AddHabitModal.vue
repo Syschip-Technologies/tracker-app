@@ -655,26 +655,28 @@ const handleSave = async () => {
     return;
   }
 
-  try {
-    if (isEditMode.value && initialHabit.value) {
-      await updateHabit(initialHabit.value.id, parsed.data, {
-        applyScope: goalChanged.value ? applyScope.value : 'future',
-        original: initialHabit.value
-      });
-      close();
-      resetForm();
-    } else {
-      await persistHabit(parsed.data);
-      close();
-      resetForm();
-      if (toast && toast.add) toast.add({ title: 'Habit created', color: 'success' });
-    }
-  } catch (e: any) {
-    console.error('[AddHabit] save failed', e);
-    if (toast && toast.add) toast.add({ title: 'Save failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
-  } finally {
-    saving.value = false;
-  }
+  const isEditing = isEditMode.value && !!initialHabit.value;
+  const original = initialHabit.value;
+  const habitId = original?.id;
+  const applyScopeValue = goalChanged.value ? applyScope.value : 'future';
+
+  // Close immediately; persistence continues in background.
+  close();
+  resetForm();
+  saving.value = false;
+
+  const persistPromise = isEditing && habitId
+    ? updateHabit(habitId, parsed.data, { applyScope: applyScopeValue, original })
+    : persistHabit(parsed.data);
+
+  void persistPromise
+    .then(() => {
+      if (!isEditing && toast?.add) toast.add({ title: 'Habit created', color: 'success' });
+    })
+    .catch((e: any) => {
+      console.error('[AddHabit] save failed', e);
+      if (toast?.add) toast.add({ title: 'Save failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
+    });
 };
 
 function resetForm() {
@@ -1008,7 +1010,7 @@ function resetForm() {
             <!-- Actions -->
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
               <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
-              <UButton color="primary" size="md" :loading="saving" :disabled="saving || !canSave" @click="handleSave">
+              <UButton color="primary" size="md" :disabled="saving || !canSave" @click="handleSave">
                 {{ primaryButtonLabel }}
               </UButton>
             </div>
