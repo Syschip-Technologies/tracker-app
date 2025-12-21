@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch, nextTick } from 'vue';
-import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
-import { didHabitPeriodBecomeSatisfied } from '~~/lib/domain/habitProgress';
-import { useHabitEntries } from '~/composables/useHabitEntries';
-import { todayKey } from '~/utils/dates';
+	import { computed, ref, watch } from 'vue';
+	import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
+	import { useHabitEntries } from '~/composables/useHabitEntries';
+	import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
   open: boolean
@@ -17,6 +16,8 @@ const emit = defineEmits<{
 }>();
 
 const saving = ref(false);
+const toast = useToast();
+const saveTokens = new Map<string, string>();
 const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
 const showAnimation = ref(false);
@@ -233,77 +234,82 @@ function reset() {
 
 async function confirm() {
   if (!props.habit || !props.date) return;
+  if (saving.value) return;
+
+  const habit = props.habit;
+  const dateKey = props.date;
+  const config = habit.currentConfig;
+  if (!config) return;
+
   saving.value = true;
-  showAnimation.value = false;
-  try {
-    const habit = props.habit;
-    const dateKey = props.date;
-    const config = habit.currentConfig;
-    if (!config) {
-      return;
-    }
 
-    const habitId = habit.id;
-    const beforeEntries = (entriesMap.value[habitId] || []).slice();
+  const habitId = habit.id;
+  const beforeEntries = (entriesMap.value[habitId] || []).slice();
+  const existing = currentEntry.value;
 
-    const basePayload: HabitEntryInput = {
-      entryDate: dateKey,
-      valueNumber: undefined,
-      valueCount: undefined,
-      valueParts: undefined,
-      note: undefined
-    };
+  const basePayload: HabitEntryInput = {
+    entryDate: dateKey,
+    valueNumber: undefined,
+    valueCount: undefined,
+    valueParts: undefined,
+    note: undefined
+  };
 
-    if (trackingMode.value === 'boolean') {
-      const raw = Number(entries.value[0] ?? 0);
-      const clamped = Math.max(0, Math.min(999, Math.round(raw)));
+  if (trackingMode.value === 'boolean') {
+    const raw = Number(entries.value[0] ?? 0);
+    const clamped = Math.max(0, Math.min(999, Math.round(raw)));
+    basePayload.valueCount = clamped;
+    basePayload.valueNumber = null;
+    basePayload.valueParts = undefined;
+  } else if (config.measured) {
+    const m = config.measured;
+    if (m.category === 'time' && isTimePartsFormat.value) {
+      const totalSeconds = total.value;
+      basePayload.valueNumber = totalSeconds;
+      basePayload.valueCount = null;
+      basePayload.valueParts = secondsToParts(totalSeconds, m.timeFormat);
+    } else if (m.category === 'count') {
+      const sum = entries.value.reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const clamped = Math.max(0, Math.min(1_000_000, Math.round(sum)));
       basePayload.valueCount = clamped;
       basePayload.valueNumber = null;
       basePayload.valueParts = undefined;
-    } else if (config.measured) {
-      const m = config.measured;
-      if (m.category === 'time' && isTimePartsFormat.value) {
-        const totalSeconds = total.value;
-        basePayload.valueNumber = totalSeconds;
-        basePayload.valueCount = null;
-        basePayload.valueParts = secondsToParts(totalSeconds, m.timeFormat);
-      } else if (m.category === 'count') {
-        const sum = entries.value.reduce((acc, v) => acc + (Number(v) || 0), 0);
-        const clamped = Math.max(0, Math.min(1_000_000, Math.round(sum)));
-        basePayload.valueCount = clamped;
-        basePayload.valueNumber = null;
-        basePayload.valueParts = undefined;
-      } else {
-        const sum = entries.value.reduce((acc, v) => acc + (Number(v) || 0), 0);
-        const safe = isFinite(sum) ? sum : 0;
-        basePayload.valueNumber = safe;
-        basePayload.valueCount = null;
-        basePayload.valueParts = undefined;
-      }
+    } else {
+      const sum = entries.value.reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const safe = isFinite(sum) ? sum : 0;
+      basePayload.valueNumber = safe;
+      basePayload.valueCount = null;
+      basePayload.valueParts = undefined;
     }
+  }
 
-    const existing = currentEntry.value;
+  // Build an optimistic entry for immediate UI feedback.
+  const optimistic: HabitEntry = {
+    id: existing?.id ?? `${habitId}:${dateKey}`,
+    habitId,
+    entryDate: dateKey,
+    valueNumber: basePayload.valueNumber ?? null,
+    valueCount: basePayload.valueCount ?? null,
+    valueParts: basePayload.valueParts ?? null,
+    note: basePayload.note ?? null,
+    createdAt: existing?.createdAt ?? new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
 
-    // Build an optimistic entry for immediate UI feedback.
-    const optimistic: HabitEntry = {
-      id: existing?.id ?? `${habitId}:${dateKey}`,
-      habitId,
-      entryDate: dateKey,
-      valueNumber: basePayload.valueNumber ?? null,
-      valueCount: basePayload.valueCount ?? null,
-      valueParts: basePayload.valueParts ?? null,
-      note: basePayload.note ?? null,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+  // Track the latest mutation for this habit/day to avoid stale rollback
+  // clobbering a newer save if the modal is reopened quickly.
+  const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  const key = `${habitId}:${dateKey}`;
+  saveTokens.set(key, token);
 
-    upsertLocal(optimistic);
+  upsertLocal(optimistic);
 
-    const afterEntriesOptimistic = (entriesMap.value[habitId] || []).slice();
-    if (didHabitPeriodBecomeSatisfied(habit, beforeEntries, afterEntriesOptimistic, dateKey)) {
-      showAnimation.value = true;
-    }
+  // Close immediately; persistence continues in background.
+  showAnimation.value = false;
+  emit('update:open', false);
+  saving.value = false;
 
+  void (async () => {
     try {
       let saved: HabitEntry | null = null;
       if (existing) {
@@ -318,26 +324,25 @@ async function confirm() {
         });
       }
 
+      if (saveTokens.get(key) !== token) return;
+
       if (saved) {
         upsertLocal(saved);
       } else {
-        // If server responded without a body, fall back to optimistic entry.
         upsertLocal(optimistic);
       }
 
       emit('saved');
     } catch (err) {
-      // Roll back optimistic change on failure.
-      const list = beforeEntries;
-      entriesMap.value = { ...entriesMap.value, [habitId]: list };
+      if (saveTokens.get(key) !== token) return;
+
+      entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
       console.error('[HabitDayModal] failed to save entry', err);
+      toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
+    } finally {
+      if (saveTokens.get(key) === token) saveTokens.delete(key);
     }
-  } finally {
-    saving.value = false;
-    emit('update:open', false);
-    await nextTick();
-    showAnimation.value = false;
-  }
+  })();
 }
 </script>
 
@@ -485,7 +490,7 @@ async function confirm() {
             <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
               Reset
             </UButton>
-            <UButton color="primary" :loading="saving" @click="confirm">
+            <UButton color="primary" @click="confirm">
               Confirm
             </UButton>
           </div>
