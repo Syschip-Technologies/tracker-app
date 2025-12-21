@@ -19,6 +19,21 @@ const formatLower = computed<TimePartsFormat>(() => {
 
 const placeholder = computed(() => props.placeholder || formatLower.value);
 
+const inputBaseClass = computed(() => {
+  // Width is tuned to the maximum displayed string for each format:
+  // - hh:mm => 999:59 (6 chars)
+  // - mm:ss => 9999:59 (7 chars)
+  // - hh:mm:ss => 999:59:59 (10 chars)
+  const width =
+    formatLower.value === 'hh:mm:ss'
+      ? 'w-[13ch]'
+      : formatLower.value === 'mm:ss'
+        ? 'w-[10ch]'
+        : 'w-[9ch]';
+
+  return `${width} px-3 py-1.5 text-sm text-right tabular-nums`;
+});
+
 const clampInt = (n: number, min: number, max: number) => {
   if (!Number.isFinite(n)) return min;
   return Math.max(min, Math.min(max, Math.trunc(n)));
@@ -91,7 +106,6 @@ const display = computed<string>({
     inputmode="numeric"
     pattern="[0-9:]*"
     :placeholder="placeholder"
-    :ui="{ base: 'w-28 px-3 py-1.5 text-right tabular-nums' }"
+    :ui="{ base: inputBaseClass }"
   />
 </template>
-
