@@ -1,5 +1,6 @@
 import { and, eq, gte, lte, desc, asc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
+import type { D1Database } from '@cloudflare/workers-types';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
@@ -31,35 +32,37 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 let habitsSortOrderEnsured = false;
 async function ensureHabitsSortOrderColumn() {
   if (habitsSortOrderEnsured) return;
-  // Lazy migration for dev environments where migrations haven't run yet.
-  // Use the underlying D1 driver so we can reliably distinguish duplicate-column errors
-  // (drizzle wraps some SQL errors as "Failed query: ...").
-  const d1 = hubDatabase() as any;
-  try {
-    await d1.prepare('ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0').run();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err ?? '');
-    // Column already exists → ok.
-    if (!/duplicate column name:.*sort_order/i.test(message)) {
-      // Unknown failure; don't mask it.
-      throw err;
-    }
-  }
+  const database = hubDatabase() as unknown as D1Database;
 
-  // Backfill deterministic order (safe to re-run).
-  await d1.prepare(`
-    UPDATE habits
-    SET sort_order = (
-      SELECT COUNT(*)
-      FROM habits h2
-      WHERE h2.user_id = habits.user_id
-        AND (
-          h2.created_at < habits.created_at
-          OR (h2.created_at = habits.created_at AND h2.id <= habits.id)
-        )
-    ) - 1
-  `).run();
-  await d1.prepare('CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)').run();
+  const info = await database.prepare(`PRAGMA table_info('habits')`).all();
+  const columns = (info as unknown as { results?: Array<{ name?: string }> }).results ?? [];
+  const hasSortOrder = columns.some((col) => col?.name === 'sort_order');
+
+  if (!hasSortOrder) {
+    // Runtime safeguard: ensure schema is usable even if migrations haven't run yet.
+    await database
+      .prepare(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`)
+      .run();
+
+    await database
+      .prepare(`
+        UPDATE habits
+        SET sort_order = (
+          SELECT COUNT(*)
+          FROM habits h2
+          WHERE h2.user_id = habits.user_id
+            AND (
+              h2.created_at < habits.created_at
+              OR (h2.created_at = habits.created_at AND h2.id <= habits.id)
+            )
+        ) - 1
+      `)
+      .run();
+
+    await database
+      .prepare(`CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)`)
+      .run();
+  }
 
   habitsSortOrderEnsured = true;
 }
