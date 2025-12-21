@@ -1,0 +1,12 @@
+-- Add persisted sort order for habits (stable custom ordering across refreshes)
+--
+-- NOTE: SQLite doesn't support `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.
+-- Some environments may already have `sort_order` (added by a runtime safeguard)
+-- while still attempting to apply this migration, which would fail with
+-- "duplicate column name: sort_order".
+--
+-- The schema + backfill + index are ensured at runtime in:
+-- `server/database/repositories/habits.ts` (ensureHabitsSortOrderColumn()).
+--
+-- Keep this migration as a no-op so migration application remains unblocked.
+SELECT 1;
