@@ -717,11 +717,67 @@ const isMeasureStyleHabit = (habit: Habit): boolean => {
   return config.measured.category !== 'count';
 };
 
-const measureFillClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (color === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (color === 'error') return 'bg-[var(--journal-red-bg)]';
-  return 'bg-transparent';
+const normalizeGoalDirection = (dir: unknown): 'at-least' | 'at-most' => {
+  const raw = String(dir ?? '').toLowerCase().replace(/_/g, '-').trim();
+  return raw.includes('most') ? 'at-most' : 'at-least';
+};
+
+const measureDayIsNonZero = (habit: Habit, date: string): boolean => {
+  const config = habit.currentConfig;
+  if (!config || config.trackingMode !== 'measured' || !config.measured) return false;
+
+  const entry = byDate.value[date]?.[habit.id];
+  if (!entry) return false;
+
+  const m = config.measured;
+
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    if (fmt === 'minutes' || fmt === 'hours') {
+      return (entry.valueNumber ?? 0) > 0;
+    }
+    const parts = entry.valueParts as unknown;
+    if (parts && typeof parts === 'object') {
+      const hh = Number((parts as any).hh ?? 0);
+      const mm = Number((parts as any).mm ?? 0);
+      const ss = Number((parts as any).ss ?? 0);
+      return hh > 0 || mm > 0 || ss > 0;
+    }
+    return (entry.valueNumber ?? 0) > 0;
+  }
+
+  if (m.category === 'count') {
+    return (entry.valueCount ?? 0) > 0;
+  }
+
+  return (entry.valueNumber ?? 0) > 0;
+};
+
+const measureMarkFor = (habit: Habit, date: string, index: number): string => {
+  if (!isMeasureStyleHabit(habit)) return '';
+
+  const span = spanForIndex(habit, index);
+  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+  const nonZero = measureDayIsNonZero(habit, date);
+
+  if (span) {
+    if (dir === 'at-least') {
+      if (span.color === 'success') return nonZero ? '✓' : '×';
+      if (span.color === 'warning') return nonZero ? '–' : '×';
+      return '×';
+    }
+
+    // at-most
+    if (span.color === 'error') return nonZero ? '×' : '✓';
+    // success or warning (or neutral fallback): 0 is "good", non-zero is a dash.
+    return nonZero ? '–' : '✓';
+  }
+
+  const color = tileStateForUi(habit, date, index).color;
+  if (color === 'success') return '✓';
+  if (color === 'warning') return '–';
+  if (color === 'error') return '×';
+  return '';
 };
 
 const todayRingClass = (isToday: boolean) => (isToday ? 'ring-2 ring-primary/70' : '');
@@ -1197,25 +1253,24 @@ async function handleDeleteHabit(habit: Habit) {
                         <button
                           class="relative rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
                           :class="[
-                            isMeasureStyleHabit(habit)
-                              ? [
-                                  'relative overflow-hidden bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
-                                  todayRingClass(d === todayKey)
-                                ]
-                              : [
-                                  colorClass(tileStateForUi(habit, d, dIdx)),
-                                  todayRingClass(d === todayKey)
-                                ],
+                            isMeasureStyleHabit(habit) ? 'relative overflow-hidden' : '',
+                            colorClass(tileStateForUi(habit, d, dIdx)),
+                            todayRingClass(d === todayKey),
                             'h-10 w-12'
                           ]"
                           @click="openModal(habit, d)"
                         >
                           <div
                             v-if="isMeasureStyleHabit(habit) && !usesMultiDayCadence(habit)"
-                            class="absolute inset-y-0 left-0"
-                            :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
+                            class="absolute inset-y-0 left-0 bg-black/10 dark:bg-white/10"
                             :style="percentStyle(tileStateFor(habit, d).fill)"
                           />
+                          <span
+                            v-if="isMeasureStyleHabit(habit)"
+                            class="relative text-base font-semibold leading-none select-none"
+                          >
+                            {{ measureMarkFor(habit, d, dIdx) }}
+                          </span>
                           <span
                             v-if="!isMeasureStyleHabit(habit) && tileStateForUi(habit, d, dIdx).badge"
                             class="relative text-sm text-muted font-semibold"
