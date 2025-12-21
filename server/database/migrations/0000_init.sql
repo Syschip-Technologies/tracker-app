@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS habits (
   start_date TEXT NOT NULL,
   completed_at TEXT,
   description TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   user_id TEXT NOT NULL,
@@ -46,3 +47,4 @@ CREATE TABLE IF NOT EXISTS user_preferences (
 CREATE INDEX IF NOT EXISTS idx_days_date ON days(date);
 CREATE INDEX IF NOT EXISTS idx_day_habits_day_date ON day_habits(day_date);
 CREATE INDEX IF NOT EXISTS idx_day_habits_habit_id ON day_habits(habit_id);
+CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order);
