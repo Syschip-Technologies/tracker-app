@@ -419,7 +419,6 @@ export function getHabitPeriodVisualState(
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
   const isFuture = start > todayKey;
   const isStrictPast = end < todayKey;
-  const hasFutureDays = end > todayKey;
 
   if (isFuture) {
     return { start, end, color: 'neutral' };
@@ -431,20 +430,15 @@ export function getHabitPeriodVisualState(
       return { start, end, color: 'error' };
     }
 
-    // If there are future days remaining in the window, we don't decide yet.
-    if (hasFutureDays) {
+    // Don't decide until the period is fully behind today.
+    if (!isStrictPast) {
       return { start, end, color: 'neutral' };
     }
 
-    if (isStrictPast) {
-      if (!hasReports) {
-        return { start, end, color: habit.missedEntryMode === 'not-done' ? 'success' : 'neutral' };
-      }
-      return { start, end, color: 'success' };
+    if (!hasReports) {
+      return { start, end, color: habit.missedEntryMode === 'not-done' ? 'success' : 'neutral' };
     }
-
-    // Window ends today (still editable) → neutral until it's behind us.
-    return { start, end, color: 'neutral' };
+    return { start, end, color: 'success' };
   }
 
   // direction === 'at-least'
@@ -453,14 +447,14 @@ export function getHabitPeriodVisualState(
     return { start, end, color: 'success' };
   }
 
-  // If there are future days remaining in the window, we don't decide yet.
-  if (hasFutureDays) {
+  // Don't decide until the period is fully behind today (unless already satisfied above).
+  if (!isStrictPast) {
     return { start, end, color: 'neutral' };
   }
 
   if (!hasReports) {
     // No explicit reports in this period → defer to neutral behavior, but only once it's in the past.
-    if (isStrictPast && habit.missedEntryMode === 'not-done') {
+    if (habit.missedEntryMode === 'not-done') {
       return { start, end, color: 'error' };
     }
     return { start, end, color: 'neutral' };
