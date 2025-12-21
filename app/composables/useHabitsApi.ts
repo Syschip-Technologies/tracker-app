@@ -398,6 +398,21 @@ export function useHabitsApi() {
     }
   }
 
+  const persistOrder = async (order: string[]) => {
+    const ids = (order || []).map(String).filter(Boolean)
+    if (!ids.length) return
+
+    // Persist order server-side; local items are already reordered optimistically by callers.
+    try {
+      await $fetch('/api/habits/order', { method: 'PUT', body: { order: ids } })
+      lastFetchedAt.value = Date.now()
+      persist()
+    } catch (err) {
+      console.error('[useHabitsApi] persistOrder failed', err)
+      throw err
+    }
+  }
+
   // Auth integration: mirror journal behavior so caches reset per session
   if (isClient) {
     const supabase = useSupabaseClient();
@@ -425,6 +440,7 @@ export function useHabitsApi() {
     refresh,
     createFromModal,
     deleteHabit,
-    updateHabitFromModal
+    updateHabitFromModal,
+    persistOrder
   }
 }

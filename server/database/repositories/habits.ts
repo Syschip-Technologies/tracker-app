@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, desc, sql, inArray } from 'drizzle-orm';
+import { and, eq, gte, lte, desc, asc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
@@ -27,6 +27,42 @@ type HabitEntryInsert = typeof habitEntries.$inferInsert;
 
 const nowIso = () => new Date().toISOString();
 const todayKey = () => new Date().toISOString().slice(0, 10);
+
+let habitsSortOrderEnsured = false;
+async function ensureHabitsSortOrderColumn() {
+  if (habitsSortOrderEnsured) return;
+  const db = getDb();
+  try {
+    // Fast path: column exists.
+    await db.run(sql`select sort_order from habits limit 1`);
+    habitsSortOrderEnsured = true;
+    return;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err ?? '');
+    if (!/no such column:.*sort_order/i.test(message)) {
+      // Unknown failure; don't mask it.
+      throw err;
+    }
+  }
+
+  // Lazy migration for dev environments where migrations haven't run yet.
+  await db.run(sql`alter table habits add column sort_order integer not null default 0`);
+  await db.run(sql`
+    update habits
+    set sort_order = (
+      select count(*)
+      from habits h2
+      where h2.user_id = habits.user_id
+        and (
+          h2.created_at < habits.created_at
+          or (h2.created_at = habits.created_at and h2.id <= habits.id)
+        )
+    ) - 1
+  `);
+  await db.run(sql`create index if not exists idx_habits_user_sort_order on habits(user_id, sort_order)`);
+
+  habitsSortOrderEnsured = true;
+}
 
 function serializeParts(parts?: Record<string, unknown> | null) {
   if (!parts) return null;
@@ -92,6 +128,7 @@ function mapHabit(row: HabitRow, configRow?: HabitConfigRow | null, hasEntries =
     startDate: row.startDate,
     endDate: row.endDate ?? null,
     missedEntryMode: row.missedEntryMode ?? 'neutral',
+    sortOrder: row.sortOrder ?? 0,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     archivedAt: row.archivedAt ?? null,
@@ -166,6 +203,7 @@ function resolveEffectiveFrom(
 }
 
 export async function listHabits(userId: string) {
+  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const rows = await db
     .select({
@@ -176,12 +214,14 @@ export async function listHabits(userId: string) {
     .from(habits)
     .leftJoin(habitConfigVersions, eq(habits.currentConfigId, habitConfigVersions.id))
     .where(eq(habits.userId, userId))
+    .orderBy(asc(habits.sortOrder), asc(habits.createdAt), asc(habits.id))
     .all();
 
   return rows.map((row) => mapHabit(row.habit as HabitRow, (row.config ?? null) as HabitConfigRow | null, !!row.hasEntries));
 }
 
 export async function getHabit(userId: string, habitId: string) {
+  await ensureHabitsSortOrderColumn();
   const db = getDb();
   const row = await db
     .select({
@@ -199,6 +239,7 @@ export async function getHabit(userId: string, habitId: string) {
 }
 
 export async function createHabit(userId: string, payload: HabitCreateInput) {
+  await ensureHabitsSortOrderColumn();
   const parsed = habitCreateSchema.parse(payload);
   const habitId = parsed.id ?? crypto.randomUUID();
   const configId = crypto.randomUUID();
@@ -206,6 +247,14 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
   const startDate = parsed.startDate ?? todayKey();
   const missedEntryMode = parsed.missedEntryMode ?? 'neutral';
   const db = getDb();
+
+  const nextSortRow = await db
+    .select({ max: sql<number | null>`max(${habits.sortOrder})` })
+    .from(habits)
+    .where(eq(habits.userId, userId))
+    .get();
+  const nextSortOrder = (nextSortRow?.max ?? -1) + 1;
+
   await db.insert(habits).values({
     id: habitId,
     userId,
@@ -215,6 +264,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
     endDate: parsed.endDate ?? null,
     missedEntryMode,
     completedAt: null,
+    sortOrder: nextSortOrder,
     createdAt: now,
     updatedAt: now,
     currentConfigId: configId
@@ -225,6 +275,40 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
   await db.insert(habitConfigVersions).values(configRow).run();
 
   return await getHabit(userId, habitId);
+}
+
+export async function reorderHabits(userId: string, orderedIds: string[]) {
+  await ensureHabitsSortOrderColumn();
+  const db = getDb();
+  const now = nowIso();
+  const unique = Array.from(new Set((orderedIds || []).map(String).filter(Boolean)));
+
+  const existingRows = await db
+    .select({ id: habits.id })
+    .from(habits)
+    .where(eq(habits.userId, userId))
+    .orderBy(asc(habits.sortOrder), asc(habits.createdAt), asc(habits.id))
+    .all();
+  const existingIds = existingRows.map((r) => r.id);
+  const existingSet = new Set(existingIds);
+
+  const requested = unique.filter((id) => existingSet.has(id));
+  const requestedSet = new Set(requested);
+  const remaining = existingIds.filter((id) => !requestedSet.has(id));
+  const finalOrder = [...requested, ...remaining];
+
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < finalOrder.length; i++) {
+      const id = finalOrder[i];
+      await tx
+        .update(habits)
+        .set({ sortOrder: i, updatedAt: now })
+        .where(and(eq(habits.userId, userId), eq(habits.id, id)))
+        .run();
+    }
+  });
+
+  return finalOrder;
 }
 
 export async function updateHabit(userId: string, habitId: string, patch: HabitUpdateInput) {
