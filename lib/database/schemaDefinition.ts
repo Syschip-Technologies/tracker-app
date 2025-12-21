@@ -9,6 +9,7 @@ export const expectedSchema = {
       'description',
       'missed_entry_mode',
       'archived_at',
+      'sort_order',
       'created_at',
       'updated_at',
       'user_id',
@@ -20,16 +21,17 @@ export const expectedSchema = {
       start_date TEXT NOT NULL,
       end_date TEXT,
       completed_at TEXT,
-      description TEXT,
-      missed_entry_mode TEXT NOT NULL DEFAULT 'neutral',
-      archived_at TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      user_id TEXT NOT NULL,
-      current_config_id TEXT,
-      PRIMARY KEY (user_id, id)
-    )`
-  },
+	      description TEXT,
+	      missed_entry_mode TEXT NOT NULL DEFAULT 'neutral',
+	      archived_at TEXT,
+	      sort_order INTEGER NOT NULL DEFAULT 0,
+	      created_at TEXT NOT NULL,
+	      updated_at TEXT NOT NULL,
+	      user_id TEXT NOT NULL,
+	      current_config_id TEXT,
+	      PRIMARY KEY (user_id, id)
+	    )`
+	  },
   days: {
     columns: ['date', 'summary', 'journal_entry', 'color', 'created_at', 'updated_at', 'user_id'],
     createSql: `CREATE TABLE days (

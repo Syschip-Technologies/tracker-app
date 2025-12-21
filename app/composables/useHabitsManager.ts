@@ -22,12 +22,27 @@ export function useHabitsManager() {
     await api.updateHabitFromModal(habitId, modalHabit, opts)
   }
 
-  const reorderHabits = (fromIndex: number, toIndex: number) => {
-    // client-only visual reorder, no persistence for now
-    const arr = [...api.items.value]
-    const [removed] = arr.splice(fromIndex, 1)
-    arr.splice(toIndex, 0, removed)
-    api.items.value = arr
+  const reorderHabits = async (fromIndex: number, toIndex: number) => {
+    const snapshot = [...api.items.value]
+    const active = snapshot.filter(h => !h.archivedAt)
+    const archived = snapshot.filter(h => !!h.archivedAt)
+
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= active.length || toIndex >= active.length) {
+      return
+    }
+
+    const [removed] = active.splice(fromIndex, 1)
+    active.splice(toIndex, 0, removed)
+
+    const next = [...active, ...archived]
+    api.items.value = next
+
+    try {
+      await api.persistOrder(next.map(h => h.id))
+    } catch (err) {
+      api.items.value = snapshot
+      console.error('[Habits] reorder persist failed, rolling back', err)
+    }
   }
 
   const removeHabit = async (id: string) => { await api.deleteHabit(id) }

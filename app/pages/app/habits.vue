@@ -760,9 +760,9 @@ const measureDayHasReport = (habit: Habit, date: string): boolean => {
 };
 
 const measureTileBgClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--journal-green-bg)]/40 text-[var(--journal-green-text)]';
-  if (color === 'warning') return 'bg-[var(--journal-yellow-bg)]/40 text-[var(--journal-yellow-text)]';
-  if (color === 'error') return 'bg-[var(--journal-red-bg)]/40 text-[var(--journal-red-text)]';
+  if (color === 'success') return 'bg-[var(--habit-group-green-bg)]/40 text-[var(--journal-green-text)]';
+  if (color === 'warning') return 'bg-[var(--habit-group-yellow-bg)]/40 text-[var(--journal-yellow-text)]';
+  if (color === 'error') return 'bg-[var(--habit-group-red-bg)]/40 text-[var(--journal-red-text)]';
   return 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]';
 };
 

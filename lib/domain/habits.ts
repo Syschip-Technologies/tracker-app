@@ -127,6 +127,7 @@ export const habitSchema = z.object({
   startDate: dateKeySchema,
   endDate: dateKeySchema.nullable().optional(),
   missedEntryMode: habitMissedEntryModeSchema,
+  sortOrder: z.number().int().default(0),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
   archivedAt: isoDateTimeSchema.nullable().optional(),
