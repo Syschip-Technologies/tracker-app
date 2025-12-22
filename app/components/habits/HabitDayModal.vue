@@ -42,21 +42,6 @@ const dateInfo = computed(() => {
   }
 });
 
-const ordinalSuffix = (day: number) => {
-  const v = day % 100;
-  if (v >= 11 && v <= 13) return 'th';
-  switch (day % 10) {
-    case 1:
-      return 'st';
-    case 2:
-      return 'nd';
-    case 3:
-      return 'rd';
-    default:
-      return 'th';
-  }
-};
-
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
 const dayMonthLabel = computed(() => {
   if (!props.date) return '';
@@ -75,7 +60,7 @@ const dayMonthPillLabel = computed(() => {
     const dt = new Date(y || 1970, (m || 1) - 1, d || 1);
     const day = dt.getDate();
     const mon = dt.toLocaleDateString(undefined, { month: 'short' });
-    return `${day}${ordinalSuffix(day)} ${mon}`;
+    return `${day} ${mon}`;
   } catch {
     return '';
   }
@@ -520,10 +505,10 @@ async function confirm() {
 	    <template #content>
 	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
-	        <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
-	          <div class="flex items-stretch gap-4 min-w-0">
+	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
+	          <div class="flex items-center gap-4 min-w-0">
 	            <div class="flex flex-col items-center justify-center shrink-0 self-stretch">
-	              <div class="inline-flex h-full flex-col items-center justify-center rounded-lg bg-primary text-white font-semibold tracking-tight px-6 py-3 min-h-16 sm:min-h-[4.5rem]">
+	              <div class="inline-flex h-full flex-col items-center justify-center rounded-lg bg-primary text-white font-semibold tracking-tight px-4 py-4 h-full">
 	                <div class="text-lg sm:text-xl leading-none">
 	                  {{ dayMonthPillLabel || '--' }}
 	                </div>
@@ -557,15 +542,12 @@ async function confirm() {
 	
 	        <div class="rounded-lg border border-default/60 overflow-hidden">
 	          <div class="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-default/60">
-	            <!-- Summary -->
-	            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
-		              <div class="text-[11px] font-semibold tracking-wide text-muted">
-		                Recorded
-		              </div>
-	              <p class="mt-2 font-display text-base sm:text-lg font-semibold tracking-tight text-highlighted leading-snug">
-	                {{ recordedSentence }}
-	              </p>
-	            </div>
+		            <!-- Summary -->
+		            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
+		              <p class="font-display text-base sm:text-lg font-semibold tracking-tight text-highlighted leading-snug capitalize">
+		                {{ recordedSentence }}
+		              </p>
+		            </div>
 
 	            <!-- Entries -->
 	            <div class="p-4 sm:p-5">
