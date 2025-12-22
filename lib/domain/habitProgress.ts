@@ -130,6 +130,28 @@ export function getHabitDayTileState(
   const hasReport = hasHabitEntryReport(entry);
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
 
+  // Completion habits (binary done/not-done) ---------------------------------
+  // Stored as a valueCount of 1 (done) or 0 (not done). Missing entry means
+  // unreported, and is colored based on missedEntryMode.
+  if (config.trackingMode === 'completion' && config.boolean) {
+    const missedIsNotDone = habit.missedEntryMode === 'not-done';
+    let val = entry?.valueCount ?? 0;
+
+    if (!hasReport) {
+      if (today) {
+        return { color: 'neutral', badge: null };
+      }
+      if (past && missedIsNotDone) {
+        val = 0;
+      } else {
+        return { color: 'neutral', badge: null };
+      }
+    }
+
+    // Completion ignores direction/goal (always binary).
+    return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
+  }
+
   // Boolean habits ---------------------------------------------------------
   if (config.trackingMode === 'boolean' && config.boolean) {
     const goal = config.boolean.count || 1;
@@ -246,7 +268,8 @@ export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: st
     return { start: dateKey, end: dateKey };
   }
 
-  const useBooleanCadence = config.trackingMode === 'boolean' && config.boolean;
+  const useBooleanCadence =
+    (config.trackingMode === 'boolean' || config.trackingMode === 'completion') && config.boolean;
   const useMeasuredCadence = config.trackingMode === 'measured' && config.measured;
 
   let interval = 1;
@@ -350,7 +373,7 @@ export function getHabitPeriodStatus(
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
 
   // Boolean: sum valueCount across period
-  if (config.trackingMode === 'boolean' && config.boolean) {
+  if ((config.trackingMode === 'boolean' || config.trackingMode === 'completion') && config.boolean) {
     const goal = config.boolean.count || 1;
     const actual = reportedInPeriod.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
     let satisfied: boolean | null = null;

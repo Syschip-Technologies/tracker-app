@@ -79,6 +79,13 @@
 
   /* Ghost placeholder outline (light) */
   --ui-ghost-outline: var(--ui-color-neutral-300);
+
+  /* Scrollbars (light) */
+  --app-scrollbar-size: 10px;
+  --app-scrollbar-padding: 2px;
+  --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 18%, var(--ui-bg));
+  --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
+  --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 55%, var(--ui-bg));
 }
 .dark {
   /* Color scheme */
@@ -139,6 +146,49 @@
 
   /* Ghost placeholder outline (dark) */
   --ui-ghost-outline: var(--ui-color-neutral-800);
+
+  /* Scrollbars (dark) */
+  --app-scrollbar-size: 10px;
+  --app-scrollbar-padding: 2px;
+  --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
+  --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
+  --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
+}
+
+/* ==========================================================================
+   App-wide scrollbar styling
+   --------------------------------------------------------------------------
+   - WebKit pseudo-elements (Chromium/Safari)
+   - Standard properties only in Firefox (avoid overriding WebKit styling)
+   ========================================================================== */
+*::-webkit-scrollbar {
+  width: var(--app-scrollbar-size);
+  height: var(--app-scrollbar-size);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--app-scrollbar-thumb);
+  border-radius: 999px;
+  border: var(--app-scrollbar-padding) solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--app-scrollbar-thumb-hover);
+  border-radius: 999px;
+  border: var(--app-scrollbar-padding) solid transparent;
+  background-clip: content-box;
+}
+
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--app-scrollbar-thumb) var(--app-scrollbar-track);
+  }
 }
 
 /* ==========================================================================
