@@ -58,6 +58,12 @@ const formatTimeValueLong = (value: number, unit?: string | null): string => {
 
   return formatTimeValueShort(value, unit);
 };
+
+const numberInputStyle = (value: unknown, minChars = 2) => {
+  const raw = value == null ? '' : String(value);
+  const ch = Math.max(minChars, raw.length || 1);
+  return { width: `calc(${ch}ch + 2rem)` };
+};
 const dayMonthLabel = computed(() => {
   if (!props.date) return '';
   try {
@@ -573,23 +579,24 @@ async function confirm() {
 	                </div>
 	              </div>
 
-	              <template v-if="trackingMode === 'boolean'">
-	                <div class="mt-3 flex items-center gap-3">
-	                  <div class="text-sm font-medium text-default">Completed</div>
-	                  <UInput
-	                    v-model.number="entries[0]"
-	                    type="number"
-	                    inputmode="numeric"
-	                    class="w-24 text-right"
-	                    :min="0"
-	                    :max="99"
-	                  />
-	                  <div class="text-sm text-default">time(s)</div>
-	                </div>
-	              </template>
+		              <template v-if="trackingMode === 'boolean'">
+		                <div class="mt-3 flex items-center gap-3">
+		                  <div class="text-sm font-medium text-default">Completed</div>
+		                  <UInput
+		                    v-model.number="entries[0]"
+		                    type="number"
+		                    inputmode="numeric"
+		                    class="w-fit text-right tabular-nums"
+		                    :style="numberInputStyle(entries[0])"
+		                    :min="0"
+		                    :max="99"
+		                  />
+		                  <div class="text-sm text-default">time(s)</div>
+		                </div>
+		              </template>
 
 	              <template v-else>
-	                <div class="mt-3 space-y-2">
+	                <div class="mt-3 space-y-2 text-md">
 	                  <div
 	                    v-for="idx in entryIndices"
 	                    :key="idx"
@@ -603,15 +610,16 @@ async function confirm() {
 	                        />
 	                      </div>
 	                    </template>
-	                    <template v-else>
-	                      <UInput
-	                        v-model.number="entries[idx]"
-	                        type="number"
-	                        :inputmode="isCountCategory ? 'numeric' : 'decimal'"
-	                        class="w-28 text-right"
-	                        :min="0"
-	                        :max="1_000_000"
-	                      />
+		                    <template v-else>
+		                      <UInput
+		                        v-model.number="entries[idx]"
+		                        type="number"
+		                        :inputmode="isCountCategory ? 'numeric' : 'decimal'"
+		                        class="w-fit text-right tabular-nums"
+		                        :style="numberInputStyle(entries[idx])"
+		                        :min="0"
+		                        :max="1_000_000"
+		                      />
 	                      <span v-if="isCountCategory" class="text-sm text-default truncate">
 	                        {{ countLabelFor(entries[idx] ?? 0) }}
 	                      </span>
