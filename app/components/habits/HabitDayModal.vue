@@ -19,6 +19,7 @@ const emit = defineEmits<{
 const saving = ref(false);
 const toast = useToast();
 const saveTokens = new Map<string, string>();
+const MAX_ENTRIES_PER_DAY = 10;
 const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
 const showAnimation = ref(false);
@@ -48,16 +49,26 @@ const isMeasured = computed(() => trackingMode.value === 'measured');
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? 0);
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
-	const measuredFormatLower = computed(() => (measuredFormat.value || '').toLowerCase());
-	const measuredCategory = computed(() => props.habit?.currentConfig?.measured?.category || null);
-	const isTimeCategory = computed(() => measuredCategory.value === 'time');
-	const isTimePartsFormat = computed(() => {
-	  if (measuredCategory.value !== 'time') return false;
-	  const fmt = (measuredFormat.value || '').toLowerCase();
-	  return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
-	});
+const measuredFormatLower = computed(() => (measuredFormat.value || '').toLowerCase());
+const measuredCategory = computed(() => props.habit?.currentConfig?.measured?.category || null);
+const isTimeCategory = computed(() => measuredCategory.value === 'time');
+const isCountCategory = computed(() => measuredCategory.value === 'count');
+const isTimePartsFormat = computed(() => {
+  if (measuredCategory.value !== 'time') return false;
+  const fmt = (measuredFormat.value || '').toLowerCase();
+  return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
+});
 
 const { map: entriesMap, upsertLocal } = useHabitEntries();
+
+function countLabelFor(value: number): string {
+  const m = props.habit?.currentConfig?.measured;
+  if (!m || m.category !== 'count') return '';
+  const v = Math.max(0, Math.round(Number(value) || 0));
+  const singular = m.countLabelSingular || 'time';
+  const plural = m.countLabelPlural || 'times';
+  return v === 1 ? singular : plural;
+}
 
 const currentEntry = computed<HabitEntry | null>(() => {
   if (!props.habit || !props.date) return null;
@@ -91,7 +102,7 @@ function secondsToParts(totalSeconds: number, fmt?: string | null) {
   return { hh, mm, ss };
 }
 
-	const formattedTotalForDisplay = computed(() => {
+const formattedTotalForDisplay = computed(() => {
 	  if (!isTimePartsFormat.value) {
 	    if (!measuredUnit.value) return `${total.value}`;
 	    // Only compact time units; keep other measured categories as "value unit".
@@ -101,7 +112,94 @@ function secondsToParts(totalSeconds: number, fmt?: string | null) {
 	    return `${total.value} ${measuredUnit.value}`;
 	  }
 	  return formatTimeSecondsSmart(total.value, measuredFormat.value || 'hh:mm:ss');
-	});
+});
+
+const entryCount = computed(() => isTimePartsFormat.value ? entriesParts.value.length : entries.value.length);
+const entryIndices = computed(() => {
+  const n = entryCount.value;
+  return Array.from({ length: n }, (_, i) => n - 1 - i);
+});
+
+const isSingleDayCadence = computed(() => {
+  const cfg = props.habit?.currentConfig;
+  if (!cfg) return true;
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    return cfg.boolean.interval === 1 && cfg.boolean.unit === 'day';
+  }
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    return cfg.measured.cadenceInterval === 1 && cfg.measured.cadenceUnit === 'day';
+  }
+  return true;
+});
+
+const recordedDidText = computed(() => {
+  const cfg = props.habit?.currentConfig;
+  if (!cfg) return '';
+
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
+    const goal = Math.max(1, Math.round(Number(cfg.boolean.count ?? 1)));
+    const label = goal === 1 ? 'time' : 'times';
+    if (isSingleDayCadence.value) return `${actual}/${goal} ${label}`;
+    const actualLabel = actual === 1 ? 'time' : 'times';
+    return `${actual} ${actualLabel}`;
+  }
+
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    const m = cfg.measured;
+
+    // Actual
+    const actualText = (() => {
+      if (m.category === 'count') {
+        const v = Math.max(0, Math.round(Number(total.value) || 0));
+        const singular = m.countLabelSingular || 'time';
+        const plural = m.countLabelPlural || 'times';
+        const label = v === 1 ? singular : plural;
+        return `${v} ${label}`;
+      }
+      if (m.category === 'time') {
+        return isTimePartsFormat.value
+          ? formatTimeSecondsSmart(total.value, m.timeFormat)
+          : formatTimeValueShort(total.value, m.goalUnit || m.unit || '');
+      }
+      return `${total.value}${measuredUnit.value ? ` ${measuredUnit.value}` : ''}`;
+    })();
+
+    if (!isSingleDayCadence.value) return actualText;
+
+    // Goal
+    let goalText = '';
+    if (m.category === 'time') {
+      if (m.goalParts) goalText = formatTimePartsSmart(m.goalParts, m.timeFormat);
+      else if (m.goalValue != null) goalText = formatTimeValueShort(m.goalValue, m.goalUnit || m.unit || '');
+    } else if (m.category === 'count') {
+      const goal = m.everyCount ?? null;
+      if (goal != null) {
+        const singular = m.countLabelSingular || 'time';
+        const plural = m.countLabelPlural || 'times';
+        const label = goal === 1 ? singular : plural;
+        goalText = `${goal} ${label}`;
+      }
+    } else if (m.goalValue != null) {
+      goalText = `${m.goalValue}${(m.goalUnit || m.unit) ? ` ${(m.goalUnit || m.unit)}` : ''}`;
+    }
+
+    if (!goalText) return actualText;
+
+    // For count, show compact progress (matches tooltip style).
+    if (m.category === 'count') {
+      const actual = Math.max(0, Math.round(Number(total.value) || 0));
+      const goal = Math.max(1, Math.round(Number(m.everyCount ?? 1)));
+      const singular = m.countLabelSingular || 'time';
+      const plural = m.countLabelPlural || 'times';
+      const label = goal === 1 ? singular : plural;
+      return `${actual}/${goal} ${label}`;
+    }
+    return `${actualText} / ${goalText}`;
+  }
+
+  return '';
+});
 
 const goalSummary = computed(() => {
   const cfg = props.habit?.currentConfig;
@@ -201,6 +299,10 @@ const total = computed(() => {
 });
 
 function addEntry() {
+  if (entryCount.value >= MAX_ENTRIES_PER_DAY) {
+    toast?.add?.({ title: `Max ${MAX_ENTRIES_PER_DAY} entries`, description: 'This day already has the maximum number of entries.', color: 'warning' });
+    return;
+  }
   if (isTimePartsFormat.value) {
     const clone = entriesParts.value[0] || { hh: 0, mm: 0, ss: 0 };
     entriesParts.value = [...entriesParts.value, { ...clone }];
@@ -222,7 +324,48 @@ function removeEntry(idx: number) {
   }
 }
 function reset() {
+  void resetDayToDefaults();
+}
+
+async function resetDayToDefaults() {
+  if (!props.habit || !props.date) {
+    initDefaults();
+    return;
+  }
+  if (saving.value) return;
+
+  const habitId = props.habit.id;
+  const dateKey = props.date;
+  const existing = currentEntry.value;
+  if (!existing) {
+    initDefaults();
+    return;
+  }
+
+  const beforeEntries = (entriesMap.value[habitId] || []).slice();
+  const nextList = beforeEntries.filter((e) => e.entryDate !== dateKey);
+
+  const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  const key = `${habitId}:${dateKey}:reset`;
+  saveTokens.set(key, token);
+
+  // Optimistic remove + reset UI.
+  entriesMap.value = { ...entriesMap.value, [habitId]: nextList };
   initDefaults();
+
+  try {
+    await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
+    if (saveTokens.get(key) !== token) return;
+    emit('saved');
+  } catch (err) {
+    if (saveTokens.get(key) !== token) return;
+    entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
+    initDefaults();
+    console.error('[HabitDayModal] failed to reset entry', err);
+    toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
+  } finally {
+    if (saveTokens.get(key) === token) saveTokens.delete(key);
+  }
 }
 
 async function confirm() {
@@ -381,27 +524,22 @@ async function confirm() {
         <!-- Recorded summary -->
         <div class="pb-4 border-b border-default/60">
           <div
-            class="rounded-lg border border-default/60 bg-muted/40 dark:bg-muted/20 p-4 flex items-center justify-between gap-3"
+            class="rounded-lg border border-default/60 bg-muted/20 dark:bg-muted/10 p-4 flex items-start justify-between gap-3"
           >
             <div class="space-y-1">
-              <div class="text-xs uppercase tracking-[0.12em] text-muted">Recorded</div>
-              <div class="text-xl font-semibold text-default leading-tight">
-                <template v-if="isTimePartsFormat">
-                  {{ formattedTotalForDisplay }}
-                </template>
-                <template v-else>
-                  {{ total }}
-                  <span v-if="isMeasured && measuredUnit" class="text-sm font-medium text-muted">
-                    {{ measuredUnit }}
-                  </span>
-                </template>
+              <div class="text-xs uppercase tracking-[0.12em] text-muted">Did</div>
+              <div class="text-lg font-semibold text-default leading-snug">
+                {{ recordedDidText || '—' }}
+              </div>
+              <div v-if="goalSummary" class="text-xs text-muted leading-snug">
+                {{ goalSummary }}
               </div>
             </div>
             <div
-              v-if="isMeasured && (isTimePartsFormat ? entriesParts.length > 1 : entries.length > 1)"
+              v-if="isMeasured && entryCount > 1"
               class="text-sm text-muted"
             >
-              {{ isTimePartsFormat ? entriesParts.length : entries.length }} entries
+              {{ entryCount }} entries
             </div>
           </div>
         </div>
@@ -410,16 +548,6 @@ async function confirm() {
         <div class="space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div class="text-base font-semibold text-default">Log entry</div>
-            <UButton
-              v-if="trackingMode === 'measured'"
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-plus"
-              @click="addEntry"
-            >
-              Add entry
-            </UButton>
           </div>
 
           <template v-if="trackingMode === 'boolean'">
@@ -440,13 +568,10 @@ async function confirm() {
           <template v-else>
             <div class="space-y-2">
               <div
-                v-for="(entry, idx) in (isTimePartsFormat ? entriesParts : entries)"
+                v-for="idx in entryIndices"
                 :key="idx"
-                class="flex flex-wrap items-center gap-3"
+                class="flex items-center gap-2"
               >
-                <div class="text-sm text-muted w-16 text-right">
-                  Entry {{ idx + 1 }}
-                </div>
                 <template v-if="isTimePartsFormat">
                   <div class="flex items-center gap-2">
                     <TimePartsInput
@@ -459,22 +584,42 @@ async function confirm() {
                   <UInput
                     v-model.number="entries[idx]"
                     type="number"
-                    inputmode="decimal"
+                    :inputmode="isCountCategory ? 'numeric' : 'decimal'"
                     class="w-28 text-right"
                     :min="0"
                     :max="1_000_000"
                   />
-                  <span class="text-sm text-default truncate">{{ measuredUnit }}</span>
+                  <span v-if="isCountCategory" class="text-sm text-default truncate">
+                    {{ countLabelFor(entries[idx] ?? 0) }}
+                  </span>
+                  <span v-else class="text-sm text-default truncate">{{ measuredUnit }}</span>
                 </template>
 
                 <UButton
-                  v-if="(isTimePartsFormat ? entriesParts.length : entries.length) > 1"
+                  v-if="entryCount > 1"
                   icon="i-lucide-x"
                   color="neutral"
                   variant="ghost"
                   size="xs"
                   @click="removeEntry(idx)"
                 />
+              </div>
+
+              <div class="pt-1">
+                <UButton
+                  v-if="trackingMode === 'measured'"
+                  color="neutral"
+                  variant="soft"
+                  size="sm"
+                  icon="i-lucide-plus"
+                  :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
+                  @click="addEntry"
+                >
+                  Add entry
+                </UButton>
+                <div v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="mt-1 text-xs text-muted">
+                  Max {{ MAX_ENTRIES_PER_DAY }} entries per day
+                </div>
               </div>
             </div>
           </template>

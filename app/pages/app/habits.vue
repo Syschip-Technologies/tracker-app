@@ -1015,7 +1015,7 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   return '';
 };
 
-const todayRingClass = (isToday: boolean) => (isToday ? 'ring-2 ring-primary/70' : '');
+const todayRingClass = (isToday: boolean) => (isToday ? '' : '');
 
 type HabitPeriodSpan = {
   startIndex: number;
@@ -1158,14 +1158,14 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
     return 'rounded-none';
   }
   if (left) {
-    return 'rounded-r-md rounded-l-none';
+    return 'rounded-r-sm rounded-l-none';
   }
   if (right) {
-    return 'rounded-l-md rounded-r-none';
+    return 'rounded-l-sm rounded-r-none';
   }
 
   // Fully contained period.
-  return 'rounded-md';
+  return 'rounded-sm';
 };
 
 const pageLeft = () => {
