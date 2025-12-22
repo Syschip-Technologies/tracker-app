@@ -198,20 +198,20 @@ const recordedSentence = computed(() => {
   const hasDate = !!date;
   const title = habitTitle.value;
 
-  if (trackingMode.value === 'boolean') {
-    const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
-    if (actual === 0) {
-      return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
-    }
-    const timesLabel = actual === 1 ? 'time' : 'times';
-    return hasDate ? `Did ${title} ${actual} ${timesLabel} on ${date}.` : `Did ${title} ${actual} ${timesLabel}.`;
-  }
+	if (trackingMode.value === 'boolean') {
+	  const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
+	  if (actual === 0) {
+	    return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
+	  }
+	  const timesLabel = actual === 1 ? 'time' : 'times';
+	  return hasDate ? `${title} ${actual} ${timesLabel} on ${date}.` : `${title} ${actual} ${timesLabel}.`;
+	}
 
 	// Measured
 	if (!did || total.value <= 0) {
-		return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
+	  return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
 	}
-	return hasDate ? `Did ${did} of ${title} on ${date}.` : `Did ${did} of ${title}.`;
+	return hasDate ? `${did} of ${title} on ${date}.` : `${did} of ${title}.`;
 });
 
 const goalSummary = computed(() => {
@@ -543,8 +543,8 @@ async function confirm() {
 	        <div class="rounded-lg border border-default/60 overflow-hidden">
 	          <div class="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-default/60">
 		            <!-- Summary -->
-		            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
-		              <p class="font-display text-base sm:text-lg font-semibold tracking-tight text-highlighted leading-snug capitalize">
+		            <div class="p-8 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
+		              <p class="font-semibold tracking-[0.12em] text-left uppercase">
 		                {{ recordedSentence }}
 		              </p>
 		            </div>
