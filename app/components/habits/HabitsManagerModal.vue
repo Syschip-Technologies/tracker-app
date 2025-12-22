@@ -156,14 +156,10 @@ const handleDeleteHabit = async (habit: any) => {
   }
 }
 
-const isCompletionHabit = (habit: any) =>
-  habit?.currentConfig?.trackingMode === 'completion' && !!habit?.currentConfig?.boolean;
 const isBooleanHabit = (habit: any) =>
   habit?.currentConfig?.trackingMode === 'boolean' && !!habit?.currentConfig?.boolean;
 const isMeasuredHabit = (habit: any) =>
   habit?.currentConfig?.trackingMode === 'measured' && !!habit?.currentConfig?.measured;
-
-const formatCompletionCadence = () => 'Daily';
 
 const formatBooleanPrimary = (habit: any) => {
   const cfg = habit.currentConfig?.boolean;
@@ -307,12 +303,7 @@ function displayMeasurement(habit: any) {
 	                      <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
 	                      <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
 	                      <div class="flex items-center gap-2 text-xs text-muted shrink-0">
-	                        <template v-if="isCompletionHabit(habit)">
-	                          <span>Completion</span>
-	                          <span>·</span>
-	                          <span>{{ formatCompletionCadence() }}</span>
-	                        </template>
-	                        <template v-else-if="isBooleanHabit(habit)">
+	                        <template v-if="isBooleanHabit(habit)">
 	                          <span v-if="formatBooleanPrimary(habit)">{{ formatBooleanPrimary(habit) }}</span>
 	                          <span v-if="formatBooleanCadence(habit)">·</span>
 	                          <span v-if="formatBooleanCadence(habit)">{{ formatBooleanCadence(habit) }}</span>

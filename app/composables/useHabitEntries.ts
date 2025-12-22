@@ -108,14 +108,6 @@ export function useHabitEntries() {
     map.value = { ...map.value, [entry.habitId]: list };
   };
 
-  const removeLocal = (habitId: string, entryDate: string) => {
-    const list = map.value[habitId] ? [...map.value[habitId]] : [];
-    const idx = list.findIndex((e) => e.entryDate === entryDate);
-    if (idx === -1) return;
-    list.splice(idx, 1);
-    map.value = { ...map.value, [habitId]: list };
-  };
-
   if (import.meta.client) {
     const supabase = useSupabaseClient();
     supabase.auth.onAuthStateChange(async (event) => {
@@ -130,5 +122,5 @@ export function useHabitEntries() {
     });
   }
 
-  return { map, byDate, loading, error, fetchEntries, upsertLocal, removeLocal };
+  return { map, byDate, loading, error, fetchEntries, upsertLocal };
 }
