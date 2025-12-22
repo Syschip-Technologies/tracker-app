@@ -154,6 +154,36 @@ const formatMeasuredScalar = (m: any, scalar: number): string => {
   return `${formatNumberCompact(scalar)}${unitPart}`;
 };
 
+const formatMeasuredProgress = (m: any, actual: number, required: number): string => {
+  if (!m) return `${formatNumberCompact(actual)}/${formatNumberCompact(required)}`;
+
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    if (fmt === 'minutes' || fmt === 'hours') {
+      const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
+      const denom = fmt === 'minutes' ? 60 : 3600;
+      const a = actual / denom;
+      const r = required / denom;
+      return `${formatNumberCompact(a)}/${formatNumberCompact(r)} ${unit}`;
+    }
+    // parts-based formats: keep the "h m s" labels per value.
+    return `${formatMeasuredScalar(m, actual)} / ${formatMeasuredScalar(m, required)}`;
+  }
+
+  if (m.category === 'count') {
+    const a = Math.round(actual);
+    const r = Math.round(required);
+    const singular = m.countLabelSingular || 'time';
+    const plural = m.countLabelPlural || 'times';
+    const label = r === 1 ? singular : plural;
+    return `${a}/${r} ${label}`;
+  }
+
+  const unit = m.goalUnit || m.unit || '';
+  const unitPart = unit ? ` ${unit}` : '';
+  return `${formatNumberCompact(actual)}/${formatNumberCompact(required)}${unitPart}`;
+};
+
 const formatProgressText = (cfg: any, actual: number, required: number | null): string => {
   if (!cfg) return '';
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
@@ -166,9 +196,7 @@ const formatProgressText = (cfg: any, actual: number, required: number | null): 
   if (cfg.trackingMode === 'measured' && cfg.measured) {
     const m = cfg.measured;
     if (required == null) return formatMeasuredScalar(m, actual);
-    const a = formatMeasuredScalar(m, actual);
-    const r = formatMeasuredScalar(m, required);
-    return `${a} / ${r}`;
+    return formatMeasuredProgress(m, actual, required);
   }
   return '';
 };
@@ -1443,7 +1471,7 @@ async function handleDeleteHabit(habit: Habit) {
                     <!-- Multi-day period bands -->
                     <div
                       v-if="spansForHabit(habit).length"
-                      class="pointer-events-none absolute inset-0 grid items-center gap-0"
+                      class="absolute inset-0 grid items-center gap-0"
                       :style="timelineColsStyle"
                     >
                       <div
@@ -1452,21 +1480,23 @@ async function handleDeleteHabit(habit: Habit) {
                         class="relative h-full"
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
-	                        <div
-	                          class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 overflow-hidden relative"
-	                          :class="[
-	                            bandXClass(),
-	                            isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
-	                            groupBandShapeClass(span)
-	                          ]"
-	                        >
+	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 	                          <div
-	                            v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
-	                            class="absolute inset-y-0 left-0"
-	                            :class="measureFillClass(span.color)"
-	                            :style="percentStyle(span.fill)"
-	                          />
-	                        </div>
+	                            class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
+	                            :class="[
+	                              bandXClass(),
+	                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
+	                              groupBandShapeClass(span)
+	                            ]"
+	                          >
+	                            <div
+	                              v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
+	                              class="absolute inset-y-0 left-0"
+	                              :class="measureFillClass(span.color)"
+	                              :style="percentStyle(span.fill)"
+	                            />
+	                          </div>
+	                        </UTooltip>
 	                      </div>
 	                    </div>
 
