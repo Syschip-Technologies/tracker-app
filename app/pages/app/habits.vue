@@ -1155,13 +1155,13 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
   // Partial periods get square edges without changing color intensity.
   if (left && right) {
     // Window fully inside a much longer period.
-    return 'rounded-none border-l-0 border-r-0';
+    return 'rounded-none';
   }
   if (left) {
-    return 'rounded-r-md rounded-l-none border-l-0';
+    return 'rounded-r-md rounded-l-none';
   }
   if (right) {
-    return 'rounded-l-md rounded-r-none border-r-0';
+    return 'rounded-l-md rounded-r-none';
   }
 
   // Fully contained period.

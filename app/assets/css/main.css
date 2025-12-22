@@ -61,10 +61,10 @@
 
   /* Habits timeline period bands */
   --habit-period-neutral: var(--ui-color-neutral-200);
-  --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 35%, transparent);
+  --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 45%, transparent);
   --habit-period-warning-bg: color-mix(in srgb, var(--journal-yellow-bg) 35%, transparent);
   --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 35%, transparent);
-  --habit-band-progress-alpha: 70%;
+  --habit-band-progress-alpha: 90%;
 
   /* Habits tile fills (keep opaque so band progress doesn't bleed through). */
   --habit-tile-success-bg: var(--journal-green-bg);
@@ -119,7 +119,7 @@
   --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 25%, transparent);
   --habit-period-warning-bg: color-mix(in srgb, var(--journal-yellow-opaque-bg) 25%, transparent);
   --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 25%, transparent);
-  --habit-band-progress-alpha: 55%;
+  --habit-band-progress-alpha: 70%;
 
   /* Habits tile fills (dark): use a more opaque yellow so the band fill doesn't affect tiles. */
   --habit-tile-success-bg: var(--journal-green-bg);
