@@ -396,6 +396,16 @@ const goalChanged = computed(() =>
   currentGoalSignature.value !== initialGoalSignature.value ||
   currentDirection.value !== initialDirection.value
 );
+
+const booleanGoalChanged = computed(() => {
+  if (trackingMode.value !== 'boolean') return false;
+  const cfg = initialHabit.value?.currentConfig;
+  if (!cfg || cfg.trackingMode !== 'boolean' || !cfg.boolean) return false;
+  const initialCount = cfg.boolean.count ?? 1;
+  return Number(frequencyCount.value ?? 1) !== Number(initialCount);
+});
+
+const configChangeRequiresScope = computed(() => goalChanged.value || booleanGoalChanged.value);
 const lockedStructure = computed(() => isEditMode.value && hasEntries.value);
 const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
 
@@ -658,7 +668,7 @@ const handleSave = async () => {
   const isEditing = isEditMode.value && !!initialHabit.value;
   const original = initialHabit.value;
   const habitId = original?.id;
-  const applyScopeValue = goalChanged.value ? applyScope.value : 'future';
+  const applyScopeValue = configChangeRequiresScope.value ? applyScope.value : 'future';
 
   // Close immediately; persistence continues in background.
   close();
@@ -762,17 +772,17 @@ function resetForm() {
                 <div class="space-y-3">
                   <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
                     <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
-                      <USelectMenu
-                        v-model="goalDirection"
-                        :items="directionOptions"
-                        value-key="value"
-                        label-key="label"
-                        size="md"
-                        :search-input="false"
-                        :content="dropdownContent"
-                        :disabled="lockedStructure"
-                        class="w-auto min-w-0 shrink-0"
-                      >
+	                      <USelectMenu
+	                        v-model="goalDirection"
+	                        :items="directionOptions"
+	                        value-key="value"
+	                        label-key="label"
+	                        size="md"
+	                        :search-input="false"
+	                        :content="dropdownContent"
+	                        :disabled="isEditMode"
+	                        class="w-auto min-w-0 shrink-0"
+	                      >
                         <template #item-label="{ item }">
                           <span class="flex items-center gap-1.5">
                             <span>{{ item.label }}</span>
@@ -782,40 +792,40 @@ function resetForm() {
                           </span>
                         </template>
                       </USelectMenu>
-                      <UInput
-                        v-model.number="frequencyCount"
-                        type="number"
-                        size="md"
-                        class="w-16 sm:w-20 shrink-0"
-                        :min="1"
-                        :max="100"
-                        :step="1"
-                        inputmode="numeric"
-                        :disabled="lockedStructure"
-                      />
+	                      <UInput
+	                        v-model.number="frequencyCount"
+	                        type="number"
+	                        size="md"
+	                        class="w-16 sm:w-20 shrink-0"
+	                        :min="1"
+	                        :max="100"
+	                        :step="1"
+	                        inputmode="numeric"
+	                        :disabled="false"
+	                      />
                       <span class="text-sm text-default font-medium shrink-0">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
-                      <UInput
-                        v-model.number="frequencyInterval"
-                        type="number"
-                        size="md"
-                        class="w-16 sm:w-20 shrink-0"
-                        :min="1"
-                        :max="booleanIntervalMax"
-                        :step="1"
-                        inputmode="numeric"
-                        :disabled="lockedStructure"
-                      />
-                      <USelect
-                        v-model="frequencyUnit"
-                        :items="unitOptions"
-                        value-key="value"
-                        label-key="label"
-                        size="md"
-                        :content="dropdownContent"
-                        :disabled="lockedStructure"
-                        class="w-auto min-w-0 shrink-0"
-                      />
+	                      <UInput
+	                        v-model.number="frequencyInterval"
+	                        type="number"
+	                        size="md"
+	                        class="w-16 sm:w-20 shrink-0"
+	                        :min="1"
+	                        :max="booleanIntervalMax"
+	                        :step="1"
+	                        inputmode="numeric"
+	                        :disabled="isEditMode"
+	                      />
+	                      <USelect
+	                        v-model="frequencyUnit"
+	                        :items="unitOptions"
+	                        value-key="value"
+	                        label-key="label"
+	                        size="md"
+	                        :content="dropdownContent"
+	                        :disabled="isEditMode"
+	                        class="w-auto min-w-0 shrink-0"
+	                      />
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                         {{ booleanFrequencyBadge }}
                       </span>
@@ -997,7 +1007,10 @@ function resetForm() {
               </UCollapsible>
             </section>
 
-            <section v-if="isEditMode && trackingMode === 'measured' && hasEntries && goalChanged" class="pt-2">
+            <section
+              v-if="isEditMode && hasEntries && ((trackingMode === 'measured' && goalChanged) || (trackingMode === 'boolean' && booleanGoalChanged))"
+              class="pt-2"
+            >
               <UFormField label="How should the new goal apply?">
                 <URadioGroup
                   v-model="applyScope"
