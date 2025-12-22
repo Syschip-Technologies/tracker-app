@@ -946,9 +946,9 @@ const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
 };
 
 const measureTileClass = (habit: Habit, color: HabitTileState['color']) => {
-  // For "progress" tiles, use the period token as the base and overlay the
-  // opaque journal fill to represent progress (so progress doesn't look washed out).
-  const base = measureShowsProgress(habit, color) ? measureTrackClass(color) : measureFillClass(color);
+  // For "progress" tiles, the two-segment painter handles backgrounds,
+  // so keep the button itself transparent.
+  const base = measureShowsProgress(habit, color) ? 'bg-transparent' : measureFillClass(color);
   return `${base} ${measureTextClass(color)}`;
 };
 
@@ -1145,10 +1145,13 @@ const tileStateForUi = (habit: Habit, date: string, index: number): HabitTileSta
   };
 };
 
-const percentStyle = (fill: number | undefined) => {
+const fillPct = (fill: number | undefined) => {
   const pct = Math.round(((fill ?? 0) * 100));
-  return { width: `${pct}%` };
+  return Math.max(0, Math.min(100, pct));
 };
+
+const percentStyle = (fill: number | undefined) => ({ width: `${fillPct(fill)}%` });
+const remainderLeftStyle = (fill: number | undefined) => ({ left: `${fillPct(fill)}%` });
 
 const groupBandShapeClass = (span: HabitPeriodSpan) => {
   const left = span.partialLeft;
@@ -1507,17 +1510,26 @@ async function handleDeleteHabit(habit: Habit) {
 	                            'h-10 w-12'
 	                          ]"
 	                          @click="openModal(habit, d)"
-	                        >
+		                        >
 		                          <div
-		                            v-if="isMeasureStyleHabit(habit) && !measureTileInGroup(habit, dIdx) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx)) && measureFillFor(habit, d) > 0"
-		                            class="absolute inset-y-0 left-0"
-		                            :class="measureFillClass(measureGroupColorFor(habit, d, dIdx))"
-		                            :style="percentStyle(measureFillFor(habit, d))"
-		                          />
-                          <span
-                            v-if="isMeasureStyleHabit(habit)"
-                            class="relative text-base font-semibold leading-none select-none"
-                          >
+		                            v-if="isMeasureStyleHabit(habit) && !measureTileInGroup(habit, dIdx) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx))"
+		                            class="absolute inset-0"
+		                          >
+		                            <div
+		                              class="absolute inset-y-0 left-0"
+		                              :class="measureFillClass(measureGroupColorFor(habit, d, dIdx))"
+		                              :style="percentStyle(measureFillFor(habit, d))"
+		                            />
+		                            <div
+		                              class="absolute inset-y-0 right-0"
+		                              :class="measureTrackClass(measureGroupColorFor(habit, d, dIdx))"
+		                              :style="remainderLeftStyle(measureFillFor(habit, d))"
+		                            />
+		                          </div>
+	                          <span
+	                            v-if="isMeasureStyleHabit(habit)"
+	                            class="relative text-base font-semibold leading-none select-none"
+	                          >
                             {{ measureMarkFor(habit, d, dIdx) }}
                           </span>
                           <span
