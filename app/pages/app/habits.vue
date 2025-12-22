@@ -2,6 +2,7 @@
 import HabitDayModal from '~/components/habits/HabitDayModal.vue';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, type HabitTileState, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'habits' });
@@ -43,22 +44,10 @@ const formatMeasuredGoal = (cfg: any, dir: any) => {
 
   if (cfg.category === 'time') {
     if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
-      return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)}`;
+      return `${dirText} ${formatTimeValueShort(cfg.goalValue, (cfg.goalUnit || cfg.unit))}`;
     }
     if (cfg.goalParts) {
-      const hh = cfg.goalParts.hh ?? 0;
-      const mm = cfg.goalParts.mm ?? 0;
-      const ss = cfg.goalParts.ss ?? 0;
-      const fmt = (cfg.timeFormat || '').toLowerCase();
-      const rendered =
-        fmt === 'hh:mm:ss'
-          ? `${hh}h ${mm}m ${ss}s`
-          : fmt === 'hh:mm'
-            ? `${hh}h ${mm}m`
-            : fmt === 'mm:ss'
-              ? `${mm}m ${ss}s`
-              : `${hh}h ${mm}m ${ss}s`;
-      return `${dirText} ${rendered}`;
+      return `${dirText} ${formatTimePartsSmart(cfg.goalParts, cfg.timeFormat)}`;
     }
   }
 
@@ -130,15 +119,9 @@ const formatMeasuredScalar = (m: any, scalar: number): string => {
       const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
       const denom = fmt === 'minutes' ? 60 : 3600;
       const v = scalar / denom;
-      return `${formatNumberCompact(v)} ${unit}`;
+      return formatTimeValueShort(v, unit);
     }
-    const total = Math.max(0, Math.round(scalar));
-    const hh = Math.floor(total / 3600);
-    const mm = Math.floor((total % 3600) / 60);
-    const ss = total % 60;
-    if (fmt === 'hh:mm') return `${hh}h ${mm}m`;
-    if (fmt === 'mm:ss') return `${mm}m ${ss}s`;
-    return `${hh}h ${mm}m ${ss}s`;
+    return formatTimeSecondsSmart(scalar, fmt);
   }
 
   if (m.category === 'count') {
@@ -160,7 +143,7 @@ const formatMeasuredProgress = (m: any, actual: number, required: number): strin
   if (m.category === 'time') {
     const fmt = String(m.timeFormat ?? '').toLowerCase();
     if (fmt === 'minutes' || fmt === 'hours') {
-      const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
+      const unit = formatTimeUnitShort(m.unit || (fmt === 'minutes' ? 'min' : 'hr'));
       const denom = fmt === 'minutes' ? 60 : 3600;
       const a = actual / denom;
       const r = required / denom;
@@ -813,22 +796,10 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
       if (fmt === 'minutes' || fmt === 'hours') {
         const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
         const v = entry?.valueNumber ?? 0;
-        valueText = `${v} ${unit}`;
+        valueText = formatTimeValueShort(v, unit);
       } else {
         const parts = entry?.valueParts || {};
-        const hh = parts.hh ?? 0;
-        const mm = parts.mm ?? 0;
-        const ss = parts.ss ?? 0;
-
-        if (fmt === 'hh:mm') {
-          valueText = `${hh}h ${mm}m`;
-        } else if (fmt === 'mm:ss') {
-          valueText = `${mm}m ${ss}s`;
-        } else if (fmt === 'hh:mm:ss') {
-          valueText = `${hh}h ${mm}m ${ss}s`;
-        } else {
-          valueText = `${hh}h ${mm}m ${ss}s`;
-        }
+        valueText = formatTimePartsSmart(parts, fmt);
       }
 
       return `${valueText} on ${labelDate}`;

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-	import { computed, ref, watch } from 'vue';
-	import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
-	import { useHabitEntries } from '~/composables/useHabitEntries';
-	import { todayKey } from '~/utils/dates';
+		import { computed, ref, watch } from 'vue';
+		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
+		import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+		import { useHabitEntries } from '~/composables/useHabitEntries';
+		import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
   open: boolean
@@ -47,13 +48,14 @@ const isMeasured = computed(() => trackingMode.value === 'measured');
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? 0);
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
-const measuredFormatLower = computed(() => (measuredFormat.value || '').toLowerCase());
-const measuredCategory = computed(() => props.habit?.currentConfig?.measured?.category || null);
-const isTimePartsFormat = computed(() => {
-  if (measuredCategory.value !== 'time') return false;
-  const fmt = (measuredFormat.value || '').toLowerCase();
-  return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
-});
+	const measuredFormatLower = computed(() => (measuredFormat.value || '').toLowerCase());
+	const measuredCategory = computed(() => props.habit?.currentConfig?.measured?.category || null);
+	const isTimeCategory = computed(() => measuredCategory.value === 'time');
+	const isTimePartsFormat = computed(() => {
+	  if (measuredCategory.value !== 'time') return false;
+	  const fmt = (measuredFormat.value || '').toLowerCase();
+	  return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
+	});
 
 const { map: entriesMap, upsertLocal } = useHabitEntries();
 
@@ -63,18 +65,10 @@ const currentEntry = computed<HabitEntry | null>(() => {
   return list.find((e) => e.entryDate === props.date) || null;
 });
 
-function formatTimeParts(parts?: { hh?: number; mm?: number; ss?: number }) {
-  if (!parts) return '';
-  const hh = String(parts.hh ?? 0).padStart(2, '0');
-  const mm = String(parts.mm ?? 0).padStart(2, '0');
-  const ss = String(parts.ss ?? 0).padStart(2, '0');
-  return `${hh}:${mm}:${ss}`;
-}
-
-function partsToSeconds(parts: { hh?: number; mm?: number; ss?: number }, fmt?: string | null) {
-  const hh = Number(parts.hh ?? 0);
-  const mm = Number(parts.mm ?? 0);
-  const ss = Number(parts.ss ?? 0);
+	function partsToSeconds(parts: { hh?: number; mm?: number; ss?: number }, fmt?: string | null) {
+	  const hh = Number(parts.hh ?? 0);
+	  const mm = Number(parts.mm ?? 0);
+	  const ss = Number(parts.ss ?? 0);
   const f = (fmt || '').toLowerCase();
   if (f === 'mm:ss') return mm * 60 + ss;
   return hh * 3600 + mm * 60 + ss;
@@ -97,22 +91,17 @@ function secondsToParts(totalSeconds: number, fmt?: string | null) {
   return { hh, mm, ss };
 }
 
-const formattedTotalForDisplay = computed(() => {
-  if (!isTimePartsFormat.value) return `${total.value}${measuredUnit.value ? ' ' + measuredUnit.value : ''}`;
-  const parts = secondsToParts(total.value, measuredFormat.value || 'hh:mm:ss');
-  if ((measuredFormat.value || '').toLowerCase() === 'mm:ss') {
-    const mm = String(parts.mm ?? 0).padStart(2, '0');
-    const ss = String(parts.ss ?? 0).padStart(2, '0');
-    return `${mm}:${ss}`;
-  }
-  const hh = String(parts.hh ?? 0).padStart(2, '0');
-  const mm = String(parts.mm ?? 0).padStart(2, '0');
-  if ((measuredFormat.value || '').toLowerCase() === 'hh:mm') {
-    return `${hh}:${mm}`;
-  }
-  const ss = String(parts.ss ?? 0).padStart(2, '0');
-  return `${hh}:${mm}:${ss}`;
-});
+	const formattedTotalForDisplay = computed(() => {
+	  if (!isTimePartsFormat.value) {
+	    if (!measuredUnit.value) return `${total.value}`;
+	    // Only compact time units; keep other measured categories as "value unit".
+	    if (isTimeCategory.value && (measuredFormatLower.value === 'minutes' || measuredFormatLower.value === 'hours')) {
+	      return formatTimeValueShort(total.value, measuredUnit.value);
+	    }
+	    return `${total.value} ${measuredUnit.value}`;
+	  }
+	  return formatTimeSecondsSmart(total.value, measuredFormat.value || 'hh:mm:ss');
+	});
 
 const goalSummary = computed(() => {
   const cfg = props.habit?.currentConfig;
@@ -128,21 +117,25 @@ const goalSummary = computed(() => {
     return `${dirText} ${count} time${count === 1 ? '' : 's'} / ${unitLabel}`;
   }
 
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    const m = cfg.measured;
-    const cadenceUnit = m.cadenceUnit;
-    const cadence = m.cadenceInterval > 1 ? `${m.cadenceInterval} ${cadenceUnit}s` : cadenceUnit;
+	  if (cfg.trackingMode === 'measured' && cfg.measured) {
+	    const m = cfg.measured;
+	    const cadenceUnit = m.cadenceUnit;
+	    const cadence = m.cadenceInterval > 1 ? `${m.cadenceInterval} ${cadenceUnit}s` : cadenceUnit;
 
-    let goalText = '';
-    if (m.goalParts) {
-      goalText = formatTimeParts(m.goalParts);
-    } else if (m.goalValue != null) {
-      goalText = `${m.goalValue} ${m.goalUnit || m.unit || ''}`.trim();
-    } else {
-      goalText = 'Goal not set';
-    }
-    return `${dirText} ${goalText} every ${cadence}`;
-  }
+	    let goalText = '';
+	    if (m.category === 'time') {
+	      if (m.goalParts) {
+	        goalText = formatTimePartsSmart(m.goalParts, m.timeFormat);
+	      } else if (m.goalValue != null) {
+	        goalText = formatTimeValueShort(m.goalValue, m.goalUnit || m.unit || '');
+	      }
+	    } else if (m.goalValue != null) {
+	      goalText = `${m.goalValue} ${m.goalUnit || m.unit || ''}`.trim();
+	    } else {
+	      goalText = 'Goal not set';
+	    }
+	    return `${dirText} ${goalText} every ${cadence}`;
+	  }
 
   return '';
 });
