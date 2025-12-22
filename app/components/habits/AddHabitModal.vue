@@ -738,7 +738,6 @@ const habitSchema = z.object({
 
   void persistPromise
     .then(() => {
-      if (!isEditing && toast?.add) toast.add({ title: 'Habit created', color: 'success' });
     })
     .catch((e: any) => {
       console.error('[AddHabit] save failed', e);
