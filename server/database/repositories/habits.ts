@@ -162,7 +162,7 @@ function buildConfigInsert(
   payload: HabitConfigInput,
   now: string
 ): HabitConfigInsert {
-  const boolean = payload.trackingMode === 'measured' ? null : payload.boolean!;
+  const boolean = payload.trackingMode === 'boolean' ? payload.boolean! : null;
   const measured = payload.trackingMode === 'measured' ? payload.measured! : null;
 
   return {
