@@ -22,6 +22,7 @@ const hydrateFromHabit = (habit: any) => {
 
   title.value = habit.title || '';
   description.value = habit.description || '';
+  descriptionOpen.value = description.value.trim().length > 0;
   startDate.value = habit.startDate || todayKey();
   endDate.value = habit.endDate ?? null;
   missedEntryMode.value = habit.missedEntryMode || 'neutral';
@@ -80,6 +81,12 @@ watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
   if (!open) {
     initialHabit.value = null;
     applyScope.value = 'future';
+    descriptionOpen.value = false;
+    return;
+  }
+
+  if (m !== 'edit') {
+    descriptionOpen.value = description.value.trim().length > 0;
   }
 });
 
@@ -98,6 +105,7 @@ const earliestEntryDate = computed<string | null>(() => {
 		// Form state
 		const title = ref('');
 		const description = ref('');
+		const descriptionOpen = ref(false);
 		type NumericInputModel = number | string | null;
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
@@ -752,6 +760,7 @@ const habitSchema = z.object({
 		function resetForm() {
 		  title.value = '';
 		  description.value = '';
+		  descriptionOpen.value = false;
 		  frequencyCount.value = 1;
 		  frequencyInterval.value = 1;
 		  frequencyUnit.value = 'day';
@@ -786,7 +795,7 @@ const habitSchema = z.object({
     <template #content>
       <div class="max-h-[80vh] overflow-y-auto">
         <UCard>
-          <div class="space-y-4">
+          <div class="space-y-4 tracking-tight">
             <!-- Header -->
             <div>
               <h2 class="text-xl font-semibold tracking-tight text-default">
@@ -801,7 +810,6 @@ const habitSchema = z.object({
 		                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
 			                <UInput
 			                  v-model="title"
-			                  placeholder="Morning Exercise"
 			                  size="lg"
 			                  maxlength="60"
 			                  class="w-full"
@@ -816,17 +824,29 @@ const habitSchema = z.object({
 		                  </template>
 		                </UInput>
 
-			                <div class="mt-4 space-y-2">
-			                  <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80">Description</div>
-			                  <UTextarea
-			                    v-model="description"
-			                    placeholder="10 push-ups, 15 sit-ups, and a 30-second plank."
-			                    size="md"
-			                    :rows="2"
-			                    maxlength="240"
-			                    class="w-full"
-			                  />
-			                </div>
+			                <UCollapsible v-model:open="descriptionOpen" class="mt-4 flex flex-col gap-2">
+			                  <template #default="{ open }">
+			                    <UButton
+			                      color="neutral"
+			                      variant="ghost"
+			                      size="xs"
+			                      class="justify-start gap-1.5 px-0 py-0 hover:bg-transparent w-full"
+			                    >
+			                      <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80 leading-none">Description</div>
+			                      <UIcon :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3.5 w-3.5 text-primary/80" />
+			                    </UButton>
+			                  </template>
+			                  <template #content>
+			                    <UTextarea
+			                      v-model="description"
+			                      size="md"
+			                      :rows="2"
+			                      maxlength="240"
+			                      placeholder="Optional notes…"
+			                      class="w-full"
+			                    />
+			                  </template>
+			                </UCollapsible>
 		              </div>
 		            </section>
 
