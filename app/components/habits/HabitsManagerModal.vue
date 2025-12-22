@@ -166,15 +166,23 @@ function displayMeasurement(habit: any) {
   :ui="{ overlay: 'z-[60]', content: 'max-w-3xl z-[65]' }"
 >
 	    <template #content>
-	      <UCard class="flex flex-col max-h-[calc(100dvh-8rem)] min-h-0">
-	        <div class="flex items-center justify-between gap-3">
-	          <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
-	          <UButton color="primary" icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
-	            Add Habit
-	          </UButton>
-	        </div>
+	      <UCard
+	        :ui="{
+	          root: 'flex flex-col max-h-[calc(100dvh-8rem)] min-h-0 overflow-hidden',
+	          header: 'shrink-0',
+	          body: 'flex flex-col flex-1 min-h-0 overflow-hidden'
+	        }"
+	      >
+	        <template #header>
+	          <div class="flex items-center justify-between gap-3">
+	            <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
+	            <UButton color="primary" icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
+	              Add Habit
+	            </UButton>
+	          </div>
+	        </template>
 
-	        <div class="mt-6 flex flex-col gap-6 flex-1 min-h-0">
+	        <div class="flex flex-col gap-6 flex-1 min-h-0 overflow-hidden">
 	          <section class="flex flex-col gap-4" :class="activeHabits.length ? 'flex-1 min-h-0' : ''">
 	            <header class="flex items-center justify-between">
 	              <h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Active Habits</h3>
@@ -182,7 +190,7 @@ function displayMeasurement(habit: any) {
 	            <div v-if="activeHabits.length === 0" class="rounded-lg border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
 	              No Active Habits created
 	            </div>
-	            <div v-else class="min-h-0 overflow-y-auto">
+	            <div v-else class="flex-1 min-h-0 overflow-y-auto">
 	              <ul class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
 	                <template v-for="(habit, idx) in activeHabits" :key="habit.id || idx">
 	                  <li
