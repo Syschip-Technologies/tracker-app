@@ -520,7 +520,6 @@ async function confirm() {
 <template>
   <UModal
     :open="props.open"
-    :close="false"
     :dismissible="true"
     @update:open="emit('update:open', $event)"
     :ui="{ overlay: 'z-[80]', content: 'max-w-xl z-[90]' }"
@@ -551,6 +550,15 @@ async function confirm() {
                 {{ goalSummary }}
               </div>
             </div>
+          </div>
+          <div class="flex items-start gap-2 shrink-0">
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              @click="emit('update:open', false)"
+            />
           </div>
         </div>
 	
