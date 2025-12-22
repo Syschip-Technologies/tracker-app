@@ -21,6 +21,7 @@ const hydrateFromHabit = (habit: any) => {
   applyScope.value = 'future';
 
   title.value = habit.title || '';
+  description.value = habit.description || '';
   startDate.value = habit.startDate || todayKey();
   endDate.value = habit.endDate ?? null;
   missedEntryMode.value = habit.missedEntryMode || 'neutral';
@@ -94,9 +95,10 @@ const earliestEntryDate = computed<string | null>(() => {
   return list.reduce((min, e) => (e.entryDate < min ? e.entryDate : min), list[0].entryDate);
 });
 
-	// Form state
-	const title = ref('');
-	type NumericInputModel = number | string | null;
+		// Form state
+		const title = ref('');
+		const description = ref('');
+		type NumericInputModel = number | string | null;
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
 	const frequencyUnit = ref<'day' | 'week' | 'month'>('day');
@@ -600,6 +602,7 @@ const measurementSchema = z.union([
 
 const habitSchema = z.object({
   title: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(240).optional().nullable(),
   frequency: frequencySchema,
   tracking: z.object({
     mode: z.enum(['boolean','measured']),
@@ -704,6 +707,7 @@ const habitSchema = z.object({
 
 	  const habit = {
 	    title: title.value.trim(),
+	    description: description.value.trim() ? description.value.trim() : null,
 	    frequency: { count: freqCount, interval: freqInterval, unit: frequencyUnit.value },
 	    // Always carry direction for both boolean and measured tracking so
 	    // downstream mapping can reliably persist it.
@@ -745,11 +749,12 @@ const habitSchema = z.object({
     });
 };
 
-	function resetForm() {
-	  title.value = '';
-	  frequencyCount.value = 1;
-	  frequencyInterval.value = 1;
-	  frequencyUnit.value = 'day';
+		function resetForm() {
+		  title.value = '';
+		  description.value = '';
+		  frequencyCount.value = 1;
+		  frequencyInterval.value = 1;
+		  frequencyUnit.value = 'day';
   trackingMode.value = 'boolean';
   goalDirection.value = 'at-least';
   goalValue.value = null;
@@ -791,27 +796,42 @@ const habitSchema = z.object({
             </div>
 
             <!-- Habit Name -->
-	            <section class="pb-4 border-b border-default/20">
-	              <div class="space-y-2.5">
-	                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
-		                <UInput
-		                  v-model="title"
-		                  placeholder="e.g., Morning Exercise, Read for 30 minutes"
-		                  size="lg"
-		                  maxlength="60"
-		                  class="w-full"
-		                  :highlight="showInvalidHighlight('title', titleInvalid)"
-		                  :color="showInvalidHighlight('title', titleInvalid) ? 'error' : undefined"
-		                  autofocus
-		                  @focusin="focusedField = 'title'"
-		                  @focusout="focusedField = null"
-		                >
-	                  <template #trailing>
-	                    <span class="text-xs text-muted">{{ title.length }}/60</span>
-	                  </template>
-	                </UInput>
-	              </div>
-            </section>
+		            <section class="pb-4 border-b border-default/20">
+		              <div class="space-y-2.5">
+		                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
+			                <UInput
+			                  v-model="title"
+			                  placeholder="e.g., Morning Exercise, Read for 30 minutes"
+			                  size="lg"
+			                  maxlength="60"
+			                  class="w-full"
+			                  :highlight="showInvalidHighlight('title', titleInvalid)"
+			                  :color="showInvalidHighlight('title', titleInvalid) ? 'error' : undefined"
+			                  autofocus
+			                  @focusin="focusedField = 'title'"
+			                  @focusout="focusedField = null"
+			                >
+		                  <template #trailing>
+		                    <span class="text-xs text-muted">{{ title.length }}/60</span>
+		                  </template>
+		                </UInput>
+
+		                <div class="space-y-2">
+		                  <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80">Description</div>
+		                  <UTextarea
+		                    v-model="description"
+		                    placeholder="Optional: a short note about what counts, why it matters, or your rules."
+		                    size="md"
+		                    :rows="2"
+		                    maxlength="240"
+		                    class="w-full"
+		                  />
+		                  <div class="flex justify-end text-xs text-muted">
+		                    {{ description.length }}/240
+		                  </div>
+		                </div>
+		              </div>
+		            </section>
 
             <!-- Track method + flow options -->
             <section class="pb-4 border-b border-default/20">

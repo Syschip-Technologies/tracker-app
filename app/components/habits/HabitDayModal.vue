@@ -63,7 +63,7 @@ const numberInputStyle = (value: unknown, minChars = 2) => {
   const raw = value == null ? '' : String(value);
   const ch = Math.max(minChars, raw.length || 1);
   // Extra room accounts for input padding + native number spinners.
-  return { width: `calc(${ch}ch + 3.5rem)` };
+  return { width: `calc(${ch}ch + 3rem)` };
 };
 const dayMonthLabel = computed(() => {
   if (!props.date) return '';
@@ -223,7 +223,7 @@ const recordedSentence = computed(() => {
 	if (trackingMode.value === 'boolean') {
 	  const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
 	  if (actual === 0) {
-	    return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
+	    return hasDate ? `No ${title} done on ${date}.` : `No ${title} recorded.`;
 	  }
 	  const timesLabel = actual === 1 ? 'time' : 'times';
 	  return hasDate ? `${title} ${actual} ${timesLabel} on ${date}.` : `${title} ${actual} ${timesLabel}.`;

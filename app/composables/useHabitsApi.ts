@@ -38,6 +38,7 @@ async function retryWithBackoff<T>(
 
 export type ModalHabit = {
   title: string
+  description?: string | null
   startDate: string
   endDate?: string | null
   missedEntryMode: 'neutral' | 'not-done'
@@ -178,6 +179,7 @@ export function useHabitsApi() {
     const mode = habit.tracking.mode
     const base: HabitCreateInput = {
       title: habit.title,
+      description: habit.description ?? null,
       startDate: habit.startDate,
       endDate: habit.endDate ?? null,
       missedEntryMode: habit.missedEntryMode,
@@ -289,6 +291,7 @@ export function useHabitsApi() {
 
     const patch: Partial<HabitCreateInput> = {};
     if (modalHabit.title && modalHabit.title !== orig.title) patch.title = modalHabit.title;
+    if ((modalHabit.description ?? null) !== (orig.description ?? null)) patch.description = modalHabit.description ?? null;
     if (modalHabit.startDate && modalHabit.startDate !== orig.startDate) patch.startDate = modalHabit.startDate;
     if (modalHabit.endDate !== undefined && modalHabit.endDate !== orig.endDate) patch.endDate = modalHabit.endDate ?? null;
     if (modalHabit.missedEntryMode && modalHabit.missedEntryMode !== orig.missedEntryMode) {
@@ -326,6 +329,7 @@ export function useHabitsApi() {
       const optimistic: Habit = {
         ...existing,
         title: patch.title ?? existing.title,
+        description: patch.description ?? existing.description,
         startDate: patch.startDate ?? existing.startDate,
         endDate: patch.endDate ?? existing.endDate,
         missedEntryMode: patch.missedEntryMode ?? existing.missedEntryMode,
@@ -376,7 +380,7 @@ export function useHabitsApi() {
     const optimistic: Habit = {
       id: tempId,
       title: payload.title,
-      description: null,
+      description: payload.description ?? null,
       startDate: payload.startDate ?? modalHabit.startDate,
       endDate: payload.endDate ?? null,
       missedEntryMode: payload.missedEntryMode ?? 'neutral',
