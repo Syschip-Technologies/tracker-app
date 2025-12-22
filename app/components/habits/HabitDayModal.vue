@@ -1,7 +1,7 @@
 <script setup lang="ts">
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
-		import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { todayKey } from '~/utils/dates';
 
@@ -43,6 +43,21 @@ const dateInfo = computed(() => {
 });
 
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
+
+const formatTimeValueLong = (value: number, unit?: string | null): string => {
+  const u = String(unit ?? '').trim().toLowerCase();
+  const n = formatNumberTrim(value, 2);
+
+  const isMinute = u === 'm' || u === 'min' || u === 'mins' || u === 'minute' || u === 'minutes';
+  const isHour = u === 'h' || u === 'hr' || u === 'hrs' || u === 'hour' || u === 'hours';
+  const isSecond = u === 's' || u === 'sec' || u === 'secs' || u === 'second' || u === 'seconds';
+
+  if (isMinute) return `${n} ${value === 1 ? 'minute' : 'minutes'}`;
+  if (isHour) return `${n} ${value === 1 ? 'hour' : 'hours'}`;
+  if (isSecond) return `${n} ${value === 1 ? 'second' : 'seconds'}`;
+
+  return formatTimeValueShort(value, unit);
+};
 const dayMonthLabel = computed(() => {
   if (!props.date) return '';
   try {
@@ -181,7 +196,7 @@ const recordedDidText = computed(() => {
       if (m.category === 'time') {
         return isTimePartsFormat.value
           ? formatTimeSecondsSmart(total.value, m.timeFormat)
-          : formatTimeValueShort(total.value, m.goalUnit || m.unit || '');
+          : formatTimeValueLong(total.value, m.goalUnit || m.unit || '');
       }
       return `${total.value}${measuredUnit.value ? ` ${measuredUnit.value}` : ''}`;
     })();
@@ -544,7 +559,7 @@ async function confirm() {
 	          <div class="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-default/60">
 		            <!-- Summary -->
 		            <div class="p-8 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
-		              <p class="font-semibold tracking-[0.12em] text-left uppercase">
+		              <p class="font-semibold tracking-[2px] text-md text-left">
 		                {{ recordedSentence }}
 		              </p>
 		            </div>
