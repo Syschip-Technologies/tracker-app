@@ -62,7 +62,8 @@ const formatTimeValueLong = (value: number, unit?: string | null): string => {
 const numberInputStyle = (value: unknown, minChars = 2) => {
   const raw = value == null ? '' : String(value);
   const ch = Math.max(minChars, raw.length || 1);
-  return { width: `calc(${ch}ch + 2rem)` };
+  // Extra room accounts for input padding + native number spinners.
+  return { width: `calc(${ch}ch + 3.5rem)` };
 };
 const dayMonthLabel = computed(() => {
   if (!props.date) return '';
