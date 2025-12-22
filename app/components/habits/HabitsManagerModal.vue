@@ -176,14 +176,24 @@ function displayMeasurement(habit: any) {
 	          body: 'flex flex-col flex-1 min-h-0 overflow-hidden'
 	        }"
 	      >
-	        <template #header>
-	          <div class="flex items-center justify-between gap-3">
-	            <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
-	            <UButton color="primary" icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
-	              Add Habit
-	            </UButton>
-	          </div>
-	        </template>
+		        <template #header>
+		          <div class="flex items-center justify-between gap-3">
+		            <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
+		            <div class="flex items-center gap-2">
+		              <UButton color="primary" icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
+		                Add Habit
+		              </UButton>
+		              <UButton
+		                color="neutral"
+		                variant="ghost"
+		                icon="i-lucide-x"
+		                aria-label="Close"
+		                class="shrink-0"
+		                @click="modalOpen = false"
+		              />
+		            </div>
+		          </div>
+		        </template>
 
 	        <div class="flex flex-col gap-6 flex-1 min-h-0 overflow-hidden">
 	          <section class="flex flex-col gap-4" :class="activeHabits.length ? 'flex-1 min-h-0' : ''">
