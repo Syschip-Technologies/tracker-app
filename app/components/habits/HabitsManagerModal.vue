@@ -11,13 +11,74 @@ const { isOpen: addHabitOpen, openCreate: openAddHabitModal, openEdit: openEditH
 
 const draggedIndex = ref<number | null>(null);
 const dropIndex = ref<number | null>(null);
+const activeScrollRef = ref<HTMLElement | null>(null);
+const dragClientY = ref<number | null>(null);
+
+const AUTO_SCROLL_ZONE_PX = 56;
+const AUTO_SCROLL_MAX_STEP_PX = 18;
+let autoScrollRaf: number | null = null;
+
+const updateDragClientY = (event: DragEvent) => {
+  if (typeof event.clientY === 'number') {
+    dragClientY.value = event.clientY;
+  }
+};
+
+const startAutoScroll = () => {
+  if (!import.meta.client) return;
+  if (autoScrollRaf != null) return;
+
+  const tick = () => {
+    if (draggedIndex.value == null) {
+      autoScrollRaf = null;
+      dragClientY.value = null;
+      return;
+    }
+
+    const el = activeScrollRef.value;
+    const y = dragClientY.value;
+    if (el && typeof y === 'number') {
+      const rect = el.getBoundingClientRect();
+      const topZoneEnd = rect.top + AUTO_SCROLL_ZONE_PX;
+      const bottomZoneStart = rect.bottom - AUTO_SCROLL_ZONE_PX;
+
+      let delta = 0;
+      if (y < topZoneEnd) {
+        const t = Math.min(1, Math.max(0, (topZoneEnd - y) / AUTO_SCROLL_ZONE_PX));
+        delta = -Math.round(t * AUTO_SCROLL_MAX_STEP_PX);
+      } else if (y > bottomZoneStart) {
+        const t = Math.min(1, Math.max(0, (y - bottomZoneStart) / AUTO_SCROLL_ZONE_PX));
+        delta = Math.round(t * AUTO_SCROLL_MAX_STEP_PX);
+      }
+
+      if (delta !== 0) {
+        el.scrollTop += delta;
+      }
+    }
+
+    autoScrollRaf = window.requestAnimationFrame(tick);
+  };
+
+  autoScrollRaf = window.requestAnimationFrame(tick);
+};
+
+const stopAutoScroll = () => {
+  if (!import.meta.client) return;
+  if (autoScrollRaf != null) {
+    window.cancelAnimationFrame(autoScrollRaf);
+    autoScrollRaf = null;
+  }
+  dragClientY.value = null;
+};
 
 const handleDragStart = (index: number) => {
   draggedIndex.value = index;
+  startAutoScroll();
 };
 
 const handleDragOver = (event: DragEvent, index: number) => {
   event.preventDefault();
+  updateDragClientY(event);
   if (draggedIndex.value == null) return;
   const el = event.currentTarget as HTMLElement | null;
   if (!el) return;
@@ -30,6 +91,7 @@ const handleDragOver = (event: DragEvent, index: number) => {
 const handleDragEnd = () => {
   draggedIndex.value = null;
   dropIndex.value = null;
+  stopAutoScroll();
 };
 
 const handleDrop = (index: number) => {
@@ -41,6 +103,12 @@ const handleDrop = (index: number) => {
   }
   draggedIndex.value = null;
   dropIndex.value = null;
+  stopAutoScroll();
+};
+
+const handleActiveScrollDragOver = (event: DragEvent) => {
+  event.preventDefault();
+  updateDragClientY(event);
 };
 
 const showDropPlaceholder = computed(() => {
@@ -204,7 +272,12 @@ function displayMeasurement(habit: any) {
 	            <div v-if="activeHabits.length === 0" class="rounded-lg border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
 	              No Active Habits created
 	            </div>
-	            <div v-else class="flex-1 min-h-0 overflow-y-auto">
+	            <div
+	              v-else
+	              ref="activeScrollRef"
+	              class="flex-1 min-h-0 overflow-y-auto"
+	              @dragover="handleActiveScrollDragOver"
+	            >
 	              <ul class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
 	                <template v-for="(habit, idx) in activeHabits" :key="habit.id || idx">
 	                  <li
