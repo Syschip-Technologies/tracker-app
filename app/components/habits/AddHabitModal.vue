@@ -30,10 +30,13 @@ const hydrateFromHabit = (habit: any) => {
   const cfg = habit.currentConfig;
   if (!cfg) return;
 
-  trackingMode.value = cfg.trackingMode === 'measured' ? 'measured' : 'boolean';
+  trackingMode.value =
+    cfg.trackingMode === 'completion'
+      ? 'completion'
+      : (cfg.trackingMode === 'measured' ? 'measured' : 'boolean');
   goalDirection.value = cfg.direction || 'at-least';
 
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+  if ((cfg.trackingMode === 'boolean' || cfg.trackingMode === 'completion') && cfg.boolean) {
     frequencyCount.value = cfg.boolean.count || 1;
     frequencyInterval.value = cfg.boolean.interval || 1;
     frequencyUnit.value = cfg.boolean.unit || 'day';
@@ -110,7 +113,7 @@ const earliestEntryDate = computed<string | null>(() => {
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
 	const frequencyUnit = ref<'day' | 'week' | 'month'>('day');
-const trackingMode = ref<'boolean' | 'measured'>('boolean');
+const trackingMode = ref<'completion' | 'boolean' | 'measured'>('completion');
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
 const goalValue = ref<number | null>(null);
 const goalUnit = ref('');
@@ -764,10 +767,10 @@ const habitSchema = z.object({
 		  frequencyCount.value = 1;
 		  frequencyInterval.value = 1;
 		  frequencyUnit.value = 'day';
-  trackingMode.value = 'boolean';
-  goalDirection.value = 'at-least';
-  goalValue.value = null;
-  goalUnit.value = '';
+	  trackingMode.value = 'completion';
+	  goalDirection.value = 'at-least';
+	  goalValue.value = null;
+	  goalUnit.value = '';
   measurementCategory.value = 'time';
   measurementUnit.value = '';
   measurementEveryCount.value = 1;
@@ -877,12 +880,24 @@ const habitSchema = z.object({
 	                  </template>
 	                </URadioGroup>
 
-                <div class="space-y-3">
-                  <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
-                    <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
-	                      <USelectMenu
-	                        v-model="goalDirection"
-	                        :items="directionOptions"
+	                <div class="space-y-3">
+	                  <div v-if="trackingMode === 'completion'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
+	                    <div class="flex items-center gap-2 flex-wrap">
+	                      <span class="text-sm text-default font-medium">Mark as done every day</span>
+	                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
+	                        Daily
+	                      </span>
+	                    </div>
+	                    <div class="mt-2 text-xs text-muted">
+	                      Completion habits are daily-only. Use “Times done” for weekly/monthly targets.
+	                    </div>
+	                  </div>
+
+	                  <div v-else-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
+	                    <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
+		                      <USelectMenu
+		                        v-model="goalDirection"
+		                        :items="directionOptions"
 	                        value-key="value"
 	                        label-key="label"
 	                        size="md"
@@ -945,10 +960,10 @@ const habitSchema = z.object({
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                         {{ booleanFrequencyBadge }}
                       </span>
-                    </div>
-                  </div>
+	                    </div>
+	                  </div>
 
-                  <div v-else class="space-y-3 rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
+	                  <div v-else class="space-y-3 rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
                     <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full">
                       <div class="flex items-center gap-1.5">

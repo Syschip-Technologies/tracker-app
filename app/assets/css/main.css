@@ -83,6 +83,7 @@
   /* Scrollbars (light) */
   --app-scrollbar-size: 10px;
   --app-scrollbar-padding: 2px;
+  --app-scrollbar-track-inset: 8px;
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 18%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 55%, var(--ui-bg));
@@ -150,6 +151,7 @@
   /* Scrollbars (dark) */
   --app-scrollbar-size: 10px;
   --app-scrollbar-padding: 2px;
+  --app-scrollbar-track-inset: 8px;
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
@@ -168,6 +170,14 @@
 
 *::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Inset the scrollable track so it doesn't cut across rounded corners. */
+*::-webkit-scrollbar-track-piece:vertical {
+  margin-block: var(--app-scrollbar-track-inset);
+}
+*::-webkit-scrollbar-track-piece:horizontal {
+  margin-inline: var(--app-scrollbar-track-inset);
 }
 
 *::-webkit-scrollbar-thumb {
