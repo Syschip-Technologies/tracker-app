@@ -903,6 +903,19 @@ const measureFillClass = (color: HabitTileState['color']) => {
   return 'bg-[var(--habit-tile-neutral-bg)]';
 };
 
+const measureBandProgressStyle = (color: HabitTileState['color']) => {
+  if (color === 'success') {
+    return { background: 'color-mix(in srgb, var(--habit-tile-success-bg) var(--habit-band-progress-alpha), transparent)' };
+  }
+  if (color === 'warning') {
+    return { background: 'color-mix(in srgb, var(--habit-tile-warning-bg) var(--habit-band-progress-alpha), transparent)' };
+  }
+  if (color === 'error') {
+    return { background: 'color-mix(in srgb, var(--habit-tile-error-bg) var(--habit-band-progress-alpha), transparent)' };
+  }
+  return {};
+};
+
 const measureTrackClass = (color: HabitTileState['color']) => {
   if (color === 'success') return 'bg-[var(--habit-period-success-bg)]';
   if (color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
@@ -1460,15 +1473,14 @@ async function handleDeleteHabit(habit: Habit) {
 	                              groupBandShapeClass(span)
 	                            ]"
 	                          >
-	                            <div
-	                              v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
-	                              class="absolute inset-y-0 left-0"
-	                              :class="measureFillClass(span.color)"
-	                              :style="percentStyle(span.fill)"
-	                            />
-	                          </div>
-	                        </UTooltip>
-	                      </div>
+		                            <div
+		                              v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
+		                              class="absolute inset-y-0 left-0"
+		                              :style="[percentStyle(span.fill), measureBandProgressStyle(span.color)]"
+		                            />
+		                          </div>
+		                        </UTooltip>
+		                      </div>
 	                    </div>
 
                     <div
