@@ -27,20 +27,22 @@ const hydrateFromHabit = (habit: any) => {
   endDate.value = habit.endDate ?? null;
   missedEntryMode.value = habit.missedEntryMode || 'neutral';
 
-  const cfg = habit.currentConfig;
-  if (!cfg) return;
+	  const cfg = habit.currentConfig;
+	  if (!cfg) return;
 
-  trackingMode.value =
-    cfg.trackingMode === 'completion'
-      ? 'completion'
-      : (cfg.trackingMode === 'measured' ? 'measured' : 'boolean');
-  goalDirection.value = cfg.direction || 'at-least';
+	  const cfgMode = (cfg.trackingMode === 'completion' ? 'boolean' : cfg.trackingMode);
+	  trackingMode.value = cfgMode === 'measured' ? 'measured' : 'boolean';
+	  goalDirection.value = cfg.direction || 'at-least';
 
-  if ((cfg.trackingMode === 'boolean' || cfg.trackingMode === 'completion') && cfg.boolean) {
-    frequencyCount.value = cfg.boolean.count || 1;
-    frequencyInterval.value = cfg.boolean.interval || 1;
-    frequencyUnit.value = cfg.boolean.unit || 'day';
-  }
+	  if (cfgMode === 'boolean' && cfg.boolean) {
+	    frequencyCount.value = cfg.boolean.count || 1;
+	    frequencyInterval.value = cfg.boolean.interval || 1;
+	    frequencyUnit.value = cfg.boolean.unit || 'day';
+	    booleanOncePerDay.value =
+	      cfg.trackingMode === 'completion'
+	        ? true
+	        : !!(cfg.boolean as any).oncePerDay;
+	  }
 
   if (cfg.trackingMode === 'measured' && cfg.measured) {
     measurementCategory.value = cfg.measured.category || 'time';
@@ -76,7 +78,7 @@ watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
   if (open && m === 'edit' && habit) {
     hydrateFromHabit(habit);
     try {
-      await fetchEntries([habit.id]);
+      await refreshEntryStats();
     } catch (err) {
       console.error('[AddHabitModal] Failed to preload entries for edit habit', err);
     }
@@ -85,11 +87,13 @@ watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
     initialHabit.value = null;
     applyScope.value = 'future';
     descriptionOpen.value = false;
+    entryStatsLoaded.value = false;
     return;
   }
 
   if (m !== 'edit') {
     descriptionOpen.value = description.value.trim().length > 0;
+    entryStatsLoaded.value = false;
   }
 });
 
@@ -105,6 +109,40 @@ const earliestEntryDate = computed<string | null>(() => {
   return list.reduce((min, e) => (e.entryDate < min ? e.entryDate : min), list[0].entryDate);
 });
 
+const maxEntryCount = computed<number>(() => {
+  const id = initialHabit.value?.id;
+  if (!id) return 0;
+  const list = habitEntriesMap.value[id] || [];
+  return list.reduce((max, e) => Math.max(max, Number(e.valueCount ?? 0)), 0);
+});
+
+const entryStatsLoading = ref(false);
+const entryStatsLoaded = ref(false);
+
+const refreshEntryStats = async () => {
+  const id = initialHabit.value?.id;
+  if (!id || !isEditMode.value || !hasEntries.value) {
+    entryStatsLoaded.value = false;
+    return;
+  }
+  entryStatsLoading.value = true;
+  try {
+    await fetchEntries([id], {}, { force: true });
+    entryStatsLoaded.value = true;
+  } finally {
+    entryStatsLoading.value = false;
+  }
+};
+
+const canEnableOncePerDay = computed(() => {
+  if (!isEditMode.value) return true;
+  if (!hasEntries.value) return true;
+  if (!entryStatsLoaded.value) return false;
+  return maxEntryCount.value <= 1;
+});
+
+const oncePerDayDisabled = computed(() => !booleanOncePerDay.value && !canEnableOncePerDay.value);
+
 		// Form state
 		const title = ref('');
 		const description = ref('');
@@ -113,7 +151,8 @@ const earliestEntryDate = computed<string | null>(() => {
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
 	const frequencyUnit = ref<'day' | 'week' | 'month'>('day');
-const trackingMode = ref<'completion' | 'boolean' | 'measured'>('completion');
+const trackingMode = ref<'boolean' | 'measured'>('boolean');
+const booleanOncePerDay = ref(true);
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
 const goalValue = ref<number | null>(null);
 const goalUnit = ref('');
@@ -175,6 +214,11 @@ const measurementPeriodOptions = computed(() => [
 // Boolean (Log Completion) bounds
 const booleanIntervalOptions = computed(() => Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 })));
 const booleanIntervalMax = computed(() => frequencyUnit.value === 'day' ? 365 : (frequencyUnit.value === 'week' ? 52 : 24));
+
+const isDailyOncePerDay = computed(() => {
+  const interval = toOptionalInt(frequencyInterval.value) ?? 1;
+  return booleanOncePerDay.value && frequencyUnit.value === 'day' && interval === 1;
+});
 
 	const booleanFrequencyBadge = computed(() => {
 	  const interval = toOptionalInt(frequencyInterval.value) ?? 1;
@@ -300,8 +344,7 @@ const missedOptions = [
 ];
 
 const trackMethodOptions = [
-  { label: 'Log completion', value: 'completion', info: 'Mark the habit as done or not done (daily).' },
-  { label: 'Times done', value: 'boolean', info: 'Track how many times you did it (1+), with weekly/monthly targets if you want.' },
+  { label: 'Track times done', value: 'boolean', info: 'Track how many times you did it; can be once/day (done/not done) or multiple/day.' },
   { label: 'Track a number', value: 'measured', info: 'Capture a measure like time, distance, money, etc.' }
 ];
 
@@ -431,26 +474,20 @@ const goalChanged = computed(() =>
 	  const cfg = initialHabit.value?.currentConfig;
 	  if (!cfg || cfg.trackingMode !== 'boolean' || !cfg.boolean) return false;
 	  const initialCount = cfg.boolean.count ?? 1;
+	  const initialOncePerDay = Boolean((cfg.boolean as any).oncePerDay);
 	  const currentCount = toOptionalInt(frequencyCount.value) ?? 1;
-	  return currentCount !== initialCount;
+	  const currentOncePerDay = Boolean(booleanOncePerDay.value);
+	  return currentCount !== initialCount || currentOncePerDay !== initialOncePerDay;
 	});
 
 const configChangeRequiresScope = computed(() => goalChanged.value || booleanGoalChanged.value);
 const lockedStructure = computed(() => isEditMode.value && hasEntries.value);
 const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
 
-watch(trackingMode, (mode) => {
-  if (mode !== 'completion') return;
-  goalDirection.value = 'at-least';
-  frequencyCount.value = 1;
-  frequencyInterval.value = 1;
-  frequencyUnit.value = 'day';
-});
-
-// Guards to keep dependent fields valid
-watch(measurementCategory, (category) => {
-  if (category === 'count') {
-    measurementUnit.value = '';
+	// Guards to keep dependent fields valid
+	watch(measurementCategory, (category) => {
+	  if (category === 'count') {
+	    measurementUnit.value = '';
     goalUnit.value = '';
     goalValue.value = null;
     return;
@@ -625,9 +662,10 @@ const habitSchema = z.object({
   description: z.string().trim().max(240).optional().nullable(),
 	  frequency: frequencySchema,
 	  tracking: z.object({
-	    mode: z.enum(['completion','boolean','measured']),
+	    mode: z.enum(['boolean','measured']),
 	    measurement: z.nullable(measurementSchema),
-	    direction: z.enum(['at-least','at-most']).optional()
+	    direction: z.enum(['at-least','at-most']).optional(),
+      oncePerDay: z.boolean().optional()
 	  }),
   missedEntryMode: z.enum(['neutral','not-done']),
   startDate: z.string(),
@@ -649,6 +687,10 @@ const habitSchema = z.object({
 	  const n = clamp(parsed, 1, max);
 	  if (n !== parsed || typeof raw === 'string') frequencyInterval.value = n;
 	});
+
+watch(isDailyOncePerDay, (v) => {
+  if (v) frequencyCount.value = 1;
+});
 
 	const handleSave = async () => {
 	  if (saving.value) return;
@@ -731,7 +773,12 @@ const habitSchema = z.object({
 	    frequency: { count: freqCount, interval: freqInterval, unit: frequencyUnit.value },
 	    // Always carry direction for both boolean and measured tracking so
 	    // downstream mapping can reliably persist it.
-	    tracking: { mode: trackingMode.value, measurement: measurementConfig, direction: goalDirection.value },
+	    tracking: {
+        mode: trackingMode.value,
+        measurement: measurementConfig,
+        direction: goalDirection.value,
+        oncePerDay: trackingMode.value === 'boolean' ? booleanOncePerDay.value : undefined
+      },
 	    missedEntryMode: missedEntryMode.value,
     startDate: startDate.value,
     endDate: endDate.value
@@ -776,7 +823,8 @@ const habitSchema = z.object({
 		  frequencyCount.value = 1;
 		  frequencyInterval.value = 1;
 		  frequencyUnit.value = 'day';
-  trackingMode.value = 'completion';
+  trackingMode.value = 'boolean';
+  booleanOncePerDay.value = true;
   goalDirection.value = 'at-least';
   goalValue.value = null;
   goalUnit.value = '';
@@ -872,7 +920,7 @@ const habitSchema = z.object({
                   :items="trackMethodOptions"
                   orientation="horizontal"
                   :disabled="lockedStructure"
-                  :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-3 gap-2', item: 'w-full', label: 'w-full'}"
+                  :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2', item: 'w-full', label: 'w-full'}"
                   label-key="label"
                   value-key="value"
                 >
@@ -889,19 +937,7 @@ const habitSchema = z.object({
                 </URadioGroup>
 
 	              <div class="space-y-3">
-	                <div v-if="trackingMode === 'completion'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
-	                  <div class="flex items-center gap-2 flex-wrap">
-	                    <span class="text-sm text-default font-medium">Mark as done every day</span>
-	                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
-	                      Daily
-	                    </span>
-	                  </div>
-	                  <div class="mt-2 text-xs text-muted">
-	                    Completion is daily-only. Use “Times done” for longer time scales.
-	                  </div>
-	                </div>
-
-	                <div v-else-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
+	                <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
 	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
 	                      <USelectMenu
 	                        v-model="goalDirection"
@@ -934,7 +970,7 @@ const habitSchema = z.object({
                             :max="100"
                             :step="1"
                             inputmode="numeric"
-                            :disabled="false"
+                            :disabled="isDailyOncePerDay"
                           @focusin="focusedField = 'booleanCount'"
                           @focusout="focusedField = null"
                         />
@@ -968,6 +1004,26 @@ const habitSchema = z.object({
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                       {{ booleanFrequencyBadge }}
                     </span>
+                  </div>
+
+                  <div class="mt-3 flex items-start justify-between gap-4">
+                    <div class="min-w-0">
+                      <div class="text-sm font-medium text-default">Reported once per day</div>
+                      <div class="mt-0.5 text-xs text-muted">
+                        Treat each day as <span class="font-medium text-default/90">Done / Not done</span>. Turn this off to log multiple times per day.
+                      </div>
+                      <div
+                        v-if="oncePerDayDisabled"
+                        class="mt-1 text-xs text-muted"
+                      >
+                        Can’t enable because some existing days have more than 1 entry.
+                      </div>
+                    </div>
+                    <USwitch
+                      v-model="booleanOncePerDay"
+                      :disabled="oncePerDayDisabled"
+                      class="shrink-0"
+                    />
                   </div>
                 </div>
 

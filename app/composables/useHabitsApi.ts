@@ -44,8 +44,9 @@ export type ModalHabit = {
   missedEntryMode: 'neutral' | 'not-done'
   frequency?: { count: number, interval: number, unit: 'day'|'week'|'month' }
   tracking: {
-    mode: 'completion' | 'boolean' | 'measured'
+    mode: 'boolean' | 'measured'
     direction?: 'at-least'|'at-most'
+    oncePerDay?: boolean
     measurement?: Record<string, unknown>
   }
 }
@@ -190,18 +191,15 @@ export function useHabitsApi() {
 	      } as HabitConfigInput
 	    }
 
-	    if (mode === 'completion') {
-	      base.config.direction = 'at-least'
-	      base.config.boolean = { count: 1, interval: 1, unit: 'day' }
-	      base.config.effectiveFrom = habit.startDate
-	    } else if (mode === 'boolean') {
+	    if (mode === 'boolean') {
 	      const dir = (habit.tracking.direction ?? 'at-least') as 'at-least'|'at-most'
 	      const freq = habit.frequency ?? { count: 1, interval: 1, unit: 'day' as const }
 	      base.config.direction = dir
 	      base.config.boolean = {
 	        count: Number(freq.count) || 1,
 	        interval: Number(freq.interval) || 1,
-	        unit: freq.unit
+	        unit: freq.unit,
+          oncePerDay: Boolean(habit.tracking.oncePerDay)
 	      }
 	      base.config.effectiveFrom = habit.startDate
 	    } else {
@@ -319,9 +317,19 @@ export function useHabitsApi() {
       const nextSignature = measuredGoalSignature(nextMeasured);
       const goalChanged = currentSignature !== nextSignature;
       shouldCreateConfig = goalChanged || directionChanged;
-	    } else if (modalHabit.tracking.mode === 'boolean' || modalHabit.tracking.mode === 'completion') {
-	      const currentBoolean = currentConfig?.boolean ?? null;
-	      const nextBoolean = nextConfig.boolean ?? null;
+	    } else if (modalHabit.tracking.mode === 'boolean') {
+	      const normalizeBoolean = (b: HabitConfigInput['boolean'] | null | undefined) => {
+	        if (!b) return null;
+	        return {
+	          count: b.count ?? 1,
+	          interval: b.interval ?? 1,
+	          unit: b.unit ?? 'day',
+	          oncePerDay: Boolean((b as any).oncePerDay)
+	        };
+	      };
+
+	      const currentBoolean = normalizeBoolean(currentConfig?.boolean ?? null);
+	      const nextBoolean = normalizeBoolean(nextConfig.boolean ?? null);
 	      const booleanChanged = JSON.stringify(currentBoolean) !== JSON.stringify(nextBoolean);
 	      shouldCreateConfig = booleanChanged || directionChanged;
 	    }
