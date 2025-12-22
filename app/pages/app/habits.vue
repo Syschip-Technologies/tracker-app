@@ -903,13 +903,6 @@ const measureFillClass = (color: HabitTileState['color']) => {
   return 'bg-[var(--habit-tile-neutral-bg)]';
 };
 
-const measureProgressFillClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--habit-period-success-bg)]';
-  if (color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
-  if (color === 'error') return 'bg-[var(--habit-period-error-bg)]';
-  return 'bg-[var(--habit-period-neutral)]';
-};
-
 const measureBandProgressStyle = (color: HabitTileState['color']) => {
   if (color === 'success') {
     return { background: 'color-mix(in srgb, var(--habit-tile-success-bg) var(--habit-band-progress-alpha), transparent)' };
@@ -953,9 +946,9 @@ const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
 };
 
 const measureTileClass = (habit: Habit, color: HabitTileState['color']) => {
-  // For "progress" tiles, keep the base neutral and use the period token
-  // for the fill so it matches period bands (no extra darker tile variant).
-  const base = measureShowsProgress(habit, color) ? 'bg-[var(--habit-period-neutral)]' : measureFillClass(color);
+  // For "progress" tiles, use the period token as the base and overlay the
+  // opaque journal fill to represent progress (so progress doesn't look washed out).
+  const base = measureShowsProgress(habit, color) ? measureTrackClass(color) : measureFillClass(color);
   return `${base} ${measureTextClass(color)}`;
 };
 
@@ -1518,7 +1511,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                          <div
 		                            v-if="isMeasureStyleHabit(habit) && !measureTileInGroup(habit, dIdx) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx)) && measureFillFor(habit, d) > 0"
 		                            class="absolute inset-y-0 left-0"
-		                            :class="measureProgressFillClass(measureGroupColorFor(habit, d, dIdx))"
+		                            :class="measureFillClass(measureGroupColorFor(habit, d, dIdx))"
 		                            :style="percentStyle(measureFillFor(habit, d))"
 		                          />
                           <span
