@@ -1,5 +1,7 @@
 <script setup lang="ts">
 
+import { formatTimePartsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+
 const emit = defineEmits<{
   'add-habit': []
 }>();
@@ -111,22 +113,10 @@ function displayMeasurement(habit: any) {
 
   if (m.category === 'time') {
     if (m.goalValue != null && (m.goalUnit || m.unit)) {
-      return `${dirText} ${m.goalValue} ${(m.goalUnit || m.unit)}`;
+      return `${dirText} ${formatTimeValueShort(m.goalValue, (m.goalUnit || m.unit))}`;
     }
     if (m.goalParts) {
-      const hh = m.goalParts.hh ?? 0;
-      const mm = m.goalParts.mm ?? 0;
-      const ss = m.goalParts.ss ?? 0;
-      const fmt = (m.timeFormat || '').toLowerCase();
-      const rendered =
-        fmt === 'hh:mm:ss'
-          ? `${hh}h ${mm}m ${ss}s`
-          : fmt === 'hh:mm'
-            ? `${hh}h ${mm}m`
-            : fmt === 'mm:ss'
-              ? `${mm}m ${ss}s`
-              : `${hh}h ${mm}m ${ss}s`;
-      return `${dirText} ${rendered}`;
+      return `${dirText} ${formatTimePartsSmart(m.goalParts, m.timeFormat)}`;
     }
   }
 
