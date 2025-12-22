@@ -127,20 +127,15 @@ const clamp = (n: number, min = 0, max = Number.POSITIVE_INFINITY) => Math.min(M
 const toInt = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Math.trunc(Number(n)) : fallback;
 const toNum = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Number(n) : fallback;
 	const roundTo = (n: number, places = 2) => Math.round(n * Math.pow(10, places)) / Math.pow(10, places);
-	const toOptionalInt = (n: unknown): number | null => {
-	  if (n == null || n === '') return null;
-	  const num = Number(n);
-	  if (!Number.isFinite(num)) return null;
-	  return Math.trunc(num);
-	};
-
-const invalidRingClass = (key: string, isInvalid: boolean) => {
-  if (!showValidation.value) return '';
-  if (!isInvalid) return '';
-  // Don't fight the focus ring; show invalid state when not focused.
-  if (focusedField.value === key) return '';
-  return 'ring-2 ring-red-500/80 ring-inset';
+const toOptionalInt = (n: unknown): number | null => {
+  if (n == null || n === '') return null;
+  const num = Number(n);
+  if (!Number.isFinite(num)) return null;
+  return Math.trunc(num);
 };
+
+const showInvalidHighlight = (key: string, isInvalid: boolean) =>
+  showValidation.value && isInvalid && focusedField.value !== key;
 
 // Dropdown content defaults; per-select can override via composable
 const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: 'var(--reka-select-trigger-width)', maxWidth: 'min(90vw, 28rem)' } };
@@ -532,13 +527,25 @@ watch([goalValue, measurementCategory], ([v]) => {
 	  const count = toOptionalInt(frequencyCount.value);
 	  return count == null || count < 1 || count > 100;
 	});
-	const booleanIntervalInvalid = computed(() => {
-	  if (trackingMode.value !== 'boolean') return false;
-	  const interval = toOptionalInt(frequencyInterval.value);
-	  const max = booleanIntervalMax.value;
-	  return interval == null || interval < 1 || interval > max;
-	});
-	const frequencyCountLabel = computed(() => (toOptionalInt(frequencyCount.value) ?? 1) === 1 ? 'time' : 'times');
+const booleanIntervalInvalid = computed(() => {
+  if (trackingMode.value !== 'boolean') return false;
+  const interval = toOptionalInt(frequencyInterval.value);
+  const max = booleanIntervalMax.value;
+  return interval == null || interval < 1 || interval > max;
+});
+const measuredGoalValueInvalid = computed(() => {
+  if (trackingMode.value !== 'measured') return false;
+  if (measurementCategory.value === 'count') return false;
+  if (measurementCategory.value === 'time') return false;
+  return !goalValue.value;
+});
+const measuredGoalTimeValueInvalid = computed(() => {
+  if (trackingMode.value !== 'measured') return false;
+  if (measurementCategory.value !== 'time') return false;
+  if (timeFormat.value !== 'minutes' && timeFormat.value !== 'hours') return false;
+  return !goalValueTime.value;
+});
+const frequencyCountLabel = computed(() => (toOptionalInt(frequencyCount.value) ?? 1) === 1 ? 'time' : 'times');
 
 	// Save enablement
 	const canSave = computed(() => {
@@ -788,16 +795,18 @@ const habitSchema = z.object({
 	            <section class="pb-4 border-b border-default/20">
 	              <div class="space-y-2.5">
 	                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
-	                <UInput
-	                  v-model="title"
-	                  placeholder="e.g., Morning Exercise, Read for 30 minutes"
-	                  size="lg"
-	                  maxlength="60"
-	                  :class="['w-full', invalidRingClass('title', titleInvalid)]"
-	                  autofocus
-	                  @focusin="focusedField = 'title'"
-	                  @focusout="focusedField = null"
-	                >
+		                <UInput
+		                  v-model="title"
+		                  placeholder="e.g., Morning Exercise, Read for 30 minutes"
+		                  size="lg"
+		                  maxlength="60"
+		                  class="w-full"
+		                  :highlight="showInvalidHighlight('title', titleInvalid)"
+		                  :color="showInvalidHighlight('title', titleInvalid) ? 'error' : undefined"
+		                  autofocus
+		                  @focusin="focusedField = 'title'"
+		                  @focusout="focusedField = null"
+		                >
 	                  <template #trailing>
 	                    <span class="text-xs text-muted">{{ title.length }}/60</span>
 	                  </template>
@@ -853,31 +862,35 @@ const habitSchema = z.object({
                           </span>
                         </template>
 		                      </USelectMenu>
-		                      <UInput
-		                        v-model="frequencyCount"
-		                        type="number"
-		                        size="md"
-		                        :class="['w-16 sm:w-20 shrink-0', invalidRingClass('booleanCount', booleanCountInvalid)]"
-		                        :min="1"
-		                        :max="100"
-		                        :step="1"
-		                        inputmode="numeric"
-		                        :disabled="false"
+			                      <UInput
+			                        v-model="frequencyCount"
+			                        type="number"
+			                        size="md"
+			                        class="w-16 sm:w-20 shrink-0"
+			                        :highlight="showInvalidHighlight('booleanCount', booleanCountInvalid)"
+			                        :color="showInvalidHighlight('booleanCount', booleanCountInvalid) ? 'error' : undefined"
+			                        :min="1"
+			                        :max="100"
+			                        :step="1"
+			                        inputmode="numeric"
+			                        :disabled="false"
 		                        @focusin="focusedField = 'booleanCount'"
 		                        @focusout="focusedField = null"
 		                      />
 	                      <span class="text-sm text-default font-medium shrink-0">{{ frequencyCountLabel }}</span>
 	                      <span class="text-sm text-default font-medium shrink-0">every</span>
-		                      <UInput
-		                        v-model="frequencyInterval"
-		                        type="number"
-		                        size="md"
-		                        :class="['w-16 sm:w-20 shrink-0', invalidRingClass('booleanInterval', booleanIntervalInvalid)]"
-		                        :min="1"
-		                        :max="booleanIntervalMax"
-		                        :step="1"
-		                        inputmode="numeric"
-		                        :disabled="isEditMode"
+			                      <UInput
+			                        v-model="frequencyInterval"
+			                        type="number"
+			                        size="md"
+			                        class="w-16 sm:w-20 shrink-0"
+			                        :highlight="showInvalidHighlight('booleanInterval', booleanIntervalInvalid)"
+			                        :color="showInvalidHighlight('booleanInterval', booleanIntervalInvalid) ? 'error' : undefined"
+			                        :min="1"
+			                        :max="booleanIntervalMax"
+			                        :step="1"
+			                        inputmode="numeric"
+			                        :disabled="isEditMode"
 		                        @focusin="focusedField = 'booleanInterval'"
 		                        @focusout="focusedField = null"
 		                      />
@@ -963,16 +976,20 @@ const habitSchema = z.object({
                       </template>
                       <template v-else-if="measurementCategory === 'time'">
                         <template v-if="timeFormat === 'minutes' || timeFormat === 'hours'">
-                          <UInput
-                            v-model.number="goalValueTime"
-                            type="number"
-                            placeholder="0"
-                            size="md"
-                            class="w-20 sm:w-24"
-                            :step="timeFormat === 'hours' ? 0.25 : 1"
-                            :min="0"
-                            :max="timeFormat === 'hours' ? 1000 : 1440"
-                          />
+	                          <UInput
+	                            v-model.number="goalValueTime"
+	                            type="number"
+	                            placeholder="0"
+	                            size="md"
+	                            class="w-20 sm:w-24"
+	                            :highlight="showInvalidHighlight('measuredGoalTimeValue', measuredGoalTimeValueInvalid)"
+	                            :color="showInvalidHighlight('measuredGoalTimeValue', measuredGoalTimeValueInvalid) ? 'error' : undefined"
+	                            :step="timeFormat === 'hours' ? 0.25 : 1"
+	                            :min="0"
+	                            :max="timeFormat === 'hours' ? 1000 : 1440"
+	                            @focusin="focusedField = 'measuredGoalTimeValue'"
+	                            @focusout="focusedField = null"
+	                          />
                           <span class="text-sm shrink-0">{{ timeUnitLabel }}</span>
                         </template>
                         <template v-else>
@@ -986,17 +1003,21 @@ const habitSchema = z.object({
                         <USelect v-model="measurementEveryUnit" :disabled="lockedStructure" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       </template>
                       <template v-else>
-                        <UInput
-                          v-model.number="goalValue"
-                          type="number"
-                          placeholder="0"
-                          size="md"
-                          class="w-16 sm:w-20"
-                          :min="measuredBounds.min"
-                          :max="measuredBounds.max"
-                          :step="measuredBounds.step"
-                          :disabled="false"
-                        />
+	                        <UInput
+	                          v-model.number="goalValue"
+	                          type="number"
+	                          placeholder="0"
+	                          size="md"
+	                          class="w-16 sm:w-20"
+	                          :highlight="showInvalidHighlight('measuredGoalValue', measuredGoalValueInvalid)"
+	                          :color="showInvalidHighlight('measuredGoalValue', measuredGoalValueInvalid) ? 'error' : undefined"
+	                          :min="measuredBounds.min"
+	                          :max="measuredBounds.max"
+	                          :step="measuredBounds.step"
+	                          :disabled="false"
+	                          @focusin="focusedField = 'measuredGoalValue'"
+	                          @focusout="focusedField = null"
+	                        />
                         <USelect
                           v-model="measurementUnit"
                           :items="measurementUnitOptions"
