@@ -163,12 +163,15 @@ function displayMeasurement(habit: any) {
 <UModal
   v-model:open="modalOpen"
   size="xl"
-  :ui="{ overlay: 'z-[60]', content: 'max-w-3xl z-[65]' }"
+  :ui="{
+    overlay: 'z-[60]',
+    content: 'max-w-3xl max-h-[calc(100vh-6rem)] max-h-[calc(100dvh-6rem)] overflow-hidden flex flex-col min-h-0 z-[65]'
+  }"
 >
 	    <template #content>
 	      <UCard
 	        :ui="{
-	          root: 'flex flex-col max-h-[calc(100dvh-8rem)] min-h-0 overflow-hidden',
+	          root: 'flex flex-col flex-1 min-h-0 overflow-hidden',
 	          header: 'shrink-0',
 	          body: 'flex flex-col flex-1 min-h-0 overflow-hidden'
 	        }"
