@@ -1011,18 +1011,18 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   const nonZero = measureDayIsNonZero(habit, date);
 
-  if (span) {
-    if (dir === 'at-least') {
-      if (span.color === 'success') return nonZero ? '✓' : '×';
-      if (span.color === 'warning') return nonZero ? '–' : '×';
-      return '×';
-    }
+	  if (span) {
+	    if (dir === 'at-least') {
+	      if (span.color === 'success') return nonZero ? '✓' : '';
+	      if (span.color === 'warning') return nonZero ? '–' : '×';
+	      return '×';
+	    }
 
-    // at-most
-    if (span.color === 'error') return nonZero ? '×' : '✓';
-    // success or warning (or neutral fallback): 0 is "good", non-zero is a dash.
-    return nonZero ? '–' : '✓';
-  }
+	    // at-most
+	    if (span.color === 'error') return nonZero ? '×' : '';
+	    // success or warning (or neutral fallback): 0 is "good", non-zero is a dash.
+	    return nonZero ? '–' : '✓';
+	  }
 
   const color = tileStateForUi(habit, date, index).color;
   if (color === 'success') return '✓';
