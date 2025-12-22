@@ -27,6 +27,7 @@ export const habitConfigVersions = sqliteTable('habit_config_versions', {
   trackingMode: text('tracking_mode').notNull(),
   direction: text('direction').notNull().default('at-least'),
   booleanCount: integer('boolean_count'),
+  booleanOncePerDay: integer('boolean_once_per_day').notNull().default(0),
   booleanInterval: integer('boolean_interval'),
   booleanUnit: text('boolean_unit'),
   measurementCategory: text('measurement_category'),

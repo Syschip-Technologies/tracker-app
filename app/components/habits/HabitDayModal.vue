@@ -91,7 +91,10 @@ const dayMonthPillLabel = computed(() => {
 const goalDirection = computed(() => props.habit?.currentConfig?.direction ?? 'at-least');
 const trackingMode = computed(() => props.habit?.currentConfig?.trackingMode ?? 'boolean');
 const isMeasured = computed(() => trackingMode.value === 'measured');
-const isCompletion = computed(() => trackingMode.value === 'completion');
+const isOncePerDay = computed(() => {
+  const cfg = props.habit?.currentConfig;
+  return cfg?.trackingMode === 'boolean' && Boolean(cfg.boolean?.oncePerDay);
+});
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? 0);
@@ -108,12 +111,13 @@ const isTimePartsFormat = computed(() => {
 
 const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
 
-const completionStatus = ref<'unreported' | 'done' | 'not-done'>('unreported');
-const completionItems = [
-  { label: 'Unreported', value: 'unreported' },
-  { label: 'Done', value: 'done' },
-  { label: 'Not done', value: 'not-done' }
-] as const;
+const oncePerDayStatus = ref<'unreported' | 'done' | 'not-done'>('unreported');
+const oncePerDayDone = computed<boolean>({
+  get: () => oncePerDayStatus.value === 'done',
+  set: (v) => {
+    oncePerDayStatus.value = v ? 'done' : 'unreported';
+  }
+});
 
 function countLabelFor(value: number): string {
   const m = props.habit?.currentConfig?.measured;
@@ -122,6 +126,11 @@ function countLabelFor(value: number): string {
   const singular = m.countLabelSingular || 'time';
   const plural = m.countLabelPlural || 'times';
   return v === 1 ? singular : plural;
+}
+
+function timesLabelFor(value: number): string {
+  const v = Math.max(0, Math.round(Number(value) || 0));
+  return v === 1 ? 'time' : 'times';
 }
 
 const currentEntry = computed<HabitEntry | null>(() => {
@@ -177,7 +186,6 @@ const entryIndices = computed(() => {
 const isSingleDayCadence = computed(() => {
   const cfg = props.habit?.currentConfig;
   if (!cfg) return true;
-  if (cfg.trackingMode === 'completion') return true;
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     return cfg.boolean.interval === 1 && cfg.boolean.unit === 'day';
   }
@@ -191,14 +199,13 @@ const recordedDidText = computed(() => {
   const cfg = props.habit?.currentConfig;
   if (!cfg) return '';
 
-  if (cfg.trackingMode === 'completion') {
-    if (completionStatus.value === 'done') return 'Done';
-    if (completionStatus.value === 'not-done') return 'Not done';
-    return 'Unreported';
-  }
-
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
+    if (cfg.boolean.oncePerDay) {
+      if (oncePerDayStatus.value === 'done') return 'Done';
+      if (oncePerDayStatus.value === 'not-done') return 'Not done';
+      return 'Unreported';
+    }
+    const actual = Math.max(0, Math.round(Number(total.value) || 0));
     const label = actual === 1 ? 'time' : 'times';
     return `${actual} ${label}`;
   }
@@ -235,24 +242,24 @@ const recordedDidText = computed(() => {
 	  const hasDate = !!date;
 	  const title = habitTitle.value;
 
-		if (trackingMode.value === 'completion') {
-		  if (completionStatus.value === 'done') {
+		if (trackingMode.value === 'boolean' && isOncePerDay.value) {
+		  if (oncePerDayStatus.value === 'done') {
 		    return hasDate ? `${title} done on ${date}.` : `${title} done.`;
 		  }
-		  if (completionStatus.value === 'not-done') {
+		  if (oncePerDayStatus.value === 'not-done') {
 		    return hasDate ? `${title} not done on ${date}.` : `${title} not done.`;
 		  }
 		  return hasDate ? `${title} not reported on ${date}.` : `${title} not reported.`;
 		}
 
 		if (trackingMode.value === 'boolean') {
-		  const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
+		  const actual = Math.max(0, Math.round(Number(total.value) || 0));
 		  if (actual === 0) {
-		    return hasDate ? `No ${title} done on ${date}.` : `No ${title} recorded.`;
+		    return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
 		  }
-	  const timesLabel = actual === 1 ? 'time' : 'times';
-	  return hasDate ? `${title} ${actual} ${timesLabel} on ${date}.` : `${title} ${actual} ${timesLabel}.`;
-	}
+		  const timesLabel = actual === 1 ? 'time' : 'times';
+		  return hasDate ? `${title} ${actual} ${timesLabel} on ${date}.` : `${title} ${actual} ${timesLabel}.`;
+		}
 
 	// Measured
 	if (!did || total.value <= 0) {
@@ -266,10 +273,6 @@ const recordedDidText = computed(() => {
 	  if (!cfg) return '';
 
 	  const dirText = goalDirection.value === 'at-least' ? 'At least' : 'Limit to';
-
-	  if (cfg.trackingMode === 'completion') {
-	    return 'Daily completion';
-	  }
 
 	  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
 	    const count = cfg.boolean.count ?? 1;
@@ -314,17 +317,19 @@ function initDefaults() {
     return;
   }
   const existing = currentEntry.value;
-  if (trackingMode.value === 'completion') {
-    if (existing && existing.valueCount != null) {
-      completionStatus.value = existing.valueCount > 0 ? 'done' : 'not-done';
-    } else {
-      completionStatus.value = 'unreported';
-    }
-    entries.value = [0];
-    entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
-    return;
-  }
   if (trackingMode.value === 'boolean') {
+    if (isOncePerDay.value) {
+      if (existing && existing.valueCount != null) {
+        oncePerDayStatus.value = existing.valueCount > 0 ? 'done' : 'not-done';
+      } else {
+        oncePerDayStatus.value = 'unreported';
+      }
+      entries.value = [0];
+      entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
+      return;
+    }
+
+    oncePerDayStatus.value = 'unreported';
     if (existing && existing.valueCount != null) {
       entries.value = [existing.valueCount];
       entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
@@ -457,7 +462,7 @@ async function confirm() {
   const beforeEntries = (entriesMap.value[habitId] || []).slice();
   const existing = currentEntry.value;
 
-  if (trackingMode.value === 'completion' && completionStatus.value === 'unreported') {
+  if (trackingMode.value === 'boolean' && isOncePerDay.value && oncePerDayStatus.value === 'unreported') {
     const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     const key = `${habitId}:${dateKey}`;
     saveTokens.set(key, token);
@@ -483,7 +488,7 @@ async function confirm() {
       } catch (err) {
         if (saveTokens.get(key) !== token) return;
         entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
-        console.error('[HabitDayModal] failed to clear completion entry', err);
+        console.error('[HabitDayModal] failed to clear entry', err);
         toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
       } finally {
         if (saveTokens.get(key) === token) saveTokens.delete(key);
@@ -501,16 +506,18 @@ async function confirm() {
     note: undefined
   };
 
-  if (trackingMode.value === 'completion') {
-    basePayload.valueCount = completionStatus.value === 'done' ? 1 : 0;
-    basePayload.valueNumber = null;
-    basePayload.valueParts = undefined;
-  } else if (trackingMode.value === 'boolean') {
-    const raw = Number(entries.value[0] ?? 0);
-    const clamped = Math.max(0, Math.min(999, Math.round(raw)));
-    basePayload.valueCount = clamped;
-    basePayload.valueNumber = null;
-    basePayload.valueParts = undefined;
+  if (trackingMode.value === 'boolean') {
+    if (isOncePerDay.value) {
+      basePayload.valueCount = oncePerDayStatus.value === 'done' ? 1 : 0;
+      basePayload.valueNumber = null;
+      basePayload.valueParts = undefined;
+    } else {
+      const sum = entries.value.reduce((acc, v) => acc + (Number(v) || 0), 0);
+      const clamped = Math.max(0, Math.min(999, Math.round(sum)));
+      basePayload.valueCount = clamped;
+      basePayload.valueNumber = null;
+      basePayload.valueParts = undefined;
+    }
   } else if (config.measured) {
     const m = config.measured;
     if (m.category === 'time' && isTimePartsFormat.value) {
@@ -654,36 +661,92 @@ async function confirm() {
 	            <div class="p-4 sm:p-5">
 	              <div class="flex items-center justify-between gap-2">
 	                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Entries</div>
-	                <div v-if="isMeasured && entryCount > 1" class="text-xs text-muted">
+	                <div
+                    v-if="(trackingMode === 'measured' || (trackingMode === 'boolean' && !isOncePerDay)) && entryCount > 1"
+                    class="text-xs text-muted"
+                  >
 	                  {{ entryCount }}
 	                </div>
 	              </div>
 
-			              <template v-if="trackingMode === 'completion'">
-			                <div class="mt-3">
-			                  <URadioGroup
-			                    v-model="completionStatus"
-			                    :items="completionItems"
-			                    orientation="horizontal"
-			                    :ui="{ wrapper: 'flex flex-wrap gap-2', item: 'w-auto', label: 'text-sm' }"
-			                  />
-			                </div>
-			              </template>
+			              <template v-if="trackingMode === 'boolean'">
+                    <div v-if="isOncePerDay" class="mt-3 space-y-3">
+                      <div class="flex items-center gap-3 flex-wrap">
+                        <UCheckbox v-model="oncePerDayDone" label="Done" />
+                        <UButton
+                          v-if="oncePerDayStatus !== 'not-done'"
+                          color="neutral"
+                          variant="ghost"
+                          size="sm"
+                          class="-ml-2 px-2"
+                          @click="oncePerDayStatus = 'not-done'"
+                        >
+                          Not done
+                        </UButton>
+                        <UButton
+                          v-if="oncePerDayStatus !== 'unreported'"
+                          color="neutral"
+                          variant="ghost"
+                          size="sm"
+                          class="-ml-2 px-2"
+                          @click="oncePerDayStatus = 'unreported'"
+                        >
+                          Clear
+                        </UButton>
+                      </div>
+                      <div class="text-xs text-muted">
+                        Unchecked “Done” is unreported unless you explicitly mark “Not done”.
+                      </div>
+                    </div>
 
-			              <template v-else-if="trackingMode === 'boolean'">
-			                <div class="mt-3 flex items-center gap-3">
-			                  <div class="text-sm font-medium text-default">Times done</div>
-			                  <UInput
-			                    v-model.number="entries[0]"
-			                    type="number"
-			                    inputmode="numeric"
-			                    class="w-fit text-right tabular-nums"
-			                    :style="numberInputStyle(entries[0])"
-			                    :min="0"
-			                    :max="99"
-			                  />
-			                  <div class="text-sm text-default">time(s)</div>
-			                </div>
+                    <div v-else class="mt-3 space-y-2 text-md">
+                      <div
+                        v-for="idx in entryIndices"
+                        :key="idx"
+                        class="flex items-center gap-2"
+                      >
+                        <UInput
+                          v-model.number="entries[idx]"
+                          type="number"
+                          inputmode="numeric"
+                          class="w-fit text-right tabular-nums"
+                          :style="numberInputStyle(entries[idx])"
+                          :min="0"
+                          :max="999"
+                        />
+                        <span class="text-sm text-default truncate">
+                          {{ timesLabelFor(entries[idx] ?? 0) }}
+                        </span>
+                        <UButton
+                          v-if="entryCount > 1"
+                          icon="i-lucide-x"
+                          color="neutral"
+                          variant="ghost"
+                          size="xs"
+                          @click="removeEntry(idx)"
+                        />
+                      </div>
+
+                      <div class="pt-1">
+                        <div class="border-t border-default/40 pt-2">
+                          <div class="flex items-center justify-between gap-3">
+                            <UButton
+                              color="neutral"
+                              variant="ghost"
+                              size="sm"
+                              :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
+                              class="-ml-2 px-2"
+                              @click="addEntry"
+                            >
+                              + Add entry
+                            </UButton>
+                            <span v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="text-xs text-muted">
+                              Max {{ MAX_ENTRIES_PER_DAY }}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
 			              </template>
 
 		              <template v-else>

@@ -4,7 +4,7 @@ import { dateKeySchema } from './appData';
 const isoDateTimeSchema = z.string().datetime({ offset: true }).or(z.string().datetime());
 
 export const habitIdSchema = z.string().min(1);
-export const habitTrackingModeSchema = z.enum(['completion', 'boolean', 'measured']);
+export const habitTrackingModeSchema = z.enum(['boolean', 'measured']);
 export const habitGoalDirectionSchema = z.enum(['at-least', 'at-most']);
 export const habitMissedEntryModeSchema = z.enum(['neutral', 'not-done']);
 export const habitFrequencyUnitSchema = z.enum(['day', 'week', 'month']);
@@ -22,7 +22,8 @@ export const timePartsSchema = z.object({
 export const booleanConfigSchema = z.object({
   count: z.number().int().min(1).max(100),
   interval: z.number().int().min(1).max(365),
-  unit: habitFrequencyUnitSchema
+  unit: habitFrequencyUnitSchema,
+  oncePerDay: z.boolean().optional().default(false)
 });
 
 export const measurementConfigSchema = z.object({
@@ -81,7 +82,7 @@ export const habitConfigInputSchema = z.object({
   effectiveFrom: dateKeySchema.optional(),
   applyScope: z.enum(['history', 'future']).default('future')
 }).superRefine((val, ctx) => {
-  if ((val.trackingMode === 'boolean' || val.trackingMode === 'completion') && !val.boolean) {
+  if (val.trackingMode === 'boolean' && !val.boolean) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['boolean'], message: 'Boolean config required' });
   }
   if (val.trackingMode === 'measured' && !val.measured) {

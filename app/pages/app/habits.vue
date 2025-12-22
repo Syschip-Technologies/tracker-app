@@ -174,7 +174,8 @@ const formatProgressText = (cfg: any, actual: number, required: number | null): 
     const actualInt = Math.round(actual);
     const goalInt = Math.round(goal);
     const label = goalInt === 1 ? 'time' : 'times';
-    return `${actualInt}/${goalInt} ${label}`;
+    const prefix = cfg.boolean.oncePerDay ? 'Done ' : '';
+    return `${prefix}${actualInt}/${goalInt} ${label}`;
   }
   if (cfg.trackingMode === 'measured' && cfg.measured) {
     const m = cfg.measured;
@@ -721,17 +722,18 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
   const config = habit.currentConfig;
   if (!config) return null;
 
+  const entry = byDate.value[date]?.[habit.id];
+  const labelDate = formatDayLabel(date);
+
+  // Once-per-day boolean habits use done / not done / unreported tooltips.
+  if (config.trackingMode === 'boolean' && config.boolean?.oncePerDay) {
+    const hasReport = entry?.valueCount != null;
+    if (!hasReport) return `Unreported on ${labelDate}`;
+    return (entry.valueCount ?? 0) > 0 ? `Done on ${labelDate}` : `Not done on ${labelDate}`;
+  }
+
   // For single-day cadence, show progress vs goal (when available).
   if (!usesMultiDayCadence(habit)) {
-    if (config.trackingMode === 'completion') {
-      const entry = byDate.value[date]?.[habit.id];
-      const labelDate = formatDayLabel(date);
-      const hasReport = entry?.valueCount != null;
-      if (!hasReport) return `Unreported on ${labelDate}`;
-      return (entry.valueCount ?? 0) > 0 ? `Done on ${labelDate}` : `Not done on ${labelDate}`;
-    }
-
-    const entry = byDate.value[date]?.[habit.id];
     const state = getHabitDayTileState(habit, entry, date, todayKey.value);
     const actual = (() => {
       if (config.trackingMode === 'boolean' && config.boolean) return entry?.valueCount ?? 0;
@@ -775,7 +777,6 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
     })();
 
     const progress = formatProgressText(config, actual, required);
-    const labelDate = formatDayLabel(date);
     if (progress) return `${progress} on ${labelDate}`;
     // Fallback to original wording if goal isn't well-defined.
     if (state && config.trackingMode === 'boolean') {
@@ -784,9 +785,6 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
       return `${count} ${timesLabel} on ${labelDate}`;
     }
   }
-
-  const entry = byDate.value[date]?.[habit.id];
-  const labelDate = formatDayLabel(date);
 
   if (config.trackingMode === 'boolean' && config.boolean) {
     const count = entry?.valueCount ?? 0;
@@ -1025,6 +1023,14 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
   return '';
 };
 
+const nonMeasureMarkFor = (habit: Habit, date: string, index: number): string => {
+  const color = tileStateForUi(habit, date, index).color;
+  if (color === 'success') return '✓';
+  if (color === 'warning') return '–';
+  if (color === 'error') return '×';
+  return '';
+};
+
 const todayRingClass = (isToday: boolean) => (isToday ? '' : '');
 
 type HabitPeriodSpan = {
@@ -1044,8 +1050,6 @@ type HabitPeriodSpan = {
 const usesMultiDayCadence = (habit: Habit): boolean => {
   const config = habit.currentConfig;
   if (!config) return false;
-
-  if (config.trackingMode === 'completion') return false;
 
   if (config.trackingMode === 'boolean' && config.boolean) {
     const interval = config.boolean.interval || 1;
@@ -1409,14 +1413,7 @@ async function handleDeleteHabit(habit: Habit) {
                     </div>
 	                    <div class="text-xs text-muted/70 flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
 	                      <template
-	                        v-if="habit.currentConfig?.trackingMode === 'completion' && habit.currentConfig.boolean"
-	                      >
-	                        <span>Completion</span>
-	                        <span>·</span>
-	                        <span>Daily</span>
-	                      </template>
-	                      <template
-	                        v-else-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
+	                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
 	                      >
 	                        <span>
 	                          {{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}
@@ -1543,17 +1540,17 @@ async function handleDeleteHabit(habit: Habit) {
 		                              :style="remainderLeftStyle(measureFillFor(habit, d))"
 		                            />
 		                          </div>
-	                          <span
-	                            v-if="isMeasureStyleHabit(habit)"
-	                            class="relative text-base font-semibold leading-none select-none"
-	                          >
+                          <span
+                            v-if="isMeasureStyleHabit(habit)"
+                            class="relative text-base font-semibold leading-none select-none"
+                          >
                             {{ measureMarkFor(habit, d, dIdx) }}
                           </span>
                           <span
-                            v-if="!isMeasureStyleHabit(habit) && tileStateForUi(habit, d, dIdx).badge"
-                            class="relative text-sm text-muted font-semibold"
+                            v-if="!isMeasureStyleHabit(habit) && nonMeasureMarkFor(habit, d, dIdx)"
+                            class="relative text-base font-semibold leading-none select-none"
                           >
-                            {{ tileStateForUi(habit, d, dIdx).badge }}
+                            {{ nonMeasureMarkFor(habit, d, dIdx) }}
                           </span>
                         </button>
                       </UTooltip>

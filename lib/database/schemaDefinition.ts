@@ -56,28 +56,29 @@ export const expectedSchema = {
       FOREIGN KEY (user_id, habit_id) REFERENCES habits(user_id, id) ON DELETE CASCADE
     )`
   },
-  habit_config_versions: {
-    columns: [
-      'id', 'user_id', 'habit_id', 'effective_from', 'tracking_mode', 'direction',
-      'boolean_count', 'boolean_interval', 'boolean_unit',
-      'measurement_category', 'measurement_unit', 'measurement_time_format',
-      'measurement_goal_value', 'measurement_goal_unit', 'measurement_goal_parts',
-      'measurement_every_interval', 'measurement_every_unit', 'measurement_every_count',
-      'measurement_count_label_singular', 'measurement_count_label_plural', 'custom_count_label',
-      'created_at', 'updated_at'
-    ],
-    createSql: `CREATE TABLE habit_config_versions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      habit_id TEXT NOT NULL,
-      effective_from TEXT NOT NULL,
-      tracking_mode TEXT NOT NULL,
-      direction TEXT NOT NULL DEFAULT 'at-least',
-      boolean_count INTEGER,
-      boolean_interval INTEGER,
-      boolean_unit TEXT,
-      measurement_category TEXT,
-      measurement_unit TEXT,
+	  habit_config_versions: {
+	    columns: [
+	      'id', 'user_id', 'habit_id', 'effective_from', 'tracking_mode', 'direction',
+	      'boolean_count', 'boolean_once_per_day', 'boolean_interval', 'boolean_unit',
+	      'measurement_category', 'measurement_unit', 'measurement_time_format',
+	      'measurement_goal_value', 'measurement_goal_unit', 'measurement_goal_parts',
+	      'measurement_every_interval', 'measurement_every_unit', 'measurement_every_count',
+	      'measurement_count_label_singular', 'measurement_count_label_plural', 'custom_count_label',
+	      'created_at', 'updated_at'
+	    ],
+	    createSql: `CREATE TABLE habit_config_versions (
+	      id TEXT PRIMARY KEY,
+	      user_id TEXT NOT NULL,
+	      habit_id TEXT NOT NULL,
+	      effective_from TEXT NOT NULL,
+	      tracking_mode TEXT NOT NULL,
+	      direction TEXT NOT NULL DEFAULT 'at-least',
+	      boolean_count INTEGER,
+	      boolean_once_per_day INTEGER NOT NULL DEFAULT 0,
+	      boolean_interval INTEGER,
+	      boolean_unit TEXT,
+	      measurement_category TEXT,
+	      measurement_unit TEXT,
       measurement_time_format TEXT,
       measurement_goal_value REAL,
       measurement_goal_unit TEXT,

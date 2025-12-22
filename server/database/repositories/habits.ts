@@ -64,6 +64,17 @@ async function ensureHabitsSortOrderColumn() {
       .run();
   }
 
+  // Runtime safeguard for new config fields (dev environments may not have
+  // migrations applied yet).
+  const cfgInfo = await database.prepare(`PRAGMA table_info('habit_config_versions')`).all();
+  const cfgColumns = (cfgInfo as unknown as { results?: Array<{ name?: string }> }).results ?? [];
+  const hasOncePerDay = cfgColumns.some((col) => col?.name === 'boolean_once_per_day');
+  if (!hasOncePerDay) {
+    await database
+      .prepare(`ALTER TABLE habit_config_versions ADD COLUMN boolean_once_per_day INTEGER NOT NULL DEFAULT 0`)
+      .run();
+  }
+
   habitsSortOrderEnsured = true;
 }
 
@@ -88,6 +99,7 @@ function mapConfig(row?: HabitConfigRow | null) {
   const boolean = row.booleanCount != null && row.booleanInterval != null && row.booleanUnit
     ? {
       count: row.booleanCount,
+      oncePerDay: (row.booleanOncePerDay ?? 0) === 1,
       interval: row.booleanInterval,
       unit: row.booleanUnit
     }
@@ -114,7 +126,7 @@ function mapConfig(row?: HabitConfigRow | null) {
     id: row.id,
     habitId: row.habitId,
     effectiveFrom: row.effectiveFrom,
-    trackingMode: row.trackingMode,
+    trackingMode: row.trackingMode === 'completion' ? 'boolean' : row.trackingMode,
     direction: row.direction,
     boolean,
     measured,
@@ -173,6 +185,7 @@ function buildConfigInsert(
     trackingMode: payload.trackingMode,
     direction: payload.direction,
     booleanCount: boolean?.count ?? null,
+    booleanOncePerDay: boolean?.oncePerDay ? 1 : 0,
     booleanInterval: boolean?.interval ?? null,
     booleanUnit: boolean?.unit ?? null,
     measurementCategory: measured?.category ?? null,
@@ -349,6 +362,36 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
   const habitRow = await db.select().from(habits).where(and(eq(habits.userId, userId), eq(habits.id, habitId))).get<HabitRow | undefined>();
   if (!habitRow) {
     throw createError({ statusCode: 404, statusMessage: 'Habit not found' });
+  }
+
+  // Safety guard: enabling once-per-day changes the meaning of existing
+  // numeric counts. Allow it only when historical counts never exceeded 1.
+  if (parsed.trackingMode === 'boolean' && parsed.boolean?.oncePerDay) {
+    const currentConfigId = (habitRow as any).currentConfigId as string | null | undefined;
+    let alreadyOncePerDay = false;
+    if (currentConfigId) {
+      const currentCfg = await db
+        .select({ booleanOncePerDay: habitConfigVersions.booleanOncePerDay })
+        .from(habitConfigVersions)
+        .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.id, currentConfigId)))
+        .get<{ booleanOncePerDay: number | null } | undefined>();
+      alreadyOncePerDay = (currentCfg?.booleanOncePerDay ?? 0) === 1;
+    }
+
+    if (!alreadyOncePerDay) {
+      const maxRow = await db
+        .select({ maxCount: sql<number>`max(coalesce(${habitEntries.valueCount}, 0))` })
+        .from(habitEntries)
+        .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId)))
+        .get<{ maxCount: number | null } | undefined>();
+      const maxCount = Number(maxRow?.maxCount ?? 0);
+      if (maxCount > 1) {
+        throw createError({
+          statusCode: 400,
+          statusMessage: 'Cannot enable once-per-day when existing entries have counts > 1'
+        });
+      }
+    }
   }
 
   const now = nowIso();

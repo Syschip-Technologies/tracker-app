@@ -130,29 +130,11 @@ export function getHabitDayTileState(
   const hasReport = hasHabitEntryReport(entry);
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
 
-  // Completion habits (binary done/not-done) ---------------------------------
-  // Stored as valueCount: 1 (done) / 0 (not done). Missing entry means
-  // unreported and is colored based on missedEntryMode.
-  if (config.trackingMode === 'completion' && config.boolean) {
-    const missedIsNotDone = habit.missedEntryMode === 'not-done';
-    let val = entry?.valueCount ?? 0;
-
-    if (!hasReport) {
-      if (today) return { color: 'neutral', badge: null };
-      if (past && missedIsNotDone) {
-        val = 0;
-      } else {
-        return { color: 'neutral', badge: null };
-      }
-    }
-
-    return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
-  }
-
   // Boolean habits ---------------------------------------------------------
   if (config.trackingMode === 'boolean' && config.boolean) {
     const goal = config.boolean.count || 1;
     const missedIsNotDone = habit.missedEntryMode === 'not-done';
+    const oncePerDay = Boolean((config.boolean as any).oncePerDay);
     let val = entry?.valueCount ?? 0;
 
     if (!hasReport) {
@@ -167,6 +149,12 @@ export function getHabitDayTileState(
         // Past + neutral, or future → neutral
         return { color: 'neutral', badge: null };
       }
+    }
+
+    if (oncePerDay) {
+      // Binary daily report: any non-zero means "done", 0 means "not done".
+      // Goal/direction apply to period aggregation (bands), not to the day tile.
+      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
     }
 
     // Now we have an effective value to evaluate.
@@ -265,8 +253,7 @@ export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: st
     return { start: dateKey, end: dateKey };
   }
 
-  const useBooleanCadence =
-    (config.trackingMode === 'boolean' || config.trackingMode === 'completion') && config.boolean;
+  const useBooleanCadence = config.trackingMode === 'boolean' && config.boolean;
   const useMeasuredCadence = config.trackingMode === 'measured' && config.measured;
 
   let interval = 1;
@@ -369,8 +356,8 @@ export function getHabitPeriodStatus(
   const hasReports = reportedInPeriod.length > 0;
   const direction = normalizeDirection(config.direction as HabitGoalDirection);
 
-  // Boolean-like: sum valueCount across period
-  if ((config.trackingMode === 'boolean' || config.trackingMode === 'completion') && config.boolean) {
+  // Boolean: sum valueCount across period
+  if (config.trackingMode === 'boolean' && config.boolean) {
     const goal = config.boolean.count || 1;
     const actual = reportedInPeriod.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
     let satisfied: boolean | null = null;
