@@ -42,6 +42,18 @@ const dateInfo = computed(() => {
   }
 });
 
+const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
+const dayMonthLabel = computed(() => {
+  if (!props.date) return '';
+  try {
+    const [y, m, d] = props.date.split('-').map(n => Number.parseInt(n, 10));
+    const dt = new Date(y || 1970, (m || 1) - 1, d || 1);
+    return dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  } catch {
+    return '';
+  }
+});
+
 const goalDirection = computed(() => props.habit?.currentConfig?.direction ?? 'at-least');
 const trackingMode = computed(() => props.habit?.currentConfig?.trackingMode ?? 'boolean');
 const isMeasured = computed(() => trackingMode.value === 'measured');
@@ -199,6 +211,13 @@ const recordedDidText = computed(() => {
   }
 
   return '';
+});
+
+const recordedSentence = computed(() => {
+  const did = recordedDidText.value || '0';
+  const date = dayMonthLabel.value;
+  if (!date) return `Did ${did} of ${habitTitle.value}.`;
+  return `Did ${did} of ${habitTitle.value} on ${date}.`;
 });
 
 const goalSummary = computed(() => {
@@ -521,118 +540,110 @@ async function confirm() {
           </div>
         </div>
 	
-        <!-- Recorded summary -->
-        <div class="pb-4 border-b border-default/60">
-          <div
-            class="rounded-lg border border-default/60 bg-muted/20 dark:bg-muted/10 p-4 flex items-start justify-between gap-3"
-          >
-            <div class="space-y-1">
-              <div class="text-xs uppercase tracking-[0.12em] text-muted">Did</div>
-              <div class="text-lg font-semibold text-default leading-snug">
-                {{ recordedDidText || '—' }}
-              </div>
-              <div v-if="goalSummary" class="text-xs text-muted leading-snug">
-                {{ goalSummary }}
-              </div>
-            </div>
-            <div
-              v-if="isMeasured && entryCount > 1"
-              class="text-sm text-muted"
-            >
-              {{ entryCount }} entries
-            </div>
-          </div>
-        </div>
-	
-        <!-- Log Entry -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-base font-semibold text-default">Log entry</div>
-          </div>
+	        <div class="rounded-lg border border-default/60 overflow-hidden">
+	          <div class="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-default/60">
+	            <!-- Summary -->
+	            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10">
+	              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Recorded</div>
+	              <p class="mt-2 text-sm text-default leading-snug">
+	                {{ recordedSentence }}
+	              </p>
+	            </div>
 
-          <template v-if="trackingMode === 'boolean'">
-            <div class="flex items-center gap-3">
-              <div class="text-sm font-medium text-default">Completed</div>
-              <UInput
-                v-model.number="entries[0]"
-                type="number"
-                inputmode="numeric"
-                class="w-24 text-right"
-                :min="0"
-                :max="99"
-              />
-              <div class="text-sm text-default">time(s) today</div>
-            </div>
-          </template>
+	            <!-- Entries -->
+	            <div class="p-4 sm:p-5">
+	              <div class="flex items-center justify-between gap-2">
+	                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Entries</div>
+	                <div v-if="isMeasured && entryCount > 1" class="text-xs text-muted">
+	                  {{ entryCount }}
+	                </div>
+	              </div>
 
-          <template v-else>
-            <div class="space-y-2">
-              <div
-                v-for="idx in entryIndices"
-                :key="idx"
-                class="flex items-center gap-2"
-              >
-                <template v-if="isTimePartsFormat">
-                  <div class="flex items-center gap-2">
-                    <TimePartsInput
-                      v-model="entriesParts[idx]"
-                      :format="measuredFormatLower"
-                    />
-                  </div>
-                </template>
-                <template v-else>
-                  <UInput
-                    v-model.number="entries[idx]"
-                    type="number"
-                    :inputmode="isCountCategory ? 'numeric' : 'decimal'"
-                    class="w-28 text-right"
-                    :min="0"
-                    :max="1_000_000"
-                  />
-                  <span v-if="isCountCategory" class="text-sm text-default truncate">
-                    {{ countLabelFor(entries[idx] ?? 0) }}
-                  </span>
-                  <span v-else class="text-sm text-default truncate">{{ measuredUnit }}</span>
-                </template>
+	              <template v-if="trackingMode === 'boolean'">
+	                <div class="mt-3 flex items-center gap-3">
+	                  <div class="text-sm font-medium text-default">Completed</div>
+	                  <UInput
+	                    v-model.number="entries[0]"
+	                    type="number"
+	                    inputmode="numeric"
+	                    class="w-24 text-right"
+	                    :min="0"
+	                    :max="99"
+	                  />
+	                  <div class="text-sm text-default">time(s)</div>
+	                </div>
+	              </template>
 
-                <UButton
-                  v-if="entryCount > 1"
-                  icon="i-lucide-x"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  @click="removeEntry(idx)"
-                />
-              </div>
+	              <template v-else>
+	                <div class="mt-3 space-y-2">
+	                  <div
+	                    v-for="idx in entryIndices"
+	                    :key="idx"
+	                    class="flex items-center gap-2"
+	                  >
+	                    <template v-if="isTimePartsFormat">
+	                      <div class="flex items-center gap-2">
+	                        <TimePartsInput
+	                          v-model="entriesParts[idx]"
+	                          :format="measuredFormatLower"
+	                        />
+	                      </div>
+	                    </template>
+	                    <template v-else>
+	                      <UInput
+	                        v-model.number="entries[idx]"
+	                        type="number"
+	                        :inputmode="isCountCategory ? 'numeric' : 'decimal'"
+	                        class="w-28 text-right"
+	                        :min="0"
+	                        :max="1_000_000"
+	                      />
+	                      <span v-if="isCountCategory" class="text-sm text-default truncate">
+	                        {{ countLabelFor(entries[idx] ?? 0) }}
+	                      </span>
+	                      <span v-else class="text-sm text-default truncate">{{ measuredUnit }}</span>
+	                    </template>
 
-              <div class="pt-1">
-                <UButton
-                  v-if="trackingMode === 'measured'"
-                  color="neutral"
-                  variant="soft"
-                  size="sm"
-                  icon="i-lucide-plus"
-                  :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
-                  @click="addEntry"
-                >
-                  Add entry
-                </UButton>
-                <div v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="mt-1 text-xs text-muted">
-                  Max {{ MAX_ENTRIES_PER_DAY }} entries per day
-                </div>
-              </div>
-            </div>
-          </template>
+	                    <UButton
+	                      v-if="entryCount > 1"
+	                      icon="i-lucide-x"
+	                      color="neutral"
+	                      variant="ghost"
+	                      size="xs"
+	                      @click="removeEntry(idx)"
+	                    />
+	                  </div>
 
-          <div class="flex items-center justify-end gap-2 pt-2">
-            <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
-              Reset
-            </UButton>
-            <UButton color="primary" @click="confirm">
-              Confirm
-            </UButton>
-          </div>
-        </div>
+	                  <div class="pt-1">
+	                    <UButton
+	                      v-if="trackingMode === 'measured'"
+	                      color="neutral"
+	                      variant="soft"
+	                      size="sm"
+	                      icon="i-lucide-plus"
+	                      :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
+	                      @click="addEntry"
+	                    >
+	                      Add entry
+	                    </UButton>
+	                    <div v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="mt-1 text-xs text-muted">
+	                      Max {{ MAX_ENTRIES_PER_DAY }} entries per day
+	                    </div>
+	                  </div>
+	                </div>
+	              </template>
+	            </div>
+	          </div>
+	        </div>
+
+	        <div class="flex items-center justify-end gap-2 pt-3">
+	          <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
+	            Reset
+	          </UButton>
+	          <UButton color="primary" @click="confirm">
+	            Confirm
+	          </UButton>
+	        </div>
       </UCard>
     </template>
   </UModal>
