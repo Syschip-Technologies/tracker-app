@@ -277,6 +277,7 @@ function displayMeasurement(habit: any) {
 	              ref="activeScrollRef"
 	              class="flex-1 min-h-0 overflow-y-auto"
 	              @dragover="handleActiveScrollDragOver"
+	              @drop="handleDrop(activeHabits.length)"
 	            >
 	              <ul class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
 	                <template v-for="(habit, idx) in activeHabits" :key="habit.id || idx">
@@ -284,6 +285,8 @@ function displayMeasurement(habit: any) {
 	                    v-if="dropPlaceholderIndex === idx"
 	                    class="px-4 py-3.5"
 	                    aria-hidden="true"
+	                    @dragover="handleDragOver($event, idx)"
+	                    @drop.stop="handleDrop(idx)"
 	                  >
 	                    <div class="h-8 rounded-md border-2 border-dashed border-default/60 bg-default/10" />
 	                  </li>
@@ -294,7 +297,7 @@ function displayMeasurement(habit: any) {
 	                    @dragstart="handleDragStart(idx)"
 	                    @dragend="handleDragEnd"
 	                    @dragover="handleDragOver($event, idx)"
-	                    @drop="handleDrop(idx)"
+	                    @drop.stop="handleDrop(idx)"
 	                  >
 	                    <div class="flex items-center gap-3 min-w-0 flex-1">
 	                      <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
@@ -337,6 +340,8 @@ function displayMeasurement(habit: any) {
 	                  :key="'drop-end'"
 	                  class="px-4 py-3.5"
 	                  aria-hidden="true"
+	                  @dragover="handleDragOver($event, activeHabits.length)"
+	                  @drop.stop="handleDrop(activeHabits.length)"
 	                >
 	                  <div class="h-8 rounded-md border-2 border-dashed border-default/60 bg-default/10" />
 	                </li>
