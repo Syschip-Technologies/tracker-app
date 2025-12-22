@@ -367,18 +367,54 @@ export function useHabitsApi() {
 
   const createFromModal = async (modalHabit: ModalHabit) => {
     const payload = mapModalToCreate(modalHabit);
-    // Snapshot for rollback
-    const snapshot = [...items.value];
+    const nowIso = new Date().toISOString();
+    const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+    const tempId = `temp-${tempSuffix}`;
+    const nextSortOrder = (items.value || []).reduce((max, h) => Math.max(max, h.sortOrder ?? 0), -1) + 1;
 
-    const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
+    // Optimistic create: render immediately, then reconcile with server result.
+    const optimistic: Habit = {
+      id: tempId,
+      title: payload.title,
+      description: null,
+      startDate: payload.startDate ?? modalHabit.startDate,
+      endDate: payload.endDate ?? null,
+      missedEntryMode: payload.missedEntryMode ?? 'neutral',
+      sortOrder: nextSortOrder,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      archivedAt: null,
+      hasEntries: false,
+      currentConfig: {
+        id: `temp-config-${tempSuffix}`,
+        habitId: tempId,
+        effectiveFrom: payload.config.effectiveFrom ?? (payload.startDate ?? modalHabit.startDate),
+        trackingMode: payload.config.trackingMode,
+        direction: payload.config.direction ?? 'at-least',
+        boolean: payload.config.boolean ?? null,
+        measured: payload.config.measured ?? null,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      }
+    };
 
-    // Append new habit at the end of the current list so that it
-    // appears at the bottom in custom-ordered views (Habit Manager, timeline).
-    items.value = [...(items.value || []), created];
+    items.value = [...(items.value || []), optimistic];
     lastFetchedAt.value = Date.now();
     persist();
 
-    return created;
+    try {
+      const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
+      items.value = (items.value || []).map((h) => (h.id === tempId ? created : h));
+      lastFetchedAt.value = Date.now();
+      persist();
+      return created;
+    } catch (err) {
+      // Roll back optimistic create (targeted rollback to avoid clobbering other local edits).
+      items.value = (items.value || []).filter((h) => h.id !== tempId);
+      lastFetchedAt.value = Date.now();
+      persist();
+      throw err;
+    }
   }
 
   const deleteHabit = async (id: string) => {

@@ -100,6 +100,79 @@ const ordinalSuffix = (day: number) => {
   }
 };
 
+const formatRangeLabel = (startKey: string, endKey: string): string => {
+  const start = keyToDate(startKey);
+  const end = keyToDate(endKey);
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
+  if (sameMonth) {
+    return `${start.getDate()}–${end.getDate()} ${monthFormatter.format(start)}`;
+  }
+  return `${start.getDate()} ${monthFormatter.format(start)}–${end.getDate()} ${monthFormatter.format(end)}`;
+};
+
+const formatDayLabel = (dateKey: string): string => {
+  const d = keyToDate(dateKey);
+  const day = d.getDate();
+  return `${day}${ordinalSuffix(day)} ${monthFormatter.format(d)}`;
+};
+
+const formatNumberCompact = (value: number): string => {
+  if (!Number.isFinite(value)) return '0';
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+};
+
+const formatMeasuredScalar = (m: any, scalar: number): string => {
+  if (!m) return formatNumberCompact(scalar);
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    if (fmt === 'minutes' || fmt === 'hours') {
+      const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
+      const denom = fmt === 'minutes' ? 60 : 3600;
+      const v = scalar / denom;
+      return `${formatNumberCompact(v)} ${unit}`;
+    }
+    const total = Math.max(0, Math.round(scalar));
+    const hh = Math.floor(total / 3600);
+    const mm = Math.floor((total % 3600) / 60);
+    const ss = total % 60;
+    if (fmt === 'hh:mm') return `${hh}h ${mm}m`;
+    if (fmt === 'mm:ss') return `${mm}m ${ss}s`;
+    return `${hh}h ${mm}m ${ss}s`;
+  }
+
+  if (m.category === 'count') {
+    const singular = m.countLabelSingular || 'time';
+    const plural = m.countLabelPlural || 'times';
+    const v = Math.round(scalar);
+    const label = v === 1 ? singular : plural;
+    return `${v} ${label}`;
+  }
+
+  const unit = m.goalUnit || m.unit || '';
+  const unitPart = unit ? ` ${unit}` : '';
+  return `${formatNumberCompact(scalar)}${unitPart}`;
+};
+
+const formatProgressText = (cfg: any, actual: number, required: number | null): string => {
+  if (!cfg) return '';
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    const goal = required ?? (cfg.boolean.count || 1);
+    const actualInt = Math.round(actual);
+    const goalInt = Math.round(goal);
+    const label = goalInt === 1 ? 'time' : 'times';
+    return `${actualInt}/${goalInt} ${label}`;
+  }
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    const m = cfg.measured;
+    if (required == null) return formatMeasuredScalar(m, actual);
+    const a = formatMeasuredScalar(m, actual);
+    const r = formatMeasuredScalar(m, required);
+    return `${a} / ${r}`;
+  }
+  return '';
+};
+
 const toKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const keyToDate = (key: string) => {
@@ -637,16 +710,70 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
   const config = habit.currentConfig;
   if (!config) return null;
 
+  // For single-day cadence, show progress vs goal (when available).
+  if (!usesMultiDayCadence(habit)) {
+    const entry = byDate.value[date]?.[habit.id];
+    const state = getHabitDayTileState(habit, entry, date, todayKey.value);
+    const actual = (() => {
+      if (config.trackingMode === 'boolean' && config.boolean) return entry?.valueCount ?? 0;
+      if (config.trackingMode === 'measured' && config.measured) {
+        const m = config.measured;
+        if (m.category === 'count') return entry?.valueCount ?? 0;
+        if (m.category === 'time') {
+          const fmt = String(m.timeFormat ?? '').toLowerCase();
+          if (fmt === 'minutes' || fmt === 'hours') return (entry?.valueNumber ?? 0) * (fmt === 'minutes' ? 60 : 3600);
+          const parts = entry?.valueParts || {};
+          const hh = (parts as any).hh ?? 0;
+          const mm = (parts as any).mm ?? 0;
+          const ss = (parts as any).ss ?? 0;
+          return hh * 3600 + mm * 60 + ss;
+        }
+        return entry?.valueNumber ?? 0;
+      }
+      return 0;
+    })();
+
+    const required = (() => {
+      if (config.trackingMode === 'boolean' && config.boolean) return config.boolean.count || 1;
+      if (config.trackingMode === 'measured' && config.measured) {
+        const m = config.measured;
+        if (m.category === 'time') {
+          const fmt = String(m.timeFormat ?? '').toLowerCase();
+          if (fmt === 'minutes') return (m.goalValue ?? 0) * 60;
+          if (fmt === 'hours') return (m.goalValue ?? 0) * 3600;
+          if (m.goalParts) {
+            const hh = m.goalParts.hh ?? 0;
+            const mm = m.goalParts.mm ?? 0;
+            const ss = m.goalParts.ss ?? 0;
+            return hh * 3600 + mm * 60 + ss;
+          }
+          return null;
+        }
+        if (m.category === 'count') return m.everyCount ?? null;
+        return m.goalValue ?? null;
+      }
+      return null;
+    })();
+
+    const progress = formatProgressText(config, actual, required);
+    const labelDate = formatDayLabel(date);
+    if (progress) return `${progress} on ${labelDate}`;
+    // Fallback to original wording if goal isn't well-defined.
+    if (state && config.trackingMode === 'boolean') {
+      const count = entry?.valueCount ?? 0;
+      const timesLabel = count === 1 ? 'time' : 'times';
+      return `${count} ${timesLabel} on ${labelDate}`;
+    }
+  }
+
   const entry = byDate.value[date]?.[habit.id];
-  const d = keyToDate(date);
-  const day = d.getDate();
-  const labelDate = `${day}${ordinalSuffix(day)} ${monthFormatter.format(d)}`;
+  const labelDate = formatDayLabel(date);
 
   if (config.trackingMode === 'boolean' && config.boolean) {
     const count = entry?.valueCount ?? 0;
     const timesLabel = count === 1 ? 'time' : 'times';
-    return `${count} ${timesLabel} on ${labelDate}`;
-  }
+      return `${count} ${timesLabel} on ${labelDate}`;
+    }
 
   if (config.trackingMode === 'measured' && config.measured) {
     const m = config.measured;
@@ -694,6 +821,17 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
   }
 
   return null;
+};
+
+const formatHabitPeriodTooltip = (habit: Habit, span: HabitPeriodSpan): string | null => {
+  const cfg = habit.currentConfig;
+  if (!cfg) return null;
+
+  const required = span.required ?? null;
+  const actual = span.actual ?? 0;
+  const progress = formatProgressText(cfg, actual, required);
+  if (!progress) return null;
+  return `${progress} for ${formatRangeLabel(span.start, span.end)}`;
 };
 
 const colorClass = (state: HabitTileState) => {
