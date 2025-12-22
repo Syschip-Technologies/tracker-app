@@ -186,6 +186,7 @@ function displayMeasurement(habit: any) {
 		              <UButton
 		                color="neutral"
 		                variant="ghost"
+                    size="sm"
 		                icon="i-lucide-x"
 		                aria-label="Close"
 		                class="shrink-0"
