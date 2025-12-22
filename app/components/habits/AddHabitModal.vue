@@ -816,20 +816,17 @@ const habitSchema = z.object({
 		                  </template>
 		                </UInput>
 
-		                <div class="space-y-2">
-		                  <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80">Description</div>
-		                  <UTextarea
-		                    v-model="description"
-		                    placeholder="Optional: a short note about what counts, why it matters, or your rules."
-		                    size="md"
-		                    :rows="2"
-		                    maxlength="240"
-		                    class="w-full"
-		                  />
-		                  <div class="flex justify-end text-xs text-muted">
-		                    {{ description.length }}/240
-		                  </div>
-		                </div>
+			                <div class="mt-4 space-y-2">
+			                  <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80">Description</div>
+			                  <UTextarea
+			                    v-model="description"
+			                    placeholder="Optional: a short note about what counts, why it matters, or your rules."
+			                    size="md"
+			                    :rows="2"
+			                    maxlength="240"
+			                    class="w-full"
+			                  />
+			                </div>
 		              </div>
 		            </section>
 
