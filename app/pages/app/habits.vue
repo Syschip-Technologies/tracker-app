@@ -760,16 +760,16 @@ const measureDayHasReport = (habit: Habit, date: string): boolean => {
 };
 
 const measureFillClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--habit-group-green-bg)]';
-  if (color === 'warning') return 'bg-[var(--habit-group-yellow-bg)]';
-  if (color === 'error') return 'bg-[var(--habit-group-red-bg)]';
+  if (color === 'success') return 'bg-[var(--journal-green-bg)]';
+  if (color === 'warning') return 'bg-[var(--journal-yellow-bg)]';
+  if (color === 'error') return 'bg-[var(--journal-red-bg)]';
   return 'bg-[var(--journal-neutral-bg)]';
 };
 
 const measureTrackClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--habit-group-green-track)]';
-  if (color === 'warning') return 'bg-[var(--habit-group-yellow-track)]';
-  if (color === 'error') return 'bg-[var(--habit-group-red-track)]';
+  if (color === 'success') return 'bg-[var(--habit-period-success-bg)]';
+  if (color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
+  if (color === 'error') return 'bg-[var(--habit-period-error-bg)]';
   return 'bg-[var(--journal-neutral-bg)]';
 };
 
@@ -788,8 +788,10 @@ const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boo
 };
 
 const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
-  const base = measureShowsProgress(habit, color) ? measureTrackClass(color) : measureFillClass(color);
-  return `${base}`;
+  if (color === 'success') return 'bg-[var(--habit-period-success-bg)]';
+  if (color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
+  if (color === 'error') return 'bg-[var(--habit-period-error-bg)]';
+  return 'bg-[var(--habit-period-neutral)]';
 };
 
 const measureTileClass = (habit: Habit, color: HabitTileState['color']) => {
@@ -808,7 +810,9 @@ const measureTileInGroup = (habit: Habit, index: number): boolean => {
 };
 
 const measureGroupTileClass = (habit: Habit, color: HabitTileState['color']) => {
-  return `${measureBandClass(habit, color)} ${measureTextClass(color)}`;
+  // Tiles inside a multi-day band should match the same fill color as
+  // standalone tiles; the band itself provides the alternate background.
+  return `${measureFillClass(color)} ${measureTextClass(color)}`;
 };
 
 const measureGroupColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
@@ -958,9 +962,9 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 const groupBandClass = (span: HabitPeriodSpan) => {
   // Period bands: no borders, no ring. Neutral stays neutral;
   // non-neutral uses the journal fill color.
-  if (span.color === 'success') return 'bg-[var(--habit-group-green-bg)]/90';
-  if (span.color === 'warning') return 'bg-[var(--journal-yellow-bg)]/60';
-  if (span.color === 'error') return 'bg-[var(--journal-red-bg)]/60';
+  if (span.color === 'success') return 'bg-[var(--habit-period-success-bg)]';
+  if (span.color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
+  if (span.color === 'error') return 'bg-[var(--habit-period-error-bg)]';
   return 'bg-[var(--habit-period-neutral)]';
 };
 
