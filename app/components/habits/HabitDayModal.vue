@@ -210,8 +210,23 @@ const recordedDidText = computed(() => {
 const recordedSentence = computed(() => {
   const did = recordedDidText.value || '0';
   const date = dayMonthLabel.value;
-  if (!date) return `Did ${did} of ${habitTitle.value}.`;
-  return `Did ${did} of ${habitTitle.value} on ${date}.`;
+  const hasDate = !!date;
+  const title = habitTitle.value;
+
+  if (trackingMode.value === 'boolean') {
+    const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
+    if (actual === 0) {
+      return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
+    }
+    const timesLabel = actual === 1 ? 'time' : 'times';
+    return hasDate ? `Did ${title} ${actual} ${timesLabel} on ${date}.` : `Did ${title} ${actual} ${timesLabel}.`;
+  }
+
+	// Measured
+	if (!did || total.value <= 0) {
+		return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
+	}
+	return hasDate ? `Did ${did} of ${title} on ${date}.` : `Did ${did} of ${title}.`;
 });
 
 const goalSummary = computed(() => {
@@ -506,13 +521,15 @@ async function confirm() {
 	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
 	        <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
-	          <div class="flex items-center gap-4 min-w-0">
-	            <div class="flex flex-col items-center justify-center shrink-0">
-	              <div class="inline-flex items-center justify-center rounded-full px-3.5 py-2 bg-primary/10 text-primary text-sm font-semibold tracking-tight">
-	                {{ dayMonthPillLabel || '--' }}
-	              </div>
-	              <div v-if="props.date === today" class="mt-1 inline-flex items-center rounded-full bg-primary/10 text-primary text-[11px] font-semibold px-2 py-0.5">
-	                Today
+	          <div class="flex items-stretch gap-4 min-w-0">
+	            <div class="flex flex-col items-center justify-center shrink-0 self-stretch">
+	              <div class="inline-flex h-full flex-col items-center justify-center rounded-lg bg-primary text-white font-semibold tracking-tight px-6 py-3 min-h-16 sm:min-h-[4.5rem]">
+	                <div class="text-lg sm:text-xl leading-none">
+	                  {{ dayMonthPillLabel || '--' }}
+	                </div>
+	                <div v-if="props.date === today" class="mt-1 text-[10px] sm:text-[11px] font-semibold tracking-[0.18em] opacity-90 leading-none">
+	                  TODAY
+	                </div>
 	              </div>
 	            </div>
 	            <div class="min-w-0">
@@ -541,8 +558,11 @@ async function confirm() {
 	        <div class="rounded-lg border border-default/60 overflow-hidden">
 	          <div class="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-default/60">
 	            <!-- Summary -->
-	            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10 flex items-center justify-center text-center">
-	              <p class="font-display text-base sm:text-lg font-semibold tracking-tight text-highlighted leading-snug">
+	            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
+		              <div class="text-[11px] font-semibold tracking-wide text-muted">
+		                Recorded
+		              </div>
+	              <p class="mt-2 font-display text-base sm:text-lg font-semibold tracking-tight text-highlighted leading-snug">
 	                {{ recordedSentence }}
 	              </p>
 	            </div>
@@ -617,12 +637,13 @@ async function confirm() {
 	                        <UButton
 	                          v-if="trackingMode === 'measured'"
 	                          color="neutral"
-	                          variant="link"
+	                          variant="ghost"
 	                          size="sm"
 	                          :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
+	                          class="-ml-2 px-2"
 	                          @click="addEntry"
 	                        >
-	                          Add entry
+	                          + Add entry
 	                        </UButton>
 	                        <span v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="text-xs text-muted">
 	                          Max {{ MAX_ENTRIES_PER_DAY }}
