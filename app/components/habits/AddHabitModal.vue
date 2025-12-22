@@ -94,11 +94,12 @@ const earliestEntryDate = computed<string | null>(() => {
   return list.reduce((min, e) => (e.entryDate < min ? e.entryDate : min), list[0].entryDate);
 });
 
-// Form state
-const title = ref('');
-const frequencyCount = ref(1);
-const frequencyInterval = ref(1);
-const frequencyUnit = ref<'day' | 'week' | 'month'>('day');
+	// Form state
+	const title = ref('');
+	type NumericInputModel = number | string | null;
+	const frequencyCount = ref<NumericInputModel>(1);
+	const frequencyInterval = ref<NumericInputModel>(1);
+	const frequencyUnit = ref<'day' | 'week' | 'month'>('day');
 const trackingMode = ref<'boolean' | 'measured'>('boolean');
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
 const goalValue = ref<number | null>(null);
@@ -118,25 +119,44 @@ const { addHabit: persistHabit, updateHabit } = useHabitsManager();
 
 // UI state
 const saving = ref(false);
+const showValidation = ref(false);
+const focusedField = ref<string | null>(null);
 
 // Numeric helpers
 const clamp = (n: number, min = 0, max = Number.POSITIVE_INFINITY) => Math.min(Math.max(n, min), max);
 const toInt = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Math.trunc(Number(n)) : fallback;
 const toNum = (n: unknown, fallback = 0) => Number.isFinite(Number(n)) ? Number(n) : fallback;
-const roundTo = (n: number, places = 2) => Math.round(n * Math.pow(10, places)) / Math.pow(10, places);
+	const roundTo = (n: number, places = 2) => Math.round(n * Math.pow(10, places)) / Math.pow(10, places);
+	const toOptionalInt = (n: unknown): number | null => {
+	  if (n == null || n === '') return null;
+	  const num = Number(n);
+	  if (!Number.isFinite(num)) return null;
+	  return Math.trunc(num);
+	};
+
+const invalidRingClass = (key: string, isInvalid: boolean) => {
+  if (!showValidation.value) return '';
+  if (!isInvalid) return '';
+  // Don't fight the focus ring; show invalid state when not focused.
+  if (focusedField.value === key) return '';
+  return 'ring-2 ring-red-500/80 ring-inset';
+};
 
 // Dropdown content defaults; per-select can override via composable
 const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: 'var(--reka-select-trigger-width)', maxWidth: 'min(90vw, 28rem)' } };
 
-// Options
-const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
-const intervalOptions = Array.from({ length: 7 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
+	// Options
+	const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
+	const intervalOptions = Array.from({ length: 7 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
 
-const unitOptions = computed(() => [
-  { label: frequencyInterval.value === 1 ? 'day' : 'days', value: 'day' },
-  { label: frequencyInterval.value === 1 ? 'week' : 'weeks', value: 'week' },
-  { label: frequencyInterval.value === 1 ? 'month' : 'months', value: 'month' }
-]);
+	const unitOptions = computed(() => {
+	  const interval = toOptionalInt(frequencyInterval.value) ?? 1;
+	  return [
+	    { label: interval === 1 ? 'day' : 'days', value: 'day' },
+	    { label: interval === 1 ? 'week' : 'weeks', value: 'week' },
+	    { label: interval === 1 ? 'month' : 'months', value: 'month' }
+	  ];
+	});
 
 const measurementPeriodOptions = computed(() => [
   { label: measurementEveryInterval.value === 1 ? 'day' : 'days', value: 'day' },
@@ -148,17 +168,17 @@ const measurementPeriodOptions = computed(() => [
 const booleanIntervalOptions = computed(() => Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 })));
 const booleanIntervalMax = computed(() => frequencyUnit.value === 'day' ? 365 : (frequencyUnit.value === 'week' ? 52 : 24));
 
-const booleanFrequencyBadge = computed(() => {
-  const interval = frequencyInterval.value;
-  const unit = frequencyUnit.value;
-  if (interval === 1 && unit === 'day') return 'Daily';
-  if (interval === 1 && unit === 'week') return 'Weekly';
-  if (interval === 1 && unit === 'month') return 'Monthly';
+	const booleanFrequencyBadge = computed(() => {
+	  const interval = toOptionalInt(frequencyInterval.value) ?? 1;
+	  const unit = frequencyUnit.value;
+	  if (interval === 1 && unit === 'day') return 'Daily';
+	  if (interval === 1 && unit === 'week') return 'Weekly';
+	  if (interval === 1 && unit === 'month') return 'Monthly';
   if (unit === 'week' && interval === 2) return 'Fortnightly';
-  // Fallbacks
-  if (interval === 2 && unit === 'month') return 'Every 2 months';
-  return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
-});
+	  // Fallbacks
+	  if (interval === 2 && unit === 'month') return 'Every 2 months';
+	  return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
+	});
 
 type MeasurementCategory = 'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money';
 
@@ -397,13 +417,14 @@ const goalChanged = computed(() =>
   currentDirection.value !== initialDirection.value
 );
 
-const booleanGoalChanged = computed(() => {
-  if (trackingMode.value !== 'boolean') return false;
-  const cfg = initialHabit.value?.currentConfig;
-  if (!cfg || cfg.trackingMode !== 'boolean' || !cfg.boolean) return false;
-  const initialCount = cfg.boolean.count ?? 1;
-  return Number(frequencyCount.value ?? 1) !== Number(initialCount);
-});
+	const booleanGoalChanged = computed(() => {
+	  if (trackingMode.value !== 'boolean') return false;
+	  const cfg = initialHabit.value?.currentConfig;
+	  if (!cfg || cfg.trackingMode !== 'boolean' || !cfg.boolean) return false;
+	  const initialCount = cfg.boolean.count ?? 1;
+	  const currentCount = toOptionalInt(frequencyCount.value) ?? 1;
+	  return currentCount !== initialCount;
+	});
 
 const configChangeRequiresScope = computed(() => goalChanged.value || booleanGoalChanged.value);
 const lockedStructure = computed(() => isEditMode.value && hasEntries.value);
@@ -502,16 +523,34 @@ watch([goalValue, measurementCategory], ([v]) => {
   if (n !== v) goalValue.value = n;
 });
 
-// UI toast for validation errors
-const toast = useToast();
+	// UI toast for validation errors
+	const toast = useToast();
 
-// Save enablement
-const canSave = computed(() => {
-  if (!title.value.trim()) return false;
-  if (trackingMode.value === 'measured' && measurementCategory.value !== 'count') {
-    if (measurementCategory.value === 'time') {
-      if (timeFormat.value === 'minutes' || timeFormat.value === 'hours') {
-        if (!goalValueTime.value) return false;
+	const titleInvalid = computed(() => !title.value.trim());
+	const booleanCountInvalid = computed(() => {
+	  if (trackingMode.value !== 'boolean') return false;
+	  const count = toOptionalInt(frequencyCount.value);
+	  return count == null || count < 1 || count > 100;
+	});
+	const booleanIntervalInvalid = computed(() => {
+	  if (trackingMode.value !== 'boolean') return false;
+	  const interval = toOptionalInt(frequencyInterval.value);
+	  const max = booleanIntervalMax.value;
+	  return interval == null || interval < 1 || interval > max;
+	});
+	const frequencyCountLabel = computed(() => (toOptionalInt(frequencyCount.value) ?? 1) === 1 ? 'time' : 'times');
+
+	// Save enablement
+	const canSave = computed(() => {
+	  if (!title.value.trim()) return false;
+	  if (trackingMode.value === 'boolean') {
+	    if (booleanCountInvalid.value) return false;
+	    if (booleanIntervalInvalid.value) return false;
+	  }
+	  if (trackingMode.value === 'measured' && measurementCategory.value !== 'count') {
+	    if (measurementCategory.value === 'time') {
+	      if (timeFormat.value === 'minutes' || timeFormat.value === 'hours') {
+	        if (!goalValueTime.value) return false;
       } else {
         const hh = timeHours.value ?? 0;
         const mm = timeMinutes.value ?? 0;
@@ -565,27 +604,38 @@ const habitSchema = z.object({
   endDate: z.string().nullable()
 });
 
-// Clamp boolean frequency inputs
-watch(frequencyCount, (v) => {
-  if (v == null) return;
-  const n = clamp(toInt(v, 1), 1, 100);
-  if (n !== v) frequencyCount.value = n;
-});
-watch([frequencyUnit, frequencyInterval], () => {
-  const max = booleanIntervalMax.value;
-  const n = clamp(toInt(frequencyInterval.value, 1), 1, max);
-  if (n !== frequencyInterval.value) frequencyInterval.value = n;
-});
+	// Clamp boolean frequency inputs
+	watch(frequencyCount, (v) => {
+	  const parsed = toOptionalInt(v);
+	  if (parsed == null) return;
+	  const n = clamp(parsed, 1, 100);
+	  if (n !== parsed || typeof v === 'string') frequencyCount.value = n;
+	});
+	watch([frequencyUnit, frequencyInterval], () => {
+	  const max = booleanIntervalMax.value;
+	  const raw = frequencyInterval.value;
+	  const parsed = toOptionalInt(raw);
+	  if (parsed == null) return;
+	  const n = clamp(parsed, 1, max);
+	  if (n !== parsed || typeof raw === 'string') frequencyInterval.value = n;
+	});
 
-const handleSave = async () => {
-  if (saving.value) return;
-  if (!canSave.value) return;
-  saving.value = true;
+	const handleSave = async () => {
+	  if (saving.value) return;
+	  showValidation.value = true;
+	  if (!canSave.value) {
+	    if (toast?.add) toast.add({ title: 'Missing required values', description: 'Please fill in the highlighted fields.', color: 'error' });
+	    return;
+	  }
+	  saving.value = true;
 
-  const editingExisting = isEditMode.value && !!initialHabit.value;
-  if (editingExisting && hasEntries.value && initialHabit.value?.id) {
-    try {
-      await fetchEntries([initialHabit.value.id]);
+	  const freqCount = toOptionalInt(frequencyCount.value) ?? 1;
+	  const freqInterval = toOptionalInt(frequencyInterval.value) ?? 1;
+
+	  const editingExisting = isEditMode.value && !!initialHabit.value;
+	  if (editingExisting && hasEntries.value && initialHabit.value?.id) {
+	    try {
+	      await fetchEntries([initialHabit.value.id]);
     } catch (err) {
       console.error('[AddHabitModal] Failed to fetch entries before validating start date', err);
     }
@@ -645,13 +695,13 @@ const handleSave = async () => {
     )
     : null;
 
-  const habit = {
-    title: title.value.trim(),
-    frequency: { count: frequencyCount.value, interval: frequencyInterval.value, unit: frequencyUnit.value },
-    // Always carry direction for both boolean and measured tracking so
-    // downstream mapping can reliably persist it.
-    tracking: { mode: trackingMode.value, measurement: measurementConfig, direction: goalDirection.value },
-    missedEntryMode: missedEntryMode.value,
+	  const habit = {
+	    title: title.value.trim(),
+	    frequency: { count: freqCount, interval: freqInterval, unit: frequencyUnit.value },
+	    // Always carry direction for both boolean and measured tracking so
+	    // downstream mapping can reliably persist it.
+	    tracking: { mode: trackingMode.value, measurement: measurementConfig, direction: goalDirection.value },
+	    missedEntryMode: missedEntryMode.value,
     startDate: startDate.value,
     endDate: endDate.value
   };
@@ -689,11 +739,11 @@ const handleSave = async () => {
     });
 };
 
-function resetForm() {
-  title.value = '';
-  frequencyCount.value = 1;
-  frequencyInterval.value = 1;
-  frequencyUnit.value = 'day';
+	function resetForm() {
+	  title.value = '';
+	  frequencyCount.value = 1;
+	  frequencyInterval.value = 1;
+	  frequencyUnit.value = 'day';
   trackingMode.value = 'boolean';
   goalDirection.value = 'at-least';
   goalValue.value = null;
@@ -708,10 +758,12 @@ function resetForm() {
   customCountPlural.value = '';
   missedEntryMode.value = 'neutral';
   startDate.value = todayKey();
-  endDate.value = null;
-  applyScope.value = 'future';
-  initialHabit.value = null;
-}
+	  endDate.value = null;
+	  applyScope.value = 'future';
+	  initialHabit.value = null;
+	  showValidation.value = false;
+	  focusedField.value = null;
+	}
 </script>
 
 <template>
@@ -733,15 +785,24 @@ function resetForm() {
             </div>
 
             <!-- Habit Name -->
-            <section class="pb-4 border-b border-default/20">
-              <div class="space-y-2.5">
-                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
-                <UInput v-model="title" placeholder="e.g., Morning Exercise, Read for 30 minutes" size="lg" maxlength="60" class="w-full" autofocus>
-                  <template #trailing>
-                    <span class="text-xs text-muted">{{ title.length }}/60</span>
-                  </template>
-                </UInput>
-              </div>
+	            <section class="pb-4 border-b border-default/20">
+	              <div class="space-y-2.5">
+	                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
+	                <UInput
+	                  v-model="title"
+	                  placeholder="e.g., Morning Exercise, Read for 30 minutes"
+	                  size="lg"
+	                  maxlength="60"
+	                  :class="['w-full', invalidRingClass('title', titleInvalid)]"
+	                  autofocus
+	                  @focusin="focusedField = 'title'"
+	                  @focusout="focusedField = null"
+	                >
+	                  <template #trailing>
+	                    <span class="text-xs text-muted">{{ title.length }}/60</span>
+	                  </template>
+	                </UInput>
+	              </div>
             </section>
 
             <!-- Track method + flow options -->
@@ -791,31 +852,35 @@ function resetForm() {
                             </UTooltip>
                           </span>
                         </template>
-                      </USelectMenu>
-	                      <UInput
-	                        v-model.number="frequencyCount"
-	                        type="number"
-	                        size="md"
-	                        class="w-16 sm:w-20 shrink-0"
-	                        :min="1"
-	                        :max="100"
-	                        :step="1"
-	                        inputmode="numeric"
-	                        :disabled="false"
-	                      />
-                      <span class="text-sm text-default font-medium shrink-0">{{ frequencyCount === 1 ? 'time' : 'times' }}</span>
-                      <span class="text-sm text-default font-medium shrink-0">every</span>
-	                      <UInput
-	                        v-model.number="frequencyInterval"
-	                        type="number"
-	                        size="md"
-	                        class="w-16 sm:w-20 shrink-0"
-	                        :min="1"
-	                        :max="booleanIntervalMax"
-	                        :step="1"
-	                        inputmode="numeric"
-	                        :disabled="isEditMode"
-	                      />
+		                      </USelectMenu>
+		                      <UInput
+		                        v-model="frequencyCount"
+		                        type="number"
+		                        size="md"
+		                        :class="['w-16 sm:w-20 shrink-0', invalidRingClass('booleanCount', booleanCountInvalid)]"
+		                        :min="1"
+		                        :max="100"
+		                        :step="1"
+		                        inputmode="numeric"
+		                        :disabled="false"
+		                        @focusin="focusedField = 'booleanCount'"
+		                        @focusout="focusedField = null"
+		                      />
+	                      <span class="text-sm text-default font-medium shrink-0">{{ frequencyCountLabel }}</span>
+	                      <span class="text-sm text-default font-medium shrink-0">every</span>
+		                      <UInput
+		                        v-model="frequencyInterval"
+		                        type="number"
+		                        size="md"
+		                        :class="['w-16 sm:w-20 shrink-0', invalidRingClass('booleanInterval', booleanIntervalInvalid)]"
+		                        :min="1"
+		                        :max="booleanIntervalMax"
+		                        :step="1"
+		                        inputmode="numeric"
+		                        :disabled="isEditMode"
+		                        @focusin="focusedField = 'booleanInterval'"
+		                        @focusout="focusedField = null"
+		                      />
 	                      <USelect
 	                        v-model="frequencyUnit"
 	                        :items="unitOptions"
@@ -1020,15 +1085,22 @@ function resetForm() {
               </UFormField>
             </section>
 
-            <!-- Actions -->
-            <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
-              <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
-              <UButton color="primary" size="md" :disabled="saving || !canSave" @click="handleSave">
-                {{ primaryButtonLabel }}
-              </UButton>
-            </div>
-          </div>
-        </UCard>
+	            <!-- Actions -->
+	            <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
+	              <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
+	              <UButton
+	                color="primary"
+	                size="md"
+	                :disabled="saving"
+	                :aria-disabled="!canSave"
+	                :class="!canSave ? 'opacity-70 cursor-not-allowed' : ''"
+	                @click="handleSave"
+	              >
+	                {{ primaryButtonLabel }}
+	              </UButton>
+	            </div>
+	          </div>
+	        </UCard>
       </div>
     </template>
   </UModal>
