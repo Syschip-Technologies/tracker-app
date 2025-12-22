@@ -22,6 +22,7 @@ const hydrateFromHabit = (habit: any) => {
 
   title.value = habit.title || '';
   description.value = habit.description || '';
+  descriptionOpen.value = description.value.trim().length > 0;
   startDate.value = habit.startDate || todayKey();
   endDate.value = habit.endDate ?? null;
   missedEntryMode.value = habit.missedEntryMode || 'neutral';
@@ -80,6 +81,12 @@ watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
   if (!open) {
     initialHabit.value = null;
     applyScope.value = 'future';
+    descriptionOpen.value = false;
+    return;
+  }
+
+  if (m !== 'edit') {
+    descriptionOpen.value = description.value.trim().length > 0;
   }
 });
 
@@ -98,6 +105,7 @@ const earliestEntryDate = computed<string | null>(() => {
 		// Form state
 		const title = ref('');
 		const description = ref('');
+		const descriptionOpen = ref(false);
 		type NumericInputModel = number | string | null;
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
@@ -752,6 +760,7 @@ const habitSchema = z.object({
 		function resetForm() {
 		  title.value = '';
 		  description.value = '';
+		  descriptionOpen.value = false;
 		  frequencyCount.value = 1;
 		  frequencyInterval.value = 1;
 		  frequencyUnit.value = 'day';
@@ -786,17 +795,17 @@ const habitSchema = z.object({
     <template #content>
       <div class="max-h-[80vh] overflow-y-auto">
         <UCard>
-          <div class="space-y-4">
+          <div class="space-y-4 tracking-tight">
             <!-- Header -->
             <div>
               <h2 class="text-xl font-semibold tracking-tight text-default">
                 {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
               </h2>
-              <div class="mt-2 border-b border-default" />
+              <div class="mt-2 border-b border-default/60" />
             </div>
 
             <!-- Habit Name -->
-		            <section class="pb-4  ">
+		            <section class="pb-4 border-b border-default/20">
 		              <div class="space-y-2.5">
 		                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
 			                <UInput
@@ -815,46 +824,61 @@ const habitSchema = z.object({
 		                  </template>
 		                </UInput>
 
-			                <div class="mt-4 space-y-2">
-			                  <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Description</div>
-			                  <UTextarea
-			                    v-model="description"
-			                    size="md"
-			                    :rows="2"
-			                    maxlength="240"
-			                    class="w-full"
-			                  />
-			                </div>
+			                <UCollapsible v-model:open="descriptionOpen" class="mt-4 flex flex-col gap-2">
+			                  <template #default="{ open }">
+			                    <UButton
+			                      color="neutral"
+			                      variant="ghost"
+			                      size="xs"
+			                      class="justify-start gap-1.5 px-0 py-0 hover:bg-transparent w-full"
+			                    >
+			                      <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80 leading-none">Description</div>
+			                      <UIcon :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3.5 w-3.5 text-primary/80" />
+			                    </UButton>
+			                  </template>
+			                  <template #content>
+			                    <UTextarea
+			                      v-model="description"
+			                      size="md"
+			                      :rows="2"
+			                      maxlength="240"
+			                      placeholder="Optional notes…"
+			                      class="w-full"
+			                    />
+			                  </template>
+			                </UCollapsible>
 		              </div>
 		            </section>
 
             <!-- Track method + flow options -->
-            <section class="pb-4  ">
+            <section class="pb-4 border-b border-default/20">
               <div class="space-y-4">
                 <div>
                   <p class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Tracking Method</p>
                 </div>
-                <URadioGroup
-                  v-model="trackingMode"
-                  :items="trackMethodOptions"
-                  orientation="horizontal"
-                  :disabled="lockedStructure"
-                  :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2', item: 'w-full', label: 'w-full'}"
-                  label-key="label"
-                  value-key="value"
-                >
-                  <template #label="{ item }">
-                    <div class="grid grid-flow-col auto-cols-[minmax(fit-content,1fr)] items-center w-full min-w-0">
-                      <span class="text-sm text-default font-medium">{{ item.label }}</span>
-                      <UTooltip :text="item.info">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted" />
-                      </UTooltip>
-                    </div>
-                  </template>
-                </URadioGroup>
+	                <URadioGroup
+	                  v-model="trackingMode"
+	                  :items="trackMethodOptions"
+	                  orientation="horizontal"
+	                  :disabled="lockedStructure"
+	                  :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-3 gap-2', item: 'w-full', label: 'w-full'}"
+	                  label-key="label"
+	                  value-key="value"
+	                >
+	                  <template #label="{ item }">
+	                    <div class="grid grid-flow-col auto-cols-[minmax(fit-content,1fr)] items-center w-full min-w-0">
+	                      <span class="text-sm text-default font-medium">{{ item.label }}</span>
+	                      <UTooltip v-if="item.info" :text="item.info">
+	                        <span class="pointer-events-auto" @click.stop>
+	                          <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
+	                        </span>
+	                      </UTooltip>
+	                    </div>
+	                  </template>
+	                </URadioGroup>
 
                 <div class="space-y-3">
-                  <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md bg-neutral-500/10 p-3">
+                  <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
                     <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
 	                      <USelectMenu
 	                        v-model="goalDirection"
@@ -924,7 +948,7 @@ const habitSchema = z.object({
                     </div>
                   </div>
 
-                  <div v-else class="space-y-3 rounded-md border  bg-neutral-500/10 p-3 text-sm text-default">
+                  <div v-else class="space-y-3 rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
                     <!-- Row 1: Measure {dimension} with Format (for time) -->
                     <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full">
                       <div class="flex items-center gap-1.5">
@@ -1121,7 +1145,7 @@ const habitSchema = z.object({
             </section>
 
 	            <!-- Actions -->
-	            <div class="flex justify-end gap-3 pt-6  border-default/40">
+	            <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
 	              <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
 	              <UButton
 	                color="primary"
