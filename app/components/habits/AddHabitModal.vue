@@ -801,7 +801,7 @@ const habitSchema = z.object({
 		                <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
 			                <UInput
 			                  v-model="title"
-			                  placeholder="e.g., Morning Exercise, Read for 30 minutes"
+			                  placeholder="Morning Exercise"
 			                  size="lg"
 			                  maxlength="60"
 			                  class="w-full"
@@ -820,7 +820,7 @@ const habitSchema = z.object({
 			                  <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80">Description</div>
 			                  <UTextarea
 			                    v-model="description"
-			                    placeholder="Optional: a short note about what counts, why it matters, or your rules."
+			                    placeholder="10 push-ups, 15 sit-ups, and a 30-second plank."
 			                    size="md"
 			                    :rows="2"
 			                    maxlength="240"
