@@ -6,7 +6,7 @@ export type HabitTileState = {
   color: HabitTileColor;
   /**
    * Optional fill amount between 0 and 1.
-   * Used for measured "at least" goals to show partial progress.
+   * Used for measured goals to show partial progress.
    */
   fill?: number;
   /**
@@ -221,11 +221,15 @@ export function getHabitDayTileState(
     }
 
     if (!val || val <= numericGoal) {
-      // Within limit: green fill proportional to usage vs cap.
+      // Within limit: green fill proportional to usage vs cap (0–100%).
       return { color: 'success', fill: clampFill(val / numericGoal) ?? 0, badge };
     }
-    // Over the cap: red full fill
-    return { color: 'error', fill: 1, badge };
+
+    // Over the cap: represent 100–200% as a red fill (0–100%).
+    // At 200%+ usage, fill saturates to 1 (full red).
+    const ratio = val / numericGoal;
+    const overFill = clampFill(ratio - 1) ?? 1;
+    return { color: 'error', fill: overFill, badge };
   }
 
   return { color: 'neutral' };
@@ -490,7 +494,15 @@ export function getHabitPeriodStackState(
     if (required <= 0) {
       fill = actual > 0 ? 1 : 0;
     } else {
-      fill = clampFill(actual / required) ?? 0;
+      if (direction === 'at-most') {
+        const ratio = actual / required;
+        // <= 100%: show usage fill (0–100%).
+        // > 100%: show overage fill (100–200% mapped to 0–100%).
+        fill = ratio <= 1 ? (clampFill(ratio) ?? 0) : (clampFill(ratio - 1) ?? 1);
+      } else {
+        // at-least: show progress toward goal (0–100%).
+        fill = clampFill(actual / required) ?? 0;
+      }
     }
   }
 

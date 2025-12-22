@@ -698,16 +698,16 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
 
 const colorClass = (state: HabitTileState) => {
   if (state.color === 'success') {
-    return 'bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]';
+    return 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]';
   }
   if (state.color === 'warning') {
-    return 'bg-[var(--journal-yellow-bg)] text-[var(--journal-yellow-text)]';
+    return 'bg-[var(--habit-tile-warning-bg)] text-[var(--journal-yellow-text)]';
   }
   if (state.color === 'error') {
-    return 'bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]';
+    return 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]';
   }
   // neutral / no entry
-  return 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]';
+  return 'bg-[var(--habit-tile-neutral-bg)] text-[var(--journal-neutral-fg)]';
 };
 
 const isMeasureStyleHabit = (habit: Habit): boolean => {
@@ -760,10 +760,10 @@ const measureDayHasReport = (habit: Habit, date: string): boolean => {
 };
 
 const measureFillClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (color === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (color === 'error') return 'bg-[var(--journal-red-bg)]';
-  return 'bg-[var(--journal-neutral-bg)]';
+  if (color === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (color === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (color === 'error') return 'bg-[var(--habit-tile-error-bg)]';
+  return 'bg-[var(--habit-tile-neutral-bg)]';
 };
 
 const measureTrackClass = (color: HabitTileState['color']) => {
@@ -783,8 +783,9 @@ const measureTextClass = (color: HabitTileState['color']) => {
 const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   if (dir === 'at-least') return color === 'warning';
-  // at-most: show progress only for green, no yellow.
-  return color === 'success';
+  // at-most: show progress for within-limit (green) and over-limit (red),
+  // with fill representing usage (<=100%) or overage (100–200%).
+  return color === 'success' || color === 'error';
 };
 
 const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
