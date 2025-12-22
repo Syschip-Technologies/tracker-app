@@ -10,21 +10,47 @@ const { isOpen, close, open, activeHabits, archivedHabits, addHabit, updateHabit
 const { isOpen: addHabitOpen, openCreate: openAddHabitModal, openEdit: openEditHabitModal } = useAddHabit();
 
 const draggedIndex = ref<number | null>(null);
+const dropIndex = ref<number | null>(null);
 
 const handleDragStart = (index: number) => {
   draggedIndex.value = index;
 };
 
-const handleDragOver = (event: DragEvent) => {
+const handleDragOver = (event: DragEvent, index: number) => {
   event.preventDefault();
+  if (draggedIndex.value == null) return;
+  const el = event.currentTarget as HTMLElement | null;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const midpoint = rect.top + rect.height / 2;
+  const isAfter = (event.clientY ?? midpoint) > midpoint;
+  dropIndex.value = isAfter ? index + 1 : index;
+};
+
+const handleDragEnd = () => {
+  draggedIndex.value = null;
+  dropIndex.value = null;
 };
 
 const handleDrop = (index: number) => {
-  if (draggedIndex.value !== null && draggedIndex.value !== index) {
-    reorderHabits(draggedIndex.value, index);
+  if (draggedIndex.value !== null) {
+    const insertAt = dropIndex.value ?? index;
+    let toIndex = insertAt;
+    if (insertAt > draggedIndex.value) toIndex = insertAt - 1;
+    if (toIndex !== draggedIndex.value) reorderHabits(draggedIndex.value, toIndex);
   }
   draggedIndex.value = null;
+  dropIndex.value = null;
 };
+
+const showDropPlaceholder = computed(() => {
+  if (draggedIndex.value == null) return false;
+  if (dropIndex.value == null) return false;
+  // Inserting at the same spot (or immediately after) results in no movement.
+  return dropIndex.value !== draggedIndex.value && dropIndex.value !== draggedIndex.value + 1;
+});
+
+const dropPlaceholderIndex = computed(() => (showDropPlaceholder.value ? dropIndex.value : null));
 
 const modalOpen = computed({
   get: () => isOpen.value,
@@ -139,69 +165,87 @@ function displayMeasurement(habit: any) {
   size="xl"
   :ui="{ overlay: 'z-[60]', content: 'max-w-3xl z-[65]' }"
 >
-    <template #content>
-      <UCard>
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
-          <UButton color="primary" icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
-            Add Habit
-          </UButton>
-        </div>
+	    <template #content>
+	      <UCard class="flex flex-col max-h-[calc(100dvh-8rem)] min-h-0">
+	        <div class="flex items-center justify-between gap-3">
+	          <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
+	          <UButton color="primary" icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
+	            Add Habit
+	          </UButton>
+	        </div>
 
-        <div class="mt-6 space-y-6">
-          <section class="mb-8">
-            <header class="flex items-center justify-between mb-4">
-              <h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Active Habits</h3>
-            </header>
-            <div v-if="activeHabits.length === 0" class="rounded-lg border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
-              No Active Habits created
-            </div>
-            <ul v-else class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
-              <li
-                v-for="(habit, idx) in activeHabits"
-                :key="habit.id || idx"
-                class="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-default/20 transition-colors"
-                draggable="true"
-                @dragstart="handleDragStart(idx)"
-                @dragover="handleDragOver"
-                @drop="handleDrop(idx)"
-              >
-                <div class="flex items-center gap-3 min-w-0 flex-1">
-                  <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
-                  <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
-                  <div class="flex items-center gap-2 text-xs text-muted shrink-0">
-                    <template v-if="isBooleanHabit(habit)">
-                      <span v-if="formatBooleanPrimary(habit)">{{ formatBooleanPrimary(habit) }}</span>
-                      <span v-if="formatBooleanCadence(habit)">·</span>
-                      <span v-if="formatBooleanCadence(habit)">{{ formatBooleanCadence(habit) }}</span>
-                    </template>
-                    <template v-else-if="isMeasuredHabit(habit)">
-                      <span>{{ displayMeasurement(habit) }}</span>
-                      <span>·</span>
-                      <span>{{ formatMeasuredCadence(habit) }}</span>
-                      <span>·</span>
-                    </template>
-                    <span>Start {{ habit.startDate }}</span>
-                    <template v-if="habit.endDate">
-                      <span>·</span>
-                      <span>End {{ habit.endDate }}</span>
-                    </template>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <UDropdownMenu
-                    :items="[[
-                      { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === habit.id, onSelect: () => handleEditHabit(habit, idx) },
-                      { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
-                    ]]"
-                    :content="{ side: 'bottom', align: 'start', sideOffset: 6, class: 'z-[70]' }"
-                  >
-                    <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === habit.id" :disabled="deletingId === habit.id" />
-                  </UDropdownMenu>
-                </div>
-              </li>
-            </ul>
-          </section>
+	        <div class="mt-6 space-y-6 overflow-y-auto min-h-0">
+	          <section class="mb-8">
+	            <header class="flex items-center justify-between mb-4">
+	              <h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Active Habits</h3>
+	            </header>
+	            <div v-if="activeHabits.length === 0" class="rounded-lg border border-dashed border-default/60 bg-default/40 px-4 py-6 text-sm text-muted">
+	              No Active Habits created
+	            </div>
+	            <ul v-else class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
+	              <template v-for="(habit, idx) in activeHabits" :key="habit.id || idx">
+	                <li
+	                  v-if="dropPlaceholderIndex === idx"
+	                  class="px-4 py-3.5"
+	                  aria-hidden="true"
+	                >
+	                  <div class="h-8 rounded-md border-2 border-dashed border-default/60 bg-default/10" />
+	                </li>
+	
+	                <li
+	                  class="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-default/20 transition-colors"
+	                  draggable="true"
+	                  @dragstart="handleDragStart(idx)"
+	                  @dragend="handleDragEnd"
+	                  @dragover="handleDragOver($event, idx)"
+	                  @drop="handleDrop(idx)"
+	                >
+	                  <div class="flex items-center gap-3 min-w-0 flex-1">
+	                    <UIcon name="i-lucide-grip-vertical" class="text-muted cursor-grab hover:text-default shrink-0 transition-colors" />
+	                    <div class="text-default font-medium truncate flex-1">{{ habit.title }}</div>
+	                    <div class="flex items-center gap-2 text-xs text-muted shrink-0">
+	                      <template v-if="isBooleanHabit(habit)">
+	                        <span v-if="formatBooleanPrimary(habit)">{{ formatBooleanPrimary(habit) }}</span>
+	                        <span v-if="formatBooleanCadence(habit)">·</span>
+	                        <span v-if="formatBooleanCadence(habit)">{{ formatBooleanCadence(habit) }}</span>
+	                      </template>
+	                      <template v-else-if="isMeasuredHabit(habit)">
+	                        <span>{{ displayMeasurement(habit) }}</span>
+	                        <span>·</span>
+	                        <span>{{ formatMeasuredCadence(habit) }}</span>
+	                        <span>·</span>
+	                      </template>
+	                      <span>Start {{ habit.startDate }}</span>
+	                      <template v-if="habit.endDate">
+	                        <span>·</span>
+	                        <span>End {{ habit.endDate }}</span>
+	                      </template>
+	                    </div>
+	                  </div>
+	                  <div class="flex items-center gap-2 shrink-0">
+	                    <UDropdownMenu
+	                      :items="[[
+	                        { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === habit.id, onSelect: () => handleEditHabit(habit, idx) },
+	                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
+	                      ]]"
+	                      :content="{ side: 'bottom', align: 'start', sideOffset: 6, class: 'z-[70]' }"
+	                    >
+	                      <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === habit.id" :disabled="deletingId === habit.id" />
+	                    </UDropdownMenu>
+	                  </div>
+	                </li>
+	              </template>
+	
+	              <li
+	                v-if="dropPlaceholderIndex === activeHabits.length"
+	                :key="'drop-end'"
+	                class="px-4 py-3.5"
+	                aria-hidden="true"
+	              >
+	                <div class="h-8 rounded-md border-2 border-dashed border-default/60 bg-default/10" />
+	              </li>
+	            </ul>
+	          </section>
 
           <section class="space-y-2">
             <UCollapsible class="flex flex-col gap-2">
