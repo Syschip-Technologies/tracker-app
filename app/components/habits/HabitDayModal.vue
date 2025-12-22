@@ -42,6 +42,21 @@ const dateInfo = computed(() => {
   }
 });
 
+const ordinalSuffix = (day: number) => {
+  const v = day % 100;
+  if (v >= 11 && v <= 13) return 'th';
+  switch (day % 10) {
+    case 1:
+      return 'st';
+    case 2:
+      return 'nd';
+    case 3:
+      return 'rd';
+    default:
+      return 'th';
+  }
+};
+
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
 const dayMonthLabel = computed(() => {
   if (!props.date) return '';
@@ -49,6 +64,18 @@ const dayMonthLabel = computed(() => {
     const [y, m, d] = props.date.split('-').map(n => Number.parseInt(n, 10));
     const dt = new Date(y || 1970, (m || 1) - 1, d || 1);
     return dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  } catch {
+    return '';
+  }
+});
+const dayMonthPillLabel = computed(() => {
+  if (!props.date) return '';
+  try {
+    const [y, m, d] = props.date.split('-').map(n => Number.parseInt(n, 10));
+    const dt = new Date(y || 1970, (m || 1) - 1, d || 1);
+    const day = dt.getDate();
+    const mon = dt.toLocaleDateString(undefined, { month: 'short' });
+    return `${day}${ordinalSuffix(day)} ${mon}`;
   } catch {
     return '';
   }
@@ -150,11 +177,8 @@ const recordedDidText = computed(() => {
 
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
-    const goal = Math.max(1, Math.round(Number(cfg.boolean.count ?? 1)));
-    const label = goal === 1 ? 'time' : 'times';
-    if (isSingleDayCadence.value) return `${actual}/${goal} ${label}`;
-    const actualLabel = actual === 1 ? 'time' : 'times';
-    return `${actual} ${actualLabel}`;
+    const label = actual === 1 ? 'time' : 'times';
+    return `${actual} ${label}`;
   }
 
   if (cfg.trackingMode === 'measured' && cfg.measured) {
@@ -177,37 +201,7 @@ const recordedDidText = computed(() => {
       return `${total.value}${measuredUnit.value ? ` ${measuredUnit.value}` : ''}`;
     })();
 
-    if (!isSingleDayCadence.value) return actualText;
-
-    // Goal
-    let goalText = '';
-    if (m.category === 'time') {
-      if (m.goalParts) goalText = formatTimePartsSmart(m.goalParts, m.timeFormat);
-      else if (m.goalValue != null) goalText = formatTimeValueShort(m.goalValue, m.goalUnit || m.unit || '');
-    } else if (m.category === 'count') {
-      const goal = m.everyCount ?? null;
-      if (goal != null) {
-        const singular = m.countLabelSingular || 'time';
-        const plural = m.countLabelPlural || 'times';
-        const label = goal === 1 ? singular : plural;
-        goalText = `${goal} ${label}`;
-      }
-    } else if (m.goalValue != null) {
-      goalText = `${m.goalValue}${(m.goalUnit || m.unit) ? ` ${(m.goalUnit || m.unit)}` : ''}`;
-    }
-
-    if (!goalText) return actualText;
-
-    // For count, show compact progress (matches tooltip style).
-    if (m.category === 'count') {
-      const actual = Math.max(0, Math.round(Number(total.value) || 0));
-      const goal = Math.max(1, Math.round(Number(m.everyCount ?? 1)));
-      const singular = m.countLabelSingular || 'time';
-      const plural = m.countLabelPlural || 'times';
-      const label = goal === 1 ? singular : plural;
-      return `${actual}/${goal} ${label}`;
-    }
-    return `${actualText} / ${goalText}`;
+    return actualText;
   }
 
   return '';
@@ -511,18 +505,22 @@ async function confirm() {
 	    <template #content>
 	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
-        <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
-          <div class="flex items-center gap-4 min-w-0">
-            <div class="flex items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
-              {{ dateInfo.dayNum || '--' }}
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 min-w-0">
-                <h3 class="text-lg font-semibold text-default leading-tight truncate">
-                  {{ props.habit?.title || 'Habit' }}
-                </h3>
-                <span v-if="props.date === today" class="text-xs font-medium text-muted shrink-0">Today</span>
-              </div>
+	        <div class="flex items-start justify-between gap-3 pb-4 border-b border-default/60">
+	          <div class="flex items-center gap-4 min-w-0">
+	            <div class="flex flex-col items-center justify-center shrink-0">
+	              <div class="inline-flex items-center justify-center rounded-full px-3.5 py-2 bg-primary/10 text-primary text-sm font-semibold tracking-tight">
+	                {{ dayMonthPillLabel || '--' }}
+	              </div>
+	              <div v-if="props.date === today" class="mt-1 inline-flex items-center rounded-full bg-primary/10 text-primary text-[11px] font-semibold px-2 py-0.5">
+	                Today
+	              </div>
+	            </div>
+	            <div class="min-w-0">
+	              <div class="flex items-center gap-2 min-w-0">
+	                <h3 class="text-lg font-semibold text-default leading-tight truncate">
+	                  {{ props.habit?.title || 'Habit' }}
+	                </h3>
+	              </div>
 
               <div v-if="goalSummary" class="mt-1 text-xs text-muted leading-snug truncate">
                 {{ goalSummary }}
@@ -543,9 +541,8 @@ async function confirm() {
 	        <div class="rounded-lg border border-default/60 overflow-hidden">
 	          <div class="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-default/60">
 	            <!-- Summary -->
-	            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10">
-	              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Recorded</div>
-	              <p class="mt-2 text-sm text-default leading-snug">
+	            <div class="p-4 sm:p-5 bg-muted/20 dark:bg-muted/10 flex items-center justify-center text-center">
+	              <p class="font-display text-base sm:text-lg font-semibold tracking-tight text-highlighted leading-snug">
 	                {{ recordedSentence }}
 	              </p>
 	            </div>
@@ -615,19 +612,22 @@ async function confirm() {
 	                  </div>
 
 	                  <div class="pt-1">
-	                    <UButton
-	                      v-if="trackingMode === 'measured'"
-	                      color="neutral"
-	                      variant="soft"
-	                      size="sm"
-	                      icon="i-lucide-plus"
-	                      :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
-	                      @click="addEntry"
-	                    >
-	                      Add entry
-	                    </UButton>
-	                    <div v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="mt-1 text-xs text-muted">
-	                      Max {{ MAX_ENTRIES_PER_DAY }} entries per day
+	                    <div class="border-t border-default/40 pt-2">
+	                      <div class="flex items-center justify-between gap-3">
+	                        <UButton
+	                          v-if="trackingMode === 'measured'"
+	                          color="neutral"
+	                          variant="link"
+	                          size="sm"
+	                          :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
+	                          @click="addEntry"
+	                        >
+	                          Add entry
+	                        </UButton>
+	                        <span v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="text-xs text-muted">
+	                          Max {{ MAX_ENTRIES_PER_DAY }}
+	                        </span>
+	                      </div>
 	                    </div>
 	                  </div>
 	                </div>
