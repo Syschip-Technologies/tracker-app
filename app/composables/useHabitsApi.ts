@@ -44,7 +44,7 @@ export type ModalHabit = {
   missedEntryMode: 'neutral' | 'not-done'
   frequency?: { count: number, interval: number, unit: 'day'|'week'|'month' }
   tracking: {
-    mode: 'boolean' | 'measured'
+    mode: 'completion' | 'boolean' | 'measured'
     direction?: 'at-least'|'at-most'
     measurement?: Record<string, unknown>
   }
@@ -175,9 +175,9 @@ export function useHabitsApi() {
     await p;
   };
 
-  const mapModalToCreate = (habit: ModalHabit): HabitCreateInput => {
-    const mode = habit.tracking.mode
-    const base: HabitCreateInput = {
+	  const mapModalToCreate = (habit: ModalHabit): HabitCreateInput => {
+	    const mode = habit.tracking.mode
+	    const base: HabitCreateInput = {
       title: habit.title,
       description: habit.description ?? null,
       startDate: habit.startDate,
@@ -187,22 +187,26 @@ export function useHabitsApi() {
         trackingMode: mode,
         direction: 'at-least',
         applyScope: 'future',
-      } as HabitConfigInput
-    }
+	      } as HabitConfigInput
+	    }
 
-    if (mode === 'boolean') {
-      const dir = (habit.tracking.direction ?? 'at-least') as 'at-least'|'at-most'
-      const freq = habit.frequency ?? { count: 1, interval: 1, unit: 'day' as const }
-      base.config.direction = dir
-      base.config.boolean = {
-        count: Number(freq.count) || 1,
-        interval: Number(freq.interval) || 1,
-        unit: freq.unit
-      }
-      base.config.effectiveFrom = habit.startDate
-    } else {
-      const m = habit.tracking.measurement || {}
-      const cat = m.category as string
+	    if (mode === 'completion') {
+	      base.config.direction = 'at-least'
+	      base.config.boolean = { count: 1, interval: 1, unit: 'day' }
+	      base.config.effectiveFrom = habit.startDate
+	    } else if (mode === 'boolean') {
+	      const dir = (habit.tracking.direction ?? 'at-least') as 'at-least'|'at-most'
+	      const freq = habit.frequency ?? { count: 1, interval: 1, unit: 'day' as const }
+	      base.config.direction = dir
+	      base.config.boolean = {
+	        count: Number(freq.count) || 1,
+	        interval: Number(freq.interval) || 1,
+	        unit: freq.unit
+	      }
+	      base.config.effectiveFrom = habit.startDate
+	    } else {
+	      const m = habit.tracking.measurement || {}
+	      const cat = m.category as string
       const cadence = m.cadence || { interval: 1, unit: 'day' }
       // For measured habits, prefer the explicit tracking.direction
       // (set by the modal) and fall back to any embedded goal.direction.
@@ -315,12 +319,12 @@ export function useHabitsApi() {
       const nextSignature = measuredGoalSignature(nextMeasured);
       const goalChanged = currentSignature !== nextSignature;
       shouldCreateConfig = goalChanged || directionChanged;
-    } else if (modalHabit.tracking.mode === 'boolean') {
-      const currentBoolean = currentConfig?.boolean ?? null;
-      const nextBoolean = nextConfig.boolean ?? null;
-      const booleanChanged = JSON.stringify(currentBoolean) !== JSON.stringify(nextBoolean);
-      shouldCreateConfig = booleanChanged || directionChanged;
-    }
+	    } else if (modalHabit.tracking.mode === 'boolean' || modalHabit.tracking.mode === 'completion') {
+	      const currentBoolean = currentConfig?.boolean ?? null;
+	      const nextBoolean = nextConfig.boolean ?? null;
+	      const booleanChanged = JSON.stringify(currentBoolean) !== JSON.stringify(nextBoolean);
+	      shouldCreateConfig = booleanChanged || directionChanged;
+	    }
 
     // Apply optimistic update to local items
     const idx = items.value.findIndex((h) => h.id === habitId);

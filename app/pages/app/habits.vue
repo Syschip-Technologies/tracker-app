@@ -723,6 +723,14 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
 
   // For single-day cadence, show progress vs goal (when available).
   if (!usesMultiDayCadence(habit)) {
+    if (config.trackingMode === 'completion') {
+      const entry = byDate.value[date]?.[habit.id];
+      const labelDate = formatDayLabel(date);
+      const hasReport = entry?.valueCount != null;
+      if (!hasReport) return `Unreported on ${labelDate}`;
+      return (entry.valueCount ?? 0) > 0 ? `Done on ${labelDate}` : `Not done on ${labelDate}`;
+    }
+
     const entry = byDate.value[date]?.[habit.id];
     const state = getHabitDayTileState(habit, entry, date, todayKey.value);
     const actual = (() => {
@@ -1036,6 +1044,8 @@ type HabitPeriodSpan = {
 const usesMultiDayCadence = (habit: Habit): boolean => {
   const config = habit.currentConfig;
   if (!config) return false;
+
+  if (config.trackingMode === 'completion') return false;
 
   if (config.trackingMode === 'boolean' && config.boolean) {
     const interval = config.boolean.interval || 1;
@@ -1397,14 +1407,21 @@ async function handleDeleteHabit(habit: Habit) {
                     <div class="text-sm font-semibold text-default leading-snug break-words">
                       {{ habit.title }}
                     </div>
-                    <div class="text-xs text-muted/70 flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
-                      <template
-                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
-                      >
-                        <span>
-                          {{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}
-                        </span>
-                        <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">·</span>
+	                    <div class="text-xs text-muted/70 flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
+	                      <template
+	                        v-if="habit.currentConfig?.trackingMode === 'completion' && habit.currentConfig.boolean"
+	                      >
+	                        <span>Completion</span>
+	                        <span>·</span>
+	                        <span>Daily</span>
+	                      </template>
+	                      <template
+	                        v-else-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
+	                      >
+	                        <span>
+	                          {{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}
+	                        </span>
+	                        <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">·</span>
                         <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">
                           {{ formatBooleanCadence(habit.currentConfig.boolean) }}
                         </span>
