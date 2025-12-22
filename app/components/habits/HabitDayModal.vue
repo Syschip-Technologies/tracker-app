@@ -91,7 +91,6 @@ const dayMonthPillLabel = computed(() => {
 const goalDirection = computed(() => props.habit?.currentConfig?.direction ?? 'at-least');
 const trackingMode = computed(() => props.habit?.currentConfig?.trackingMode ?? 'boolean');
 const isMeasured = computed(() => trackingMode.value === 'measured');
-const isCompletion = computed(() => trackingMode.value === 'completion');
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? 0);
@@ -106,14 +105,7 @@ const isTimePartsFormat = computed(() => {
   return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
 });
 
-const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
-
-const completionStatus = ref<'unreported' | 'done' | 'not-done'>('unreported');
-const completionItems = [
-  { label: 'Unreported', value: 'unreported' },
-  { label: 'Done', value: 'done' },
-  { label: 'Not done', value: 'not-done' }
-] as const;
+const { map: entriesMap, upsertLocal } = useHabitEntries();
 
 function countLabelFor(value: number): string {
   const m = props.habit?.currentConfig?.measured;
@@ -177,7 +169,6 @@ const entryIndices = computed(() => {
 const isSingleDayCadence = computed(() => {
   const cfg = props.habit?.currentConfig;
   if (!cfg) return true;
-  if (cfg.trackingMode === 'completion') return true;
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     return cfg.boolean.interval === 1 && cfg.boolean.unit === 'day';
   }
@@ -187,21 +178,15 @@ const isSingleDayCadence = computed(() => {
   return true;
 });
 
-	const recordedDidText = computed(() => {
-	  const cfg = props.habit?.currentConfig;
-	  if (!cfg) return '';
+const recordedDidText = computed(() => {
+  const cfg = props.habit?.currentConfig;
+  if (!cfg) return '';
 
-	  if (cfg.trackingMode === 'completion') {
-	    if (completionStatus.value === 'done') return 'Done';
-	    if (completionStatus.value === 'not-done') return 'Not done';
-	    return 'Unreported';
-	  }
-
-	  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-	    const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
-	    const label = actual === 1 ? 'time' : 'times';
-	    return `${actual} ${label}`;
-	  }
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
+    const label = actual === 1 ? 'time' : 'times';
+    return `${actual} ${label}`;
+  }
 
   if (cfg.trackingMode === 'measured' && cfg.measured) {
     const m = cfg.measured;
@@ -229,27 +214,17 @@ const isSingleDayCadence = computed(() => {
   return '';
 });
 
-	const recordedSentence = computed(() => {
-	  const did = recordedDidText.value || '0';
-	  const date = dayMonthLabel.value;
-	  const hasDate = !!date;
-	  const title = habitTitle.value;
+const recordedSentence = computed(() => {
+  const did = recordedDidText.value || '0';
+  const date = dayMonthLabel.value;
+  const hasDate = !!date;
+  const title = habitTitle.value;
 
-		if (trackingMode.value === 'completion') {
-		  if (completionStatus.value === 'done') {
-		    return hasDate ? `${title} done on ${date}.` : `${title} done.`;
-		  }
-		  if (completionStatus.value === 'not-done') {
-		    return hasDate ? `${title} not done on ${date}.` : `${title} not done.`;
-		  }
-		  return hasDate ? `${title} not reported on ${date}.` : `${title} not reported.`;
-		}
-
-		if (trackingMode.value === 'boolean') {
-		  const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
-		  if (actual === 0) {
-		    return hasDate ? `No ${title} done on ${date}.` : `No ${title} recorded.`;
-		  }
+	if (trackingMode.value === 'boolean') {
+	  const actual = Math.max(0, Math.round(Number(entries.value[0] ?? 0)));
+	  if (actual === 0) {
+	    return hasDate ? `No ${title} done on ${date}.` : `No ${title} recorded.`;
+	  }
 	  const timesLabel = actual === 1 ? 'time' : 'times';
 	  return hasDate ? `${title} ${actual} ${timesLabel} on ${date}.` : `${title} ${actual} ${timesLabel}.`;
 	}
@@ -261,20 +236,16 @@ const isSingleDayCadence = computed(() => {
 	return hasDate ? `${did} of ${title} on ${date}.` : `${did} of ${title}.`;
 });
 
-	const goalSummary = computed(() => {
-	  const cfg = props.habit?.currentConfig;
-	  if (!cfg) return '';
+const goalSummary = computed(() => {
+  const cfg = props.habit?.currentConfig;
+  if (!cfg) return '';
 
-	  const dirText = goalDirection.value === 'at-least' ? 'At least' : 'Limit to';
+  const dirText = goalDirection.value === 'at-least' ? 'At least' : 'Limit to';
 
-	  if (cfg.trackingMode === 'completion') {
-	    return 'Daily completion';
-	  }
-
-	  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-	    const count = cfg.boolean.count ?? 1;
-	    const unit = cfg.boolean.unit;
-	    const interval = cfg.boolean.interval ?? 1;
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    const count = cfg.boolean.count ?? 1;
+    const unit = cfg.boolean.unit;
+    const interval = cfg.boolean.interval ?? 1;
     const unitLabel = interval > 1 ? `${interval} ${unit}s` : unit;
     return `${dirText} ${count} time${count === 1 ? '' : 's'} / ${unitLabel}`;
   }
@@ -306,30 +277,20 @@ watch(() => props.open, (v) => {
   if (v) initDefaults();
 });
 
-  function initDefaults() {
-    showAnimation.value = false;
-    if (!props.habit || !props.date) {
-      entries.value = [0];
+function initDefaults() {
+  showAnimation.value = false;
+  if (!props.habit || !props.date) {
+    entries.value = [0];
+    entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
+    return;
+  }
+  const existing = currentEntry.value;
+  if (trackingMode.value === 'boolean') {
+    if (existing && existing.valueCount != null) {
+      entries.value = [existing.valueCount];
       entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
       return;
     }
-    const existing = currentEntry.value;
-    if (trackingMode.value === 'completion') {
-      if (existing && existing.valueCount != null) {
-        completionStatus.value = existing.valueCount > 0 ? 'done' : 'not-done';
-      } else {
-        completionStatus.value = 'unreported';
-      }
-      entries.value = [0];
-      entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
-      return;
-    }
-    if (trackingMode.value === 'boolean') {
-      if (existing && existing.valueCount != null) {
-        entries.value = [existing.valueCount];
-        entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
-        return;
-      }
     // For days with no existing entry, always start from 0 regardless
     // of goal direction or target frequency.
     entries.value = [0];
