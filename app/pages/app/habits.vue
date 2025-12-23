@@ -25,7 +25,7 @@ const formatBooleanPrimary = (cfg: any, dir: any) => {
   if (!count) return '';
   const direction = normalizeDirection(dir);
   const dirText = direction === 'at-most' ? 'Limit to' : 'At least';
-  return `${dirText} ${count}×`;
+  return `${dirText} ${count}x`;
 };
 
 const formatBooleanCadence = (cfg: any) => {
@@ -1488,28 +1488,24 @@ async function handleDeleteHabit(habit: Habit) {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="flex justify-between py-3 gap-5">
+                <div class="flex justify-between py-3 gap-6">
                   <div class="flex w-fit grid grid-rows-2 items-center ">
-                    <div class="text-sm font-semibold text-default break-words ">
+                    <div class="text-sm font-semibold text-default break-words">
                       <span>{{ habit.title }}</span>
                     </div>
-	                    <div class="text-xs text-muted/70 leading-snug">
+	                    <div class="text-xs text-muted/70 flex flex-col space-y-0.5">
 	                      <template
 	                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
 	                      >
-	                        {{ joinSubtitleParts(
-	                          formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction),
-	                          formatBooleanCadence(habit.currentConfig.boolean)
-	                        ) }}
-                      </template>
-                      <template
-                        v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
-                      >
-                        {{ joinSubtitleParts(
-                          formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction),
-                          formatMeasuredCadence(habit.currentConfig.measured)
-                        ) }}
-                      </template>
+	                        <span>{{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}</span>
+	                        <span>{{ formatBooleanCadence(habit.currentConfig.boolean) }}</span>
+                        </template>
+                        <template
+                          v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
+                        >
+                          <span>{{ formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction) }}</span>
+                          <span>{{ formatMeasuredCadence(habit.currentConfig.measured) }}</span>
+                        </template>
                     </div>
                   </div>
 
