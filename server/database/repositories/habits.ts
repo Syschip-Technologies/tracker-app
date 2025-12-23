@@ -64,17 +64,6 @@ async function ensureHabitsSortOrderColumn() {
       .run();
   }
 
-  // Runtime safeguard for new config fields (dev environments may not have
-  // migrations applied yet).
-  const cfgInfo = await database.prepare(`PRAGMA table_info('habit_config_versions')`).all();
-  const cfgColumns = (cfgInfo as unknown as { results?: Array<{ name?: string }> }).results ?? [];
-  const hasOncePerDay = cfgColumns.some((col) => col?.name === 'boolean_once_per_day');
-  if (!hasOncePerDay) {
-    await database
-      .prepare(`ALTER TABLE habit_config_versions ADD COLUMN boolean_once_per_day INTEGER NOT NULL DEFAULT 0`)
-      .run();
-  }
-
   habitsSortOrderEnsured = true;
 }
 
