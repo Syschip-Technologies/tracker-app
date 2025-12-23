@@ -111,7 +111,7 @@ const isTimePartsFormat = computed(() => {
 
 const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
 
-const oncePerDayStatus = ref<'unreported' | 'done' | 'not-done'>('unreported');
+const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
 const oncePerDayDone = computed<boolean>({
   get: () => oncePerDayStatus.value === 'done',
   set: (v) => {
@@ -209,7 +209,6 @@ const recordedDidText = computed(() => {
     if (cfg.boolean.oncePerDay) {
       if (oncePerDayStatus.value === 'done') return 'Done';
       if (oncePerDayStatus.value === 'not-done') return 'Not done';
-      return 'Unreported';
     }
     const actual = Math.max(0, Math.round(Number(total.value) || 0));
     const label = actual === 1 ? 'time' : 'times';
@@ -248,15 +247,14 @@ const recordedDidText = computed(() => {
 	  const hasDate = !!date;
 	  const title = habitTitle.value;
 
-		if (trackingMode.value === 'boolean' && isOncePerDay.value) {
-		  if (oncePerDayStatus.value === 'done') {
-		    return hasDate ? `${title} done on ${date}.` : `${title} done.`;
-		  }
-		  if (oncePerDayStatus.value === 'not-done') {
-		    return hasDate ? `${title} not done on ${date}.` : `${title} not done.`;
-		  }
-		  return hasDate ? `${title} not reported on ${date}.` : `${title} not reported.`;
-		}
+			if (trackingMode.value === 'boolean' && isOncePerDay.value) {
+			  if (oncePerDayStatus.value === 'done') {
+			    return hasDate ? `${title} done on ${date}.` : `${title} done.`;
+			  }
+			  if (oncePerDayStatus.value === 'not-done') {
+			    return hasDate ? `${title} not done on ${date}.` : `${title} not done.`;
+			  }
+			}
 
 		if (trackingMode.value === 'boolean') {
 		  const actual = Math.max(0, Math.round(Number(total.value) || 0));
@@ -323,23 +321,22 @@ function initDefaults() {
     return;
   }
   const existing = currentEntry.value;
-  if (trackingMode.value === 'boolean') {
-    if (isOncePerDay.value) {
-      if (existing && existing.valueCount != null) {
-        oncePerDayStatus.value = existing.valueCount > 0 ? 'done' : 'not-done';
-      } else {
-        oncePerDayStatus.value = 'unreported';
-      }
-      entries.value = [0];
-      entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
-      return;
-    }
-
-    oncePerDayStatus.value = 'unreported';
-    if (existing && existing.valueCount != null) {
-      entries.value = [existing.valueCount];
-      entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
-      return;
+	  if (trackingMode.value === 'boolean') {
+	    if (isOncePerDay.value) {
+	      if (existing && existing.valueCount != null) {
+	        oncePerDayStatus.value = existing.valueCount > 0 ? 'done' : 'not-done';
+	      } else {
+	        oncePerDayStatus.value = 'not-done';
+	      }
+	      entries.value = [0];
+	      entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
+	      return;
+	    }
+	
+	    if (existing && existing.valueCount != null) {
+	      entries.value = [existing.valueCount];
+	      entriesParts.value = [{ hh: 0, mm: 0, ss: 0 }];
+	      return;
     }
     // For days with no existing entry, always start from 0 regardless
     // of goal direction or target frequency.
@@ -467,42 +464,6 @@ async function confirm() {
   const habitId = habit.id;
   const beforeEntries = (entriesMap.value[habitId] || []).slice();
   const existing = currentEntry.value;
-
-  if (trackingMode.value === 'boolean' && isOncePerDay.value && oncePerDayStatus.value === 'unreported') {
-    const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-    const key = `${habitId}:${dateKey}`;
-    saveTokens.set(key, token);
-
-    if (existing) {
-      removeLocal(habitId, dateKey);
-    }
-
-    // Close immediately; persistence continues in background.
-    showAnimation.value = false;
-    emit('update:open', false);
-    saving.value = false;
-
-    if (!existing) {
-      return;
-    }
-
-    void (async () => {
-      try {
-        await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
-        if (saveTokens.get(key) !== token) return;
-        emit('saved');
-      } catch (err) {
-        if (saveTokens.get(key) !== token) return;
-        entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
-        console.error('[HabitDayModal] failed to clear entry', err);
-        toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
-      } finally {
-        if (saveTokens.get(key) === token) saveTokens.delete(key);
-      }
-    })();
-
-    return;
-  }
 
   const basePayload: HabitEntryInput = {
     entryDate: dateKey,
@@ -664,7 +625,7 @@ async function confirm() {
 		            </div>
 
 		            <!-- Entries -->
-		            <div :class="['p-3', trackingMode === 'boolean' && isOncePerDay ? 'flex flex-col' : '']">
+		            <div :class="['p-4', trackingMode === 'boolean' && isOncePerDay ? 'flex flex-col' : '']">
 			              <div class="flex items-center justify-between gap-2">
 			                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
 			                  {{ trackingMode === 'boolean' && isOncePerDay ? 'Entry' : 'Entries' }}

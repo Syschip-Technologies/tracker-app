@@ -1029,7 +1029,9 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
 };
 
 const nonMeasureMarkFor = (habit: Habit, date: string, index: number): string => {
-  const color = tileStateForUi(habit, date, index).color;
+  const state = tileStateForUi(habit, date, index);
+  if (state.badge != null) return state.badge;
+  const color = state.color;
   if (color === 'success') return '✓';
   if (color === 'warning') return '–';
   if (color === 'error') return '×';
