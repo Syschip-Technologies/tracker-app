@@ -1386,7 +1386,7 @@ async function handleDeleteHabit(habit: Habit) {
                 <div class="h-10 flex items-center justify-center gap-2 select-none">
                   <span class="text-sm font-medium text-default">Total Streak</span>
                   <span class="flex items-center gap-1 text-sm font-semibold text-default">
-                    <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
+                    <UIcon name="i-lucide-flame" class="h-4 w-4 text-yellow-500 dark:text-yellow-400" />
                     <span class="tabular-nums">{{ totalStreakCount }}</span>
                   </span>
                 </div>
@@ -1490,28 +1490,30 @@ async function handleDeleteHabit(habit: Habit) {
               >
                 <div class="flex justify-between py-3 gap-6">
                   <div class="flex w-fit grid grid-rows-2 items-center ">
-                    <div class="text-sm font-semibold text-default break-words">
+                    <div class="text-sm font-semibold text-default break-words tracking-wide">
                       <span>{{ habit.title }}</span>
                     </div>
-	                    <div class="text-xs text-muted/70 flex flex-col space-y-0.5">
+	                    <div class="text-xs text-muted/70 flex gap-1.5 tracking-wide">
 	                      <template
 	                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
 	                      >
 	                        <span>{{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}</span>
+                          <span>·</span>
 	                        <span>{{ formatBooleanCadence(habit.currentConfig.boolean) }}</span>
                         </template>
                         <template
                           v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
                         >
                           <span>{{ formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction) }}</span>
+                          <span>·</span>
                           <span>{{ formatMeasuredCadence(habit.currentConfig.measured) }}</span>
                         </template>
                     </div>
                   </div>
 
                   <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
-                    <div class="flex items-center align-center text-xs font-semibold text-muted -space-x-0.5">
-                      <UIcon name="i-streamline-ultimate-color:safety-flame-right" class="h-7 w-7 mb-1.5 text-red-500 dark:text-red-400" />
+                    <div class="flex items-center align-center text-xs font-semibold text-muted ">
+                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-yellow-500 dark:text-yellow-400" />
                       <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
                     </div>
                     <UDropdownMenu
@@ -1536,7 +1538,7 @@ async function handleDeleteHabit(habit: Habit) {
 
               <!-- Tiles -->
               <div class="grid items-center border-t border-default/60">
-                <div class="relative h-full">
+                <div class="relative h-full px-4">
                   <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
