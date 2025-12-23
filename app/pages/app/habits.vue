@@ -1384,13 +1384,13 @@ async function handleDeleteHabit(habit: Habit) {
             >
               <div class="h-full w-full flex items-center justify-center">
                 <div class="h-10 flex items-center justify-center gap-2 select-none">
-                  <span class="text-sm font-medium text-default">Total Streak</span>
-                  <span class="flex items-center gap-1 text-sm font-semibold text-default">
-                    <UIcon name="i-lucide-flame" class="h-4 w-4 text-yellow-500 dark:text-yellow-400" />
-                    <span class="tabular-nums">{{ totalStreakCount }}</span>
-                  </span>
-                </div>
-              </div>
+	                  <span class="text-sm font-medium text-default">Total Streak</span>
+	                  <span class="flex items-center gap-1 text-sm font-semibold text-default">
+	                    <UIcon name="i-lucide-flame" class="h-5 w-5 text-red-500 dark:text-red-400" />
+	                    <span class="tabular-nums">{{ totalStreakCount }}</span>
+	                  </span>
+	                </div>
+	              </div>
             </div>
             <div class="border-b border-default/40">
               <div
@@ -1511,12 +1511,12 @@ async function handleDeleteHabit(habit: Habit) {
                     </div>
                   </div>
 
-                  <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
-                    <div class="flex items-center align-center text-xs font-semibold text-muted ">
-                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-yellow-500 dark:text-yellow-400" />
-                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
-                    </div>
-                    <UDropdownMenu
+	                  <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
+	                    <div class="flex items-center align-center text-xs font-semibold text-muted gap-1 ">
+	                      <UIcon name="i-lucide-flame" class="h-5 w-5 text-red-500 dark:text-red-400" />
+	                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
+	                    </div>
+	                    <UDropdownMenu
                       :items="[[ 
                         { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
                         { label: 'Show chart (coming soon)', disabled: true },
@@ -1538,7 +1538,7 @@ async function handleDeleteHabit(habit: Habit) {
 
               <!-- Tiles -->
               <div class="grid items-center border-t border-default/60">
-                <div class="relative h-full px-4">
+                <div class="relative h-full">
                   <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
@@ -1554,7 +1554,7 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 	                          <div
-	                            class="habit-period-band absolute top-1/2 h-[75%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
+	                            class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
 	                            :class="[
 	                              bandXClass(),
 	                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),

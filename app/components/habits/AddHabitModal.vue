@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { z } from 'zod';
+import { habitInsetCheckboxUi } from './habitCheckboxUi';
 
 const emit = defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
@@ -997,30 +998,32 @@ watch(isDailyOncePerDay, (v) => {
                   </div>
 
                   <div class="mt-3 flex flex-col items-end">
-                    <UCheckbox
-                      v-model="booleanOncePerDay"
-                      :disabled="oncePerDayDisabled"
-                      indicator="end"
-                      class="w-fit"
-                      :ui="{
-                        base: 'rounded-none',
-                        icon: 'hidden'
-                      }"
-                    >
-                      <template #label>
-                        <span class="flex items-center gap-2 min-w-0">
-                          <span class="text-sm text-default font-medium leading-none truncate">Mark as done once a day</span>
-                          <UTooltip
-                            :text="`Example: “Sleep by 11” is either done or not done for the day. Uncheck this for habits you might log multiple times (e.g. “Drink water”).`"
-                            :ui="tooltipUi"
-                          >
-                            <span class="pointer-events-auto flex items-center" @click.stop>
-                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
-                            </span>
-                          </UTooltip>
-                        </span>
-                      </template>
-                    </UCheckbox>
+	                    <UCheckbox
+	                      v-model="booleanOncePerDay"
+	                      :disabled="oncePerDayDisabled"
+	                      indicator="end"
+	                      class="w-fit"
+	                      :ui="habitInsetCheckboxUi"
+	                    >
+	                      <template #label>
+	                        <span class="flex items-center gap-2 min-w-0">
+	                          <span class="text-sm text-default font-medium leading-none truncate">Mark as done once a day</span>
+	                          <UTooltip
+	                            :ui="tooltipUi"
+	                          >
+	                            <template #content>
+	                              <div class="max-w-xs space-y-1 whitespace-normal">
+	                                <div>Example: “Sleep by 11” is either done or not done for the day.</div>
+	                                <div>Uncheck this for habits you might log multiple times (e.g. “Drink water”).</div>
+	                              </div>
+	                            </template>
+	                            <span class="pointer-events-auto flex items-center" @click.stop>
+	                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
+	                            </span>
+	                          </UTooltip>
+	                        </span>
+	                      </template>
+	                    </UCheckbox>
 
                     <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted text-right">
                       Can’t switch this on because some existing days have more than 1 entry.
