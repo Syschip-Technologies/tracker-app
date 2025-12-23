@@ -666,11 +666,8 @@ async function confirm() {
 	            <!-- Entries -->
 	            <div class="p-4 sm:p-5">
 		              <div class="flex items-center justify-between gap-2">
-		                <div
-		                  v-if="!(trackingMode === 'boolean' && isOncePerDay)"
-		                  class="text-xs font-semibold uppercase tracking-[0.12em] text-muted"
-		                >
-		                  Entries
+		                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+		                  {{ trackingMode === 'boolean' && isOncePerDay ? 'Entry' : 'Entries' }}
 		                </div>
 		                <div
 	                    v-if="(trackingMode === 'measured' || (trackingMode === 'boolean' && !isOncePerDay)) && entryCount > 1"
@@ -681,7 +678,7 @@ async function confirm() {
 	              </div>
 
 			              <template v-if="trackingMode === 'boolean'">
-	                    <div v-if="isOncePerDay" class="mt-3 space-y-3">
+	                    <div v-if="isOncePerDay" class="space-y-3">
 	                      <div class="flex items-center gap-3">
 	                        <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
 	                          <template #label>
