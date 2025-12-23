@@ -1590,7 +1590,7 @@ async function handleDeleteHabit(habit: Habit) {
 	                                  : measureTileClass(habit, measureGroupColorFor(habit, d, dIdx)))
 	                              : colorClass(tileStateForUi(habit, d, dIdx)),
 	                            todayRingClass(d === todayKey),
-	                            'h-10 w-12'
+	                            'h-10 w-10'
 	                          ]"
 	                          @click="openModal(habit, d)"
 		                        >
