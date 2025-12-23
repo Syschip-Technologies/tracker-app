@@ -1380,7 +1380,7 @@ async function handleDeleteHabit(habit: Habit) {
               <div class="h-full w-full flex items-center justify-center">
                 <UPopover
                   mode="hover"
-                  :content="{ side: 'bottom', align: 'center', sideOffset: 0 }"
+                  :content="{ side: 'bottom', align: 'center', sideOffset: -40 }"
                   :ui="{ content: 'p-0' }"
                 >
                   <template #default="{ open }">
@@ -1388,8 +1388,8 @@ async function handleDeleteHabit(habit: Habit) {
                       color="neutral"
                       variant="ghost"
                       size="sm"
-                      class="px-3 py-2 hover:bg-muted/40 border border-default/40 bg-muted/20"
-                      :class="open ? 'rounded-b-none border-b-0' : 'rounded-md'"
+                      class="h-10 px-3 py-2 hover:bg-muted/40 border border-default/40 bg-muted/20 rounded-md"
+                      :class="open ? 'opacity-0' : ''"
                     >
                       <span class="text-sm font-medium text-default">Streak Count:</span>
                       <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
@@ -1400,8 +1400,19 @@ async function handleDeleteHabit(habit: Habit) {
                   </template>
 
                   <template #content>
-                    <div class="w-fit min-w-[16rem] rounded-b-md rounded-t-none border border-default/40 border-t-0 bg-[var(--ui-bg)] shadow-lg">
-                      <div class="max-h-72 overflow-y-auto p-3 pr-2">
+                    <div class="w-fit min-w-[16rem] rounded-md border border-default/40 bg-[var(--ui-bg)] shadow-lg overflow-hidden">
+                      <!-- Header: visually replaces the trigger while open -->
+                      <div class="h-10 px-3 py-2 bg-muted/20 border-b border-default/40 flex items-center justify-center">
+                        <div class="flex items-center">
+                          <span class="text-sm font-medium text-default">Streak Count:</span>
+                          <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
+                            <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
+                            <span class="tabular-nums">{{ totalStreakCount }}</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="p-3 pr-2">
                         <div class="inline-grid grid-cols-[max-content_max-content_max-content] gap-x-2 gap-y-1">
                           <template v-for="row in streakRows" :key="row.id">
                             <span class="text-sm text-default whitespace-nowrap">{{ row.title }}</span>
