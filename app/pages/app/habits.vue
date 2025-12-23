@@ -1388,7 +1388,7 @@ async function handleDeleteHabit(habit: Habit) {
                       color="neutral"
                       variant="ghost"
                       size="sm"
-                      class="h-10 px-3 py-2 hover:bg-muted/40 border border-default/40 bg-muted/20 rounded-md"
+                      class="h-10 px-0 py-0 hover:bg-transparent rounded-md"
                       :class="open ? 'opacity-0' : ''"
                     >
                       <span class="text-sm font-medium text-default">Streak Count:</span>
@@ -1400,7 +1400,7 @@ async function handleDeleteHabit(habit: Habit) {
                   </template>
 
                   <template #content>
-                    <div class="w-fit min-w-[16rem] rounded-md border border-default/40 bg-[var(--ui-bg)] shadow-lg overflow-hidden">
+                    <div class="w-fit min-w-[12.8rem] rounded-md border border-default/40 bg-[var(--ui-bg)] shadow-lg overflow-hidden">
                       <!-- Header: visually replaces the trigger while open -->
                       <div class="h-10 px-3 py-2 bg-muted/20 border-b border-default/40 flex items-center justify-center">
                         <div class="flex items-center">
@@ -1412,19 +1412,23 @@ async function handleDeleteHabit(habit: Habit) {
                         </div>
                       </div>
 
-                      <div class="p-3 pr-2">
-                        <div class="inline-grid grid-cols-[max-content_max-content_max-content] gap-x-2 gap-y-1">
+                      <div class="p-4">
+                        <div class="flex justify-center">
+                          <div class="inline-grid grid-cols-[max-content_max-content_max-content] gap-x-3 gap-y-2">
                           <template v-for="row in streakRows" :key="row.id">
                             <span class="text-sm text-default whitespace-nowrap">{{ row.title }}</span>
                             <span class="text-sm text-muted">:</span>
                             <span class="text-sm tabular-nums text-right justify-self-end">{{ row.streak }}</span>
                           </template>
 
-                          <span />
-                          <span />
-                          <span class="mt-1 border-t border-default/40 pt-1 text-sm font-semibold tabular-nums text-right justify-self-end">
-                            {{ totalStreakCount }}
-                          </span>
+                            <div class="col-span-3 mt-1 border-t border-default/40" />
+
+                            <span />
+                            <span />
+                            <span class="pt-1 text-sm font-semibold tabular-nums text-right justify-self-end">
+                              {{ totalStreakCount }}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
