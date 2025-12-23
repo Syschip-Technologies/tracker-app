@@ -1400,7 +1400,6 @@ async function handleDeleteHabit(habit: Habit) {
                     <UCard class="w-fit min-w-[16rem]">
                       <template #header>
                         <div class="flex items-center justify-between gap-4">
-                          <span class="text-sm font-semibold text-default">Streaks</span>
                           <span class="inline-flex items-center gap-1 text-sm font-semibold text-default tabular-nums">
                             <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
                             {{ totalStreakCount }}
