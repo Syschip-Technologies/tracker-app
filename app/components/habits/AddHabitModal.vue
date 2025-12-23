@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { z } from 'zod';
-import { habitInsetCheckboxUi } from './habitCheckboxUi';
 
 const emit = defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
@@ -1001,38 +1000,39 @@ watch(isDailyOncePerDay, (v) => {
                     </span>
                   </div>
 
-                  <div class="mt-3 flex flex-col items-end">
-	                    <UCheckbox
-	                      v-model="booleanOncePerDay"
-	                      :disabled="oncePerDayDisabled"
-	                      indicator="end"
-	                      class="w-fit"
-	                      :ui="habitInsetCheckboxUi"
-	                    >
-	                      <template #label>
-	                        <span class="flex items-center gap-2 min-w-0">
-	                          <span class="text-sm text-default font-medium leading-none truncate">Mark as done once a day</span>
-		                          <UTooltip
-		                            :ui="multilineTooltipUi"
-		                          >
-		                            <template #content>
-		                              <div class="flex flex-col space-y-1 whitespace-normal">
-		                                <div>Example: “Sleep by 11” is either done or not done for the day.</div>
-		                                <div>Uncheck this for habits you might log multiple times (e.g. “Drink water”).</div>
-		                              </div>
-		                            </template>
-	                            <span class="pointer-events-auto flex items-center" @click.stop>
-	                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
-	                            </span>
-	                          </UTooltip>
-	                        </span>
-	                      </template>
-	                    </UCheckbox>
+                  <div class="mt-3 flex items-center justify-end gap-2">
+		                    <UCheckbox
+		                      v-model="booleanOncePerDay"
+		                      :disabled="oncePerDayDisabled"
+		                      indicator="end"
+		                      class="w-fit"
+		                      :ui="{
+		                        base: 'rounded-sm ring ring-inset ring-accented overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary p-[2.5px]',
+		                        indicator: 'flex items-center justify-center size-full text-inverted rounded-[2px]',
+		                        icon: 'hidden'
+		                      }"
+		                    >
+		                      <template #label>
+		                        <span class="text-sm text-default font-medium leading-none truncate">Mark as done once a day</span>
+		                      </template>
+		                    </UCheckbox>
 
-                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted text-right">
-                      Can’t switch this on because some existing days have more than 1 entry.
-                    </div>
-                  </div>
+                        <UTooltip :ui="multilineTooltipUi">
+                          <template #content>
+                            <div class="flex flex-col space-y-1 whitespace-normal">
+                              <div>Example: “Sleep by 11” is either done or not done for the day.</div>
+                              <div>Uncheck this for habits you might log multiple times (e.g. “Drink water”).</div>
+                            </div>
+                          </template>
+                          <span class="pointer-events-auto flex items-center" @click.stop>
+                            <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
+                          </span>
+                        </UTooltip>
+
+	                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted text-right">
+	                      Can’t switch this on because some existing days have more than 1 entry.
+	                    </div>
+	                  </div>
                 </div>
 
                 <div v-else class="space-y-3 rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
