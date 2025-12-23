@@ -996,7 +996,7 @@ watch(isDailyOncePerDay, (v) => {
                     </span>
                   </div>
 
-                  <div class="mt-3 border border-red-500">
+                  <div class="mt-3">
                     <UCheckbox
                       v-model="booleanOncePerDay"
                       :disabled="oncePerDayDisabled"
