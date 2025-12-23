@@ -996,15 +996,19 @@ watch(isDailyOncePerDay, (v) => {
                     </span>
                   </div>
 
-                  <div class="mt-3">
+                  <div class="mt-3 flex flex-col items-end">
                     <UCheckbox
                       v-model="booleanOncePerDay"
                       :disabled="oncePerDayDisabled"
                       indicator="end"
-                      class="w-full"
+                      class="w-fit"
+                      :ui="{
+                        base: 'rounded-none',
+                        icon: 'hidden'
+                      }"
                     >
                       <template #label>
-                        <span class="flex items-center gap-2 w-full min-w-0">
+                        <span class="flex items-center gap-2 min-w-0">
                           <span class="text-sm text-default font-medium leading-none truncate">Mark as done once a day</span>
                           <UTooltip
                             :text="`Example: “Sleep by 11” is either done or not done for the day. Uncheck this for habits you might log multiple times (e.g. “Drink water”).`"
@@ -1018,7 +1022,7 @@ watch(isDailyOncePerDay, (v) => {
                       </template>
                     </UCheckbox>
 
-                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted">
+                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted text-right">
                       Can’t switch this on because some existing days have more than 1 entry.
                     </div>
                   </div>

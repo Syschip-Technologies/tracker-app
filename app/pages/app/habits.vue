@@ -33,8 +33,8 @@ const formatBooleanCadence = (cfg: any) => {
   if (!cfg) return '';
   const interval = Number(cfg.interval || 1);
   const unit = String(cfg.unit || 'day');
-  const unitLabel = interval === 1 ? unit : `${interval} ${unit}s`;
-  return `Every ${unitLabel}`;
+  const unitShort = unit === 'week' ? 'W' : unit === 'month' ? 'M' : 'D';
+  return `Every ${interval}${unitShort}`;
 };
 
 const formatMeasuredGoal = (cfg: any, dir: any) => {
@@ -68,8 +68,8 @@ const formatMeasuredCadence = (cfg: any) => {
   if (!cfg) return '';
   const interval = Number(cfg.cadenceInterval || 1);
   const unit = String(cfg.cadenceUnit || 'day');
-  const unitLabel = interval === 1 ? unit : `${interval} ${unit}s`;
-  return `Every ${unitLabel}`;
+  const unitShort = unit === 'week' ? 'W' : unit === 'month' ? 'M' : 'D';
+  return `Every ${interval}${unitShort}`;
 };
 
 const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
@@ -1534,12 +1534,8 @@ async function handleDeleteHabit(habit: Habit) {
               >
                 <div class="grid grid-cols-[1fr_auto] items-stretch gap-2 py-3">
                   <div class="min-w-0 grid grid-rows-2 items-center">
-                    <div class="text-sm font-semibold text-default leading-snug break-words">
+                    <div class="text-sm font-semibold text-default break-words">
                       <span>{{ habit.title }}</span>
-                      <span class="inline-flex items-center gap-1 ml-2 text-xs font-semibold text-muted align-middle">
-                        <UIcon name="i-lucide-flame" class="h-3.5 w-3.5 text-red-500 dark:text-red-400" />
-                        <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
-                      </span>
                     </div>
 	                    <div class="text-xs text-muted/70 flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
 	                      <template
@@ -1567,16 +1563,11 @@ async function handleDeleteHabit(habit: Habit) {
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-end gap-2 shrink-0 w-[88px] mr-2">
-                    <UButton
-                      size="xs"
-                      color="primary"
-                      class="flex flex-col rounded-sm items-center justify-center leading-tight px-2 py-2"
-                      @click="openModal(habit, todayKey)"
-                    >
-                      <span>Log</span>
-                      <span>Today</span>
-                    </UButton>
+                  <div class="flex items-center justify-end gap-3 shrink-0 mr-2">
+                    <div class="flex items-center gap-1 text-xs font-semibold text-muted tabular-nums">
+                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
+                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
+                    </div>
                     <UDropdownMenu
                       :items="[[ 
                         { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
