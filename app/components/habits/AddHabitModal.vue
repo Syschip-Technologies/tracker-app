@@ -1003,8 +1003,8 @@ watch(isDailyOncePerDay, (v) => {
                       indicator="end"
                       class="w-fit"
                       :ui="{
-                        base: 'rounded-none',
-                        icon: 'hidden'
+                        base: 'rounded-xs border-1 border-[var()]',
+                        icon: 'hidden m-2 p-2'
                       }"
                     >
                       <template #label>
