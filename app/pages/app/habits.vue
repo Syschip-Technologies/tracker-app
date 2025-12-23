@@ -1386,7 +1386,7 @@ async function handleDeleteHabit(habit: Habit) {
                 <div class="h-10 flex items-center justify-center gap-2 select-none">
 	                  <span class="text-sm font-medium text-default">Total Streak</span>
 	                  <span class="flex items-center gap-1 text-sm font-semibold text-default">
-	                    <UIcon name="i-lucide-flame" class="h-5 w-5 text-red-500 dark:text-red-400" />
+		                    <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-red-500 dark:text-red-400" />
 	                    <span class="tabular-nums">{{ totalStreakCount }}</span>
 	                  </span>
 	                </div>
@@ -1513,7 +1513,7 @@ async function handleDeleteHabit(habit: Habit) {
 
 	                  <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
 	                    <div class="flex items-center align-center text-xs font-semibold text-muted gap-1 ">
-	                      <UIcon name="i-lucide-flame" class="h-5 w-5 text-red-500 dark:text-red-400" />
+		                      <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-red-500 dark:text-red-400" />
 	                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
 	                    </div>
 	                    <UDropdownMenu

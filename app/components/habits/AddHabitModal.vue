@@ -17,6 +17,10 @@ const modalOpen = computed({
 watch(isOpen, (v) => { if (!v) resetForm(); });
 
 const tooltipUi = { content: 'z-[200]' };
+const multilineTooltipUi = {
+  content: 'z-[200] h-auto items-start py-2',
+  text: 'whitespace-normal'
+};
 
 const hydrateFromHabit = (habit: any) => {
   if (!habit) return;
@@ -1008,15 +1012,15 @@ watch(isDailyOncePerDay, (v) => {
 	                      <template #label>
 	                        <span class="flex items-center gap-2 min-w-0">
 	                          <span class="text-sm text-default font-medium leading-none truncate">Mark as done once a day</span>
-	                          <UTooltip
-	                            :ui="tooltipUi"
-	                          >
-	                            <template #content>
-	                              <div class="max-w-xs space-y-1 whitespace-normal">
-	                                <div>Example: “Sleep by 11” is either done or not done for the day.</div>
-	                                <div>Uncheck this for habits you might log multiple times (e.g. “Drink water”).</div>
-	                              </div>
-	                            </template>
+		                          <UTooltip
+		                            :ui="multilineTooltipUi"
+		                          >
+		                            <template #content>
+		                              <div class="flex flex-col space-y-1 whitespace-normal">
+		                                <div>Example: “Sleep by 11” is either done or not done for the day.</div>
+		                                <div>Uncheck this for habits you might log multiple times (e.g. “Drink water”).</div>
+		                              </div>
+		                            </template>
 	                            <span class="pointer-events-auto flex items-center" @click.stop>
 	                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
 	                            </span>
