@@ -4,6 +4,7 @@
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { todayKey } from '~/utils/dates';
+		import { habitInsetCheckboxUi } from './habitCheckboxUi';
 
 const props = defineProps<{
   open: boolean
@@ -670,34 +671,29 @@ async function confirm() {
 	              </div>
 
 			              <template v-if="trackingMode === 'boolean'">
-                    <div v-if="isOncePerDay" class="mt-3 space-y-3">
-                      <div class="flex items-center gap-3 flex-wrap">
-                        <UCheckbox v-model="oncePerDayDone" label="Done" />
-                        <UButton
-                          v-if="oncePerDayStatus !== 'not-done'"
-                          color="neutral"
-                          variant="ghost"
-                          size="sm"
-                          class="-ml-2 px-2"
-                          @click="oncePerDayStatus = 'not-done'"
-                        >
-                          Not done
-                        </UButton>
-                        <UButton
-                          v-if="oncePerDayStatus !== 'unreported'"
-                          color="neutral"
-                          variant="ghost"
-                          size="sm"
-                          class="-ml-2 px-2"
-                          @click="oncePerDayStatus = 'unreported'"
-                        >
-                          Clear
-                        </UButton>
-                      </div>
-                      <div class="text-xs text-muted">
-                        Unchecked “Done” is unreported unless you explicitly mark “Not done”.
-                      </div>
-                    </div>
+	                    <div v-if="isOncePerDay" class="mt-3 space-y-3">
+	                      <div class="flex items-center justify-between gap-4 flex-wrap">
+	                        <UCheckbox v-model="oncePerDayDone" label="Done" :ui="habitInsetCheckboxUi" />
+	                        <div v-if="!oncePerDayDone" class="flex items-center gap-2">
+	                          <span class="text-xs text-muted">When unchecked:</span>
+	                          <URadioGroup
+	                            v-model="oncePerDayStatus"
+	                            orientation="horizontal"
+	                            :items="[
+	                              { label: 'Unreported', value: 'unreported' },
+	                              { label: 'Not done', value: 'not-done' }
+	                            ]"
+	                            :ui="{
+	                              root: 'flex items-center gap-2',
+	                              fieldset: 'flex items-center gap-3',
+	                              item: 'flex items-center gap-1.5',
+	                              wrapper: 'text-xs',
+	                              label: 'text-xs text-default'
+	                            }"
+	                          />
+	                        </div>
+	                      </div>
+	                    </div>
 
                     <div v-else class="mt-3 space-y-2 text-md">
                       <div
