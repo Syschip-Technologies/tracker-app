@@ -1380,34 +1380,28 @@ async function handleDeleteHabit(habit: Habit) {
               <div class="h-full w-full flex items-center justify-center">
                 <UPopover
                   mode="hover"
-                  :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                  :content="{ side: 'bottom', align: 'center', sideOffset: 0 }"
                   :ui="{ content: 'p-0' }"
                 >
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    size="sm"
-                    class="px-0 py-0 hover:bg-transparent"
-                  >
-                    <span class="text-sm font-medium text-default">Streak Count:</span>
-                    <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
-                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
-                      <span class="tabular-nums">{{ totalStreakCount }}</span>
-                    </span>
-                  </UButton>
+                  <template #default="{ open }">
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      size="sm"
+                      class="px-3 py-2 hover:bg-muted/40 border border-default/40 bg-muted/20"
+                      :class="open ? 'rounded-b-none border-b-0' : 'rounded-md'"
+                    >
+                      <span class="text-sm font-medium text-default">Streak Count:</span>
+                      <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
+                        <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
+                        <span class="tabular-nums">{{ totalStreakCount }}</span>
+                      </span>
+                    </UButton>
+                  </template>
 
                   <template #content>
-                    <UCard class="w-fit min-w-[16rem]">
-                      <template #header>
-                        <div class="flex items-center justify-between gap-4">
-                          <span class="inline-flex items-center gap-1 text-sm font-semibold text-default tabular-nums">
-                            <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
-                            {{ totalStreakCount }}
-                          </span>
-                        </div>
-                      </template>
-
-                      <div class="max-h-72 overflow-y-auto pr-1">
+                    <div class="w-fit min-w-[16rem] rounded-b-md rounded-t-none border border-default/40 border-t-0 bg-[var(--ui-bg)] shadow-lg">
+                      <div class="max-h-72 overflow-y-auto p-3 pr-2">
                         <div class="inline-grid grid-cols-[max-content_max-content_max-content] gap-x-2 gap-y-1">
                           <template v-for="row in streakRows" :key="row.id">
                             <span class="text-sm text-default whitespace-nowrap">{{ row.title }}</span>
@@ -1422,7 +1416,7 @@ async function handleDeleteHabit(habit: Habit) {
                           </span>
                         </div>
                       </div>
-                    </UCard>
+                    </div>
                   </template>
                 </UPopover>
               </div>
