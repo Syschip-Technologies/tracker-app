@@ -919,15 +919,20 @@ watch(isDailyOncePerDay, (v) => {
                   :items="trackMethodOptions"
                   orientation="horizontal"
                   :disabled="lockedStructure"
-                  :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2', item: 'w-full', label: 'w-full'}"
+                  :ui="{
+                    wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2',
+                    item: 'w-full',
+                    container: 'flex items-center gap-2',
+                    label: 'w-full'
+                  }"
                   label-key="label"
                   value-key="value"
                 >
                   <template #label="{ item }">
-                    <div class="grid grid-flow-col auto-cols-[minmax(fit-content,1fr)] items-center w-full min-w-0">
-                      <span class="text-sm text-default font-medium">{{ item.label }}</span>
+                    <div class="flex items-center justify-between gap-2 w-full min-w-0">
+                      <span class="text-sm text-default font-medium leading-none">{{ item.label }}</span>
                       <UTooltip v-if="item.info" :text="item.info" :ui="tooltipUi">
-                        <span class="pointer-events-auto" @click.stop>
+                        <span class="pointer-events-auto flex items-center" @click.stop>
                           <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
                         </span>
                       </UTooltip>
@@ -936,6 +941,40 @@ watch(isDailyOncePerDay, (v) => {
                 </URadioGroup>
 
 	              <div class="space-y-3">
+                  <div
+                    v-if="trackingMode === 'boolean'"
+                    class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3"
+                  >
+                    <URadioGroup
+                      v-model="booleanOncePerDay"
+                      :items="completionInputOptions"
+                      orientation="horizontal"
+                      :ui="{
+                        wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2',
+                        item: 'w-full',
+                        container: 'flex items-center gap-2',
+                        label: 'w-full'
+                      }"
+                      label-key="label"
+                      value-key="value"
+                    >
+                      <template #label="{ item }">
+                        <div class="flex items-center justify-between gap-2 w-full min-w-0">
+                          <span class="text-sm text-default font-medium leading-none">{{ item.label }}</span>
+                          <UTooltip v-if="item.info" :text="item.info" :ui="tooltipUi">
+                            <span class="pointer-events-auto flex items-center" @click.stop>
+                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
+                            </span>
+                          </UTooltip>
+                        </div>
+                      </template>
+                    </URadioGroup>
+
+                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted">
+                      Can’t switch to “once a day” because some existing days have more than 1 entry.
+                    </div>
+                  </div>
+
 	                <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
 	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
 	                      <USelectMenu
@@ -1003,33 +1042,6 @@ watch(isDailyOncePerDay, (v) => {
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                       {{ booleanFrequencyBadge }}
                     </span>
-                  </div>
-
-                  <div class="mt-3">
-                    <URadioGroup
-                      v-model="booleanOncePerDay"
-                      :items="completionInputOptions"
-                      orientation="horizontal"
-                      :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2', item: 'w-full', label: 'w-full' }"
-                      label-key="label"
-                      value-key="value"
-                      :disabled="false"
-                    >
-                      <template #label="{ item }">
-                        <div class="grid grid-flow-col auto-cols-[minmax(fit-content,1fr)] items-center w-full min-w-0">
-                          <span class="text-sm text-default font-medium">{{ item.label }}</span>
-                          <UTooltip v-if="item.info" :text="item.info" :ui="tooltipUi">
-                            <span class="pointer-events-auto" @click.stop>
-                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
-                            </span>
-                          </UTooltip>
-                        </div>
-                      </template>
-                    </URadioGroup>
-
-                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted">
-                      Can’t switch to “once a day” because some existing days have more than 1 entry.
-                    </div>
                   </div>
                 </div>
 

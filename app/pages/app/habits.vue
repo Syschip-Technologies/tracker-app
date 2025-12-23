@@ -1377,10 +1377,11 @@ async function handleDeleteHabit(habit: Habit) {
             <div
               class="sticky z-20 backdrop-blur border-b border-r border-default/60"
             >
-              <div class="h-full px-4 flex items-center">
+              <div class="h-full w-full flex items-center justify-center">
                 <UPopover
                   mode="hover"
-                  :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
+                  :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                  :ui="{ content: 'p-0' }"
                 >
                   <UButton
                     color="neutral"
@@ -1390,27 +1391,39 @@ async function handleDeleteHabit(habit: Habit) {
                   >
                     <span class="text-sm font-medium text-default">Streak Count:</span>
                     <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
-                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-primary" />
+                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
                       <span class="tabular-nums">{{ totalStreakCount }}</span>
                     </span>
                   </UButton>
 
                   <template #content>
-                    <div class="w-fit p-3">
-                      <div class="inline-grid grid-cols-[max-content_max-content_max-content] gap-x-2 gap-y-1">
-                        <template v-for="row in streakRows" :key="row.id">
-                          <span class="text-sm text-default">{{ row.title }}</span>
-                          <span class="text-sm text-muted">:</span>
-                          <span class="text-sm tabular-nums text-right justify-self-end">{{ row.streak }}</span>
-                        </template>
+                    <UCard class="w-fit min-w-[16rem]">
+                      <template #header>
+                        <div class="flex items-center justify-between gap-4">
+                          <span class="text-sm font-semibold text-default">Streaks</span>
+                          <span class="inline-flex items-center gap-1 text-sm font-semibold text-default tabular-nums">
+                            <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
+                            {{ totalStreakCount }}
+                          </span>
+                        </div>
+                      </template>
 
-                        <span />
-                        <span />
-                        <span class="mt-1 border-t border-default/40 pt-1 text-sm font-semibold tabular-nums text-right justify-self-end">
-                          {{ totalStreakCount }}
-                        </span>
+                      <div class="max-h-72 overflow-y-auto pr-1">
+                        <div class="inline-grid grid-cols-[max-content_max-content_max-content] gap-x-2 gap-y-1">
+                          <template v-for="row in streakRows" :key="row.id">
+                            <span class="text-sm text-default whitespace-nowrap">{{ row.title }}</span>
+                            <span class="text-sm text-muted">:</span>
+                            <span class="text-sm tabular-nums text-right justify-self-end">{{ row.streak }}</span>
+                          </template>
+
+                          <span />
+                          <span />
+                          <span class="mt-1 border-t border-default/40 pt-1 text-sm font-semibold tabular-nums text-right justify-self-end">
+                            {{ totalStreakCount }}
+                          </span>
+                        </div>
                       </div>
-                    </div>
+                    </UCard>
                   </template>
                 </UPopover>
               </div>
@@ -1513,10 +1526,10 @@ async function handleDeleteHabit(habit: Habit) {
               >
                 <div class="grid grid-cols-[1fr_auto] items-stretch gap-2 py-3">
                   <div class="min-w-0 grid grid-rows-2 items-center">
-                    <div class="text-sm font-semibold text-default leading-snug flex items-start justify-between gap-2">
-                      <span class="min-w-0 break-words">{{ habit.title }}</span>
-                      <span class="shrink-0 flex items-center gap-1 text-xs font-semibold text-muted pt-0.5">
-                        <UIcon name="i-lucide-flame" class="h-3.5 w-3.5 text-primary" />
+                    <div class="text-sm font-semibold text-default leading-snug break-words">
+                      <span>{{ habit.title }}</span>
+                      <span class="inline-flex items-center gap-1 ml-2 text-xs font-semibold text-muted align-middle">
+                        <UIcon name="i-lucide-flame" class="h-3.5 w-3.5 text-red-500 dark:text-red-400" />
                         <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
                       </span>
                     </div>
