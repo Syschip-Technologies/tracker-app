@@ -895,7 +895,7 @@ watch(isDailyOncePerDay, (v) => {
                   </UInput>
 
                   <div class="mt-4 flex flex-col gap-2">
-                    <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80 leading-none">Description</div>
+                    <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary leading-none">Description</div>
                     <UTextarea
                       v-model="description"
                       size="md"
@@ -920,10 +920,10 @@ watch(isDailyOncePerDay, (v) => {
                   orientation="horizontal"
                   :disabled="lockedStructure"
                   :ui="{
-                    wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2',
+                    wrapper: 'flex gap-2',
                     item: 'w-full',
-                    container: 'h-5 flex items-center gap-2',
-                    label: 'w-full'
+                    container: 'h-full flex items-center gap-2',
+                    label: 'w-fit'
                   }"
                   label-key="label"
                   value-key="value"
@@ -946,10 +946,10 @@ watch(isDailyOncePerDay, (v) => {
                     :items="completionInputOptions"
                     orientation="horizontal"
                     :ui="{
-                      wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2',
+                      wrapper: 'flex gap-2',
                       item: 'w-full',
-                      container: 'h-5 flex items-center gap-2',
-                      label: 'w-full'
+                      container: 'h-full flex items-center gap-2',
+                      label: 'w-fit'
                     }"
                     label-key="label"
                     value-key="value"
