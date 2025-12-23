@@ -4,7 +4,6 @@
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { todayKey } from '~/utils/dates';
-		import { habitInsetCheckboxUi } from './habitCheckboxUi';
 
 const props = defineProps<{
   open: boolean
@@ -116,9 +115,15 @@ const oncePerDayStatus = ref<'unreported' | 'done' | 'not-done'>('unreported');
 const oncePerDayDone = computed<boolean>({
   get: () => oncePerDayStatus.value === 'done',
   set: (v) => {
-    oncePerDayStatus.value = v ? 'done' : 'unreported';
+    oncePerDayStatus.value = v ? 'done' : 'not-done';
   }
 });
+
+const habitTickCheckboxUi = {
+  base: 'rounded-xs ring ring-inset ring-accented overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary p-[2.5px]',
+  indicator: 'flex items-center justify-center size-full bg-transparent text-primary rounded-xs',
+  icon: 'size-3.5'
+} as const;
 
 function countLabelFor(value: number): string {
   const m = props.habit?.currentConfig?.measured;
@@ -660,38 +665,31 @@ async function confirm() {
 
 	            <!-- Entries -->
 	            <div class="p-4 sm:p-5">
-	              <div class="flex items-center justify-between gap-2">
-	                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Entries</div>
-	                <div
-                    v-if="(trackingMode === 'measured' || (trackingMode === 'boolean' && !isOncePerDay)) && entryCount > 1"
-                    class="text-xs text-muted"
-                  >
+		              <div class="flex items-center justify-between gap-2">
+		                <div
+		                  v-if="!(trackingMode === 'boolean' && isOncePerDay)"
+		                  class="text-xs font-semibold uppercase tracking-[0.12em] text-muted"
+		                >
+		                  Entries
+		                </div>
+		                <div
+	                    v-if="(trackingMode === 'measured' || (trackingMode === 'boolean' && !isOncePerDay)) && entryCount > 1"
+	                    class="text-xs text-muted"
+	                  >
 	                  {{ entryCount }}
 	                </div>
 	              </div>
 
 			              <template v-if="trackingMode === 'boolean'">
 	                    <div v-if="isOncePerDay" class="mt-3 space-y-3">
-	                      <div class="flex items-center justify-between gap-4 flex-wrap">
-	                        <UCheckbox v-model="oncePerDayDone" label="Done" :ui="habitInsetCheckboxUi" />
-	                        <div v-if="!oncePerDayDone" class="flex items-center gap-2">
-	                          <span class="text-xs text-muted">When unchecked:</span>
-	                          <URadioGroup
-	                            v-model="oncePerDayStatus"
-	                            orientation="horizontal"
-	                            :items="[
-	                              { label: 'Unreported', value: 'unreported' },
-	                              { label: 'Not done', value: 'not-done' }
-	                            ]"
-	                            :ui="{
-	                              root: 'flex items-center gap-2',
-	                              fieldset: 'flex items-center gap-3',
-	                              item: 'flex items-center gap-1.5',
-	                              wrapper: 'text-xs',
-	                              label: 'text-xs text-default'
-	                            }"
-	                          />
-	                        </div>
+	                      <div class="flex items-center gap-3">
+	                        <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
+	                          <template #label>
+	                            <span class="text-sm text-default font-medium leading-none">
+	                              {{ oncePerDayDone ? 'Done' : 'Not done' }}
+	                            </span>
+	                          </template>
+	                        </UCheckbox>
 	                      </div>
 	                    </div>
 
