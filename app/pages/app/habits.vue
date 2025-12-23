@@ -1235,6 +1235,73 @@ const habitPeriodSpansById = computed(() => {
 
 const spansForHabit = (habit: Habit) => habitPeriodSpansById.value.get(habit.id) ?? [];
 
+const prevDateKey = (key: string) => {
+  const d = keyToDate(key);
+  d.setDate(d.getDate() - 1);
+  return toKey(d);
+};
+
+const streakForHabit = (habit: Habit): number => {
+  const config = habit.currentConfig;
+  if (!config) return 0;
+
+  const entries = entriesByHabit.value[habit.id] || [];
+  const today = todayKey.value;
+  let cursor = today;
+  let streak = 0;
+
+  // Safety cap in case of unexpected date math/config issues.
+  for (let i = 0; i < 5000; i++) {
+    if (cursor < habit.startDate) break;
+
+    const period = getHabitPeriodStackState(habit, entries, cursor, today);
+    if (period.end < habit.startDate) break;
+
+    if (period.color === 'success') {
+      streak += 1;
+      cursor = prevDateKey(period.start);
+      continue;
+    }
+
+    // Fail-fast should break streak immediately.
+    if (period.color === 'error') break;
+
+    // For incomplete windows (typically the current day / current period),
+    // do not break the streak; instead, compute streak up to the last fully
+    // completed period.
+    const isStrictPast = period.end < today;
+    if (!isStrictPast) {
+      cursor = prevDateKey(period.start);
+      continue;
+    }
+
+    // Strict past but not success: streak ends.
+    break;
+  }
+
+  return streak;
+};
+
+const habitStreaksById = computed<Record<string, number>>(() => {
+  const out: Record<string, number> = {};
+  for (const habit of habits.value || []) {
+    out[habit.id] = streakForHabit(habit);
+  }
+  return out;
+});
+
+const streakRows = computed(() => {
+  const list = (habits.value || []).map((h) => ({
+    id: h.id,
+    title: h.title,
+    streak: habitStreaksById.value[h.id] ?? 0
+  }));
+  list.sort((a, b) => b.streak - a.streak || a.title.localeCompare(b.title));
+  return list;
+});
+
+const totalStreakCount = computed(() => streakRows.value.reduce((acc, row) => acc + row.streak, 0));
+
 const handleScrollbarInput = (event: Event) => {
   const target = event.target as HTMLInputElement | null;
   if (!target) return;
@@ -1304,12 +1371,50 @@ async function handleDeleteHabit(habit: Habit) {
       <div
         :class="loading ? 'opacity-0 pointer-events-none' : ''"
       >
-        <div class="overflow-x-hidden">
+          <div class="overflow-x-hidden">
           <div class="grid grid-cols-[minmax(16rem,max-content)_minmax(0,1fr)]">
             <!-- Header row -->
             <div
               class="sticky z-20 backdrop-blur border-b border-r border-default/60"
-            />
+            >
+              <div class="h-full px-4 flex items-center">
+                <UPopover
+                  mode="hover"
+                  :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
+                >
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    class="px-0 py-0 hover:bg-transparent"
+                  >
+                    <span class="text-sm font-medium text-default">Streak Count:</span>
+                    <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
+                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-primary" />
+                      <span class="tabular-nums">{{ totalStreakCount }}</span>
+                    </span>
+                  </UButton>
+
+                  <template #content>
+                    <div class="w-fit p-3">
+                      <div class="inline-grid grid-cols-[max-content_max-content_max-content] gap-x-2 gap-y-1">
+                        <template v-for="row in streakRows" :key="row.id">
+                          <span class="text-sm text-default">{{ row.title }}</span>
+                          <span class="text-sm text-muted">:</span>
+                          <span class="text-sm tabular-nums text-right justify-self-end">{{ row.streak }}</span>
+                        </template>
+
+                        <span />
+                        <span />
+                        <span class="mt-1 border-t border-default/40 pt-1 text-sm font-semibold tabular-nums text-right justify-self-end">
+                          {{ totalStreakCount }}
+                        </span>
+                      </div>
+                    </div>
+                  </template>
+                </UPopover>
+              </div>
+            </div>
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
@@ -1408,8 +1513,12 @@ async function handleDeleteHabit(habit: Habit) {
               >
                 <div class="grid grid-cols-[1fr_auto] items-stretch gap-2 py-3">
                   <div class="min-w-0 grid grid-rows-2 items-center">
-                    <div class="text-sm font-semibold text-default leading-snug break-words">
-                      {{ habit.title }}
+                    <div class="text-sm font-semibold text-default leading-snug flex items-start justify-between gap-2">
+                      <span class="min-w-0 break-words">{{ habit.title }}</span>
+                      <span class="shrink-0 flex items-center gap-1 text-xs font-semibold text-muted pt-0.5">
+                        <UIcon name="i-lucide-flame" class="h-3.5 w-3.5 text-primary" />
+                        <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
+                      </span>
                     </div>
 	                    <div class="text-xs text-muted/70 flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
 	                      <template
