@@ -25,8 +25,7 @@ const formatBooleanPrimary = (cfg: any, dir: any) => {
   if (!count) return '';
   const direction = normalizeDirection(dir);
   const dirText = direction === 'at-most' ? 'Limit to' : 'At least';
-  const timesLabel = count === 1 ? 'time' : 'times';
-  return `${dirText} ${count} ${timesLabel}`;
+  return `${dirText} ${count}×`;
 };
 
 const formatBooleanCadence = (cfg: any) => {
@@ -71,6 +70,12 @@ const formatMeasuredCadence = (cfg: any) => {
   const unitShort = unit === 'week' ? 'W' : unit === 'month' ? 'M' : 'D';
   return `Every ${interval}${unitShort}`;
 };
+
+const joinSubtitleParts = (...parts: Array<string | null | undefined>) =>
+  parts
+    .map((p) => (p ?? '').trim())
+    .filter(Boolean)
+    .join(' · ');
 
 const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 
@@ -1372,65 +1377,19 @@ async function handleDeleteHabit(habit: Habit) {
         :class="loading ? 'opacity-0 pointer-events-none' : ''"
       >
           <div class="overflow-x-hidden">
-          <div class="grid grid-cols-[minmax(16rem,max-content)_minmax(0,1fr)]">
+          <div class="grid grid-cols-[fit-content(16rem)_minmax(0,1fr)]">
             <!-- Header row -->
             <div
               class="sticky z-20 backdrop-blur border-b border-r border-default/60"
             >
               <div class="h-full w-full flex items-center justify-center">
-                <UPopover
-                  mode="hover"
-                  :content="{ side: 'bottom', align: 'center', sideOffset: -40 }"
-                  :ui="{ content: 'p-0' }"
-                >
-                  <template #default="{ open }">
-                    <div
-                      class="h-10 flex items-center justify-center hover:bg-transparent rounded-md select-none"
-                      :class="open ? 'opacity-0' : ''"
-                    >
-                      <span class="text-sm font-medium text-default">Total Streak:</span>
-                      <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
-                        <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
-                        <span class="tabular-nums">{{ totalStreakCount }}</span>
-                      </span>
-                    </div>
-                  </template>
-
-                  <template #content>
-                    <div class="w-[12.8rem] rounded-md border border-default/40 bg-[var(--ui-bg)] shadow-lg overflow-hidden">
-                      <!-- Header: visually replaces the trigger while open -->
-                      <div class="h-10 px-3 py-2 bg-muted/20 border-b border-default/40 flex items-center justify-center">
-                        <div class="flex items-center">
-                          <span class="text-sm font-medium text-default">Total Streak:</span>
-                          <span class="ml-2 flex items-center gap-1 text-sm font-semibold text-default">
-                            <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
-                            <span class="tabular-nums">{{ totalStreakCount }}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      <div class="p-4">
-                        <div class="flex justify-center">
-                          <div class="inline-grid grid-cols-[1fr_max-content_max-content] gap-x-2 gap-y-2 text-center">
-                          <template v-for="row in streakRows" :key="row.id">
-                            <span class="text-sm text-default truncate max-w-[8rem] text-left">{{ row.title }}</span>
-                            <span class="text-sm text-muted text-center">:</span>
-                            <span class="text-sm tabular-nums text-right justify-self-end">{{ row.streak }}</span>
-                          </template>
-
-                            <div class="col-span-3 my-1 border-t border-default/40" />
-
-                            <span />
-                            <span />
-                            <span class="pt-1 text-sm font-semibold tabular-nums text-right justify-self-end">
-                              {{ totalStreakCount }}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </template>
-                </UPopover>
+                <div class="h-10 flex items-center justify-center gap-2 select-none">
+                  <span class="text-sm font-medium text-default">Total Streak</span>
+                  <span class="flex items-center gap-1 text-sm font-semibold text-default">
+                    <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
+                    <span class="tabular-nums">{{ totalStreakCount }}</span>
+                  </span>
+                </div>
               </div>
             </div>
             <div class="border-b border-default/40">
@@ -1529,40 +1488,34 @@ async function handleDeleteHabit(habit: Habit) {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="grid grid-cols-[1fr_auto] items-stretch gap-2 py-3">
-                  <div class="min-w-0 grid grid-rows-2 items-center">
-                    <div class="text-sm font-semibold text-default break-words">
+                <div class="flex justify-between py-3 gap-5">
+                  <div class="flex w-fit grid grid-rows-2 items-center ">
+                    <div class="text-sm font-semibold text-default break-words ">
                       <span>{{ habit.title }}</span>
                     </div>
-	                    <div class="text-xs text-muted/70 flex flex-nowrap items-center gap-2 leading-snug whitespace-nowrap">
+	                    <div class="text-xs text-muted/70 leading-snug">
 	                      <template
 	                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
 	                      >
-	                        <span>
-	                          {{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}
-	                        </span>
-	                        <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">·</span>
-                        <span v-if="formatBooleanCadence(habit.currentConfig.boolean)">
-                          {{ formatBooleanCadence(habit.currentConfig.boolean) }}
-                        </span>
+	                        {{ joinSubtitleParts(
+	                          formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction),
+	                          formatBooleanCadence(habit.currentConfig.boolean)
+	                        ) }}
                       </template>
                       <template
                         v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
                       >
-                        <span>
-                          {{ formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction) }}
-                        </span>
-                        <span>·</span>
-                        <span>
-                          {{ formatMeasuredCadence(habit.currentConfig.measured) }}
-                        </span>
+                        {{ joinSubtitleParts(
+                          formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction),
+                          formatMeasuredCadence(habit.currentConfig.measured)
+                        ) }}
                       </template>
                     </div>
                   </div>
 
-                  <div class="flex items-center justify-end gap-3 shrink-0 mr-2">
-                    <div class="flex items-center gap-1 text-xs font-semibold text-muted tabular-nums">
-                      <UIcon name="i-lucide-flame" class="h-4 w-4 text-red-500 dark:text-red-400" />
+                  <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
+                    <div class="flex items-center align-center text-xs font-semibold text-muted -space-x-0.5">
+                      <UIcon name="i-streamline-ultimate-color:safety-flame-right" class="h-7 w-7 mb-1.5 text-red-500 dark:text-red-400" />
                       <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
                     </div>
                     <UDropdownMenu
