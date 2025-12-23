@@ -15,6 +15,8 @@ const modalOpen = computed({
 // Reset form when modal closes
 watch(isOpen, (v) => { if (!v) resetForm(); });
 
+const tooltipUi = { content: 'z-[200]' };
+
 const hydrateFromHabit = (habit: any) => {
   if (!habit) return;
   initialHabit.value = habit;
@@ -22,7 +24,6 @@ const hydrateFromHabit = (habit: any) => {
 
   title.value = habit.title || '';
   description.value = habit.description || '';
-  descriptionOpen.value = description.value.trim().length > 0;
   startDate.value = habit.startDate || todayKey();
   endDate.value = habit.endDate ?? null;
   missedEntryMode.value = habit.missedEntryMode || 'neutral';
@@ -86,13 +87,11 @@ watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
   if (!open) {
     initialHabit.value = null;
     applyScope.value = 'future';
-    descriptionOpen.value = false;
     entryStatsLoaded.value = false;
     return;
   }
 
   if (m !== 'edit') {
-    descriptionOpen.value = description.value.trim().length > 0;
     entryStatsLoaded.value = false;
   }
 });
@@ -146,7 +145,6 @@ const oncePerDayDisabled = computed(() => !booleanOncePerDay.value && !canEnable
 		// Form state
 		const title = ref('');
 		const description = ref('');
-		const descriptionOpen = ref(false);
 		type NumericInputModel = number | string | null;
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
@@ -344,9 +342,23 @@ const missedOptions = [
 ];
 
 const trackMethodOptions = [
-  { label: 'Track times done', value: 'boolean', info: 'Track how many times you did it; can be once/day (done/not done) or multiple/day.' },
+  { label: 'Log Completion', value: 'boolean', info: 'Track “done / not done”, and optionally allow multiple logs per day.' },
   { label: 'Track a number', value: 'measured', info: 'Capture a measure like time, distance, money, etc.' }
 ];
+
+const completionInputOptions = computed(() => ([
+  {
+    label: 'Mark as done once a day',
+    value: true,
+    disabled: oncePerDayDisabled.value,
+    info: 'For example: “Sleep by 11” is either done or not done for the day.'
+  },
+  {
+    label: 'Allow multiple times a day',
+    value: false,
+    info: 'For example: “Drink water” can be logged multiple times in a day.'
+  }
+]));
 
 const applyScopeOptions = [
   { label: 'From today onward (recommended)', value: 'future' },
@@ -819,7 +831,6 @@ watch(isDailyOncePerDay, (v) => {
 		function resetForm() {
 		  title.value = '';
 		  description.value = '';
-		  descriptionOpen.value = false;
 		  frequencyCount.value = 1;
 		  frequencyInterval.value = 1;
 		  frequencyUnit.value = 'day';
@@ -883,29 +894,17 @@ watch(isDailyOncePerDay, (v) => {
                     </template>
                   </UInput>
 
-                    <UCollapsible v-model:open="descriptionOpen" class="mt-4 flex flex-col gap-2">
-                      <template #default="{ open }">
-                        <UButton
-                          color="neutral"
-                          variant="ghost"
-                          size="xs"
-                          class="justify-start gap-1.5 px-0 py-0 hover:bg-transparent w-full"
-                        >
-                          <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80 leading-none">Description</div>
-                          <UIcon :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3.5 w-3.5 text-primary/80" />
-                        </UButton>
-                      </template>
-                      <template #content>
-                        <UTextarea
-                          v-model="description"
-                          size="md"
-                          :rows="2"
-                          maxlength="240"
-                          placeholder="Optional notes…"
-                          class="w-full"
-                        />
-                      </template>
-                    </UCollapsible>
+                  <div class="mt-4 flex flex-col gap-2">
+                    <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary/80 leading-none">Description</div>
+                    <UTextarea
+                      v-model="description"
+                      size="md"
+                      :rows="2"
+                      maxlength="240"
+                      placeholder="Optional notes…"
+                      class="w-full"
+                    />
+                  </div>
                 </div>
               </section>
 
@@ -927,7 +926,7 @@ watch(isDailyOncePerDay, (v) => {
                   <template #label="{ item }">
                     <div class="grid grid-flow-col auto-cols-[minmax(fit-content,1fr)] items-center w-full min-w-0">
                       <span class="text-sm text-default font-medium">{{ item.label }}</span>
-                      <UTooltip v-if="item.info" :text="item.info">
+                      <UTooltip v-if="item.info" :text="item.info" :ui="tooltipUi">
                         <span class="pointer-events-auto" @click.stop>
                           <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
                         </span>
@@ -953,7 +952,7 @@ watch(isDailyOncePerDay, (v) => {
                       <template #item-label="{ item }">
                         <span class="flex items-center gap-1.5">
                           <span>{{ item.label }}</span>
-                          <UTooltip :text="item.value==='at-least' ? 'Aim to meet or exceed your target.' : 'Stay at or below your target.'">
+                          <UTooltip :text="item.value==='at-least' ? 'Aim to meet or exceed your target.' : 'Stay at or below your target.'" :ui="tooltipUi">
                             <UIcon name="i-lucide-info" class="size-4 text-muted" />
                           </UTooltip>
                         </span>
@@ -1006,24 +1005,31 @@ watch(isDailyOncePerDay, (v) => {
                     </span>
                   </div>
 
-                  <div class="mt-3 flex items-start justify-between gap-4">
-                    <div class="min-w-0">
-                      <div class="text-sm font-medium text-default">Reported once per day</div>
-                      <div class="mt-0.5 text-xs text-muted">
-                        Treat each day as <span class="font-medium text-default/90">Done / Not done</span>. Turn this off to log multiple times per day.
-                      </div>
-                      <div
-                        v-if="oncePerDayDisabled"
-                        class="mt-1 text-xs text-muted"
-                      >
-                        Can’t enable because some existing days have more than 1 entry.
-                      </div>
-                    </div>
-                    <USwitch
+                  <div class="mt-3">
+                    <URadioGroup
                       v-model="booleanOncePerDay"
-                      :disabled="oncePerDayDisabled"
-                      class="shrink-0"
-                    />
+                      :items="completionInputOptions"
+                      orientation="horizontal"
+                      :ui="{ wrapper: 'grid grid-cols-1 sm:grid-cols-2 gap-2', item: 'w-full', label: 'w-full' }"
+                      label-key="label"
+                      value-key="value"
+                      :disabled="false"
+                    >
+                      <template #label="{ item }">
+                        <div class="grid grid-flow-col auto-cols-[minmax(fit-content,1fr)] items-center w-full min-w-0">
+                          <span class="text-sm text-default font-medium">{{ item.label }}</span>
+                          <UTooltip v-if="item.info" :text="item.info" :ui="tooltipUi">
+                            <span class="pointer-events-auto" @click.stop>
+                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
+                            </span>
+                          </UTooltip>
+                        </div>
+                      </template>
+                    </URadioGroup>
+
+                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted">
+                      Can’t switch to “once a day” because some existing days have more than 1 entry.
+                    </div>
                   </div>
                 </div>
 
@@ -1078,7 +1084,7 @@ watch(isDailyOncePerDay, (v) => {
                       <template #item-label="{ item }">
                         <span class="flex items-center gap-1.5">
                           <span>{{ item.label }}</span>
-                          <UTooltip :text="item.value==='at-least' ? 'Aim to meet or exceed your target.' : 'Stay at or below your target.'">
+                          <UTooltip :text="item.value==='at-least' ? 'Aim to meet or exceed your target.' : 'Stay at or below your target.'" :ui="tooltipUi">
                             <UIcon name="i-lucide-info" class="size-4 text-muted" />
                           </UTooltip>
                         </span>
@@ -1161,7 +1167,7 @@ watch(isDailyOncePerDay, (v) => {
                   <div v-if="measurementCategory === 'count'" class="flex items-center gap-2">
                     <USwitch v-model="customCountLabel" size="sm" />
                     <span class="text-sm text-default">Custom Label</span>
-                    <UTooltip text="rename “time/times” (e.g., set/sets, lap/laps).">
+                    <UTooltip text="rename “time/times” (e.g., set/sets, lap/laps)." :ui="tooltipUi">
                       <UIcon name="i-lucide-info" class="size-4 text-muted" />
                     </UTooltip>
                   </div>
