@@ -663,32 +663,30 @@ async function confirm() {
 		              </p>
 		            </div>
 
-	            <!-- Entries -->
-	            <div class="p-4 sm:p-5">
-		              <div class="flex items-center justify-between gap-2">
-		                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-		                  {{ trackingMode === 'boolean' && isOncePerDay ? 'Entry' : 'Entries' }}
-		                </div>
+		            <!-- Entries -->
+		            <div :class="['p-3', trackingMode === 'boolean' && isOncePerDay ? 'flex flex-col' : '']">
+			              <div class="flex items-center justify-between gap-2">
+			                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+			                  {{ trackingMode === 'boolean' && isOncePerDay ? 'Entry' : 'Entries' }}
+			                </div>
 		                <div
 	                    v-if="(trackingMode === 'measured' || (trackingMode === 'boolean' && !isOncePerDay)) && entryCount > 1"
 	                    class="text-xs text-muted"
 	                  >
 	                  {{ entryCount }}
-	                </div>
-	              </div>
-
-			              <template v-if="trackingMode === 'boolean'">
-	                    <div v-if="isOncePerDay" class="space-y-3">
-	                      <div class="flex items-center gap-3">
-	                        <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
-	                          <template #label>
-	                            <span class="text-sm text-default font-medium leading-none">
-	                              {{ oncePerDayDone ? 'Done' : 'Not done' }}
-	                            </span>
-	                          </template>
-	                        </UCheckbox>
-	                      </div>
-	                    </div>
+                    </div>
+                  </div>
+                  
+				            <template v-if="trackingMode === 'boolean'">
+		                    <div v-if="isOncePerDay" class="flex-1 flex items-center">
+		                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
+		                        <template #label>
+		                          <span class="text-sm text-default font-medium leading-none">
+		                            {{ oncePerDayDone ? 'Done' : 'Not done' }}
+		                          </span>
+		                        </template>
+		                      </UCheckbox>
+		                    </div>
 
                     <div v-else class="mt-3 space-y-2 text-md">
                       <div
