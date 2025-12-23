@@ -346,20 +346,6 @@ const trackMethodOptions = [
   { label: 'Track a number', value: 'measured', info: 'Capture a measure like time, distance, money, etc.' }
 ];
 
-const completionInputOptions = computed(() => ([
-  {
-    label: 'Mark as done once a day',
-    value: true,
-    disabled: oncePerDayDisabled.value,
-    info: 'For example: “Sleep by 11” is either done or not done for the day.'
-  },
-  {
-    label: 'Allow multiple times a day',
-    value: false,
-    info: 'For example: “Drink water” can be logged multiple times in a day.'
-  }
-]));
-
 const applyScopeOptions = [
   { label: 'From today onward (recommended)', value: 'future' },
   { label: 'Entire history (advanced)', value: 'history' }
@@ -940,37 +926,6 @@ watch(isDailyOncePerDay, (v) => {
                   </template>
                 </URadioGroup>
 
-                <div v-if="trackingMode === 'boolean'" class="mt-1">
-                  <URadioGroup
-                    v-model="booleanOncePerDay"
-                    :items="completionInputOptions"
-                    orientation="horizontal"
-                    :ui="{
-                      wrapper: 'flex gap-2',
-                      item: 'w-full',
-                      container: 'h-full flex items-center gap-2',
-                      label: 'w-fit'
-                    }"
-                    label-key="label"
-                    value-key="value"
-                  >
-                    <template #label="{ item }">
-                      <div class="flex items-center justify-between gap-2 w-full min-w-0">
-                        <span class="text-sm text-default font-medium leading-none">{{ item.label }}</span>
-                        <UTooltip v-if="item.info" :text="item.info" :ui="tooltipUi">
-                          <span class="pointer-events-auto flex items-center" @click.stop>
-                            <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
-                          </span>
-                        </UTooltip>
-                      </div>
-                    </template>
-                  </URadioGroup>
-
-                  <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted">
-                    Can’t switch to “once a day” because some existing days have more than 1 entry.
-                  </div>
-                </div>
-
 	              <div class="space-y-3">
 	                <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
 	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
@@ -1039,6 +994,33 @@ watch(isDailyOncePerDay, (v) => {
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                       {{ booleanFrequencyBadge }}
                     </span>
+                  </div>
+
+                  <div class="mt-3">
+                    <UCheckbox
+                      v-model="booleanOncePerDay"
+                      :disabled="oncePerDayDisabled"
+                      indicator="end"
+                      class="w-full"
+                    >
+                      <template #label>
+                        <span class="flex items-center gap-2 w-full min-w-0">
+                          <span class="text-sm text-default font-medium leading-none truncate">Mark as done once a day</span>
+                          <UTooltip
+                            :text="`Example: “Sleep by 11” is either done or not done for the day. Uncheck this for habits you might log multiple times (e.g. “Drink water”).`"
+                            :ui="tooltipUi"
+                          >
+                            <span class="pointer-events-auto flex items-center" @click.stop>
+                              <UIcon name="i-lucide-info" class="size-4 text-muted shrink-0 pointer-events-auto" />
+                            </span>
+                          </UTooltip>
+                        </span>
+                      </template>
+                    </UCheckbox>
+
+                    <div v-if="oncePerDayDisabled" class="mt-2 text-xs text-muted">
+                      Can’t switch this on because some existing days have more than 1 entry.
+                    </div>
                   </div>
                 </div>
 
