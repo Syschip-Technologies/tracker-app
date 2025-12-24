@@ -861,7 +861,9 @@ const colorClass = (state: HabitTileState) => {
     return 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]';
   }
   if (state.color === 'warning') {
-    return 'bg-[var(--habit-tile-warning-bg)] text-[var(--journal-yellow-text)]';
+    // "Partial progress" is still a distinct semantic state (dash mark + fill),
+    // but it uses the same red tone as failures to keep the timeline binary.
+    return 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]';
   }
   if (state.color === 'error') {
     return 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]';
@@ -995,7 +997,7 @@ const measureDayHasReport = (habit: Habit, date: string): boolean => {
 
 const measureFillClass = (color: HabitTileState['color']) => {
   if (color === 'success') return 'bg-[var(--habit-tile-success-bg)]';
-  if (color === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (color === 'warning') return 'bg-[var(--habit-tile-error-bg)]';
   if (color === 'error') return 'bg-[var(--habit-tile-error-bg)]';
   return 'bg-[var(--habit-tile-neutral-bg)]';
 };
@@ -1005,7 +1007,7 @@ const measureBandProgressStyle = (color: HabitTileState['color']) => {
     return { background: 'color-mix(in srgb, var(--habit-tile-success-bg) var(--habit-band-progress-alpha), transparent)' };
   }
   if (color === 'warning') {
-    return { background: 'color-mix(in srgb, var(--habit-tile-warning-bg) var(--habit-band-progress-alpha), transparent)' };
+    return { background: 'color-mix(in srgb, var(--habit-tile-error-bg) var(--habit-band-progress-alpha), transparent)' };
   }
   if (color === 'error') {
     return { background: 'color-mix(in srgb, var(--habit-tile-error-bg) var(--habit-band-progress-alpha), transparent)' };
@@ -1015,14 +1017,14 @@ const measureBandProgressStyle = (color: HabitTileState['color']) => {
 
 const measureTrackClass = (color: HabitTileState['color']) => {
   if (color === 'success') return 'bg-[var(--habit-period-success-bg)]';
-  if (color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
+  if (color === 'warning') return 'bg-[var(--habit-period-error-bg)]';
   if (color === 'error') return 'bg-[var(--habit-period-error-bg)]';
   return 'bg-[var(--journal-neutral-bg)]';
 };
 
 const measureTextClass = (color: HabitTileState['color']) => {
   if (color === 'success') return 'text-[var(--journal-green-text)]';
-  if (color === 'warning') return 'text-[var(--journal-yellow-text)]';
+  if (color === 'warning') return 'text-[var(--journal-red-text)]';
   if (color === 'error') return 'text-[var(--journal-red-text)]';
   return 'text-[var(--journal-neutral-fg)]';
 };
@@ -1036,7 +1038,7 @@ const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boo
 
 const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
   if (color === 'success') return 'bg-[var(--habit-period-success-bg)]';
-  if (color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
+  if (color === 'warning') return 'bg-[var(--habit-period-error-bg)]';
   if (color === 'error') return 'bg-[var(--habit-period-error-bg)]';
   return 'bg-[var(--habit-period-neutral)]';
 };
@@ -1258,7 +1260,7 @@ const groupBandClass = (span: HabitPeriodSpan) => {
   // Period bands: no borders, no ring. Neutral stays neutral;
   // non-neutral uses the journal fill color.
   if (span.color === 'success') return 'bg-[var(--habit-period-success-bg)]';
-  if (span.color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
+  if (span.color === 'warning') return 'bg-[var(--habit-period-error-bg)]';
   if (span.color === 'error') return 'bg-[var(--habit-period-error-bg)]';
   return 'bg-[var(--habit-period-neutral)]';
 };

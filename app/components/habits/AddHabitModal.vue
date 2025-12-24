@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import { z } from 'zod';
 
 const emit = defineEmits<{ save: [habit: any] }>();
@@ -77,11 +77,14 @@ const hydrateFromHabit = (habit: any) => {
       measurementUnit.value = cfg.measured.goalUnit || cfg.measured.unit || '';
     }
   }
+
 };
 
 watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
   if (open && m === 'edit' && habit) {
     hydrateFromHabit(habit);
+    await nextTick();
+    snapshotEditBaseline();
     try {
       await refreshEntryStats();
     } catch (err) {
@@ -103,6 +106,24 @@ watch([mode, targetHabit, isOpen], async ([m, habit, open]) => {
 const isEditMode = computed(() => mode.value === 'edit');
 const initialHabit = ref<any | null>(null);
 const applyScope = ref<'future' | 'history'>('future');
+
+// Snapshot goal/config values at modal open so change detection is stable even if
+// the underlying habit object is mutated by optimistic updates.
+const initialMeasuredGoalSignature = ref<string>('');
+const initialBooleanSignature = ref<string>('');
+const initialGoalDirection = ref<'at-least' | 'at-most'>('at-least');
+
+const booleanSignatureFromForm = () => {
+  const currentCount = toOptionalInt(frequencyCount.value) ?? 1;
+  const currentOncePerDay = Boolean(booleanOncePerDay.value);
+  return `${currentCount}|${currentOncePerDay ? 1 : 0}`;
+};
+
+const snapshotEditBaseline = () => {
+  initialGoalDirection.value = goalDirection.value;
+  initialMeasuredGoalSignature.value = currentGoalSignature.value;
+  initialBooleanSignature.value = booleanSignatureFromForm();
+};
 
 const earliestEntryDate = computed<string | null>(() => {
   const id = initialHabit.value?.id;
@@ -147,14 +168,14 @@ const canEnableOncePerDay = computed(() => {
 const oncePerDayDisabled = computed(() => !booleanOncePerDay.value && !canEnableOncePerDay.value);
 
 		// Form state
-		const title = ref('');
-		const description = ref('');
+const title = ref('');
+const description = ref('');
 		type NumericInputModel = number | string | null;
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
 	const frequencyUnit = ref<'day' | 'week' | 'month'>('day');
 const trackingMode = ref<'boolean' | 'measured'>('boolean');
-const booleanOncePerDay = ref(true);
+const booleanOncePerDay = ref(false);
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
 const goalValue = ref<number | null>(null);
 const goalUnit = ref('');
@@ -398,34 +419,6 @@ const measuredSignature = (opts: {
   return [opts.category || '', fmtSig, valueSig, unitSig, partsSig].join('|');
 };
 
-const initialGoalSignature = computed(() => {
-  const cfg = initialHabit.value?.currentConfig;
-  if (!cfg || cfg.trackingMode !== 'measured' || !cfg.measured) return '';
-  if (cfg.measured.category === 'count') {
-    return measuredSignature({
-      category: 'count',
-      everyCount: cfg.measured.everyCount ?? null,
-      unit: cfg.measured.cadenceUnit
-    });
-  }
-  if (cfg.measured.category === 'time') {
-    return measuredSignature({
-      category: 'time',
-      timeFormat: cfg.measured.timeFormat,
-      goalValue: cfg.measured.goalValue ?? null,
-      goalParts: cfg.measured.goalParts,
-      goalUnit: cfg.measured.goalUnit || cfg.measured.unit,
-      unit: cfg.measured.unit
-    });
-  }
-  return measuredSignature({
-    category: cfg.measured.category,
-    goalValue: cfg.measured.goalValue ?? null,
-    goalUnit: cfg.measured.goalUnit || cfg.measured.unit,
-    unit: cfg.measured.unit
-  });
-});
-
 const currentGoalSignature = computed(() => {
   if (trackingMode.value !== 'measured') return '';
   if (measurementCategory.value === 'time') {
@@ -463,28 +456,28 @@ const currentGoalSignature = computed(() => {
   });
 });
 
-const initialDirection = computed(() => initialHabit.value?.currentConfig?.direction ?? 'at-least');
 const currentDirection = computed(() => goalDirection.value);
 
-const goalChanged = computed(() =>
-  currentGoalSignature.value !== initialGoalSignature.value ||
-  currentDirection.value !== initialDirection.value
-);
+const goalChanged = computed(() => {
+  if (!isEditMode.value) return false;
+  if (trackingMode.value !== 'measured') return false;
+  return (
+    currentGoalSignature.value !== initialMeasuredGoalSignature.value ||
+    currentDirection.value !== initialGoalDirection.value
+  );
+});
 
 	const booleanGoalChanged = computed(() => {
+	  if (!isEditMode.value) return false;
 	  if (trackingMode.value !== 'boolean') return false;
-	  const cfg = initialHabit.value?.currentConfig;
-	  if (!cfg || cfg.trackingMode !== 'boolean' || !cfg.boolean) return false;
-	  const initialCount = cfg.boolean.count ?? 1;
-	  const initialOncePerDay = Boolean((cfg.boolean as any).oncePerDay);
-	  const currentCount = toOptionalInt(frequencyCount.value) ?? 1;
-	  const currentOncePerDay = Boolean(booleanOncePerDay.value);
-	  return currentCount !== initialCount || currentOncePerDay !== initialOncePerDay;
+	  return booleanSignatureFromForm() !== initialBooleanSignature.value;
 	});
 
 const configChangeRequiresScope = computed(() => goalChanged.value || booleanGoalChanged.value);
 const lockedStructure = computed(() => isEditMode.value && hasEntries.value);
 const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'Create Habit');
+
+const scopeSelectorVisible = computed(() => isEditMode.value && hasEntries.value && configChangeRequiresScope.value);
 
 	// Guards to keep dependent fields valid
 	watch(measurementCategory, (category) => {
@@ -825,7 +818,7 @@ watch(isDailyOncePerDay, (v) => {
 		  frequencyInterval.value = 1;
 		  frequencyUnit.value = 'day';
   trackingMode.value = 'boolean';
-  booleanOncePerDay.value = true;
+  booleanOncePerDay.value = false;
   goalDirection.value = 'at-least';
   goalValue.value = null;
   goalUnit.value = '';
@@ -842,6 +835,9 @@ watch(isDailyOncePerDay, (v) => {
 	  endDate.value = null;
 	  applyScope.value = 'future';
 	  initialHabit.value = null;
+  initialMeasuredGoalSignature.value = '';
+  initialBooleanSignature.value = '';
+  initialGoalDirection.value = 'at-least';
 	  showValidation.value = false;
 	  focusedField.value = null;
 	}
@@ -851,10 +847,10 @@ watch(isDailyOncePerDay, (v) => {
   <UModal
     v-model:open="modalOpen"
     size="lg"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-2xl max-h-[80vh] overflow-y-auto z-[90]'}"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-2xl z-[90]' }"
   >
     <template #content>
-      <UCard>
+      <UCard :ui="{ root: 'min-h-0 max-h-[calc(100dvh-4rem)] overflow-y-auto' }">
         <div class="space-y-4 tracking-tight">
           <!-- Header -->
           <div>
@@ -1215,7 +1211,7 @@ watch(isDailyOncePerDay, (v) => {
           </section>
 
           <section
-            v-if="isEditMode && hasEntries && ((trackingMode === 'measured' && goalChanged) || (trackingMode === 'boolean' && booleanGoalChanged))"
+            v-if="scopeSelectorVisible"
             class="pt-2"
           >
             <UFormField label="How should the new goal apply?">
