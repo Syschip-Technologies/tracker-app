@@ -1066,7 +1066,10 @@ const measureGroupTileClass = (habit: Habit, color: HabitTileState['color']) => 
 
 const measureGroupColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
   const span = spanForIndex(habit, index);
-  return span?.color ?? tileStateForUi(habit, date, index).color;
+  // If the period is unresolved (neutral), do not force tile colors — keep
+  // per-day coloring. Only resolved periods override tiles.
+  if (span && span.color !== 'neutral') return span.color;
+  return tileStateForUi(habit, date, index).color;
 };
 
 const measureMarkFor = (habit: Habit, date: string, index: number): string => {
@@ -1090,15 +1093,15 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
     }
   }
 
-  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-  const nonZero = measureDayIsNonZero(habit, date);
+	  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+	  const nonZero = measureDayIsNonZero(habit, date);
 
-	  if (span) {
-	    if (dir === 'at-least') {
-	      if (span.color === 'success') return nonZero ? '✓' : '';
-	      if (span.color === 'warning') return nonZero ? '–' : '×';
-	      return '×';
-	    }
+		  if (span && span.color !== 'neutral') {
+		    if (dir === 'at-least') {
+		      if (span.color === 'success') return nonZero ? '✓' : '';
+		      if (span.color === 'warning') return nonZero ? '–' : '×';
+		      return '×';
+		    }
 
 	    // at-most
 	    if (span.color === 'error') return nonZero ? '×' : '';
@@ -1136,7 +1139,7 @@ const nonMeasureMarkFor = (habit: Habit, date: string, index: number): string =>
   const dir = normalizeGoalDirection(config.direction);
   const nonZero = nonMeasureIsNonZero(habit, date);
 
-  if (span) {
+  if (span && span.color !== 'neutral') {
     if (dir === 'at-least') {
       if (span.color === 'success') return nonZero ? '✓' : '';
       if (span.color === 'warning') return nonZero ? '–' : '×';
@@ -1270,6 +1273,7 @@ const tileStateForUi = (habit: Habit, date: string, index: number): HabitTileSta
   const base = tileStateFor(habit, date);
   const span = spanForIndex(habit, index);
   if (!span) return base;
+  if (span.color === 'neutral') return base;
 
   const entry = byDate.value[date]?.[habit.id];
   const hasReport =
