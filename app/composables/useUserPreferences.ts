@@ -150,6 +150,14 @@ export function useUserPreferences() {
     ...(isDemoMode.value ? {} : cookieDefaults)
   }));
 
+  // Ensure SSR + client hydration both have the correct neutral palette attribute
+  // so CSS tokens apply before any user interaction.
+  useHead({
+    htmlAttrs: {
+      'data-neutral': computed(() => state.value.neutralPalette as unknown as string)
+    }
+  });
+
   const manualUpdatedAt = useState<string | null>('user.preferences.updatedAt', () => null);
   const isHydrated = useState<boolean>('user.preferences.hydrated', () => false);
   const isFetching = useState<boolean>('user.preferences.fetching', () => false);
@@ -263,6 +271,9 @@ export function useUserPreferences() {
         applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
       }
     }
+    // Apply neutral palette immediately so tokens reflect the user's selection on first load,
+    // even before theme toggles or any settings interaction.
+    applyNeutralPalette(state.value.neutralPalette);
     // On a true first load there may be no cache yet, and we still want the selected
     // fonts to be requested immediately (and set CSS vars for consistent rendering).
     try {
