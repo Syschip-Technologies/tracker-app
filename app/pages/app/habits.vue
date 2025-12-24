@@ -1372,115 +1372,42 @@ const prevDateKey = (key: string) => {
   return toKey(d);
 };
 
-const hasEntryReport = (entry: HabitEntry | undefined): boolean => {
-  if (!entry) return false;
-  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
-};
-
-const measuredActualForStreak = (habit: Habit, entry: HabitEntry | undefined): number => {
-  const config = habit.currentConfig;
-  if (!config || config.trackingMode !== 'measured' || !config.measured) return 0;
-  const m = config.measured;
-
-  if (m.category === 'count') return entry?.valueCount ?? 0;
-
-  if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    if (fmt === 'minutes') return (entry?.valueNumber ?? 0) * 60;
-    if (fmt === 'hours') return (entry?.valueNumber ?? 0) * 3600;
-    const parts = entry?.valueParts || {};
-    const hh = Number((parts as any).hh ?? 0);
-    const mm = Number((parts as any).mm ?? 0);
-    const ss = Number((parts as any).ss ?? 0);
-    return hh * 3600 + mm * 60 + ss;
-  }
-
-  return entry?.valueNumber ?? 0;
-};
-
-const measuredGoalForStreak = (habit: Habit): number | null => {
-  const config = habit.currentConfig;
-  if (!config || config.trackingMode !== 'measured' || !config.measured) return null;
-  const m = config.measured;
-
-  if (m.category === 'count') return m.everyCount ?? null;
-
-  if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    if (fmt === 'minutes') return (m.goalValue ?? 0) * 60;
-    if (fmt === 'hours') return (m.goalValue ?? 0) * 3600;
-    if (m.goalParts) {
-      const hh = m.goalParts.hh ?? 0;
-      const mm = m.goalParts.mm ?? 0;
-      const ss = m.goalParts.ss ?? 0;
-      return hh * 3600 + mm * 60 + ss;
-    }
-    return null;
-  }
-
-  return m.goalValue ?? null;
-};
-
-const dayCountsTowardStreak = (habit: Habit, dateKey: string): boolean => {
-  const config = habit.currentConfig;
-  if (!config) return false;
-
-  const entry = byDate.value[dateKey]?.[habit.id];
-  if (!hasEntryReport(entry)) return false;
-
-  const direction = normalizeGoalDirection(config.direction);
-
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    const val = entry?.valueCount ?? 0;
-    if (config.boolean.oncePerDay) {
-      // Explicit 0 means "not done" and breaks streak; >0 counts.
-      return val > 0;
-    }
-    if (direction === 'at-most') {
-      const goal = config.boolean.count || 1;
-      return val <= goal;
-    }
-    // at-least: reward any progress (>0), independent of the period cadence.
-    return val > 0;
-  }
-
-  if (config.trackingMode === 'measured' && config.measured) {
-    const actual = measuredActualForStreak(habit, entry);
-    if (direction === 'at-most') {
-      const goal = measuredGoalForStreak(habit);
-      if (goal == null || goal <= 0) return actual <= 0;
-      return actual <= goal;
-    }
-    // at-least: reward any progress (>0), independent of the period cadence.
-    return actual > 0;
-  }
-
-  return false;
-};
-
 const streakForHabit = (habit: Habit): number => {
   const config = habit.currentConfig;
   if (!config) return 0;
 
+  const entries = entriesByHabit.value[habit.id] || [];
   const today = todayKey.value;
-  const startCursor = (() => {
-    // Rule: streak starts from today only if today is explicitly reported;
-    // otherwise, compute from yesterday.
-    const todayEntry = byDate.value[today]?.[habit.id];
-    return hasEntryReport(todayEntry) ? today : prevDateKey(today);
-  })();
-
+  let cursor = today;
   let streak = 0;
-  let cursor = startCursor;
 
-  // Count consecutive days backward until the first unreported or "break" day.
+  // Safety cap in case of unexpected date math/config issues.
   for (let i = 0; i < 5000; i++) {
     if (cursor < habit.startDate) break;
-    const entry = byDate.value[cursor]?.[habit.id];
-    if (!hasEntryReport(entry)) break;
-    if (!dayCountsTowardStreak(habit, cursor)) break;
-    streak += 1;
-    cursor = prevDateKey(cursor);
+
+    const period = getHabitPeriodStackState(habit, entries, cursor, today);
+    if (period.end < habit.startDate) break;
+
+    if (period.color === 'success') {
+      streak += 1;
+      cursor = prevDateKey(period.start);
+      continue;
+    }
+
+    // Fail-fast should break streak immediately.
+    if (period.color === 'error') break;
+
+    // For incomplete windows (typically the current day / current period),
+    // do not break the streak; instead, compute streak up to the last fully
+    // completed period.
+    const isStrictPast = period.end < today;
+    if (!isStrictPast) {
+      cursor = prevDateKey(period.start);
+      continue;
+    }
+
+    // Strict past but not success: streak ends.
+    break;
   }
 
   return streak;
