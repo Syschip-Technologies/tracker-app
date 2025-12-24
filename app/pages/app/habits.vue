@@ -947,7 +947,8 @@ const countFillFor = (habit: Habit, date: string): number => {
 const countShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   if (dir === 'at-least') return color === 'warning';
-  return color === 'success' || color === 'error';
+  // at-most: show usage progress only while within the limit.
+  return color === 'success';
 };
 
 const normalizeGoalDirection = (dir: unknown): 'at-least' | 'at-most' => {
@@ -1029,9 +1030,8 @@ const measureTextClass = (color: HabitTileState['color']) => {
 const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   if (dir === 'at-least') return color === 'warning';
-  // at-most: show progress for within-limit (green) and over-limit (red),
-  // with fill representing usage (<=100%) or overage (100–200%).
-  return color === 'success' || color === 'error';
+  // at-most: show usage progress only while within the limit.
+  return color === 'success';
 };
 
 const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
