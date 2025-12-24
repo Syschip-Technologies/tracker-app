@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import HabitDayModal from '~/components/habits/HabitDayModal.vue';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
-import { getHabitDayTileState, type HabitTileState, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+import { getHabitDayTileState, type HabitTileState, getHabitPeriodStackState, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
 import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 
@@ -1384,6 +1384,7 @@ const streakForHabit = (habit: Habit): number => {
     if (cursor < habit.startDate) break;
 
     const period = getHabitPeriodStackState(habit, entries, cursor, today);
+    const status = getHabitPeriodStatus(habit, entries, cursor);
     if (period.end < habit.startDate) break;
 
     if (period.color === 'success') {
@@ -1394,6 +1395,30 @@ const streakForHabit = (habit: Habit): number => {
 
     // Fail-fast should break streak immediately.
     if (period.color === 'error') break;
+
+    const includesToday = period.start <= today && period.end >= today;
+    if (includesToday && status.hasReports) {
+      // Current period has an explicit report: count it (or break it) immediately.
+      // Only ignore the current period when it is truly unreported.
+      if (config.trackingMode === 'boolean' && config.boolean?.oncePerDay) {
+        // Once-per-day semantics: "done" counts, explicit 0 breaks.
+        if (status.actual > 0) {
+          streak += 1;
+        }
+        break;
+      }
+
+      const direction = normalizeGoalDirection(config.direction);
+      if (direction === 'at-most' && status.required != null) {
+        if (status.actual <= status.required) {
+          streak += 1;
+          cursor = prevDateKey(period.start);
+          continue;
+        }
+        break;
+      }
+      // at-least only counts when already satisfied (handled above via period.color === 'success')
+    }
 
     // For incomplete windows (typically the current day / current period),
     // do not break the streak; instead, compute streak up to the last fully
