@@ -1375,6 +1375,22 @@ const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 };
 
+const entryHasPositiveProgress = (entry: HabitEntry | undefined | null): boolean => {
+  if (!entry) return false;
+  if (entry.valueCount != null) return entry.valueCount > 0;
+  if (entry.valueNumber != null) return entry.valueNumber > 0;
+  if (entry.valueParts != null) {
+    const parts = entry.valueParts as unknown;
+    if (parts && typeof parts === 'object') {
+      const hh = Number((parts as any).hh ?? 0);
+      const mm = Number((parts as any).mm ?? 0);
+      const ss = Number((parts as any).ss ?? 0);
+      return hh > 0 || mm > 0 || ss > 0;
+    }
+  }
+  return false;
+};
+
 const dayCountsTowardStreak = (habit: Habit, dateKey: string): boolean => {
   const config = habit.currentConfig;
   if (!config) return false;
@@ -1383,13 +1399,22 @@ const dayCountsTowardStreak = (habit: Habit, dateKey: string): boolean => {
   if (!hasEntryReport(entry)) return false;
 
   const dir = normalizeGoalDirection(config.direction);
-  const state = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
 
-  // For streaks we reward "daily progress":
-  // - at-least: count both partial (warning) and met (success) days.
-  // - at-most: count only days within the cap (success).
-  if (dir === 'at-most') return state.color === 'success';
-  return state.color === 'success' || state.color === 'warning';
+  // For cadence goals (week/month or multi-day windows), the streak must stop
+  // immediately once the current period has failed (e.g. at-most exceeded).
+  // We still let users build streak *during* an unresolved period, but only
+  // while it remains non-failed.
+  const period = getHabitPeriodStackState(habit, entriesByHabit.value[habit.id] || [], dateKey, todayKey.value);
+  if (dir === 'at-most') {
+    if (period.color === 'error') return false;
+    // Any explicit report counts as a "good day" while still within the cap.
+    return true;
+  }
+
+  // at-least: break streak if a completed period failed (warning/error),
+  // otherwise count only days with positive progress.
+  if (period.color === 'warning' || period.color === 'error') return false;
+  return entryHasPositiveProgress(entry);
 };
 
 const streakForHabit = (habit: Habit): number => {
