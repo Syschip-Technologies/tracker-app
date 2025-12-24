@@ -348,7 +348,7 @@ body {
   appearance: none;
   width: calc(100% - 1.6rem);
   height: 10px;
-  border-radius: 9999px;
+  /* border-radius: 9999px; */
   background-color: transparent;
   border: none;
   z-index: 10;

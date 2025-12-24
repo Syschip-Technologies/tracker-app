@@ -729,12 +729,24 @@ const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
 
   const entry = byDate.value[date]?.[habit.id];
   const labelDate = formatDayLabel(date);
+  const hasReport = entry != null && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null);
+  const isPast = date < todayKey.value;
+  const missedIsNotDone = habit.missedEntryMode === 'not-done';
 
   // Once-per-day boolean habits use done / not done / unreported tooltips.
   if (config.trackingMode === 'boolean' && config.boolean?.oncePerDay) {
-    const hasReport = entry?.valueCount != null;
-    if (!hasReport) return `Unreported on ${labelDate}`;
+    if (!hasReport) {
+      if (isPast && missedIsNotDone) return `Not done on ${labelDate}`;
+      return `Unreported on ${labelDate}`;
+    }
     return (entry.valueCount ?? 0) > 0 ? `Done on ${labelDate}` : `Not done on ${labelDate}`;
+  }
+
+  // For missing entries that should be treated as neutral (or days that are not
+  // yet in the past), prefer an explicit unreported tooltip rather than showing
+  // "0 / goal".
+  if (!hasReport && (!isPast || !missedIsNotDone)) {
+    return `Unreported on ${labelDate}`;
   }
 
   // For single-day cadence, show progress vs goal (when available).
@@ -863,6 +875,79 @@ const isMeasureStyleHabit = (habit: Habit): boolean => {
   if (!config) return false;
   if (config.trackingMode !== 'measured' || !config.measured) return false;
   return config.measured.category !== 'count';
+};
+
+const isMeasuredCountHabit = (habit: Habit): boolean => {
+  const config = habit.currentConfig;
+  if (!config) return false;
+  if (config.trackingMode !== 'measured' || !config.measured) return false;
+  return config.measured.category === 'count';
+};
+
+const isCountBandHabit = (habit: Habit): boolean => {
+  const config = habit.currentConfig;
+  if (!config) return false;
+  if (config.trackingMode === 'boolean') return true;
+  return isMeasuredCountHabit(habit);
+};
+
+const isCountTileHabit = (habit: Habit): boolean => {
+  const config = habit.currentConfig;
+  if (!config) return false;
+  // "Count" UI applies to:
+  // - boolean habits that can be logged multiple times per period (not once-per-day)
+  // - measured habits in "count" category
+  if (isMeasuredCountHabit(habit)) return true;
+  if (config.trackingMode !== 'boolean' || !config.boolean) return false;
+  return !config.boolean.oncePerDay;
+};
+
+const nonMeasureHasReport = (habit: Habit, date: string): boolean => {
+  const entry = byDate.value[date]?.[habit.id];
+  if (!entry) return false;
+  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+};
+
+const nonMeasureIsNonZero = (habit: Habit, date: string): boolean => {
+  const config = habit.currentConfig;
+  if (!config) return false;
+  const entry = byDate.value[date]?.[habit.id];
+  if (!entry) return false;
+  // Boolean + measured-count both store their numeric count in valueCount.
+  return (entry.valueCount ?? 0) > 0;
+};
+
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+
+const countFillFor = (habit: Habit, date: string): number => {
+  const config = habit.currentConfig;
+  if (!config) return 0;
+
+  const entry = byDate.value[date]?.[habit.id];
+  const actual = entry?.valueCount ?? 0;
+
+  const required = (() => {
+    if (config.trackingMode === 'boolean' && config.boolean) return config.boolean.count || 1;
+    if (config.trackingMode === 'measured' && config.measured && config.measured.category === 'count') {
+      return config.measured.everyCount ?? null;
+    }
+    return null;
+  })();
+  if (required == null || required <= 0) return actual > 0 ? 1 : 0;
+
+  const dir = normalizeGoalDirection(config.direction);
+  if (dir === 'at-most') {
+    const ratio = actual / required;
+    return ratio <= 1 ? clamp01(ratio) : clamp01(ratio - 1);
+  }
+  // at-least
+  return clamp01(actual / required);
+};
+
+const countShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
+  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+  if (dir === 'at-least') return color === 'warning';
+  return color === 'success' || color === 'error';
 };
 
 const normalizeGoalDirection = (dir: unknown): 'at-least' | 'at-most' => {
@@ -1029,9 +1114,42 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
 };
 
 const nonMeasureMarkFor = (habit: Habit, date: string, index: number): string => {
-  const state = tileStateForUi(habit, date, index);
-  if (state.badge != null) return state.badge;
-  const color = state.color;
+  const config = habit.currentConfig;
+  if (!config) return '';
+
+  const span = spanForIndex(habit, index);
+  const isPast = date < todayKey.value;
+  const missedIsNotDone = habit.missedEntryMode === 'not-done';
+  const hasReport = nonMeasureHasReport(habit, date);
+  const allowMissingInGroup = !!span && span.color !== 'neutral';
+
+  // Suppress marks for "neutral missed days" (and for any unreported
+  // non-past days), so the grid doesn't imply a failure when we intentionally
+  // treat missing entries as neutral.
+  if (!hasReport) {
+    if (!allowMissingInGroup) {
+      if (!isPast) return '';
+      if (!missedIsNotDone) return '';
+    }
+  }
+
+  const dir = normalizeGoalDirection(config.direction);
+  const nonZero = nonMeasureIsNonZero(habit, date);
+
+  if (span) {
+    if (dir === 'at-least') {
+      if (span.color === 'success') return nonZero ? '✓' : '';
+      if (span.color === 'warning') return nonZero ? '–' : '×';
+      return '×';
+    }
+
+    // at-most
+    if (span.color === 'error') return nonZero ? '×' : '';
+    // success or neutral fallback: 0 is "good", non-zero is a dash.
+    return nonZero ? '–' : '✓';
+  }
+
+  const color = tileStateForUi(habit, date, index).color;
   if (color === 'success') return '✓';
   if (color === 'warning') return '–';
   if (color === 'error') return '×';
@@ -1555,23 +1673,28 @@ async function handleDeleteHabit(habit: Habit) {
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
-	                          <div
-	                            class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
-	                            :class="[
-	                              bandXClass(),
-	                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
-	                              groupBandShapeClass(span)
-	                            ]"
-	                          >
-		                            <div
-		                              v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
-		                              class="absolute inset-y-0 left-0"
-		                              :style="[percentStyle(span.fill), measureBandProgressStyle(span.color)]"
-		                            />
-		                          </div>
-		                        </UTooltip>
-		                      </div>
-	                    </div>
+		                          <div
+		                            class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
+		                            :class="[
+		                              bandXClass(),
+		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
+		                              groupBandShapeClass(span)
+		                            ]"
+		                          >
+			                            <div
+			                              v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
+			                              class="absolute inset-y-0 left-0"
+			                              :style="[percentStyle(span.fill), measureBandProgressStyle(span.color)]"
+			                            />
+			                            <div
+			                              v-else-if="!isMeasureStyleHabit(habit) && isCountBandHabit(habit) && countShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
+			                              class="absolute inset-y-0 left-0"
+			                              :style="[percentStyle(span.fill), measureBandProgressStyle(span.color)]"
+			                            />
+			                          </div>
+			                        </UTooltip>
+			                      </div>
+		                    </div>
 
                     <div
                       v-for="(d, dIdx) in visibleDays"
@@ -1582,24 +1705,44 @@ async function handleDeleteHabit(habit: Habit) {
                         v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
-	                        <button
-	                          class="relative rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
-	                          :class="[
-	                            isMeasureStyleHabit(habit) ? 'relative overflow-hidden' : '',
-	                            isMeasureStyleHabit(habit)
-	                              ? (measureTileInGroup(habit, dIdx)
-	                                  ? measureGroupTileClass(habit, measureGroupColorFor(habit, d, dIdx))
-	                                  : measureTileClass(habit, measureGroupColorFor(habit, d, dIdx)))
-	                              : colorClass(tileStateForUi(habit, d, dIdx)),
-	                            todayRingClass(d === todayKey),
-	                            'h-10 w-10'
-	                          ]"
-	                          @click="openModal(habit, d)"
-		                        >
-		                          <div
-		                            v-if="isMeasureStyleHabit(habit) && !measureTileInGroup(habit, dIdx) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx))"
-		                            class="absolute inset-0"
-		                          >
+		                        <button
+		                          class="relative rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+		                          :class="[
+		                            (isMeasureStyleHabit(habit) ||
+		                              (isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color)))
+		                              ? 'relative overflow-hidden'
+		                              : '',
+		                            isMeasureStyleHabit(habit)
+		                              ? (measureTileInGroup(habit, dIdx)
+		                                  ? measureGroupTileClass(habit, measureGroupColorFor(habit, d, dIdx))
+		                                  : measureTileClass(habit, measureGroupColorFor(habit, d, dIdx)))
+		                              : (isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color))
+		                                  ? `bg-transparent ${measureTextClass(tileStateForUi(habit, d, dIdx).color)}`
+		                                  : colorClass(tileStateForUi(habit, d, dIdx)),
+		                            todayRingClass(d === todayKey),
+		                            'h-10 w-10'
+		                          ]"
+		                          @click="openModal(habit, d)"
+			                        >
+			                          <div
+			                            v-if="isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color)"
+			                            class="absolute inset-0"
+			                          >
+			                            <div
+			                              class="absolute inset-y-0 left-0"
+			                              :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
+			                              :style="percentStyle(countFillFor(habit, d))"
+			                            />
+			                            <div
+			                              class="absolute inset-y-0 right-0"
+			                              :class="measureTrackClass(tileStateForUi(habit, d, dIdx).color)"
+			                              :style="remainderLeftStyle(countFillFor(habit, d))"
+			                            />
+			                          </div>
+			                          <div
+			                            v-if="isMeasureStyleHabit(habit) && !measureTileInGroup(habit, dIdx) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx))"
+			                            class="absolute inset-0"
+			                          >
 		                            <div
 		                              class="absolute inset-y-0 left-0"
 		                              :class="measureFillClass(measureGroupColorFor(habit, d, dIdx))"
