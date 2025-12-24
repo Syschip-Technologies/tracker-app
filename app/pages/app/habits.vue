@@ -1399,6 +1399,7 @@ const dayCountsTowardStreak = (habit: Habit, dateKey: string): boolean => {
   if (!hasEntryReport(entry)) return false;
 
   const dir = normalizeGoalDirection(config.direction);
+  const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
 
   // For cadence goals (week/month or multi-day windows), the streak must stop
   // immediately once the current period has failed (e.g. at-most exceeded).
@@ -1407,8 +1408,9 @@ const dayCountsTowardStreak = (habit: Habit, dateKey: string): boolean => {
   const period = getHabitPeriodStackState(habit, entriesByHabit.value[habit.id] || [], dateKey, todayKey.value);
   if (dir === 'at-most') {
     if (period.color === 'error') return false;
-    // Any explicit report counts as a "good day" while still within the cap.
-    return true;
+    // Count the day only when the day itself is within the cap (for once-per-day
+    // habits, an explicit "not done" is an error day and should break streak).
+    return dayState.color === 'success';
   }
 
   // at-least: break streak if a completed period failed (warning/error),
