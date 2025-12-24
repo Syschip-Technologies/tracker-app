@@ -1387,28 +1387,31 @@ const streakForHabit = (habit: Habit): number => {
     const status = getHabitPeriodStatus(habit, entries, cursor);
     if (period.end < habit.startDate) break;
 
-    if (period.color === 'success') {
-      streak += 1;
+    const isCurrentPeriod = period.start <= today && period.end >= today;
+
+    // If we're looking at the current period and it has no explicit reports,
+    // compute the streak as-of the previous day/period.
+    if (isCurrentPeriod && !status.hasReports) {
       cursor = prevDateKey(period.start);
       continue;
     }
 
-    // Fail-fast should break streak immediately.
-    if (period.color === 'error') break;
-
-    const includesToday = period.start <= today && period.end >= today;
-    if (includesToday && status.hasReports) {
-      // Current period has an explicit report: count it (or break it) immediately.
-      // Only ignore the current period when it is truly unreported.
+    // Special handling for the current day/period once the user has entered
+    // something today: include today immediately for single-day periods.
+    if (isCurrentPeriod && status.hasReports && !usesMultiDayCadence(habit)) {
+      // Once-per-day boolean: "done" counts, explicit 0 breaks.
       if (config.trackingMode === 'boolean' && config.boolean?.oncePerDay) {
-        // Once-per-day semantics: "done" counts, explicit 0 breaks.
         if (status.actual > 0) {
           streak += 1;
+          cursor = prevDateKey(period.start);
+          continue;
         }
         break;
       }
 
       const direction = normalizeGoalDirection(config.direction);
+      // For at-most single-day goals, count today as soon as it is reported
+      // and still within the limit. (If it exceeds, streak breaks.)
       if (direction === 'at-most' && status.required != null) {
         if (status.actual <= status.required) {
           streak += 1;
@@ -1417,8 +1420,18 @@ const streakForHabit = (habit: Habit): number => {
         }
         break;
       }
-      // at-least only counts when already satisfied (handled above via period.color === 'success')
+      // at-least single-day goals are already handled via period.color === 'success'
+      // once they are met (which can happen before the day ends).
     }
+
+    if (period.color === 'success') {
+      streak += 1;
+      cursor = prevDateKey(period.start);
+      continue;
+    }
+
+    // Fail-fast should break streak immediately.
+    if (period.color === 'error') break;
 
     // For incomplete windows (typically the current day / current period),
     // do not break the streak; instead, compute streak up to the last fully
