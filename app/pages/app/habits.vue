@@ -1372,42 +1372,55 @@ const prevDateKey = (key: string) => {
   return toKey(d);
 };
 
+const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
+  if (!entry) return false;
+  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+};
+
+const dayCountsTowardStreak = (habit: Habit, dateKey: string): boolean => {
+  const config = habit.currentConfig;
+  if (!config) return false;
+
+  const entry = byDate.value[dateKey]?.[habit.id];
+  if (!hasEntryReport(entry)) return false;
+
+  const dir = normalizeGoalDirection(config.direction);
+  const state = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
+
+  // For streaks we reward "daily progress":
+  // - at-least: count both partial (warning) and met (success) days.
+  // - at-most: count only days within the cap (success).
+  if (dir === 'at-most') return state.color === 'success';
+  return state.color === 'success' || state.color === 'warning';
+};
+
 const streakForHabit = (habit: Habit): number => {
   const config = habit.currentConfig;
   if (!config) return 0;
 
-  const entries = entriesByHabit.value[habit.id] || [];
   const today = todayKey.value;
-  let cursor = today;
+  const todayEntry = byDate.value[today]?.[habit.id];
+
+  // Include today only if the user has explicitly reported it; otherwise base
+  // the streak on yesterday.
+  let cursor = hasEntryReport(todayEntry) ? today : prevDateKey(today);
+  if (habit.endDate && cursor > habit.endDate) cursor = habit.endDate;
   let streak = 0;
 
   // Safety cap in case of unexpected date math/config issues.
   for (let i = 0; i < 5000; i++) {
     if (cursor < habit.startDate) break;
-
-    const period = getHabitPeriodStackState(habit, entries, cursor, today);
-    if (period.end < habit.startDate) break;
-
-    if (period.color === 'success') {
-      streak += 1;
-      cursor = prevDateKey(period.start);
+    if (habit.endDate && cursor > habit.endDate) {
+      cursor = prevDateKey(cursor);
       continue;
     }
 
-    // Fail-fast should break streak immediately.
-    if (period.color === 'error') break;
+    const entry = byDate.value[cursor]?.[habit.id];
+    if (!hasEntryReport(entry)) break;
 
-    // For incomplete windows (typically the current day / current period),
-    // do not break the streak; instead, compute streak up to the last fully
-    // completed period.
-    const isStrictPast = period.end < today;
-    if (!isStrictPast) {
-      cursor = prevDateKey(period.start);
-      continue;
-    }
-
-    // Strict past but not success: streak ends.
-    break;
+    if (!dayCountsTowardStreak(habit, cursor)) break;
+    streak += 1;
+    cursor = prevDateKey(cursor);
   }
 
   return streak;
