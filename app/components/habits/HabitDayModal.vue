@@ -575,7 +575,7 @@ async function confirm() {
     :open="props.open"
     :dismissible="true"
     @update:open="emit('update:open', $event)"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-xl z-[90]' }"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
   >
 	    <template #content>
 	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
@@ -616,9 +616,9 @@ async function confirm() {
         </div>
 	
 	        <div class="rounded-lg border border-default/60 overflow-hidden">
-	          <div class="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-default/60">
+	          <div class="grid grid-cols-1 divide-y divide-default/60">
 		            <!-- Summary -->
-		            <div class="p-8 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
+		            <div class="p-7 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
 		              <p class="font-semibold tracking-[2px] text-md text-left">
 		                {{ recordedSentence }}
 		              </p>
