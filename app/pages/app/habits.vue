@@ -20,9 +20,10 @@ const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
 };
 
 const formatCadenceSlash = (interval: number, unit: string) => {
-  const unitShort = unit === 'week' ? 'W' : unit === 'month' ? 'M' : 'D';
   const n = Number.isFinite(interval) && interval > 0 ? Math.trunc(interval) : 1;
-  return `/ ${n}${unitShort}`;
+  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
+  const label = n === 1 ? base : `${base}s`;
+  return `/ ${n} ${label}`;
 };
 
 const formatGoalDirectionToken = (dir: any) => (normalizeDirection(dir) === 'at-most' ? 'At most' : 'At least');
