@@ -72,6 +72,25 @@ const hydrateFromHabit = (habit: any) => {
       customCountLabel.value = cfg.measured.customCountLabel || false;
       customCountSingular.value = cfg.measured.countLabelSingular || '';
       customCountPlural.value = cfg.measured.countLabelPlural || '';
+
+      // Derive preset for the Quantity UI.
+      const s = (customCountSingular.value || '').trim().toLowerCase();
+      const p = (customCountPlural.value || '').trim().toLowerCase();
+      if (!customCountLabel.value) {
+        quantityPreset.value = 'times';
+      } else if (s === 'step' && p === 'steps') {
+        quantityPreset.value = 'steps';
+      } else if (s === 'rep' && p === 'reps') {
+        quantityPreset.value = 'reps';
+      } else if (s === 'page' && p === 'pages') {
+        quantityPreset.value = 'pages';
+      } else if (s === 'cup' && p === 'cups') {
+        quantityPreset.value = 'cups';
+      } else if (s === 'serving' && p === 'servings') {
+        quantityPreset.value = 'servings';
+      } else {
+        quantityPreset.value = 'custom';
+      }
     } else {
       goalValue.value = cfg.measured.goalValue ?? null;
       measurementUnit.value = cfg.measured.goalUnit || cfg.measured.unit || '';
@@ -257,14 +276,66 @@ const isDailyOncePerDay = computed(() => {
 
 type MeasurementCategory = 'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money';
 
-const measurementCategoryItems: Array<{ label: string; value: MeasurementCategory }> = [
+const measurementCategoryItems = [
   { label: 'Time', value: 'time' },
   { label: 'Distance', value: 'distance' },
   { label: 'Volume', value: 'volume' },
   { label: 'Weight', value: 'weight' },
   { label: 'Energy', value: 'energy' },
-  { label: 'Money', value: 'money' }
-];
+  { label: 'Money', value: 'money' },
+  { type: 'separator' },
+  { label: 'Quantity', value: 'count' }
+] as any[];
+
+type QuantityPreset = 'times' | 'steps' | 'reps' | 'pages' | 'cups' | 'servings' | 'custom';
+const quantityPreset = ref<QuantityPreset>('times');
+const quantityPresetOptions = [
+  { label: 'Times', value: 'times' },
+  { label: 'Steps', value: 'steps' },
+  { label: 'Reps', value: 'reps' },
+  { label: 'Pages', value: 'pages' },
+  { label: 'Cups', value: 'cups' },
+  { label: 'Servings', value: 'servings' },
+  { type: 'separator' },
+  { label: 'Custom…', value: 'custom' }
+] as any[];
+
+const applyQuantityPreset = (preset: QuantityPreset) => {
+  if (preset === 'times') {
+    customCountLabel.value = false;
+    customCountSingular.value = '';
+    customCountPlural.value = '';
+    return;
+  }
+
+  customCountLabel.value = true;
+  if (preset === 'custom') {
+    // Keep whatever the user typed; if they are switching from Times,
+    // provide a sensible starting point.
+    if (!customCountSingular.value.trim()) customCountSingular.value = 'unit';
+    if (!customCountPlural.value.trim()) customCountPlural.value = 'units';
+    return;
+  }
+
+  const map: Record<Exclude<QuantityPreset, 'times' | 'custom'>, { singular: string; plural: string }> = {
+    steps: { singular: 'step', plural: 'steps' },
+    reps: { singular: 'rep', plural: 'reps' },
+    pages: { singular: 'page', plural: 'pages' },
+    cups: { singular: 'cup', plural: 'cups' },
+    servings: { singular: 'serving', plural: 'servings' }
+  };
+  const next = map[preset as Exclude<QuantityPreset, 'times' | 'custom'>];
+  if (next) {
+    customCountSingular.value = next.singular;
+    customCountPlural.value = next.plural;
+  }
+};
+
+watch(quantityPreset, (preset) => {
+  if (trackingMode.value !== 'measured') return;
+  if (measurementCategory.value !== 'count') return;
+  applyQuantityPreset(preset);
+});
 
 const measurementUnitsMap: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string; description: string }>> = {
   time: [
@@ -480,11 +551,14 @@ const primaryButtonLabel = computed(() => isEditMode.value ? 'Save Changes' : 'C
 const scopeSelectorVisible = computed(() => isEditMode.value && hasEntries.value && configChangeRequiresScope.value);
 
 	// Guards to keep dependent fields valid
-	watch(measurementCategory, (category) => {
-	  if (category === 'count') {
-	    measurementUnit.value = '';
+watch(measurementCategory, (category) => {
+  if (category === 'count') {
+    measurementUnit.value = '';
     goalUnit.value = '';
     goalValue.value = null;
+    if (!quantityPreset.value) {
+      quantityPreset.value = 'times';
+    }
     return;
   }
   const next = measurementUnitOptions.value[0]?.value || '';
@@ -593,6 +667,12 @@ const measuredGoalValueInvalid = computed(() => {
   if (measurementCategory.value === 'time') return false;
   return !goalValue.value;
 });
+const measuredQuantityGoalInvalid = computed(() => {
+  if (trackingMode.value !== 'measured') return false;
+  if (measurementCategory.value !== 'count') return false;
+  const n = Number(measurementEveryCount.value);
+  return !Number.isFinite(n) || n <= 0;
+});
 const measuredGoalTimeValueInvalid = computed(() => {
   if (trackingMode.value !== 'measured') return false;
   if (measurementCategory.value !== 'time') return false;
@@ -607,6 +687,12 @@ const frequencyCountLabel = computed(() => (toOptionalInt(frequencyCount.value) 
 	  if (trackingMode.value === 'boolean') {
 	    if (booleanCountInvalid.value) return false;
 	    if (booleanIntervalInvalid.value) return false;
+	  }
+	  if (trackingMode.value === 'measured' && measurementCategory.value === 'count') {
+	    if (measuredQuantityGoalInvalid.value) return false;
+	    if (customCountLabel.value) {
+	      if (!customCountSingular.value.trim() || !customCountPlural.value.trim()) return false;
+	    }
 	  }
 	  if (trackingMode.value === 'measured' && measurementCategory.value !== 'count') {
 	    if (measurementCategory.value === 'time') {
@@ -647,7 +733,7 @@ const measuredGoalSchema = z.object({
 });
 
 const measurementSchema = z.union([
-  z.object({ category: z.literal('count'), count: z.object({ amount: z.number().int().min(1).max(10), interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']), labels: z.object({ singular: z.string(), plural: z.string() }) }) }),
+  z.object({ category: z.literal('count'), count: z.object({ amount: z.number().int().min(1).max(1_000_000_000), interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']), labels: z.object({ singular: z.string().min(1), plural: z.string().min(1) }) }) }),
   z.object({ category: z.literal('time') }).and(timeSchema),
   z.object({ category: z.enum(['distance','volume','weight','energy','money']), goal: measuredGoalSchema, unit: z.string().min(1), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) })
 ]);
@@ -1012,7 +1098,7 @@ watch(isDailyOncePerDay, (v) => {
                         class="w-auto min-w-24"
                       >
                         <template #item-label="{ item }">
-                          <span class="flex items-center gap-1.5">
+                          <span v-if="item.type !== 'separator'" class="flex items-center gap-1.5">
                             <span>{{ item.label }}</span>
                           </span>
                         </template>
@@ -1055,7 +1141,30 @@ watch(isDailyOncePerDay, (v) => {
                       </template>
                     </USelectMenu>
                     <template v-if="measurementCategory === 'count'">
-                      <USelect v-model="measurementEveryCount" :items="countOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                      <UInput
+                        v-model.number="measurementEveryCount"
+                        type="number"
+                        inputmode="numeric"
+                        size="md"
+                        class="w-24 sm:w-32 shrink-0"
+                        :min="1"
+                        :max="1_000_000_000"
+                        :step="1"
+                        :highlight="showInvalidHighlight('measuredQuantityGoal', measuredQuantityGoalInvalid)"
+                        :color="showInvalidHighlight('measuredQuantityGoal', measuredQuantityGoalInvalid) ? 'error' : undefined"
+                        @focusin="focusedField = 'measuredQuantityGoal'"
+                        @focusout="focusedField = null"
+                      />
+                      <USelectMenu
+                        v-model="quantityPreset"
+                        :items="quantityPresetOptions"
+                        value-key="value"
+                        label-key="label"
+                        size="md"
+                        :search-input="false"
+                        :content="dropdownContent"
+                        class="w-auto min-w-0"
+                      />
                       <span class="text-sm text-default font-medium shrink-0">{{ countLabelDisplay }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
                       <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
@@ -1128,16 +1237,9 @@ watch(isDailyOncePerDay, (v) => {
                       <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                     </template>
                   </div>
-                  <div v-if="measurementCategory === 'count'" class="flex items-center gap-2">
-                    <USwitch v-model="customCountLabel" size="sm" />
-                    <span class="text-sm text-default">Custom Label</span>
-                    <UTooltip text="rename “time/times” (e.g., set/sets, lap/laps)." :ui="tooltipUi">
-                      <UIcon name="i-lucide-info" class="size-4 text-muted" />
-                    </UTooltip>
-                  </div>
-                  <div v-if="measurementCategory === 'count' && customCountLabel" class="flex flex-col sm:flex-row gap-3">
-                    <UInput v-model="customCountSingular" placeholder="singular (e.g., set)" />
-                    <UInput v-model="customCountPlural" placeholder="plural (e.g., sets)" />
+                  <div v-if="measurementCategory === 'count' && quantityPreset === 'custom'" class="flex flex-col sm:flex-row gap-3">
+                    <UInput v-model="customCountSingular" placeholder="singular (e.g., step)" />
+                    <UInput v-model="customCountPlural" placeholder="plural (e.g., steps)" />
                   </div>
                 </div>
               </div>
