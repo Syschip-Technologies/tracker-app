@@ -1691,13 +1691,14 @@ async function handleDeleteHabit(habit: Habit) {
 		                      <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
 	                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
 	                    </div>
-	                    <UDropdownMenu
-	                      :items="[[ 
-	                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
-	                        { label: 'Show chart', icon: 'i-lucide-bar-chart-3', disabled: !habit.hasEntries, onSelect: () => openChart(habit) },
-	                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
-	                      ]]"
-	                    >
+			                    <UDropdownMenu
+			                      :items="[[ 
+			                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', disabled: !habit.hasEntries, onSelect: () => openChart(habit) },
+			                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
+			                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
+			                      ]]"
+			                      :ui="{ content: 'w-max min-w-max' }"
+			                    >
 	                      <UButton
                         icon="i-lucide-more-vertical"
                         color="neutral"
