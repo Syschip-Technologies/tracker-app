@@ -624,40 +624,49 @@ async function confirm() {
 		              </p>
 		            </div>
 
-		            <!-- Entries -->
-		            <div :class="['p-4', trackingMode === 'boolean' && isOncePerDay ? 'flex flex-col' : '']">
-			              <div class="flex items-center justify-between gap-2">
-			                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-			                  {{ trackingMode === 'boolean' && isOncePerDay ? 'Entry' : 'Entries' }}
-			                </div>
-		                <div
-	                    v-if="(trackingMode === 'measured' || (trackingMode === 'boolean' && !isOncePerDay)) && entryCount > 1"
-	                    class="text-xs text-muted"
-	                  >
-	                  {{ entryCount }}
-                    </div>
-                  </div>
-                  
-				            <template v-if="trackingMode === 'boolean'">
-		                    <div v-if="isOncePerDay" class="flex-1 flex items-center">
-		                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
-		                        <template #label>
-		                          <span class="text-sm text-default font-medium leading-none">
-		                            {{ oncePerDayDone ? 'Done' : 'Not done' }}
-		                          </span>
-		                        </template>
-		                      </UCheckbox>
-		                    </div>
+			            <!-- Entries -->
+			            <div
+			              :class="[
+			                'p-4',
+			                trackingMode === 'boolean' && isOncePerDay ? 'flex flex-col' : ''
+			              ]"
+			            >
+				              <div class="grid grid-cols-3 items-center gap-2">
+				                <div />
+				                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted text-center">
+				                  {{ trackingMode === 'boolean' && isOncePerDay ? 'Entry' : 'Entries' }}
+				                </div>
+				                <div class="text-right">
+				                  <span
+				                    v-if="(trackingMode === 'measured' || (trackingMode === 'boolean' && !isOncePerDay)) && entryCount > 1"
+				                    class="text-xs text-muted"
+				                  >
+				                    {{ entryCount }}
+				                  </span>
+				                </div>
+				              </div>
+	                  
+					            <template v-if="trackingMode === 'boolean'">
+			                    <div v-if="isOncePerDay" class="mt-5 flex-1 flex items-center justify-center">
+			                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
+			                        <template #label>
+			                          <span class="text-sm text-default font-medium leading-none">
+			                            {{ oncePerDayDone ? 'Done' : 'Not done' }}
+			                          </span>
+			                        </template>
+			                      </UCheckbox>
+			                    </div>
 
-                    <div v-else class="mt-3 space-y-2 text-md">
-                      <div
-                        v-for="idx in entryIndices"
-                        :key="idx"
-                        class="flex items-center gap-2"
-                      >
-                        <UInput
-                          v-model.number="entries[idx]"
-                          type="number"
+	                    <div v-else class="mt-5 flex flex-col items-center">
+	                      <div class="w-fit space-y-2 text-md">
+	                        <div
+	                          v-for="idx in entryIndices"
+	                          :key="idx"
+	                          class="flex items-center justify-center gap-2"
+	                      >
+	                        <UInput
+	                          v-model.number="entries[idx]"
+	                          type="number"
                           inputmode="numeric"
                           class="w-fit text-right tabular-nums"
                           :style="numberInputStyle(entries[idx])"
@@ -673,42 +682,44 @@ async function confirm() {
                           color="neutral"
                           variant="ghost"
                           size="xs"
-                          @click="removeEntry(idx)"
-                        />
-                      </div>
+	                          @click="removeEntry(idx)"
+	                        />
+	                      </div>
 
-                      <div class="pt-1">
-                        <div class="border-t border-default/40 pt-2">
-                          <div class="flex items-center justify-between gap-3">
-                            <UButton
-                              color="neutral"
-                              variant="ghost"
-                              size="sm"
-                              :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
-                              class="-ml-2 px-2"
-                              @click="addEntry"
-                            >
-                              + Add entry
-                            </UButton>
-                            <span v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="text-xs text-muted">
-                              Max {{ MAX_ENTRIES_PER_DAY }}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-			              </template>
+	                        <div class="pt-3">
+	                          <div class="border-t border-default/40 pt-3">
+	                            <div class="flex flex-col items-center gap-2">
+	                              <UButton
+	                                color="neutral"
+	                                variant="ghost"
+	                                size="sm"
+	                                :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
+	                                class="px-2"
+	                                @click="addEntry"
+	                              >
+	                                + Add entry
+	                              </UButton>
+	                              <span v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="text-xs text-muted">
+	                                Max {{ MAX_ENTRIES_PER_DAY }}
+	                              </span>
+	                            </div>
+	                          </div>
+	                        </div>
+	                      </div>
+	                    </div>
+				              </template>
 
-		              <template v-else>
-		                <div class="mt-3 space-y-2 text-md">
-		                  <div
-		                    v-for="idx in entryIndices"
-		                    :key="idx"
-	                    class="flex items-center gap-2"
-	                  >
-	                    <template v-if="isTimePartsFormat">
-	                      <div class="flex items-center gap-2">
-	                        <TimePartsInput
+			              <template v-else>
+			                <div class="mt-5 flex flex-col items-center">
+			                  <div class="w-fit space-y-2 text-md">
+			                    <div
+			                      v-for="idx in entryIndices"
+			                      :key="idx"
+		                      class="flex items-center justify-center gap-2"
+		                    >
+		                    <template v-if="isTimePartsFormat">
+		                      <div class="flex items-center gap-2">
+		                        <TimePartsInput
 	                          v-model="entriesParts[idx]"
 	                          :format="measuredFormatLower"
 	                        />
@@ -736,34 +747,35 @@ async function confirm() {
 	                      color="neutral"
 	                      variant="ghost"
 	                      size="xs"
-	                      @click="removeEntry(idx)"
-	                    />
-	                  </div>
+		                      @click="removeEntry(idx)"
+		                    />
+		                  </div>
 
-	                  <div class="pt-1">
-	                    <div class="border-t border-default/40 pt-2">
-	                      <div class="flex items-center justify-between gap-3">
-	                        <UButton
-	                          v-if="trackingMode === 'measured'"
-	                          color="neutral"
-	                          variant="ghost"
-	                          size="sm"
-	                          :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
-	                          class="-ml-2 px-2"
-	                          @click="addEntry"
-	                        >
-	                          + Add entry
-	                        </UButton>
-	                        <span v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="text-xs text-muted">
-	                          Max {{ MAX_ENTRIES_PER_DAY }}
-	                        </span>
-	                      </div>
-	                    </div>
-	                  </div>
-	                </div>
-	              </template>
-	            </div>
-	          </div>
+			                    <div class="pt-3">
+			                      <div class="border-t border-default/40 pt-3">
+			                        <div class="flex flex-col items-center gap-2">
+			                          <UButton
+			                            v-if="trackingMode === 'measured'"
+			                            color="neutral"
+			                            variant="ghost"
+			                            size="sm"
+			                            :disabled="entryCount >= MAX_ENTRIES_PER_DAY"
+			                            class="px-2"
+			                            @click="addEntry"
+			                          >
+			                            + Add entry
+			                          </UButton>
+			                          <span v-if="entryCount >= MAX_ENTRIES_PER_DAY" class="text-xs text-muted">
+			                            Max {{ MAX_ENTRIES_PER_DAY }}
+			                          </span>
+			                        </div>
+			                      </div>
+			                    </div>
+			                  </div>
+			                </div>
+			              </template>
+		            </div>
+		          </div>
 	        </div>
 
 	        <div class="flex items-center justify-end gap-2 pt-3">
