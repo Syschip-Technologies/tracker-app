@@ -19,56 +19,62 @@ const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
   return 'at-least';
 };
 
-const formatBooleanPrimary = (cfg: any, dir: any) => {
-  if (!cfg) return '';
-  const count = Number(cfg.count || 0);
-  if (!count) return '';
-  const direction = normalizeDirection(dir);
-  const dirText = direction === 'at-most' ? 'Limit to' : 'At least';
-  return `${dirText} ${count}x`;
+const formatCadenceUnit = (interval: number, unit: string) => {
+  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
+  if (interval === 1) return base;
+  return `${interval} ${base}${interval === 1 ? '' : 's'}`;
 };
 
-const formatBooleanCadence = (cfg: any) => {
+const formatGoalDirectionToken = (dir: any) => (normalizeDirection(dir) === 'at-most' ? 'At most' : 'At least');
+
+const formatBooleanToken = (cfg: any, dir: any) => {
   if (!cfg) return '';
   const interval = Number(cfg.interval || 1);
   const unit = String(cfg.unit || 'day');
-  const unitShort = unit === 'week' ? 'W' : unit === 'month' ? 'M' : 'D';
-  return `Every ${interval}${unitShort}`;
+  const per = formatCadenceUnit(interval, unit);
+  const oncePerDay = Boolean(cfg.oncePerDay);
+
+  if (oncePerDay) {
+    return `Done per ${per}`;
+  }
+
+  const count = Number(cfg.count || 0);
+  if (!count) return '';
+  const dirText = formatGoalDirectionToken(dir);
+  return `${dirText} ${count}× per ${per}`;
 };
 
-const formatMeasuredGoal = (cfg: any, dir: any) => {
-  if (!cfg) return '';
-  const direction = normalizeDirection(dir);
-  const dirText = direction === 'at-least' ? 'At least' : 'At most';
-
-  if (cfg.category === 'time') {
-    if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
-      return `${dirText} ${formatTimeValueShort(cfg.goalValue, (cfg.goalUnit || cfg.unit))}`;
-    }
-    if (cfg.goalParts) {
-      return `${dirText} ${formatTimePartsSmart(cfg.goalParts, cfg.timeFormat)}`;
-    }
-  }
-
-  if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
-    return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)}`;
-  }
-
-  if (cfg.category === 'count' && cfg.everyCount) {
-    const label = cfg.everyCount === 1 ? (cfg.countLabelSingular || 'time') : (cfg.countLabelPlural || 'times');
-    const periodUnit = cfg.cadenceInterval === 1 ? cfg.cadenceUnit : `${cfg.cadenceInterval} ${cfg.cadenceUnit}s`;
-    return `${cfg.everyCount} ${label} / ${periodUnit}`;
-  }
-
-  return `${dirText} ${cfg.category}`;
-};
-
-const formatMeasuredCadence = (cfg: any) => {
+const formatMeasuredToken = (cfg: any, dir: any) => {
   if (!cfg) return '';
   const interval = Number(cfg.cadenceInterval || 1);
   const unit = String(cfg.cadenceUnit || 'day');
-  const unitShort = unit === 'week' ? 'W' : unit === 'month' ? 'M' : 'D';
-  return `Every ${interval}${unitShort}`;
+  const per = formatCadenceUnit(interval, unit);
+  const dirText = formatGoalDirectionToken(dir);
+
+  if (cfg.category === 'count') {
+    const goal = Number(cfg.everyCount || 0);
+    if (!goal) return '';
+    const singular = (cfg.countLabelSingular || 'unit').trim();
+    const plural = (cfg.countLabelPlural || 'units').trim();
+    const label = goal === 1 ? singular : plural;
+    return `${dirText} ${goal} ${label} per ${per}`;
+  }
+
+  if (cfg.category === 'time') {
+    if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
+      return `${dirText} ${formatTimeValueShort(cfg.goalValue, (cfg.goalUnit || cfg.unit))} per ${per}`;
+    }
+    if (cfg.goalParts) {
+      return `${dirText} ${formatTimePartsSmart(cfg.goalParts, cfg.timeFormat)} per ${per}`;
+    }
+    return `${dirText} time per ${per}`;
+  }
+
+  if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
+    return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)} per ${per}`;
+  }
+
+  return `${dirText} ${cfg.category} per ${per}`;
 };
 
 const joinSubtitleParts = (...parts: Array<string | null | undefined>) =>
@@ -1661,16 +1667,12 @@ async function handleDeleteHabit(habit: Habit) {
 	                      <template
 	                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
 	                      >
-	                        <span>{{ formatBooleanPrimary(habit.currentConfig.boolean, habit.currentConfig.direction) }}</span>
-                          <span>·</span>
-	                        <span>{{ formatBooleanCadence(habit.currentConfig.boolean) }}</span>
+	                        <span>{{ formatBooleanToken(habit.currentConfig.boolean, habit.currentConfig.direction) }}</span>
                         </template>
                         <template
                           v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
                         >
-                          <span>{{ formatMeasuredGoal(habit.currentConfig.measured, habit.currentConfig.direction) }}</span>
-                          <span>·</span>
-                          <span>{{ formatMeasuredCadence(habit.currentConfig.measured) }}</span>
+                          <span>{{ formatMeasuredToken(habit.currentConfig.measured, habit.currentConfig.direction) }}</span>
                         </template>
                     </div>
                   </div>
