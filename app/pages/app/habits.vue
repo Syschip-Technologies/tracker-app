@@ -32,11 +32,6 @@ const formatBooleanToken = (cfg: any, dir: any) => {
   const interval = Number(cfg.interval || 1);
   const unit = String(cfg.unit || 'day');
   const every = formatCadenceEvery(interval, unit);
-  const oncePerDay = Boolean(cfg.oncePerDay);
-
-  if (oncePerDay) {
-    return `Done ${every}`;
-  }
 
   const count = Number(cfg.count || 0);
   if (!count) return '';
