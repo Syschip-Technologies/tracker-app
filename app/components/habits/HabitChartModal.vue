@@ -370,6 +370,7 @@ const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_RESERVED_PX = 52;
 const Y_AXIS_GUTTER_PX = 56;
+const MIN_AXIS_TITLE_GOAL_GAP_PX = 44;
 
 const recomputeChartHeight = () => {
   if (!import.meta.client) return;
@@ -421,6 +422,19 @@ const yForValue = (value: number) => {
   const clamped = Math.max(0, Math.min(max, value));
   return (1 - clamped / max) * chartHeight.value;
 };
+
+const yAxisTitleShiftPx = computed(() => {
+  if (latestGoal.value == null) return 0;
+  const goalY = yForValue(latestGoal.value);
+  const center = chartHeight.value / 2;
+  const dist = goalY - center;
+  const abs = Math.abs(dist);
+  if (abs >= MIN_AXIS_TITLE_GOAL_GAP_PX) return 0;
+  const dir = dist < 0 ? 1 : -1;
+  const shift = (MIN_AXIS_TITLE_GOAL_GAP_PX - abs);
+  // Keep the title within a reasonable band.
+  return Math.max(-Math.round(chartHeight.value * 0.22), Math.min(Math.round(chartHeight.value * 0.22), Math.round(dir * shift)));
+});
 
 const barHeight = (value: number) => {
   const max = yMax.value || 1;
@@ -1002,7 +1016,7 @@ function formatMonthShort(key: DateKey): string {
           {{ error }}
         </div>
 
-	        <div v-else class="mt-2 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
+	        <div v-else class="mt-5 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
 	          <div
 	            class="grid gap-2 items-start flex-1 min-h-0"
 	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
@@ -1010,8 +1024,8 @@ function formatMonthShort(key: DateKey): string {
 	            <!-- Y axis title gutter -->
 	            <div class="relative" :style="{ height: `${chartHeight}px` }">
 	              <div
-	                class="absolute inset-y-0 left-0 right-0 flex items-center"
-	                :class="latestGoal != null ? 'justify-start pl-1' : 'justify-center'"
+	                class="absolute left-0 right-0 top-1/2 flex items-center justify-center"
+	                :style="{ transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
 	              >
 	                <div class="-rotate-90 text-xs text-muted whitespace-nowrap">
 	                  {{ axisTitles.y }}
@@ -1023,14 +1037,16 @@ function formatMonthShort(key: DateKey): string {
 	                class="absolute left-0 right-0"
 	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
 	              >
-	                <div class="text-[11px] font-semibold uppercase tracking-widest text-muted text-center">
-	                  Goal
+	                <div class="flex items-center justify-center">
+	                  <span class="inline-flex items-center rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+	                    Goal
+	                  </span>
 	                </div>
 	              </div>
 	            </div>
 
 	            <!-- Y axis tick labels -->
-	            <div class="relative pr-2" :style="{ height: `${chartHeight}px` }">
+	            <div class="relative pr-2 pl-4" :style="{ height: `${chartHeight}px` }">
 	              <div class="invisible pointer-events-none select-none text-right text-[11px] text-muted tabular-nums">
 	                <div v-for="tick in yTicks" :key="`y-measure-${tick}`">
 	                  {{ formatAxisValue(tick) }}
@@ -1048,7 +1064,7 @@ function formatMonthShort(key: DateKey): string {
 	
 	              <div
 	                v-if="latestGoal != null"
-	                class="absolute left-0 right-2 flex items-center"
+	                class="absolute left-0 w-4 flex items-center justify-center"
 	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
 	              >
 	                <span class="text-xs text-muted">▶</span>
@@ -1074,7 +1090,7 @@ function formatMonthShort(key: DateKey): string {
 
                     <div
                       v-if="latestGoal != null"
-                      class="absolute left-[var(--plot-pad)] right-[var(--plot-pad)] border-t border-dashed border-primary/70"
+                      class="absolute inset-x-0 border-t border-dashed border-primary/70"
                       :style="{ top: `${yForValue(latestGoal)}px` }"
                     />
 
@@ -1118,15 +1134,15 @@ function formatMonthShort(key: DateKey): string {
                   <!-- X axis labels -->
                   <div class="mt-0.5">
                     <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)]">
-                      <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
+	                      <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
                         <div
                           class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
                           :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
                         />
-                        <div
-                          class="absolute inset-x-0 top-2 flex"
-                          :class="i === 0 ? 'justify-start' : (i === bars.length - 1 ? 'justify-end' : 'justify-center')"
-                        >
+	                        <div
+	                          class="absolute inset-x-0 top-2 flex"
+	                          :class="bars.length === 1 ? 'justify-center' : (i === 0 ? 'justify-start' : (i === bars.length - 1 ? 'justify-end' : 'justify-center'))"
+	                        >
                           <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
                             {{ xLabelForBar(bar, i) }}
                           </span>
