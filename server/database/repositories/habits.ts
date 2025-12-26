@@ -451,6 +451,38 @@ export async function listHabitEntries(userId: string, habitId: string, opts?: {
   return rows.map((row) => mapEntry(row));
 }
 
+export async function getHabitChartMeta(userId: string, habitId: string) {
+  const db = getDb();
+
+  const minMax = await db
+    .select({
+      min: sql<string | null>`min(${habitEntries.entryDate})`,
+      max: sql<string | null>`max(${habitEntries.entryDate})`
+    })
+    .from(habitEntries)
+    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId)))
+    .get();
+
+  const yearExpr = sql<string>`substr(${habitEntries.entryDate}, 1, 4)`;
+  const yearRows = await db
+    .select({ year: yearExpr })
+    .from(habitEntries)
+    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId)))
+    .groupBy(yearExpr)
+    .orderBy(desc(yearExpr))
+    .all();
+
+  const years = yearRows
+    .map((r) => Number((r as any).year))
+    .filter((y) => Number.isFinite(y)) as number[];
+
+  return {
+    minEntryDate: minMax?.min ?? null,
+    maxEntryDate: minMax?.max ?? null,
+    years
+  };
+}
+
 async function getHabitEntry(userId: string, habitId: string, entryId: string) {
   const db = getDb();
   const row = await db
