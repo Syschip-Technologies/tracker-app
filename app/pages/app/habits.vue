@@ -22,8 +22,10 @@ const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
 const formatCadenceSlash = (interval: number, unit: string) => {
   const n = Number.isFinite(interval) && interval > 0 ? Math.trunc(interval) : 1;
   const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
-  const label = n === 1 ? base : `${base}s`;
-  return `/ ${n} ${label}`;
+  if (n === 1) {
+    return `/ ${base}`;
+  }
+  return `/ ${n} ${base}s`;
 };
 
 const formatGoalDirectionToken = (dir: any) => (normalizeDirection(dir) === 'at-most' ? 'At most' : 'At least');
