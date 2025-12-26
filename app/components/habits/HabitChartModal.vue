@@ -366,14 +366,19 @@ const bars = computed<ChartBar[]>(() => {
   return out;
 });
 
-const chartHeight = ref(260);
+const chartHeight = ref(320);
+const chartWrapEl = ref<HTMLElement | null>(null);
 
 const recomputeChartHeight = () => {
   if (!import.meta.client) return;
-  // Occupy a meaningful chunk of the (near-fullscreen) modal without forcing
-  // the user to scroll just to see the chart.
-  const h = Math.max(600, window.innerHeight || 0);
-  chartHeight.value = Math.max(260, Math.min(520, Math.round(h * 0.46)));
+  const viewport = Math.max(600, window.innerHeight || 0);
+  // Use the space available inside the chart wrapper when possible so the
+  // chart grows with the near-fullscreen modal.
+  const wrapperH = chartWrapEl.value?.clientHeight ?? 0;
+  const available = wrapperH > 0 ? wrapperH : Math.round(viewport * 0.62);
+  // Reserve space for x-axis labels + title.
+  const h = available - 72;
+  chartHeight.value = Math.max(280, Math.min(720, Math.round(h)));
 };
 
 const robustMax = (values: number[]) => {
@@ -749,6 +754,7 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
+    await nextTick();
     recomputeChartHeight();
     if (import.meta.client) {
       window.addEventListener('resize', recomputeChartHeight, { passive: true });
@@ -760,6 +766,7 @@ watch(
     range.value = { kind: 'recent', preset: defaultPreset.value };
     offset.value = 0;
     await nextTick();
+    recomputeChartHeight();
     initializing.value = false;
     await loadEntries();
     await scrollToEnd();
@@ -829,7 +836,7 @@ function formatMonthShort(key: DateKey): string {
         }"
       >
         <div class="relative pt-1">
-          <h2 class="text-lg font-semibold text-default text-center tracking-tight">
+          <h2 class="text-xl font-semibold text-default text-center tracking-tight">
             {{ activeHabit?.title ?? 'Habit' }}
           </h2>
           <UButton
@@ -867,79 +874,88 @@ function formatMonthShort(key: DateKey): string {
             />
           </div>
 
-          <div class="flex items-center justify-end gap-2">
-            <div class="text-xs text-muted uppercase tracking-[0.15em]">Range</div>
+          <div class="flex items-end justify-end gap-3">
+            <div class="flex flex-col items-end gap-1">
+              <div class="text-xs text-muted uppercase tracking-[0.15em]">Range</div>
+              <div v-if="rangeMode === 'recent'">
+                <UFieldGroup size="sm">
+                  <UButton
+                    color="neutral"
+                    :variant="range.kind === 'recent' && range.preset === '1w' ? 'subtle' : 'outline'"
+                    label="1W"
+                    @click="selectRecentPreset('1w')"
+                    class="disabled:text-muted/20"
+                  />
+                  <UButton
+                    color="neutral"
+                    :variant="range.kind === 'recent' && range.preset === '1m' ? 'subtle' : 'outline'"
+                    label="1M"
+                    :disabled="isRecentPresetDisabled('1m')"
+                    @click="selectRecentPreset('1m')"
+                    class="disabled:text-muted/20"
+                  />
+                  <UButton
+                    color="neutral"
+                    :variant="range.kind === 'recent' && range.preset === '3m' ? 'subtle' : 'outline'"
+                    label="3M"
+                    :disabled="isRecentPresetDisabled('3m')"
+                    @click="selectRecentPreset('3m')"
+                    class="disabled:text-muted/20"
+                  />
+                  <UButton
+                    color="neutral"
+                    :variant="range.kind === 'recent' && range.preset === '6m' ? 'subtle' : 'outline'"
+                    label="6M"
+                    :disabled="isRecentPresetDisabled('6m')"
+                    @click="selectRecentPreset('6m')"
+                    class="disabled:text-muted/20"
+                  />
+                  <UButton
+                    color="neutral"
+                    :variant="range.kind === 'recent' && range.preset === '1y' ? 'subtle' : 'outline'"
+                    label="1Y"
+                    :disabled="isRecentPresetDisabled('1y')"
+                    @click="selectRecentPreset('1y')"
+                    class="disabled:text-muted/20"
+                  />
+                  <UButton
+                    color="neutral"
+                    :variant="range.kind === 'recent' && range.preset === 'all' ? 'subtle' : 'outline'"
+                    label="All"
+                    @click="selectRecentPreset('all')"
+                    class="disabled:text-muted/20"
+                  />
+                </UFieldGroup>
+              </div>
+              <div v-else>
+                <UDropdownMenu :items="calendarDropdownItems">
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    :label="calendarDropdownLabel"
+                    trailing-icon="i-lucide-chevron-down"
+                  />
+                </UDropdownMenu>
+              </div>
+            </div>
 
-            <UFieldGroup size="sm">
-              <UButton
-                color="neutral"
-                :variant="rangeMode === 'recent' ? 'subtle' : 'outline'"
-                label="Recent"
-                @click="rangeMode = 'recent'"
-              />
-              <UButton
-                color="neutral"
-                :variant="rangeMode === 'calendar' ? 'subtle' : 'outline'"
-                label="Calendar"
-                @click="rangeMode = 'calendar'"
-              />
-            </UFieldGroup>
-
-            <div v-if="rangeMode === 'recent'">
+            <div class="flex flex-col items-end gap-1">
+              <div class="text-xs text-muted uppercase tracking-[0.15em]">Mode</div>
               <UFieldGroup size="sm">
                 <UButton
                   color="neutral"
-                  :variant="range.kind === 'recent' && range.preset === '1w' ? 'subtle' : 'outline'"
-                  label="1W"
-                  @click="selectRecentPreset('1w')"
+                  :variant="rangeMode === 'recent' ? 'subtle' : 'outline'"
+                  label="Rolling"
+                  @click="rangeMode = 'recent'"
                 />
                 <UButton
                   color="neutral"
-                  :variant="range.kind === 'recent' && range.preset === '1m' ? 'subtle' : 'outline'"
-                  label="1M"
-                  :disabled="isRecentPresetDisabled('1m')"
-                  @click="selectRecentPreset('1m')"
-                />
-                <UButton
-                  color="neutral"
-                  :variant="range.kind === 'recent' && range.preset === '3m' ? 'subtle' : 'outline'"
-                  label="3M"
-                  :disabled="isRecentPresetDisabled('3m')"
-                  @click="selectRecentPreset('3m')"
-                />
-                <UButton
-                  color="neutral"
-                  :variant="range.kind === 'recent' && range.preset === '6m' ? 'subtle' : 'outline'"
-                  label="6M"
-                  :disabled="isRecentPresetDisabled('6m')"
-                  @click="selectRecentPreset('6m')"
-                />
-                <UButton
-                  color="neutral"
-                  :variant="range.kind === 'recent' && range.preset === '1y' ? 'subtle' : 'outline'"
-                  label="1Y"
-                  :disabled="isRecentPresetDisabled('1y')"
-                  @click="selectRecentPreset('1y')"
-                />
-                <UButton
-                  color="neutral"
-                  :variant="range.kind === 'recent' && range.preset === 'all' ? 'subtle' : 'outline'"
-                  label="All"
-                  @click="selectRecentPreset('all')"
+                  :variant="rangeMode === 'calendar' ? 'subtle' : 'outline'"
+                  label="Calendar"
+                  @click="rangeMode = 'calendar'"
                 />
               </UFieldGroup>
-            </div>
-
-            <div v-else>
-              <UDropdownMenu :items="calendarDropdownItems">
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                  :label="calendarDropdownLabel"
-                  trailing-icon="i-lucide-chevron-down"
-                />
-              </UDropdownMenu>
             </div>
           </div>
         </div>
@@ -971,13 +987,8 @@ function formatMonthShort(key: DateKey): string {
           {{ error }}
         </div>
 
-        <div v-else-if="!loading && (!bars.length)" class="rounded-md border border-default/25 bg-neutral-500/10 p-6 text-center">
-          <div class="text-sm font-medium text-default">No data for this period</div>
-          <div class="text-xs text-muted mt-1">Try a larger range.</div>
-        </div>
-
-        <div v-else class="flex flex-col gap-2 min-h-0">
-          <div class="grid grid-cols-[88px_1fr] gap-3 items-start">
+        <div v-else class="flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
+          <div class="grid grid-cols-[96px_1fr] gap-3 items-start flex-1 min-h-0">
             <!-- Y axis -->
             <div class="relative overflow-visible" :style="{ height: `${chartHeight}px` }">
               <div
@@ -986,7 +997,7 @@ function formatMonthShort(key: DateKey): string {
                 {{ axisTitles.y }}
               </div>
 
-              <div class="absolute inset-y-0 right-0 left-6">
+              <div class="absolute inset-y-0 right-0 left-7">
                 <div
                   v-for="tick in yTicks"
                   :key="`y-${tick}`"
@@ -1011,9 +1022,9 @@ function formatMonthShort(key: DateKey): string {
 
             <!-- Scrollable chart -->
             <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden pb-2">
-              <div class="min-w-max pr-[var(--bar-gap)]">
+              <div class="min-w-max">
                 <div
-                  class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px]"
+                  class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:calc(var(--bar-w)/2)]"
                 >
                   <div
                     class="relative"
@@ -1023,7 +1034,7 @@ function formatMonthShort(key: DateKey): string {
                     <div
                       v-for="tick in yTicks"
                       :key="`grid-${tick}`"
-                      class="absolute left-0 right-0 h-px"
+                      class="absolute h-px left-[var(--plot-pad)] right-[var(--plot-pad)]"
                       :class="gridLineClass"
                       :style="{ top: `${yForValue(tick)}px` }"
                     />
@@ -1031,7 +1042,7 @@ function formatMonthShort(key: DateKey): string {
                     <!-- Goal line -->
                     <svg
                       v-if="goalPath"
-                      class="absolute inset-0 pointer-events-none"
+                      class="absolute inset-y-0 pointer-events-none left-[var(--plot-pad)] right-[var(--plot-pad)]"
                       :viewBox="`0 0 ${Math.max(1, bars.length)} 100`"
                       preserveAspectRatio="none"
                     >
@@ -1047,7 +1058,7 @@ function formatMonthShort(key: DateKey): string {
                     </svg>
 
                     <div class="h-full flex items-end">
-                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pr-[var(--bar-gap)]">
+                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]">
                         <div
                           v-for="(bar, i) in bars"
                           :key="`${bar.start}-${bar.end}`"
@@ -1084,8 +1095,8 @@ function formatMonthShort(key: DateKey): string {
                   </div>
 
                   <!-- X axis labels -->
-                  <div class="mt-2">
-                    <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pr-[var(--bar-gap)]">
+                  <div class="mt-1">
+                    <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)]">
                       <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
                         <div
                           v-if="labelForBar(bar, bars[i - 1])"
@@ -1096,7 +1107,7 @@ function formatMonthShort(key: DateKey): string {
                         </div>
                       </div>
                     </div>
-                    <div class="mt-2 text-xs text-muted text-center">
+                    <div class="mt-1 text-xs text-muted text-center">
                       {{ axisTitles.x }}
                     </div>
                   </div>
