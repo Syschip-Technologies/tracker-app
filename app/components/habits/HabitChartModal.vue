@@ -369,6 +369,7 @@ const bars = computed<ChartBar[]>(() => {
 const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_RESERVED_PX = 52;
+const Y_AXIS_GUTTER_PX = 56;
 
 const recomputeChartHeight = () => {
   if (!import.meta.client) return;
@@ -850,7 +851,7 @@ function formatMonthShort(key: DateKey): string {
         }"
       >
         <div class="relative pt-1">
-          <h2 class="text-xl font-semibold text-default text-center tracking-tight">
+          <h2 class="text-xl text-default font-light text-center tracking-wider">
             {{ activeHabit?.title ?? 'Habit' }}
           </h2>
           <UButton
@@ -866,23 +867,23 @@ function formatMonthShort(key: DateKey): string {
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div />
 
-          <div class="flex items-center justify-center gap-1.5">
+          <div class="flex items-center justify-center gap-3">
             <UButton
               icon="i-lucide-chevron-left"
               color="neutral"
-              variant="ghost"
-              size="sm"
+              variant="outline"
+              size="xs"
               :disabled="!canStepBack"
               @click="stepBack"
             />
-            <div class="text-sm text-muted text-center tabular-nums min-w-[12ch]">
+            <div class="text-sm text-muted text-center tabular-nums uppercase tracking-widest min-w-[12ch]">
               {{ windowFromTo?.label ?? '' }}
             </div>
             <UButton
               icon="i-lucide-chevron-right"
               color="neutral"
-              variant="ghost"
-              size="sm"
+              variant="outline"
+              size="xs"
               :disabled="!canStepForward"
               @click="stepForward"
             />
@@ -1001,45 +1002,63 @@ function formatMonthShort(key: DateKey): string {
           {{ error }}
         </div>
 
-        <div v-else class="flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
-          <div class="grid grid-cols-[88px_1fr] gap-2 items-start flex-1 min-h-0">
-            <!-- Y axis -->
-            <div class="relative overflow-visible" :style="{ height: `${chartHeight}px` }">
-              <div class="absolute inset-y-0 left-0 right-[64px] flex items-center justify-center">
-                <div class="-rotate-90 text-xs text-muted whitespace-nowrap">
-                  {{ axisTitles.y }}
-                </div>
-              </div>
+	        <div v-else class="mt-2 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
+	          <div
+	            class="grid gap-2 items-start flex-1 min-h-0"
+	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
+	          >
+	            <!-- Y axis title gutter -->
+	            <div class="relative" :style="{ height: `${chartHeight}px` }">
+	              <div
+	                class="absolute inset-y-0 left-0 right-0 flex items-center"
+	                :class="latestGoal != null ? 'justify-start pl-1' : 'justify-center'"
+	              >
+	                <div class="-rotate-90 text-xs text-muted whitespace-nowrap">
+	                  {{ axisTitles.y }}
+	                </div>
+	              </div>
+	
+	              <div
+	                v-if="latestGoal != null"
+	                class="absolute left-0 right-0"
+	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
+	              >
+	                <div class="text-[11px] font-semibold uppercase tracking-widest text-muted text-center">
+	                  Goal
+	                </div>
+	              </div>
+	            </div>
 
-              <div class="absolute inset-y-0 right-0 w-[64px]">
-                <div
-                  v-for="tick in yTicks"
-                  :key="`y-${tick}`"
-                  class="absolute right-0 w-[64px] text-right text-[11px] text-muted tabular-nums"
-                  :style="{ top: `${yForValue(tick)}px`, transform: 'translateY(-50%)' }"
-                >
-                  {{ formatAxisValue(tick) }}
-                </div>
-
-                <div
-                  v-if="latestGoal != null"
-                  class="absolute -right-1 flex items-center gap-1"
-                  :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
-                >
-                  <span class="text-xs text-muted">▶</span>
-                  <span class="text-[11px] text-muted tabular-nums">
-                    {{ formatAxisValue(latestGoal) }}
-                  </span>
-                </div>
-              </div>
-            </div>
+	            <!-- Y axis tick labels -->
+	            <div class="relative pr-2" :style="{ height: `${chartHeight}px` }">
+	              <div class="invisible pointer-events-none select-none text-right text-[11px] text-muted tabular-nums">
+	                <div v-for="tick in yTicks" :key="`y-measure-${tick}`">
+	                  {{ formatAxisValue(tick) }}
+	                </div>
+	              </div>
+	
+	              <div
+	                v-for="tick in yTicks"
+	                :key="`y-${tick}`"
+	                class="absolute right-2 text-right text-[11px] text-muted tabular-nums whitespace-nowrap"
+	                :style="{ top: `${yForValue(tick)}px`, transform: 'translateY(-50%)' }"
+	              >
+	                {{ formatAxisValue(tick) }}
+	              </div>
+	
+	              <div
+	                v-if="latestGoal != null"
+	                class="absolute left-0 right-2 flex items-center"
+	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
+	              >
+	                <span class="text-xs text-muted">▶</span>
+	              </div>
+	            </div>
 
             <!-- Scrollable chart -->
             <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden">
-              <div class="min-w-max">
-                <div
-                  class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
-                >
+              <div class="min-w-full">
+                <div class="w-max mx-auto [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]">
                   <div
                     class="relative"
                     :style="{ height: `${chartHeight}px` }"
@@ -1053,23 +1072,11 @@ function formatMonthShort(key: DateKey): string {
                       :style="{ top: `${yForValue(tick)}px` }"
                     />
 
-                    <!-- Goal line -->
-                    <svg
-                      v-if="goalPath"
-                      class="absolute inset-y-0 pointer-events-none left-[var(--plot-pad)] right-[var(--plot-pad)]"
-                      :viewBox="`0 0 ${Math.max(1, bars.length)} 100`"
-                      preserveAspectRatio="none"
-                    >
-                      <path
-                        :d="goalPath"
-                        fill="none"
-                        stroke="currentColor"
-                        class="text-primary/70"
-                        stroke-width="0.8"
-                        stroke-dasharray="3 3"
-                        vector-effect="non-scaling-stroke"
-                      />
-                    </svg>
+                    <div
+                      v-if="latestGoal != null"
+                      class="absolute left-[var(--plot-pad)] right-[var(--plot-pad)] border-t border-dashed border-primary/70"
+                      :style="{ top: `${yForValue(latestGoal)}px` }"
+                    />
 
                     <div class="h-full flex items-end">
                       <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]">
@@ -1092,7 +1099,7 @@ function formatMonthShort(key: DateKey): string {
 
                             <div class="relative w-full">
                               <div
-                                class="rounded-sm w-full"
+                                class="rounded-[1px] w-full"
                                 :class="barClass(bar.color)"
                                 :style="{ height: `${barHeight(bar.actual)}px` }"
                               />
