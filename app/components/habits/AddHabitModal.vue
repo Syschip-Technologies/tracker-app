@@ -74,6 +74,7 @@ const hydrateFromHabit = (habit: any) => {
       customCountPlural.value = cfg.measured.countLabelPlural || '';
 
       // Derive preset for the Quantity UI.
+      suspendQuantityPresetEffects.value = true;
       const s = (customCountSingular.value || '').trim().toLowerCase();
       const p = (customCountPlural.value || '').trim().toLowerCase();
       if (!customCountLabel.value) {
@@ -91,6 +92,7 @@ const hydrateFromHabit = (habit: any) => {
       } else {
         quantityPreset.value = 'custom';
       }
+      suspendQuantityPresetEffects.value = false;
     } else {
       goalValue.value = cfg.measured.goalValue ?? null;
       measurementUnit.value = cfg.measured.goalUnit || cfg.measured.unit || '';
@@ -300,14 +302,7 @@ const quantityPresetOptions = [
   { label: 'Custom', value: 'custom' }
 ] as any[];
 
-const quantitySeedOptions = [
-  { label: 'Steps', value: 'steps' },
-  { label: 'Reps', value: 'reps' },
-  { label: 'Pages', value: 'pages' },
-  { label: 'Cups', value: 'cups' },
-  { label: 'Servings', value: 'servings' }
-] as any[];
-const quantitySeedPreset = ref<Exclude<QuantityPreset, 'custom' | 'times'> | null>(null);
+const suspendQuantityPresetEffects = ref(false);
 
 const applyQuantityPreset = (preset: QuantityPreset) => {
   if (preset === 'times') {
@@ -319,10 +314,6 @@ const applyQuantityPreset = (preset: QuantityPreset) => {
 
   customCountLabel.value = true;
   if (preset === 'custom') {
-    // Keep whatever the user typed; if they are switching from Times,
-    // provide a sensible starting point.
-    if (!customCountSingular.value.trim()) customCountSingular.value = 'unit';
-    if (!customCountPlural.value.trim()) customCountPlural.value = 'units';
     return;
   }
 
@@ -341,17 +332,18 @@ const applyQuantityPreset = (preset: QuantityPreset) => {
 };
 
 watch(quantityPreset, (preset) => {
+  if (suspendQuantityPresetEffects.value) return;
   if (trackingMode.value !== 'measured') return;
   if (measurementCategory.value !== 'count') return;
+  // Switching into custom should start empty (but keep values when editing an
+  // existing custom habit; those are set while effects are suspended).
+  if (preset === 'custom') {
+    customCountLabel.value = true;
+    customCountSingular.value = '';
+    customCountPlural.value = '';
+    return;
+  }
   applyQuantityPreset(preset);
-});
-
-watch(quantitySeedPreset, (preset) => {
-  if (!preset) return;
-  if (trackingMode.value !== 'measured') return;
-  if (measurementCategory.value !== 'count') return;
-  applyQuantityPreset(preset as any);
-  quantitySeedPreset.value = null;
 });
 
 const measurementUnitsMap: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string; description: string }>> = {
@@ -1133,19 +1125,20 @@ watch(isDailyOncePerDay, (v) => {
                         :content="dropdownContent"
                         class="w-auto min-w-24"
                       />
-                      <USelectMenu
-                        v-if="quantityPreset === 'custom'"
-                        v-model="quantitySeedPreset"
-                        :items="quantitySeedOptions"
-                        value-key="value"
-                        label-key="label"
-                        placeholder="Presets"
-                        size="md"
-                        :search-input="false"
-                        :disabled="lockedStructure"
-                        :content="dropdownContent"
-                        class="w-auto min-w-24"
-                      />
+                      <template v-if="quantityPreset === 'custom'">
+                        <UInput
+                          v-model="customCountSingular"
+                          :disabled="lockedStructure"
+                          placeholder="Singular form, e.g. pomodoro"
+                          class="w-56 max-w-full"
+                        />
+                        <UInput
+                          v-model="customCountPlural"
+                          :disabled="lockedStructure"
+                          placeholder="Plural form, e.g. pomodoros"
+                          class="w-56 max-w-full"
+                        />
+                      </template>
                     </template>
                     <div v-if="measurementCategory === 'time'" class="flex items-center gap-1.5 ml-auto">
                       <span>Format:</span>
@@ -1269,10 +1262,6 @@ watch(isDailyOncePerDay, (v) => {
                       <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                     </template>
-                  </div>
-                  <div v-if="measurementCategory === 'count' && quantityPreset === 'custom'" class="flex flex-col sm:flex-row gap-3">
-                    <UInput v-model="customCountSingular" placeholder="singular (e.g., step)" />
-                    <UInput v-model="customCountPlural" placeholder="plural (e.g., steps)" />
                   </div>
                 </div>
               </div>
