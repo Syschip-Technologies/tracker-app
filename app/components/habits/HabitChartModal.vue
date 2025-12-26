@@ -60,6 +60,7 @@ const range = ref<ChartRange>({ kind: 'recent', preset: '3m' });
 const offset = ref(0);
 
 const scrollEl = ref<HTMLElement | null>(null);
+const plotEl = ref<HTMLElement | null>(null);
 
 const close = () => {
   isOpen.value = false;
@@ -370,6 +371,43 @@ const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_RESERVED_PX = 52;
 const Y_AXIS_GUTTER_PX = 56;
+const MIN_BAR_GAP_PX = 2;
+const DEFAULT_BAR_GAP_PX = 6;
+const MAX_BAR_GAP_PX = 14;
+
+const barGapPx = ref(DEFAULT_BAR_GAP_PX);
+const barJustify = ref<'start' | 'center'>('center');
+
+const recomputeBarLayout = () => {
+  if (!import.meta.client) return;
+  const viewportEl = scrollEl.value;
+  const varsEl = plotEl.value;
+  const n = bars.value.length;
+  if (!viewportEl || !varsEl || n <= 1) {
+    barGapPx.value = DEFAULT_BAR_GAP_PX;
+    barJustify.value = 'center';
+    return;
+  }
+
+  const cs = getComputedStyle(varsEl);
+  const barW = Number.parseFloat(cs.getPropertyValue('--bar-w')) || 12;
+  const plotPad = Number.parseFloat(cs.getPropertyValue('--plot-pad')) || 12;
+  const available = Math.max(0, viewportEl.clientWidth - 2 * plotPad);
+  const needed = n * barW;
+
+  if (available <= needed) {
+    barGapPx.value = DEFAULT_BAR_GAP_PX;
+    barJustify.value = 'start';
+    return;
+  }
+
+  const gapFill = (available - needed) / Math.max(1, n - 1);
+  const gap = Math.min(MAX_BAR_GAP_PX, Math.max(MIN_BAR_GAP_PX, Math.floor(gapFill)));
+  barGapPx.value = gap;
+  barJustify.value = 'center';
+};
+
+const barJustifyClass = computed(() => (barJustify.value === 'start' ? 'justify-start' : 'justify-center'));
 
 const recomputeChartHeight = () => {
   if (!import.meta.client) return;
@@ -498,12 +536,10 @@ const latestGoal = computed(() => {
   return null;
 });
 
-const stretchX = computed(() => {
-  const n = bars.value.length;
-  // When there are only a handful of periods, distribute them across the
-  // available width instead of centering a narrow cluster.
-  return n > 1 && n <= 14;
-});
+const recomputeLayout = () => {
+  recomputeChartHeight();
+  recomputeBarLayout();
+};
 
 const goalPath = computed(() => {
   const b = bars.value;
@@ -838,9 +874,9 @@ watch(
   async (open) => {
     if (!open) return;
     await nextTick();
-    recomputeChartHeight();
+    recomputeLayout();
     if (import.meta.client) {
-      window.addEventListener('resize', recomputeChartHeight, { passive: true });
+      window.addEventListener('resize', recomputeLayout, { passive: true });
     }
     initializing.value = true;
     offset.value = 0;
@@ -849,9 +885,11 @@ watch(
     range.value = { kind: 'recent', preset: defaultPreset.value };
     offset.value = 0;
     await nextTick();
-    recomputeChartHeight();
+    recomputeLayout();
     initializing.value = false;
     await loadEntries();
+    await nextTick();
+    recomputeBarLayout();
     await scrollToEnd();
   }
 );
@@ -861,7 +899,7 @@ watch(
   (open) => {
     if (!import.meta.client) return;
     if (open) return;
-    window.removeEventListener('resize', recomputeChartHeight);
+    window.removeEventListener('resize', recomputeLayout);
   }
 );
 
@@ -871,6 +909,8 @@ watch(fetchWindowFromTo, async (next, prev) => {
   if (!next) return;
   if (prev && next.from === prev.from && next.to === prev.to) return;
   await loadEntries();
+  await nextTick();
+  recomputeBarLayout();
   if (offset.value === 0) await scrollToEnd();
 });
 
@@ -1135,7 +1175,11 @@ function formatMonthShort(key: DateKey): string {
             <!-- Scrollable chart -->
             <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden">
 	              <div class="min-w-full">
-	                <div class="w-full [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]">
+	                <div
+	                  ref="plotEl"
+	                  class="w-full [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
+	                  :style="{ '--bar-gap': `${barGapPx}px` }"
+	                >
                   <div
                     class="relative"
                     :style="{ height: `${chartHeight}px` }"
@@ -1156,16 +1200,13 @@ function formatMonthShort(key: DateKey): string {
 	                    />
 
 	                    <div class="h-full flex items-end">
-	                      <div
-	                        :class="stretchX
-	                          ? 'flex items-end justify-between w-full h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]'
-	                          : 'grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]'"
-	                      >
-	                        <div
-	                          v-for="(bar, i) in bars"
-	                          :key="`${bar.start}-${bar.end}`"
-	                          class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
-	                        >
+	                      <div class="w-full flex items-end" :class="barJustifyClass">
+	                        <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
+	                          <div
+	                            v-for="(bar, i) in bars"
+	                            :key="`${bar.start}-${bar.end}`"
+	                            class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
+	                          >
                           <UTooltip :ui="{ content: 'max-w-xs' }">
                             <template #content>
                               <div class="flex flex-col gap-1">
@@ -1191,37 +1232,35 @@ function formatMonthShort(key: DateKey): string {
                               />
                             </div>
                           </UTooltip>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+	                          </div>
+	                        </div>
+	                      </div>
+	                    </div>
+	                  </div>
 
 	                  <!-- X axis labels -->
 	                  <div class="mt-0.5">
-	                    <div
-	                      :class="stretchX
-	                        ? 'flex justify-between w-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]'
-	                        : 'grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)]'"
-	                    >
-	                      <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
+	                    <div class="w-full flex" :class="barJustifyClass">
+	                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
+	                        <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
 	                        <div
 	                          class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
 	                          :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
 	                        />
-	                        <div
-	                          class="absolute inset-x-0 top-2 flex"
-	                          :class="stretchX || bars.length === 1 ? 'justify-center' : (i === 0 ? 'justify-start' : (i === bars.length - 1 ? 'justify-end' : 'justify-center'))"
-	                        >
-	                          <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
-	                            {{ xLabelForBar(bar, i) }}
-	                          </span>
-	                        </div>
+		                        <div
+		                          class="absolute inset-x-0 top-2 flex justify-center"
+		                        >
+		                          <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+		                            {{ xLabelForBar(bar, i) }}
+		                          </span>
+		                        </div>
+	                      </div>
 	                      </div>
 	                    </div>
-                    <div class="h-5 flex items-center justify-center text-xs text-muted">
-                      {{ axisTitles.x }}
-                    </div>
-                  </div>
+	                    <div class="h-5 flex items-center justify-center text-xs text-muted">
+	                      {{ axisTitles.x }}
+	                    </div>
+	                  </div>
                 </div>
               </div>
             </div>
