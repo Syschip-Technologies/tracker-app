@@ -241,36 +241,38 @@ const recordedDidText = computed(() => {
   return '';
 });
 
-	const recordedSentence = computed(() => {
-	  const did = recordedDidText.value || '0';
-	  const date = dayMonthLabel.value;
-	  const hasDate = !!date;
-	  const title = habitTitle.value;
+		const recordedSentenceParts = computed(() => {
+		  const date = dayMonthLabel.value;
+		  const hasDate = !!date;
+		  const title = habitTitle.value;
+
+		  const asParts = (pre: string, post: string) => ({ pre, title, post });
 
 			if (trackingMode.value === 'boolean' && isOncePerDay.value) {
 			  if (oncePerDayStatus.value === 'done') {
-			    return hasDate ? `${title} done on ${date}.` : `${title} done.`;
+			    return asParts('', hasDate ? ` done on ${date}.` : ' done.');
 			  }
 			  if (oncePerDayStatus.value === 'not-done') {
-			    return hasDate ? `${title} not done on ${date}.` : `${title} not done.`;
+			    return asParts('', hasDate ? ` not done on ${date}.` : ' not done.');
 			  }
 			}
 
-		if (trackingMode.value === 'boolean') {
-		  const actual = Math.max(0, Math.round(Number(total.value) || 0));
-		  if (actual === 0) {
-		    return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
-		  }
-		  const timesLabel = actual === 1 ? 'time' : 'times';
-		  return hasDate ? `${title} ${actual} ${timesLabel} on ${date}.` : `${title} ${actual} ${timesLabel}.`;
-		}
+			if (trackingMode.value === 'boolean') {
+			  const actual = Math.max(0, Math.round(Number(total.value) || 0));
+			  if (actual === 0) {
+			    return asParts('No ', hasDate ? ` recorded on ${date}.` : ' recorded.');
+			  }
+			  const timesLabel = actual === 1 ? 'time' : 'times';
+			  return asParts('', hasDate ? ` ${actual} ${timesLabel} on ${date}.` : ` ${actual} ${timesLabel}.`);
+			}
 
-	// Measured
-	if (!did || total.value <= 0) {
-	  return hasDate ? `No ${title} recorded on ${date}.` : `No ${title} recorded.`;
-	}
-	return hasDate ? `${did} of ${title} on ${date}.` : `${did} of ${title}.`;
-});
+			// Measured
+		  const did = recordedDidText.value || '0';
+		  if (!did || total.value <= 0) {
+		    return asParts('No ', hasDate ? ` recorded on ${date}.` : ' recorded.');
+		  }
+		  return asParts(`${did} of `, hasDate ? ` on ${date}.` : '.');
+		});
 
 	const goalSummary = computed(() => {
 	  const cfg = props.habit?.currentConfig;
@@ -617,12 +619,12 @@ async function confirm() {
 	
 	        <div class="rounded-lg border border-default/60 overflow-hidden">
 	          <div class="grid grid-cols-1 divide-y divide-default/60">
-		            <!-- Summary -->
-		            <div class="p-7 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
-		              <p class="font-semibold tracking-[2px] text-md text-left">
-		                {{ recordedSentence }}
-		              </p>
-		            </div>
+			            <!-- Summary -->
+			            <div class="p-7 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
+			              <p class="font-semibold tracking-[2px] text-md text-left">
+			                <span>{{ recordedSentenceParts.pre }}</span><span class="underline decoration-dotted decoration-primary/50 underline-offset-4">{{ recordedSentenceParts.title }}</span><span>{{ recordedSentenceParts.post }}</span>
+			              </p>
+			            </div>
 
 			            <!-- Entries -->
 			            <div
