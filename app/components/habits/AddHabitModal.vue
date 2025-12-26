@@ -297,8 +297,17 @@ const quantityPresetOptions = [
   { label: 'Cups', value: 'cups' },
   { label: 'Servings', value: 'servings' },
   { type: 'separator' },
-  { label: 'Custom…', value: 'custom' }
+  { label: 'Custom', value: 'custom' }
 ] as any[];
+
+const quantitySeedOptions = [
+  { label: 'Steps', value: 'steps' },
+  { label: 'Reps', value: 'reps' },
+  { label: 'Pages', value: 'pages' },
+  { label: 'Cups', value: 'cups' },
+  { label: 'Servings', value: 'servings' }
+] as any[];
+const quantitySeedPreset = ref<Exclude<QuantityPreset, 'custom' | 'times'> | null>(null);
 
 const applyQuantityPreset = (preset: QuantityPreset) => {
   if (preset === 'times') {
@@ -335,6 +344,14 @@ watch(quantityPreset, (preset) => {
   if (trackingMode.value !== 'measured') return;
   if (measurementCategory.value !== 'count') return;
   applyQuantityPreset(preset);
+});
+
+watch(quantitySeedPreset, (preset) => {
+  if (!preset) return;
+  if (trackingMode.value !== 'measured') return;
+  if (measurementCategory.value !== 'count') return;
+  applyQuantityPreset(preset as any);
+  quantitySeedPreset.value = null;
 });
 
 const measurementUnitsMap: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string; description: string }>> = {
@@ -1104,6 +1121,32 @@ watch(isDailyOncePerDay, (v) => {
                         </template>
                       </USelectMenu>
                     </div>
+                    <template v-if="measurementCategory === 'count'">
+                      <USelectMenu
+                        v-model="quantityPreset"
+                        :items="quantityPresetOptions"
+                        value-key="value"
+                        label-key="label"
+                        size="md"
+                        :search-input="false"
+                        :disabled="lockedStructure"
+                        :content="dropdownContent"
+                        class="w-auto min-w-24"
+                      />
+                      <USelectMenu
+                        v-if="quantityPreset === 'custom'"
+                        v-model="quantitySeedPreset"
+                        :items="quantitySeedOptions"
+                        value-key="value"
+                        label-key="label"
+                        placeholder="Presets"
+                        size="md"
+                        :search-input="false"
+                        :disabled="lockedStructure"
+                        :content="dropdownContent"
+                        class="w-auto min-w-24"
+                      />
+                    </template>
                     <div v-if="measurementCategory === 'time'" class="flex items-center gap-1.5 ml-auto">
                       <span>Format:</span>
                       <USelect
@@ -1154,16 +1197,6 @@ watch(isDailyOncePerDay, (v) => {
                         :color="showInvalidHighlight('measuredQuantityGoal', measuredQuantityGoalInvalid) ? 'error' : undefined"
                         @focusin="focusedField = 'measuredQuantityGoal'"
                         @focusout="focusedField = null"
-                      />
-                      <USelectMenu
-                        v-model="quantityPreset"
-                        :items="quantityPresetOptions"
-                        value-key="value"
-                        label-key="label"
-                        size="md"
-                        :search-input="false"
-                        :content="dropdownContent"
-                        class="w-auto min-w-0"
                       />
                       <span class="text-sm text-default font-medium shrink-0">{{ countLabelDisplay }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
