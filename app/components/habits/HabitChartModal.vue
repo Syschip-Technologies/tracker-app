@@ -1,0 +1,932 @@
+<script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui';
+import type { DateKey } from '~~/lib/domain/appData';
+import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
+import { getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
+import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
+import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+import { todayKey } from '~~/app/utils/dates';
+
+type ChartMeta = {
+  minEntryDate: DateKey | null;
+  maxEntryDate: DateKey | null;
+  years: number[];
+};
+
+type RecentPreset = '1w' | '1m' | '3m' | '6m' | '1y' | 'all';
+type CalendarPreset = 'ytd' | 'year';
+
+type ChartRange =
+  | { kind: 'recent'; preset: RecentPreset }
+  | { kind: 'calendar'; preset: 'ytd' }
+  | { kind: 'calendar'; preset: 'year'; year: number };
+
+type ChartBar = {
+  index: number;
+  start: DateKey;
+  end: DateKey;
+  color: HabitTileColor;
+  actual: number;
+  required: number | null;
+  satisfied: boolean | null;
+  hasReports: boolean;
+  exceeded?: boolean;
+  clipped?: boolean;
+};
+
+const props = defineProps<{
+  open: boolean;
+  habit: Habit | null;
+}>();
+
+const emit = defineEmits<{
+  (e: 'update:open', value: boolean): void;
+}>();
+
+const isOpen = computed({
+  get: () => props.open,
+  set: (v) => emit('update:open', v)
+});
+
+const activeHabit = computed(() => props.habit);
+const today = computed(() => todayKey() as DateKey);
+
+const meta = ref<ChartMeta | null>(null);
+const configs = ref<HabitConfigVersion[]>([]);
+const entries = ref<HabitEntry[]>([]);
+const loading = ref(false);
+const error = ref<string | null>(null);
+
+const range = ref<ChartRange>({ kind: 'recent', preset: '3m' });
+const offset = ref(0);
+
+const scrollEl = ref<HTMLElement | null>(null);
+
+const close = () => {
+  isOpen.value = false;
+};
+
+const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
+  const list = configs.value;
+  if (!list.length) return activeHabit.value?.currentConfig ?? null;
+  // list is sorted desc by effectiveFrom on the server.
+  const found = list.find((c) => (c.effectiveFrom as DateKey) <= dateKey);
+  return found ?? list[list.length - 1] ?? null;
+};
+
+const habitWithConfig = (habit: Habit, cfg: HabitConfigVersion | null): Habit => ({
+  ...habit,
+  currentConfig: cfg
+});
+
+const clampToHabitWindow = (habit: Habit, from: DateKey, to: DateKey): { from: DateKey; to: DateKey } => {
+  const min = habit.startDate as DateKey;
+  const max = (habit.endDate as DateKey | null) ?? null;
+  const outFrom = from < min ? min : from;
+  const outTo = max && to > max ? max : to;
+  return { from: outFrom, to: outTo };
+};
+
+const yearListDesc = computed(() => {
+  const years = (meta.value?.years ?? []).slice().filter((y) => Number.isFinite(y));
+  years.sort((a, b) => b - a);
+  return years;
+});
+
+const recentYears = computed(() => {
+  const years = yearListDesc.value;
+  if (!years.length) return [];
+  const cur = yearFromDateKey(today.value);
+  const allowed = new Set([cur, cur - 1, cur - 2, cur - 3, cur - 4]);
+  return years.filter((y) => allowed.has(y));
+});
+
+const olderYears = computed(() => {
+  const years = yearListDesc.value;
+  const recent = new Set(recentYears.value);
+  return years.filter((y) => !recent.has(y));
+});
+
+const rangeLabel = (r: ChartRange): string => {
+  if (r.kind === 'recent') {
+    if (r.preset === '1w') return '1W';
+    if (r.preset === '1m') return '1M';
+    if (r.preset === '3m') return '3M';
+    if (r.preset === '6m') return '6M';
+    if (r.preset === '1y') return '1Y';
+    return 'All';
+  }
+  if (r.preset === 'ytd') return 'YTD';
+  return String(r.year);
+};
+
+const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } | null => {
+  const habit = activeHabit.value;
+  if (!habit) return null;
+
+  const t = today.value;
+  const r = range.value;
+
+  const fmtRangeLabel = (from: DateKey, to: DateKey) => {
+    if (from === to) return formatDateCompact(from);
+    return `${formatDateCompact(from)} – ${formatDateCompact(to)}`;
+  };
+
+  if (r.kind === 'recent') {
+    if (r.preset === 'all') {
+      const from = (meta.value?.minEntryDate ?? (habit.startDate as DateKey));
+      const to = (meta.value?.maxEntryDate ?? t);
+      const clamped = clampToHabitWindow(habit, from, to);
+      return { ...clamped, label: 'All' };
+    }
+
+    const { months, days } = (() => {
+      if (r.preset === '1w') return { months: 0, days: 7 };
+      if (r.preset === '1m') return { months: 1, days: 0 };
+      if (r.preset === '3m') return { months: 3, days: 0 };
+      if (r.preset === '6m') return { months: 6, days: 0 };
+      return { months: 12, days: 0 };
+    })();
+
+    const baseTo = months ? addMonthsKeyClamped(t, -(offset.value * months)) : addDaysKey(t, -(offset.value * days));
+    const from = months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -days);
+    const clamped = clampToHabitWindow(habit, from, baseTo);
+    return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
+  }
+
+  if (r.preset === 'ytd') {
+    const curYear = yearFromDateKey(t) - offset.value;
+    const from = startOfYearKey(curYear);
+    const endCandidate = curYear === yearFromDateKey(t) ? t : endOfYearKey(curYear);
+    const clamped = clampToHabitWindow(habit, from, endCandidate);
+    return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
+  }
+
+  const year = r.year;
+  const from = startOfYearKey(year);
+  const to = endOfYearKey(year);
+  const clamped = clampToHabitWindow(habit, from, to);
+  return { ...clamped, label: String(year) };
+});
+
+const fetchWindowFromTo = computed((): { from: DateKey; to: DateKey } | null => {
+  const habit = activeHabit.value;
+  const win = windowFromTo.value;
+  if (!habit || !win) return null;
+  const fromCfg = effectiveConfigFor(win.from);
+  const toCfg = effectiveConfigFor(win.to);
+  const fromBounds = getHabitPeriodBounds(habitWithConfig(habit, fromCfg), win.from);
+  const toBounds = getHabitPeriodBounds(habitWithConfig(habit, toCfg), win.to);
+  const clamped = clampToHabitWindow(habit, fromBounds.start as DateKey, toBounds.end as DateKey);
+  return clamped;
+});
+
+const periodMenuItems = computed<DropdownMenuItem[][]>(() => {
+  const setRecent = (preset: RecentPreset) => {
+    range.value = { kind: 'recent', preset };
+    offset.value = 0;
+  };
+  const setYtd = () => {
+    range.value = { kind: 'calendar', preset: 'ytd' };
+    offset.value = 0;
+  };
+  const setYear = (year: number) => {
+    range.value = { kind: 'calendar', preset: 'year', year };
+    offset.value = 0;
+  };
+
+  const recent: DropdownMenuItem[] = [
+    { label: 'Recent', type: 'label' },
+    { label: '1W', onSelect: () => setRecent('1w') },
+    { label: '1M', onSelect: () => setRecent('1m') },
+    { label: '3M', onSelect: () => setRecent('3m') },
+    { label: '6M', onSelect: () => setRecent('6m') },
+    { label: '1Y', onSelect: () => setRecent('1y') },
+    { label: 'All', onSelect: () => setRecent('all') }
+  ];
+
+  const calendar: DropdownMenuItem[] = [
+    { label: 'Calendar', type: 'label' },
+    { label: 'YTD', onSelect: () => setYtd() }
+  ];
+
+  const yearItems: DropdownMenuItem[] = recentYears.value.map((y) => ({ label: String(y), onSelect: () => setYear(y) }));
+  const older = olderYears.value.map((y) => ({ label: String(y), onSelect: () => setYear(y) }));
+
+  const olderItem: DropdownMenuItem | null = older.length
+    ? {
+        label: 'Older years',
+        icon: 'i-lucide-chevron-right',
+        children: [older]
+      }
+    : null;
+
+  const groups: DropdownMenuItem[][] = [];
+  groups.push(recent);
+  groups.push([{ type: 'separator' }]);
+  groups.push([...calendar, ...yearItems, ...(olderItem ? [olderItem] : [])]);
+  return groups;
+});
+
+const canStepBack = computed(() => {
+  const habit = activeHabit.value;
+  const win = windowFromTo.value;
+  if (!habit || !win) return false;
+
+  const min = meta.value?.minEntryDate ?? (habit.startDate as DateKey);
+  const r = range.value;
+
+  if (r.kind === 'calendar' && r.preset === 'year') {
+    const idx = yearListDesc.value.indexOf(r.year);
+    return idx >= 0 && idx < yearListDesc.value.length - 1;
+  }
+  if (r.kind === 'calendar' && r.preset === 'ytd') {
+    const curYear = yearFromDateKey(today.value) - offset.value;
+    const next = curYear - 1;
+    return yearListDesc.value.includes(next) || startOfYearKey(next) >= min;
+  }
+
+  const previewOffset = offset.value + 1;
+  const r2: ChartRange = r.kind === 'recent' ? { kind: 'recent', preset: r.preset } : r;
+  if (r2.kind !== 'recent' || r2.preset === 'all') return false;
+
+  const t = today.value;
+  const months = r2.preset === '1m' ? 1 : r2.preset === '3m' ? 3 : r2.preset === '6m' ? 6 : r2.preset === '1y' ? 12 : 0;
+  const days = r2.preset === '1w' ? 7 : 0;
+  const toPreview = months ? addMonthsKeyClamped(t, -(previewOffset * months)) : addDaysKey(t, -(previewOffset * days));
+  return toPreview >= min;
+});
+
+const canStepForward = computed(() => {
+  const r = range.value;
+  if (r.kind === 'calendar' && r.preset === 'year') {
+    const idx = yearListDesc.value.indexOf(r.year);
+    return idx > 0;
+  }
+  return offset.value > 0;
+});
+
+const stepBack = () => {
+  const r = range.value;
+  if (r.kind === 'calendar' && r.preset === 'year') {
+    const years = yearListDesc.value;
+    const idx = years.indexOf(r.year);
+    const next = idx >= 0 ? years[idx + 1] : null;
+    if (next) range.value = { kind: 'calendar', preset: 'year', year: next };
+    return;
+  }
+  offset.value += 1;
+};
+
+const stepForward = () => {
+  const r = range.value;
+  if (r.kind === 'calendar' && r.preset === 'year') {
+    const years = yearListDesc.value;
+    const idx = years.indexOf(r.year);
+    const next = idx > 0 ? years[idx - 1] : null;
+    if (next) range.value = { kind: 'calendar', preset: 'year', year: next };
+    return;
+  }
+  offset.value = Math.max(0, offset.value - 1);
+};
+
+const bars = computed<ChartBar[]>(() => {
+  const habit = activeHabit.value;
+  const win = windowFromTo.value;
+  const fetchWin = fetchWindowFromTo.value;
+  if (!habit || !win || !fetchWin) return [];
+
+  const out: ChartBar[] = [];
+  const entryList = entries.value || [];
+  const t = today.value;
+
+  let cursor = fetchWin.from;
+  let idx = 0;
+  while (cursor <= fetchWin.to) {
+    const cfg = effectiveConfigFor(cursor);
+    const effective = habitWithConfig(habit, cfg);
+    const stack = getHabitPeriodStackState(effective, entryList, cursor, t);
+    const status = getHabitPeriodStatus(effective, entryList, cursor);
+    const start = stack.start as DateKey;
+    const end = stack.end as DateKey;
+
+    // Prevent infinite loops on unexpected bounds.
+    if (end < cursor) break;
+
+    const overlaps = end >= win.from && start <= win.to;
+    if (overlaps) {
+      out.push({
+        index: idx,
+        start,
+        end,
+        color: stack.color as HabitTileColor,
+        actual: stack.actual,
+        required: stack.required,
+        satisfied: status.satisfied,
+        hasReports: status.hasReports,
+        exceeded: stack.exceeded
+      });
+      idx += 1;
+    }
+
+    cursor = addDaysKey(end, 1);
+  }
+
+  return out;
+});
+
+const chartHeight = 220;
+
+const robustMax = (values: number[]) => {
+  const v = values.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
+  if (!v.length) return 1;
+  const p95 = v[Math.min(v.length - 1, Math.floor(v.length * 0.95))];
+  return Math.max(1, p95);
+};
+
+const yMax = computed(() => {
+  const v = bars.value.map((b) => b.actual);
+  const g = bars.value.map((b) => b.required ?? 0);
+  const maxData = robustMax(v);
+  const maxGoal = robustMax(g);
+  return Math.max(1, Math.ceil(Math.max(maxData, maxGoal) * 1.25));
+});
+
+const niceStep = (max: number, targetTicks = 4) => {
+  if (max <= 0) return 1;
+  const raw = max / targetTicks;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / pow;
+  const base = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return base * pow;
+};
+
+const yTicks = computed(() => {
+  const max = yMax.value;
+  const step = niceStep(max, 4);
+  const ticks: number[] = [0];
+  for (let v = step; v < max; v += step) ticks.push(v);
+  ticks.push(max);
+  return ticks;
+});
+
+const yForValue = (value: number) => {
+  const max = yMax.value || 1;
+  const clamped = Math.max(0, Math.min(max, value));
+  return (1 - clamped / max) * chartHeight;
+};
+
+const barHeight = (value: number) => {
+  const max = yMax.value || 1;
+  const clamped = Math.max(0, Math.min(max, value));
+  return (clamped / max) * chartHeight;
+};
+
+const latestGoal = computed(() => {
+  const b = bars.value;
+  for (let i = b.length - 1; i >= 0; i--) {
+    const g = b[i].required;
+    if (g != null && Number.isFinite(g)) return g;
+  }
+  return null;
+});
+
+const goalPath = computed(() => {
+  const b = bars.value;
+  const max = yMax.value || 1;
+  if (!b.length) return '';
+
+  const yFor = (g: number) => (1 - Math.max(0, Math.min(max, g)) / max) * 100; // % in viewBox
+
+  let d = '';
+  let lastX: number | null = null;
+  let lastY: number | null = null;
+
+  for (let i = 0; i < b.length; i++) {
+    const g = b[i].required;
+    if (g == null || !Number.isFinite(g)) {
+      lastX = null;
+      lastY = null;
+      continue;
+    }
+    const x = i + 0.5;
+    const y = yFor(g);
+    if (lastX == null || lastY == null) {
+      d += `M ${x} ${y}`;
+      lastX = x;
+      lastY = y;
+      continue;
+    }
+    // Step: horizontal then vertical jump.
+    d += ` L ${x} ${lastY} L ${x} ${y}`;
+    lastX = x;
+    lastY = y;
+  }
+  return d;
+});
+
+const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
+  const start = bar.start;
+  if (!prev) return formatMonthShort(start);
+  const prevMonth = prev.start.slice(0, 7);
+  const curMonth = start.slice(0, 7);
+  if (prevMonth !== curMonth) return formatMonthShort(start);
+  const y = start.slice(0, 4);
+  const py = prev.start.slice(0, 4);
+  if (y !== py) return y;
+  return '';
+};
+
+const axisTitles = computed(() => {
+  const habit = activeHabit.value;
+  if (!habit) return { y: 'Value', x: 'Periods' };
+  const cfg = effectiveConfigFor(today.value);
+  const mode = cfg?.trackingMode ?? habit.currentConfig?.trackingMode ?? 'boolean';
+  const dir = cfg?.direction ?? habit.currentConfig?.direction ?? 'at-least';
+
+  if (mode === 'boolean') {
+    const once = Boolean(cfg?.boolean?.oncePerDay ?? habit.currentConfig?.boolean?.oncePerDay);
+    return { y: once ? 'Days done' : 'Count', x: cadenceTitle(cfg, habit) };
+  }
+  const m = cfg?.measured ?? habit.currentConfig?.measured;
+  if (!m) return { y: 'Value', x: cadenceTitle(cfg, habit) };
+  if (m.category === 'count') {
+    const plural = m.countLabelPlural || 'times';
+    return { y: capitalize(plural), x: cadenceTitle(cfg, habit) };
+  }
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    const unit = m.goalUnit || m.unit || '';
+    if (fmt === 'minutes' || fmt === 'hours') return { y: `Time (${unit || fmt})`, x: cadenceTitle(cfg, habit) };
+    return { y: 'Time', x: cadenceTitle(cfg, habit) };
+  }
+  const unit = m.goalUnit || m.unit || '';
+  return { y: unit ? `${capitalize(m.category)} (${unit})` : capitalize(m.category), x: cadenceTitle(cfg, habit) };
+});
+
+const formatAxisValue = (value: number): string => {
+  const habit = activeHabit.value;
+  if (!habit) return formatNumberTrim(value);
+  const cfg = effectiveConfigFor(today.value);
+  const mode = cfg?.trackingMode ?? habit.currentConfig?.trackingMode ?? 'boolean';
+  if (mode === 'boolean') return formatNumberTrim(value);
+  const m = cfg?.measured ?? habit.currentConfig?.measured;
+  if (!m) return formatNumberTrim(value);
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    const unit = m.goalUnit || m.unit || '';
+    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(value, unit);
+    return formatTimeSecondsSmart(value, m.timeFormat);
+  }
+  return formatNumberTrim(value);
+};
+
+const formatSummaryValue = (value: number): string => {
+  const habit = activeHabit.value;
+  if (!habit) return formatNumberTrim(value);
+  const cfg = effectiveConfigFor(today.value);
+  if (cfg?.trackingMode === 'boolean') return formatNumberTrim(value);
+  const m = cfg?.measured;
+  if (!m) return formatNumberTrim(value);
+  if (m.category === 'count') {
+    const plural = m.countLabelPlural || 'times';
+    return `${formatNumberTrim(value)} ${plural}`;
+  }
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    const unit = m.goalUnit || m.unit || '';
+    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(value, unit);
+    return formatTimeSecondsSmart(value, m.timeFormat);
+  }
+  const unit = m.goalUnit || m.unit || '';
+  const n = formatNumberTrim(value);
+  return unit ? `${n} ${unit}` : n;
+};
+
+const formatActual = (bar: ChartBar): string => {
+  const habit = activeHabit.value;
+  if (!habit) return formatNumberTrim(bar.actual);
+  const cfg = effectiveConfigFor(bar.start);
+  if (cfg?.trackingMode === 'boolean') {
+    const once = Boolean(cfg.boolean?.oncePerDay);
+    return once ? `${formatNumberTrim(bar.actual)} day${bar.actual === 1 ? '' : 's'}` : formatNumberTrim(bar.actual);
+  }
+  const m = cfg?.measured;
+  if (!m) return formatNumberTrim(bar.actual);
+  if (m.category === 'count') {
+    const plural = m.countLabelPlural || 'times';
+    return `${formatNumberTrim(bar.actual)} ${plural}`;
+  }
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    const unit = m.goalUnit || m.unit || '';
+    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(bar.actual, unit);
+    return formatTimeSecondsSmart(bar.actual, m.timeFormat);
+  }
+  const unit = m.goalUnit || m.unit || '';
+  const n = formatNumberTrim(bar.actual);
+  return unit ? `${n} ${unit}` : n;
+};
+
+const formatGoal = (bar: ChartBar): string | null => {
+  const g = bar.required;
+  if (g == null || !Number.isFinite(g)) return null;
+  const habit = activeHabit.value;
+  if (!habit) return formatNumberTrim(g);
+  const cfg = effectiveConfigFor(bar.start);
+  if (cfg?.trackingMode === 'boolean') {
+    const once = Boolean(cfg.boolean?.oncePerDay);
+    return once ? `${formatNumberTrim(g)} day${g === 1 ? '' : 's'}` : formatNumberTrim(g);
+  }
+  const m = cfg?.measured;
+  if (!m) return formatNumberTrim(g);
+  if (m.category === 'count') {
+    const plural = m.countLabelPlural || 'times';
+    return `${formatNumberTrim(g)} ${plural}`;
+  }
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    const unit = m.goalUnit || m.unit || '';
+    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(g, unit);
+    return formatTimeSecondsSmart(g, m.timeFormat);
+  }
+  const unit = m.goalUnit || m.unit || '';
+  const n = formatNumberTrim(g);
+  return unit ? `${n} ${unit}` : n;
+};
+
+const tooltipForBar = (bar: ChartBar): { title: string; lines: string[] } => {
+  const habit = activeHabit.value;
+  const start = formatDateLong(bar.start);
+  const end = formatDateLong(bar.end);
+  const title = bar.start === bar.end ? start : `${start} – ${end}`;
+
+  const cfg = habit ? effectiveConfigFor(bar.start) : null;
+  const dir = cfg?.direction ?? habit?.currentConfig?.direction ?? 'at-least';
+  const inProgress = bar.end >= today.value;
+
+  const goalText = formatGoal(bar);
+  const actualText = formatActual(bar);
+
+  const status = (() => {
+    if (bar.required == null) return null;
+    if (dir === 'at-most') {
+      if (bar.actual > (bar.required ?? 0)) return 'Over limit';
+      return 'Within limit';
+    }
+    if (bar.actual >= (bar.required ?? 0)) return 'Met goal';
+    if (bar.actual > 0) return 'Partial';
+    return 'Not met';
+  })();
+
+  const lines: string[] = [];
+  lines.push(`Actual: ${actualText}`);
+  if (goalText) lines.push(`${dir === 'at-most' ? 'Cap' : 'Goal'}: ${goalText}`);
+  if (status) lines.push(status);
+  if (inProgress) lines.push('In progress');
+  return { title, lines };
+};
+
+const barClass = (color: HabitTileColor) => {
+  if (color === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (color === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (color === 'error') return 'bg-[var(--habit-tile-error-bg)]';
+  return 'bg-[var(--habit-tile-neutral-bg)]';
+};
+
+const gridLineClass = 'bg-default/20';
+
+const stats = computed(() => {
+  const b = bars.value;
+  if (!b.length) return null;
+  const actuals = b.map((x) => x.actual).filter((n) => Number.isFinite(n));
+  const avg = actuals.length ? actuals.reduce((a, n) => a + n, 0) / actuals.length : 0;
+  const best = actuals.length ? Math.max(...actuals) : 0;
+  const withGoal = b.filter((x) => x.required != null);
+  const met = withGoal.filter((x) => {
+    if (x.required == null) return false;
+    const cfg = activeHabit.value ? effectiveConfigFor(x.start) : null;
+    const dir = cfg?.direction ?? activeHabit.value?.currentConfig?.direction ?? 'at-least';
+    return dir === 'at-most' ? x.actual <= x.required : x.actual >= x.required;
+  }).length;
+  return { avg, best, met, totalWithGoal: withGoal.length };
+});
+
+const ensureChartLoaded = async () => {
+  const habit = activeHabit.value;
+  if (!habit) return;
+  loading.value = true;
+  error.value = null;
+  try {
+    const [metaRes, cfgRes] = await Promise.all([
+      $fetch<ChartMeta>(`/api/habits/${habit.id}/chart-meta`),
+      $fetch<HabitConfigVersion[]>(`/api/habits/${habit.id}/configs`)
+    ]);
+    meta.value = metaRes;
+    configs.value = cfgRes ?? [];
+
+    // Default year selection should land on the latest year with data.
+    if (range.value.kind === 'calendar' && range.value.preset === 'year' && !yearListDesc.value.includes(range.value.year)) {
+      const latest = yearListDesc.value[0];
+      if (latest) range.value = { kind: 'calendar', preset: 'year', year: latest };
+    }
+  } catch (e: any) {
+    error.value = e?.data ?? e?.message ?? String(e);
+  } finally {
+    loading.value = false;
+  }
+};
+
+const loadEntries = async () => {
+  const habit = activeHabit.value;
+  const fetchWin = fetchWindowFromTo.value;
+  if (!habit || !fetchWin) return;
+  loading.value = true;
+  error.value = null;
+  try {
+    const res = await $fetch<Record<string, HabitEntry[]>>('/api/habits/entries', {
+      method: 'POST',
+      body: { habitIds: [habit.id], from: fetchWin.from, to: fetchWin.to }
+    });
+    entries.value = res?.[habit.id] ?? [];
+  } catch (e: any) {
+    error.value = e?.data ?? e?.message ?? String(e);
+  } finally {
+    loading.value = false;
+  }
+};
+
+const scrollToEnd = async () => {
+  await nextTick();
+  const el = scrollEl.value;
+  if (!el) return;
+  el.scrollLeft = el.scrollWidth;
+};
+
+watch(
+  () => isOpen.value,
+  async (open) => {
+    if (!open) return;
+    offset.value = 0;
+    entries.value = [];
+    await ensureChartLoaded();
+    await loadEntries();
+    await scrollToEnd();
+  }
+);
+
+watch(fetchWindowFromTo, async (next, prev) => {
+  if (!isOpen.value) return;
+  if (!next) return;
+  if (prev && next.from === prev.from && next.to === prev.to) return;
+  await loadEntries();
+  if (offset.value === 0) await scrollToEnd();
+});
+
+// Formatting helpers ---------------------------------------------------------
+function capitalize(s: string): string {
+  if (!s) return s;
+  return s.slice(0, 1).toUpperCase() + s.slice(1);
+}
+
+function cadenceTitle(cfg: HabitConfigVersion | null, habit: Habit): string {
+  const c = cfg ?? habit.currentConfig;
+  if (!c) return 'Periods';
+  const unit = (c.trackingMode === 'boolean' ? c.boolean?.unit : c.measured?.cadenceUnit) ?? 'day';
+  const interval = (c.trackingMode === 'boolean' ? c.boolean?.interval : c.measured?.cadenceInterval) ?? 1;
+  const u = interval === 1 ? unit : `${interval} ${unit}s`;
+  return u === 'day' ? 'Days' : u === 'week' ? 'Weeks' : u === 'month' ? 'Months' : 'Periods';
+}
+
+function formatDateCompact(key: DateKey): string {
+  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function formatDateLong(key: DateKey): string {
+  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatMonthShort(key: DateKey): string {
+  const [y, m] = key.split('-').map((p) => parseInt(p, 10));
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString(undefined, { month: 'short' });
+}
+</script>
+
+<template>
+  <UModal
+    v-model:open="isOpen"
+    :close="false"
+    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-4xl w-[calc(100vw-2rem)] sm:w-full' }"
+  >
+    <template #content>
+      <UCard
+        :ui="{
+          root: 'min-h-0 max-h-[calc(100dvh-3rem)] overflow-hidden flex flex-col',
+          body: 'flex-1 min-h-0 flex flex-col gap-4'
+        }"
+      >
+        <div class="relative pt-1">
+          <h2 class="text-lg font-semibold text-default text-center tracking-tight">
+            {{ activeHabit?.title ?? 'Habit' }}
+          </h2>
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="absolute right-0 top-0"
+            @click="close"
+          />
+        </div>
+
+        <div class="text-sm text-muted text-center">
+          {{ windowFromTo?.label ?? '' }}
+        </div>
+
+        <div class="flex items-center justify-center gap-2">
+          <UButton
+            icon="i-lucide-chevron-left"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :disabled="!canStepBack"
+            @click="stepBack"
+          />
+
+          <UDropdownMenu :items="periodMenuItems" :ui="{ content: 'min-w-40' }">
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :label="rangeLabel(range)"
+              trailing-icon="i-lucide-chevron-down"
+            />
+          </UDropdownMenu>
+
+          <UButton
+            icon="i-lucide-chevron-right"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :disabled="!canStepForward"
+            @click="stepForward"
+          />
+        </div>
+
+        <div v-if="stats" class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
+            <div class="text-xs text-muted">Avg</div>
+            <div class="text-sm font-semibold text-default">
+              {{ formatSummaryValue(stats.avg) }}
+            </div>
+          </div>
+          <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
+            <div class="text-xs text-muted">Best</div>
+            <div class="text-sm font-semibold text-default">
+              {{ formatSummaryValue(stats.best) }}
+            </div>
+          </div>
+          <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
+            <div class="text-xs text-muted">Met</div>
+            <div class="text-sm font-semibold text-default">
+              {{ stats.totalWithGoal ? `${stats.met}/${stats.totalWithGoal}` : '—' }}
+            </div>
+          </div>
+        </div>
+
+        <div v-if="error" class="rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
+          {{ error }}
+        </div>
+
+        <div v-else-if="!loading && (!bars.length)" class="rounded-md border border-default/25 bg-neutral-500/10 p-6 text-center">
+          <div class="text-sm font-medium text-default">No data for this period</div>
+          <div class="text-xs text-muted mt-1">Try a larger range.</div>
+        </div>
+
+        <div v-else class="flex flex-col gap-2 min-h-0">
+          <div class="grid grid-cols-[64px_1fr] gap-3 items-start">
+            <!-- Y axis -->
+            <div class="relative" :style="{ height: `${chartHeight}px` }">
+              <div class="text-xs text-muted">
+                {{ axisTitles.y }}
+              </div>
+
+              <div class="absolute inset-x-0 top-6 bottom-0">
+                <div
+                  v-for="tick in yTicks"
+                  :key="`y-${tick}`"
+                  class="absolute right-0 text-[11px] text-muted tabular-nums"
+                  :style="{ top: `${yForValue(tick)}px`, transform: 'translateY(-50%)' }"
+                >
+                  {{ formatAxisValue(tick) }}
+                </div>
+
+                <div
+                  v-if="latestGoal != null"
+                  class="absolute -right-1 flex items-center gap-1"
+                  :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
+                >
+                  <span class="text-xs text-muted">▶</span>
+                  <span class="text-[11px] text-muted tabular-nums">
+                    {{ formatAxisValue(latestGoal) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Scrollable chart -->
+            <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden pb-1">
+              <div class="min-w-max">
+                <div
+                  class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px]"
+                >
+                  <div
+                    class="relative pt-6"
+                    :style="{ height: `${chartHeight}px` }"
+                  >
+                    <!-- Gridlines -->
+                    <div
+                      v-for="tick in yTicks"
+                      :key="`grid-${tick}`"
+                      class="absolute left-0 right-0 h-px"
+                      :class="gridLineClass"
+                      :style="{ top: `${yForValue(tick)}px` }"
+                    />
+
+                    <!-- Goal line -->
+                    <svg
+                      v-if="goalPath"
+                      class="absolute inset-0 pointer-events-none"
+                      :viewBox="`0 0 ${Math.max(1, bars.length)} 100`"
+                      preserveAspectRatio="none"
+                    >
+                      <path
+                        :d="goalPath"
+                        fill="none"
+                        stroke="currentColor"
+                        class="text-primary/70"
+                        stroke-width="0.8"
+                        stroke-dasharray="3 3"
+                        vector-effect="non-scaling-stroke"
+                      />
+                    </svg>
+
+                    <div class="h-full flex items-end">
+                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full">
+                        <UTooltip v-for="(bar, i) in bars" :key="`${bar.start}-${bar.end}`" :ui="{ content: 'max-w-xs' }">
+                          <template #content>
+                            <div class="flex flex-col gap-1">
+                              <div class="text-xs font-semibold text-default">
+                                {{ tooltipForBar(bar).title }}
+                              </div>
+                              <div v-for="line in tooltipForBar(bar).lines" :key="line" class="text-xs text-muted">
+                                {{ line }}
+                              </div>
+                            </div>
+                          </template>
+
+                          <div class="relative w-full">
+                            <div
+                              class="rounded-sm w-full"
+                              :class="barClass(bar.color)"
+                              :style="{ height: `${barHeight(bar.actual)}px` }"
+                            />
+                            <div
+                              v-if="bar.actual > yMax"
+                              class="absolute -top-1 left-1/2 h-1 w-2 -translate-x-1/2 rounded-sm bg-default/60"
+                              title="Value capped"
+                            />
+                          </div>
+                        </UTooltip>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- X axis labels -->
+                  <div class="mt-2">
+                    <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)]">
+                      <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
+                        <div
+                          v-if="labelForBar(bar, bars[i - 1])"
+                          class="absolute inset-x-0 top-0 h-1 border-l border-default/25"
+                        />
+                        <div class="absolute left-1/2 -translate-x-1/2 top-2 text-[11px] text-muted whitespace-nowrap">
+                          {{ labelForBar(bar, bars[i - 1]) }}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="mt-2 text-xs text-muted text-center">
+                      {{ axisTitles.x }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </UCard>
+    </template>
+  </UModal>
+</template>

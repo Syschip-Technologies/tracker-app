@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import HabitDayModal from '~/components/habits/HabitDayModal.vue';
+import HabitChartModal from '~/components/habits/HabitChartModal.vue';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, type HabitTileState, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
 import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
@@ -553,6 +554,8 @@ const loading = computed(() => {
 const modalOpen = ref(false);
 const modalHabit = ref<any | null>(null);
 const modalDate = ref<string | null>(null);
+const chartOpen = ref(false);
+const chartHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
 
 const ensureWindowPinnedToToday = () => {
@@ -1489,6 +1492,11 @@ function openModal(habit: Habit, date: string) {
   modalOpen.value = true;
 }
 
+function openChart(habit: Habit) {
+  chartHabit.value = habit;
+  chartOpen.value = true;
+}
+
 function handleSaved() {
   // Entries map is already updated via upsertLocal in HabitDayModal.
 }
@@ -1684,13 +1692,13 @@ async function handleDeleteHabit(habit: Habit) {
 	                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
 	                    </div>
 	                    <UDropdownMenu
-                      :items="[[ 
-                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
-                        { label: 'Show chart (coming soon)', disabled: true },
-                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
-                      ]]"
-                    >
-                      <UButton
+	                      :items="[[ 
+	                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
+	                        { label: 'Show chart', icon: 'i-lucide-bar-chart-3', disabled: !habit.hasEntries, onSelect: () => openChart(habit) },
+	                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
+	                      ]]"
+	                    >
+	                      <UButton
                         icon="i-lucide-more-vertical"
                         color="neutral"
                         variant="ghost"
@@ -1823,13 +1831,18 @@ async function handleDeleteHabit(habit: Habit) {
           </div>
         </div>
 
-        <HabitDayModal
-          v-model:open="modalOpen"
-          :habit="modalHabit"
-          :date="modalDate"
-          @saved="handleSaved"
-        />
-      </div>
-    </ClientOnly>
-  </section>
+	        <HabitDayModal
+	          v-model:open="modalOpen"
+	          :habit="modalHabit"
+	          :date="modalDate"
+	          @saved="handleSaved"
+	        />
+
+	        <HabitChartModal
+	          v-model:open="chartOpen"
+	          :habit="chartHabit"
+	        />
+	      </div>
+	    </ClientOnly>
+	  </section>
 </template>
