@@ -1089,27 +1089,24 @@ function formatMonthShort(key: DateKey): string {
 	                v-if="latestGoal != null"
 	                class="absolute left-0 right-0 pointer-events-none"
 	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
-	              >
-	                <div class="grid items-center" style="grid-template-columns: 1fr auto 1fr">
-	                  <div />
-	                  <UBadge
-	                    color="primary"
-	                    variant="soft"
-	                    size="xs"
-	                    :ui="{
-	                      base: 'rounded-full',
-	                      label: 'text-[11px] font-semibold uppercase tracking-widest'
-	                    }"
-	                  >
-	                    <span>Goal</span>
-	                    <span class="text-muted opacity-80 normal-case tracking-normal font-medium">
-	                      {{ formatAxisValue(latestGoal) }}
-	                    </span>
-	                  </UBadge>
-	                  <div class="h-px border-t border-dashed border-primary/70 ml-2" />
-	                </div>
-	              </div>
-	            </div>
+		              >
+		                <div class="grid items-center" style="grid-template-columns: 1fr auto 1fr">
+		                  <div />
+		                  <UBadge
+		                    color="primary"
+		                    variant="soft"
+		                    size="sm"
+		                    :ui="{
+		                      base: 'rounded-full',
+		                      label: 'text-[11px] font-semibold uppercase tracking-widest'
+		                    }"
+		                  >
+		                    <span>Goal</span>
+		                  </UBadge>
+		                  <div />
+		                </div>
+		              </div>
+		            </div>
 
 	            <!-- Y axis tick labels -->
 	            <div class="relative pr-2" :style="{ height: `${chartHeight}px` }">
