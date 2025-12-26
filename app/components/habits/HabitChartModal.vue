@@ -14,7 +14,6 @@ type ChartMeta = {
 };
 
 type RecentPreset = '1w' | '1m' | '3m' | '6m' | '1y' | 'all';
-type CalendarPreset = 'ytd' | 'year';
 
 type ChartRange =
   | { kind: 'recent'; preset: RecentPreset }
@@ -93,20 +92,6 @@ const yearListDesc = computed(() => {
   return years;
 });
 
-const recentYears = computed(() => {
-  const years = yearListDesc.value;
-  if (!years.length) return [];
-  const cur = yearFromDateKey(today.value);
-  const allowed = new Set([cur, cur - 1, cur - 2, cur - 3, cur - 4]);
-  return years.filter((y) => allowed.has(y));
-});
-
-const olderYears = computed(() => {
-  const years = yearListDesc.value;
-  const recent = new Set(recentYears.value);
-  return years.filter((y) => !recent.has(y));
-});
-
 const rangeLabel = (r: ChartRange): string => {
   if (r.kind === 'recent') {
     if (r.preset === '1w') return '1W';
@@ -120,7 +105,53 @@ const rangeLabel = (r: ChartRange): string => {
   return String(r.year);
 };
 
-const recentPresetMonthsDays = (preset: RecentPreset): { months: number; days: number } => {
+const rangeMode = computed<'recent' | 'calendar'>({
+  get: () => (range.value.kind === 'recent' ? 'recent' : 'calendar'),
+  set: (mode) => {
+    if (mode === 'recent') {
+      range.value = { kind: 'recent', preset: defaultPreset.value };
+      offset.value = 0;
+      return;
+    }
+
+    const curYear = yearFromDateKey(today.value);
+    const years = yearListDesc.value;
+    const pick = years.includes(curYear) ? curYear : (years[0] ?? curYear);
+    range.value = { kind: 'calendar', preset: 'year', year: pick };
+    offset.value = 0;
+  }
+});
+
+const recentPresetOrder: Record<Exclude<RecentPreset, 'all'>, number> = {
+  '1w': 1,
+  '1m': 2,
+  '3m': 3,
+  '6m': 4,
+  '1y': 5
+};
+
+const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean => {
+  const fit = smallestFullFitPreset.value;
+  if (!fit) return false;
+  return recentPresetOrder[preset] > recentPresetOrder[fit];
+};
+
+const selectRecentPreset = (preset: RecentPreset) => {
+  range.value = { kind: 'recent', preset };
+  offset.value = 0;
+};
+
+const selectCalendarYear = (year: number) => {
+  range.value = { kind: 'calendar', preset: 'year', year };
+  offset.value = 0;
+};
+
+const selectCalendarYtd = () => {
+  range.value = { kind: 'calendar', preset: 'ytd' };
+  offset.value = 0;
+};
+
+const recentPresetStep = (preset: RecentPreset): { months: number; days: number } => {
   if (preset === '1w') return { months: 0, days: 7 };
   if (preset === '1m') return { months: 1, days: 0 };
   if (preset === '3m') return { months: 3, days: 0 };
@@ -130,9 +161,9 @@ const recentPresetMonthsDays = (preset: RecentPreset): { months: number; days: n
 };
 
 const windowFromForRecentPreset = (to: DateKey, preset: RecentPreset): DateKey => {
-  const { months, days } = recentPresetMonthsDays(preset);
+  const { months, days } = recentPresetStep(preset);
   if (months) return addMonthsKeyClamped(to, -months);
-  if (days) return addDaysKey(to, -days);
+  if (days) return addDaysKey(to, -(days - 1));
   return to;
 };
 
@@ -179,10 +210,10 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
       return { ...clamped, label: 'All' };
     }
 
-    const { months, days } = recentPresetMonthsDays(r.preset);
+    const { months, days } = recentPresetStep(r.preset);
 
     const baseTo = months ? addMonthsKeyClamped(t, -(offset.value * months)) : addDaysKey(t, -(offset.value * days));
-    const from = months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -days);
+    const from = months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -(days - 1));
     const clamped = clampToHabitWindow(habit, from, baseTo);
     return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
   }
@@ -214,62 +245,18 @@ const fetchWindowFromTo = computed((): { from: DateKey; to: DateKey } | null => 
   return clamped;
 });
 
-const periodMenuItems = computed<DropdownMenuItem[][]>(() => {
-  const setRecent = (preset: RecentPreset) => {
-    range.value = { kind: 'recent', preset };
-    offset.value = 0;
-  };
-  const setYtd = () => {
-    range.value = { kind: 'calendar', preset: 'ytd' };
-    offset.value = 0;
-  };
-  const setYear = (year: number) => {
-    range.value = { kind: 'calendar', preset: 'year', year };
-    offset.value = 0;
-  };
-
-  const recent: DropdownMenuItem[] = [
-    { label: 'Recent', type: 'label' },
-    { label: '1W', disabled: false, onSelect: () => setRecent('1w') },
-    { label: '1M', disabled: false, onSelect: () => setRecent('1m') },
-    { label: '3M', disabled: false, onSelect: () => setRecent('3m') },
-    { label: '6M', disabled: false, onSelect: () => setRecent('6m') },
-    { label: '1Y', disabled: false, onSelect: () => setRecent('1y') },
-    { label: 'All', onSelect: () => setRecent('all') }
+const calendarDropdownItems = computed<DropdownMenuItem[][]>(() => {
+  const base: DropdownMenuItem[] = [
+    { label: 'YTD', onSelect: () => selectCalendarYtd() },
+    ...yearListDesc.value.map((y) => ({ label: String(y), onSelect: () => selectCalendarYear(y) }))
   ];
+  return [base];
+});
 
-  const fit = smallestFullFitPreset.value;
-  if (fit) {
-    const order: Record<string, number> = { '1w': 1, '1m': 2, '3m': 3, '6m': 4, '1y': 5 };
-    for (const item of recent) {
-      const label = String(item.label ?? '');
-      const key = label.toLowerCase() as keyof typeof order;
-      if (key in order && order[key] > order[fit]) {
-        item.disabled = true;
-      }
-    }
-  }
-
-  const calendar: DropdownMenuItem[] = [
-    { label: 'Calendar', type: 'label' },
-    { label: 'YTD', onSelect: () => setYtd() }
-  ];
-
-  const yearItems: DropdownMenuItem[] = recentYears.value.map((y) => ({ label: String(y), onSelect: () => setYear(y) }));
-  const older = olderYears.value.map((y) => ({ label: String(y), onSelect: () => setYear(y) }));
-
-  const olderItem: DropdownMenuItem | null = older.length
-    ? {
-        label: 'Older years',
-        icon: 'i-lucide-chevron-right',
-        children: [older]
-      }
-    : null;
-
-  return [
-    recent,
-    [...calendar, ...yearItems, ...(olderItem ? [olderItem] : [])]
-  ];
+const calendarDropdownLabel = computed(() => {
+  const r = range.value;
+  if (r.kind === 'calendar' && r.preset === 'year') return String(r.year);
+  return 'YTD';
 });
 
 const canStepBack = computed(() => {
@@ -379,7 +366,15 @@ const bars = computed<ChartBar[]>(() => {
   return out;
 });
 
-const chartHeight = 220;
+const chartHeight = ref(260);
+
+const recomputeChartHeight = () => {
+  if (!import.meta.client) return;
+  // Occupy a meaningful chunk of the (near-fullscreen) modal without forcing
+  // the user to scroll just to see the chart.
+  const h = Math.max(600, window.innerHeight || 0);
+  chartHeight.value = Math.max(260, Math.min(520, Math.round(h * 0.46)));
+};
 
 const robustMax = (values: number[]) => {
   const v = values.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
@@ -417,13 +412,13 @@ const yTicks = computed(() => {
 const yForValue = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
-  return (1 - clamped / max) * chartHeight;
+  return (1 - clamped / max) * chartHeight.value;
 };
 
 const barHeight = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
-  return (clamped / max) * chartHeight;
+  return (clamped / max) * chartHeight.value;
 };
 
 const latestGoal = computed(() => {
@@ -470,15 +465,56 @@ const goalPath = computed(() => {
 });
 
 const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
-  const start = bar.start;
-  if (!prev) return formatMonthShort(start);
-  const prevMonth = prev.start.slice(0, 7);
-  const curMonth = start.slice(0, 7);
-  if (prevMonth !== curMonth) return formatMonthShort(start);
-  const y = start.slice(0, 4);
-  const py = prev.start.slice(0, 4);
-  if (y !== py) return y;
-  return '';
+  const habit = activeHabit.value;
+  if (!habit) return '';
+  const cfg = effectiveConfigFor(bar.start);
+  const unit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
+  const interval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
+  const r = range.value;
+  const n = bars.value.length;
+
+  const dayNum = () => String(parseInt(bar.start.slice(8, 10), 10));
+  const monthKey = bar.start.slice(0, 7);
+  const prevMonthKey = prev?.start.slice(0, 7);
+  const monthChanged = !prev || prevMonthKey !== monthKey;
+
+  // Daily cadence: vary by selected range for legibility.
+  if (unit === 'day' && interval === 1) {
+    if (r.kind === 'recent' && r.preset === '1w') {
+      return new Date(bar.start + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'narrow' });
+    }
+    if (n <= 14) {
+      return dayNum();
+    }
+    if (n <= 40) {
+      // Approx monthly: label weekly.
+      if (bar.index === 0) return formatMonthShort(bar.start);
+      if (bar.index % 7 === 0) return dayNum();
+      if (monthChanged) return formatMonthShort(bar.start);
+      return '';
+    }
+    // 3M+ : show month boundaries only.
+    return monthChanged ? formatMonthShort(bar.start) : '';
+  }
+
+  // Weekly cadence: month boundaries are the cleanest.
+  if (unit === 'week' && interval === 1) {
+    if (n <= 12) {
+      return monthChanged ? `${formatMonthShort(bar.start)} ${dayNum()}` : '';
+    }
+    return monthChanged ? formatMonthShort(bar.start) : '';
+  }
+
+  // Monthly cadence: always show month.
+  if (unit === 'month' && interval === 1) {
+    return formatMonthShort(bar.start);
+  }
+
+  // Multi-interval cadences (e.g. 5 days, 2 weeks): keep labels sparse.
+  if (n <= 12) {
+    return monthChanged ? `${formatMonthShort(bar.start)} ${dayNum()}` : '';
+  }
+  return monthChanged ? formatMonthShort(bar.start) : '';
 };
 
 const axisTitles = computed(() => {
@@ -713,6 +749,10 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
+    recomputeChartHeight();
+    if (import.meta.client) {
+      window.addEventListener('resize', recomputeChartHeight, { passive: true });
+    }
     initializing.value = true;
     offset.value = 0;
     entries.value = [];
@@ -723,6 +763,15 @@ watch(
     initializing.value = false;
     await loadEntries();
     await scrollToEnd();
+  }
+);
+
+watch(
+  () => isOpen.value,
+  (open) => {
+    if (!import.meta.client) return;
+    if (open) return;
+    window.removeEventListener('resize', recomputeChartHeight);
   }
 );
 
@@ -820,15 +869,78 @@ function formatMonthShort(key: DateKey): string {
 
           <div class="flex items-center justify-end gap-2">
             <div class="text-xs text-muted uppercase tracking-[0.15em]">Range</div>
-            <UDropdownMenu :items="periodMenuItems" :ui="{ content: 'min-w-40' }">
+
+            <UFieldGroup size="sm">
               <UButton
                 color="neutral"
-                variant="outline"
-                size="sm"
-                :label="rangeLabel(range)"
-                trailing-icon="i-lucide-chevron-down"
+                :variant="rangeMode === 'recent' ? 'subtle' : 'outline'"
+                label="Recent"
+                @click="rangeMode = 'recent'"
               />
-            </UDropdownMenu>
+              <UButton
+                color="neutral"
+                :variant="rangeMode === 'calendar' ? 'subtle' : 'outline'"
+                label="Calendar"
+                @click="rangeMode = 'calendar'"
+              />
+            </UFieldGroup>
+
+            <div v-if="rangeMode === 'recent'">
+              <UFieldGroup size="sm">
+                <UButton
+                  color="neutral"
+                  :variant="range.kind === 'recent' && range.preset === '1w' ? 'subtle' : 'outline'"
+                  label="1W"
+                  @click="selectRecentPreset('1w')"
+                />
+                <UButton
+                  color="neutral"
+                  :variant="range.kind === 'recent' && range.preset === '1m' ? 'subtle' : 'outline'"
+                  label="1M"
+                  :disabled="isRecentPresetDisabled('1m')"
+                  @click="selectRecentPreset('1m')"
+                />
+                <UButton
+                  color="neutral"
+                  :variant="range.kind === 'recent' && range.preset === '3m' ? 'subtle' : 'outline'"
+                  label="3M"
+                  :disabled="isRecentPresetDisabled('3m')"
+                  @click="selectRecentPreset('3m')"
+                />
+                <UButton
+                  color="neutral"
+                  :variant="range.kind === 'recent' && range.preset === '6m' ? 'subtle' : 'outline'"
+                  label="6M"
+                  :disabled="isRecentPresetDisabled('6m')"
+                  @click="selectRecentPreset('6m')"
+                />
+                <UButton
+                  color="neutral"
+                  :variant="range.kind === 'recent' && range.preset === '1y' ? 'subtle' : 'outline'"
+                  label="1Y"
+                  :disabled="isRecentPresetDisabled('1y')"
+                  @click="selectRecentPreset('1y')"
+                />
+                <UButton
+                  color="neutral"
+                  :variant="range.kind === 'recent' && range.preset === 'all' ? 'subtle' : 'outline'"
+                  label="All"
+                  @click="selectRecentPreset('all')"
+                />
+              </UFieldGroup>
+            </div>
+
+            <div v-else>
+              <UDropdownMenu :items="calendarDropdownItems">
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  size="sm"
+                  :label="calendarDropdownLabel"
+                  trailing-icon="i-lucide-chevron-down"
+                />
+              </UDropdownMenu>
+            </div>
           </div>
         </div>
 
@@ -899,7 +1011,7 @@ function formatMonthShort(key: DateKey): string {
 
             <!-- Scrollable chart -->
             <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden pb-2">
-              <div class="min-w-max">
+              <div class="min-w-max pr-[var(--bar-gap)]">
                 <div
                   class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px]"
                 >
@@ -935,7 +1047,7 @@ function formatMonthShort(key: DateKey): string {
                     </svg>
 
                     <div class="h-full flex items-end">
-                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full">
+                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pr-[var(--bar-gap)]">
                         <div
                           v-for="(bar, i) in bars"
                           :key="`${bar.start}-${bar.end}`"
@@ -973,7 +1085,7 @@ function formatMonthShort(key: DateKey): string {
 
                   <!-- X axis labels -->
                   <div class="mt-2">
-                    <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)]">
+                    <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pr-[var(--bar-gap)]">
                       <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
                         <div
                           v-if="labelForBar(bar, bars[i - 1])"
