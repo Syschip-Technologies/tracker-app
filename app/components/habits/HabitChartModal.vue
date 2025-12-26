@@ -370,7 +370,6 @@ const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_RESERVED_PX = 52;
 const Y_AXIS_GUTTER_PX = 56;
-const MIN_AXIS_TITLE_GOAL_GAP_PX = 44;
 
 const recomputeChartHeight = () => {
   if (!import.meta.client) return;
@@ -391,50 +390,98 @@ const robustMax = (values: number[]) => {
   return Math.max(1, p95);
 };
 
-const yMax = computed(() => {
+const numericStep = (max: number, targetTicks = 4) => {
+  if (!Number.isFinite(max) || max <= 0) return 1;
+  if (max <= 12) return 1;
+
+  const raw = max / targetTicks;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step10 = 10 * pow;
+  const step5 = 5 * pow;
+  const ticks10 = Math.floor(max / step10) + 1;
+  // Prefer 10; use 5 only when 10 yields too few tick marks.
+  return ticks10 >= 4 ? step10 : step5;
+};
+
+const niceTimeStepSeconds = (maxSeconds: number, targetTicks = 4) => {
+  if (!Number.isFinite(maxSeconds) || maxSeconds <= 0) return 5 * 60;
+  const raw = Math.max(1, maxSeconds / targetTicks);
+
+  // Prefer 10-minute multiples; fall back to 5-minute multiples if needed.
+  const preferred: number[] = [
+    10 * 60,
+    20 * 60,
+    30 * 60,
+    60 * 60,
+    2 * 60 * 60,
+    4 * 60 * 60,
+    8 * 60 * 60,
+    12 * 60 * 60,
+    24 * 60 * 60
+  ];
+  const fallback: number[] = [
+    5 * 60,
+    15 * 60,
+    25 * 60,
+    35 * 60,
+    45 * 60,
+    90 * 60,
+    3 * 60 * 60,
+    6 * 60 * 60,
+    18 * 60 * 60
+  ];
+
+  return preferred.find((s) => s >= raw) ?? fallback.find((s) => s >= raw) ?? 24 * 60 * 60;
+};
+
+const yScale = computed(() => {
   const v = bars.value.map((b) => b.actual);
   const g = bars.value.map((b) => b.required ?? 0);
   const maxData = robustMax(v);
   const maxGoal = robustMax(g);
-  return Math.max(1, Math.ceil(Math.max(maxData, maxGoal) * 1.25));
+  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal) * 1.25));
+
+  const habit = activeHabit.value;
+  const cfg = habit ? effectiveConfigFor(today.value) : null;
+  const mode = cfg?.trackingMode ?? habit?.currentConfig?.trackingMode ?? 'boolean';
+
+  const once = mode === 'boolean'
+    && Boolean(cfg?.boolean?.oncePerDay ?? habit?.currentConfig?.boolean?.oncePerDay);
+
+  const measured = cfg?.measured ?? habit?.currentConfig?.measured;
+  const isTime = mode === 'measured' && measured?.category === 'time';
+
+  if (once) {
+    const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
+    const max = Math.max(step, Math.ceil(rawMax / step) * step);
+    const ticks: number[] = [];
+    for (let v = 0; v <= max; v += step) ticks.push(v);
+    return { max, ticks };
+  }
+
+  if (isTime) {
+    const step = niceTimeStepSeconds(rawMax, 4);
+    const max = Math.max(step, Math.ceil(rawMax / step) * step);
+    const ticks: number[] = [];
+    for (let v = 0; v <= max; v += step) ticks.push(v);
+    return { max, ticks };
+  }
+
+  const step = numericStep(rawMax, 4);
+  const max = Math.max(step, Math.ceil(rawMax / step) * step);
+  const ticks: number[] = [];
+  for (let v = 0; v <= max; v += step) ticks.push(v);
+  return { max, ticks };
 });
 
-const niceStep = (max: number, targetTicks = 4) => {
-  if (max <= 0) return 1;
-  const raw = max / targetTicks;
-  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
-  const n = raw / pow;
-  const base = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
-  return base * pow;
-};
-
-const yTicks = computed(() => {
-  const max = yMax.value;
-  const step = niceStep(max, 4);
-  const ticks: number[] = [0];
-  for (let v = step; v < max; v += step) ticks.push(v);
-  ticks.push(max);
-  return ticks;
-});
+const yMax = computed(() => yScale.value.max);
+const yTicks = computed(() => yScale.value.ticks);
 
 const yForValue = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
   return (1 - clamped / max) * chartHeight.value;
 };
-
-const yAxisTitleShiftPx = computed(() => {
-  if (latestGoal.value == null) return 0;
-  const goalY = yForValue(latestGoal.value);
-  const center = chartHeight.value / 2;
-  const dist = goalY - center;
-  const abs = Math.abs(dist);
-  if (abs >= MIN_AXIS_TITLE_GOAL_GAP_PX) return 0;
-  const dir = dist < 0 ? 1 : -1;
-  const shift = (MIN_AXIS_TITLE_GOAL_GAP_PX - abs);
-  // Keep the title within a reasonable band.
-  return Math.max(-Math.round(chartHeight.value * 0.22), Math.min(Math.round(chartHeight.value * 0.22), Math.round(dir * shift)));
-});
 
 const barHeight = (value: number) => {
   const max = yMax.value || 1;
@@ -449,6 +496,13 @@ const latestGoal = computed(() => {
     if (g != null && Number.isFinite(g)) return g;
   }
   return null;
+});
+
+const stretchX = computed(() => {
+  const n = bars.value.length;
+  // When there are only a handful of periods, distribute them across the
+  // available width instead of centering a narrow cluster.
+  return n > 1 && n <= 14;
 });
 
 const goalPath = computed(() => {
@@ -890,7 +944,7 @@ function formatMonthShort(key: DateKey): string {
               :disabled="!canStepBack"
               @click="stepBack"
             />
-            <div class="text-sm text-muted text-center tabular-nums uppercase tracking-widest min-w-[12ch]">
+            <div class="text-sm text-muted font-medium text-center tabular-nums uppercase tracking-widest min-w-[12ch]">
               {{ windowFromTo?.label ?? '' }}
             </div>
             <UButton
@@ -1016,7 +1070,7 @@ function formatMonthShort(key: DateKey): string {
           {{ error }}
         </div>
 
-	        <div v-else class="mt-5 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
+		        <div v-else class="mt-5 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
 	          <div
 	            class="grid gap-2 items-start flex-1 min-h-0"
 	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
@@ -1024,8 +1078,8 @@ function formatMonthShort(key: DateKey): string {
 	            <!-- Y axis title gutter -->
 	            <div class="relative" :style="{ height: `${chartHeight}px` }">
 	              <div
-	                class="absolute left-0 right-0 top-1/2 flex items-center justify-center"
-	                :style="{ transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
+	                class="absolute inset-y-0 left-0 right-0 flex items-center"
+	                :class="latestGoal != null ? 'justify-start pl-1' : 'justify-center'"
 	              >
 	                <div class="-rotate-90 text-xs text-muted whitespace-nowrap">
 	                  {{ axisTitles.y }}
@@ -1037,16 +1091,14 @@ function formatMonthShort(key: DateKey): string {
 	                class="absolute left-0 right-0"
 	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
 	              >
-	                <div class="flex items-center justify-center">
-	                  <span class="inline-flex items-center rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-	                    Goal
-	                  </span>
+	                <div class="text-[11px] font-semibold uppercase tracking-widest text-muted text-center">
+	                  Goal
 	                </div>
 	              </div>
 	            </div>
 
 	            <!-- Y axis tick labels -->
-	            <div class="relative pr-2 pl-4" :style="{ height: `${chartHeight}px` }">
+	            <div class="relative pr-2" :style="{ height: `${chartHeight}px` }">
 	              <div class="invisible pointer-events-none select-none text-right text-[11px] text-muted tabular-nums">
 	                <div v-for="tick in yTicks" :key="`y-measure-${tick}`">
 	                  {{ formatAxisValue(tick) }}
@@ -1064,7 +1116,7 @@ function formatMonthShort(key: DateKey): string {
 	
 	              <div
 	                v-if="latestGoal != null"
-	                class="absolute left-0 w-4 flex items-center justify-center"
+	                class="absolute left-0 right-2 flex items-center"
 	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
 	              >
 	                <span class="text-xs text-muted">▶</span>
@@ -1073,34 +1125,38 @@ function formatMonthShort(key: DateKey): string {
 
             <!-- Scrollable chart -->
             <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden">
-              <div class="min-w-full">
-                <div class="w-max mx-auto [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]">
+	              <div class="min-w-full">
+	                <div class="w-full [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]">
                   <div
                     class="relative"
                     :style="{ height: `${chartHeight}px` }"
                   >
                     <!-- Gridlines -->
-                    <div
-                      v-for="tick in yTicks"
-                      :key="`grid-${tick}`"
-                      class="absolute h-px left-[var(--plot-pad)] right-[var(--plot-pad)]"
-                      :class="gridLineClass"
-                      :style="{ top: `${yForValue(tick)}px` }"
-                    />
+	                    <div
+	                      v-for="tick in yTicks"
+	                      :key="`grid-${tick}`"
+	                      class="absolute h-px left-[var(--plot-pad)] w-7"
+	                      :class="gridLineClass"
+	                      :style="{ top: `${yForValue(tick)}px` }"
+	                    />
 
-                    <div
-                      v-if="latestGoal != null"
-                      class="absolute inset-x-0 border-t border-dashed border-primary/70"
-                      :style="{ top: `${yForValue(latestGoal)}px` }"
-                    />
+	                    <div
+	                      v-if="latestGoal != null"
+	                      class="absolute inset-x-0 border-t border-dashed border-primary/70"
+	                      :style="{ top: `${yForValue(latestGoal)}px` }"
+	                    />
 
-                    <div class="h-full flex items-end">
-                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]">
-                        <div
-                          v-for="(bar, i) in bars"
-                          :key="`${bar.start}-${bar.end}`"
-                          class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)]"
-                        >
+	                    <div class="h-full flex items-end">
+	                      <div
+	                        :class="stretchX
+	                          ? 'flex items-end justify-between w-full h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]'
+	                          : 'grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]'"
+	                      >
+	                        <div
+	                          v-for="(bar, i) in bars"
+	                          :key="`${bar.start}-${bar.end}`"
+	                          class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
+	                        >
                           <UTooltip :ui="{ content: 'max-w-xs' }">
                             <template #content>
                               <div class="flex flex-col gap-1">
@@ -1131,24 +1187,28 @@ function formatMonthShort(key: DateKey): string {
                     </div>
                   </div>
 
-                  <!-- X axis labels -->
-                  <div class="mt-0.5">
-                    <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)]">
+	                  <!-- X axis labels -->
+	                  <div class="mt-0.5">
+	                    <div
+	                      :class="stretchX
+	                        ? 'flex justify-between w-full pl-[var(--plot-pad)] pr-[var(--plot-pad)]'
+	                        : 'grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)]'"
+	                    >
 	                      <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
-                        <div
-                          class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
-                          :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
-                        />
+	                        <div
+	                          class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
+	                          :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
+	                        />
 	                        <div
 	                          class="absolute inset-x-0 top-2 flex"
-	                          :class="bars.length === 1 ? 'justify-center' : (i === 0 ? 'justify-start' : (i === bars.length - 1 ? 'justify-end' : 'justify-center'))"
+	                          :class="stretchX || bars.length === 1 ? 'justify-center' : (i === 0 ? 'justify-start' : (i === bars.length - 1 ? 'justify-end' : 'justify-center'))"
 	                        >
-                          <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
-                            {{ xLabelForBar(bar, i) }}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+	                          <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+	                            {{ xLabelForBar(bar, i) }}
+	                          </span>
+	                        </div>
+	                      </div>
+	                    </div>
                     <div class="h-5 flex items-center justify-center text-xs text-muted">
                       {{ axisTitles.x }}
                     </div>
