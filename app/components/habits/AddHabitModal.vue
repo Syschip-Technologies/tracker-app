@@ -1278,7 +1278,7 @@ watch(isDailyOncePerDay, (v) => {
               </div>
             </div>
 
-              <div class="mt-3 flex items-center justify-end gap-2">
+              <div v-if="trackingMode === 'boolean'" class="mt-3 flex items-center justify-end gap-2">
                   <UCheckbox
                     v-model="booleanOncePerDay"
                     :disabled="oncePerDayDisabled"
