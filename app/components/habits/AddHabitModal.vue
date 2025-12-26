@@ -78,15 +78,15 @@ const hydrateFromHabit = (habit: any) => {
       const s = (customCountSingular.value || '').trim().toLowerCase();
       const p = (customCountPlural.value || '').trim().toLowerCase();
       if (!customCountLabel.value) {
-        quantityPreset.value = 'times';
+        // "Times" is handled via Log Completion. For Quantity (measured count),
+        // default to a common unit preset.
+        quantityPreset.value = 'steps';
       } else if (s === 'step' && p === 'steps') {
         quantityPreset.value = 'steps';
       } else if (s === 'rep' && p === 'reps') {
         quantityPreset.value = 'reps';
       } else if (s === 'page' && p === 'pages') {
         quantityPreset.value = 'pages';
-      } else if (s === 'cup' && p === 'cups') {
-        quantityPreset.value = 'cups';
       } else if (s === 'serving' && p === 'servings') {
         quantityPreset.value = 'servings';
       } else {
@@ -289,14 +289,12 @@ const measurementCategoryItems = [
   { label: 'Quantity', value: 'count' }
 ] as any[];
 
-type QuantityPreset = 'times' | 'steps' | 'reps' | 'pages' | 'cups' | 'servings' | 'custom';
-const quantityPreset = ref<QuantityPreset>('times');
+type QuantityPreset = 'steps' | 'reps' | 'pages' | 'servings' | 'custom';
+const quantityPreset = ref<QuantityPreset>('steps');
 const quantityPresetOptions = [
-  { label: 'Times', value: 'times' },
   { label: 'Steps', value: 'steps' },
   { label: 'Reps', value: 'reps' },
   { label: 'Pages', value: 'pages' },
-  { label: 'Cups', value: 'cups' },
   { label: 'Servings', value: 'servings' },
   { type: 'separator' },
   { label: 'Custom', value: 'custom' }
@@ -305,26 +303,18 @@ const quantityPresetOptions = [
 const suspendQuantityPresetEffects = ref(false);
 
 const applyQuantityPreset = (preset: QuantityPreset) => {
-  if (preset === 'times') {
-    customCountLabel.value = false;
-    customCountSingular.value = '';
-    customCountPlural.value = '';
-    return;
-  }
-
   customCountLabel.value = true;
   if (preset === 'custom') {
     return;
   }
 
-  const map: Record<Exclude<QuantityPreset, 'times' | 'custom'>, { singular: string; plural: string }> = {
+  const map: Record<Exclude<QuantityPreset, 'custom'>, { singular: string; plural: string }> = {
     steps: { singular: 'step', plural: 'steps' },
     reps: { singular: 'rep', plural: 'reps' },
     pages: { singular: 'page', plural: 'pages' },
-    cups: { singular: 'cup', plural: 'cups' },
     servings: { singular: 'serving', plural: 'servings' }
   };
-  const next = map[preset as Exclude<QuantityPreset, 'times' | 'custom'>];
+  const next = map[preset as Exclude<QuantityPreset, 'custom'>];
   if (next) {
     customCountSingular.value = next.singular;
     customCountPlural.value = next.plural;
@@ -565,9 +555,7 @@ watch(measurementCategory, (category) => {
     measurementUnit.value = '';
     goalUnit.value = '';
     goalValue.value = null;
-    if (!quantityPreset.value) {
-      quantityPreset.value = 'times';
-    }
+    if (!quantityPreset.value) quantityPreset.value = 'steps';
     return;
   }
   const next = measurementUnitOptions.value[0]?.value || '';
@@ -1094,7 +1082,7 @@ watch(isDailyOncePerDay, (v) => {
 
                 <div v-else class="space-y-3 rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
                   <!-- Row 1: Measure {dimension} with Format (for time) -->
-                  <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full">
+                  <div class="flex items-center gap-1.5 sm:gap-2 w-full">
                     <div class="flex items-center gap-1.5">
                       <span>Measure:</span>
                       <USelectMenu
@@ -1123,20 +1111,20 @@ watch(isDailyOncePerDay, (v) => {
                         :search-input="false"
                         :disabled="lockedStructure"
                         :content="dropdownContent"
-                        class="w-auto min-w-24"
+                        class="w-auto"
                       />
                       <template v-if="quantityPreset === 'custom'">
                         <UInput
                           v-model="customCountSingular"
                           :disabled="lockedStructure"
-                          placeholder="Singular form, e.g. pomodoro"
-                          class="w-56 max-w-full"
+                          placeholder="singular form, e.g. cup"
+                          class="w-fit"
                         />
                         <UInput
                           v-model="customCountPlural"
                           :disabled="lockedStructure"
-                          placeholder="Plural form, e.g. pomodoros"
-                          class="w-56 max-w-full"
+                          placeholder="plural form, e.g. cups"
+                          class="w-fit"
                         />
                       </template>
                     </template>
