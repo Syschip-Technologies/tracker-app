@@ -1098,7 +1098,7 @@ function formatMonthShort(key: DateKey): string {
 		                    size="sm"
 		                    :ui="{
 		                      base: 'rounded-full',
-		                      label: 'text-[11px] font-semibold uppercase tracking-widest'
+		                      label: 'text-xs font-semibold uppercase tracking-widest'
 		                    }"
 		                  >
 		                    <span>Goal</span>
