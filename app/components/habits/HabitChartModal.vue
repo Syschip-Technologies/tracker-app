@@ -373,7 +373,7 @@ const X_AXIS_RESERVED_PX = 52;
 const Y_AXIS_GUTTER_PX = 56;
 const MIN_BAR_GAP_PX = 2;
 const DEFAULT_BAR_GAP_PX = 6;
-const MAX_BAR_GAP_PX = 14;
+const MAX_BAR_GAP_PX = 64;
 
 const barGapPx = ref(DEFAULT_BAR_GAP_PX);
 const barJustify = ref<'start' | 'center'>('center');
@@ -1120,7 +1120,7 @@ function formatMonthShort(key: DateKey): string {
 	              <div
 	                class="absolute inset-y-0 left-0 right-0 flex items-center justify-center"
 	              >
-	                <div class="-rotate-90 text-xs text-muted whitespace-nowrap">
+	                <div class="h-7 -rotate-90 text-sm whitespace-nowrap">
 	                  {{ axisTitles.y }}
 	                </div>
 	              </div>
@@ -1138,12 +1138,12 @@ function formatMonthShort(key: DateKey): string {
 		                    size="sm"
 		                    :ui="{
 		                      base: 'rounded-full',
-		                      label: 'text-xs font-semibold uppercase tracking-widest'
+		                      label: 'text-sm font-semibold uppercase tracking-widest'
 		                    }"
 		                  >
 		                    <span>Goal</span>
 		                  </UBadge>
-		                  <div />
+		                  <div class="h-px border-t border-dashed border-primary/70 ml-2" />
 		                </div>
 		              </div>
 		            </div>
@@ -1156,12 +1156,6 @@ function formatMonthShort(key: DateKey): string {
 	                </div>
 	              </div>
 
-	              <div
-	                v-if="latestGoal != null"
-	                class="absolute left-0 right-0 h-px border-t border-dashed border-primary/70"
-	                :style="{ top: `${yForValue(latestGoal)}px` }"
-	              />
-	
 	              <div
 	                v-for="tick in yTicks"
 	                :key="`y-${tick}`"
@@ -1257,7 +1251,7 @@ function formatMonthShort(key: DateKey): string {
 	                      </div>
 	                      </div>
 	                    </div>
-	                    <div class="h-5 flex items-center justify-center text-xs text-muted">
+	                    <div class="h-7 flex items-center justify-center text-sm">
 	                      {{ axisTitles.x }}
 	                    </div>
 	                  </div>
