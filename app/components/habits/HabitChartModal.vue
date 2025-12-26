@@ -378,7 +378,7 @@ const recomputeChartHeight = () => {
   const available = wrapperH > 0 ? wrapperH : Math.round(viewport * 0.62);
   // Reserve space for x-axis labels + title.
   const h = available - 72;
-  chartHeight.value = Math.max(280, Math.min(720, Math.round(h)));
+  chartHeight.value = Math.max(280, Math.round(h));
 };
 
 const robustMax = (values: number[]) => {
@@ -488,9 +488,16 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
     if (r.kind === 'recent' && r.preset === '1w') {
       return new Date(bar.start + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'narrow' });
     }
-    if (n <= 14) {
+    if (r.kind === 'recent' && r.preset === '1m') {
+      // 1M is still compact enough to label every day.
       return dayNum();
     }
+    if (r.kind === 'recent' && r.preset === '3m') {
+      if (bar.index === 0 || monthChanged) return formatMonthShort(bar.start);
+      if (bar.index % 7 === 0) return dayNum();
+      return '';
+    }
+    if (n <= 14) return dayNum();
     if (n <= 40) {
       // Approx monthly: label weekly.
       if (bar.index === 0) return formatMonthShort(bar.start);
@@ -504,10 +511,9 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
 
   // Weekly cadence: month boundaries are the cleanest.
   if (unit === 'week' && interval === 1) {
-    if (n <= 12) {
-      return monthChanged ? `${formatMonthShort(bar.start)} ${dayNum()}` : '';
-    }
-    return monthChanged ? formatMonthShort(bar.start) : '';
+    // Weekly windows are already sparse; show the start day (and month on boundaries).
+    if (monthChanged) return `${formatMonthShort(bar.start)} ${dayNum()}`;
+    return dayNum();
   }
 
   // Monthly cadence: always show month.
@@ -832,7 +838,7 @@ function formatMonthShort(key: DateKey): string {
       <UCard
         :ui="{
           root: 'h-full min-h-0 overflow-hidden flex flex-col',
-          body: 'flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto'
+          body: 'flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto p-4'
         }"
       >
         <div class="relative pt-1">
@@ -875,8 +881,8 @@ function formatMonthShort(key: DateKey): string {
           </div>
 
           <div class="flex items-end justify-end gap-3">
-            <div class="flex flex-col items-end gap-1">
-              <div class="text-xs text-muted uppercase tracking-[0.15em]">Range</div>
+            <div class="flex flex-col items-end gap-2">
+              <div class="text-xs text-muted uppercase tracking-widest mr-1">Range</div>
               <div v-if="rangeMode === 'recent'">
                 <UFieldGroup size="sm">
                   <UButton
@@ -940,8 +946,8 @@ function formatMonthShort(key: DateKey): string {
               </div>
             </div>
 
-            <div class="flex flex-col items-end gap-1">
-              <div class="text-xs text-muted uppercase tracking-[0.15em]">Mode</div>
+            <div class="flex flex-col items-end gap-2">
+              <div class="text-xs text-muted uppercase tracking-widest mr-1">Mode</div>
               <UFieldGroup size="sm">
                 <UButton
                   color="neutral"
@@ -988,20 +994,20 @@ function formatMonthShort(key: DateKey): string {
         </div>
 
         <div v-else class="flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
-          <div class="grid grid-cols-[96px_1fr] gap-3 items-start flex-1 min-h-0">
+          <div class="grid grid-cols-[104px_1fr] gap-3 items-start flex-1 min-h-0">
             <!-- Y axis -->
             <div class="relative overflow-visible" :style="{ height: `${chartHeight}px` }">
-              <div
-                class="absolute left-0 top-1/2 -translate-y-1/2 -rotate-90 origin-left text-xs text-muted whitespace-nowrap"
-              >
-                {{ axisTitles.y }}
+              <div class="absolute inset-y-0 left-0 right-[72px] flex items-center justify-center">
+                <div class="-rotate-90 text-xs text-muted whitespace-nowrap">
+                  {{ axisTitles.y }}
+                </div>
               </div>
 
-              <div class="absolute inset-y-0 right-0 left-7">
+              <div class="absolute inset-y-0 right-0 w-[72px]">
                 <div
                   v-for="tick in yTicks"
                   :key="`y-${tick}`"
-                  class="absolute right-0 text-[11px] text-muted tabular-nums"
+                  class="absolute right-0 w-[72px] text-right text-[11px] text-muted tabular-nums"
                   :style="{ top: `${yForValue(tick)}px`, transform: 'translateY(-50%)' }"
                 >
                   {{ formatAxisValue(tick) }}
@@ -1024,7 +1030,7 @@ function formatMonthShort(key: DateKey): string {
             <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden pb-2">
               <div class="min-w-max">
                 <div
-                  class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:calc(var(--bar-w)/2)]"
+                  class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
                 >
                   <div
                     class="relative"
@@ -1099,15 +1105,20 @@ function formatMonthShort(key: DateKey): string {
                     <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)]">
                       <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
                         <div
-                          v-if="labelForBar(bar, bars[i - 1])"
-                          class="absolute inset-x-0 top-0 h-1 border-l border-default/25"
+                          class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
+                          :class="labelForBar(bar, bars[i - 1]) ? 'bg-default/35' : 'bg-default/15'"
                         />
-                        <div class="absolute left-1/2 -translate-x-1/2 top-2 text-[11px] text-muted whitespace-nowrap">
-                          {{ labelForBar(bar, bars[i - 1]) }}
+                        <div
+                          class="absolute inset-x-0 top-2 flex"
+                          :class="i === 0 ? 'justify-start' : (i === bars.length - 1 ? 'justify-end' : 'justify-center')"
+                        >
+                          <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+                            {{ labelForBar(bar, bars[i - 1]) }}
+                          </span>
                         </div>
                       </div>
                     </div>
-                    <div class="mt-1 text-xs text-muted text-center">
+                    <div class="h-6 flex items-center justify-center text-xs text-muted">
                       {{ axisTitles.x }}
                     </div>
                   </div>
