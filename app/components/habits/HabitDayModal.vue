@@ -648,17 +648,11 @@ async function confirm() {
 			            >
 				              <div
 				                v-if="trackingMode !== 'boolean' || !isOncePerDay"
-				                class="flex items-center justify-between gap-2"
+				                class="flex items-center gap-2"
 				              >
 				                <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
 				                  Entries
 				                </div>
-				                <span
-				                  v-if="entryCount > 1"
-				                  class="text-xs text-muted"
-				                >
-				                  {{ entryCount }}
-				                </span>
 				              </div>
 	                  
 					            <template v-if="trackingMode === 'boolean'">
