@@ -274,42 +274,55 @@ const recordedDidText = computed(() => {
 		  return asParts(`${did} of `, hasDate ? ` on ${date}.` : '.');
 		});
 
-	const goalSummary = computed(() => {
-	  const cfg = props.habit?.currentConfig;
-	  if (!cfg) return '';
+		const goalSummary = computed(() => {
+		  const cfg = props.habit?.currentConfig;
+		  if (!cfg) return '';
 
-	  const dirText = goalDirection.value === 'at-least' ? 'At least' : 'Limit to';
+		  const formatCadenceSlash = (interval: number, unit: string) => {
+		    const n = Number.isFinite(interval) && interval > 0 ? Math.trunc(interval) : 1;
+		    const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
+		    if (n === 1) return `/ ${base}`;
+		    return `/ ${n} ${base}s`;
+		  };
+		  const dirText = goalDirection.value === 'at-least' ? 'At least' : 'At most';
 
-	  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-	    const count = cfg.boolean.count ?? 1;
-	    const unit = cfg.boolean.unit;
-	    const interval = cfg.boolean.interval ?? 1;
-    const unitLabel = interval > 1 ? `${interval} ${unit}s` : unit;
-    return `${dirText} ${count} time${count === 1 ? '' : 's'} / ${unitLabel}`;
-  }
-
-	  if (cfg.trackingMode === 'measured' && cfg.measured) {
-	    const m = cfg.measured;
-	    const cadenceUnit = m.cadenceUnit;
-	    const cadence = m.cadenceInterval > 1 ? `${m.cadenceInterval} ${cadenceUnit}s` : cadenceUnit;
-
-	    let goalText = '';
-	    if (m.category === 'time') {
-	      if (m.goalParts) {
-	        goalText = formatTimePartsSmart(m.goalParts, m.timeFormat);
-	      } else if (m.goalValue != null) {
-	        goalText = formatTimeValueShort(m.goalValue, m.goalUnit || m.unit || '');
-	      }
-	    } else if (m.goalValue != null) {
-	      goalText = `${m.goalValue} ${m.goalUnit || m.unit || ''}`.trim();
-	    } else {
-	      goalText = 'Goal not set';
-	    }
-	    return `${dirText} ${goalText} every ${cadence}`;
+		  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+		    const count = cfg.boolean.count ?? 1;
+		    const unit = cfg.boolean.unit;
+		    const interval = cfg.boolean.interval ?? 1;
+	    const cadence = formatCadenceSlash(interval, unit);
+	    return `${dirText} ${count}× ${cadence}`;
 	  }
 
-  return '';
-});
+		  if (cfg.trackingMode === 'measured' && cfg.measured) {
+		    const m = cfg.measured;
+		    const cadence = formatCadenceSlash(m.cadenceInterval, m.cadenceUnit);
+
+		    let goalText = '';
+		    if (m.category === 'count') {
+		      const goal = Number(m.everyCount ?? 0);
+		      const singular = (m.countLabelSingular || 'unit').trim();
+		      const plural = (m.countLabelPlural || 'units').trim();
+		      const label = goal === 1 ? singular : plural;
+		      goalText = goal ? `${goal} ${label}` : `0 ${plural}`;
+		    } else if (m.category === 'time') {
+		      if (m.goalParts) {
+		        goalText = formatTimePartsSmart(m.goalParts, m.timeFormat);
+		      } else if (m.goalValue != null) {
+		        goalText = formatTimeValueShort(m.goalValue, m.goalUnit || m.unit || '');
+		      } else {
+		        goalText = 'time';
+		      }
+		    } else if (m.goalValue != null) {
+		      goalText = `${m.goalValue} ${m.goalUnit || m.unit || ''}`.trim();
+		    } else {
+		      goalText = m.category;
+		    }
+		    return `${dirText} ${goalText} ${cadence}`;
+		  }
+
+	  return '';
+	});
 
 watch(() => props.open, (v) => {
   if (v) initDefaults();
@@ -622,7 +635,7 @@ async function confirm() {
 			            <!-- Summary -->
 			            <div class="p-7 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
 			              <p class="font-semibold tracking-[2px] text-md text-left">
-			                <span>{{ recordedSentenceParts.pre }}</span><span class="underline decoration-dotted decoration-primary/50 underline-offset-4">{{ recordedSentenceParts.title }}</span><span>{{ recordedSentenceParts.post }}</span>
+			                <span>{{ recordedSentenceParts.pre }}</span><span class="underline underline-offset-6 decoration-dotted decoration-primary/50">{{ recordedSentenceParts.title }}</span><span>{{ recordedSentenceParts.post }}</span>
 			              </p>
 			            </div>
 
