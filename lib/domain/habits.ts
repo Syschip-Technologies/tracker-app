@@ -35,7 +35,7 @@ export const measurementConfigSchema = z.object({
   goalUnit: z.string().min(1).optional(),
   cadenceInterval: z.number().int().min(1).max(365),
   cadenceUnit: habitFrequencyUnitSchema,
-  everyCount: z.number().int().min(1).max(100).optional(),
+  everyCount: z.number().int().min(1).max(1_000_000_000).optional(),
   countLabelSingular: z.string().max(40).optional(),
   countLabelPlural: z.string().max(40).optional(),
   customCountLabel: z.boolean().optional()
