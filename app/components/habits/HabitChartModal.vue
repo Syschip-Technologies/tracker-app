@@ -120,6 +120,45 @@ const rangeLabel = (r: ChartRange): string => {
   return String(r.year);
 };
 
+const recentPresetMonthsDays = (preset: RecentPreset): { months: number; days: number } => {
+  if (preset === '1w') return { months: 0, days: 7 };
+  if (preset === '1m') return { months: 1, days: 0 };
+  if (preset === '3m') return { months: 3, days: 0 };
+  if (preset === '6m') return { months: 6, days: 0 };
+  if (preset === '1y') return { months: 12, days: 0 };
+  return { months: 0, days: 0 };
+};
+
+const windowFromForRecentPreset = (to: DateKey, preset: RecentPreset): DateKey => {
+  const { months, days } = recentPresetMonthsDays(preset);
+  if (months) return addMonthsKeyClamped(to, -months);
+  if (days) return addDaysKey(to, -days);
+  return to;
+};
+
+const smallestFullFitPreset = computed<Exclude<RecentPreset, 'all'> | null>(() => {
+  const habit = activeHabit.value;
+  if (!habit) return null;
+  const start = (meta.value?.minEntryDate ?? (habit.startDate as DateKey));
+  const to = today.value;
+  const candidates: Array<Exclude<RecentPreset, 'all'>> = ['1w', '1m', '3m', '6m', '1y'];
+  for (const p of candidates) {
+    const from = windowFromForRecentPreset(to, p);
+    if (from <= start) return p;
+  }
+  return null;
+});
+
+const defaultPreset = computed<Exclude<RecentPreset, 'all'>>(() => {
+  const fit = smallestFullFitPreset.value;
+  if (!fit) return '3m';
+  // Default should be the smallest period that fits the full data, but cap
+  // the default at 3M. Wider ranges are available via the dropdown.
+  if (fit === '1w') return '1w';
+  if (fit === '1m') return '1m';
+  return '3m';
+});
+
 const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } | null => {
   const habit = activeHabit.value;
   if (!habit) return null;
@@ -140,13 +179,7 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
       return { ...clamped, label: 'All' };
     }
 
-    const { months, days } = (() => {
-      if (r.preset === '1w') return { months: 0, days: 7 };
-      if (r.preset === '1m') return { months: 1, days: 0 };
-      if (r.preset === '3m') return { months: 3, days: 0 };
-      if (r.preset === '6m') return { months: 6, days: 0 };
-      return { months: 12, days: 0 };
-    })();
+    const { months, days } = recentPresetMonthsDays(r.preset);
 
     const baseTo = months ? addMonthsKeyClamped(t, -(offset.value * months)) : addDaysKey(t, -(offset.value * days));
     const from = months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -days);
@@ -197,13 +230,25 @@ const periodMenuItems = computed<DropdownMenuItem[][]>(() => {
 
   const recent: DropdownMenuItem[] = [
     { label: 'Recent', type: 'label' },
-    { label: '1W', onSelect: () => setRecent('1w') },
-    { label: '1M', onSelect: () => setRecent('1m') },
-    { label: '3M', onSelect: () => setRecent('3m') },
-    { label: '6M', onSelect: () => setRecent('6m') },
-    { label: '1Y', onSelect: () => setRecent('1y') },
+    { label: '1W', disabled: false, onSelect: () => setRecent('1w') },
+    { label: '1M', disabled: false, onSelect: () => setRecent('1m') },
+    { label: '3M', disabled: false, onSelect: () => setRecent('3m') },
+    { label: '6M', disabled: false, onSelect: () => setRecent('6m') },
+    { label: '1Y', disabled: false, onSelect: () => setRecent('1y') },
     { label: 'All', onSelect: () => setRecent('all') }
   ];
+
+  const fit = smallestFullFitPreset.value;
+  if (fit) {
+    const order: Record<string, number> = { '1w': 1, '1m': 2, '3m': 3, '6m': 4, '1y': 5 };
+    for (const item of recent) {
+      const label = String(item.label ?? '');
+      const key = label.toLowerCase() as keyof typeof order;
+      if (key in order && order[key] > order[fit]) {
+        item.disabled = true;
+      }
+    }
+  }
 
   const calendar: DropdownMenuItem[] = [
     { label: 'Calendar', type: 'label' },
@@ -221,11 +266,10 @@ const periodMenuItems = computed<DropdownMenuItem[][]>(() => {
       }
     : null;
 
-  const groups: DropdownMenuItem[][] = [];
-  groups.push(recent);
-  groups.push([{ type: 'separator' }]);
-  groups.push([...calendar, ...yearItems, ...(olderItem ? [olderItem] : [])]);
-  return groups;
+  return [
+    recent,
+    [...calendar, ...yearItems, ...(olderItem ? [olderItem] : [])]
+  ];
 });
 
 const canStepBack = computed(() => {
@@ -637,6 +681,8 @@ const ensureChartLoaded = async () => {
   }
 };
 
+const initializing = ref(false);
+
 const loadEntries = async () => {
   const habit = activeHabit.value;
   const fetchWin = fetchWindowFromTo.value;
@@ -667,9 +713,14 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
+    initializing.value = true;
     offset.value = 0;
     entries.value = [];
     await ensureChartLoaded();
+    range.value = { kind: 'recent', preset: defaultPreset.value };
+    offset.value = 0;
+    await nextTick();
+    initializing.value = false;
     await loadEntries();
     await scrollToEnd();
   }
@@ -677,6 +728,7 @@ watch(
 
 watch(fetchWindowFromTo, async (next, prev) => {
   if (!isOpen.value) return;
+  if (initializing.value) return;
   if (!next) return;
   if (prev && next.from === prev.from && next.to === prev.to) return;
   await loadEntries();
@@ -718,13 +770,13 @@ function formatMonthShort(key: DateKey): string {
   <UModal
     v-model:open="isOpen"
     :close="false"
-    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-4xl w-[calc(100vw-2rem)] sm:w-full' }"
+    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-1.5rem)] h-[calc(100dvh-1.5rem)]' }"
   >
     <template #content>
       <UCard
         :ui="{
-          root: 'min-h-0 max-h-[calc(100dvh-3rem)] overflow-hidden flex flex-col',
-          body: 'flex-1 min-h-0 flex flex-col gap-4'
+          root: 'h-full min-h-0 overflow-hidden flex flex-col',
+          body: 'flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto'
         }"
       >
         <div class="relative pt-1">
@@ -741,39 +793,46 @@ function formatMonthShort(key: DateKey): string {
           />
         </div>
 
-        <div class="text-sm text-muted text-center">
-          {{ windowFromTo?.label ?? '' }}
-        </div>
+        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div />
 
-        <div class="flex items-center justify-center gap-2">
-          <UButton
-            icon="i-lucide-chevron-left"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            :disabled="!canStepBack"
-            @click="stepBack"
-          />
-
-          <UDropdownMenu :items="periodMenuItems" :ui="{ content: 'min-w-40' }">
+          <div class="flex items-center justify-center gap-1.5">
             <UButton
+              icon="i-lucide-chevron-left"
               color="neutral"
-              variant="outline"
+              variant="ghost"
               size="sm"
-              :label="rangeLabel(range)"
-              trailing-icon="i-lucide-chevron-down"
+              :disabled="!canStepBack"
+              @click="stepBack"
             />
-          </UDropdownMenu>
+            <div class="text-sm text-muted text-center tabular-nums min-w-[12ch]">
+              {{ windowFromTo?.label ?? '' }}
+            </div>
+            <UButton
+              icon="i-lucide-chevron-right"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :disabled="!canStepForward"
+              @click="stepForward"
+            />
+          </div>
 
-          <UButton
-            icon="i-lucide-chevron-right"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            :disabled="!canStepForward"
-            @click="stepForward"
-          />
+          <div class="flex items-center justify-end gap-2">
+            <div class="text-xs text-muted uppercase tracking-[0.15em]">Range</div>
+            <UDropdownMenu :items="periodMenuItems" :ui="{ content: 'min-w-40' }">
+              <UButton
+                color="neutral"
+                variant="outline"
+                size="sm"
+                :label="rangeLabel(range)"
+                trailing-icon="i-lucide-chevron-down"
+              />
+            </UDropdownMenu>
+          </div>
         </div>
+
+        <div class="border-b border-default/40" />
 
         <div v-if="stats" class="grid grid-cols-3 gap-2 text-center">
           <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
@@ -806,14 +865,16 @@ function formatMonthShort(key: DateKey): string {
         </div>
 
         <div v-else class="flex flex-col gap-2 min-h-0">
-          <div class="grid grid-cols-[64px_1fr] gap-3 items-start">
+          <div class="grid grid-cols-[88px_1fr] gap-3 items-start">
             <!-- Y axis -->
-            <div class="relative" :style="{ height: `${chartHeight}px` }">
-              <div class="text-xs text-muted">
+            <div class="relative overflow-visible" :style="{ height: `${chartHeight}px` }">
+              <div
+                class="absolute left-0 top-1/2 -translate-y-1/2 -rotate-90 origin-left text-xs text-muted whitespace-nowrap"
+              >
                 {{ axisTitles.y }}
               </div>
 
-              <div class="absolute inset-x-0 top-6 bottom-0">
+              <div class="absolute inset-y-0 right-0 left-6">
                 <div
                   v-for="tick in yTicks"
                   :key="`y-${tick}`"
@@ -837,13 +898,13 @@ function formatMonthShort(key: DateKey): string {
             </div>
 
             <!-- Scrollable chart -->
-            <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden pb-1">
+            <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden pb-2">
               <div class="min-w-max">
                 <div
                   class="[--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--bar-gap:6px]"
                 >
                   <div
-                    class="relative pt-6"
+                    class="relative"
                     :style="{ height: `${chartHeight}px` }"
                   >
                     <!-- Gridlines -->
@@ -875,31 +936,37 @@ function formatMonthShort(key: DateKey): string {
 
                     <div class="h-full flex items-end">
                       <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full">
-                        <UTooltip v-for="(bar, i) in bars" :key="`${bar.start}-${bar.end}`" :ui="{ content: 'max-w-xs' }">
-                          <template #content>
-                            <div class="flex flex-col gap-1">
-                              <div class="text-xs font-semibold text-default">
-                                {{ tooltipForBar(bar).title }}
+                        <div
+                          v-for="(bar, i) in bars"
+                          :key="`${bar.start}-${bar.end}`"
+                          class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)]"
+                        >
+                          <UTooltip :ui="{ content: 'max-w-xs' }">
+                            <template #content>
+                              <div class="flex flex-col gap-1">
+                                <div class="text-xs font-semibold text-default">
+                                  {{ tooltipForBar(bar).title }}
+                                </div>
+                                <div v-for="line in tooltipForBar(bar).lines" :key="line" class="text-xs text-muted">
+                                  {{ line }}
+                                </div>
                               </div>
-                              <div v-for="line in tooltipForBar(bar).lines" :key="line" class="text-xs text-muted">
-                                {{ line }}
-                              </div>
-                            </div>
-                          </template>
+                            </template>
 
-                          <div class="relative w-full">
-                            <div
-                              class="rounded-sm w-full"
-                              :class="barClass(bar.color)"
-                              :style="{ height: `${barHeight(bar.actual)}px` }"
-                            />
-                            <div
-                              v-if="bar.actual > yMax"
-                              class="absolute -top-1 left-1/2 h-1 w-2 -translate-x-1/2 rounded-sm bg-default/60"
-                              title="Value capped"
-                            />
-                          </div>
-                        </UTooltip>
+                            <div class="relative w-full">
+                              <div
+                                class="rounded-sm w-full"
+                                :class="barClass(bar.color)"
+                                :style="{ height: `${barHeight(bar.actual)}px` }"
+                              />
+                              <div
+                                v-if="bar.actual > yMax"
+                                class="absolute -top-1 left-1/2 h-1 w-2 -translate-x-1/2 rounded-sm bg-default/60"
+                                title="Value capped"
+                              />
+                            </div>
+                          </UTooltip>
+                        </div>
                       </div>
                     </div>
                   </div>

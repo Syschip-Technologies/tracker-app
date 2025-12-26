@@ -1697,7 +1697,6 @@ async function handleDeleteHabit(habit: Habit) {
 			                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
 			                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
 			                      ]]"
-			                      :ui="{ content: 'w-max min-w-max' }"
 			                    >
 	                      <UButton
                         icon="i-lucide-more-vertical"
