@@ -521,6 +521,10 @@ const yForValue = (value: number) => {
   return (1 - clamped / max) * chartHeight.value;
 };
 
+const AXIS_TITLE_MARGIN_PX = 22;
+// Keep a bit of breathing room so the title doesn't feel "adjacent" to the goal badge.
+const AXIS_TITLE_GOAL_MIN_GAP_PX = 64;
+
 const barHeight = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
@@ -534,6 +538,32 @@ const latestGoal = computed(() => {
     if (g != null && Number.isFinite(g)) return g;
   }
   return null;
+});
+
+const yAxisTitleShiftPx = computed(() => {
+  const g = latestGoal.value;
+  if (g == null) return 0;
+
+  const goalY = yForValue(g);
+  const center = chartHeight.value / 2;
+  const dist = goalY - center;
+  const abs = Math.abs(dist);
+  if (abs >= AXIS_TITLE_GOAL_MIN_GAP_PX) return 0;
+
+  const needed = AXIS_TITLE_GOAL_MIN_GAP_PX - abs;
+  const preferredDir = goalY < center ? 1 : -1; // move away from goal badge
+
+  const clampCenter = (y: number) =>
+    Math.max(AXIS_TITLE_MARGIN_PX, Math.min(chartHeight.value - AXIS_TITLE_MARGIN_PX, y));
+
+  const candidateA = clampCenter(center + preferredDir * needed);
+  const candidateB = clampCenter(center - preferredDir * needed);
+
+  const distA = Math.abs(goalY - candidateA);
+  const distB = Math.abs(goalY - candidateB);
+  const best = distA >= distB ? candidateA : candidateB;
+
+  return Math.round(best - center);
 });
 
 const recomputeLayout = () => {
@@ -1115,15 +1145,16 @@ function formatMonthShort(key: DateKey): string {
 	            class="grid gap-2 items-start flex-1 min-h-0"
 	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
 	          >
-	            <!-- Y axis title gutter -->
-	            <div class="relative" :style="{ height: `${chartHeight}px` }">
-	              <div
-	                class="absolute inset-y-0 left-0 right-0 flex items-center justify-center"
-	              >
-	                <div class="h-7 -rotate-90 text-sm whitespace-nowrap">
-	                  {{ axisTitles.y }}
-	                </div>
-	              </div>
+		            <!-- Y axis title gutter -->
+		            <div class="relative" :style="{ height: `${chartHeight}px` }">
+		              <div
+		                class="absolute left-0 right-0 top-1/2 flex items-center justify-center"
+		                :style="{ transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
+		              >
+		                <div class="h-7 -rotate-90 text-sm whitespace-nowrap">
+		                  {{ axisTitles.y }}
+		                </div>
+		              </div>
 	
 	              <div
 	                v-if="latestGoal != null"
@@ -1132,17 +1163,17 @@ function formatMonthShort(key: DateKey): string {
 		              >
 		                <div class="grid items-center" style="grid-template-columns: 1fr auto 1fr">
 		                  <div />
-		                  <UBadge
-		                    color="primary"
-		                    variant="soft"
-		                    size="sm"
-		                    :ui="{
-		                      base: 'rounded-full',
-		                      label: 'text-sm font-semibold uppercase tracking-widest'
-		                    }"
-		                  >
-		                    <span>Goal</span>
-		                  </UBadge>
+			                  <UBadge
+			                    color="primary"
+			                    variant="soft"
+			                    size="sm"
+			                    :ui="{
+			                      base: 'rounded-full',
+			                      label: 'text-sm font-semibold tracking-wide'
+			                    }"
+			                  >
+			                    <span>Goal</span>
+			                  </UBadge>
 		                  <div class="h-px border-t border-dashed border-primary/70 ml-2" />
 		                </div>
 		              </div>
