@@ -19,10 +19,10 @@ const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
   return 'at-least';
 };
 
-const formatCadenceEvery = (interval: number, unit: string) => {
-  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
-  const label = interval === 1 ? base : `${base}s`;
-  return interval === 1 ? `every ${base}` : `every ${interval} ${label}`;
+const formatCadenceSlash = (interval: number, unit: string) => {
+  const unitShort = unit === 'week' ? 'W' : unit === 'month' ? 'M' : 'D';
+  const n = Number.isFinite(interval) && interval > 0 ? Math.trunc(interval) : 1;
+  return `/ ${n}${unitShort}`;
 };
 
 const formatGoalDirectionToken = (dir: any) => (normalizeDirection(dir) === 'at-most' ? 'At most' : 'At least');
@@ -31,19 +31,19 @@ const formatBooleanToken = (cfg: any, dir: any) => {
   if (!cfg) return '';
   const interval = Number(cfg.interval || 1);
   const unit = String(cfg.unit || 'day');
-  const every = formatCadenceEvery(interval, unit);
+  const cadence = formatCadenceSlash(interval, unit);
 
   const count = Number(cfg.count || 0);
   if (!count) return '';
   const dirText = formatGoalDirectionToken(dir);
-  return `${dirText} ${count}× ${every}`;
+  return `${dirText} ${count}× ${cadence}`;
 };
 
 const formatMeasuredToken = (cfg: any, dir: any) => {
   if (!cfg) return '';
   const interval = Number(cfg.cadenceInterval || 1);
   const unit = String(cfg.cadenceUnit || 'day');
-  const every = formatCadenceEvery(interval, unit);
+  const cadence = formatCadenceSlash(interval, unit);
   const dirText = formatGoalDirectionToken(dir);
 
   if (cfg.category === 'count') {
@@ -52,24 +52,24 @@ const formatMeasuredToken = (cfg: any, dir: any) => {
     const singular = (cfg.countLabelSingular || 'unit').trim();
     const plural = (cfg.countLabelPlural || 'units').trim();
     const label = goal === 1 ? singular : plural;
-    return `${dirText} ${goal} ${label} ${every}`;
+    return `${dirText} ${goal} ${label} ${cadence}`;
   }
 
   if (cfg.category === 'time') {
     if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
-      return `${dirText} ${formatTimeValueShort(cfg.goalValue, (cfg.goalUnit || cfg.unit))} ${every}`;
+      return `${dirText} ${formatTimeValueShort(cfg.goalValue, (cfg.goalUnit || cfg.unit))} ${cadence}`;
     }
     if (cfg.goalParts) {
-      return `${dirText} ${formatTimePartsSmart(cfg.goalParts, cfg.timeFormat)} ${every}`;
+      return `${dirText} ${formatTimePartsSmart(cfg.goalParts, cfg.timeFormat)} ${cadence}`;
     }
-    return `${dirText} time ${every}`;
+    return `${dirText} time ${cadence}`;
   }
 
   if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
-    return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)} ${every}`;
+    return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)} ${cadence}`;
   }
 
-  return `${dirText} ${cfg.category} ${every}`;
+  return `${dirText} ${cfg.category} ${cadence}`;
 };
 
 const joinSubtitleParts = (...parts: Array<string | null | undefined>) =>
