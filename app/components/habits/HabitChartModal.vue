@@ -1078,8 +1078,7 @@ function formatMonthShort(key: DateKey): string {
 	            <!-- Y axis title gutter -->
 	            <div class="relative" :style="{ height: `${chartHeight}px` }">
 	              <div
-	                class="absolute inset-y-0 left-0 right-0 flex items-center"
-	                :class="latestGoal != null ? 'justify-start pl-1' : 'justify-center'"
+	                class="absolute inset-y-0 left-0 right-0 flex items-center justify-center"
 	              >
 	                <div class="-rotate-90 text-xs text-muted whitespace-nowrap">
 	                  {{ axisTitles.y }}
@@ -1088,11 +1087,26 @@ function formatMonthShort(key: DateKey): string {
 	
 	              <div
 	                v-if="latestGoal != null"
-	                class="absolute left-0 right-0"
+	                class="absolute left-0 right-0 pointer-events-none"
 	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
 	              >
-	                <div class="text-[11px] font-semibold uppercase tracking-widest text-muted text-center">
-	                  Goal
+	                <div class="grid items-center" style="grid-template-columns: 1fr auto 1fr">
+	                  <div />
+	                  <UBadge
+	                    color="primary"
+	                    variant="soft"
+	                    size="xs"
+	                    :ui="{
+	                      base: 'rounded-full',
+	                      label: 'text-[11px] font-semibold uppercase tracking-widest'
+	                    }"
+	                  >
+	                    <span>Goal</span>
+	                    <span class="text-muted opacity-80 normal-case tracking-normal font-medium">
+	                      {{ formatAxisValue(latestGoal) }}
+	                    </span>
+	                  </UBadge>
+	                  <div class="h-px border-t border-dashed border-primary/70 ml-2" />
 	                </div>
 	              </div>
 	            </div>
@@ -1104,6 +1118,12 @@ function formatMonthShort(key: DateKey): string {
 	                  {{ formatAxisValue(tick) }}
 	                </div>
 	              </div>
+
+	              <div
+	                v-if="latestGoal != null"
+	                class="absolute left-0 right-0 h-px border-t border-dashed border-primary/70"
+	                :style="{ top: `${yForValue(latestGoal)}px` }"
+	              />
 	
 	              <div
 	                v-for="tick in yTicks"
@@ -1112,14 +1132,6 @@ function formatMonthShort(key: DateKey): string {
 	                :style="{ top: `${yForValue(tick)}px`, transform: 'translateY(-50%)' }"
 	              >
 	                {{ formatAxisValue(tick) }}
-	              </div>
-	
-	              <div
-	                v-if="latestGoal != null"
-	                class="absolute left-0 right-2 flex items-center"
-	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
-	              >
-	                <span class="text-xs text-muted">▶</span>
 	              </div>
 	            </div>
 
