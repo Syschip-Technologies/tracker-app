@@ -522,8 +522,7 @@ const yForValue = (value: number) => {
 };
 
 const AXIS_TITLE_MARGIN_PX = 22;
-// Keep a bit of breathing room so the title doesn't feel "adjacent" to the goal badge.
-const AXIS_TITLE_GOAL_MIN_GAP_PX = 64;
+const AXIS_TITLE_GOAL_MIN_GAP_PX = 84;
 
 const barHeight = (value: number) => {
   const max = yMax.value || 1;
@@ -1151,7 +1150,7 @@ function formatMonthShort(key: DateKey): string {
 		                class="absolute left-0 right-0 top-1/2 flex items-center justify-center"
 		                :style="{ transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
 		              >
-		                <div class="h-7 -rotate-90 text-sm whitespace-nowrap">
+		                <div class="w-fit text-center text-xs uppercase tracking-widest text-wrap">
 		                  {{ axisTitles.y }}
 		                </div>
 		              </div>
@@ -1161,20 +1160,12 @@ function formatMonthShort(key: DateKey): string {
 	                class="absolute left-0 right-0 pointer-events-none"
 	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
 		              >
-		                <div class="grid items-center" style="grid-template-columns: 1fr auto 1fr">
+		                <div class="flex w-full ml-1 gap-1 justify-center" style="grid-template-columns: 1fr auto 1fr">
 		                  <div />
-			                  <UBadge
-			                    color="primary"
-			                    variant="soft"
-			                    size="sm"
-			                    :ui="{
-			                      base: 'rounded-full',
-			                      label: 'text-sm font-semibold tracking-wide'
-			                    }"
-			                  >
+                        <div class="text-primary text-xs uppercase tracking-widest">
 			                    <span>Goal</span>
-			                  </UBadge>
-		                  <div class="h-px border-t border-dashed border-primary/70 ml-2" />
+			                  </div>
+                        <UIcon name="i-lucide-move-right" class="align-right justify-right items-right text-primary text-sm" />
 		                </div>
 		              </div>
 		            </div>
@@ -1282,7 +1273,7 @@ function formatMonthShort(key: DateKey): string {
 	                      </div>
 	                      </div>
 	                    </div>
-	                    <div class="h-7 flex items-center justify-center text-sm">
+	                    <div class="flex justify-center items-center text-center text-xs uppercase tracking-widest text-wrap mt-2">
 	                      {{ axisTitles.x }}
 	                    </div>
 	                  </div>
