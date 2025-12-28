@@ -1377,38 +1377,105 @@ const prevDateKey = (key: string) => {
   return toKey(d);
 };
 
+const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
+  if (!entry) return false;
+  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+};
+
+const entryHasPositiveProgress = (entry: HabitEntry | undefined | null): boolean => {
+  if (!entry) return false;
+  if (entry.valueCount != null) return entry.valueCount > 0;
+  if (entry.valueNumber != null) return entry.valueNumber > 0;
+  if (entry.valueParts != null) {
+    const parts = entry.valueParts as unknown;
+    if (parts && typeof parts === 'object') {
+      const hh = Number((parts as any).hh ?? 0);
+      const mm = Number((parts as any).mm ?? 0);
+      const ss = Number((parts as any).ss ?? 0);
+      return hh > 0 || mm > 0 || ss > 0;
+    }
+  }
+  return false;
+};
+
 const streakForHabit = (habit: Habit): number => {
   const config = habit.currentConfig;
   if (!config) return 0;
 
   const entries = entriesByHabit.value[habit.id] || [];
   const today = todayKey.value;
+  const dir = normalizeGoalDirection(config.direction);
 
-  let cursor = today;
+  const todayEntry = byDate.value[today]?.[habit.id];
+  let cursor = hasEntryReport(todayEntry) ? today : prevDateKey(today);
   if (habit.endDate && cursor > habit.endDate) cursor = habit.endDate;
   if (cursor < habit.startDate) return 0;
 
   let streak = 0;
-  let hasSkippedUnresolvedCurrent = false;
+  const cadenceAtCursor = getHabitPeriodStackState(habit, entries, cursor, today);
+  const isSingleDayCadence = cadenceAtCursor.start === cadenceAtCursor.end;
 
   // Safety cap in case of unexpected date math/config issues.
-  for (let i = 0; i < 2000; i++) {
+  for (let i = 0; i < 5000; i++) {
     if (cursor < habit.startDate) break;
-
-    const period = getHabitPeriodStackState(habit, entries, cursor, today);
-
-    // If the current period is unresolved (neutral), ignore it and compute the
-    // streak based on the last resolved period (e.g. yesterday / last week).
-    if (!hasSkippedUnresolvedCurrent && period.color === 'neutral' && period.end >= today) {
-      hasSkippedUnresolvedCurrent = true;
-      cursor = prevDateKey(period.start);
+    if (habit.endDate && cursor > habit.endDate) {
+      cursor = prevDateKey(cursor);
       continue;
     }
 
-    if (period.color !== 'success') break;
+    const cadence = getHabitPeriodStackState(habit, entries, cursor, today);
 
-    streak += 1;
-    cursor = prevDateKey(period.start);
+    // Cadence break rules:
+    // - at-least: break once a completed cadence period has failed (warning/error).
+    // - at-most: break as soon as the cadence has been exceeded (error).
+    if (dir === 'at-most') {
+      if (cadence.color === 'error') break;
+    } else {
+      if (cadence.color === 'warning' || cadence.color === 'error') break;
+    }
+
+    const entry = byDate.value[cursor]?.[habit.id];
+    const hasReport = hasEntryReport(entry);
+    const isAtMostZero = dir === 'at-most' && cadence.required === 0;
+
+    if (isSingleDayCadence) {
+      // 1-day cadence: streak is consecutive calendar days where the daily goal is met.
+      // Include today only if it has an explicit report (handled by cursor init above).
+      if (!hasReport) {
+        if (isAtMostZero && cursor < today) {
+          streak += 1;
+          cursor = prevDateKey(cursor);
+          continue;
+        }
+        break;
+      }
+
+      const dayState = getHabitDayTileState(habit, entry, cursor, today);
+      if (dayState.color !== 'success') break;
+      streak += 1;
+      cursor = prevDateKey(cursor);
+      continue;
+    }
+
+    // Multi-day cadence: streak counts days that "count" within a cadence that
+    // is met or still unresolved. Days without a contribution do not add to the
+    // streak, but also do not break it (cadence failure breaks it).
+    if (dir === 'at-least') {
+      if (hasReport && entryHasPositiveProgress(entry)) streak += 1;
+      cursor = prevDateKey(cursor);
+      continue;
+    }
+
+    // at-most: only the 0-goal case has a well-defined day-level streak that
+    // aligns with the cadence definition (abstinence). Count compliant days.
+    if (isAtMostZero) {
+      if (!hasReport || !entryHasPositiveProgress(entry)) streak += 1;
+    } else if (hasReport) {
+      const dayState = getHabitDayTileState(habit, entry, cursor, today);
+      if (dayState.color === 'success') streak += 1;
+    }
+
+    cursor = prevDateKey(cursor);
   }
 
   return streak;
@@ -1527,7 +1594,7 @@ async function handleDeleteHabit(habit: Habit) {
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative px-5 border"
+                class="relative px-5"
               >
                 <div class="relative">
                   <div class="space-y-2 relative">
@@ -1553,7 +1620,7 @@ async function handleDeleteHabit(habit: Habit) {
 
                   <!-- Days of week + dates row -->
                   <div
-                    class="habit-timeline-grid grid "
+                    class="habit-timeline-grid grid"
                     :style="timelineColsStyle"
                   >
                     <div
