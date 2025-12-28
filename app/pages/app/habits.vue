@@ -205,7 +205,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 40; // tile width (px)
-const DAY_GAP_PX = 22; // horizontal gap between days (px), matches Tailwind gap-3
+const DAY_GAP_PX = 24; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -1377,82 +1377,38 @@ const prevDateKey = (key: string) => {
   return toKey(d);
 };
 
-const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
-  if (!entry) return false;
-  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
-};
-
-const entryHasPositiveProgress = (entry: HabitEntry | undefined | null): boolean => {
-  if (!entry) return false;
-  if (entry.valueCount != null) return entry.valueCount > 0;
-  if (entry.valueNumber != null) return entry.valueNumber > 0;
-  if (entry.valueParts != null) {
-    const parts = entry.valueParts as unknown;
-    if (parts && typeof parts === 'object') {
-      const hh = Number((parts as any).hh ?? 0);
-      const mm = Number((parts as any).mm ?? 0);
-      const ss = Number((parts as any).ss ?? 0);
-      return hh > 0 || mm > 0 || ss > 0;
-    }
-  }
-  return false;
-};
-
-const dayCountsTowardStreak = (habit: Habit, dateKey: string): boolean => {
-  const config = habit.currentConfig;
-  if (!config) return false;
-
-  const entry = byDate.value[dateKey]?.[habit.id];
-  if (!hasEntryReport(entry)) return false;
-
-  const dir = normalizeGoalDirection(config.direction);
-  const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
-
-  // For cadence goals (week/month or multi-day windows), the streak must stop
-  // immediately once the current period has failed (e.g. at-most exceeded).
-  // We still let users build streak *during* an unresolved period, but only
-  // while it remains non-failed.
-  const period = getHabitPeriodStackState(habit, entriesByHabit.value[habit.id] || [], dateKey, todayKey.value);
-  if (dir === 'at-most') {
-    if (period.color === 'error') return false;
-    // Count the day only when the day itself is within the cap (for once-per-day
-    // habits, an explicit "not done" is an error day and should break streak).
-    return dayState.color === 'success';
-  }
-
-  // at-least: break streak if a completed period failed (warning/error),
-  // otherwise count only days with positive progress.
-  if (period.color === 'warning' || period.color === 'error') return false;
-  return entryHasPositiveProgress(entry);
-};
-
 const streakForHabit = (habit: Habit): number => {
   const config = habit.currentConfig;
   if (!config) return 0;
 
+  const entries = entriesByHabit.value[habit.id] || [];
   const today = todayKey.value;
-  const todayEntry = byDate.value[today]?.[habit.id];
 
-  // Include today only if the user has explicitly reported it; otherwise base
-  // the streak on yesterday.
-  let cursor = hasEntryReport(todayEntry) ? today : prevDateKey(today);
+  let cursor = today;
   if (habit.endDate && cursor > habit.endDate) cursor = habit.endDate;
+  if (cursor < habit.startDate) return 0;
+
   let streak = 0;
+  let hasSkippedUnresolvedCurrent = false;
 
   // Safety cap in case of unexpected date math/config issues.
-  for (let i = 0; i < 5000; i++) {
+  for (let i = 0; i < 2000; i++) {
     if (cursor < habit.startDate) break;
-    if (habit.endDate && cursor > habit.endDate) {
-      cursor = prevDateKey(cursor);
+
+    const period = getHabitPeriodStackState(habit, entries, cursor, today);
+
+    // If the current period is unresolved (neutral), ignore it and compute the
+    // streak based on the last resolved period (e.g. yesterday / last week).
+    if (!hasSkippedUnresolvedCurrent && period.color === 'neutral' && period.end >= today) {
+      hasSkippedUnresolvedCurrent = true;
+      cursor = prevDateKey(period.start);
       continue;
     }
 
-    const entry = byDate.value[cursor]?.[habit.id];
-    if (!hasEntryReport(entry)) break;
+    if (period.color !== 'success') break;
 
-    if (!dayCountsTowardStreak(habit, cursor)) break;
     streak += 1;
-    cursor = prevDateKey(cursor);
+    cursor = prevDateKey(period.start);
   }
 
   return streak;
@@ -1571,7 +1527,7 @@ async function handleDeleteHabit(habit: Habit) {
             <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative px-4"
+                class="relative px-5 border"
               >
                 <div class="relative">
                   <div class="space-y-2 relative">
