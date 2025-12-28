@@ -1812,7 +1812,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
 		                        <button
-		                          class="relative flex rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+		                          class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
 		                          :class="[
 		                            (isMeasureStyleHabit(habit) ||
 		                              (isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color)))
