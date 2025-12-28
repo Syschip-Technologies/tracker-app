@@ -204,7 +204,7 @@ const keyToDate = (key: string) => {
 
 const todayKey = computed<string>(() => makeTodayKey());
 
-const DAY_WIDTH_PX = 40; // tile width (px)
+const DAY_WIDTH_PX = 36; // tile width (px)
 const DAY_GAP_PX = 26; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
@@ -1785,7 +1785,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
 		                        <button
-		                          class="relative rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+		                          class="relative flex rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
 		                          :class="[
 		                            (isMeasureStyleHabit(habit) ||
 		                              (isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color)))
@@ -1799,7 +1799,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                                  ? `bg-transparent ${measureTextClass(tileStateForUi(habit, d, dIdx).color)}`
 		                                  : colorClass(tileStateForUi(habit, d, dIdx)),
 		                            todayRingClass(d === todayKey),
-		                            'h-10 w-10'
+		                            'h-9 w-9'
 		                          ]"
 		                          @click="openModal(habit, d)"
 			                        >
