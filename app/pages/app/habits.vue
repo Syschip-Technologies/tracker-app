@@ -1381,10 +1381,23 @@ const ringEffectiveFill = (
 const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] =>
   tileStateForUi(habit, date, index).color;
 
+const tileRingInvertAtMostSuccessFor = (habit: Habit, date: string, index: number): boolean => {
+  if (spanForIndex(habit, index)) return false;
+  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+  if (dir !== 'at-most') return false;
+  const state = tileStateForUi(habit, date, index);
+  if (state.color !== 'success') return false;
+  // Only invert for true "progress" rings (so 0 usage shows a full ring),
+  // not for full-ring binary indicators.
+  if (isMeasureStyleHabit(habit)) return measureShowsProgress(habit, state.color);
+  return countShowsProgress(habit, state.color);
+};
+
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   // All tiles become rings except those inside a cadence band.
   if (spanForIndex(habit, index)) return 0;
   const color = tileStateForUi(habit, date, index).color;
+  if (color === 'neutral') return 0;
   if (isMeasureStyleHabit(habit)) {
     return measureShowsProgress(habit, color) ? (tileStateForUi(habit, date, index).fill ?? 0) : 1;
   }
@@ -1468,7 +1481,7 @@ const timelineColsStyle = computed(() => {
 // This uses only structural positioning + Tailwind calc widths (no pixel math):
 // widen every band symmetrically into the adjacent day gaps by 4px/side so the
 // tile-to-band border spacing is consistent even for first/last periods.
-const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+1.2rem)]';
+const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+var(--habit-day-gap,1.625rem))]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -1861,11 +1874,10 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="absolute top-1/2 h-[60%] -translate-y-1/2 relative pointer-events-auto overflow-hidden"
+		                            class="absolute top-1/2 h-12 -translate-y-1/2 relative pointer-events-auto"
 		                            :class="[
 		                              bandXClass(),
-		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
-		                              groupBandShapeClass(span)
+		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
 		                            ]"
 		                          >
 		                            <svg
@@ -1876,6 +1888,9 @@ async function handleDeleteHabit(habit: Habit) {
 		                              <path
 		                                :d="bandBorderPathD(span)"
 		                                fill="none"
+		                                vector-effect="non-scaling-stroke"
+		                                stroke-linecap="butt"
+		                                stroke-linejoin="round"
 		                                stroke-width="3"
 		                                :style="{ stroke: ringTrackStroke(span.color) }"
 		                                pathLength="100"
@@ -1883,6 +1898,9 @@ async function handleDeleteHabit(habit: Habit) {
 		                              <path
 		                                :d="bandBorderPathD(span)"
 		                                fill="none"
+		                                vector-effect="non-scaling-stroke"
+		                                stroke-linecap="butt"
+		                                stroke-linejoin="round"
 		                                stroke-width="3"
 		                                :style="{
 		                                  stroke: ringFillStroke(span.color),
@@ -1946,7 +1964,7 @@ async function handleDeleteHabit(habit: Habit) {
 			                                    habit,
 			                                    tileRingColorFor(habit, d, dIdx),
 			                                    tileRingFillFor(habit, d, dIdx),
-			                                    { invertAtMostSuccess: false }
+			                                    { invertAtMostSuccess: tileRingInvertAtMostSuccessFor(habit, d, dIdx) }
 			                                  )
 			                                )
 			                              }"
