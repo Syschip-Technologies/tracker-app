@@ -1317,14 +1317,14 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
     return 'rounded-none';
   }
   if (left) {
-    return 'rounded-r-xs rounded-l-none';
+    return 'rounded-r-sm rounded-l-none';
   }
   if (right) {
-    return 'rounded-l-xs rounded-r-none';
+    return 'rounded-l-sm rounded-r-none';
   }
 
   // Fully contained period.
-  return 'rounded-xs';
+  return 'rounded-sm';
 };
 
 const pageLeft = () => {
@@ -1812,7 +1812,7 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
 		                        <button
-		                          class="relative flex rounded-xs box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+		                          class="relative flex rounded-sm box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
 		                          :class="[
 		                            (isMeasureStyleHabit(habit) ||
 		                              (isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color)))
