@@ -123,7 +123,7 @@
   --journal-neutral-fg: var(--ui-text);
 
   /* Habits timeline period bands */
-  --habit-period-neutral: var(--ui-color-neutral-800);
+  --habit-period-neutral: color-mix(in srgb, var(--ui-color-neutral-800) 50%, transparent);
   --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 35%, transparent);
   --habit-period-warning-bg: color-mix(in srgb, var(--journal-yellow-opaque-bg) 35%, transparent);
   --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 35%, transparent);

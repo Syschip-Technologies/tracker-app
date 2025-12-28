@@ -1307,6 +1307,67 @@ const remainderStyle = (fill: number | undefined) => {
   return { left: `${pct}%`, width: `calc(100% - ${pct}%)` };
 };
 
+const RING_RADIUS = 45;
+const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+const ringDashStyle = (fill: number | undefined) => {
+  const f = clamp01(fill ?? 0);
+  return {
+    strokeDasharray: `${RING_CIRC}`,
+    strokeDashoffset: `${RING_CIRC * (1 - f)}`
+  };
+};
+
+const ringFillStroke = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'var(--habit-tile-success-bg)';
+  if (color === 'warning') return 'var(--habit-tile-warning-bg)';
+  if (color === 'error') return 'var(--habit-tile-error-bg)';
+  return 'var(--habit-tile-neutral-bg)';
+};
+
+const ringTrackStroke = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'var(--habit-period-success-bg)';
+  if (color === 'warning') return 'var(--habit-period-warning-bg)';
+  if (color === 'error') return 'var(--habit-period-error-bg)';
+  return 'var(--habit-period-neutral)';
+};
+
+const ringEffectiveFill = (habit: Habit, color: HabitTileState['color'], rawFill: number | undefined) => {
+  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+  const f = clamp01(rawFill ?? 0);
+  // At-most success: visualize remaining allowance (current UI inverts success fills).
+  if (dir === 'at-most' && color === 'success') return clamp01(1 - f);
+  return f;
+};
+
+const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] =>
+  tileStateForUi(habit, date, index).color;
+
+const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
+  // All tiles become rings except those inside a cadence band.
+  if (spanForIndex(habit, index)) return 0;
+  if (isMeasureStyleHabit(habit)) return tileStateForUi(habit, date, index).fill ?? 0;
+  // Count/boolean-style habits use the same fill mapping as before.
+  return countFillFor(habit, date);
+};
+
+const tileShowsRing = (habit: Habit, index: number) => spanForIndex(habit, index) == null;
+
+const tileBgClass = (habit: Habit, index: number): string => {
+  const span = spanForIndex(habit, index);
+  if (!span) return 'bg-[var(--habit-tile-neutral-bg)]';
+  // Tiles inside a multi-day band are transparent so the band reads as the
+  // primary visual; only unresolved (neutral) periods get a neutral tile fill.
+  if (span.color === 'neutral') return 'bg-[var(--habit-tile-neutral-bg)]';
+  return 'bg-transparent';
+};
+
+const tileTextClassFor = (habit: Habit, date: string, index: number): string => {
+  const span = spanForIndex(habit, index);
+  if (span?.color === 'neutral') return measureTextClass('neutral');
+  if (span && span.color !== 'neutral') return measureTextClass(span.color);
+  return measureTextClass(tileStateForUi(habit, date, index).color);
+};
+
 const groupBandShapeClass = (span: HabitPeriodSpan) => {
   const left = span.partialLeft;
   const right = span.partialRight;
@@ -1757,46 +1818,39 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="absolute top-1/2 h-[80%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
+		                            class="absolute top-1/2 h-[80%] -translate-y-1/2 relative pointer-events-auto"
 		                            :class="[
 		                              bandXClass(),
 		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
 		                              groupBandShapeClass(span)
 		                            ]"
 		                          >
-			                            <div
-			                              v-if="
-			                                isMeasureStyleHabit(habit) &&
-			                                measureShowsProgress(habit, span.color) &&
-			                                ((span.fill ?? 0) > 0 ||
-			                                  (normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-			                                    span.color === 'success'))
-			                              "
-			                              class="absolute inset-y-0 left-0"
-			                              :style="[
-			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' && span.color === 'success'
-			                                  ? remainderStyle(span.fill)
-			                                  : percentStyle(span.fill),
-			                                measureBandProgressStyle(span.color)
-			                              ]"
-			                            />
-			                            <div
-			                              v-else-if="
-			                                !isMeasureStyleHabit(habit) &&
-			                                isCountBandHabit(habit) &&
-			                                countShowsProgress(habit, span.color) &&
-			                                ((span.fill ?? 0) > 0 ||
-			                                  (normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-			                                    span.color === 'success'))
-			                              "
-			                              class="absolute inset-y-0 left-0"
-			                              :style="[
-			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' && span.color === 'success'
-			                                  ? remainderStyle(span.fill)
-			                                  : percentStyle(span.fill),
-			                                measureBandProgressStyle(span.color)
-			                              ]"
-			                            />
+		                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+		                              <svg class="h-7 w-7" viewBox="0 0 100 100">
+		                                <circle
+		                                  cx="50"
+		                                  cy="50"
+		                                  r="45"
+		                                  fill="none"
+		                                  stroke-linecap="round"
+		                                  stroke-width="10"
+		                                  :style="{ stroke: ringTrackStroke(span.color) }"
+		                                />
+		                                <circle
+		                                  cx="50"
+		                                  cy="50"
+		                                  r="45"
+		                                  fill="none"
+		                                  stroke-linecap="round"
+		                                  stroke-width="10"
+		                                  transform="rotate(-90 50 50)"
+		                                  :style="{
+		                                    stroke: ringFillStroke(span.color),
+		                                    ...ringDashStyle(ringEffectiveFill(habit, span.color, span.fill ?? 0))
+		                                  }"
+		                                />
+		                              </svg>
+		                            </div>
 			                          </div>
 			                        </UTooltip>
 			                      </div>
@@ -1814,81 +1868,50 @@ async function handleDeleteHabit(habit: Habit) {
 		                        <button
 		                          class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
 		                          :class="[
-		                            (isMeasureStyleHabit(habit) ||
-		                              (isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color)))
-		                              ? 'relative overflow-hidden'
-		                              : '',
-		                            isMeasureStyleHabit(habit)
-		                              ? (measureTileInGroup(habit, dIdx)
-		                                  ? measureGroupTileClass(habit, measureGroupColorFor(habit, d, dIdx))
-		                                  : measureTileClass(habit, measureGroupColorFor(habit, d, dIdx)))
-		                              : (isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color))
-		                                  ? `bg-transparent ${measureTextClass(tileStateForUi(habit, d, dIdx).color)}`
-		                                  : colorClass(tileStateForUi(habit, d, dIdx)),
+		                            tileBgClass(habit, dIdx),
+		                            tileTextClassFor(habit, d, dIdx),
 		                            todayRingClass(d === todayKey),
 		                            'h-9 w-9'
 		                          ]"
 		                          @click="openModal(habit, d)"
 			                        >
-			                          <div
-			                            v-if="isCountTileHabit(habit) && !spanForIndex(habit, dIdx) && countShowsProgress(habit, tileStateForUi(habit, d, dIdx).color)"
-			                            class="absolute inset-0"
+			                          <svg
+			                            v-if="tileShowsRing(habit, dIdx)"
+			                            class="absolute inset-0 pointer-events-none"
+			                            viewBox="0 0 100 100"
 			                          >
-			                            <div
-			                              class="absolute inset-y-0 left-0"
-			                              :class="
-			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-			                                tileStateForUi(habit, d, dIdx).color === 'success'
-			                                  ? measureTrackClass(tileStateForUi(habit, d, dIdx).color)
-			                                  : measureFillClass(tileStateForUi(habit, d, dIdx).color)
-			                              "
-			                              :style="percentStyle(countFillFor(habit, d))"
+			                            <circle
+			                              cx="50"
+			                              cy="50"
+			                              r="45"
+			                              fill="none"
+			                              stroke-linecap="round"
+			                              stroke-width="10"
+			                              :style="{ stroke: ringTrackStroke(tileRingColorFor(habit, d, dIdx)) }"
 			                            />
-			                            <div
-			                              class="absolute inset-y-0 right-0"
-			                              :class="
-			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-			                                tileStateForUi(habit, d, dIdx).color === 'success'
-			                                  ? measureFillClass(tileStateForUi(habit, d, dIdx).color)
-			                                  : measureTrackClass(tileStateForUi(habit, d, dIdx).color)
-			                              "
-			                              :style="remainderLeftStyle(countFillFor(habit, d))"
+			                            <circle
+			                              cx="50"
+			                              cy="50"
+			                              r="45"
+			                              fill="none"
+			                              stroke-linecap="round"
+			                              stroke-width="10"
+			                              transform="rotate(-90 50 50)"
+			                              :style="{
+			                                stroke: ringFillStroke(tileRingColorFor(habit, d, dIdx)),
+			                                ...ringDashStyle(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))
+			                              }"
 			                            />
-			                          </div>
-			                          <div
-			                            v-if="isMeasureStyleHabit(habit) && !measureTileInGroup(habit, dIdx) && measureShowsProgress(habit, measureGroupColorFor(habit, d, dIdx))"
-			                            class="absolute inset-0"
-			                          >
-		                            <div
-		                              class="absolute inset-y-0 left-0"
-		                              :class="
-		                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-		                                measureGroupColorFor(habit, d, dIdx) === 'success'
-		                                  ? measureTrackClass(measureGroupColorFor(habit, d, dIdx))
-		                                  : measureFillClass(measureGroupColorFor(habit, d, dIdx))
-		                              "
-		                              :style="percentStyle(measureFillFor(habit, d))"
-		                            />
-		                            <div
-		                              class="absolute inset-y-0 right-0"
-		                              :class="
-		                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-		                                measureGroupColorFor(habit, d, dIdx) === 'success'
-		                                  ? measureFillClass(measureGroupColorFor(habit, d, dIdx))
-		                                  : measureTrackClass(measureGroupColorFor(habit, d, dIdx))
-		                              "
-		                              :style="remainderLeftStyle(measureFillFor(habit, d))"
-		                            />
-		                          </div>
+			                          </svg>
                           <span
                             v-if="isMeasureStyleHabit(habit)"
-                            class="relative text-base font-semibold leading-none select-none"
+                            class="relative text-sm font-semibold leading-none select-none"
                           >
                             {{ measureMarkFor(habit, d, dIdx) }}
                           </span>
                           <span
                             v-if="!isMeasureStyleHabit(habit) && nonMeasureMarkFor(habit, d, dIdx)"
-                            class="relative text-base font-semibold leading-none select-none"
+                            class="relative text-sm font-semibold leading-none select-none"
                           >
                             {{ nonMeasureMarkFor(habit, d, dIdx) }}
                           </span>
