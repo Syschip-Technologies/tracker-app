@@ -1329,7 +1329,7 @@ const bandBorderPathD = (span: Pick<HabitPeriodSpan, 'partialLeft' | 'partialRig
   const x1 = 100 - m;
   const y1 = 100 - m;
 
-  const r = 10;
+  const r = 4;
   const leftRounded = !span.partialLeft;
   const rightRounded = !span.partialRight;
   const rtl = leftRounded ? r : 0;
@@ -1362,7 +1362,7 @@ const ringFillStroke = (color: HabitTileState['color']) => {
   return 'var(--habit-tile-neutral-bg)';
 };
 
-const ringTrackStroke = (_color: HabitTileState['color']) => 'var(--habit-period-neutral)';
+const ringTrackStroke = (_color: HabitTileState['color']) => 'var(--ui-border)';
 
 const ringEffectiveFill = (
   habit: Habit,
@@ -1434,14 +1434,14 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
     return 'rounded-none';
   }
   if (left) {
-    return 'rounded-r-sm rounded-l-none';
+    return 'rounded-r-xs rounded-l-none';
   }
   if (right) {
-    return 'rounded-l-sm rounded-r-none';
+    return 'rounded-l-xs rounded-r-none';
   }
 
   // Fully contained period.
-  return 'rounded-sm';
+  return 'rounded-xs';
 };
 
 const pageLeft = () => {
@@ -1481,7 +1481,10 @@ const timelineColsStyle = computed(() => {
 // This uses only structural positioning + Tailwind calc widths (no pixel math):
 // widen every band symmetrically into the adjacent day gaps by 4px/side so the
 // tile-to-band border spacing is consistent even for first/last periods.
-const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+var(--habit-day-gap,1.625rem))]';
+// Expand into the day gap, but leave a small visible gap between adjacent bands
+// so the border never overlaps (and doesn't "cut through" transparent tiles).
+const bandXClass = () =>
+  'left-1/2 -translate-x-1/2 w-[calc(100%+var(--habit-day-gap,1.625rem)-0.5rem)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
