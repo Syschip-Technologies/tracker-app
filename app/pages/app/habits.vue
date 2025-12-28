@@ -205,7 +205,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 40; // tile width (px)
-const DAY_GAP_PX = 24; // horizontal gap between days (px), matches Tailwind gap-3
+const DAY_GAP_PX = 26; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -1349,7 +1349,8 @@ const timelineColsStyle = computed(() => {
   return {
     gridTemplateColumns: `repeat(${count}, ${DAY_WIDTH_PX}px)`,
     columnGap: `${DAY_GAP_PX}px`,
-    justifyContent: 'center'
+    justifyContent: 'center',
+    ['--habit-day-gap' as any]: `${DAY_GAP_PX}px`
   };
 });
 
@@ -1630,11 +1631,11 @@ async function handleDeleteHabit(habit: Habit) {
                     >
                       <div
                         v-if="isMonthBoundaryAt(idx)"
-                        class="absolute -top-full bottom-0 -left-1.5 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                        class="absolute -top-full bottom-0 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
                       />
                       <div
                         v-if="isWeekBoundaryAt(idx)"
-                        class="absolute top-0 bottom-0 -left-1.5 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                        class="absolute top-0 bottom-0 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
                       />
                       <div class="text-xs text-muted">
                         {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
