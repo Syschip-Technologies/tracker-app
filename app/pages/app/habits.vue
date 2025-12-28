@@ -1042,10 +1042,9 @@ const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boo
 };
 
 const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
-  if (color === 'success') return 'bg-[var(--habit-period-success-bg)]';
-  if (color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
-  if (color === 'error') return 'bg-[var(--habit-period-error-bg)]';
-  return 'bg-[var(--habit-period-neutral)]';
+  void habit;
+  void color;
+  return 'bg-transparent';
 };
 
 const measureTileClass = (habit: Habit, color: HabitTileState['color']) => {
@@ -1100,25 +1099,26 @@ const measureMarkFor = (habit: Habit, date: string, index: number): string => {
     }
   }
 
-	  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-	  const nonZero = measureDayIsNonZero(habit, date);
+  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+  const nonZero = measureDayIsNonZero(habit, date);
 
-		  if (span && span.color !== 'neutral') {
-		    if (dir === 'at-least') {
-		      if (span.color === 'success') return nonZero ? '✓' : '';
-		      if (span.color === 'warning') return nonZero ? '–' : '×';
-		      return '×';
-		    }
+  if (span && span.color !== 'neutral') {
+    if (dir === 'at-least') {
+      if (span.color === 'success') return nonZero ? '✓' : '';
+      if (span.color === 'warning') return nonZero ? '✓' : '×';
+      // error
+      return nonZero ? '✓' : '×';
+    }
 
-	    // at-most
-	    if (span.color === 'error') return nonZero ? '×' : '';
-	    // success or warning (or neutral fallback): 0 is "good", non-zero is a dash.
-	    return nonZero ? '–' : '✓';
-	  }
+    // at-most
+    if (span.color === 'error') return nonZero ? '×' : '';
+    // Within-limit days: show ✓ only for 0-contribution days (abstinence),
+    // otherwise rely on the ring for "used allowance" signal.
+    return nonZero ? '' : '✓';
+  }
 
   const color = tileStateForUi(habit, date, index).color;
   if (color === 'success') return '✓';
-  if (color === 'warning') return '–';
   if (color === 'error') return '×';
   return '';
 };
@@ -1149,19 +1149,19 @@ const nonMeasureMarkFor = (habit: Habit, date: string, index: number): string =>
   if (span && span.color !== 'neutral') {
     if (dir === 'at-least') {
       if (span.color === 'success') return nonZero ? '✓' : '';
-      if (span.color === 'warning') return nonZero ? '–' : '×';
-      return '×';
+      if (span.color === 'warning') return nonZero ? '✓' : '×';
+      // error
+      return nonZero ? '✓' : '×';
     }
 
     // at-most
     if (span.color === 'error') return nonZero ? '×' : '';
-    // success or neutral fallback: 0 is "good", non-zero is a dash.
-    return nonZero ? '–' : '✓';
+    // success or neutral fallback: 0 is "good", otherwise rely on ring.
+    return nonZero ? '' : '✓';
   }
 
   const color = tileStateForUi(habit, date, index).color;
   if (color === 'success') return '✓';
-  if (color === 'warning') return '–';
   if (color === 'error') return '×';
   return '';
 };
@@ -1262,12 +1262,8 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 };
 
 const groupBandClass = (span: HabitPeriodSpan) => {
-  // Period bands: no borders, no ring. Neutral stays neutral;
-  // non-neutral uses the journal fill color.
-  if (span.color === 'success') return 'bg-[var(--habit-period-success-bg)]';
-  if (span.color === 'warning') return 'bg-[var(--habit-period-warning-bg)]';
-  if (span.color === 'error') return 'bg-[var(--habit-period-error-bg)]';
-  return 'bg-[var(--habit-period-neutral)]';
+  void span;
+  return 'bg-transparent';
 };
 
 const spanForIndex = (habit: Habit, index: number): HabitPeriodSpan | null => {
@@ -1317,6 +1313,15 @@ const ringDashStyle = (fill: number | undefined) => {
   };
 };
 
+const bandBorderDashStyle = (fill: number | undefined) => {
+  const f = clamp01(fill ?? 0);
+  return {
+    // Used with `pathLength="100"` on the rect, so dash values are percentages.
+    strokeDasharray: `${f * 100} 100`,
+    strokeDashoffset: '0'
+  };
+};
+
 const ringFillStroke = (color: HabitTileState['color']) => {
   if (color === 'success') return 'var(--habit-tile-success-bg)';
   if (color === 'warning') return 'var(--habit-tile-warning-bg)';
@@ -1324,12 +1329,7 @@ const ringFillStroke = (color: HabitTileState['color']) => {
   return 'var(--habit-tile-neutral-bg)';
 };
 
-const ringTrackStroke = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'var(--habit-period-success-bg)';
-  if (color === 'warning') return 'var(--habit-period-warning-bg)';
-  if (color === 'error') return 'var(--habit-period-error-bg)';
-  return 'var(--habit-period-neutral)';
-};
+const ringTrackStroke = (_color: HabitTileState['color']) => 'var(--habit-period-neutral)';
 
 const ringEffectiveFill = (habit: Habit, color: HabitTileState['color'], rawFill: number | undefined) => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
@@ -1345,16 +1345,20 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   // All tiles become rings except those inside a cadence band.
   if (spanForIndex(habit, index)) return 0;
-  if (isMeasureStyleHabit(habit)) return tileStateForUi(habit, date, index).fill ?? 0;
-  // Count/boolean-style habits use the same fill mapping as before.
-  return countFillFor(habit, date);
+  const color = tileStateForUi(habit, date, index).color;
+  if (isMeasureStyleHabit(habit)) {
+    return measureShowsProgress(habit, color) ? (tileStateForUi(habit, date, index).fill ?? 0) : 1;
+  }
+  // Count/boolean-style habits use the same progress mapping as before,
+  // but render as full rings when we're not in a progress visualization.
+  return countShowsProgress(habit, color) ? countFillFor(habit, date) : 1;
 };
 
 const tileShowsRing = (habit: Habit, index: number) => spanForIndex(habit, index) == null;
 
 const tileBgClass = (habit: Habit, index: number): string => {
   const span = spanForIndex(habit, index);
-  if (!span) return 'bg-[var(--habit-tile-neutral-bg)]';
+  if (!span) return 'bg-transparent';
   // Tiles inside a multi-day band are transparent so the band reads as the
   // primary visual; only unresolved (neutral) periods get a neutral tile fill.
   if (span.color === 'neutral') return 'bg-[var(--habit-tile-neutral-bg)]';
@@ -1818,39 +1822,48 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="absolute top-1/2 h-[80%] -translate-y-1/2 relative pointer-events-auto"
+		                            class="absolute top-1/2 h-[80%] -translate-y-1/2 relative pointer-events-auto overflow-hidden"
 		                            :class="[
 		                              bandXClass(),
 		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
 		                              groupBandShapeClass(span)
 		                            ]"
 		                          >
-		                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-		                              <svg class="h-7 w-7" viewBox="0 0 100 100">
-		                                <circle
-		                                  cx="50"
-		                                  cy="50"
-		                                  r="45"
-		                                  fill="none"
-		                                  stroke-linecap="round"
-		                                  stroke-width="10"
-		                                  :style="{ stroke: ringTrackStroke(span.color) }"
-		                                />
-		                                <circle
-		                                  cx="50"
-		                                  cy="50"
-		                                  r="45"
-		                                  fill="none"
-		                                  stroke-linecap="round"
-		                                  stroke-width="10"
-		                                  transform="rotate(-90 50 50)"
-		                                  :style="{
-		                                    stroke: ringFillStroke(span.color),
-		                                    ...ringDashStyle(ringEffectiveFill(habit, span.color, span.fill ?? 0))
-		                                  }"
-		                                />
-		                              </svg>
-		                            </div>
+		                            <svg
+		                              class="absolute inset-0 w-full h-full pointer-events-none"
+		                              viewBox="0 0 100 100"
+		                              preserveAspectRatio="none"
+		                            >
+		                              <rect
+		                                x="6"
+		                                y="6"
+		                                width="88"
+		                                height="88"
+		                                rx="10"
+		                                ry="10"
+		                                fill="none"
+		                                stroke-width="10"
+		                                :style="{ stroke: ringTrackStroke(span.color) }"
+		                                pathLength="100"
+		                              />
+		                              <rect
+		                                x="6"
+		                                y="6"
+		                                width="88"
+		                                height="88"
+		                                rx="10"
+		                                ry="10"
+		                                fill="none"
+		                                stroke-width="10"
+		                                :style="{
+		                                  stroke: ringFillStroke(span.color),
+		                                  ...bandBorderDashStyle(
+		                                    span.color === 'neutral' ? 0 : ringEffectiveFill(habit, span.color, span.fill ?? 0)
+		                                  )
+		                                }"
+		                                pathLength="100"
+		                              />
+		                            </svg>
 			                          </div>
 			                        </UTooltip>
 			                      </div>
