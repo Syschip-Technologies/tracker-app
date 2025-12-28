@@ -1302,6 +1302,10 @@ const fillPct = (fill: number | undefined) => {
 
 const percentStyle = (fill: number | undefined) => ({ width: `${fillPct(fill)}%` });
 const remainderLeftStyle = (fill: number | undefined) => ({ left: `${fillPct(fill)}%` });
+const remainderStyle = (fill: number | undefined) => {
+  const pct = fillPct(fill);
+  return { left: `${pct}%`, width: `calc(100% - ${pct}%)` };
+};
 
 const groupBandShapeClass = (span: HabitPeriodSpan) => {
   const left = span.partialLeft;
@@ -1313,14 +1317,14 @@ const groupBandShapeClass = (span: HabitPeriodSpan) => {
     return 'rounded-none';
   }
   if (left) {
-    return 'rounded-r-sm rounded-l-none';
+    return 'rounded-r-xs rounded-l-none';
   }
   if (right) {
-    return 'rounded-l-sm rounded-r-none';
+    return 'rounded-l-xs rounded-r-none';
   }
 
   // Fully contained period.
-  return 'rounded-sm';
+  return 'rounded-xs';
 };
 
 const pageLeft = () => {
@@ -1360,7 +1364,7 @@ const timelineColsStyle = computed(() => {
 // This uses only structural positioning + Tailwind calc widths (no pixel math):
 // widen every band symmetrically into the adjacent day gaps by 4px/side so the
 // tile-to-band border spacing is consistent even for first/last periods.
-const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+1rem)]';
+const bandXClass = () => 'left-1/2 -translate-x-1/2 w-[calc(100%+1.2rem)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -1753,7 +1757,7 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="habit-period-band absolute top-1/2 h-[85%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
+		                            class="absolute top-1/2 h-[80%] -translate-y-1/2 overflow-hidden relative pointer-events-auto"
 		                            :class="[
 		                              bandXClass(),
 		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
@@ -1761,14 +1765,37 @@ async function handleDeleteHabit(habit: Habit) {
 		                            ]"
 		                          >
 			                            <div
-			                              v-if="isMeasureStyleHabit(habit) && measureShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
+			                              v-if="
+			                                isMeasureStyleHabit(habit) &&
+			                                measureShowsProgress(habit, span.color) &&
+			                                ((span.fill ?? 0) > 0 ||
+			                                  (normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
+			                                    span.color === 'success'))
+			                              "
 			                              class="absolute inset-y-0 left-0"
-			                              :style="[percentStyle(span.fill), measureBandProgressStyle(span.color)]"
+			                              :style="[
+			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' && span.color === 'success'
+			                                  ? remainderStyle(span.fill)
+			                                  : percentStyle(span.fill),
+			                                measureBandProgressStyle(span.color)
+			                              ]"
 			                            />
 			                            <div
-			                              v-else-if="!isMeasureStyleHabit(habit) && isCountBandHabit(habit) && countShowsProgress(habit, span.color) && (span.fill ?? 0) > 0"
+			                              v-else-if="
+			                                !isMeasureStyleHabit(habit) &&
+			                                isCountBandHabit(habit) &&
+			                                countShowsProgress(habit, span.color) &&
+			                                ((span.fill ?? 0) > 0 ||
+			                                  (normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
+			                                    span.color === 'success'))
+			                              "
 			                              class="absolute inset-y-0 left-0"
-			                              :style="[percentStyle(span.fill), measureBandProgressStyle(span.color)]"
+			                              :style="[
+			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' && span.color === 'success'
+			                                  ? remainderStyle(span.fill)
+			                                  : percentStyle(span.fill),
+			                                measureBandProgressStyle(span.color)
+			                              ]"
 			                            />
 			                          </div>
 			                        </UTooltip>
@@ -1809,12 +1836,22 @@ async function handleDeleteHabit(habit: Habit) {
 			                          >
 			                            <div
 			                              class="absolute inset-y-0 left-0"
-			                              :class="measureFillClass(tileStateForUi(habit, d, dIdx).color)"
+			                              :class="
+			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
+			                                tileStateForUi(habit, d, dIdx).color === 'success'
+			                                  ? measureTrackClass(tileStateForUi(habit, d, dIdx).color)
+			                                  : measureFillClass(tileStateForUi(habit, d, dIdx).color)
+			                              "
 			                              :style="percentStyle(countFillFor(habit, d))"
 			                            />
 			                            <div
 			                              class="absolute inset-y-0 right-0"
-			                              :class="measureTrackClass(tileStateForUi(habit, d, dIdx).color)"
+			                              :class="
+			                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
+			                                tileStateForUi(habit, d, dIdx).color === 'success'
+			                                  ? measureFillClass(tileStateForUi(habit, d, dIdx).color)
+			                                  : measureTrackClass(tileStateForUi(habit, d, dIdx).color)
+			                              "
 			                              :style="remainderLeftStyle(countFillFor(habit, d))"
 			                            />
 			                          </div>
@@ -1824,12 +1861,22 @@ async function handleDeleteHabit(habit: Habit) {
 			                          >
 		                            <div
 		                              class="absolute inset-y-0 left-0"
-		                              :class="measureFillClass(measureGroupColorFor(habit, d, dIdx))"
+		                              :class="
+		                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
+		                                measureGroupColorFor(habit, d, dIdx) === 'success'
+		                                  ? measureTrackClass(measureGroupColorFor(habit, d, dIdx))
+		                                  : measureFillClass(measureGroupColorFor(habit, d, dIdx))
+		                              "
 		                              :style="percentStyle(measureFillFor(habit, d))"
 		                            />
 		                            <div
 		                              class="absolute inset-y-0 right-0"
-		                              :class="measureTrackClass(measureGroupColorFor(habit, d, dIdx))"
+		                              :class="
+		                                normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
+		                                measureGroupColorFor(habit, d, dIdx) === 'success'
+		                                  ? measureFillClass(measureGroupColorFor(habit, d, dIdx))
+		                                  : measureTrackClass(measureGroupColorFor(habit, d, dIdx))
+		                              "
 		                              :style="remainderLeftStyle(measureFillFor(habit, d))"
 		                            />
 		                          </div>
