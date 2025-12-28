@@ -1316,10 +1316,43 @@ const ringDashStyle = (fill: number | undefined) => {
 const bandBorderDashStyle = (fill: number | undefined) => {
   const f = clamp01(fill ?? 0);
   return {
-    // Used with `pathLength="100"` on the rect, so dash values are percentages.
+    // Used with `pathLength="100"` on the border path, so dash values are percentages.
     strokeDasharray: `${f * 100} 100`,
     strokeDashoffset: '0'
   };
+};
+
+const bandBorderPathD = (span: Pick<HabitPeriodSpan, 'partialLeft' | 'partialRight'>) => {
+  const m = 6; // padding for stroke to stay inside viewBox
+  const x0 = m;
+  const y0 = m;
+  const x1 = 100 - m;
+  const y1 = 100 - m;
+
+  const r = 10;
+  const leftRounded = !span.partialLeft;
+  const rightRounded = !span.partialRight;
+  const rtl = leftRounded ? r : 0;
+  const rbl = leftRounded ? r : 0;
+  const rtr = rightRounded ? r : 0;
+  const rbr = rightRounded ? r : 0;
+
+  const parts: string[] = [];
+  parts.push(`M ${x0 + rtl} ${y0}`);
+  parts.push(`L ${x1 - rtr} ${y0}`);
+  if (rtr) parts.push(`A ${rtr} ${rtr} 0 0 1 ${x1} ${y0 + rtr}`);
+  else parts.push(`L ${x1} ${y0}`);
+  parts.push(`L ${x1} ${y1 - rbr}`);
+  if (rbr) parts.push(`A ${rbr} ${rbr} 0 0 1 ${x1 - rbr} ${y1}`);
+  else parts.push(`L ${x1} ${y1}`);
+  parts.push(`L ${x0 + rbl} ${y1}`);
+  if (rbl) parts.push(`A ${rbl} ${rbl} 0 0 1 ${x0} ${y1 - rbl}`);
+  else parts.push(`L ${x0} ${y1}`);
+  parts.push(`L ${x0} ${y0 + rtl}`);
+  if (rtl) parts.push(`A ${rtl} ${rtl} 0 0 1 ${x0 + rtl} ${y0}`);
+  else parts.push(`L ${x0} ${y0}`);
+  parts.push('Z');
+  return parts.join(' ');
 };
 
 const ringFillStroke = (color: HabitTileState['color']) => {
@@ -1331,11 +1364,17 @@ const ringFillStroke = (color: HabitTileState['color']) => {
 
 const ringTrackStroke = (_color: HabitTileState['color']) => 'var(--habit-period-neutral)';
 
-const ringEffectiveFill = (habit: Habit, color: HabitTileState['color'], rawFill: number | undefined) => {
+const ringEffectiveFill = (
+  habit: Habit,
+  color: HabitTileState['color'],
+  rawFill: number | undefined,
+  options: { invertAtMostSuccess?: boolean } = {}
+) => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   const f = clamp01(rawFill ?? 0);
+  const invertAtMostSuccess = options.invertAtMostSuccess ?? true;
   // At-most success: visualize remaining allowance (current UI inverts success fills).
-  if (dir === 'at-most' && color === 'success') return clamp01(1 - f);
+  if (invertAtMostSuccess && dir === 'at-most' && color === 'success') return clamp01(1 - f);
   return f;
 };
 
@@ -1822,7 +1861,7 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="absolute top-1/2 h-[80%] -translate-y-1/2 relative pointer-events-auto overflow-hidden"
+		                            class="absolute top-1/2 h-[60%] -translate-y-1/2 relative pointer-events-auto overflow-hidden"
 		                            :class="[
 		                              bandXClass(),
 		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span),
@@ -1834,27 +1873,17 @@ async function handleDeleteHabit(habit: Habit) {
 		                              viewBox="0 0 100 100"
 		                              preserveAspectRatio="none"
 		                            >
-		                              <rect
-		                                x="6"
-		                                y="6"
-		                                width="88"
-		                                height="88"
-		                                rx="10"
-		                                ry="10"
+		                              <path
+		                                :d="bandBorderPathD(span)"
 		                                fill="none"
-		                                stroke-width="10"
+		                                stroke-width="3"
 		                                :style="{ stroke: ringTrackStroke(span.color) }"
 		                                pathLength="100"
 		                              />
-		                              <rect
-		                                x="6"
-		                                y="6"
-		                                width="88"
-		                                height="88"
-		                                rx="10"
-		                                ry="10"
+		                              <path
+		                                :d="bandBorderPathD(span)"
 		                                fill="none"
-		                                stroke-width="10"
+		                                stroke-width="3"
 		                                :style="{
 		                                  stroke: ringFillStroke(span.color),
 		                                  ...bandBorderDashStyle(
@@ -1912,7 +1941,14 @@ async function handleDeleteHabit(habit: Habit) {
 			                              transform="rotate(-90 50 50)"
 			                              :style="{
 			                                stroke: ringFillStroke(tileRingColorFor(habit, d, dIdx)),
-			                                ...ringDashStyle(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))
+			                                ...ringDashStyle(
+			                                  ringEffectiveFill(
+			                                    habit,
+			                                    tileRingColorFor(habit, d, dIdx),
+			                                    tileRingFillFor(habit, d, dIdx),
+			                                    { invertAtMostSuccess: false }
+			                                  )
+			                                )
 			                              }"
 			                            />
 			                          </svg>
