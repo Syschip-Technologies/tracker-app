@@ -1315,26 +1315,75 @@ const ringDashStyle = (fill: number | undefined) => {
 
 const bandBorderDashStyle = (fill: number | undefined) => {
   const f = clamp01(fill ?? 0);
-  // Border path is a 100x100 square (see `bandBorderPathD`), so its perimeter
-  // in viewBox units is 400. Use absolute units so we always get a single
-  // continuous dash segment (no repeats) regardless of `pathLength` support.
-  const PERIMETER = 400;
-  if (f <= 0) {
-    return { strokeDasharray: `0 ${PERIMETER}`, strokeDashoffset: '0' };
-  }
-  if (f >= 1) {
-    return { strokeDasharray: `${PERIMETER} 0`, strokeDashoffset: '0' };
-  }
   return {
-    strokeDasharray: `${f * PERIMETER} ${(1 - f) * PERIMETER}`,
+    // Used with `pathLength="100"` on the border path, so dash values are percentages.
+    // Keep a single continuous dash starting at the path start (top-left).
+    strokeDasharray: `${f * 100} 100`,
     strokeDashoffset: '0'
   };
 };
 
-const bandBorderPathD = (_span: Pick<HabitPeriodSpan, 'partialLeft' | 'partialRight'>) => {
-  // Square corners: the border should read as a clean rectangle that frames the tiles.
-  // Start at the top-left corner so dash progress begins there and runs clockwise.
-  return 'M 0 0 H 100 V 100 H 0 V 0 Z';
+const BAND_HEIGHT_PX = 48; // matches `h-12`
+const BAND_OVERHANG_PX = 6; // extra width beyond end rings (px per side)
+const BAND_CORNER_PX = 6; // "rounded"-like corner radius (px)
+
+const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
+  const days = Math.max(1, span.endIndex - span.startIndex + 1);
+  const base = days * DAY_WIDTH_PX + Math.max(0, days - 1) * DAY_GAP_PX;
+  return base + (2 * BAND_OVERHANG_PX);
+};
+
+const bandBoxStyle = (span: HabitPeriodSpan) => ({
+  left: '50%',
+  width: `${bandBoxWidthPx(span)}px`,
+  transform: 'translate(-50%, -50%)'
+});
+
+const bandViewBoxFor = (span: HabitPeriodSpan) => `0 0 ${bandBoxWidthPx(span)} ${BAND_HEIGHT_PX}`;
+
+const bandBorderPathD = (span: HabitPeriodSpan) => {
+  const w = bandBoxWidthPx(span);
+  const h = BAND_HEIGHT_PX;
+
+  // Treat periods that extend outside the window (or into the future) as "partial"
+  // on that side: square edge, no corner rounding.
+  const leftRounded = !span.partialLeft;
+  const rightRounded = !span.partialRight && span.end <= todayKey.value;
+
+  const r = Math.max(0, Math.min(BAND_CORNER_PX, (w / 2), (h / 2)));
+  const rtl = leftRounded ? r : 0;
+  const rbl = leftRounded ? r : 0;
+  const rtr = rightRounded ? r : 0;
+  const rbr = rightRounded ? r : 0;
+
+  const x0 = 0;
+  const y0 = 0;
+  const x1 = w;
+  const y1 = h;
+
+  const parts: string[] = [];
+
+  // Start at top-left (down a bit if rounded) so dash begins at the top-left corner region.
+  parts.push(`M ${x0} ${y0 + rtl}`);
+  if (rtl) parts.push(`A ${rtl} ${rtl} 0 0 1 ${x0 + rtl} ${y0}`);
+  else parts.push(`L ${x0} ${y0}`);
+
+  parts.push(`L ${x1 - rtr} ${y0}`);
+  if (rtr) parts.push(`A ${rtr} ${rtr} 0 0 1 ${x1} ${y0 + rtr}`);
+  else parts.push(`L ${x1} ${y0}`);
+
+  parts.push(`L ${x1} ${y1 - rbr}`);
+  if (rbr) parts.push(`A ${rbr} ${rbr} 0 0 1 ${x1 - rbr} ${y1}`);
+  else parts.push(`L ${x1} ${y1}`);
+
+  parts.push(`L ${x0 + rbl} ${y1}`);
+  if (rbl) parts.push(`A ${rbl} ${rbl} 0 0 1 ${x0} ${y1 - rbl}`);
+  else parts.push(`L ${x0} ${y1}`);
+
+  parts.push(`L ${x0} ${y0 + rtl}`);
+  parts.push('Z');
+
+  return parts.join(' ');
 };
 
 const ringFillStroke = (color: HabitTileState['color']) => {
@@ -1406,25 +1455,6 @@ const tileTextClassFor = (habit: Habit, date: string, index: number): string => 
   return measureTextClass(tileStateForUi(habit, date, index).color);
 };
 
-const groupBandShapeClass = (span: HabitPeriodSpan) => {
-  const left = span.partialLeft;
-  const right = span.partialRight;
-
-  // Partial periods get square edges without changing color intensity.
-  if (left && right) {
-    // Window fully inside a much longer period.
-    return 'rounded-none';
-  }
-  if (left) {
-    return 'rounded-r-xs rounded-l-none';
-  }
-  if (right) {
-    return 'rounded-l-xs rounded-r-none';
-  }
-
-  // Fully contained period.
-  return 'rounded-xs';
-};
 
 const pageLeft = () => {
   if (!canPageLeft.value) return;
@@ -1457,18 +1487,6 @@ const timelineColsStyle = computed(() => {
   };
 });
 
-// Keep period bands centered over their tile span while allowing a smaller
-// inter-period visual gap than the tile gap.
-//
-// This uses only structural positioning + Tailwind calc widths (no pixel math):
-// widen every band symmetrically into the adjacent day gaps by 4px/side so the
-// tile-to-band border spacing is consistent even for first/last periods.
-// Expand into the day gap, but leave a small visible gap between adjacent bands
-// so the border never overlaps (and doesn't "cut through" transparent tiles).
-const bandXClass = () =>
-  // Make the band slightly wider than its grid span so the border sits outside
-  // the end tile rings (and reads as a clean rectangle around the tiles).
-  'left-1/2 -translate-x-1/2 w-[calc(100%+15px)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -1861,15 +1879,15 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="absolute top-1/2 h-12 -translate-y-1/2 relative pointer-events-auto"
+		                            class="absolute top-1/2 h-12 pointer-events-auto"
+		                            :style="bandBoxStyle(span)"
 		                            :class="[
-		                              bandXClass(),
 		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
 		                            ]"
 		                          >
 		                            <svg
 		                              class="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
-		                              viewBox="0 0 100 100"
+		                              :viewBox="bandViewBoxFor(span)"
 		                              preserveAspectRatio="none"
 		                            >
 		                              <path
@@ -1880,6 +1898,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                                stroke-linejoin="round"
 		                                stroke-width="3"
 		                                :style="{ stroke: ringTrackStroke(span.color) }"
+		                                pathLength="100"
 		                              />
 		                              <path
 		                                :d="bandBorderPathD(span)"
@@ -1894,6 +1913,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                                    span.color === 'neutral' ? 0 : ringEffectiveFill(habit, span.color, span.fill ?? 0)
 		                                  )
 		                                }"
+		                                pathLength="100"
 		                              />
 		                            </svg>
 			                          </div>
