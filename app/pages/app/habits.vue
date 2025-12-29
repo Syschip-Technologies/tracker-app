@@ -1361,6 +1361,25 @@ const bandBottomStyle = (span: HabitPeriodSpan) => ({
   backgroundColor: span.color === 'neutral' ? 'var(--ui-border)' : ringFillStroke(span.color)
 });
 
+const bandFillClass = (span: HabitPeriodSpan): string => {
+  const leftOpen = !!span.partialLeft;
+  const rightOpen = bandRightOpen(span);
+
+  // Match the same edge semantics as the previous band indicator:
+  // open edges stay square so the period reads as continuing off-screen/future.
+  if (leftOpen && rightOpen) return 'rounded-none';
+  if (leftOpen) return 'rounded-r rounded-l-none';
+  if (rightOpen) return 'rounded-l rounded-r-none';
+  return 'rounded';
+};
+
+const bandFillStyle = (span: HabitPeriodSpan) => {
+  if (span.color === 'success') return { background: 'var(--habit-period-success-bg)' };
+  if (span.color === 'warning') return { background: 'var(--habit-period-warning-bg)' };
+  if (span.color === 'error') return { background: 'var(--habit-period-error-bg)' };
+  return { background: 'color-mix(in srgb, var(--habit-period-neutral) 30%, transparent)' };
+};
+
 const dayMarkForUi = (habit: Habit, date: string, index: number): string => {
   if (isMeasureStyleHabit(habit)) return measureMarkFor(habit, date, index);
   return nonMeasureMarkFor(habit, date, index);
@@ -1890,21 +1909,16 @@ async function handleDeleteHabit(habit: Habit) {
                         class="relative h-full"
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
-		                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
-			                          <div
-			                            class="absolute top-1/2 h-full pointer-events-auto bg-transparent"
-			                            :style="bandBoxStyle(span)"
-			                            :class="[
-			                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
-			                            ]"
-			                          >
-			                            <div
-			                              class="absolute left-0 right-0 bottom-0 h-0.5"
-			                              :class="bandBottomClass(span)"
-			                              :style="bandBottomStyle(span)"
-			                            />
-				                          </div>
-				                        </UTooltip>
+			                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
+				                          <div
+				                            class="absolute top-1/2 h-full pointer-events-auto"
+				                            :style="[bandBoxStyle(span), bandFillStyle(span)]"
+				                            :class="[
+				                              bandFillClass(span),
+				                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
+				                            ]"
+				                          />
+					                        </UTooltip>
 			                      </div>
 		                    </div>
 
