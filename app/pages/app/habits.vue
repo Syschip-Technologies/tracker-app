@@ -954,8 +954,8 @@ const countFillFor = (habit: Habit, date: string): number => {
 const countShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   if (dir === 'at-least') return color === 'warning';
-  // at-most: show usage progress only while within the limit.
-  return color === 'success';
+  // at-most: show usage progress within the limit, and overage progress when exceeded.
+  return color === 'success' || color === 'error';
 };
 
 const normalizeGoalDirection = (dir: unknown): 'at-least' | 'at-most' => {
@@ -1037,8 +1037,8 @@ const measureTextClass = (color: HabitTileState['color']) => {
 const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   if (dir === 'at-least') return color === 'warning';
-  // at-most: show usage progress only while within the limit.
-  return color === 'success';
+  // at-most: show usage progress within the limit, and overage progress when exceeded.
+  return color === 'success' || color === 'error';
 };
 
 const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
@@ -1393,7 +1393,16 @@ const ringFillStroke = (color: HabitTileState['color']) => {
   return 'var(--habit-tile-neutral-bg)';
 };
 
-const ringTrackStroke = (_color: HabitTileState['color']) => 'var(--ui-border)';
+const ringTrackStroke = (habit: Habit | null | undefined, color: HabitTileState['color']) => {
+  if (color === 'neutral') return 'var(--ui-border)';
+  const dir = normalizeGoalDirection(habit?.currentConfig?.direction);
+  if (dir === 'at-most') {
+    if (color === 'success') return 'var(--habit-period-success-bg)';
+    if (color === 'warning') return 'var(--habit-period-warning-bg)';
+    if (color === 'error') return 'var(--habit-period-error-bg)';
+  }
+  return 'var(--ui-border)';
+};
 
 const ringEffectiveFill = (
   habit: Habit,
@@ -1403,8 +1412,8 @@ const ringEffectiveFill = (
 ) => {
   const dir = normalizeGoalDirection(habit.currentConfig?.direction);
   const f = clamp01(rawFill ?? 0);
-  const invertAtMostSuccess = options.invertAtMostSuccess ?? true;
-  // At-most success: visualize remaining allowance (current UI inverts success fills).
+  const invertAtMostSuccess = options.invertAtMostSuccess ?? false;
+  // Optional inversion for at-most success (unused in current UI).
   if (invertAtMostSuccess && dir === 'at-most' && color === 'success') return clamp01(1 - f);
   return f;
 };
@@ -1412,21 +1421,12 @@ const ringEffectiveFill = (
 const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] =>
   tileStateForUi(habit, date, index).color;
 
-const tileRingInvertAtMostSuccessFor = (habit: Habit, date: string, index: number): boolean => {
-  if (spanForIndex(habit, index)) return false;
-  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-  if (dir !== 'at-most') return false;
-  const state = tileStateForUi(habit, date, index);
-  if (state.color !== 'success') return false;
-  // Only invert for true "progress" rings (so 0 usage shows a full ring),
-  // not for full-ring binary indicators.
-  if (isMeasureStyleHabit(habit)) return measureShowsProgress(habit, state.color);
-  return countShowsProgress(habit, state.color);
-};
+const tileRingInvertAtMostSuccessFor = (_habit: Habit, _date: string, _index: number): boolean => false;
 
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
-  // All tiles become rings except those inside a cadence band.
-  if (spanForIndex(habit, index)) return 0;
+  const span = spanForIndex(habit, index);
+  // Inside cadence bands: render full rings (no progress), band handles progress.
+  if (span) return 1;
   const color = tileStateForUi(habit, date, index).color;
   if (color === 'neutral') return 0;
   if (isMeasureStyleHabit(habit)) {
@@ -1437,14 +1437,9 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   return countShowsProgress(habit, color) ? countFillFor(habit, date) : 1;
 };
 
-const tileShowsRing = (habit: Habit, index: number) => spanForIndex(habit, index) == null;
+const tileShowsRing = (_habit: Habit, _index: number) => true;
 
 const tileBgClass = (habit: Habit, index: number): string => {
-  const span = spanForIndex(habit, index);
-  if (!span) return 'bg-transparent';
-  // Tiles inside a multi-day band are transparent so the band reads as the
-  // primary visual; only unresolved (neutral) periods get a neutral tile fill.
-  if (span.color === 'neutral') return 'bg-[var(--habit-tile-neutral-bg)]';
   return 'bg-transparent';
 };
 
@@ -1897,7 +1892,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                                stroke-linecap="butt"
 		                                stroke-linejoin="round"
 		                                stroke-width="3"
-		                                :style="{ stroke: ringTrackStroke(span.color) }"
+		                                :style="{ stroke: ringTrackStroke(habit, span.color) }"
 		                                pathLength="100"
 		                              />
 		                              <path
@@ -1952,7 +1947,7 @@ async function handleDeleteHabit(habit: Habit) {
 			                              fill="none"
 			                              stroke-linecap="round"
 			                              stroke-width="10"
-			                              :style="{ stroke: ringTrackStroke(tileRingColorFor(habit, d, dIdx)) }"
+			                              :style="{ stroke: ringTrackStroke(habit, tileRingColorFor(habit, d, dIdx)) }"
 			                            />
 			                            <circle
 			                              cx="50"
