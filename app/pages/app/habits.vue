@@ -1313,7 +1313,7 @@ const ringDashStyle = (fill: number | undefined) => {
   };
 };
 
-const BAND_OVERHANG_PX = 6; // extra width beyond end rings (px per side)
+const BAND_OVERHANG_PX = 8; // extra width beyond end rings (px per side)
 
 const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
   const days = Math.max(1, span.endIndex - span.startIndex + 1);
@@ -1368,14 +1368,15 @@ const bandFillClass = (span: HabitPeriodSpan): string => {
   // Match the same edge semantics as the previous band indicator:
   // open edges stay square so the period reads as continuing off-screen/future.
   if (leftOpen && rightOpen) return 'rounded-none';
-  if (leftOpen) return 'rounded-r rounded-l-none';
-  if (rightOpen) return 'rounded-l rounded-r-none';
-  return 'rounded';
+  if (leftOpen) return 'rounded-r-full rounded-l-none';
+  if (rightOpen) return 'rounded-l-full rounded-r-none';
+  return 'rounded-full';
 };
 
 const bandFillStyle = (span: HabitPeriodSpan) => {
+  // Bands are binary: goal met (green) vs unmet (red). Neutral remains neutral.
   if (span.color === 'success') return { background: 'var(--habit-period-success-bg)' };
-  if (span.color === 'warning') return { background: 'var(--habit-period-warning-bg)' };
+  if (span.color === 'warning') return { background: 'var(--habit-period-error-bg)' };
   if (span.color === 'error') return { background: 'var(--habit-period-error-bg)' };
   return { background: 'color-mix(in srgb, var(--habit-period-neutral) 30%, transparent)' };
 };
@@ -1390,6 +1391,13 @@ const ringFillStroke = (color: HabitTileState['color']) => {
   if (color === 'warning') return 'var(--habit-tile-warning-bg)';
   if (color === 'error') return 'var(--habit-tile-error-bg)';
   return 'var(--habit-tile-neutral-bg)';
+};
+
+const ringAltStroke = (color: HabitTileState['color']) => {
+  if (color === 'success') return 'var(--habit-period-success-bg)';
+  if (color === 'warning') return 'var(--habit-period-warning-bg)';
+  if (color === 'error') return 'var(--habit-period-error-bg)';
+  return 'var(--ui-border)';
 };
 
 const isBinaryAtMostGoal = (habit: Habit | null | undefined): boolean => {
@@ -1415,6 +1423,31 @@ const ringTrackStroke = (habit: Habit | null | undefined, color: HabitTileState[
     if (color === 'error') return 'var(--habit-period-error-bg)';
   }
   return 'var(--ui-border)';
+};
+
+const tileUsesAtMostProgressRing = (habit: Habit, date: string, index: number): boolean => {
+  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-most') return false;
+  if (spanForIndex(habit, index)) return false;
+
+  const color = tileRingColorFor(habit, date, index);
+  if (color !== 'success' && color !== 'error') return false;
+
+  const rawFill = clamp01(tileRingFillFor(habit, date, index));
+  return rawFill > 0 && rawFill < 1;
+};
+
+const tileRingTrackStroke = (habit: Habit, date: string, index: number) => {
+  const color = tileRingColorFor(habit, date, index);
+  // At-most progress rings swap primary/alternate colors:
+  // track becomes the primary solid color, and progress uses the lighter alt color.
+  if (tileUsesAtMostProgressRing(habit, date, index)) return ringFillStroke(color);
+  return ringTrackStroke(habit, color);
+};
+
+const tileRingProgressStroke = (habit: Habit, date: string, index: number) => {
+  const color = tileRingColorFor(habit, date, index);
+  if (tileUsesAtMostProgressRing(habit, date, index)) return ringAltStroke(color);
+  return ringFillStroke(color);
 };
 
 const ringEffectiveFill = (
@@ -1909,10 +1942,14 @@ async function handleDeleteHabit(habit: Habit) {
                         class="relative h-full"
                         :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
                       >
-			                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
-				                          <div
-				                            class="absolute top-1/2 h-full pointer-events-auto"
-				                            :style="[bandBoxStyle(span), bandFillStyle(span)]"
+				                        <UTooltip
+				                          :text="formatHabitPeriodTooltip(habit, span) || undefined"
+				                          :content="{ side: 'top', sideOffset: 10, collisionPadding: 8 }"
+				                          :ui="{ content: 'z-[9999] max-w-xs' }"
+				                        >
+					                          <div
+					                            class="absolute top-1/2 h-[85%] pointer-events-auto"
+					                            :style="[bandBoxStyle(span), bandFillStyle(span)]"
 				                            :class="[
 				                              bandFillClass(span),
 				                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
@@ -1927,12 +1964,14 @@ async function handleDeleteHabit(habit: Habit) {
                       :key="`${d}-${habit.id}`"
                       class="relative flex items-center justify-center"
                     >
-                      <UTooltip
-                        v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
-                        :text="formatHabitDayTooltip(habit, d) || undefined"
-                      >
+	                      <UTooltip
+	                        v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
+	                        :text="formatHabitDayTooltip(habit, d) || undefined"
+	                        :content="{ side: 'top', sideOffset: 10, collisionPadding: 8 }"
+	                        :ui="{ content: 'z-[9999] max-w-xs' }"
+	                      >
 		                          <button
-		                            class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+		                            class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200 bg-[var(--ui-color-neutral-0)] dark:bg-[var(--ui-color-neutral-900)]"
 		                            :class="[
 		                            tileBgClass(habit, dIdx),
 		                            tileTextClassFor(habit, d, dIdx),
@@ -1953,7 +1992,7 @@ async function handleDeleteHabit(habit: Habit) {
 			                              fill="none"
 			                              stroke-linecap="round"
 			                              stroke-width="10"
-			                              :style="{ stroke: ringTrackStroke(habit, tileRingColorFor(habit, d, dIdx)) }"
+			                              :style="{ stroke: tileRingTrackStroke(habit, d, dIdx) }"
 			                            />
 			                            <circle
 			                              cx="50"
@@ -1964,7 +2003,7 @@ async function handleDeleteHabit(habit: Habit) {
 			                              stroke-width="10"
 			                              transform="rotate(-90 50 50)"
 			                              :style="{
-			                                stroke: ringFillStroke(tileRingColorFor(habit, d, dIdx)),
+			                                stroke: tileRingProgressStroke(habit, d, dIdx),
 			                                ...ringDashStyle(
 			                                  ringEffectiveFill(
 			                                    habit,
