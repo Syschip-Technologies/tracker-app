@@ -1313,7 +1313,7 @@ const ringDashStyle = (fill: number | undefined) => {
   };
 };
 
-const BAND_OVERHANG_PX = 6; // extra width beyond end rings (px per side)
+const BAND_OVERHANG_PX = 10; // extra width beyond end rings (px per side)
 
 const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
   const days = Math.max(1, span.endIndex - span.startIndex + 1);
@@ -1393,8 +1393,25 @@ const ringEffectiveFill = (
   return f;
 };
 
-const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] =>
-  tileStateForUi(habit, date, index).color;
+const bandTileShowsGoalProgress = (habit: Habit, date: string, span: HabitPeriodSpan): boolean => {
+  if (span.color === 'neutral') return false;
+  const hasPositive = tileContributesToBand(habit, date);
+  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+  if (dir === 'at-most') {
+    // For at-most periods that are met (success), highlight abstinent days (0/unreported).
+    if (span.color === 'success') return !hasPositive;
+    // For exceeded/other states, highlight the days that contributed (non-zero).
+    return hasPositive;
+  }
+  // at-least: highlight days that contributed (non-zero).
+  return hasPositive;
+};
+
+const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
+  const span = spanForIndex(habit, index);
+  if (span) return bandTileShowsGoalProgress(habit, date, span) ? span.color : 'neutral';
+  return tileStateForUi(habit, date, index).color;
+};
 
 const tileRingInvertAtMostSuccessFor = (_habit: Habit, _date: string, _index: number): boolean => false;
 
@@ -1412,23 +1429,14 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   return countShowsProgress(habit, color) ? countFillFor(habit, date) : 1;
 };
 
-const tileShowsRing = (habit: Habit, index: number) => spanForIndex(habit, index) == null;
+const tileShowsRing = (_habit: Habit, _index: number) => true;
 
-const tileBgClass = (habit: Habit, date: string, index: number): string => {
-  const span = spanForIndex(habit, index);
-  if (!span) return 'bg-transparent';
-
-  // Band periods: neutral tiles for non-contributing days, and the band color
-  // for contributing days.
-  if (span.color !== 'neutral' && tileContributesToBand(habit, date)) return measureFillClass(span.color);
-  return measureFillClass('neutral');
-};
+const tileBgClass = (_habit: Habit, _index: number): string => 'bg-transparent';
 
 const tileTextClassFor = (habit: Habit, date: string, index: number): string => {
   const span = spanForIndex(habit, index);
   if (span) {
-    if (span.color !== 'neutral' && tileContributesToBand(habit, date)) return measureTextClass(span.color);
-    return measureTextClass('neutral');
+    return measureTextClass(tileRingColorFor(habit, date, index));
   }
   return measureTextClass(tileStateForUi(habit, date, index).color);
 };
@@ -1857,7 +1865,7 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="absolute top-1/2 h-12 pointer-events-auto bg-transparent box-border border-2"
+		                            class="absolute top-1/2 h-[85%] pointer-events-auto bg-transparent box-border border-2"
 		                            :style="[bandBoxStyle(span), bandOutlineStyle(span)]"
 		                            :class="[
 		                              bandOutlineClass(span),
@@ -1881,7 +1889,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                          <button
 		                            class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
 		                            :class="[
-		                            tileBgClass(habit, d, dIdx),
+		                            tileBgClass(habit, dIdx),
 		                            tileTextClassFor(habit, d, dIdx),
 		                            todayRingClass(d === todayKey),
 		                            'h-9 w-9'
