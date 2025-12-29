@@ -1436,17 +1436,105 @@ const tileUsesAtMostProgressRing = (habit: Habit, date: string, index: number): 
   return rawFill > 0 && rawFill < 1;
 };
 
+const tileAtMostRatioFor = (habit: Habit, date: string, index: number): number | null => {
+  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-most') return null;
+  if (spanForIndex(habit, index)) return null;
+  const cfg = habit.currentConfig;
+  if (!cfg) return null;
+
+  const entry = byDate.value[date]?.[habit.id];
+
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    if (cfg.boolean.oncePerDay) return null;
+    const required = cfg.boolean.count || 1;
+    if (required <= 0) return null;
+    const actual = entry?.valueCount ?? 0;
+    return actual / required;
+  }
+
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    const m = cfg.measured;
+
+    if (m.category === 'count') {
+      const required = m.everyCount ?? null;
+      if (!required || required <= 0) return null;
+      const actual = entry?.valueCount ?? 0;
+      return actual / required;
+    }
+
+    const goal = (() => {
+      if (m.category === 'time') {
+        const fmt = String(m.timeFormat ?? '').toLowerCase();
+        if (fmt === 'minutes') return (m.goalValue ?? 0) * 60;
+        if (fmt === 'hours') return (m.goalValue ?? 0) * 3600;
+        const parts = m.goalParts as any;
+        if (!parts) return null;
+        const hh = Number(parts.hh ?? 0);
+        const mm = Number(parts.mm ?? 0);
+        const ss = Number(parts.ss ?? 0);
+        return hh * 3600 + mm * 60 + ss;
+      }
+      return m.goalValue ?? null;
+    })();
+    if (goal == null || goal <= 0) return null;
+
+    const actual = (() => {
+      if (!entry) return 0;
+      if (m.category === 'time') {
+        const fmt = String(m.timeFormat ?? '').toLowerCase();
+        if (fmt === 'minutes') return (entry.valueNumber ?? 0) * 60;
+        if (fmt === 'hours') return (entry.valueNumber ?? 0) * 3600;
+        const parts = entry.valueParts as any;
+        const hh = Number(parts?.hh ?? 0);
+        const mm = Number(parts?.mm ?? 0);
+        const ss = Number(parts?.ss ?? 0);
+        // If valueParts are absent but valueNumber exists, assume seconds.
+        if (!parts && entry.valueNumber != null) return entry.valueNumber;
+        return hh * 3600 + mm * 60 + ss;
+      }
+      return entry.valueNumber ?? 0;
+    })();
+
+    return actual / goal;
+  }
+
+  return null;
+};
+
+const tileAtMostWithinFillFor = (habit: Habit, date: string, index: number): number => {
+  const ratio = tileAtMostRatioFor(habit, date, index);
+  if (ratio == null) return 0;
+  return clamp01(Math.min(ratio, 1));
+};
+
+const tileAtMostOverFillFor = (habit: Habit, date: string, index: number): number => {
+  const ratio = tileAtMostRatioFor(habit, date, index);
+  if (ratio == null) return 0;
+  return clamp01(Math.max(0, ratio - 1));
+};
+
+const tileAtMostIsExceeded = (habit: Habit, date: string, index: number): boolean => {
+  const ratio = tileAtMostRatioFor(habit, date, index);
+  return ratio != null && ratio > 1;
+};
+
+const tileAtMostShowsTwoStageRing = (habit: Habit, date: string, index: number): boolean => {
+  // Only for standalone tiles with an at-most goal that has a numeric cap.
+  const ratio = tileAtMostRatioFor(habit, date, index);
+  return ratio != null && ratio >= 0;
+};
+
 const tileRingTrackStroke = (habit: Habit, date: string, index: number) => {
   const color = tileRingColorFor(habit, date, index);
-  // At-most progress rings swap primary/alternate colors:
-  // track becomes the primary solid color, and progress uses the lighter alt color.
-  if (tileUsesAtMostProgressRing(habit, date, index)) return ringFillStroke(color);
+  // Two-tone for at-most progress rings: track is the lighter alt color and
+  // the progress segment is the primary solid color.
+  if (tileUsesAtMostProgressRing(habit, date, index)) return ringAltStroke(color);
   return ringTrackStroke(habit, color);
 };
 
 const tileRingProgressStroke = (habit: Habit, date: string, index: number) => {
   const color = tileRingColorFor(habit, date, index);
-  if (tileUsesAtMostProgressRing(habit, date, index)) return ringAltStroke(color);
+  if (tileUsesAtMostProgressRing(habit, date, index)) return ringFillStroke(color);
   return ringFillStroke(color);
 };
 
@@ -1479,16 +1567,23 @@ const bandTileShowsGoalProgress = (habit: Habit, date: string, span: HabitPeriod
 };
 
 const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
-  // Visual coherence: explicit marks always map directly to green/red,
-  // independent of the cadence band status color.
+  const span = spanForIndex(habit, index);
+  if (span) {
+    // For cadence periods, prefer the cadence semantics for tile coloring.
+    // Only hard-map failures to red, and only map ✓ to green when the cadence
+    // itself is met (so partial at-most progress can still be yellow).
+    const mark = dayMarkForUi(habit, date, index);
+    if (mark === '×') return 'error';
+    if (mark === '✓' && span.color === 'success') return 'success';
+
+    return bandTileShowsGoalProgress(habit, date, span) ? span.color : 'neutral';
+  }
+
+  // Single-day tiles: explicit marks map directly to green/red.
   const mark = dayMarkForUi(habit, date, index);
   if (mark === '✓') return 'success';
   if (mark === '×') return 'error';
 
-  const span = spanForIndex(habit, index);
-  if (span) {
-    return bandTileShowsGoalProgress(habit, date, span) ? span.color : 'neutral';
-  }
   return tileStateForUi(habit, date, index).color;
 };
 
@@ -1985,35 +2080,99 @@ async function handleDeleteHabit(habit: Habit) {
 			                            class="absolute inset-0 pointer-events-none"
 			                            viewBox="0 0 100 100"
 			                          >
-			                            <circle
-			                              cx="50"
-			                              cy="50"
-			                              r="45"
-			                              fill="none"
-			                              stroke-linecap="round"
-			                              stroke-width="10"
-			                              :style="{ stroke: tileRingTrackStroke(habit, d, dIdx) }"
-			                            />
-			                            <circle
-			                              cx="50"
-			                              cy="50"
-			                              r="45"
-			                              fill="none"
-			                              stroke-linecap="round"
-			                              stroke-width="10"
-			                              transform="rotate(-90 50 50)"
-			                              :style="{
-			                                stroke: tileRingProgressStroke(habit, d, dIdx),
-			                                ...ringDashStyle(
-			                                  ringEffectiveFill(
-			                                    habit,
-			                                    tileRingColorFor(habit, d, dIdx),
-			                                    tileRingFillFor(habit, d, dIdx),
-			                                    { invertAtMostSuccess: tileRingInvertAtMostSuccessFor(habit, d, dIdx) }
+			                            <template v-if="tileAtMostShowsTwoStageRing(habit, d, dIdx)">
+			                              <template v-if="tileAtMostIsExceeded(habit, d, dIdx)">
+			                                <!-- 0–100% stage: fully green -->
+			                                <circle
+			                                  cx="50"
+			                                  cy="50"
+			                                  r="45"
+			                                  fill="none"
+			                                  stroke-linecap="round"
+			                                  stroke-width="10"
+			                                  :style="{ stroke: 'var(--habit-tile-success-bg)' }"
+			                                />
+			                                <!-- 100–200% stage: red track + red progress on inner ring -->
+			                                <circle
+			                                  cx="50"
+			                                  cy="50"
+			                                  r="38"
+			                                  fill="none"
+			                                  stroke-linecap="round"
+			                                  stroke-width="8"
+			                                  :style="{ stroke: 'var(--habit-period-error-bg)' }"
+			                                />
+			                                <circle
+			                                  cx="50"
+			                                  cy="50"
+			                                  r="38"
+			                                  fill="none"
+			                                  stroke-linecap="round"
+			                                  stroke-width="8"
+			                                  transform="rotate(-90 50 50)"
+			                                  :style="{
+			                                    stroke: 'var(--habit-tile-error-bg)',
+			                                    ...ringDashStyle(tileAtMostOverFillFor(habit, d, dIdx))
+			                                  }"
+			                                />
+			                              </template>
+			                              <template v-else>
+			                                <!-- 0–100% stage: green two-tone -->
+			                                <circle
+			                                  cx="50"
+			                                  cy="50"
+			                                  r="45"
+			                                  fill="none"
+			                                  stroke-linecap="round"
+			                                  stroke-width="10"
+			                                  :style="{ stroke: 'var(--habit-period-success-bg)' }"
+			                                />
+			                                <circle
+			                                  cx="50"
+			                                  cy="50"
+			                                  r="45"
+			                                  fill="none"
+			                                  stroke-linecap="round"
+			                                  stroke-width="10"
+			                                  transform="rotate(-90 50 50)"
+			                                  :style="{
+			                                    stroke: 'var(--habit-tile-success-bg)',
+			                                    ...ringDashStyle(tileAtMostWithinFillFor(habit, d, dIdx))
+			                                  }"
+			                                />
+			                              </template>
+			                            </template>
+			                            <template v-else>
+			                              <circle
+			                                cx="50"
+			                                cy="50"
+			                                r="45"
+			                                fill="none"
+			                                stroke-linecap="round"
+			                                stroke-width="10"
+			                                :style="{ stroke: tileRingTrackStroke(habit, d, dIdx) }"
+			                              />
+			                              <circle
+			                                cx="50"
+			                                cy="50"
+			                                r="45"
+			                                fill="none"
+			                                stroke-linecap="round"
+			                                stroke-width="10"
+			                                transform="rotate(-90 50 50)"
+			                                :style="{
+			                                  stroke: tileRingProgressStroke(habit, d, dIdx),
+			                                  ...ringDashStyle(
+			                                    ringEffectiveFill(
+			                                      habit,
+			                                      tileRingColorFor(habit, d, dIdx),
+			                                      tileRingFillFor(habit, d, dIdx),
+			                                      { invertAtMostSuccess: tileRingInvertAtMostSuccessFor(habit, d, dIdx) }
+			                                    )
 			                                  )
-			                                )
-			                              }"
-			                            />
+			                                }"
+			                              />
+			                            </template>
 			                          </svg>
                           <span
                             v-if="isMeasureStyleHabit(habit)"
