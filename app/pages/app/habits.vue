@@ -1315,15 +1315,18 @@ const ringDashStyle = (fill: number | undefined) => {
 
 const bandBorderDashStyle = (fill: number | undefined) => {
   const f = clamp01(fill ?? 0);
+  // Border path is a 100x100 square (see `bandBorderPathD`), so its perimeter
+  // in viewBox units is 400. Use absolute units so we always get a single
+  // continuous dash segment (no repeats) regardless of `pathLength` support.
+  const PERIMETER = 400;
   if (f <= 0) {
-    return { strokeDasharray: '0 100', strokeDashoffset: '0' };
+    return { strokeDasharray: `0 ${PERIMETER}`, strokeDashoffset: '0' };
   }
   if (f >= 1) {
-    return { strokeDasharray: '100 0', strokeDashoffset: '0' };
+    return { strokeDasharray: `${PERIMETER} 0`, strokeDashoffset: '0' };
   }
   return {
-    // Used with `pathLength="100"` on the border path, so dash values are percentages.
-    strokeDasharray: `${f * 100} ${(1 - f) * 100}`,
+    strokeDasharray: `${f * PERIMETER} ${(1 - f) * PERIMETER}`,
     strokeDashoffset: '0'
   };
 };
@@ -1465,7 +1468,7 @@ const timelineColsStyle = computed(() => {
 const bandXClass = () =>
   // Make the band slightly wider than its grid span so the border sits outside
   // the end tile rings (and reads as a clean rectangle around the tiles).
-  'left-1/2 -translate-x-1/2 w-[calc(100%+12px)]';
+  'left-1/2 -translate-x-1/2 w-[calc(100%+15px)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -1874,17 +1877,16 @@ async function handleDeleteHabit(habit: Habit) {
 		                                fill="none"
 		                                vector-effect="non-scaling-stroke"
 		                                stroke-linecap="butt"
-		                                stroke-linejoin="miter"
+		                                stroke-linejoin="round"
 		                                stroke-width="3"
 		                                :style="{ stroke: ringTrackStroke(span.color) }"
-		                                pathLength="100"
 		                              />
 		                              <path
 		                                :d="bandBorderPathD(span)"
 		                                fill="none"
 		                                vector-effect="non-scaling-stroke"
 		                                stroke-linecap="butt"
-		                                stroke-linejoin="miter"
+		                                stroke-linejoin="round"
 		                                stroke-width="3"
 		                                :style="{
 		                                  stroke: ringFillStroke(span.color),
@@ -1892,7 +1894,6 @@ async function handleDeleteHabit(habit: Habit) {
 		                                    span.color === 'neutral' ? 0 : ringEffectiveFill(habit, span.color, span.fill ?? 0)
 		                                  )
 		                                }"
-		                                pathLength="100"
 		                              />
 		                            </svg>
 			                          </div>
