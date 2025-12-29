@@ -1313,7 +1313,7 @@ const ringDashStyle = (fill: number | undefined) => {
   };
 };
 
-const BAND_OVERHANG_PX = 10; // extra width beyond end rings (px per side)
+const BAND_OVERHANG_PX = 6; // extra width beyond end rings (px per side)
 
 const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
   const days = Math.max(1, span.endIndex - span.startIndex + 1);
@@ -1427,10 +1427,14 @@ const bandTileShowsGoalProgress = (habit: Habit, date: string, span: HabitPeriod
 };
 
 const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
+  // Visual coherence: explicit marks always map directly to green/red,
+  // independent of the cadence band status color.
+  const mark = dayMarkForUi(habit, date, index);
+  if (mark === '✓') return 'success';
+  if (mark === '×') return 'error';
+
   const span = spanForIndex(habit, index);
   if (span) {
-    // In failed (error) periods, make failed days visually red (not neutral-with-×).
-    if (span.color === 'error' && dayMarkForUi(habit, date, index) === '×') return 'error';
     return bandTileShowsGoalProgress(habit, date, span) ? span.color : 'neutral';
   }
   return tileStateForUi(habit, date, index).color;
@@ -1888,14 +1892,14 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 		                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 			                          <div
-			                            class="absolute top-1/2 h-[85%] pointer-events-auto bg-transparent"
+			                            class="absolute top-1/2 h-full pointer-events-auto bg-transparent"
 			                            :style="bandBoxStyle(span)"
 			                            :class="[
 			                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
 			                            ]"
 			                          >
 			                            <div
-			                              class="absolute left-0 right-0 bottom-0 h-1.5"
+			                              class="absolute left-0 right-0 bottom-0 h-0.5"
 			                              :class="bandBottomClass(span)"
 			                              :style="bandBottomStyle(span)"
 			                            />
