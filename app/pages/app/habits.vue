@@ -1323,7 +1323,10 @@ const bandBorderDashStyle = (fill: number | undefined) => {
 };
 
 const bandBorderPathD = (span: Pick<HabitPeriodSpan, 'partialLeft' | 'partialRight'>) => {
-  const m = 6; // padding for stroke to stay inside viewBox
+  // Keep the border aligned to the band edges. The SVG uses
+  // `vector-effect="non-scaling-stroke"`, so padding in viewBox units would
+  // scale with band width and cut into end tiles.
+  const m = 0;
   const x0 = m;
   const y0 = m;
   const x1 = 100 - m;
@@ -1484,7 +1487,9 @@ const timelineColsStyle = computed(() => {
 // Expand into the day gap, but leave a small visible gap between adjacent bands
 // so the border never overlaps (and doesn't "cut through" transparent tiles).
 const bandXClass = () =>
-  'left-1/2 -translate-x-1/2 w-[calc(100%+var(--habit-day-gap,1.625rem)-0.5rem)]';
+  // Make the band slightly wider than its grid span so the border sits outside
+  // the end tile rings (and reads as a clean rectangle around the tiles).
+  'left-1/2 -translate-x-1/2 w-[calc(100%+12px)]';
 
 const habitPeriodSpansById = computed(() => {
   const map = new Map<string, HabitPeriodSpan[]>();
@@ -1884,7 +1889,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                            ]"
 		                          >
 		                            <svg
-		                              class="absolute inset-0 w-full h-full pointer-events-none"
+		                              class="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
 		                              viewBox="0 0 100 100"
 		                              preserveAspectRatio="none"
 		                            >
