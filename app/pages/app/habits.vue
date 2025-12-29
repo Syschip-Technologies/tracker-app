@@ -1313,19 +1313,7 @@ const ringDashStyle = (fill: number | undefined) => {
   };
 };
 
-const bandBorderDashStyle = (fill: number | undefined) => {
-  const f = clamp01(fill ?? 0);
-  return {
-    // Used with `pathLength="100"` on the border path, so dash values are percentages.
-    // Keep a single continuous dash starting at the path start (top-left).
-    strokeDasharray: `${f * 100} 100`,
-    strokeDashoffset: '0'
-  };
-};
-
-const BAND_HEIGHT_PX = 48; // matches `h-12`
 const BAND_OVERHANG_PX = 6; // extra width beyond end rings (px per side)
-const BAND_CORNER_PX = 6; // "rounded"-like corner radius (px)
 
 const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
   const days = Math.max(1, span.endIndex - span.startIndex + 1);
@@ -1339,52 +1327,25 @@ const bandBoxStyle = (span: HabitPeriodSpan) => ({
   transform: 'translate(-50%, -50%)'
 });
 
-const bandViewBoxFor = (span: HabitPeriodSpan) => `0 0 ${bandBoxWidthPx(span)} ${BAND_HEIGHT_PX}`;
+const bandRightOpen = (span: HabitPeriodSpan): boolean =>
+  !!span.partialRight || span.end > todayKey.value;
 
-const bandBorderPathD = (span: HabitPeriodSpan) => {
-  const w = bandBoxWidthPx(span);
-  const h = BAND_HEIGHT_PX;
+const bandOutlineClass = (span: HabitPeriodSpan): string => {
+  const leftOpen = !!span.partialLeft;
+  const rightOpen = bandRightOpen(span);
 
-  // Treat periods that extend outside the window (or into the future) as "partial"
-  // on that side: square edge, no corner rounding.
-  const leftRounded = !span.partialLeft;
-  const rightRounded = !span.partialRight && span.end <= todayKey.value;
-
-  const r = Math.max(0, Math.min(BAND_CORNER_PX, (w / 2), (h / 2)));
-  const rtl = leftRounded ? r : 0;
-  const rbl = leftRounded ? r : 0;
-  const rtr = rightRounded ? r : 0;
-  const rbr = rightRounded ? r : 0;
-
-  const x0 = 0;
-  const y0 = 0;
-  const x1 = w;
-  const y1 = h;
-
-  const parts: string[] = [];
-
-  // Start at top-left (down a bit if rounded) so dash begins at the top-left corner region.
-  parts.push(`M ${x0} ${y0 + rtl}`);
-  if (rtl) parts.push(`A ${rtl} ${rtl} 0 0 1 ${x0 + rtl} ${y0}`);
-  else parts.push(`L ${x0} ${y0}`);
-
-  parts.push(`L ${x1 - rtr} ${y0}`);
-  if (rtr) parts.push(`A ${rtr} ${rtr} 0 0 1 ${x1} ${y0 + rtr}`);
-  else parts.push(`L ${x1} ${y0}`);
-
-  parts.push(`L ${x1} ${y1 - rbr}`);
-  if (rbr) parts.push(`A ${rbr} ${rbr} 0 0 1 ${x1 - rbr} ${y1}`);
-  else parts.push(`L ${x1} ${y1}`);
-
-  parts.push(`L ${x0 + rbl} ${y1}`);
-  if (rbl) parts.push(`A ${rbl} ${rbl} 0 0 1 ${x0} ${y1 - rbl}`);
-  else parts.push(`L ${x0} ${y1}`);
-
-  parts.push(`L ${x0} ${y0 + rtl}`);
-  parts.push('Z');
-
-  return parts.join(' ');
+  if (leftOpen && rightOpen) return 'rounded-none border-l-0 border-r-0';
+  if (leftOpen) return 'rounded-r border-l-0 rounded-l-none';
+  if (rightOpen) return 'rounded-l border-r-0 rounded-r-none';
+  return 'rounded';
 };
+
+const bandOutlineStyle = (span: HabitPeriodSpan) => ({
+  borderColor: span.color === 'neutral' ? 'var(--ui-border)' : ringFillStroke(span.color)
+});
+
+const tileContributesToBand = (habit: Habit, date: string): boolean =>
+  entryHasPositiveProgress(byDate.value[date]?.[habit.id]);
 
 const ringFillStroke = (color: HabitTileState['color']) => {
   if (color === 'success') return 'var(--habit-tile-success-bg)';
@@ -1393,10 +1354,24 @@ const ringFillStroke = (color: HabitTileState['color']) => {
   return 'var(--habit-tile-neutral-bg)';
 };
 
+const isBinaryAtMostGoal = (habit: Habit | null | undefined): boolean => {
+  const cfg = habit?.currentConfig;
+  if (!cfg) return false;
+  if (normalizeGoalDirection(cfg.direction) !== 'at-most') return false;
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) return (cfg.boolean.count || 1) <= 1;
+  if (cfg.trackingMode === 'measured' && cfg.measured && cfg.measured.category === 'count') {
+    return (cfg.measured.everyCount || 1) <= 1;
+  }
+  return false;
+};
+
 const ringTrackStroke = (habit: Habit | null | undefined, color: HabitTileState['color']) => {
   if (color === 'neutral') return 'var(--ui-border)';
   const dir = normalizeGoalDirection(habit?.currentConfig?.direction);
   if (dir === 'at-most') {
+    // For binary "at-most 1" goals, keep success rings on the primary color
+    // even when the progress fill is 0, avoiding a secondary/alternate track.
+    if (color === 'success' && isBinaryAtMostGoal(habit)) return ringFillStroke(color);
     if (color === 'success') return 'var(--habit-period-success-bg)';
     if (color === 'warning') return 'var(--habit-period-warning-bg)';
     if (color === 'error') return 'var(--habit-period-error-bg)';
@@ -1437,16 +1412,24 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   return countShowsProgress(habit, color) ? countFillFor(habit, date) : 1;
 };
 
-const tileShowsRing = (_habit: Habit, _index: number) => true;
+const tileShowsRing = (habit: Habit, index: number) => spanForIndex(habit, index) == null;
 
-const tileBgClass = (habit: Habit, index: number): string => {
-  return 'bg-transparent';
+const tileBgClass = (habit: Habit, date: string, index: number): string => {
+  const span = spanForIndex(habit, index);
+  if (!span) return 'bg-transparent';
+
+  // Band periods: neutral tiles for non-contributing days, and the band color
+  // for contributing days.
+  if (span.color !== 'neutral' && tileContributesToBand(habit, date)) return measureFillClass(span.color);
+  return measureFillClass('neutral');
 };
 
 const tileTextClassFor = (habit: Habit, date: string, index: number): string => {
   const span = spanForIndex(habit, index);
-  if (span?.color === 'neutral') return measureTextClass('neutral');
-  if (span && span.color !== 'neutral') return measureTextClass(span.color);
+  if (span) {
+    if (span.color !== 'neutral' && tileContributesToBand(habit, date)) return measureTextClass(span.color);
+    return measureTextClass('neutral');
+  }
   return measureTextClass(tileStateForUi(habit, date, index).color);
 };
 
@@ -1874,43 +1857,13 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 	                        <UTooltip :text="formatHabitPeriodTooltip(habit, span) || undefined">
 		                          <div
-		                            class="absolute top-1/2 h-12 pointer-events-auto"
-		                            :style="bandBoxStyle(span)"
+		                            class="absolute top-1/2 h-12 pointer-events-auto bg-transparent box-border border-2"
+		                            :style="[bandBoxStyle(span), bandOutlineStyle(span)]"
 		                            :class="[
+		                              bandOutlineClass(span),
 		                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
 		                            ]"
 		                          >
-		                            <svg
-		                              class="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
-		                              :viewBox="bandViewBoxFor(span)"
-		                              preserveAspectRatio="none"
-		                            >
-		                              <path
-		                                :d="bandBorderPathD(span)"
-		                                fill="none"
-		                                vector-effect="non-scaling-stroke"
-		                                stroke-linecap="butt"
-		                                stroke-linejoin="round"
-		                                stroke-width="3"
-		                                :style="{ stroke: ringTrackStroke(habit, span.color) }"
-		                                pathLength="100"
-		                              />
-		                              <path
-		                                :d="bandBorderPathD(span)"
-		                                fill="none"
-		                                vector-effect="non-scaling-stroke"
-		                                stroke-linecap="butt"
-		                                stroke-linejoin="round"
-		                                stroke-width="3"
-		                                :style="{
-		                                  stroke: ringFillStroke(span.color),
-		                                  ...bandBorderDashStyle(
-		                                    span.color === 'neutral' ? 0 : ringEffectiveFill(habit, span.color, span.fill ?? 0)
-		                                  )
-		                                }"
-		                                pathLength="100"
-		                              />
-		                            </svg>
 			                          </div>
 			                        </UTooltip>
 			                      </div>
@@ -1925,10 +1878,10 @@ async function handleDeleteHabit(habit: Habit) {
                         v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
                         :text="formatHabitDayTooltip(habit, d) || undefined"
                       >
-		                        <button
-		                          class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
-		                          :class="[
-		                            tileBgClass(habit, dIdx),
+		                          <button
+		                            class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200"
+		                            :class="[
+		                            tileBgClass(habit, d, dIdx),
 		                            tileTextClassFor(habit, d, dIdx),
 		                            todayRingClass(d === todayKey),
 		                            'h-9 w-9'
