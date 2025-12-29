@@ -1315,47 +1315,23 @@ const ringDashStyle = (fill: number | undefined) => {
 
 const bandBorderDashStyle = (fill: number | undefined) => {
   const f = clamp01(fill ?? 0);
+  if (f <= 0) {
+    return { strokeDasharray: '0 100', strokeDashoffset: '0' };
+  }
+  if (f >= 1) {
+    return { strokeDasharray: '100 0', strokeDashoffset: '0' };
+  }
   return {
     // Used with `pathLength="100"` on the border path, so dash values are percentages.
-    strokeDasharray: `${f * 100} 100`,
+    strokeDasharray: `${f * 100} ${(1 - f) * 100}`,
     strokeDashoffset: '0'
   };
 };
 
-const bandBorderPathD = (span: Pick<HabitPeriodSpan, 'partialLeft' | 'partialRight'>) => {
-  // Keep the border aligned to the band edges. The SVG uses
-  // `vector-effect="non-scaling-stroke"`, so padding in viewBox units would
-  // scale with band width and cut into end tiles.
-  const m = 0;
-  const x0 = m;
-  const y0 = m;
-  const x1 = 100 - m;
-  const y1 = 100 - m;
-
-  const r = 4;
-  const leftRounded = !span.partialLeft;
-  const rightRounded = !span.partialRight;
-  const rtl = leftRounded ? r : 0;
-  const rbl = leftRounded ? r : 0;
-  const rtr = rightRounded ? r : 0;
-  const rbr = rightRounded ? r : 0;
-
-  const parts: string[] = [];
-  parts.push(`M ${x0 + rtl} ${y0}`);
-  parts.push(`L ${x1 - rtr} ${y0}`);
-  if (rtr) parts.push(`A ${rtr} ${rtr} 0 0 1 ${x1} ${y0 + rtr}`);
-  else parts.push(`L ${x1} ${y0}`);
-  parts.push(`L ${x1} ${y1 - rbr}`);
-  if (rbr) parts.push(`A ${rbr} ${rbr} 0 0 1 ${x1 - rbr} ${y1}`);
-  else parts.push(`L ${x1} ${y1}`);
-  parts.push(`L ${x0 + rbl} ${y1}`);
-  if (rbl) parts.push(`A ${rbl} ${rbl} 0 0 1 ${x0} ${y1 - rbl}`);
-  else parts.push(`L ${x0} ${y1}`);
-  parts.push(`L ${x0} ${y0 + rtl}`);
-  if (rtl) parts.push(`A ${rtl} ${rtl} 0 0 1 ${x0 + rtl} ${y0}`);
-  else parts.push(`L ${x0} ${y0}`);
-  parts.push('Z');
-  return parts.join(' ');
+const bandBorderPathD = (_span: Pick<HabitPeriodSpan, 'partialLeft' | 'partialRight'>) => {
+  // Square corners: the border should read as a clean rectangle that frames the tiles.
+  // Start at the top-left corner so dash progress begins there and runs clockwise.
+  return 'M 0 0 H 100 V 100 H 0 V 0 Z';
 };
 
 const ringFillStroke = (color: HabitTileState['color']) => {
@@ -1898,7 +1874,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                                fill="none"
 		                                vector-effect="non-scaling-stroke"
 		                                stroke-linecap="butt"
-		                                stroke-linejoin="round"
+		                                stroke-linejoin="miter"
 		                                stroke-width="3"
 		                                :style="{ stroke: ringTrackStroke(span.color) }"
 		                                pathLength="100"
@@ -1908,7 +1884,7 @@ async function handleDeleteHabit(habit: Habit) {
 		                                fill="none"
 		                                vector-effect="non-scaling-stroke"
 		                                stroke-linecap="butt"
-		                                stroke-linejoin="round"
+		                                stroke-linejoin="miter"
 		                                stroke-width="3"
 		                                :style="{
 		                                  stroke: ringFillStroke(span.color),
