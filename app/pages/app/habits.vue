@@ -1718,7 +1718,9 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
       return hasReport ? 'success' : 'neutral';
     }
 
-    // at-least cadence: show contribution days; partial/neutral stays without marks.
+      // at-least cadence: show contribution days; partial/neutral stays without marks.
+    // Explicit 0 reports should still collapse to a clear "not done" signal.
+    if (hasReport && !entryHasPositiveProgress(entry)) return 'error';
     return bandTileShowsGoalProgress(habit, date, span) ? span.color : 'neutral';
   }
   return tileStateForUi(habit, date, index).color;
