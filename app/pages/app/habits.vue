@@ -1447,6 +1447,10 @@ const ringTrackStroke = (habit: Habit | null | undefined, color: HabitTileState[
     if (color === 'warning') return 'var(--habit-period-warning-bg)';
     if (color === 'error') return 'var(--habit-period-error-bg)';
   }
+  if (dir === 'at-least') {
+    // Two-tone for yellow: use the warning background as the "remaining" segment.
+    if (color === 'warning') return 'var(--habit-period-warning-bg)';
+  }
   return 'var(--ui-border)';
 };
 
@@ -1553,6 +1557,69 @@ const tileAtMostSingleDayProgressFillFor = (habit: Habit, date: string, index: n
   // Two-tone: progress is primary color, remainder is the alternate track.
   // When exceeded, show only the 100–200% range.
   return clamp01(ratio > 1 ? ratio - 1 : ratio);
+};
+
+const tileAtLeastSingleDayRatioFor = (habit: Habit, date: string, index: number): number | null => {
+  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-least') return null;
+  if (spanForIndex(habit, index)) return null;
+  const cfg = habit.currentConfig;
+  if (!cfg) return null;
+  if (date < habit.startDate || (habit.endDate && date > habit.endDate)) return null;
+  if (date > todayKey.value) return null;
+
+  const entry = byDate.value[date]?.[habit.id];
+  if (!hasEntryReport(entry)) return null;
+
+  // Count-like (boolean multi-count or measured count)
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    if (cfg.boolean.oncePerDay) return null;
+    const required = cfg.boolean.count || 1;
+    if (required <= 0) return null;
+    const actual = entry?.valueCount ?? 0;
+    return actual / required;
+  }
+
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    const m = cfg.measured;
+    if (m.category === 'count') {
+      const required = m.everyCount ?? null;
+      if (!required || required <= 0) return null;
+      const actual = entry?.valueCount ?? 0;
+      return actual / required;
+    }
+
+    const goal = (() => {
+      if (m.category === 'time') {
+        const fmt = String(m.timeFormat ?? '').toLowerCase();
+        if (fmt === 'minutes') return (m.goalValue ?? 0) * 60;
+        if (fmt === 'hours') return (m.goalValue ?? 0) * 3600;
+        const parts = m.goalParts as any;
+        if (!parts) return null;
+        const hh = Number(parts.hh ?? 0);
+        const mm = Number(parts.mm ?? 0);
+        const ss = Number(parts.ss ?? 0);
+        return hh * 3600 + mm * 60 + ss;
+      }
+      return m.goalValue ?? null;
+    })();
+    if (goal == null || goal <= 0) return null;
+
+    const actual = entryActualForTile(habit, entry);
+    return actual / goal;
+  }
+
+  return null;
+};
+
+const tileAtLeastSingleDayIsExceeded = (habit: Habit, date: string, index: number): boolean => {
+  const ratio = tileAtLeastSingleDayRatioFor(habit, date, index);
+  return ratio != null && ratio > 1;
+};
+
+const tileAtLeastSingleDayOverFillFor = (habit: Habit, date: string, index: number): number => {
+  const ratio = tileAtLeastSingleDayRatioFor(habit, date, index);
+  if (ratio == null) return 0;
+  return clamp01(Math.max(0, ratio - 1));
 };
 
 const spanIsUndecided = (span: HabitPeriodSpan): boolean => span.end >= todayKey.value;
@@ -1863,7 +1930,14 @@ const tileBgClass = (_habit: Habit, _index: number): string => 'bg-transparent';
 const tileTextClassFor = (habit: Habit, date: string, index: number): string => {
   const span = spanForIndex(habit, index);
   if (span) {
+    const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
+    if (cadenceRing) return measureTextClass(cadenceRing.kind === 'error' ? 'error' : 'warning');
     return measureTextClass(tileRingColorFor(habit, date, index));
+  }
+  const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
+  if (cadenceRing) return measureTextClass(cadenceRing.kind === 'error' ? 'error' : 'warning');
+  if (tileAtMostSingleDayShowRing(habit, date, index)) {
+    return measureTextClass(tileAtMostSingleDayIsExceeded(habit, date, index) ? 'error' : 'success');
   }
   return measureTextClass(tileRingColorFor(habit, date, index));
 };
@@ -2381,6 +2455,41 @@ async function handleDeleteHabit(habit: Habit) {
 				                                :style="{
 				                                  stroke: tileAtMostSingleDayProgressStroke(habit, d, dIdx),
 				                                  ...ringDashStyle(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))
+				                                }"
+				                              />
+				                            </template>
+
+				                            <!-- At-least single-day exceeded: show 100–200% as a green two-tone inner ring -->
+				                            <template v-else-if="tileAtLeastSingleDayIsExceeded(habit, d, dIdx)">
+				                              <circle
+				                                cx="50"
+				                                cy="50"
+				                                r="45"
+				                                fill="none"
+				                                stroke-linecap="round"
+				                                stroke-width="10"
+				                                :style="{ stroke: 'var(--habit-tile-success-bg)' }"
+				                              />
+				                              <circle
+				                                cx="50"
+				                                cy="50"
+				                                r="38"
+				                                fill="none"
+				                                stroke-linecap="round"
+				                                stroke-width="8"
+				                                :style="{ stroke: 'var(--habit-period-success-bg)' }"
+				                              />
+				                              <circle
+				                                cx="50"
+				                                cy="50"
+				                                r="38"
+				                                fill="none"
+				                                stroke-linecap="round"
+				                                stroke-width="8"
+				                                transform="rotate(-90 50 50)"
+				                                :style="{
+				                                  stroke: 'var(--habit-tile-success-bg)',
+				                                  ...ringDashStyle(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))
 				                                }"
 				                              />
 				                            </template>
