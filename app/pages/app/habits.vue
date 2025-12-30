@@ -1619,6 +1619,17 @@ const tileAtMostCadenceFillFor = (habit: Habit, date: string, index: number): nu
 
 const tileRingTrackStroke = (habit: Habit, date: string, index: number) => {
   const color = tileRingColorFor(habit, date, index);
+  // Special-case: for "at-most 1" binary goals, an error tile can have 0 fill
+  // (no progress segment). In that case, use the primary red so the ring doesn't
+  // look like an alternate "track-only" outline.
+  if (
+    normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
+    color === 'error' &&
+    isBinaryAtMostGoal(habit) &&
+    clamp01(tileRingFillFor(habit, date, index)) === 0
+  ) {
+    return ringFillStroke(color);
+  }
   // At-most progress rings swap primary/alternate colors:
   // track becomes the primary solid color, and progress uses the lighter alt color.
   if (tileUsesAtMostProgressRing(habit, date, index)) return ringFillStroke(color);
@@ -1684,20 +1695,55 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
   const missingColor = missingDayRingColorFor(habit, date, entry);
   if (missingColor) return missingColor;
 
-  // Visual coherence: explicit marks always map directly to green/red,
-  // independent of the cadence band status color.
-  const mark = dayMarkForUi(habit, date, index);
-  if (mark === '✓') return 'success';
-  if (mark === '×') return 'error';
-
   const span = spanForIndex(habit, index);
   if (span) {
+    const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+    const hasReport = hasEntryReport(entry);
+
+    if (dir === 'at-most') {
+      const hasPositive = tileContributesToBand(habit, date);
+      const groupFailed = span.color === 'error' || !!span.exceeded;
+
+      if (groupFailed) {
+        if (hasPositive) return 'error';
+        // 0-contribution days are "good": show green only when explicitly reported,
+        // or when missedEntryMode is not-done (handled above).
+        return hasReport ? 'success' : 'neutral';
+      }
+
+      // Group is met or still progressing:
+      // - Non-zero days use the cadence progress ring branch (yellow), so keep them neutral here.
+      // - 0 days are "good" only when explicitly reported or when missedEntryMode is not-done.
+      if (hasPositive) return 'neutral';
+      return hasReport ? 'success' : 'neutral';
+    }
+
+    // at-least cadence: show contribution days; partial/neutral stays without marks.
     return bandTileShowsGoalProgress(habit, date, span) ? span.color : 'neutral';
   }
   return tileStateForUi(habit, date, index).color;
 };
 
 const tileRingInvertAtMostSuccessFor = (_habit: Habit, _date: string, _index: number): boolean => false;
+
+const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string => {
+  // Marks always align with the ring we actually render:
+  // - green => ✓
+  // - red => ×
+  // - neutral/yellow => no mark
+
+  const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
+  if (cadenceRing) return cadenceRing.kind === 'error' ? '×' : '';
+
+  if (tileAtMostSingleDayShowRing(habit, date, index)) {
+    return tileAtMostSingleDayIsExceeded(habit, date, index) ? '×' : '✓';
+  }
+
+  const color = tileRingColorFor(habit, date, index);
+  if (color === 'success') return '✓';
+  if (color === 'error') return '×';
+  return '';
+};
 
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   const span = spanForIndex(habit, index);
@@ -2284,16 +2330,10 @@ async function handleDeleteHabit(habit: Habit) {
 				                            </template>
 				                          </svg>
                           <span
-                            v-if="isMeasureStyleHabit(habit)"
+                            v-if="tileDisplayMarkFor(habit, d, dIdx)"
                             class="relative text-sm font-semibold leading-none select-none"
                           >
-                            {{ measureMarkFor(habit, d, dIdx) }}
-                          </span>
-                          <span
-                            v-if="!isMeasureStyleHabit(habit) && nonMeasureMarkFor(habit, d, dIdx)"
-                            class="relative text-sm font-semibold leading-none select-none"
-                          >
-                            {{ nonMeasureMarkFor(habit, d, dIdx) }}
+                            {{ tileDisplayMarkFor(habit, d, dIdx) }}
                           </span>
                         </button>
                       </UTooltip>
