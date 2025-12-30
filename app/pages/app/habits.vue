@@ -1892,12 +1892,13 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
   return '';
 };
 
-const tileMarkColorFor = (habit: Habit, date: string, index: number): string => {
+const tileMarkTextClassFor = (habit: Habit, date: string, index: number): string => {
   const mark = tileDisplayMarkFor(habit, date, index);
-  if (mark === '✓') return 'var(--habit-tile-success-bg)';
-  if (mark === '×') return 'var(--habit-tile-error-bg)';
-  if (mark === '–') return 'var(--habit-tile-warning-bg)';
-  return 'var(--journal-neutral-fg)';
+  // Use Tailwind arbitrary colors so opacity can be applied via `/60` etc.
+  if (mark === '✓') return 'text-[var(--habit-tile-success-bg)]';
+  if (mark === '×') return 'text-[var(--habit-tile-error-bg)]';
+  if (mark === '–') return 'text-[var(--habit-tile-warning-bg)]';
+  return 'text-[var(--journal-neutral-fg)]';
 };
 
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
@@ -2529,7 +2530,7 @@ async function handleDeleteHabit(habit: Habit) {
                           <span
                             v-if="tileDisplayMarkFor(habit, d, dIdx)"
                             class="relative text-sm font-semibold leading-none select-none"
-                            :style="{ color: tileMarkColorFor(habit, d, dIdx) }"
+                            :class="tileMarkTextClassFor(habit, d, dIdx)"
                           >
                             {{ tileDisplayMarkFor(habit, d, dIdx) }}
                           </span>
