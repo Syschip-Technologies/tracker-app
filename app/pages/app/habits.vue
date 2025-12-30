@@ -1184,6 +1184,7 @@ type HabitPeriodSpan = {
   fill: number;
   actual: number;
   required?: number | null;
+  hasReports: boolean;
   exceeded?: boolean;
   partialLeft?: boolean;
   partialRight?: boolean;
@@ -1218,6 +1219,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
   const firstVisible = days[0];
   const lastVisible = days[days.length - 1];
   const spans: HabitPeriodSpan[] = [];
+  const hasReportsCache = new Map<string, boolean>();
 
   let current: HabitPeriodSpan | null = null;
 
@@ -1231,6 +1233,21 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
 
     const visual = getHabitPeriodStackState(habit, entries, dateKey, todayKey.value);
     const { start, end, color, fill, actual, exceeded, required } = visual;
+
+    const cacheKey = `${start}:${end}`;
+    const hasReports =
+      hasReportsCache.get(cacheKey) ??
+      (() => {
+        const v =
+          entries.some(
+            (e) =>
+              e.entryDate >= start &&
+              e.entryDate <= end &&
+              (e.valueCount != null || e.valueNumber != null || e.valueParts != null)
+          );
+        hasReportsCache.set(cacheKey, v);
+        return v;
+      })();
 
     if (
       !current ||
@@ -1252,6 +1269,7 @@ const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
         fill,
         actual,
         required,
+        hasReports,
         exceeded,
         partialLeft,
         partialRight
@@ -1710,37 +1728,47 @@ const missingDayRingColorFor = (
 
 const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
   const entry = byDate.value[date]?.[habit.id];
-  const missingColor = missingDayRingColorFor(habit, date, entry);
-  if (missingColor) return missingColor;
-
   const span = spanForIndex(habit, index);
+  const spanHasReports = !!span?.hasReports;
+  const hasReport = hasEntryReport(entry);
+  const hasPositive = entryHasPositiveProgress(entry);
+
+  // Cadence rule: if at least one day in the cadence has been reported, then
+  // missing days in that cadence are treated as implicit 0 (never neutral).
+  if (!spanHasReports) {
+    const missingColor = missingDayRingColorFor(habit, date, entry);
+    if (missingColor) return missingColor;
+  }
+
   if (span) {
     const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-    const hasReport = hasEntryReport(entry);
 
     if (dir === 'at-most') {
-      const hasPositive = tileContributesToBand(habit, date);
+      const hasReportEffective = hasReport || (spanHasReports && date < todayKey.value);
+      const contributed = tileContributesToBand(habit, date);
       const groupFailed = span.color === 'error' || !!span.exceeded;
 
       if (groupFailed) {
-        if (hasPositive) return 'error';
+        if (contributed) return 'error';
         // 0-contribution days are "good": show green only when explicitly reported,
-        // or when missedEntryMode is not-done (handled above).
-        return hasReport ? 'success' : 'neutral';
+        // or once the cadence has any reports (implicit 0s).
+        return hasReportEffective ? 'success' : 'neutral';
       }
 
       // Group is met or still progressing:
       // - Non-zero days use the cadence progress ring branch (yellow), so keep them neutral here.
       // - 0 days are "good" only when explicitly reported or when missedEntryMode is not-done.
-      if (hasPositive) return 'neutral';
-      return hasReport ? 'success' : 'neutral';
+      if (contributed) return 'neutral';
+      return hasReportEffective ? 'success' : 'neutral';
     }
 
     // at-least cadence:
-    // - Explicit 0 reports collapse to a clear "not done" (red) signal.
-    // - Positive reports show yellow progress rings (scaled to the cadence goal).
-    if (hasReport && !entryHasPositiveProgress(entry)) return 'error';
-    if (hasReport && entryHasPositiveProgress(entry)) return 'warning';
+    // - If anything in this cadence was reported, unreported past days become implicit 0 (red).
+    // - Explicit reported 0 is red.
+    // - Positive reports are yellow for unresolved/failed cadences, but green ticks once met.
+    if (!hasReport && spanHasReports && date < todayKey.value) return 'error';
+    if (hasReport && !hasPositive) return 'error';
+    if (hasReport && hasPositive) return span.color === 'success' ? 'success' : 'warning';
     return 'neutral';
   }
   return tileStateForUi(habit, date, index).color;
