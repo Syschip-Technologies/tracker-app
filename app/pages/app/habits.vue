@@ -2459,7 +2459,7 @@ async function handleDeleteHabit(habit: Habit) {
 				                              />
 				                            </template>
 
-				                            <!-- At-least single-day exceeded: show 100–200% as a green two-tone inner ring -->
+				                            <!-- At-least single-day exceeded: show 100–200% as a green two-tone ring -->
 				                            <template v-else-if="tileAtLeastSingleDayIsExceeded(habit, d, dIdx)">
 				                              <circle
 				                                cx="50"
@@ -2468,24 +2468,15 @@ async function handleDeleteHabit(habit: Habit) {
 				                                fill="none"
 				                                stroke-linecap="round"
 				                                stroke-width="10"
-				                                :style="{ stroke: 'var(--habit-tile-success-bg)' }"
-				                              />
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="38"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="8"
 				                                :style="{ stroke: 'var(--habit-period-success-bg)' }"
 				                              />
 				                              <circle
 				                                cx="50"
 				                                cy="50"
-				                                r="38"
+				                                r="45"
 				                                fill="none"
 				                                stroke-linecap="round"
-				                                stroke-width="8"
+				                                stroke-width="10"
 				                                transform="rotate(-90 50 50)"
 				                                :style="{
 				                                  stroke: 'var(--habit-tile-success-bg)',
