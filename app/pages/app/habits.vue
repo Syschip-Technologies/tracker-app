@@ -1659,7 +1659,31 @@ const bandTileShowsGoalProgress = (habit: Habit, date: string, span: HabitPeriod
   return hasPositive;
 };
 
+const missingDayRingColorFor = (
+  habit: Habit,
+  date: string,
+  entry: HabitEntry | undefined | null
+): HabitTileState['color'] | null => {
+  if (hasEntryReport(entry)) return null;
+  if (date >= todayKey.value) return null;
+  if (date < habit.startDate || (habit.endDate && date > habit.endDate)) return null;
+
+  // Neutral-missed mode: keep unreported days visually neutral.
+  if (habit.missedEntryMode !== 'not-done') return 'neutral';
+
+  // Not-done-missed mode: treat missed past days as an implicit failure/success,
+  // depending on goal direction.
+  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+  if (dir === 'at-most') return 'success';
+  if (dir === 'at-least') return 'error';
+  return 'neutral';
+};
+
 const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
+  const entry = byDate.value[date]?.[habit.id];
+  const missingColor = missingDayRingColorFor(habit, date, entry);
+  if (missingColor) return missingColor;
+
   // Visual coherence: explicit marks always map directly to green/red,
   // independent of the cadence band status color.
   const mark = dayMarkForUi(habit, date, index);
@@ -1668,12 +1692,6 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
 
   const span = spanForIndex(habit, index);
   if (span) {
-    // At-most cadence: if the current cadence period isn't resolved yet, keep
-    // unreported days neutral (explicit 0 is handled via marks).
-    if (normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' && spanIsUndecided(span)) {
-      const entry = byDate.value[date]?.[habit.id];
-      if (!hasEntryReport(entry)) return 'neutral';
-    }
     return bandTileShowsGoalProgress(habit, date, span) ? span.color : 'neutral';
   }
   return tileStateForUi(habit, date, index).color;
@@ -1685,7 +1703,15 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   const span = spanForIndex(habit, index);
   // Inside cadence bands: render full rings (no progress), band handles progress.
   if (span) return 1;
-  const color = tileStateForUi(habit, date, index).color;
+  const entry = byDate.value[date]?.[habit.id];
+  const hasReport = hasEntryReport(entry);
+  const missedIsNotDone = !hasReport && date < todayKey.value && habit.missedEntryMode === 'not-done';
+
+  // If the user treats missed past days as "not done", render the full ring
+  // in the implied color (at-most => success, at-least => error).
+  if (missedIsNotDone) return 1;
+
+  const color = tileRingColorFor(habit, date, index);
   if (color === 'neutral') return 0;
   if (isMeasureStyleHabit(habit)) {
     return measureShowsProgress(habit, color) ? (tileStateForUi(habit, date, index).fill ?? 0) : 1;
@@ -1704,7 +1730,7 @@ const tileTextClassFor = (habit: Habit, date: string, index: number): string => 
   if (span) {
     return measureTextClass(tileRingColorFor(habit, date, index));
   }
-  return measureTextClass(tileStateForUi(habit, date, index).color);
+  return measureTextClass(tileRingColorFor(habit, date, index));
 };
 
 
