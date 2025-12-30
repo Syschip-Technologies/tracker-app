@@ -363,12 +363,42 @@ export function useHabitsApi() {
     }
 
     try {
+      let updatedHabit: Habit | null = null;
       if (Object.keys(patch).length > 0) {
-        await $fetch(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
+        updatedHabit = await $fetch<Habit>(`/api/habits/${habitId}`, { method: 'PUT', body: patch });
       }
 
       if (shouldCreateConfig) {
-        await $fetch(`/api/habits/${habitId}/configs`, { method: 'POST', body: nextConfig });
+        const createdConfig = await $fetch<Habit['currentConfig']>(`/api/habits/${habitId}/configs`, {
+          method: 'POST',
+          body: nextConfig
+        });
+
+        // Reconcile local store with the server-provided config version (id, timestamps, etc).
+        const idx2 = items.value.findIndex((h) => h.id === habitId);
+        if (idx2 !== -1 && createdConfig) {
+          const existing = items.value[idx2];
+          const nextItems = [...items.value];
+          nextItems.splice(idx2, 1, { ...existing, currentConfig: createdConfig });
+          items.value = nextItems;
+          lastFetchedAt.value = Date.now();
+          persist();
+        }
+      }
+
+      // Reconcile local store with server canonical habit fields (missedEntryMode, dates, etc).
+      // Keep the currentConfig from local state unless the server returns one (it usually won't
+      // reflect a newly created config in the same request flow).
+      if (updatedHabit) {
+        const idx2 = items.value.findIndex((h) => h.id === habitId);
+        if (idx2 !== -1) {
+          const existing = items.value[idx2];
+          const nextItems = [...items.value];
+          nextItems.splice(idx2, 1, { ...existing, ...updatedHabit, currentConfig: existing.currentConfig });
+          items.value = nextItems;
+          lastFetchedAt.value = Date.now();
+          persist();
+        }
       }
     } catch (err) {
       // Roll back optimistic update
