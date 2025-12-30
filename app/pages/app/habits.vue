@@ -1440,8 +1440,14 @@ const tileAtMostSingleDayRatioFor = (habit: Habit, date: string, index: number):
   if (spanForIndex(habit, index)) return null;
   const cfg = habit.currentConfig;
   if (!cfg) return null;
+  if (date < habit.startDate || (habit.endDate && date > habit.endDate)) return null;
+  if (date > todayKey.value) return null;
 
   const entry = byDate.value[date]?.[habit.id];
+  const hasReport = hasEntryReport(entry);
+  // Don't show "at-most progress rings" for purely neutral/unreported days.
+  // (Prevents the empty two-tone ring appearance across the whole timeline.)
+  if (!hasReport && !(date < todayKey.value && habit.missedEntryMode === 'not-done')) return null;
 
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     if (cfg.boolean.oncePerDay) return null;
@@ -1499,7 +1505,7 @@ const tileAtMostSingleDayRatioFor = (habit: Habit, date: string, index: number):
 };
 
 const tileAtMostSingleDayShowRing = (habit: Habit, date: string, index: number): boolean =>
-  tileAtMostSingleDayRatioFor(habit, date, index) != null;
+  (tileAtMostSingleDayRatioFor(habit, date, index) ?? 0) > 0;
 
 const tileAtMostSingleDayIsExceeded = (habit: Habit, date: string, index: number): boolean => {
   const ratio = tileAtMostSingleDayRatioFor(habit, date, index);
@@ -1525,7 +1531,9 @@ const tileAtMostCadenceRatioFor = (habit: Habit, index: number): number | null =
   if (span.start > todayKey.value) return null;
   const required = span.required ?? null;
   if (required == null || required <= 0) return null;
-  return span.actual / required;
+  const ratio = span.actual / required;
+  // Avoid rendering a "0 progress" cadence ring (looks like an unwanted overlay).
+  return ratio > 0 ? ratio : null;
 };
 
 const tileAtMostCadenceShowRing = (habit: Habit, index: number): boolean =>
