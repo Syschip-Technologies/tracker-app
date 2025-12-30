@@ -1749,10 +1749,10 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
       const groupFailed = span.color === 'error' || !!span.exceeded;
 
       if (groupFailed) {
-        if (contributed) return 'error';
-        // 0-contribution days are "good": show green only when explicitly reported,
-        // or once the cadence has any reports (implicit 0s).
-        return hasReportEffective ? 'success' : 'neutral';
+        // Cadence violated: render red rings for all past days (including 0/unreported days).
+        // Non-zero days will still show an error via the cadence ring branch.
+        if (date >= todayKey.value) return 'neutral';
+        return hasReportEffective ? 'error' : 'neutral';
       }
 
       // Group is met or still progressing:
@@ -1766,9 +1766,17 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
     // - If anything in this cadence was reported, unreported past days become implicit 0 (red).
     // - Explicit reported 0 is red.
     // - Positive reports are yellow for unresolved/failed cadences, but green ticks once met.
+    if (span.color === 'success') {
+      // Met cadence: contributing days are green ✓, non-contributing days are green rings (no mark).
+      if (hasReport && hasPositive) return 'success';
+      if (hasReport && !hasPositive) return 'success';
+      if (!hasReport && spanHasReports && date < todayKey.value) return 'success';
+      return 'neutral';
+    }
+
     if (!hasReport && spanHasReports && date < todayKey.value) return 'error';
     if (hasReport && !hasPositive) return 'error';
-    if (hasReport && hasPositive) return span.color === 'success' ? 'success' : 'warning';
+    if (hasReport && hasPositive) return 'warning';
     return 'neutral';
   }
   return tileStateForUi(habit, date, index).color;
@@ -1780,16 +1788,38 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
   // Marks always align with the ring we actually render:
   // - green => ✓
   // - red => ×
-  // - neutral/yellow => no mark
+  // - yellow => –
+  // - neutral => no mark
 
   const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
-  if (cadenceRing) return cadenceRing.kind === 'error' ? '×' : '';
+  if (cadenceRing) return cadenceRing.kind === 'error' ? '×' : '–';
 
   if (tileAtMostSingleDayShowRing(habit, date, index)) {
     return tileAtMostSingleDayIsExceeded(habit, date, index) ? '×' : '✓';
   }
 
+  const span = spanForIndex(habit, index);
+  if (span) {
+    const entry = byDate.value[date]?.[habit.id];
+    const hasReport = hasEntryReport(entry);
+    const hasPositive = entryHasPositiveProgress(entry);
+    const dir = normalizeGoalDirection(habit.currentConfig?.direction);
+
+    if (dir === 'at-least' && span.color === 'success') {
+      // Met cadence: non-contributing days are green rings without marks.
+      if (hasReport && !hasPositive) return '';
+      if (!hasReport && span.hasReports && date < todayKey.value) return '';
+    }
+
+    if (dir === 'at-most' && (span.color === 'error' || !!span.exceeded)) {
+      // Violated cadence: 0/unreported days are red rings without marks.
+      const contributed = tileContributesToBand(habit, date);
+      if (!contributed && date < todayKey.value) return '';
+    }
+  }
+
   const color = tileRingColorFor(habit, date, index);
+  if (color === 'warning') return '–';
   if (color === 'success') return '✓';
   if (color === 'error') return '×';
   return '';
