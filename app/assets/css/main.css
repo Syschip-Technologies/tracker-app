@@ -20,7 +20,7 @@
   --font-sans: var(--font-sans-default);
   --font-display: var(--font-display-default);
   --font-title: var(--font-title-default);
-  --app-header-h: 56px;
+  --app-header-h: 57px;
 
   /* Color scheme */
   color-scheme: light;
@@ -60,15 +60,15 @@
   --journal-green-badge: var(--color-green-300);
 
   /* Habits timeline period bands */
-  --habit-period-neutral: var(--ui-color-neutral-100);
-  --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 45%, transparent);
-  --habit-period-warning-bg: color-mix(in srgb, var(--journal-yellow-bg) 35%, transparent);
-  --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 35%, transparent);
+  --habit-period-neutral: var(--ui-color-neutral-300);
+  --habit-period-success-bg: color-mix(in srgb, var(--journal-green-bg) 35%, transparent);
+  --habit-period-warning-bg: color-mix(in srgb, var(--color-yellow-500) 35%, transparent);
+  --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 30%, transparent);
   --habit-band-progress-alpha: 90%;
 
   /* Habits tile fills (keep opaque so band progress doesn't bleed through). */
   --habit-tile-success-bg: var(--journal-green-bg);
-  --habit-tile-warning-bg: var(--journal-yellow-bg);
+  --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-500) 95%, transparent);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
 
@@ -87,9 +87,9 @@
   --ui-ghost-outline: var(--ui-color-neutral-300);
 
   /* Scrollbars (light) */
-  --app-scrollbar-size: 10px;
+  --app-scrollbar-size: 7px;
   --app-scrollbar-padding: 2px;
-  --app-scrollbar-track-inset: 8px;
+  --app-scrollbar-track-inset: 7px;
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 18%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 55%, var(--ui-bg));
@@ -161,9 +161,9 @@
   --ui-ghost-outline: var(--ui-color-neutral-800);
 
   /* Scrollbars (dark) */
-  --app-scrollbar-size: 10px;
+  --app-scrollbar-size: 7px;
   --app-scrollbar-padding: 2px;
-  --app-scrollbar-track-inset: 8px;
+  --app-scrollbar-track-inset: 7px;
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
@@ -359,7 +359,7 @@ body {
   -moz-appearance: none;
   appearance: none;
   width: calc(100% - 1.6rem);
-  height: 10px;
+  height: 7px;
   border-radius: 3px;
   background-color: transparent;
   border: none;
@@ -374,7 +374,7 @@ body {
   -webkit-appearance: none;
   appearance: none;
   width: 40px;
-  height: 8px;
+  height: 7px;
   border-radius: 3px;
   background-color: var(--ui-primary);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-border) 60%, transparent);
@@ -383,7 +383,7 @@ body {
   -moz-appearance: none;
   appearance: none;
   width: 60px;
-  height: 6px;
+  height: 7px;
   border-radius: 3px;
   background-color: var(--ui-primary);
   border: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
@@ -412,7 +412,7 @@ body {
   right: 0.8rem;
   top: 50%;
   transform: translateY(-50%);
-  height: 10px;
+  height: 7px;
   border-radius: 3px;
   background-color: color-mix(in srgb, var(--ui-border) 70%, transparent);
   opacity: 0.9;
@@ -424,7 +424,7 @@ body {
   position: absolute;
   top: 50%;
   width: 12px;
-  height: 8px;
+  height: 7px;
   border-radius: 3px;
   background-color: var(--ui-primary);
   z-index: 20;
