@@ -68,7 +68,7 @@
 
   /* Habits tile fills (keep opaque so band progress doesn't bleed through). */
   --habit-tile-success-bg: var(--journal-green-bg);
-  --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-500) 95%, transparent);
+  --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-500) 95%, black);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
 
