@@ -1911,9 +1911,9 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
 const tileMarkTextClassFor = (habit: Habit, date: string, index: number): string => {
   const mark = tileDisplayMarkFor(habit, date, index);
   // Use Tailwind arbitrary colors so opacity can be applied via `/60` etc.
-  if (mark === '✓') return 'text-[var(--habit-tile-success-bg)]';
-  if (mark === '×') return 'text-[var(--habit-tile-error-bg)]';
-  return 'text-[var(--journal-neutral-fg)]';
+  if (mark === '✓') return 'text-[var(--habit-mark-success)]';
+  if (mark === '×') return 'text-[var(--habit-mark-error)]';
+  return 'text-[var(--habit-mark-neutral)]';
 };
 
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
