@@ -1338,7 +1338,7 @@ const ringDashStyle = (fill: number | undefined) => {
   };
 };
 
-const BAND_OVERHANG_PX = 8; // extra width beyond end rings (px per side)
+const BAND_OVERHANG_PX = 10; // extra width beyond end rings (px per side)
 
 const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
   const days = Math.max(1, span.endIndex - span.startIndex + 1);
@@ -1433,6 +1433,14 @@ const isBinaryAtMostGoal = (habit: Habit | null | undefined): boolean => {
   if (cfg.trackingMode === 'measured' && cfg.measured && cfg.measured.category === 'count') {
     return (cfg.measured.everyCount || 1) <= 1;
   }
+  return false;
+};
+
+const isOncePerDayCompletionHabit = (habit: Habit | null | undefined): boolean => {
+  const cfg = habit?.currentConfig;
+  if (!cfg) return false;
+  if (cfg.trackingMode === 'completion') return true;
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) return Boolean((cfg.boolean as any).oncePerDay);
   return false;
 };
 
@@ -1662,6 +1670,8 @@ const tileAtMostCadenceRingFor = (habit: Habit, date: string, index: number): At
   const span = spanForIndex(habit, index);
   if (!span) return null;
   if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-most') return null;
+  // Once-per-day completion habits should not use yellow cadence progress rings.
+  if (isOncePerDayCompletionHabit(habit)) return null;
   if (date > todayKey.value) return null;
 
   const required = span.required ?? null;
@@ -1825,7 +1835,11 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
       // Group is met or still progressing:
       // - Non-zero days use the cadence progress ring branch (yellow), so keep them neutral here.
       // - 0 days are "good" only when explicitly reported or when missedEntryMode is not-done.
-      if (contributed) return 'neutral';
+      if (contributed) {
+        // For once-per-day completion habits, a done day should be green even in cadence.
+        if (isOncePerDayCompletionHabit(habit)) return 'success';
+        return 'neutral';
+      }
       return hasReportEffective ? 'success' : 'neutral';
     }
 
@@ -1843,7 +1857,11 @@ const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileS
 
     if (!hasReport && spanHasReports && date < todayKey.value) return 'error';
     if (hasReport && !hasPositive) return 'error';
-    if (hasReport && hasPositive) return 'warning';
+    if (hasReport && hasPositive) {
+      // Once-per-day completion habits should not show yellow progress rings.
+      if (isOncePerDayCompletionHabit(habit)) return 'success';
+      return 'warning';
+    }
     return 'neutral';
   }
   return tileStateForUi(habit, date, index).color;
@@ -1855,11 +1873,10 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
   // Marks always align with the ring we actually render:
   // - green => ✓
   // - red => ×
-  // - yellow => –
-  // - neutral => no mark
+  // - yellow/neutral => no mark
 
   const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
-  if (cadenceRing) return cadenceRing.kind === 'error' ? '×' : '–';
+  if (cadenceRing) return cadenceRing.kind === 'error' ? '×' : '';
 
   if (tileAtMostSingleDayShowRing(habit, date, index)) {
     return tileAtMostSingleDayIsExceeded(habit, date, index) ? '×' : '✓';
@@ -1886,7 +1903,6 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
   }
 
   const color = tileRingColorFor(habit, date, index);
-  if (color === 'warning') return '–';
   if (color === 'success') return '✓';
   if (color === 'error') return '×';
   return '';
@@ -1897,7 +1913,6 @@ const tileMarkTextClassFor = (habit: Habit, date: string, index: number): string
   // Use Tailwind arbitrary colors so opacity can be applied via `/60` etc.
   if (mark === '✓') return 'text-[var(--habit-tile-success-bg)]';
   if (mark === '×') return 'text-[var(--habit-tile-error-bg)]';
-  if (mark === '–') return 'text-[var(--habit-tile-warning-bg)]';
   return 'text-[var(--journal-neutral-fg)]';
 };
 
@@ -2529,7 +2544,7 @@ async function handleDeleteHabit(habit: Habit) {
 				                          </svg>
                           <span
                             v-if="tileDisplayMarkFor(habit, d, dIdx)"
-                            class="relative text-sm font-semibold leading-none select-none"
+                            class="relative text-md font-black leading-none select-none"
                             :class="tileMarkTextClassFor(habit, d, dIdx)"
                           >
                             {{ tileDisplayMarkFor(habit, d, dIdx) }}
