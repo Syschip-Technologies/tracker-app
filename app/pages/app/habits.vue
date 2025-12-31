@@ -1732,17 +1732,6 @@ const tileAtLeastCadenceFillFor = (habit: Habit, date: string, index: number): n
 
 const tileRingTrackStroke = (habit: Habit, date: string, index: number) => {
   const color = tileRingColorFor(habit, date, index);
-  // Light-theme issue: for at-most measured goals, a 0-value day (fill = 0) was
-  // falling back to the "period bg" track color, which looks like the wrong
-  // default. Prefer the primary green token for the baseline ring.
-  if (
-    normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-    color === 'success' &&
-    isMeasureStyleHabit(habit) &&
-    clamp01(tileRingFillFor(habit, date, index)) === 0
-  ) {
-    return ringFillStroke(color);
-  }
   // Special-case: for "at-most 1" binary goals, an error tile can have 0 fill
   // (no progress segment). In that case, use the primary red so the ring doesn't
   // look like an alternate "track-only" outline.
@@ -1937,7 +1926,11 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
       if (color === 'neutral') return 0;
       return 1;
     }
-    // at-most cadence tiles render as full rings unless the dedicated cadence ring branch applies.
+    // at-most cadence tiles:
+    // keep neutral days as track-only rings (matches neutral base elsewhere),
+    // while non-neutral days remain full rings unless the dedicated cadence ring branch applies.
+    const color = tileRingColorFor(habit, date, index);
+    if (color === 'neutral') return 0;
     return 1;
   }
   const entry = byDate.value[date]?.[habit.id];
