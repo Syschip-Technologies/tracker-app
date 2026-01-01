@@ -477,7 +477,7 @@ const yScale = computed(() => {
   const g = bars.value.map((b) => b.required ?? 0);
   const maxData = robustMax(v);
   const maxGoal = robustMax(g);
-  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal) * 1.25));
+  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal)));
 
   const habit = activeHabit.value;
   const cfg = habit ? effectiveConfigFor(today.value) : null;
@@ -491,7 +491,10 @@ const yScale = computed(() => {
 
   if (once) {
     const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
-    const max = Math.max(step, Math.ceil(rawMax / step) * step);
+    let max = Math.max(step, Math.ceil(rawMax / step) * step);
+    // Add headroom if the goal lands exactly on the top tick.
+    const goal = latestGoal.value;
+    if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
@@ -499,14 +502,18 @@ const yScale = computed(() => {
 
   if (isTime) {
     const step = niceTimeStepSeconds(rawMax, 4);
-    const max = Math.max(step, Math.ceil(rawMax / step) * step);
+    let max = Math.max(step, Math.ceil(rawMax / step) * step);
+    const goal = latestGoal.value;
+    if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
   }
 
   const step = numericStep(rawMax, 4);
-  const max = Math.max(step, Math.ceil(rawMax / step) * step);
+  let max = Math.max(step, Math.ceil(rawMax / step) * step);
+  const goal = latestGoal.value;
+  if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
   const ticks: number[] = [];
   for (let v = 0; v <= max; v += step) ticks.push(v);
   return { max, ticks };
