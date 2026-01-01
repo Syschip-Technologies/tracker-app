@@ -550,31 +550,42 @@ const goalValue = computed(() => {
   return getHabitPeriodStatus(effective, entries.value || [], today.value).required;
 });
 
-const goalDisplay = computed(() => {
+const goalSummaryText = computed(() => {
   const habit = activeHabit.value;
   const g = goalValue.value;
   if (!habit || g == null) return null;
   const cfg = habit.currentConfig ?? null;
   const dir = (cfg?.direction ?? 'at-least') as 'at-least' | 'at-most';
 
-  const bar: ChartBar = {
-    index: 0,
-    start: today.value,
-    end: today.value,
-    color: 'neutral',
-    actual: 0,
-    required: g,
-    satisfied: null,
-    hasReports: false
+  const cadenceFromCfg = () => {
+    const unit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
+    const interval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
+    if (interval === 1) return `/ ${unit}`;
+    return `/ ${interval} ${unit}s`;
   };
-  const goalText = formatGoal(bar) ?? formatSummaryValue(g);
 
-  return {
-    label: 'Goal',
-    value: dir === 'at-most' ? `Cap ${goalText}` : goalText,
-    tooltipTitle: dir === 'at-most' ? 'Cap' : 'Goal',
-    tooltipValue: goalText
+  const goalValueText = () => {
+    if (cfg?.trackingMode === 'boolean') {
+      return `${formatNumberTrim(g)}×`;
+    }
+    const m = cfg?.measured;
+    if (m?.category === 'count') {
+      return `${formatNumberTrim(g)}×`;
+    }
+    const bar: ChartBar = {
+      index: 0,
+      start: today.value,
+      end: today.value,
+      color: 'neutral',
+      actual: 0,
+      required: g,
+      satisfied: null,
+      hasReports: false
+    };
+    return formatGoal(bar) ?? formatSummaryValue(g);
   };
+
+  return `${dir === 'at-most' ? 'At most' : 'At least'} ${goalValueText()} ${cadenceFromCfg()}`;
 });
 
 const yAxisTitleShiftPx = computed(() => {
@@ -1291,7 +1302,7 @@ function formatMonthShort(key: DateKey): string {
             <div class="flex flex-col items-start gap-2">
               <div class="text-xs text-muted uppercase tracking-widest">Goal</div>
               <div class="text-sm font-medium text-default leading-tight tabular-nums">
-                {{ goalDisplay?.value ?? '—' }}
+                {{ goalSummaryText ?? '—' }}
               </div>
             </div>
           </div>
@@ -1451,12 +1462,8 @@ function formatMonthShort(key: DateKey): string {
                   <UTooltip :ui="{ content: 'max-w-xs' }">
                     <template #content>
                       <div class="flex flex-col gap-1">
-                        <div class="text-xs font-semibold text-default">
-                          {{ goalDisplay?.tooltipTitle ?? 'Goal' }}
-                        </div>
-                        <div class="text-xs text-muted tabular-nums">
-                          {{ goalDisplay?.tooltipValue ?? '' }}
-                        </div>
+                        <div class="text-xs font-semibold text-default">Goal</div>
+                        <div class="text-xs text-muted tabular-nums">{{ goalSummaryText ?? '' }}</div>
                       </div>
                     </template>
 		                <div class="pointer-events-auto flex w-full ml-1 gap-1 justify-center">
@@ -1511,18 +1518,16 @@ function formatMonthShort(key: DateKey): string {
                       <UTooltip v-if="goalValue != null" :ui="{ content: 'max-w-xs' }">
                         <template #content>
                           <div class="flex flex-col gap-1">
-                            <div class="text-xs font-semibold text-default">
-                              {{ goalDisplay?.tooltipTitle ?? 'Goal' }}
-                            </div>
-                            <div class="text-xs text-muted tabular-nums">
-                              {{ goalDisplay?.tooltipValue ?? '' }}
-                            </div>
+                            <div class="text-xs font-semibold text-default">Goal</div>
+                            <div class="text-xs text-muted tabular-nums">{{ goalSummaryText ?? '' }}</div>
                           </div>
                         </template>
                         <div
-                          class="pointer-events-auto absolute inset-x-0 border-t border-dashed border-primary/70"
+                          class="pointer-events-auto absolute inset-x-0 h-4 -translate-y-1/2"
                           :style="{ top: `${yForValue(goalValue)}px` }"
-                        />
+                        >
+                          <div class="w-full border-t border-dashed border-primary/70" />
+                        </div>
                       </UTooltip>
 
 	                    <div class="h-full flex items-end">
