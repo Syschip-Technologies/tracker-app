@@ -131,7 +131,53 @@ const recentPresetOrder: Record<Exclude<RecentPreset, 'all'>, number> = {
   '1y': 5
 };
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const parseDateKeyUTC = (key: DateKey): Date => {
+  const [y, m, d] = key.split('-').map((p) => Number.parseInt(p, 10));
+  return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+};
+const daysBetweenInclusive = (from: DateKey, to: DateKey): number => {
+  const a = parseDateKeyUTC(from).getTime();
+  const b = parseDateKeyUTC(to).getTime();
+  const diff = Math.max(0, Math.round((b - a) / MS_PER_DAY));
+  return diff + 1;
+};
+const startOfIsoWeekKey = (key: DateKey): DateKey => {
+  const d = parseDateKeyUTC(key);
+  const day = d.getUTCDay(); // 0=Sun..6=Sat
+  const diffToMonday = (day + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - diffToMonday);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}` as DateKey;
+};
+
+const cadenceSpanDays = computed(() => {
+  const habit = activeHabit.value;
+  if (!habit) return 1;
+  const cfg = habit.currentConfig ?? null;
+  const effective = habitWithConfig(habit, cfg);
+  const bounds = getHabitPeriodBounds(effective, today.value);
+  return daysBetweenInclusive(bounds.start as DateKey, bounds.end as DateKey);
+});
+
+const windowFromForPreset = (to: DateKey, preset: Exclude<RecentPreset, 'all'>): DateKey => {
+  if (preset !== '1w') {
+    return windowFromForRecentPreset(to, preset);
+  }
+  // For a "1W" view, align the window to calendar weeks so cadence windows
+  // (weekly/monthly) remain interpretable: show the current ISO week (to-date)
+  // plus the immediately preceding week.
+  const weekStart = startOfIsoWeekKey(to);
+  return addDaysKey(weekStart, -7);
+};
+
 const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean => {
+  // Never allow a range that is smaller than the cadence period.
+  const span = daysBetweenInclusive(windowFromForPreset(today.value, preset), today.value);
+  if (span < cadenceSpanDays.value) return true;
+
   const fit = smallestFullFitPreset.value;
   if (!fit) return false;
   return recentPresetOrder[preset] > recentPresetOrder[fit];
@@ -175,7 +221,7 @@ const smallestFullFitPreset = computed<Exclude<RecentPreset, 'all'> | null>(() =
   const to = today.value;
   const candidates: Array<Exclude<RecentPreset, 'all'>> = ['1w', '1m', '3m', '6m', '1y'];
   for (const p of candidates) {
-    const from = windowFromForRecentPreset(to, p);
+    const from = windowFromForPreset(to, p);
     if (from <= start) return p;
   }
   return null;
@@ -214,7 +260,9 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
     const { months, days } = recentPresetStep(r.preset);
 
     const baseTo = months ? addMonthsKeyClamped(t, -(offset.value * months)) : addDaysKey(t, -(offset.value * days));
-    const from = months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -(days - 1));
+    const from = r.preset === '1w'
+      ? windowFromForPreset(baseTo, '1w')
+      : (months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -(days - 1)));
     const clamped = clampToHabitWindow(habit, from, baseTo);
     return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
   }
@@ -1120,7 +1168,7 @@ const statsCards = computed(() => {
   const metValue = (() => {
     if (!s.total) return '—';
     const pct = Math.round((s.met / s.total) * 100);
-    return `${s.met}/${s.total} (${pct}%)`;
+    return `${s.met}/${s.total}, ${pct}%`;
   })();
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
@@ -1306,8 +1354,8 @@ function formatMonthShort(key: DateKey): string {
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div class="flex items-end justify-start gap-3">
             <div class="flex flex-col items-start gap-2">
-              <div class="text-xs text-muted uppercase tracking-widest">Goal</div>
-              <div class="text-sm font-medium text-default leading-tight tabular-nums">
+              <div class="text-xs text-primary uppercase tracking-widest">Goal</div>
+              <div class="text-sm font-medium text-primary leading-tight tabular-nums">
                 {{ goalSummaryText ?? '—' }}
               </div>
             </div>
@@ -1341,14 +1389,15 @@ function formatMonthShort(key: DateKey): string {
               <div v-if="rangeMode === 'recent'">
                 <UFieldGroup size="sm">
                   <UButton
-                    color="neutral"
+                    color="primary"
                     :variant="range.kind === 'recent' && range.preset === '1w' ? 'subtle' : 'outline'"
                     label="1W"
+                    :disabled="isRecentPresetDisabled('1w')"
                     @click="selectRecentPreset('1w')"
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    color="primary"
                     :variant="range.kind === 'recent' && range.preset === '1m' ? 'subtle' : 'outline'"
                     label="1M"
                     :disabled="isRecentPresetDisabled('1m')"
@@ -1356,7 +1405,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    color="primary"
                     :variant="range.kind === 'recent' && range.preset === '3m' ? 'subtle' : 'outline'"
                     label="3M"
                     :disabled="isRecentPresetDisabled('3m')"
@@ -1364,7 +1413,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    color="primary"
                     :variant="range.kind === 'recent' && range.preset === '6m' ? 'subtle' : 'outline'"
                     label="6M"
                     :disabled="isRecentPresetDisabled('6m')"
@@ -1372,7 +1421,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    color="primary"
                     :variant="range.kind === 'recent' && range.preset === '1y' ? 'subtle' : 'outline'"
                     label="1Y"
                     :disabled="isRecentPresetDisabled('1y')"
@@ -1380,7 +1429,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    color="primary"
                     :variant="range.kind === 'recent' && range.preset === 'all' ? 'subtle' : 'outline'"
                     label="All"
                     @click="selectRecentPreset('all')"
@@ -1391,7 +1440,7 @@ function formatMonthShort(key: DateKey): string {
               <div v-else>
                 <UDropdownMenu :items="calendarDropdownItems">
                   <UButton
-                    color="neutral"
+                    color="primary"
                     variant="outline"
                     size="sm"
                     :label="calendarDropdownLabel"
@@ -1405,13 +1454,13 @@ function formatMonthShort(key: DateKey): string {
               <div class="text-xs text-muted uppercase tracking-widest mr-1">Mode</div>
               <UFieldGroup size="sm">
                 <UButton
-                  color="neutral"
+                  color="primary"
                   :variant="rangeMode === 'recent' ? 'subtle' : 'outline'"
                   label="Rolling"
                   @click="rangeMode = 'recent'"
                 />
                 <UButton
-                  color="neutral"
+                  color="primary"
                   :variant="rangeMode === 'calendar' ? 'subtle' : 'outline'"
                   label="Calendar"
                   @click="rangeMode = 'calendar'"
@@ -1431,7 +1480,7 @@ function formatMonthShort(key: DateKey): string {
           <div
             v-for="card in statsCards"
             :key="card.key"
-            class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2"
+            class="rounded-md border border-default/25 tracking-wider bg-neutral-500/10 px-3 py-2"
           >
             <div class="flex flex-col items-center justify-center gap-1">
               <div class="text-xs text-muted">{{ card.label }}</div>
@@ -1476,11 +1525,11 @@ function formatMonthShort(key: DateKey): string {
                     <template #content>
                       <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
                     </template>
-		                <div class="pointer-events-auto flex w-full gap-1 justify-center">
+		                <div class="pointer-events-auto flex w-full gap-1 justify-center items-center">
                       <div class="text-primary text-xs uppercase tracking-widest">
 			                    <span>Goal</span>
 			                  </div>
-                      <UIcon name="i-lucide-move-right" class="text-primary text-sm" />
+                      <UIcon name="i-lucide-arrow-right" class="text-primary text-sm" />
 		                </div>
                   </UTooltip>
 		              </div>
