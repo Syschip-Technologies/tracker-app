@@ -458,7 +458,7 @@ const bars = computed<ChartBar[]>(() => {
 
 const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
-const X_AXIS_RESERVED_PX = 52;
+const X_AXIS_RESERVED_PX = 64;
 const Y_AXIS_GUTTER_PX = 56;
 const MIN_BAR_GAP_PX = 2;
 const DEFAULT_BAR_GAP_PX = 6;
@@ -466,6 +466,8 @@ const MAX_BAR_GAP_PX = 64;
 
 const barGapPx = ref(DEFAULT_BAR_GAP_PX);
 const barJustify = ref<'start' | 'center'>('center');
+
+const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_RESERVED_PX);
 
 const recomputeBarLayout = () => {
   if (!import.meta.client) return;
@@ -1390,7 +1392,7 @@ function formatMonthShort(key: DateKey): string {
   <UModal
     v-model:open="isOpen"
     :close="false"
-    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-1.5rem)] h-[calc(100dvh-2.5rem)]' }"
+    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)]' }"
   >
     <template #content>
       <UCard
@@ -1426,7 +1428,7 @@ function formatMonthShort(key: DateKey): string {
           <div class="flex items-center justify-center gap-3">
             <UButton
               icon="i-lucide-chevron-left"
-              color="neutral"
+              color="primary"
               variant="solid"
               size="xs"
               :disabled="!canStepBack"
@@ -1437,7 +1439,7 @@ function formatMonthShort(key: DateKey): string {
             </div>
             <UButton
               icon="i-lucide-chevron-right"
-              color="neutral"
+              color="primary"
               variant="solid"
               size="xs"
               :disabled="!canStepForward"
@@ -1542,10 +1544,10 @@ function formatMonthShort(key: DateKey): string {
           <div
             v-for="card in statsCards"
             :key="card.key"
-            class="rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-2 dark:border-primary/60 dark:bg-primary/50"
+            class="rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-2 dark:border-primary/80 dark:bg-primary/50"
           >
             <div class="flex flex-col items-center justify-center gap-1">
-              <div class="text-xs text-muted">{{ card.label }}</div>
+              <div class="text-sm text-muted">{{ card.label }}</div>
               <div class="text-sm font-semibold text-default">{{ card.value }}</div>
             </div>
           </div>
@@ -1561,10 +1563,10 @@ function formatMonthShort(key: DateKey): string {
 	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
 	          >
 		            <!-- Y axis title gutter -->
-		            <div class="relative" :style="{ height: `${chartHeight}px` }">
+		            <div class="relative" :style="{ height: `${chartTotalHeight}px` }">
 		              <div
-		                class="absolute left-0 right-0 top-1/2 flex items-center justify-left"
-		                :style="{ transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
+		                class="absolute left-0 right-0 flex items-center justify-left"
+		                :style="{ top: `${chartHeight / 2}px`, transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
 		              >
 		                <div class="w-fit text-left text-xs uppercase tracking-widest text-wrap">
 		                  {{ axisTitles.y }}
@@ -1598,7 +1600,7 @@ function formatMonthShort(key: DateKey): string {
 		            </div>
 
 	            <!-- Y axis tick labels -->
-	            <div class="relative pr-2" :style="{ height: `${chartHeight}px` }">
+	            <div class="relative pr-2" :style="{ height: `${chartTotalHeight}px` }">
 	              <div class="invisible pointer-events-none select-none text-right text-[11px] text-muted tabular-nums">
 	                <div v-for="tick in yTicks" :key="`y-measure-${tick}`">
 	                  {{ formatAxisValue(tick) }}
