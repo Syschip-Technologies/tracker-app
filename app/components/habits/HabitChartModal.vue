@@ -477,7 +477,7 @@ const yScale = computed(() => {
   const g = bars.value.map((b) => b.required ?? 0);
   const maxData = robustMax(v);
   const maxGoal = robustMax(g);
-  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal)));
+  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal, goalValue.value ?? 0)));
 
   const habit = activeHabit.value;
   const cfg = habit ? effectiveConfigFor(today.value) : null;
@@ -493,7 +493,7 @@ const yScale = computed(() => {
     const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
     // Add headroom if the goal lands exactly on the top tick.
-    const goal = latestGoal.value;
+    const goal = goalValue.value;
     if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
@@ -503,7 +503,7 @@ const yScale = computed(() => {
   if (isTime) {
     const step = niceTimeStepSeconds(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    const goal = latestGoal.value;
+    const goal = goalValue.value;
     if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
@@ -512,7 +512,7 @@ const yScale = computed(() => {
 
   const step = numericStep(rawMax, 4);
   let max = Math.max(step, Math.ceil(rawMax / step) * step);
-  const goal = latestGoal.value;
+  const goal = goalValue.value;
   if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
   const ticks: number[] = [];
   for (let v = 0; v <= max; v += step) ticks.push(v);
@@ -537,17 +537,19 @@ const barHeight = (value: number) => {
   return (clamped / max) * chartHeight.value;
 };
 
-const latestGoal = computed(() => {
-  const b = bars.value;
-  for (let i = b.length - 1; i >= 0; i--) {
-    const g = b[i].required;
-    if (g != null && Number.isFinite(g)) return g;
-  }
-  return null;
+const goalValue = computed(() => {
+  const habit = activeHabit.value;
+  const win = windowFromTo.value;
+  if (!habit) return null;
+
+  const dateKey = (win?.to ?? today.value) as DateKey;
+  const cfg = effectiveConfigFor(dateKey);
+  const effective = habitWithConfig(habit, cfg);
+  return getHabitPeriodStatus(effective, entries.value || [], dateKey).required;
 });
 
 const yAxisTitleShiftPx = computed(() => {
-  const g = latestGoal.value;
+  const g = goalValue.value;
   if (g == null) return 0;
 
   const goalY = yForValue(g);
@@ -1163,9 +1165,9 @@ function formatMonthShort(key: DateKey): string {
 		              </div>
 	
 	              <div
-	                v-if="latestGoal != null"
+	                v-if="goalValue != null"
 	                class="absolute left-0 right-0 pointer-events-none"
-	                :style="{ top: `${yForValue(latestGoal)}px`, transform: 'translateY(-50%)' }"
+	                :style="{ top: `${yForValue(goalValue)}px`, transform: 'translateY(-50%)' }"
 		              >
 		                <div class="flex w-full ml-1 gap-1 justify-center" style="grid-template-columns: 1fr auto 1fr">
 		                  <div />
@@ -1217,9 +1219,9 @@ function formatMonthShort(key: DateKey): string {
 	                    />
 
 	                    <div
-	                      v-if="latestGoal != null"
+	                      v-if="goalValue != null"
 	                      class="absolute inset-x-0 border-t border-dashed border-primary/70"
-	                      :style="{ top: `${yForValue(latestGoal)}px` }"
+	                      :style="{ top: `${yForValue(goalValue)}px` }"
 	                    />
 
 	                    <div class="h-full flex items-end">
