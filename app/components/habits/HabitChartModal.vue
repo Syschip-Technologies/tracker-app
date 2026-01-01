@@ -458,7 +458,7 @@ const bars = computed<ChartBar[]>(() => {
 
 const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
-const X_AXIS_RESERVED_PX = 64;
+const X_AXIS_RESERVED_PX = 56;
 const Y_AXIS_GUTTER_PX = 56;
 const MIN_BAR_GAP_PX = 2;
 const DEFAULT_BAR_GAP_PX = 6;
@@ -1147,14 +1147,33 @@ const chartStats = computed(() => {
   const withGoal = b.filter((bar) => bar.required != null);
   const withGoalOutcomes = withGoal.map((bar) => ({ bar, outcome: resolvedOutcomeForBar(bar) }));
 
+  // Stats should not count the current (in-progress) period/day unless:
+  // - Single-day: today has an explicit report
+  // - Multi-day: the current period has already resolved (met/fail)
+  const isBarEligibleForStats = (bar: ChartBar, outcome: ResolvedOutcome): boolean => {
+    const isStrictPast = bar.end < today.value;
+    if (isStrictPast) return true;
+
+    const isSingleDay = bar.start === bar.end;
+    const isTodayBar = isSingleDay && bar.start === today.value;
+    if (isTodayBar) return bar.hasReports;
+
+    // Multi-day (and any future bars): include only once resolved.
+    return outcome !== 'unresolved';
+  };
+
   // For X/Y ("Goal met"), include unreported periods in Y even when missedEntryMode is neutral.
   // Unresolved periods simply don't count toward X.
-  const met = withGoalOutcomes.filter((r) => r.outcome === 'success').length;
-  const totalWithGoal = withGoal.length;
+  const eligible = withGoalOutcomes.filter((r) => isBarEligibleForStats(r.bar, r.outcome));
+  const met = eligible.filter((r) => r.bar.satisfied === true).length;
+  const totalWithGoal = eligible.length;
 
   // For avg, keep the neutral-aware behavior: when missedEntryMode is neutral,
   // a totally unreported period is excluded from the average.
-  const avgEligible = withGoalOutcomes.filter((r) => r.outcome !== 'unresolved');
+  const avgEligible = eligible.filter((r) => {
+    if (habit.missedEntryMode === 'neutral' && !r.bar.hasReports) return false;
+    return true;
+  });
   const avg = avgEligible.length
     ? avgEligible.reduce((acc, r) => acc + (Number.isFinite(r.bar.actual) ? r.bar.actual : 0), 0) / avgEligible.length
     : null;
@@ -1418,7 +1437,7 @@ function formatMonthShort(key: DateKey): string {
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div class="flex items-end justify-start gap-3">
             <div class="flex flex-col items-start gap-2">
-              <div class="text-xs uppercase tracking-widest">Goal</div>
+              <div class="text-xs text-primary uppercase tracking-widest">Goal</div>
               <div class="text-sm font-medium leading-tight tabular-nums">
                 {{ goalSummaryText ?? '—' }}
               </div>
@@ -1544,10 +1563,10 @@ function formatMonthShort(key: DateKey): string {
           <div
             v-for="card in statsCards"
             :key="card.key"
-            class="rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-2 dark:border-primary/80 dark:bg-primary/50"
+            class="rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 dark:border-primary/80 dark:bg-primary/50"
           >
             <div class="flex flex-col items-center justify-center gap-1">
-              <div class="text-sm text-muted">{{ card.label }}</div>
+              <div class="text-xs text-muted">{{ card.label }}</div>
               <div class="text-sm font-semibold text-default">{{ card.value }}</div>
             </div>
           </div>
