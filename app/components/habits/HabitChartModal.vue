@@ -763,10 +763,13 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
   // Daily cadence: vary by selected range for legibility.
   if (unit === 'day' && interval === 1) {
     if (r.kind === 'recent' && r.preset === '1w') {
-      return new Date(bar.start + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'narrow' });
+      // Use day numbers (with month+day on first + month boundaries) for clarity.
+      if (bar.index === 0 || monthChanged) return formatMonthDayShort(bar.start);
+      return dayNum();
     }
     if (r.kind === 'recent' && r.preset === '1m') {
       // 1M is still compact enough to label every day.
+      if (bar.index === 0 || monthChanged) return formatMonthDayShort(bar.start);
       return dayNum();
     }
     if (r.kind === 'recent' && r.preset === '3m') {
@@ -774,7 +777,10 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
       if (bar.index % 7 === 0) return dayNum();
       return '';
     }
-    if (n <= 14) return dayNum();
+    if (n <= 14) {
+      if (bar.index === 0 || monthChanged) return formatMonthDayShort(bar.start);
+      return dayNum();
+    }
     if (n <= 40) {
       // Approx monthly: label weekly.
       if (bar.index === 0) return formatMonthShort(bar.start);
@@ -789,8 +795,7 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
   // Weekly cadence: month boundaries are the cleanest.
   if (unit === 'week' && interval === 1) {
     // Show explicit week ranges so the x-axis reads as real periods.
-    if (sameMonth) return `${formatMonthShort(bar.start)} ${dayNum()}–${endDayNum()}`;
-    return `${formatDateCompact(bar.start)}–${formatDateCompact(bar.end)}`;
+    return `${formatMD(bar.start)}–${formatMD(bar.end)}`;
   }
 
   // Monthly cadence: always show month.
@@ -1354,6 +1359,16 @@ function cadenceTitle(cfg: HabitConfigVersion | null, habit: Habit): string {
 function formatDateCompact(key: DateKey): string {
   const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function formatMonthDayShort(key: DateKey): string {
+  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function formatMD(key: DateKey): string {
+  const [, m = '1', d = '1'] = key.split('-');
+  return `${String(parseInt(m, 10)).padStart(2, '0')}/${String(parseInt(d, 10)).padStart(2, '0')}`;
 }
 
 function formatDateLong(key: DateKey): string {
