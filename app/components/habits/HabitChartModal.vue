@@ -1054,6 +1054,38 @@ const chartStats = computed(() => {
   };
 });
 
+const isSingleDayCadence = computed(() => {
+  const habit = activeHabit.value;
+  const win = windowFromTo.value;
+  if (!habit || !win) return true;
+  const anchor = win.to;
+  const cfg = effectiveConfigFor(anchor);
+  const effective = habitWithConfig(habit, cfg);
+  const bounds = getHabitPeriodBounds(effective, anchor);
+  return bounds.start === bounds.end;
+});
+
+const statsCards = computed(() => {
+  const s = chartStats.value;
+  if (!s) return [];
+
+  const avgLabel = isSingleDayCadence.value ? 'Avg / day' : 'Avg / period';
+  const cards: Array<{ key: string; label: string; value: string }> = [];
+
+  cards.push({ key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) });
+  cards.push({ key: 'streakBest', label: 'Best streak', value: formatNumberTrim(s.bestStreak) });
+
+  if (!isSingleDayCadence.value) {
+    cards.push({ key: 'periodCurrent', label: 'Period wins', value: formatNumberTrim(s.currentPeriodStreak) });
+    cards.push({ key: 'periodBest', label: 'Best period', value: formatNumberTrim(s.bestPeriodStreak) });
+  }
+
+  cards.push({ key: 'met', label: 'Met', value: s.total ? `${s.met}/${s.total}` : '—' });
+  cards.push({ key: 'avg', label: avgLabel, value: s.avg == null ? '—' : formatSummaryValue(s.avg) });
+
+  return cards;
+});
+
 const ensureChartLoaded = async () => {
   const habit = activeHabit.value;
   if (!habit) return;
@@ -1323,46 +1355,20 @@ function formatMonthShort(key: DateKey): string {
 
         <div class="border-b border-default/40" />
 
-        <div v-if="chartStats" class="grid grid-cols-3 gap-2 text-center">
-          <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
-            <div class="text-xs text-muted">Streak</div>
-            <div class="mt-1 grid grid-rows-2 gap-1">
-              <div class="flex items-baseline justify-center gap-2">
-                <span class="text-[11px] text-muted">Current</span>
-                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.currentStreak) }}</span>
-              </div>
-              <div class="flex items-baseline justify-center gap-2">
-                <span class="text-[11px] text-muted">Best</span>
-                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.bestStreak) }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
-            <div class="text-xs text-muted">Period Wins</div>
-            <div class="mt-1 grid grid-rows-2 gap-1">
-              <div class="flex items-baseline justify-center gap-2">
-                <span class="text-[11px] text-muted">Current</span>
-                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.currentPeriodStreak) }}</span>
-              </div>
-              <div class="flex items-baseline justify-center gap-2">
-                <span class="text-[11px] text-muted">Best</span>
-                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.bestPeriodStreak) }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
-            <div class="text-xs text-muted">This Range</div>
-            <div class="mt-1 grid grid-rows-2 gap-1">
-              <div class="flex items-baseline justify-center gap-2">
-                <span class="text-[11px] text-muted">Met</span>
-                <span class="text-sm font-semibold text-default">{{ chartStats.total ? `${chartStats.met}/${chartStats.total}` : '—' }}</span>
-              </div>
-              <div class="flex items-baseline justify-center gap-2">
-                <span class="text-[11px] text-muted">Avg / period</span>
-                <span class="text-sm font-semibold text-default">{{ chartStats.avg == null ? '—' : formatSummaryValue(chartStats.avg) }}</span>
-              </div>
+        <div
+          v-if="statsCards.length"
+          class="grid gap-2 text-center"
+          :class="isSingleDayCadence ? 'grid-cols-2' : 'grid-cols-3'"
+        >
+          <div
+            v-for="card in statsCards"
+            :key="card.key"
+            class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2"
+          >
+            <div class="mx-auto grid w-fit grid-cols-[6.5rem_0.75rem_auto] items-baseline">
+              <span class="text-xs text-muted text-right">{{ card.label }}</span>
+              <span class="text-xs text-muted text-center">:</span>
+              <span class="text-sm font-semibold text-default text-left">{{ card.value }}</span>
             </div>
           </div>
         </div>
