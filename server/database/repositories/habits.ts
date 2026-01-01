@@ -431,8 +431,21 @@ export async function listHabitEntriesBulk(
         opts.to ? lte(habitEntries.entryDate, opts.to) : undefined
       )
     )
+    // Ensure newest entry wins if duplicates exist for the same day.
+    .orderBy(asc(habitEntries.habitId), desc(habitEntries.entryDate), desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
     .all() as HabitEntryRow[];
-  return rows.map(mapEntry);
+
+  // Deduplicate by (habitId, entryDate). The app treats a day as having a
+  // single aggregated entry; older duplicates can exist due to previous bugs.
+  const seen = new Set<string>();
+  const deduped: HabitEntryRow[] = [];
+  for (const row of rows) {
+    const key = `${row.habitId}::${row.entryDate}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(row);
+  }
+  return deduped.map(mapEntry);
 }
 
 export async function listHabitConfigVersions(userId: string, habitId: string) {
@@ -461,10 +474,18 @@ export async function listHabitEntries(userId: string, habitId: string, opts?: {
     .select()
     .from(habitEntries)
     .where(and(...conditions))
-    .orderBy(desc(habitEntries.entryDate), desc(habitEntries.createdAt))
+    // Ensure newest entry wins if duplicates exist for the same day.
+    .orderBy(desc(habitEntries.entryDate), desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
     .all<HabitEntryRow[]>();
 
-  return rows.map((row) => mapEntry(row));
+  const seenDates = new Set<string>();
+  const deduped: HabitEntryRow[] = [];
+  for (const row of rows) {
+    if (seenDates.has(row.entryDate)) continue;
+    seenDates.add(row.entryDate);
+    deduped.push(row);
+  }
+  return deduped.map((row) => mapEntry(row));
 }
 
 export async function getHabitChartMeta(userId: string, habitId: string) {
@@ -514,6 +535,22 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
   const parsed = habitEntryInputSchema.parse(payload);
   const now = nowIso();
   const entryId = parsed.id ?? crypto.randomUUID();
+
+  // Defensive upsert: there should be at most one aggregated entry per day.
+  // If a duplicate exists (from older clients/bugs), update the newest one
+  // instead of inserting a new row.
+  const db = getDb();
+  const existing = await db
+    .select({ id: habitEntries.id })
+    .from(habitEntries)
+    .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.entryDate, parsed.entryDate)))
+    .orderBy(desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
+    .get<{ id: string } | undefined>();
+
+  if (existing?.id) {
+    return await updateHabitEntry(userId, habitId, existing.id, parsed);
+  }
+
   const insertRow: HabitEntryInsert = {
     id: entryId,
     userId,
@@ -526,7 +563,6 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
     createdAt: now,
     updatedAt: now
   };
-  const db = getDb();
   await db.insert(habitEntries).values(insertRow).run();
   return await getHabitEntry(userId, habitId, entryId);
 }
