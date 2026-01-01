@@ -2337,8 +2337,8 @@ async function handleDeleteHabit(habit: Habit) {
                         :text="habit.description"
                         :content="{ side: 'bottom' }"
                         :ui="{
-                          content: 'z-[9999] max-w-sm h-auto',
-                          text: 'whitespace-pre-line break-words'
+                          content: 'z-[9999] text-sm h-auto p-2',
+                          text: 'whitespace-pre-line text-md break-words'
                         }"
                       >
                         <span class="cursor-help">{{ habit.title }}</span>
