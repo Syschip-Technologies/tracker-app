@@ -162,21 +162,47 @@ const cadenceSpanDays = computed(() => {
   return daysBetweenInclusive(bounds.start as DateKey, bounds.end as DateKey);
 });
 
+const cadenceUnitForToday = computed(() => {
+  const habit = activeHabit.value;
+  if (!habit) return { unit: 'day' as const, interval: 1 };
+  const cfg = habit.currentConfig;
+  const trackingMode = cfg?.trackingMode ?? 'boolean';
+  if (trackingMode === 'boolean') {
+    const unit = cfg?.boolean?.unit ?? 'day';
+    const interval = cfg?.boolean?.interval ?? 1;
+    return { unit, interval };
+  }
+  const unit = cfg?.measured?.cadenceUnit ?? 'day';
+  const interval = cfg?.measured?.cadenceInterval ?? 1;
+  return { unit, interval };
+});
+
+const presetMinSpanDays = (preset: Exclude<RecentPreset, 'all'>): number => {
+  // Use conservative minimums so we only disable when we're sure the preset
+  // can't cover a cadence period.
+  if (preset === '1w') return 7;
+  if (preset === '1m') return 28;
+  if (preset === '3m') return 28 * 3;
+  if (preset === '6m') return 28 * 6;
+  return 365;
+};
+
 const windowFromForPreset = (to: DateKey, preset: Exclude<RecentPreset, 'all'>): DateKey => {
   if (preset !== '1w') {
     return windowFromForRecentPreset(to, preset);
   }
-  // For a "1W" view, align the window to calendar weeks so cadence windows
-  // (weekly/monthly) remain interpretable: show the current ISO week (to-date)
-  // plus the immediately preceding week.
-  const weekStart = startOfIsoWeekKey(to);
-  return addDaysKey(weekStart, -7);
+  const cadence = cadenceUnitForToday.value;
+  // For weekly cadence, show a single calendar week (to-date) to keep the
+  // x-axis interpretable.
+  if (cadence.unit === 'week' && cadence.interval === 1) {
+    return startOfIsoWeekKey(to);
+  }
+  return windowFromForRecentPreset(to, '1w');
 };
 
 const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean => {
   // Never allow a range that is smaller than the cadence period.
-  const span = daysBetweenInclusive(windowFromForPreset(today.value, preset), today.value);
-  if (span < cadenceSpanDays.value) return true;
+  if (presetMinSpanDays(preset) < cadenceSpanDays.value) return true;
 
   const fit = smallestFullFitPreset.value;
   if (!fit) return false;
@@ -713,9 +739,11 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
   const n = bars.value.length;
 
   const dayNum = () => String(parseInt(bar.start.slice(8, 10), 10));
+  const endDayNum = () => String(parseInt(bar.end.slice(8, 10), 10));
   const monthKey = bar.start.slice(0, 7);
   const prevMonthKey = prev?.start.slice(0, 7);
   const monthChanged = !prev || prevMonthKey !== monthKey;
+  const sameMonth = bar.start.slice(0, 7) === bar.end.slice(0, 7);
 
   // Daily cadence: vary by selected range for legibility.
   if (unit === 'day' && interval === 1) {
@@ -745,9 +773,9 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
 
   // Weekly cadence: month boundaries are the cleanest.
   if (unit === 'week' && interval === 1) {
-    // Weekly windows are already sparse; show the start day (and month on boundaries).
-    if (monthChanged) return `${formatMonthShort(bar.start)} ${dayNum()}`;
-    return dayNum();
+    // Show explicit week ranges so the x-axis reads as real periods.
+    if (sameMonth) return `${formatMonthShort(bar.start)} ${dayNum()}–${endDayNum()}`;
+    return `${formatDateCompact(bar.start)}–${formatDateCompact(bar.end)}`;
   }
 
   // Monthly cadence: always show month.
@@ -1354,8 +1382,8 @@ function formatMonthShort(key: DateKey): string {
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div class="flex items-end justify-start gap-3">
             <div class="flex flex-col items-start gap-2">
-              <div class="text-xs text-primary uppercase tracking-widest">Goal</div>
-              <div class="text-sm font-medium text-primary leading-tight tabular-nums">
+              <div class="text-xs uppercase tracking-widest">Goal</div>
+              <div class="text-sm font-medium leading-tight tabular-nums">
                 {{ goalSummaryText ?? '—' }}
               </div>
             </div>
@@ -1389,7 +1417,7 @@ function formatMonthShort(key: DateKey): string {
               <div v-if="rangeMode === 'recent'">
                 <UFieldGroup size="sm">
                   <UButton
-                    color="primary"
+                    color="neutral"
                     :variant="range.kind === 'recent' && range.preset === '1w' ? 'subtle' : 'outline'"
                     label="1W"
                     :disabled="isRecentPresetDisabled('1w')"
@@ -1397,7 +1425,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="primary"
+                    color="neutral"
                     :variant="range.kind === 'recent' && range.preset === '1m' ? 'subtle' : 'outline'"
                     label="1M"
                     :disabled="isRecentPresetDisabled('1m')"
@@ -1405,7 +1433,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="primary"
+                    color="neutral"
                     :variant="range.kind === 'recent' && range.preset === '3m' ? 'subtle' : 'outline'"
                     label="3M"
                     :disabled="isRecentPresetDisabled('3m')"
@@ -1413,7 +1441,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="primary"
+                    color="neutral"
                     :variant="range.kind === 'recent' && range.preset === '6m' ? 'subtle' : 'outline'"
                     label="6M"
                     :disabled="isRecentPresetDisabled('6m')"
@@ -1421,7 +1449,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="primary"
+                    color="neutral"
                     :variant="range.kind === 'recent' && range.preset === '1y' ? 'subtle' : 'outline'"
                     label="1Y"
                     :disabled="isRecentPresetDisabled('1y')"
@@ -1429,7 +1457,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="primary"
+                    color="neutral"
                     :variant="range.kind === 'recent' && range.preset === 'all' ? 'subtle' : 'outline'"
                     label="All"
                     @click="selectRecentPreset('all')"
@@ -1440,7 +1468,7 @@ function formatMonthShort(key: DateKey): string {
               <div v-else>
                 <UDropdownMenu :items="calendarDropdownItems">
                   <UButton
-                    color="primary"
+                    color="neutral"
                     variant="outline"
                     size="sm"
                     :label="calendarDropdownLabel"
@@ -1454,13 +1482,13 @@ function formatMonthShort(key: DateKey): string {
               <div class="text-xs text-muted uppercase tracking-widest mr-1">Mode</div>
               <UFieldGroup size="sm">
                 <UButton
-                  color="primary"
+                  color="neutral"
                   :variant="rangeMode === 'recent' ? 'subtle' : 'outline'"
                   label="Rolling"
                   @click="rangeMode = 'recent'"
                 />
                 <UButton
-                  color="primary"
+                  color="neutral"
                   :variant="rangeMode === 'calendar' ? 'subtle' : 'outline'"
                   label="Calendar"
                   @click="rangeMode = 'calendar'"
