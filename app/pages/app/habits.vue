@@ -2329,7 +2329,7 @@ async function handleDeleteHabit(habit: Habit) {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="flex justify-between py-3 gap-6">
+                <div class="flex justify-between py-5 gap-6">
                   <div class="flex w-fit grid grid-rows-2 items-center ">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
                       <span>{{ habit.title }}</span>
@@ -2398,7 +2398,7 @@ async function handleDeleteHabit(habit: Habit) {
 				                          :ui="{ content: 'z-[9999] max-w-xs' }"
 				                        >
 					                          <div
-					                            class="absolute top-1/2 h-[80%] pointer-events-auto"
+					                            class="absolute top-1/2 h-[75%] pointer-events-auto"
 					                            :style="[bandBoxStyle(span), bandFillStyle(span)]"
 				                            :class="[
 				                              bandFillClass(span),
