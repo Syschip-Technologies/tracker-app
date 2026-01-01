@@ -589,8 +589,7 @@ const goalSummaryText = computed(() => {
 });
 
 const goalTooltipUi = {
-  content: 'z-[200] max-w-sm h-auto items-start py-2',
-  text: 'whitespace-normal'
+  content: 'z-[200]'
 };
 
 const yAxisTitleShiftPx = computed(() => {
@@ -1464,12 +1463,14 @@ function formatMonthShort(key: DateKey): string {
 	                class="absolute left-0 right-0"
 	                :style="{ top: `${yForValue(goalValue)}px`, transform: 'translateY(-50%)' }"
 		              >
-                  <UTooltip :ui="goalTooltipUi">
+                  <UTooltip
+                    :ui="goalTooltipUi"
+                    :content="{ side: 'top', align: 'start', sideOffset: 6 }"
+                  >
                     <template #content>
-                      <div class="flex flex-col gap-1">
-                        <div class="text-xs font-semibold text-default">Goal</div>
-                        <div class="text-xs text-muted tabular-nums">{{ goalSummaryText ?? '' }}</div>
-                      </div>
+                      <UBadge color="primary" variant="subtle" class="tabular-nums">
+                        Goal: {{ goalSummaryText ?? '' }}
+                      </UBadge>
                     </template>
 		                <div class="pointer-events-auto flex w-full ml-1 gap-1 justify-center">
                       <div class="text-primary text-xs uppercase tracking-widest">
@@ -1524,12 +1525,14 @@ function formatMonthShort(key: DateKey): string {
                         <!-- Keep the goal line at the exact y-value; use a separate hover target. -->
                         <div class="pointer-events-none w-full border-t border-dashed border-primary/70" />
                         <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-auto">
-                          <UTooltip :ui="goalTooltipUi">
+                          <UTooltip
+                            :ui="goalTooltipUi"
+                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
+                          >
                             <template #content>
-                              <div class="flex flex-col gap-1">
-                                <div class="text-xs font-semibold text-default">Goal</div>
-                                <div class="text-xs text-muted tabular-nums">{{ goalSummaryText ?? '' }}</div>
-                              </div>
+                              <UBadge color="primary" variant="subtle" class="tabular-nums">
+                                Goal: {{ goalSummaryText ?? '' }}
+                              </UBadge>
                             </template>
                             <div class="h-full w-full" />
                           </UTooltip>
