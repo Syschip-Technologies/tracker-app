@@ -1222,7 +1222,7 @@ const statsCards = computed(() => {
   const metValue = (() => {
     if (!s.total) return '—';
     const pct = Math.round((s.met / s.total) * 100);
-    return `${s.met}/${s.total}, ${pct}%`;
+    return `${s.met}/${s.total} | ${pct}%`;
   })();
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
@@ -1666,26 +1666,16 @@ function formatMonthShort(key: DateKey): string {
 	                            :key="`${bar.start}-${bar.end}`"
 	                            class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
 	                          >
-                          <UTooltip :ui="{ content: 'max-w-xs' }">
-                            <template #content>
-                              <div class="flex flex-col gap-1">
-                                <div class="text-xs font-semibold text-default">
-                                  {{ tooltipForBar(bar).title }}
-                                </div>
-                                <div v-for="line in tooltipForBar(bar).lines" :key="line" class="text-xs text-muted">
-                                  {{ line }}
-                                </div>
-                              </div>
-                            </template>
-
-                            <div class="group relative w-full">
-                              <div
-                                class="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 opacity-0 transition-opacity group-hover:opacity-100"
-                              >
-                                <div class="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-inverted shadow-sm tabular-nums">
-                                  {{ formatActual(bar) }}
-                                </div>
-                              </div>
+                          <UTooltip
+                            :text="formatActual(bar)"
+                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
+                            :ui="{
+                              content: 'z-[200] bg-transparent outline-transparent shadow-none border-none p-0',
+                              arrow: 'hidden',
+                              text: 'text-xs font-medium text-primary tabular-nums whitespace-nowrap'
+                            }"
+                          >
+                            <div class="relative w-full">
                               <div
                                 class="rounded-sm w-full"
                                 :class="barClass(bar.color)"
