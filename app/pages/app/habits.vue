@@ -1372,20 +1372,6 @@ const bandOutlineStyle = (span: HabitPeriodSpan) => ({
 const tileContributesToBand = (habit: Habit, date: string): boolean =>
   entryHasPositiveProgress(byDate.value[date]?.[habit.id]);
 
-const bandBottomClass = (span: HabitPeriodSpan): string => {
-  const leftOpen = !!span.partialLeft;
-  const rightOpen = bandRightOpen(span);
-
-  if (leftOpen && rightOpen) return 'rounded-none';
-  if (leftOpen) return 'rounded-r rounded-l-none';
-  if (rightOpen) return 'rounded-l rounded-r-none';
-  return 'rounded';
-};
-
-const bandBottomStyle = (span: HabitPeriodSpan) => ({
-  backgroundColor: span.color === 'neutral' ? 'var(--ui-border)' : ringFillStroke(span.color)
-});
-
 const bandFillClass = (span: HabitPeriodSpan): string => {
   const leftOpen = !!span.partialLeft;
   const rightOpen = bandRightOpen(span);
@@ -1393,17 +1379,26 @@ const bandFillClass = (span: HabitPeriodSpan): string => {
   // Match the same edge semantics as the previous band indicator:
   // open edges stay square so the period reads as continuing off-screen/future.
   if (leftOpen && rightOpen) return 'rounded-none';
-  if (leftOpen) return 'rounded-r-xl rounded-l-none';
-  if (rightOpen) return 'rounded-l-xl rounded-r-none';
-  return 'rounded-xl';
+  if (leftOpen) return 'rounded-r-md rounded-l-none';
+  if (rightOpen) return 'rounded-l-md rounded-r-none';
+  return 'rounded-md';
 };
 
 const bandFillStyle = (span: HabitPeriodSpan) => {
+  const outlineColor = (() => {
+    // Use journal card background tokens so band outlines feel consistent
+    // with the rest of the app's color system.
+    if (span.color === 'success') return 'color-mix(in srgb, var(--journal-green-bg) 65%, transparent)';
+    // Bands are binary (met vs unmet); treat warning like error.
+    if (span.color === 'warning' || span.color === 'error') return 'color-mix(in srgb, var(--journal-red-bg) 65%, transparent)';
+    return 'color-mix(in srgb, var(--journal-neutral-bg) 65%, var(--ui-border))';
+  })();
+
   // Bands are binary: goal met (green) vs unmet (red). Neutral remains neutral.
-  if (span.color === 'success') return { background: 'var(--habit-period-success-bg)' };
-  if (span.color === 'warning') return { background: 'var(--habit-period-error-bg)' };
-  if (span.color === 'error') return { background: 'var(--habit-period-error-bg)' };
-  return { background: 'color-mix(in srgb, var(--habit-period-neutral) 30%, transparent)' };
+  if (span.color === 'success') return { background: 'var(--habit-period-success-bg)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
+  if (span.color === 'warning') return { background: 'var(--habit-period-error-bg)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
+  if (span.color === 'error') return { background: 'var(--habit-period-error-bg)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
+  return { background: 'color-mix(in srgb, var(--habit-period-neutral) 30%, transparent)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
 };
 
 const dayMarkForUi = (habit: Habit, date: string, index: number): string => {
