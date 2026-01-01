@@ -589,7 +589,9 @@ const goalSummaryText = computed(() => {
 });
 
 const goalTooltipUi = {
-  content: 'z-[200]'
+  // Make the tooltip container visually disappear so only the badge reads as the tooltip.
+  // (Still uses the tooltip positioning + hover behavior.)
+  content: 'z-[200] bg-transparent shadow-none border-0 p-0'
 };
 
 const yAxisTitleShiftPx = computed(() => {
@@ -1465,7 +1467,7 @@ function formatMonthShort(key: DateKey): string {
 		              >
                   <UTooltip
                     :ui="goalTooltipUi"
-                    :content="{ side: 'top', align: 'start', sideOffset: 6 }"
+                    :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
                   >
                     <template #content>
                       <UBadge color="primary" variant="subtle" class="tabular-nums">
@@ -1527,7 +1529,7 @@ function formatMonthShort(key: DateKey): string {
                         <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-auto">
                           <UTooltip
                             :ui="goalTooltipUi"
-                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
+                            :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
                           >
                             <template #content>
                               <UBadge color="primary" variant="subtle" class="tabular-nums">
