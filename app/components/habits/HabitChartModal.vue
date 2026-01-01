@@ -840,20 +840,218 @@ const barClass = (color: HabitTileColor) => {
 
 const gridLineClass = 'bg-default/20';
 
-const stats = computed(() => {
+const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
+  if (!entry) return false;
+  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+};
+
+const dayEntriesFor = (dateKey: DateKey): HabitEntry[] => (entries.value || []).filter((e) => e.entryDate === dateKey);
+
+const dayHasReports = (dateKey: DateKey): boolean => dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
+
+const dayActualValue = (dateKey: DateKey): number => {
+  const habit = activeHabit.value;
+  if (!habit) return 0;
+  const cfg = effectiveConfigFor(dateKey) ?? habit.currentConfig;
+  if (!cfg) return 0;
+
+  const list = dayEntriesFor(dateKey).filter((e) => hasEntryReport(e));
+  if (!list.length) return 0;
+
+  if (cfg.trackingMode === 'boolean') {
+    return list.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
+  }
+
+  const m = cfg.measured;
+  if (!m) return list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
+
+  if (m.category === 'count') {
+    return list.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
+  }
+
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    if (fmt === 'hh:mm' || fmt === 'mm:ss' || fmt === 'hh:mm:ss') {
+      return list.reduce((acc, e) => {
+        const parts = (e.valueParts ?? {}) as any;
+        const hh = Number(parts.hh ?? 0);
+        const mm = Number(parts.mm ?? 0);
+        const ss = Number(parts.ss ?? 0);
+        return acc + hh * 3600 + mm * 60 + ss;
+      }, 0);
+    }
+    // minutes/hours stored as valueNumber in selected unit
+    return list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
+  }
+
+  // distance/volume/weight/energy/money (and quantity-style units)
+  return list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
+};
+
+type ResolvedOutcome = 'success' | 'fail' | 'unresolved';
+
+const resolvedOutcomeForBar = (bar: ChartBar): ResolvedOutcome => {
+  const habit = activeHabit.value;
+  if (!habit || bar.required == null) return 'unresolved';
+
+  // When missed days are neutral, a totally unreported period is excluded from stats.
+  if (habit.missedEntryMode === 'neutral' && !bar.hasReports) return 'unresolved';
+
+  const cfg = effectiveConfigFor(bar.start) ?? habit.currentConfig;
+  const dir = (cfg?.direction ?? habit.currentConfig?.direction ?? 'at-least') as 'at-least' | 'at-most';
+
+  // "Completed" period means its end is strictly in the past.
+  const isStrictPast = bar.end < today.value;
+
+  if (dir === 'at-most') {
+    if (bar.actual > bar.required) return 'fail';
+    if (isStrictPast) return 'success';
+    return 'unresolved';
+  }
+
+  // at-least
+  if (bar.actual >= bar.required) return 'success';
+  if (isStrictPast) return 'fail';
+  return 'unresolved';
+};
+
+const streakWithinWindow = (cursorInit: DateKey, minDate: DateKey): number => {
+  const habit = activeHabit.value;
+  if (!habit || !habit.currentConfig) return 0;
+
+  const config = habit.currentConfig;
+  const dir = (config.direction ?? 'at-least') as 'at-least' | 'at-most';
+  const t = today.value;
+
+  let cursor = cursorInit;
+  if (habit.endDate && cursor > (habit.endDate as DateKey)) cursor = habit.endDate as DateKey;
+  if (cursor < habit.startDate) return 0;
+
+  let streak = 0;
+
+  // Safety cap in case of unexpected date math/config issues.
+  for (let i = 0; i < 5000; i++) {
+    if (cursor < habit.startDate) break;
+    if (cursor < minDate) break;
+    if (habit.endDate && cursor > (habit.endDate as DateKey)) {
+      cursor = addDaysKey(cursor, -1);
+      continue;
+    }
+
+    const cfgAtCursor = effectiveConfigFor(cursor);
+    const effective = habitWithConfig(habit, cfgAtCursor);
+    const cadence = getHabitPeriodStackState(effective, entries.value || [], cursor, t);
+
+    // Cadence break rules:
+    // - at-least: break once a completed cadence period has failed (warning/error).
+    // - at-most: break as soon as the cadence has been exceeded (error).
+    if (dir === 'at-most') {
+      if (cadence.color === 'error') break;
+    } else {
+      if (cadence.color === 'warning' || cadence.color === 'error') break;
+    }
+
+    const dayReported = dayHasReports(cursor);
+    const dayVal = dayActualValue(cursor);
+    const isAtMostZero = dir === 'at-most' && (cadence.required ?? 0) === 0;
+    const isSingleDayCadence = cadence.start === cadence.end;
+
+    if (isSingleDayCadence) {
+      // 1-day cadence: streak is consecutive calendar days where the daily goal is met.
+      if (!dayReported) {
+        if (isAtMostZero && cursor < t) {
+          streak += 1;
+          cursor = addDaysKey(cursor, -1);
+          continue;
+        }
+        break;
+      }
+
+      if (cadence.color !== 'success') break;
+      streak += 1;
+      cursor = addDaysKey(cursor, -1);
+      continue;
+    }
+
+    // Multi-day cadence: streak counts days that "count" within a cadence that
+    // is met or still unresolved. Days without a contribution do not add to the
+    // streak, but also do not break it (cadence failure breaks it).
+    if (dir === 'at-least') {
+      if (dayReported && dayVal > 0) streak += 1;
+      cursor = addDaysKey(cursor, -1);
+      continue;
+    }
+
+    // at-most: only the 0-goal case has a well-defined day-level streak that
+    // aligns with the cadence definition (abstinence). Count compliant days.
+    if (isAtMostZero) {
+      if (!dayReported || dayVal <= 0) streak += 1;
+    } else if (dayReported) {
+      if (dayVal <= (cadence.required ?? 0)) streak += 1;
+    }
+
+    cursor = addDaysKey(cursor, -1);
+  }
+
+  return streak;
+};
+
+const chartStats = computed(() => {
+  const habit = activeHabit.value;
+  const win = windowFromTo.value;
   const b = bars.value;
-  if (!b.length) return null;
-  const actuals = b.map((x) => x.actual).filter((n) => Number.isFinite(n));
-  const avg = actuals.length ? actuals.reduce((a, n) => a + n, 0) / actuals.length : 0;
-  const best = actuals.length ? Math.max(...actuals) : 0;
-  const withGoal = b.filter((x) => x.required != null);
-  const met = withGoal.filter((x) => {
-    if (x.required == null) return false;
-    const cfg = activeHabit.value ? effectiveConfigFor(x.start) : null;
-    const dir = cfg?.direction ?? activeHabit.value?.currentConfig?.direction ?? 'at-least';
-    return dir === 'at-most' ? x.actual <= x.required : x.actual >= x.required;
-  }).length;
-  return { avg, best, met, totalWithGoal: withGoal.length };
+  if (!habit || !win || !b.length) return null;
+
+  const eligible = b
+    .map((bar) => ({ bar, outcome: resolvedOutcomeForBar(bar) }))
+    .filter((row) => row.outcome !== 'unresolved');
+
+  const success = eligible.filter((r) => r.outcome === 'success').length;
+  const total = eligible.length;
+  const avg = total ? eligible.reduce((acc, r) => acc + (Number.isFinite(r.bar.actual) ? r.bar.actual : 0), 0) / total : null;
+
+  // "Current streak" matches the same UI logic used in the timeline:
+  // include today only when it has an explicit report.
+  const todayHas = dayHasReports(today.value);
+  const streakCursor = todayHas ? today.value : addDaysKey(today.value, -1);
+  const currentStreak = streakWithinWindow(streakCursor, win.from);
+
+  // Best streak within the current chart window.
+  let bestStreak = 0;
+  let d = win.from;
+  const end = win.to < today.value ? win.to : today.value;
+  while (d <= end) {
+    const cursor = dayHasReports(d) ? d : addDaysKey(d, -1);
+    bestStreak = Math.max(bestStreak, streakWithinWindow(cursor, win.from));
+    d = addDaysKey(d, 1);
+  }
+
+  // Period win streak: consecutive cadence periods meeting the goal.
+  let currentPeriodStreak = 0;
+  for (let i = eligible.length - 1; i >= 0; i--) {
+    if (eligible[i].outcome !== 'success') break;
+    currentPeriodStreak += 1;
+  }
+  let bestPeriodStreak = 0;
+  let run = 0;
+  for (const row of eligible) {
+    if (row.outcome === 'success') {
+      run += 1;
+      bestPeriodStreak = Math.max(bestPeriodStreak, run);
+    } else {
+      run = 0;
+    }
+  }
+
+  return {
+    currentStreak,
+    bestStreak,
+    currentPeriodStreak,
+    bestPeriodStreak,
+    met: success,
+    total,
+    avg
+  };
 });
 
 const ensureChartLoaded = async () => {
@@ -1125,23 +1323,46 @@ function formatMonthShort(key: DateKey): string {
 
         <div class="border-b border-default/40" />
 
-        <div v-if="stats" class="grid grid-cols-3 gap-2 text-center">
+        <div v-if="chartStats" class="grid grid-cols-3 gap-2 text-center">
           <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
-            <div class="text-xs text-muted">Avg</div>
-            <div class="text-sm font-semibold text-default">
-              {{ formatSummaryValue(stats.avg) }}
+            <div class="text-xs text-muted">Streak</div>
+            <div class="mt-1 grid grid-rows-2 gap-1">
+              <div class="flex items-baseline justify-center gap-2">
+                <span class="text-[11px] text-muted">Current</span>
+                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.currentStreak) }}</span>
+              </div>
+              <div class="flex items-baseline justify-center gap-2">
+                <span class="text-[11px] text-muted">Best</span>
+                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.bestStreak) }}</span>
+              </div>
             </div>
           </div>
+
           <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
-            <div class="text-xs text-muted">Best</div>
-            <div class="text-sm font-semibold text-default">
-              {{ formatSummaryValue(stats.best) }}
+            <div class="text-xs text-muted">Period Wins</div>
+            <div class="mt-1 grid grid-rows-2 gap-1">
+              <div class="flex items-baseline justify-center gap-2">
+                <span class="text-[11px] text-muted">Current</span>
+                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.currentPeriodStreak) }}</span>
+              </div>
+              <div class="flex items-baseline justify-center gap-2">
+                <span class="text-[11px] text-muted">Best</span>
+                <span class="text-sm font-semibold text-default">{{ formatNumberTrim(chartStats.bestPeriodStreak) }}</span>
+              </div>
             </div>
           </div>
+
           <div class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2">
-            <div class="text-xs text-muted">Met</div>
-            <div class="text-sm font-semibold text-default">
-              {{ stats.totalWithGoal ? `${stats.met}/${stats.totalWithGoal}` : '—' }}
+            <div class="text-xs text-muted">This Range</div>
+            <div class="mt-1 grid grid-rows-2 gap-1">
+              <div class="flex items-baseline justify-center gap-2">
+                <span class="text-[11px] text-muted">Met</span>
+                <span class="text-sm font-semibold text-default">{{ chartStats.total ? `${chartStats.met}/${chartStats.total}` : '—' }}</span>
+              </div>
+              <div class="flex items-baseline justify-center gap-2">
+                <span class="text-[11px] text-muted">Avg / period</span>
+                <span class="text-sm font-semibold text-default">{{ chartStats.avg == null ? '—' : formatSummaryValue(chartStats.avg) }}</span>
+              </div>
             </div>
           </div>
         </div>
