@@ -795,7 +795,11 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
   // Weekly cadence: month boundaries are the cleanest.
   if (unit === 'week' && interval === 1) {
     // Show explicit week ranges so the x-axis reads as real periods.
-    return `${formatMD(bar.start)}–${formatMD(bar.end)}`;
+    if (sameMonth) {
+      const start = formatMD(bar.start);
+      return `${start} – ${endDayNum()}`;
+    }
+    return `${formatMD(bar.start)} – ${formatMD(bar.end)}`;
   }
 
   // Monthly cadence: always show month.
