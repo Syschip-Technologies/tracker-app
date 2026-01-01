@@ -1165,7 +1165,11 @@ const chartStats = computed(() => {
   // For X/Y ("Goal met"), include unreported periods in Y even when missedEntryMode is neutral.
   // Unresolved periods simply don't count toward X.
   const eligible = withGoalOutcomes.filter((r) => isBarEligibleForStats(r.bar, r.outcome));
-  const met = eligible.filter((r) => r.bar.satisfied === true).length;
+  // "Met" must respect neutral behavior:
+  // - missedEntryMode=neutral + unreported -> unresolved (never counts as met)
+  // - missedEntryMode=not-done -> treated as 0, so at-most can succeed, at-least fails
+  // resolvedOutcomeForBar already encodes those rules.
+  const met = eligible.filter((r) => r.outcome === 'success').length;
   const totalWithGoal = eligible.length;
 
   // For avg, keep the neutral-aware behavior: when missedEntryMode is neutral,
@@ -1437,7 +1441,7 @@ function formatMonthShort(key: DateKey): string {
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div class="flex items-end justify-start gap-3">
             <div class="flex flex-col items-start gap-2">
-              <div class="text-xs text-primary uppercase tracking-widest">Goal</div>
+              <div class="text-xs uppercase tracking-widest">Goal</div>
               <div class="text-sm font-medium leading-tight tabular-nums">
                 {{ goalSummaryText ?? '—' }}
               </div>
