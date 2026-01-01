@@ -2332,7 +2332,19 @@ async function handleDeleteHabit(habit: Habit) {
                 <div class="flex justify-between py-4 gap-6">
                   <div class="flex w-fit grid grid-rows-2 gap-1 items-center ">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
-                      <span>{{ habit.title }}</span>
+                      <UTooltip
+                        v-if="habit.description?.trim()"
+                        :content="{ side: 'bottom' }"
+                        :ui="{ content: 'z-[9999] max-w-xs' }"
+                      >
+                        <template #content>
+                          <div class="text-xs text-default whitespace-pre-line break-words">
+                            {{ habit.description }}
+                          </div>
+                        </template>
+                        <span class="cursor-help">{{ habit.title }}</span>
+                      </UTooltip>
+                      <span v-else>{{ habit.title }}</span>
                     </div>
 	                    <div class="text-xs text-muted/70 flex gap-1.5 tracking-wide">
 	                      <template
