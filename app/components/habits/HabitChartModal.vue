@@ -1515,20 +1515,21 @@ function formatMonthShort(key: DateKey): string {
 	                      :style="{ top: `${yForValue(tick)}px` }"
 	                    />
 
-                      <UTooltip v-if="goalValue != null" :ui="{ content: 'max-w-xs' }">
-                        <template #content>
-                          <div class="flex flex-col gap-1">
-                            <div class="text-xs font-semibold text-default">Goal</div>
-                            <div class="text-xs text-muted tabular-nums">{{ goalSummaryText ?? '' }}</div>
-                          </div>
-                        </template>
-                        <div
-                          class="pointer-events-auto absolute inset-x-0 h-4 -translate-y-1/2"
-                          :style="{ top: `${yForValue(goalValue)}px` }"
-                        >
-                          <div class="w-full border-t border-dashed border-primary/70" />
+                      <div v-if="goalValue != null" class="absolute inset-x-0" :style="{ top: `${yForValue(goalValue)}px` }">
+                        <!-- Keep the goal line at the exact y-value; use a separate hover target. -->
+                        <div class="pointer-events-none w-full border-t border-dashed border-primary/70" />
+                        <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-auto">
+                          <UTooltip :ui="{ content: 'max-w-xs z-[120]' }">
+                            <template #content>
+                              <div class="flex flex-col gap-1">
+                                <div class="text-xs font-semibold text-default">Goal</div>
+                                <div class="text-xs text-muted tabular-nums">{{ goalSummaryText ?? '' }}</div>
+                              </div>
+                            </template>
+                            <div class="h-full w-full" />
+                          </UTooltip>
                         </div>
-                      </UTooltip>
+                      </div>
 
 	                    <div class="h-full flex items-end">
 	                      <div class="w-full flex items-end" :class="barJustifyClass">
