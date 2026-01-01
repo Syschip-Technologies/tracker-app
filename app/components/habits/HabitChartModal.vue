@@ -976,7 +976,8 @@ const barClass = (color: HabitTileColor) => {
   if (color === 'success') return 'bg-[var(--habit-tile-success-bg)]';
   if (color === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
   if (color === 'error') return 'bg-[var(--habit-tile-error-bg)]';
-  return 'bg-[var(--habit-tile-neutral-bg)]';
+  // Make neutral bars a touch darker in light theme for better contrast.
+  return 'bg-[color-mix(in_srgb,var(--habit-tile-neutral-bg)_88%,black)] dark:bg-[var(--habit-tile-neutral-bg)]';
 };
 
 const gridLineClass = 'bg-default/20';
@@ -1533,7 +1534,7 @@ function formatMonthShort(key: DateKey): string {
           </div>
         </div>
 
-        <div class="border-b border-default/30" />
+        <div class="border-b border-default" />
 
         <div
           v-if="statsCards.length"
@@ -1543,7 +1544,7 @@ function formatMonthShort(key: DateKey): string {
           <div
             v-for="card in statsCards"
             :key="card.key"
-            class="rounded-md border border-primary/15 bg-primary/5 tracking-wider px-3 py-2 dark:border-primary/20 dark:bg-primary/10"
+            class="rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-2 dark:border-primary/60 dark:bg-primary/50"
           >
             <div class="flex flex-col items-center justify-center gap-1">
               <div class="text-xs text-muted">{{ card.label }}</div>
@@ -1677,9 +1678,16 @@ function formatMonthShort(key: DateKey): string {
                               </div>
                             </template>
 
-                            <div class="relative w-full">
+                            <div class="group relative w-full">
                               <div
-                                class="rounded-[1px] w-full"
+                                class="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 opacity-0 transition-opacity group-hover:opacity-100"
+                              >
+                                <div class="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-inverted shadow-sm tabular-nums">
+                                  {{ formatActual(bar) }}
+                                </div>
+                              </div>
+                              <div
+                                class="rounded-sm w-full"
                                 :class="barClass(bar.color)"
                                 :style="{ height: `${barHeight(bar.actual)}px` }"
                               />
