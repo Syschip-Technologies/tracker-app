@@ -588,11 +588,7 @@ const goalSummaryText = computed(() => {
   return `${dir === 'at-most' ? 'At most' : 'At least'} ${goalValueText()} ${cadenceFromCfg()}`;
 });
 
-const goalTooltipUi = {
-  // Make the tooltip container visually disappear so only the badge reads as the tooltip.
-  // (Still uses the tooltip positioning + hover behavior.)
-  content: 'z-[200] bg-transparent shadow-none border-0 p-0'
-};
+// Tooltip UI is defined inline where used (keep this file easy to scan).
 
 const yAxisTitleShiftPx = computed(() => {
   const g = goalValue.value;
@@ -1466,13 +1462,15 @@ function formatMonthShort(key: DateKey): string {
 	                :style="{ top: `${yForValue(goalValue)}px`, transform: 'translateY(-50%)' }"
 		              >
                   <UTooltip
-                    :ui="goalTooltipUi"
+                    :ui="{
+                      content: 'z-[200] bg-primary text-inverted border-0 shadow-lg px-2 py-1.5 rounded-md',
+                      arrow: 'fill-primary',
+                      text: 'whitespace-nowrap'
+                    }"
                     :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
                   >
                     <template #content>
-                      <UBadge color="primary" variant="subtle" class="tabular-nums">
-                        Goal: {{ goalSummaryText ?? '' }}
-                      </UBadge>
+                      <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
                     </template>
 		                <div class="pointer-events-auto flex w-full ml-1 gap-1 justify-center">
                       <div class="text-primary text-xs uppercase tracking-widest">
@@ -1528,13 +1526,15 @@ function formatMonthShort(key: DateKey): string {
                         <div class="pointer-events-none w-full border-t border-dashed border-primary/70" />
                         <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-auto">
                           <UTooltip
-                            :ui="goalTooltipUi"
+                            :ui="{
+                              content: 'z-[200] bg-primary text-inverted border-0 shadow-lg px-2 py-1.5 rounded-md',
+                              arrow: 'fill-primary',
+                              text: 'whitespace-nowrap'
+                            }"
                             :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
                           >
                             <template #content>
-                              <UBadge color="primary" variant="subtle" class="tabular-nums">
-                                Goal: {{ goalSummaryText ?? '' }}
-                              </UBadge>
+                              <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
                             </template>
                             <div class="h-full w-full" />
                           </UTooltip>
