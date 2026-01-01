@@ -203,8 +203,24 @@ function resolveEffectiveFrom(
   if (scope === 'history') {
     return requested ?? habitStart ?? today;
   }
-  const candidate = requested ?? today;
-  return candidate < today ? today : candidate;
+  // "future" means "do not retroactively change history by default".
+  //
+  // The UI uses local day-keys, but the server's `todayKey()` is UTC-based.
+  // Around UTC midnight, local "today" can be `today - 1`, and clamping would
+  // incorrectly push the effective date forward by one day (making the UI pick
+  // the previous config until local midnight).
+  //
+  // Accept an explicitly requested effectiveFrom as long as it's not far in the
+  // past. We allow a 1-day tolerance relative to UTC "today" to cover timezone
+  // differences, while still preventing accidental backdating when applyScope is
+  // 'future'.
+  if (requested) {
+    const utc = new Date(today + 'T00:00:00Z');
+    const prev = new Date(utc.getTime() - 24 * 60 * 60 * 1000);
+    const prevKey = prev.toISOString().slice(0, 10);
+    if (requested >= prevKey) return requested;
+  }
+  return today;
 }
 
 export async function listHabits(userId: string) {

@@ -480,13 +480,13 @@ const yScale = computed(() => {
   const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal, goalValue.value ?? 0)));
 
   const habit = activeHabit.value;
-  const cfg = habit ? effectiveConfigFor(today.value) : null;
-  const mode = cfg?.trackingMode ?? habit?.currentConfig?.trackingMode ?? 'boolean';
+  const cfg = habit?.currentConfig ?? null;
+  const mode = cfg?.trackingMode ?? 'boolean';
 
   const once = mode === 'boolean'
-    && Boolean(cfg?.boolean?.oncePerDay ?? habit?.currentConfig?.boolean?.oncePerDay);
+    && Boolean(cfg?.boolean?.oncePerDay);
 
-  const measured = cfg?.measured ?? habit?.currentConfig?.measured;
+  const measured = cfg?.measured;
   const isTime = mode === 'measured' && measured?.category === 'time';
 
   if (once) {
@@ -539,13 +539,15 @@ const barHeight = (value: number) => {
 
 const goalValue = computed(() => {
   const habit = activeHabit.value;
-  const win = windowFromTo.value;
   if (!habit) return null;
 
-  const dateKey = (win?.to ?? today.value) as DateKey;
-  const cfg = effectiveConfigFor(dateKey);
+  // Goal line is intentionally tied to the habit's *current* config so it
+  // stays stable even when historical config versions differ, and so it
+  // doesn't flip to an older goal due to effectiveFrom (UTC vs local day-key)
+  // edge cases.
+  const cfg = habit.currentConfig ?? null;
   const effective = habitWithConfig(habit, cfg);
-  return getHabitPeriodStatus(effective, entries.value || [], dateKey).required;
+  return getHabitPeriodStatus(effective, entries.value || [], today.value).required;
 });
 
 const yAxisTitleShiftPx = computed(() => {
@@ -682,15 +684,15 @@ const xLabelForBar = (bar: ChartBar, i: number): string => {
 const axisTitles = computed(() => {
   const habit = activeHabit.value;
   if (!habit) return { y: 'Value', x: 'Periods' };
-  const cfg = effectiveConfigFor(today.value);
-  const mode = cfg?.trackingMode ?? habit.currentConfig?.trackingMode ?? 'boolean';
-  const dir = cfg?.direction ?? habit.currentConfig?.direction ?? 'at-least';
+  const cfg = habit.currentConfig;
+  const mode = cfg?.trackingMode ?? 'boolean';
+  const dir = cfg?.direction ?? 'at-least';
 
   if (mode === 'boolean') {
-    const once = Boolean(cfg?.boolean?.oncePerDay ?? habit.currentConfig?.boolean?.oncePerDay);
+    const once = Boolean(cfg?.boolean?.oncePerDay);
     return { y: once ? 'Days done' : 'Count', x: cadenceTitle(cfg, habit) };
   }
-  const m = cfg?.measured ?? habit.currentConfig?.measured;
+  const m = cfg?.measured;
   if (!m) return { y: 'Value', x: cadenceTitle(cfg, habit) };
   if (m.category === 'count') {
     const plural = m.countLabelPlural || 'times';
@@ -709,10 +711,10 @@ const axisTitles = computed(() => {
 const formatAxisValue = (value: number): string => {
   const habit = activeHabit.value;
   if (!habit) return formatNumberTrim(value);
-  const cfg = effectiveConfigFor(today.value);
-  const mode = cfg?.trackingMode ?? habit.currentConfig?.trackingMode ?? 'boolean';
+  const cfg = habit.currentConfig;
+  const mode = cfg?.trackingMode ?? 'boolean';
   if (mode === 'boolean') return formatNumberTrim(value);
-  const m = cfg?.measured ?? habit.currentConfig?.measured;
+  const m = cfg?.measured;
   if (!m) return formatNumberTrim(value);
   if (m.category === 'time') {
     const fmt = String(m.timeFormat ?? '').toLowerCase();
@@ -726,7 +728,7 @@ const formatAxisValue = (value: number): string => {
 const formatSummaryValue = (value: number): string => {
   const habit = activeHabit.value;
   if (!habit) return formatNumberTrim(value);
-  const cfg = effectiveConfigFor(today.value);
+  const cfg = habit.currentConfig;
   if (cfg?.trackingMode === 'boolean') return formatNumberTrim(value);
   const m = cfg?.measured;
   if (!m) return formatNumberTrim(value);
