@@ -581,9 +581,9 @@ const yScale = computed(() => {
   if (once) {
     const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    // Add headroom if the goal lands exactly on the top tick.
-    const goal = goalValue.value;
-    if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
+    // Add a bit of headroom when the max value is near the top tick so bar
+    // hover labels have space above the tallest bar.
+    if (max - rawMax < step * 0.25) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
@@ -592,8 +592,7 @@ const yScale = computed(() => {
   if (isTime) {
     const step = niceTimeStepSeconds(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    const goal = goalValue.value;
-    if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
+    if (max - rawMax < step * 0.25) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
@@ -601,8 +600,7 @@ const yScale = computed(() => {
 
   const step = numericStep(rawMax, 4);
   let max = Math.max(step, Math.ceil(rawMax / step) * step);
-  const goal = goalValue.value;
-  if (goal != null && Number.isFinite(goal) && Math.abs(goal - max) < 1e-9) max += step;
+  if (max - rawMax < step * 0.25) max += step;
   const ticks: number[] = [];
   for (let v = 0; v <= max; v += step) ticks.push(v);
   return { max, ticks };
