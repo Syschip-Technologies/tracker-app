@@ -2272,7 +2272,7 @@ async function handleDeleteHabit(habit: Habit) {
                     >
                       <div
                         v-if="isMonthBoundaryAt(idx)"
-                        class="absolute -top-full bottom-0 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                        class="absolute -top-full bottom-2 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
                       />
                       <div
                         v-if="isWeekBoundaryAt(idx)"
