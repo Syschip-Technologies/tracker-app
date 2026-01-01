@@ -1453,7 +1453,7 @@ function formatMonthShort(key: DateKey): string {
               <div v-if="rangeMode === 'recent'">
                 <UFieldGroup size="sm">
                   <UButton
-                    color="neutral"
+                    :color="range.kind === 'recent' && range.preset === '1w' ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '1w' ? 'subtle' : 'outline'"
                     label="1W"
                     :disabled="isRecentPresetDisabled('1w')"
@@ -1461,7 +1461,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    :color="range.kind === 'recent' && range.preset === '1m' ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '1m' ? 'subtle' : 'outline'"
                     label="1M"
                     :disabled="isRecentPresetDisabled('1m')"
@@ -1469,7 +1469,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    :color="range.kind === 'recent' && range.preset === '3m' ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '3m' ? 'subtle' : 'outline'"
                     label="3M"
                     :disabled="isRecentPresetDisabled('3m')"
@@ -1477,7 +1477,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    :color="range.kind === 'recent' && range.preset === '6m' ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '6m' ? 'subtle' : 'outline'"
                     label="6M"
                     :disabled="isRecentPresetDisabled('6m')"
@@ -1485,7 +1485,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    :color="range.kind === 'recent' && range.preset === '1y' ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '1y' ? 'subtle' : 'outline'"
                     label="1Y"
                     :disabled="isRecentPresetDisabled('1y')"
@@ -1493,7 +1493,7 @@ function formatMonthShort(key: DateKey): string {
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    color="neutral"
+                    :color="range.kind === 'recent' && range.preset === 'all' ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === 'all' ? 'subtle' : 'outline'"
                     label="All"
                     @click="selectRecentPreset('all')"
@@ -1504,8 +1504,8 @@ function formatMonthShort(key: DateKey): string {
               <div v-else>
                 <UDropdownMenu :items="calendarDropdownItems">
                   <UButton
-                    color="neutral"
-                    variant="outline"
+                    color="primary"
+                    variant="subtle"
                     size="sm"
                     :label="calendarDropdownLabel"
                     trailing-icon="i-lucide-chevron-down"
@@ -1518,13 +1518,13 @@ function formatMonthShort(key: DateKey): string {
               <div class="text-xs text-muted uppercase tracking-widest mr-1">Mode</div>
               <UFieldGroup size="sm">
                 <UButton
-                  color="neutral"
+                  :color="rangeMode === 'recent' ? 'primary' : 'neutral'"
                   :variant="rangeMode === 'recent' ? 'subtle' : 'outline'"
                   label="Rolling"
                   @click="rangeMode = 'recent'"
                 />
                 <UButton
-                  color="neutral"
+                  :color="rangeMode === 'calendar' ? 'primary' : 'neutral'"
                   :variant="rangeMode === 'calendar' ? 'subtle' : 'outline'"
                   label="Calendar"
                   @click="rangeMode = 'calendar'"
