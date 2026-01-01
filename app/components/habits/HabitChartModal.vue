@@ -285,10 +285,25 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
 
     const { months, days } = recentPresetStep(r.preset);
 
+    // For 1W, align the window to cadence-friendly boundaries so the header
+    // range reads as a real period (e.g. Dec 22–28 for weekly habits).
+    if (r.preset === '1w') {
+      const cadence = cadenceUnitForToday.value;
+      const ref = addDaysKey(t, -(offset.value * 7));
+      if (cadence.unit === 'week' && cadence.interval === 1) {
+        const weekStart = startOfIsoWeekKey(ref);
+        const weekEnd = addDaysKey(weekStart, 6);
+        const clamped = clampToHabitWindow(habit, weekStart, weekEnd);
+        return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
+      }
+      const baseTo = ref;
+      const from = addDaysKey(baseTo, -(days - 1));
+      const clamped = clampToHabitWindow(habit, from, baseTo);
+      return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
+    }
+
     const baseTo = months ? addMonthsKeyClamped(t, -(offset.value * months)) : addDaysKey(t, -(offset.value * days));
-    const from = r.preset === '1w'
-      ? windowFromForPreset(baseTo, '1w')
-      : (months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -(days - 1)));
+    const from = months ? addMonthsKeyClamped(baseTo, -months) : addDaysKey(baseTo, -(days - 1));
     const clamped = clampToHabitWindow(habit, from, baseTo);
     return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
   }
