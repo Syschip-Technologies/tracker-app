@@ -550,6 +550,33 @@ const goalValue = computed(() => {
   return getHabitPeriodStatus(effective, entries.value || [], today.value).required;
 });
 
+const goalDisplay = computed(() => {
+  const habit = activeHabit.value;
+  const g = goalValue.value;
+  if (!habit || g == null) return null;
+  const cfg = habit.currentConfig ?? null;
+  const dir = (cfg?.direction ?? 'at-least') as 'at-least' | 'at-most';
+
+  const bar: ChartBar = {
+    index: 0,
+    start: today.value,
+    end: today.value,
+    color: 'neutral',
+    actual: 0,
+    required: g,
+    satisfied: null,
+    hasReports: false
+  };
+  const goalText = formatGoal(bar) ?? formatSummaryValue(g);
+
+  return {
+    label: 'Goal',
+    value: dir === 'at-most' ? `Cap ${goalText}` : goalText,
+    tooltipTitle: dir === 'at-most' ? 'Cap' : 'Goal',
+    tooltipValue: goalText
+  };
+});
+
 const yAxisTitleShiftPx = computed(() => {
   const g = goalValue.value;
   if (g == null) return 0;
@@ -1002,13 +1029,20 @@ const chartStats = computed(() => {
   const b = bars.value;
   if (!habit || !win || !b.length) return null;
 
-  const eligible = b
-    .map((bar) => ({ bar, outcome: resolvedOutcomeForBar(bar) }))
-    .filter((row) => row.outcome !== 'unresolved');
+  const withGoal = b.filter((bar) => bar.required != null);
+  const withGoalOutcomes = withGoal.map((bar) => ({ bar, outcome: resolvedOutcomeForBar(bar) }));
 
-  const success = eligible.filter((r) => r.outcome === 'success').length;
-  const total = eligible.length;
-  const avg = total ? eligible.reduce((acc, r) => acc + (Number.isFinite(r.bar.actual) ? r.bar.actual : 0), 0) / total : null;
+  // For X/Y ("Goal met"), include unreported periods in Y even when missedEntryMode is neutral.
+  // Unresolved periods simply don't count toward X.
+  const met = withGoalOutcomes.filter((r) => r.outcome === 'success').length;
+  const totalWithGoal = withGoal.length;
+
+  // For avg, keep the neutral-aware behavior: when missedEntryMode is neutral,
+  // a totally unreported period is excluded from the average.
+  const avgEligible = withGoalOutcomes.filter((r) => r.outcome !== 'unresolved');
+  const avg = avgEligible.length
+    ? avgEligible.reduce((acc, r) => acc + (Number.isFinite(r.bar.actual) ? r.bar.actual : 0), 0) / avgEligible.length
+    : null;
 
   // "Current streak" matches the same UI logic used in the timeline:
   // include today only when it has an explicit report.
@@ -1028,13 +1062,13 @@ const chartStats = computed(() => {
 
   // Period win streak: consecutive cadence periods meeting the goal.
   let currentPeriodStreak = 0;
-  for (let i = eligible.length - 1; i >= 0; i--) {
-    if (eligible[i].outcome !== 'success') break;
+  for (let i = withGoalOutcomes.length - 1; i >= 0; i--) {
+    if (withGoalOutcomes[i].outcome !== 'success') break;
     currentPeriodStreak += 1;
   }
   let bestPeriodStreak = 0;
   let run = 0;
-  for (const row of eligible) {
+  for (const row of withGoalOutcomes) {
     if (row.outcome === 'success') {
       run += 1;
       bestPeriodStreak = Math.max(bestPeriodStreak, run);
@@ -1048,8 +1082,8 @@ const chartStats = computed(() => {
     bestStreak,
     currentPeriodStreak,
     bestPeriodStreak,
-    met: success,
-    total,
+    met,
+    total: totalWithGoal,
     avg
   };
 });
@@ -1069,7 +1103,7 @@ const statsCards = computed(() => {
   const s = chartStats.value;
   if (!s) return [];
 
-  const avgLabel = isSingleDayCadence.value ? 'Avg / day' : 'Avg / period';
+  const avgLabel = isSingleDayCadence.value ? 'Avg / Day' : 'Avg / Period';
   const metValue = s.total ? `${s.met}/${s.total}` : '—';
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
@@ -1079,19 +1113,19 @@ const statsCards = computed(() => {
   // - Col 3: Met / Avg
   if (isSingleDayCadence.value) {
     return [
-      { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
-      { key: 'met', label: 'Met', value: metValue },
-      { key: 'streakBest', label: 'Best streak', value: formatNumberTrim(s.bestStreak) },
+      { key: 'streakCurrent', label: 'Current Streak', value: formatNumberTrim(s.currentStreak) },
+      { key: 'met', label: 'Goal Met', value: metValue },
+      { key: 'streakBest', label: 'Best Streak', value: formatNumberTrim(s.bestStreak) },
       { key: 'avg', label: avgLabel, value: avgValue }
     ];
   }
 
   return [
-    { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
-    { key: 'periodCurrent', label: 'Period wins', value: formatNumberTrim(s.currentPeriodStreak) },
-    { key: 'met', label: 'Met', value: metValue },
-    { key: 'streakBest', label: 'Best streak', value: formatNumberTrim(s.bestStreak) },
-    { key: 'periodBest', label: 'Best period', value: formatNumberTrim(s.bestPeriodStreak) },
+    { key: 'streakCurrent', label: 'Current Streak', value: formatNumberTrim(s.currentStreak) },
+    { key: 'periodCurrent', label: 'Period Streak', value: formatNumberTrim(s.currentPeriodStreak) },
+    { key: 'met', label: 'Goal Met', value: metValue },
+    { key: 'streakBest', label: 'Best Streak', value: formatNumberTrim(s.bestStreak) },
+    { key: 'periodBest', label: 'Best Period Streak', value: formatNumberTrim(s.bestPeriodStreak) },
     { key: 'avg', label: avgLabel, value: avgValue }
   ];
 });
@@ -1253,24 +1287,31 @@ function formatMonthShort(key: DateKey): string {
         </div>
 
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <div />
+          <div class="flex items-end justify-start gap-3">
+            <div class="flex flex-col items-start gap-2">
+              <div class="text-xs text-muted uppercase tracking-widest">Goal</div>
+              <div class="text-sm font-medium text-default leading-tight tabular-nums">
+                {{ goalDisplay?.value ?? '—' }}
+              </div>
+            </div>
+          </div>
 
           <div class="flex items-center justify-center gap-3">
             <UButton
               icon="i-lucide-chevron-left"
               color="neutral"
-              variant="outline"
+              variant="solid"
               size="xs"
               :disabled="!canStepBack"
               @click="stepBack"
             />
-            <div class="text-sm text-muted font-medium text-center tabular-nums uppercase tracking-widest min-w-[12ch]">
+            <div class="text-md text-default font-light text-center tracking-wider tabular-nums min-w-[10ch]">
               {{ windowFromTo?.label ?? '' }}
             </div>
             <UButton
               icon="i-lucide-chevron-right"
               color="neutral"
-              variant="outline"
+              variant="solid"
               size="xs"
               :disabled="!canStepForward"
               @click="stepForward"
@@ -1404,16 +1445,27 @@ function formatMonthShort(key: DateKey): string {
 	
 	              <div
 	                v-if="goalValue != null"
-	                class="absolute left-0 right-0 pointer-events-none"
+	                class="absolute left-0 right-0"
 	                :style="{ top: `${yForValue(goalValue)}px`, transform: 'translateY(-50%)' }"
 		              >
-		                <div class="flex w-full ml-1 gap-1 justify-center" style="grid-template-columns: 1fr auto 1fr">
-		                  <div />
-                        <div class="text-primary text-xs uppercase tracking-widest">
+                  <UTooltip :ui="{ content: 'max-w-xs' }">
+                    <template #content>
+                      <div class="flex flex-col gap-1">
+                        <div class="text-xs font-semibold text-default">
+                          {{ goalDisplay?.tooltipTitle ?? 'Goal' }}
+                        </div>
+                        <div class="text-xs text-muted tabular-nums">
+                          {{ goalDisplay?.tooltipValue ?? '' }}
+                        </div>
+                      </div>
+                    </template>
+		                <div class="pointer-events-auto flex w-full ml-1 gap-1 justify-center">
+                      <div class="text-primary text-xs uppercase tracking-widest">
 			                    <span>Goal</span>
 			                  </div>
-                        <UIcon name="i-lucide-move-right" class="align-right justify-right items-right text-primary text-sm" />
+                      <UIcon name="i-lucide-move-right" class="text-primary text-sm" />
 		                </div>
+                  </UTooltip>
 		              </div>
 		            </div>
 
@@ -1456,11 +1508,22 @@ function formatMonthShort(key: DateKey): string {
 	                      :style="{ top: `${yForValue(tick)}px` }"
 	                    />
 
-	                    <div
-	                      v-if="goalValue != null"
-	                      class="absolute inset-x-0 border-t border-dashed border-primary/70"
-	                      :style="{ top: `${yForValue(goalValue)}px` }"
-	                    />
+                      <UTooltip v-if="goalValue != null" :ui="{ content: 'max-w-xs' }">
+                        <template #content>
+                          <div class="flex flex-col gap-1">
+                            <div class="text-xs font-semibold text-default">
+                              {{ goalDisplay?.tooltipTitle ?? 'Goal' }}
+                            </div>
+                            <div class="text-xs text-muted tabular-nums">
+                              {{ goalDisplay?.tooltipValue ?? '' }}
+                            </div>
+                          </div>
+                        </template>
+                        <div
+                          class="pointer-events-auto absolute inset-x-0 border-t border-dashed border-primary/70"
+                          :style="{ top: `${yForValue(goalValue)}px` }"
+                        />
+                      </UTooltip>
 
 	                    <div class="h-full flex items-end">
 	                      <div class="w-full flex items-end" :class="barJustifyClass">
