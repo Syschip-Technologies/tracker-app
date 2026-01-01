@@ -1070,20 +1070,30 @@ const statsCards = computed(() => {
   if (!s) return [];
 
   const avgLabel = isSingleDayCadence.value ? 'Avg / day' : 'Avg / period';
-  const cards: Array<{ key: string; label: string; value: string }> = [];
+  const metValue = s.total ? `${s.met}/${s.total}` : '—';
+  const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
-  cards.push({ key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) });
-  cards.push({ key: 'streakBest', label: 'Best streak', value: formatNumberTrim(s.bestStreak) });
-
-  if (!isSingleDayCadence.value) {
-    cards.push({ key: 'periodCurrent', label: 'Period wins', value: formatNumberTrim(s.currentPeriodStreak) });
-    cards.push({ key: 'periodBest', label: 'Best period', value: formatNumberTrim(s.bestPeriodStreak) });
+  // Order cards row-major so paired stats land in the same column:
+  // - Col 1: Streak / Best streak
+  // - Col 2: Period wins / Best period (omitted for 1-day cadence)
+  // - Col 3: Met / Avg
+  if (isSingleDayCadence.value) {
+    return [
+      { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
+      { key: 'met', label: 'Met', value: metValue },
+      { key: 'streakBest', label: 'Best streak', value: formatNumberTrim(s.bestStreak) },
+      { key: 'avg', label: avgLabel, value: avgValue }
+    ];
   }
 
-  cards.push({ key: 'met', label: 'Met', value: s.total ? `${s.met}/${s.total}` : '—' });
-  cards.push({ key: 'avg', label: avgLabel, value: s.avg == null ? '—' : formatSummaryValue(s.avg) });
-
-  return cards;
+  return [
+    { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
+    { key: 'periodCurrent', label: 'Period wins', value: formatNumberTrim(s.currentPeriodStreak) },
+    { key: 'met', label: 'Met', value: metValue },
+    { key: 'streakBest', label: 'Best streak', value: formatNumberTrim(s.bestStreak) },
+    { key: 'periodBest', label: 'Best period', value: formatNumberTrim(s.bestPeriodStreak) },
+    { key: 'avg', label: avgLabel, value: avgValue }
+  ];
 });
 
 const ensureChartLoaded = async () => {
@@ -1365,10 +1375,9 @@ function formatMonthShort(key: DateKey): string {
             :key="card.key"
             class="rounded-md border border-default/25 bg-neutral-500/10 px-3 py-2"
           >
-            <div class="mx-auto grid w-fit grid-cols-[6.5rem_0.75rem_auto] items-baseline">
-              <span class="text-xs text-muted text-right">{{ card.label }}</span>
-              <span class="text-xs text-muted text-center">:</span>
-              <span class="text-sm font-semibold text-default text-left">{{ card.value }}</span>
+            <div class="flex flex-col items-center justify-center gap-1">
+              <div class="text-xs text-muted">{{ card.label }}</div>
+              <div class="text-sm font-semibold text-default">{{ card.value }}</div>
             </div>
           </div>
         </div>
