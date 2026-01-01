@@ -2334,14 +2334,13 @@ async function handleDeleteHabit(habit: Habit) {
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
                       <UTooltip
                         v-if="habit.description?.trim()"
+                        :text="habit.description"
                         :content="{ side: 'bottom' }"
-                        :ui="{ content: 'z-[9999] max-w-xs' }"
+                        :ui="{
+                          content: 'z-[9999] max-w-xs h-auto',
+                          text: 'whitespace-pre-line break-words'
+                        }"
                       >
-                        <template #content>
-                          <div class="text-xs text-default whitespace-pre-line break-words">
-                            {{ habit.description }}
-                          </div>
-                        </template>
                         <span class="cursor-help">{{ habit.title }}</span>
                       </UTooltip>
                       <span v-else>{{ habit.title }}</span>
