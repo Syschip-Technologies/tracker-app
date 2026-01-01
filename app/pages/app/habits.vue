@@ -1393,9 +1393,9 @@ const bandFillClass = (span: HabitPeriodSpan): string => {
   // Match the same edge semantics as the previous band indicator:
   // open edges stay square so the period reads as continuing off-screen/future.
   if (leftOpen && rightOpen) return 'rounded-none';
-  if (leftOpen) return 'rounded-r-full rounded-l-none';
-  if (rightOpen) return 'rounded-l-full rounded-r-none';
-  return 'rounded-full';
+  if (leftOpen) return 'rounded-r-xl rounded-l-none';
+  if (rightOpen) return 'rounded-l-xl rounded-r-none';
+  return 'rounded-xl';
 };
 
 const bandFillStyle = (span: HabitPeriodSpan) => {
@@ -2226,7 +2226,7 @@ async function handleDeleteHabit(habit: Habit) {
               <div class="h-full w-full flex items-center justify-center">
                 <div class="h-10 flex items-center justify-center gap-2 select-none">
 	                  <span class="text-md tracking-wide font-medium text-default">Total Streak :</span>
-	                  <span class="flex items-center gap-1 text-md font-semibold text-default">
+	                  <span class="flex items-center gap-0.5 text-md font-semibold text-default">
 		                    <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
 	                    <span class="tabular-nums">{{ totalStreakCount }}</span>
 	                  </span>
@@ -2329,8 +2329,8 @@ async function handleDeleteHabit(habit: Habit) {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="flex justify-between py-5 gap-6">
-                  <div class="flex w-fit grid grid-rows-2 items-center ">
+                <div class="flex justify-between py-4 gap-6">
+                  <div class="flex w-fit grid grid-rows-2 gap-1 items-center ">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
                       <span>{{ habit.title }}</span>
                     </div>
@@ -2351,7 +2351,7 @@ async function handleDeleteHabit(habit: Habit) {
 	                  <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
 	                    <div
 	                      v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-	                      class="flex items-center align-center text-sm font-semibold text-muted gap-1 "
+	                      class="flex items-center align-center text-sm font-semibold text-muted gap-0.5 "
 	                    >
 		                      <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
 	                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
@@ -2394,7 +2394,7 @@ async function handleDeleteHabit(habit: Habit) {
                       >
 				                        <UTooltip
 				                          :text="formatHabitPeriodTooltip(habit, span) || undefined"
-				                          :content="{ side: 'top', sideOffset: 10, collisionPadding: 8 }"
+				                          :content="{ side: 'bottom'}"
 				                          :ui="{ content: 'z-[9999] max-w-xs' }"
 				                        >
 					                          <div
@@ -2417,7 +2417,7 @@ async function handleDeleteHabit(habit: Habit) {
 	                      <UTooltip
 	                        v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
 	                        :text="formatHabitDayTooltip(habit, d) || undefined"
-	                        :content="{ side: 'top', sideOffset: 10, collisionPadding: 8 }"
+	                        :content="{ side: 'bottom'}"
 	                        :ui="{ content: 'z-[9999] max-w-xs' }"
 	                      >
 		                          <button
