@@ -1532,7 +1532,7 @@ function formatMonthShort(key: DateKey): string {
           </div>
         </div>
 
-        <div class="border-b border-default/40" />
+        <div class="border-b border-default/30" />
 
         <div
           v-if="statsCards.length"
@@ -1542,7 +1542,7 @@ function formatMonthShort(key: DateKey): string {
           <div
             v-for="card in statsCards"
             :key="card.key"
-            class="rounded-md border border-default/25 tracking-wider bg-neutral-500/10 px-3 py-2"
+            class="rounded-md border border-primary/15 bg-primary/5 tracking-wider px-3 py-2 dark:border-primary/20 dark:bg-primary/10"
           >
             <div class="flex flex-col items-center justify-center gap-1">
               <div class="text-xs text-muted">{{ card.label }}</div>
@@ -1551,7 +1551,7 @@ function formatMonthShort(key: DateKey): string {
           </div>
         </div>
 
-        <div v-if="error" class="rounded-md border border-default/25 bg-neutral-500/10 p-3 text-sm text-default">
+        <div v-if="error" class="rounded-md border border-primary/15 bg-primary/5 p-3 text-sm text-default dark:border-primary/20 dark:bg-primary/10">
           {{ error }}
         </div>
 
