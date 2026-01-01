@@ -1,4 +1,5 @@
 import type { HabitCreateInput, HabitConfigInput, Habit } from '~/lib/domain/habits'
+import { todayKey as localTodayKey } from '~/utils/dates'
 
 const HABITS_STORAGE_KEY = 'tracker.habits';
 const HABITS_LAST_KEY = 'tracker.habits.last';
@@ -289,7 +290,12 @@ export function useHabitsApi() {
     const nextCreate = mapModalToCreate(modalHabit);
     const nextConfig = nextCreate.config;
     nextConfig.applyScope = opts.applyScope ?? 'future';
-    nextConfig.effectiveFrom = nextConfig.effectiveFrom ?? orig.startDate;
+    // Align config effective dates to the user's local day key.
+    // Otherwise UTC-based effectiveFrom can be off by ~1 day for some users,
+    // causing charts (and other dateKey-based views) to pick an older config.
+    nextConfig.effectiveFrom = nextConfig.applyScope === 'history'
+      ? (modalHabit.startDate ?? orig.startDate)
+      : localTodayKey();
 
     const patch: Partial<HabitCreateInput> = {};
     if (modalHabit.title && modalHabit.title !== orig.title) patch.title = modalHabit.title;
