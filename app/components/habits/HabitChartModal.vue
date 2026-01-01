@@ -1117,7 +1117,11 @@ const statsCards = computed(() => {
   if (!s) return [];
 
   const avgLabel = isSingleDayCadence.value ? 'Avg / Day' : 'Avg / Period';
-  const metValue = s.total ? `${s.met}/${s.total}` : '—';
+  const metValue = (() => {
+    if (!s.total) return '—';
+    const pct = Math.round((s.met / s.total) * 100);
+    return `${s.met}/${s.total} (${pct}%)`;
+  })();
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
   // Order cards row-major so paired stats land in the same column:
@@ -1442,16 +1446,16 @@ function formatMonthShort(key: DateKey): string {
 
 		        <div v-else class="mt-5 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
 	          <div
-	            class="grid gap-2 items-start flex-1 min-h-0"
+	            class="grid gap-2 flex-1 min-h-0"
 	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
 	          >
 		            <!-- Y axis title gutter -->
 		            <div class="relative" :style="{ height: `${chartHeight}px` }">
 		              <div
-		                class="absolute left-0 right-0 top-1/2 flex items-center justify-center"
+		                class="absolute left-0 right-0 top-1/2 flex items-center justify-left"
 		                :style="{ transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
 		              >
-		                <div class="w-fit text-center text-xs uppercase tracking-widest text-wrap">
+		                <div class="w-fit text-left text-xs uppercase tracking-widest text-wrap">
 		                  {{ axisTitles.y }}
 		                </div>
 		              </div>
@@ -1472,7 +1476,7 @@ function formatMonthShort(key: DateKey): string {
                     <template #content>
                       <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
                     </template>
-		                <div class="pointer-events-auto flex w-full ml-1 gap-1 justify-center">
+		                <div class="pointer-events-auto flex w-full gap-1 justify-center">
                       <div class="text-primary text-xs uppercase tracking-widest">
 			                    <span>Goal</span>
 			                  </div>
