@@ -100,8 +100,15 @@ export function useJournalScope() {
       nextMonth = 12;
       nextYear -= 1;
     }
-    setJournalMonth(nextMonth);
-    setJournalYear(nextYear);
+    // Important: set year first when crossing a year boundary.
+    // Otherwise `setJournalMonth(12)` while still on the current year (e.g. Jan)
+    // can be clamped down to the current month, producing an incorrect result.
+    if (nextYear !== year.value) {
+      setJournalYear(nextYear);
+      setJournalMonth(nextMonth);
+    } else {
+      setJournalMonth(nextMonth);
+    }
     if (!availableYearsState.value.includes(nextYear)) {
       setAvailableYears([...availableYearsState.value, nextYear]);
     }
@@ -120,8 +127,12 @@ export function useJournalScope() {
       setJournalMonth(currentMonth);
       return;
     }
-    setJournalMonth(nextMonth);
-    setJournalYear(nextYear);
+    if (nextYear !== year.value) {
+      setJournalYear(nextYear);
+      setJournalMonth(nextMonth);
+    } else {
+      setJournalMonth(nextMonth);
+    }
     if (!availableYearsState.value.includes(nextYear)) {
       setAvailableYears([...availableYearsState.value, nextYear]);
     }
