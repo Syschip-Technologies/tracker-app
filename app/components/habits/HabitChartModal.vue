@@ -588,6 +588,11 @@ const goalSummaryText = computed(() => {
   return `${dir === 'at-most' ? 'At most' : 'At least'} ${goalValueText()} ${cadenceFromCfg()}`;
 });
 
+const goalTooltipUi = {
+  content: 'z-[200] max-w-sm h-auto items-start py-2',
+  text: 'whitespace-normal'
+};
+
 const yAxisTitleShiftPx = computed(() => {
   const g = goalValue.value;
   if (g == null) return 0;
@@ -1459,7 +1464,7 @@ function formatMonthShort(key: DateKey): string {
 	                class="absolute left-0 right-0"
 	                :style="{ top: `${yForValue(goalValue)}px`, transform: 'translateY(-50%)' }"
 		              >
-                  <UTooltip :ui="{ content: 'max-w-xs' }">
+                  <UTooltip :ui="goalTooltipUi">
                     <template #content>
                       <div class="flex flex-col gap-1">
                         <div class="text-xs font-semibold text-default">Goal</div>
@@ -1519,7 +1524,7 @@ function formatMonthShort(key: DateKey): string {
                         <!-- Keep the goal line at the exact y-value; use a separate hover target. -->
                         <div class="pointer-events-none w-full border-t border-dashed border-primary/70" />
                         <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-auto">
-                          <UTooltip :ui="{ content: 'max-w-xs z-[120]' }">
+                          <UTooltip :ui="goalTooltipUi">
                             <template #content>
                               <div class="flex flex-col gap-1">
                                 <div class="text-xs font-semibold text-default">Goal</div>
