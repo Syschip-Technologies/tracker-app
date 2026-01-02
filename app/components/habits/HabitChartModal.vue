@@ -1556,7 +1556,7 @@ const statsMoreChips = computed<StatChip[]>(() => {
 const statsMoreMenuItems = computed<DropdownMenuItem[][]>(() => {
   const items: DropdownMenuItem[] = statsMoreChips.value.map((c) => {
     const suffix = c.hint ? ` (${c.hint})` : '';
-    return { label: `${c.label}: ${c.value}${suffix}` };
+    return { label: `${c.label}: ${c.value}${suffix}`, onSelect: () => {} };
   });
   return items.length ? [items] : [];
 });
