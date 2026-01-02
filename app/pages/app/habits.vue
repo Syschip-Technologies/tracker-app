@@ -8,6 +8,8 @@ import { todayKey as makeTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'habits' });
 
+const { habitsShowTotalStreak } = useUserPreferences();
+
 const { removeHabit } = useHabitsManager();
 const habitsApi = useHabitsApi();
 const { items: habits, loading: habitsLoading } = habitsApi;
@@ -2219,14 +2221,14 @@ async function handleDeleteHabit(habit: Habit) {
               class="sticky z-20 backdrop-blur border-b border-r border-default/60"
             >
               <div class="h-full w-full flex items-center justify-center">
-                <div class="h-10 flex items-center justify-center gap-2 select-none">
-	                  <span class="text-md tracking-wide font-medium text-default">Total Streak :</span>
-	                  <span class="flex items-center gap-0.5 text-md font-semibold text-default">
-		                    <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
-	                    <span class="tabular-nums">{{ totalStreakCount }}</span>
-	                  </span>
-	                </div>
-	              </div>
+                <div v-if="habitsShowTotalStreak" class="h-10 flex items-center justify-center gap-2 select-none">
+                  <span class="text-md tracking-wide font-medium text-default">Total Streak :</span>
+                  <span class="flex items-center gap-0.5 text-md font-semibold text-default">
+                    <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
+                    <span class="tabular-nums">{{ totalStreakCount }}</span>
+                  </span>
+                </div>
+              </div>
             </div>
             <div class="border-b border-default/40">
               <div
