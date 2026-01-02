@@ -1386,11 +1386,11 @@ type StatChip = {
   key: string;
   label: string;
   value: string;
-  hint?: string | null;
-  labelHint?: string | null;
+  hint?: string | null; // tooltip for value
+  labelHint?: string | null; // tooltip for label
 };
 
-const statsCards = computed<StatChip[]>(() => {
+const statsAllChips = computed<StatChip[]>(() => {
   const habit = activeHabit.value;
   const win = windowFromTo.value;
   const s = chartStats.value;
@@ -1405,15 +1405,7 @@ const statsCards = computed<StatChip[]>(() => {
     return { unit, interval };
   })();
 
-  const cadenceUnitLabelPlural = (() => {
-    if (cadenceInfo.interval !== 1) return 'periods';
-    if (cadenceInfo.unit === 'day') return 'days';
-    if (cadenceInfo.unit === 'week') return 'weeks';
-    if (cadenceInfo.unit === 'month') return 'months';
-    return 'periods';
-  })();
-
-  const metValue = (() => {
+  const metPct = (() => {
     if (!s.total) return '—';
     const pct = Math.round((s.met / s.total) * 100);
     return `${pct}%`;
@@ -1434,6 +1426,8 @@ const statsCards = computed<StatChip[]>(() => {
   const cadenceGoalChip = (() => {
     if (isSingleDayCadence.value) return null;
 
+    // Anchor the "goal progress" chip on the period that contains "today" when visible,
+    // otherwise on the last day in the currently displayed range.
     const anchor = (win.from <= today.value && today.value <= win.to) ? today.value : win.to;
     const cfgForAnchor = (anchor === today.value) ? (habit.currentConfig ?? null) : effectiveConfigFor(anchor);
     const effective = habitWithConfig(habit, cfgForAnchor);
@@ -1450,13 +1444,13 @@ const statsCards = computed<StatChip[]>(() => {
       return formatNumberTrim(value);
     };
 
-    const periodLabel = (cadenceInfo.interval === 1 && (cadenceInfo.unit === 'week' || cadenceInfo.unit === 'month' || cadenceInfo.unit === 'day'))
+    const label = (cadenceInfo.interval === 1 && (cadenceInfo.unit === 'week' || cadenceInfo.unit === 'month' || cadenceInfo.unit === 'day'))
       ? `${capitalize(cadenceInfo.unit)} goal`
       : 'Cadence goal';
 
     return {
       key: 'cadenceGoal',
-      label: periodLabel,
+      label,
       value: `${formatWithCfg(status.actual)}/${formatWithCfg(status.required)}`,
       hint: `${formatDateCompact(status.start as DateKey)} – ${formatDateCompact(status.end as DateKey)}`,
       labelHint: 'Progress in the current cadence period.'
@@ -1464,13 +1458,12 @@ const statsCards = computed<StatChip[]>(() => {
   })();
 
   const chips: StatChip[] = [];
-
   if (cadenceGoalChip) chips.push(cadenceGoalChip);
 
   chips.push({
     key: 'goalMet',
     label: 'Goal met',
-    value: metValue,
+    value: metPct,
     hint: metHint,
     labelHint: 'Percent of periods in this range where the goal was met.'
   });
@@ -1491,23 +1484,21 @@ const statsCards = computed<StatChip[]>(() => {
     });
   }
 
-  if (!isSingleDayCadence.value) {
-    if (s.currentPeriodStreak > 0) {
-      chips.push({
-        key: 'cadenceStreak',
-        label: 'Cadence streak',
-        value: `${formatNumberTrim(s.currentPeriodStreak)} ${cadenceUnitLabelPlural}`,
-        labelHint: 'Consecutive cadence periods where the goal was met.'
-      });
-    }
-    if (s.bestPeriodStreak > 0) {
-      chips.push({
-        key: 'bestCadence',
-        label: 'Best cadence',
-        value: `${formatNumberTrim(s.bestPeriodStreak)} ${cadenceUnitLabelPlural}`,
-        labelHint: 'Best cadence streak within the selected range.'
-      });
-    }
+  if (!isSingleDayCadence.value && s.currentPeriodStreak > 0) {
+    chips.push({
+      key: 'cadenceStreak',
+      label: 'Cadence streak',
+      value: `${formatNumberTrim(s.currentPeriodStreak)} periods`,
+      labelHint: 'Consecutive cadence periods where the goal was met.'
+    });
+  }
+  if (!isSingleDayCadence.value && s.bestPeriodStreak > 0) {
+    chips.push({
+      key: 'bestCadence',
+      label: 'Best cadence',
+      value: `${formatNumberTrim(s.bestPeriodStreak)} periods`,
+      labelHint: 'Best cadence streak within the selected range.'
+    });
   }
 
   chips.push({
@@ -1521,43 +1512,37 @@ const statsCards = computed<StatChip[]>(() => {
 });
 
 const statsPrimaryChips = computed<StatChip[]>(() => {
-  const all = statsCards.value;
+  const all = statsAllChips.value;
   if (!all.length) return [];
 
   const want = new Set<string>();
   if (isSingleDayCadence.value) {
-    // Keep the core story: outcome over time + streak context.
     want.add('goalMet');
     want.add('dailyStreak');
     want.add('bestDaily');
     want.add('avg');
   } else {
-    // Cadence habits: anchor on the current period progress + goal met rate.
     want.add('cadenceGoal');
     want.add('goalMet');
     want.add('dailyStreak');
     want.add('avg');
   }
 
-  const primary: StatChip[] = [];
+  const out: StatChip[] = [];
   for (const chip of all) {
-    if (want.has(chip.key)) primary.push(chip);
+    if (want.has(chip.key)) out.push(chip);
   }
-
-  // If "bestDaily" doesn't exist (e.g. 0), keep the row compact.
-  return primary;
-});
-
-const statsMoreChips = computed<StatChip[]>(() => {
-  const primaryKeys = new Set(statsPrimaryChips.value.map((c) => c.key));
-  return statsCards.value.filter((c) => !primaryKeys.has(c.key));
+  return out;
 });
 
 const statsMoreMenuItems = computed<DropdownMenuItem[][]>(() => {
-  const items: DropdownMenuItem[] = statsMoreChips.value.map((c) => {
-    const suffix = c.hint ? ` (${c.hint})` : '';
-    return { label: `${c.label}: ${c.value}${suffix}`, onSelect: () => {} };
-  });
+  const primaryKeys = new Set(statsPrimaryChips.value.map((c) => c.key));
+  const items: DropdownMenuItem[] = statsAllChips.value
+    .filter((c) => !primaryKeys.has(c.key))
+    .map((c) => {
+      const suffix = c.hint ? ` (${c.hint})` : '';
+      return { label: `${c.label}: ${c.value}${suffix}`, onSelect: () => {} };
+    });
   return items.length ? [items] : [];
 });
 
