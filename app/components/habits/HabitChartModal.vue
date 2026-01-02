@@ -1780,11 +1780,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div v-if="statsGroups" class="flex items-center justify-center overflow-x-auto pb-1">
           <div class="flex items-center justify-center gap-4 w-max px-1">
-            <div class="inline-flex items-center gap-3 rounded-full border border-default/40 bg-default/10 px-4 py-1.5 whitespace-nowrap">
-              <template v-for="(item, idx) in statsGroups.current" :key="item.key">
+            <div class="inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/35 dark:bg-primary/15">
+              <template v-for="(item, idx) in statsGroups.streak" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                  <UTooltip v-if="item.hint" :text="item.hint">
+                  <UTooltip v-if="item.hint" :text="item.hint" :content="statsTooltipContent">
                     <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
                   </UTooltip>
                   <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
@@ -1792,7 +1792,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
                 <!-- Visual separator between current streak and period streak (when present). -->
                 <div
-                  v-if="idx === 0 && statsGroups.current.length > 1 && statsGroups.current[1]?.key === 'periodStreak'"
+                  v-if="idx === 0 && statsGroups.streak.length > 1 && statsGroups.streak[1]?.key === 'periodStreak'"
                   class="h-4 w-px bg-default/50"
                 />
               </template>
@@ -1802,7 +1802,22 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               <template v-for="item in statsGroups.best" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                  <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  <UTooltip v-if="item.hint" :text="item.hint" :content="statsTooltipContent">
+                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  </UTooltip>
+                  <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                </div>
+              </template>
+            </div>
+
+            <div class="inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/35 dark:bg-primary/15">
+              <template v-for="item in statsGroups.summary" :key="item.key">
+                <div class="inline-flex items-baseline gap-2">
+                  <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+                  <UTooltip v-if="item.hint" :text="item.hint" :content="statsTooltipContent">
+                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  </UTooltip>
+                  <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
                 </div>
               </template>
             </div>
