@@ -858,10 +858,7 @@ const formatAxisValue = (value: number): string => {
   const m = cfg?.measured;
   if (!m) return formatNumberTrim(value);
   if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    const unit = m.goalUnit || m.unit || '';
-    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(value, unit);
-    return formatTimeSecondsSmart(value, m.timeFormat);
+    return formatTimeScalarForChart(value, m);
   }
   return formatNumberTrim(value);
 };
@@ -878,10 +875,7 @@ const formatSummaryValue = (value: number): string => {
     return `${formatNumberTrim(value)} ${plural}`;
   }
   if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    const unit = m.goalUnit || m.unit || '';
-    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(value, unit);
-    return formatTimeSecondsSmart(value, m.timeFormat);
+    return formatTimeScalarForChart(value, m);
   }
   const unit = m.goalUnit || m.unit || '';
   const n = formatNumberTrim(value);
@@ -903,10 +897,7 @@ const formatActual = (bar: ChartBar): string => {
     return `${formatNumberTrim(bar.actual)} ${plural}`;
   }
   if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    const unit = m.goalUnit || m.unit || '';
-    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(bar.actual, unit);
-    return formatTimeSecondsSmart(bar.actual, m.timeFormat);
+    return formatTimeScalarForChart(bar.actual, m);
   }
   const unit = m.goalUnit || m.unit || '';
   const n = formatNumberTrim(bar.actual);
@@ -930,10 +921,7 @@ const formatGoal = (bar: ChartBar): string | null => {
     return `${formatNumberTrim(g)} ${plural}`;
   }
   if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    const unit = m.goalUnit || m.unit || '';
-    if (fmt === 'minutes' || fmt === 'hours') return formatTimeValueShort(g, unit);
-    return formatTimeSecondsSmart(g, m.timeFormat);
+    return formatTimeScalarForChart(g, m);
   }
   const unit = m.goalUnit || m.unit || '';
   const n = formatNumberTrim(g);
@@ -1022,8 +1010,10 @@ const dayActualValue = (dateKey: DateKey): number => {
         return acc + hh * 3600 + mm * 60 + ss;
       }, 0);
     }
-    // minutes/hours stored as valueNumber in selected unit
-    return list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
+    if (fmt === 'minutes') return list.reduce((acc, e) => acc + (Number(e.valueNumber ?? 0) * 60), 0);
+    if (fmt === 'hours') return list.reduce((acc, e) => acc + (Number(e.valueNumber ?? 0) * 3600), 0);
+    // Unknown scalar time format; assume seconds.
+    return list.reduce((acc, e) => acc + (Number(e.valueNumber ?? 0)), 0);
   }
 
   // distance/volume/weight/energy/money (and quantity-style units)
@@ -1255,7 +1245,7 @@ const statsCards = computed(() => {
   // - Col 3: Met / Avg
   if (isSingleDayCadence.value) {
     return [
-      { key: 'streakCurrent', label: 'Current Streak', value: formatNumberTrim(s.currentStreak) },
+      { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
       { key: 'met', label: 'Goal Met', value: metValue },
       { key: 'streakBest', label: 'Best Streak', value: formatNumberTrim(s.bestStreak) },
       { key: 'avg', label: avgLabel, value: avgValue }
@@ -1263,7 +1253,7 @@ const statsCards = computed(() => {
   }
 
   return [
-    { key: 'streakCurrent', label: 'Current Streak', value: formatNumberTrim(s.currentStreak) },
+    { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
     { key: 'periodCurrent', label: 'Period Streak', value: formatNumberTrim(s.currentPeriodStreak) },
     { key: 'met', label: 'Goal Met', value: metValue },
     { key: 'streakBest', label: 'Best Streak', value: formatNumberTrim(s.bestStreak) },
@@ -1408,6 +1398,14 @@ function formatDateLong(key: DateKey): string {
 function formatMonthShort(key: DateKey): string {
   const [y, m] = key.split('-').map((p) => parseInt(p, 10));
   return new Date(y, (m || 1) - 1, 1).toLocaleDateString(undefined, { month: 'short' });
+}
+
+function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitConfigVersion['measured']>): string {
+  const fmt = String(cfg.timeFormat ?? '').toLowerCase();
+  const unit = cfg.goalUnit || cfg.unit || '';
+  if (fmt === 'minutes') return formatTimeValueShort(valueSeconds / 60, unit || 'm');
+  if (fmt === 'hours') return formatTimeValueShort(valueSeconds / 3600, unit || 'h');
+  return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
 }
 </script>
 
