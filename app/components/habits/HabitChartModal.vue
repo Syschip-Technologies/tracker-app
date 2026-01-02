@@ -1342,12 +1342,6 @@ onBeforeUpdate(() => {
 
 const allStatsCards = computed(() => statsGroups.value.flat());
 
-const registerStatsCardEl = (el: unknown) => {
-  if (el instanceof HTMLElement) {
-    statsCardEls.value.push(el);
-  }
-};
-
 const recomputeStatsCardWidth = () => {
   const row = statsRowEl.value;
   const cards = statsCardEls.value;
@@ -1359,15 +1353,15 @@ const recomputeStatsCardWidth = () => {
   const maxIntrinsic = Math.max(...cards.map((el) => el.scrollWidth));
   const rowW = row.clientWidth;
   const cardCount = allStatsCards.value.length;
-  const dividerCount = Math.max(0, statsGroups.value.length - 1);
-  const dividerMX = 24; // mx-3 (left+right)
-  const dividerW = 1;
-  const gapPx = 8; // gap-2
-  const internalGapCount = statsGroups.value.reduce((acc, g) => acc + Math.max(0, g.length - 1), 0);
 
-  const overhead = dividerCount * (dividerMX + dividerW) + internalGapCount * gapPx;
-  const perCardCap = cardCount > 0 ? Math.floor((rowW - overhead) / cardCount) : 0;
-  statsCardWidthPx.value = Math.max(0, Math.min(maxIntrinsic, perCardCap));
+  // Compute the non-card width (gaps/divider margins/etc.) from actual layout
+  // so we don't drift when font-size or spacing tokens change.
+  const cardRenderedWidth = cards.reduce((acc, el) => acc + el.getBoundingClientRect().width, 0);
+  const nonCardWidth = Math.max(0, row.scrollWidth - cardRenderedWidth);
+
+  const perCardCap = cardCount > 0 ? Math.floor((rowW - nonCardWidth) / cardCount) : 0;
+  // Safety margin to avoid 1px overflow due to rounding/subpixels.
+  statsCardWidthPx.value = Math.max(0, Math.min(maxIntrinsic, perCardCap - 1));
 };
 
 watch(
@@ -1665,7 +1659,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               <div
                 v-for="item in group"
                 :key="item.key"
-                :ref="registerStatsCardEl"
+                :ref="(el) => { if (el) statsCardEls.push(el as HTMLElement) }"
                 class="min-w-0 rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
                 :style="statsCardWidthPx ? { width: `${statsCardWidthPx}px` } : undefined"
               >
