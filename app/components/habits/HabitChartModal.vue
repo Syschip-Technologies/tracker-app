@@ -242,7 +242,8 @@ const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean =
 
   const fit = smallestFullFitPreset.value;
   if (!fit) return false;
-  return recentPresetOrder[preset] > recentPresetOrder[fit];
+  // Disable presets that are too *small* to include the full dataset.
+  return recentPresetOrder[preset] < recentPresetOrder[fit];
 };
 
 const selectRecentPreset = (preset: RecentPreset) => {
@@ -1454,6 +1455,9 @@ watch(
         if (cachedErr) error.value = cachedErr;
         loading.value = false;
       }
+      // Let reactive cache updates (meta/configs) flush before choosing the
+      // final default range preset.
+      await nextTick();
       range.value = { kind: 'recent', preset: defaultPreset.value };
       offset.value = 0;
       await nextTick();
