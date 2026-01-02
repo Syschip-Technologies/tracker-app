@@ -1382,36 +1382,183 @@ const isSingleDayCadence = computed(() => {
   return bounds.start === bounds.end;
 });
 
-const statsCards = computed(() => {
-  const s = chartStats.value;
-  if (!s) return [];
+type StatChip = {
+  key: string;
+  label: string;
+  value: string;
+  hint?: string | null;
+  labelHint?: string | null;
+};
 
-  const avgLabel = isSingleDayCadence.value ? 'Avg/Day' : 'Avg/Period';
+const statsCards = computed<StatChip[]>(() => {
+  const habit = activeHabit.value;
+  const win = windowFromTo.value;
+  const s = chartStats.value;
+  if (!habit || !win || !s) return [];
+
+  const entryList = entriesMap.value[habit.id] ?? [];
+
+  const cadenceInfo = (() => {
+    const cfg = habit.currentConfig ?? null;
+    const unit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
+    const interval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
+    return { unit, interval };
+  })();
+
+  const cadenceUnitLabelPlural = (() => {
+    if (cadenceInfo.interval !== 1) return 'periods';
+    if (cadenceInfo.unit === 'day') return 'days';
+    if (cadenceInfo.unit === 'week') return 'weeks';
+    if (cadenceInfo.unit === 'month') return 'months';
+    return 'periods';
+  })();
+
   const metValue = (() => {
     if (!s.total) return '—';
     const pct = Math.round((s.met / s.total) * 100);
     return `${pct}%`;
   })();
-  const metHint = s.total ? `${s.met}/${s.total}` : null;
+  const metHint = s.total ? `${s.met}/${s.total} periods` : null;
+
+  const avgLabel = (() => {
+    if (isSingleDayCadence.value) return 'Avg/day';
+    if (cadenceInfo.interval === 1 && cadenceInfo.unit === 'week') return 'Avg/week';
+    if (cadenceInfo.interval === 1 && cadenceInfo.unit === 'month') return 'Avg/month';
+    return 'Avg/period';
+  })();
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
-  if (isSingleDayCadence.value) {
-    return [
-      { key: 'met', label: 'Met', value: metValue, hint: metHint },
-      { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
-      { key: 'streakBest', label: 'Best', value: formatNumberTrim(s.bestStreak) },
-      { key: 'avg', label: avgLabel, value: avgValue }
-    ];
+  const dailyStreakValue = `${formatNumberTrim(s.currentStreak)} day${s.currentStreak === 1 ? '' : 's'}`;
+  const bestDailyStreakValue = `${formatNumberTrim(s.bestStreak)} day${s.bestStreak === 1 ? '' : 's'}`;
+
+  const cadenceGoalChip = (() => {
+    if (isSingleDayCadence.value) return null;
+
+    const anchor = (win.from <= today.value && today.value <= win.to) ? today.value : win.to;
+    const cfgForAnchor = (anchor === today.value) ? (habit.currentConfig ?? null) : effectiveConfigFor(anchor);
+    const effective = habitWithConfig(habit, cfgForAnchor);
+    const status = getHabitPeriodStatus(effective, entryList, anchor);
+    if (status.required == null) return null;
+
+    const cfg = effective.currentConfig ?? null;
+    const formatWithCfg = (value: number): string => {
+      if (!cfg) return formatNumberTrim(value);
+      if (cfg.trackingMode === 'boolean') return formatNumberTrim(value);
+      const m = cfg.measured;
+      if (!m) return formatNumberTrim(value);
+      if (m.category === 'time') return formatTimeScalarForChart(value, m);
+      return formatNumberTrim(value);
+    };
+
+    const periodLabel = (cadenceInfo.interval === 1 && (cadenceInfo.unit === 'week' || cadenceInfo.unit === 'month' || cadenceInfo.unit === 'day'))
+      ? `${capitalize(cadenceInfo.unit)} goal`
+      : 'Cadence goal';
+
+    return {
+      key: 'cadenceGoal',
+      label: periodLabel,
+      value: `${formatWithCfg(status.actual)}/${formatWithCfg(status.required)}`,
+      hint: `${formatDateCompact(status.start as DateKey)} – ${formatDateCompact(status.end as DateKey)}`,
+      labelHint: 'Progress in the current cadence period.'
+    } satisfies StatChip;
+  })();
+
+  const chips: StatChip[] = [];
+
+  if (cadenceGoalChip) chips.push(cadenceGoalChip);
+
+  chips.push({
+    key: 'goalMet',
+    label: 'Goal met',
+    value: metValue,
+    hint: metHint,
+    labelHint: 'Percent of periods in this range where the goal was met.'
+  });
+
+  chips.push({
+    key: 'dailyStreak',
+    label: 'Daily streak',
+    value: dailyStreakValue,
+    labelHint: 'Consecutive days meeting the daily goal (today counts only if reported).'
+  });
+
+  if (s.bestStreak > 0) {
+    chips.push({
+      key: 'bestDaily',
+      label: 'Best daily',
+      value: bestDailyStreakValue,
+      labelHint: 'Best daily streak within the selected range.'
+    });
   }
 
-  return [
-    { key: 'met', label: 'Met', value: metValue, hint: metHint },
-    { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
-    { key: 'periodCurrent', label: 'Period', value: formatNumberTrim(s.currentPeriodStreak) },
-    { key: 'streakBest', label: 'Best', value: formatNumberTrim(s.bestStreak) },
-    { key: 'periodBest', label: 'Best Period', value: formatNumberTrim(s.bestPeriodStreak) },
-    { key: 'avg', label: avgLabel, value: avgValue }
-  ];
+  if (!isSingleDayCadence.value) {
+    if (s.currentPeriodStreak > 0) {
+      chips.push({
+        key: 'cadenceStreak',
+        label: 'Cadence streak',
+        value: `${formatNumberTrim(s.currentPeriodStreak)} ${cadenceUnitLabelPlural}`,
+        labelHint: 'Consecutive cadence periods where the goal was met.'
+      });
+    }
+    if (s.bestPeriodStreak > 0) {
+      chips.push({
+        key: 'bestCadence',
+        label: 'Best cadence',
+        value: `${formatNumberTrim(s.bestPeriodStreak)} ${cadenceUnitLabelPlural}`,
+        labelHint: 'Best cadence streak within the selected range.'
+      });
+    }
+  }
+
+  chips.push({
+    key: 'avg',
+    label: avgLabel,
+    value: avgValue,
+    labelHint: 'Average per day/period across the selected range.'
+  });
+
+  return chips;
+});
+
+const statsPrimaryChips = computed<StatChip[]>(() => {
+  const all = statsCards.value;
+  if (!all.length) return [];
+
+  const want = new Set<string>();
+  if (isSingleDayCadence.value) {
+    // Keep the core story: outcome over time + streak context.
+    want.add('goalMet');
+    want.add('dailyStreak');
+    want.add('bestDaily');
+    want.add('avg');
+  } else {
+    // Cadence habits: anchor on the current period progress + goal met rate.
+    want.add('cadenceGoal');
+    want.add('goalMet');
+    want.add('dailyStreak');
+    want.add('avg');
+  }
+
+  const primary: StatChip[] = [];
+  for (const chip of all) {
+    if (want.has(chip.key)) primary.push(chip);
+  }
+
+  // If "bestDaily" doesn't exist (e.g. 0), keep the row compact.
+  return primary;
+});
+
+const statsMoreChips = computed<StatChip[]>(() => {
+  const primaryKeys = new Set(statsPrimaryChips.value.map((c) => c.key));
+  return statsCards.value.filter((c) => !primaryKeys.has(c.key));
+});
+
+const statsMoreMenuItems = computed<DropdownMenuItem[][]>(() => {
+  const items: DropdownMenuItem[] = statsMoreChips.value.map((c) => {
+    const suffix = c.hint ? ` (${c.hint})` : '';
+    return { label: `${c.label}: ${c.value}${suffix}` };
+  });
+  return items.length ? [items] : [];
 });
 
 const initializing = ref(false);
@@ -1732,19 +1879,34 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div class="border-b border-default" />
 
-        <div v-if="statsCards.length" class="flex items-center justify-center overflow-x-auto pb-1">
+        <div v-if="statsPrimaryChips.length" class="flex items-center justify-center overflow-x-auto pb-1">
           <div class="flex items-center justify-center gap-2 w-max">
             <div
-              v-for="item in statsCards"
+              v-for="item in statsPrimaryChips"
               :key="item.key"
               class="inline-flex items-baseline gap-2 rounded-full border border-default/40 bg-default/10 px-3 py-1 whitespace-nowrap"
             >
-              <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+              <UTooltip v-if="item.labelHint" :text="item.labelHint">
+                <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+              </UTooltip>
+              <span v-else class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+
               <UTooltip v-if="item.hint" :text="item.hint">
                 <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
               </UTooltip>
               <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
             </div>
+
+            <UDropdownMenu v-if="statsMoreMenuItems.length" :items="statsMoreMenuItems">
+              <UButton
+                color="neutral"
+                variant="outline"
+                size="xs"
+                label="More"
+                trailing-icon="i-lucide-chevron-down"
+                class="rounded-full"
+              />
+            </UDropdownMenu>
           </div>
         </div>
 
