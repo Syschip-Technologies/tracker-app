@@ -1389,7 +1389,14 @@ type StatChip = {
   hint?: string | null; // tooltip for value
 };
 
-const statsGroups = computed((): { current: StatChip[]; best: StatChip[] } | null => {
+const statsTooltipContent = {
+  side: 'top',
+  sideOffset: 8,
+  collisionPadding: 8,
+  class: 'z-[200]'
+} as const;
+
+const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary: StatChip[] } | null => {
   const habit = activeHabit.value;
   const s = chartStats.value;
   if (!habit || !s) return null;
@@ -1421,19 +1428,36 @@ const statsGroups = computed((): { current: StatChip[]; best: StatChip[] } | nul
   const currentStreakValue = `${formatNumberTrim(s.currentStreak)} day${s.currentStreak === 1 ? '' : 's'}`;
   const bestStreakValue = `${formatNumberTrim(s.bestStreak)} day${s.bestStreak === 1 ? '' : 's'}`;
 
-  const current: StatChip[] = [
-    { key: 'currentStreak', label: 'Current streak', value: currentStreakValue },
-    ...(isCadence ? [{ key: 'periodStreak', label: 'Period streak', value: `${formatNumberTrim(s.currentPeriodStreak)}` }] : []),
-    { key: 'goalMet', label: 'Goal met', value: metPct, hint: metHint },
-    { key: 'avg', label: avgLabel, value: avgValue }
+  const streak: StatChip[] = [
+    { key: 'currentStreak', label: 'Current streak', value: currentStreakValue, hint: 'Consecutive days meeting the daily goal (today counts only if reported).' },
+    ...(isCadence
+      ? [{
+          key: 'periodStreak',
+          label: 'Period streak',
+          value: `${formatNumberTrim(s.currentPeriodStreak)}`,
+          hint: 'Consecutive cadence periods where the goal was met.'
+        }]
+      : [])
   ];
 
   const best: StatChip[] = [
-    { key: 'bestStreak', label: 'Best streak', value: bestStreakValue },
-    ...(isCadence ? [{ key: 'bestPeriod', label: 'Best period streak', value: `${formatNumberTrim(s.bestPeriodStreak)}` }] : [])
+    { key: 'bestStreak', label: 'Best streak', value: bestStreakValue, hint: 'Best daily streak within the selected range.' },
+    ...(isCadence
+      ? [{
+          key: 'bestPeriod',
+          label: 'Best period streak',
+          value: `${formatNumberTrim(s.bestPeriodStreak)}`,
+          hint: 'Best cadence streak within the selected range.'
+        }]
+      : [])
   ];
 
-  return { current, best };
+  const summary: StatChip[] = [
+    { key: 'goalMet', label: 'Goal met', value: metPct, hint: metHint },
+    { key: 'avg', label: avgLabel, value: avgValue, hint: 'Average value per cadence across the selected range.' }
+  ];
+
+  return { streak, best, summary };
 });
 
 const initializing = ref(false);
@@ -1756,7 +1780,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div v-if="statsGroups" class="flex items-center justify-center overflow-x-auto pb-1">
           <div class="flex items-center justify-center gap-4 w-max px-1">
-            <div class="inline-flex items-center gap-3 rounded-full border border-default/40 bg-neutral-800 px-4 py-1.5 whitespace-nowrap">
+            <div class="inline-flex items-center gap-3 rounded-full border border-default/40 bg-default/10 px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.current" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
