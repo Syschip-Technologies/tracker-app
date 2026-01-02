@@ -729,6 +729,7 @@ const yAxisTitleShiftPx = computed(() => {
 const recomputeLayout = () => {
   recomputeChartHeight();
   recomputeBarLayout();
+  recomputeStatsCardWidth();
 };
 
 const goalPath = computed(() => {
@@ -1299,6 +1300,48 @@ const statsGroups = computed(() => {
   ].map((pair) => pair.filter(Boolean));
 });
 
+const statsRowEl = ref<HTMLElement | null>(null);
+const statsCardEls = ref<HTMLElement[]>([]);
+const statsCardWidthPx = ref<number | null>(null);
+
+onBeforeUpdate(() => {
+  statsCardEls.value = [];
+});
+
+const allStatsCards = computed(() => statsGroups.value.flat());
+
+const recomputeStatsCardWidth = () => {
+  const row = statsRowEl.value;
+  const cards = statsCardEls.value;
+  if (!row || !cards.length) {
+    statsCardWidthPx.value = null;
+    return;
+  }
+
+  const maxIntrinsic = Math.max(...cards.map((el) => el.scrollWidth));
+  const rowW = row.clientWidth;
+  const cardCount = allStatsCards.value.length;
+  const dividerCount = Math.max(0, statsGroups.value.length - 1);
+  const dividerMX = 24; // mx-3 (left+right)
+  const dividerW = 1;
+  const gapPx = 8; // gap-2
+  const internalGapCount = statsGroups.value.reduce((acc, g) => acc + Math.max(0, g.length - 1), 0);
+
+  const overhead = dividerCount * (dividerMX + dividerW) + internalGapCount * gapPx;
+  const perCardCap = cardCount > 0 ? Math.floor((rowW - overhead) / cardCount) : 0;
+  statsCardWidthPx.value = Math.max(0, Math.min(maxIntrinsic, perCardCap));
+};
+
+watch(
+  [isOpen, statsGroups],
+  async () => {
+    if (!isOpen.value) return;
+    await nextTick();
+    recomputeStatsCardWidth();
+  },
+  { deep: true }
+);
+
 const initializing = ref(false);
 
 const scrollToEnd = async () => {
@@ -1576,13 +1619,15 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div class="border-b border-default" />
 
-        <div v-if="statsGroups.length" class="flex items-stretch justify-center gap-3 overflow-hidden">
+        <div v-if="statsGroups.length" ref="statsRowEl" class="flex items-stretch justify-center overflow-hidden">
           <template v-for="(group, idx) in statsGroups" :key="`sg-${idx}`">
             <div class="flex items-stretch gap-2 min-w-0">
               <div
                 v-for="item in group"
                 :key="item.key"
-                class="min-w-0 flex-1 rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
+                :ref="(el) => { if (el) statsCardEls.push(el as HTMLElement) }"
+                class="min-w-0 rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
+                :style="statsCardWidthPx ? { width: `${statsCardWidthPx}px` } : undefined"
               >
                 <div class="flex flex-col items-center justify-center gap-1">
                   <div class="text-xs text-muted truncate w-full">{{ item.label }}</div>
@@ -1590,7 +1635,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                 </div>
               </div>
             </div>
-            <div v-if="idx < statsGroups.length - 1" class="w-px bg-default/40 self-stretch" />
+            <div v-if="idx < statsGroups.length - 1" class="mx-3 w-px bg-default/70 self-stretch dark:bg-default/50" />
           </template>
         </div>
 
