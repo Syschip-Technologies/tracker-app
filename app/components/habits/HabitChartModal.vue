@@ -1756,7 +1756,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div v-if="statsGroups" class="flex items-center justify-center overflow-x-auto pb-1">
           <div class="flex items-center justify-center gap-4 w-max px-1">
-            <div class="inline-flex items-center gap-3 rounded-full border border-default/40 bg-default/10 px-4 py-1.5 whitespace-nowrap">
+            <div class="inline-flex items-center gap-3 rounded-full border border-default/40 bg-neutral-800 px-4 py-1.5 whitespace-nowrap">
               <template v-for="(item, idx) in statsGroups.current" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
