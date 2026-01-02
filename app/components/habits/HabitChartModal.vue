@@ -489,6 +489,38 @@ const barJustify = ref<'start' | 'center'>('center');
 
 const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_RESERVED_PX);
 
+let chartResizeObserver: ResizeObserver | null = null;
+const attachChartResizeObserver = () => {
+  if (!import.meta.client) return;
+  const el = chartWrapEl.value;
+  if (!el) return;
+  if (!('ResizeObserver' in window)) return;
+
+  if (!chartResizeObserver) {
+    chartResizeObserver = new ResizeObserver(() => {
+      // Keep chart height in sync with the available vertical space,
+      // especially during modal open animations / dynamic content changes.
+      recomputeLayout();
+    });
+  }
+
+  try {
+    chartResizeObserver.disconnect();
+    chartResizeObserver.observe(el);
+  } catch {
+    // no-op
+  }
+};
+
+const detachChartResizeObserver = () => {
+  if (!chartResizeObserver) return;
+  try {
+    chartResizeObserver.disconnect();
+  } catch {
+    // no-op
+  }
+};
+
 const recomputeBarLayout = () => {
   if (!import.meta.client) return;
   const viewportEl = scrollEl.value;
@@ -1358,6 +1390,7 @@ watch(
     try {
       await nextTick();
       recomputeLayout();
+      attachChartResizeObserver();
       if (import.meta.client) {
         window.addEventListener('resize', recomputeLayout, { passive: true });
       }
@@ -1404,6 +1437,7 @@ watch(
     if (!import.meta.client) return;
     if (open) return;
     window.removeEventListener('resize', recomputeLayout);
+    detachChartResizeObserver();
   }
 );
 
