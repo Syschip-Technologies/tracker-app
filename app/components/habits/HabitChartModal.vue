@@ -718,10 +718,13 @@ const niceTimeStepSeconds = (maxSeconds: number, targetTicks = 4) => {
 
 const yScale = computed(() => {
   const v = bars.value.map((b) => b.actual);
-  const g = bars.value.map((b) => b.required ?? 0);
   const maxData = robustMax(v);
-  const maxGoal = robustMax(g);
-  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal, goalValue.value ?? 0)));
+  // Scale the Y axis to the current goal line + observed data, not historical
+  // per-bar required values (which can vary due to config history and cause
+  // post-render axis “jumps”).
+  const goal = goalValue.value;
+  const goalScalar = (goal != null && Number.isFinite(goal) && goal >= 0) ? goal : 0;
+  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, goalScalar)));
 
   const habit = activeHabit.value;
   const cfg = habit?.currentConfig ?? null;
