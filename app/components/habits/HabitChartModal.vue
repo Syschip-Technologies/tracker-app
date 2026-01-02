@@ -525,6 +525,14 @@ const bars = computed<ChartBar[]>(() => {
     const dirRaw = (effective.currentConfig?.direction ?? 'at-least').toString().toLowerCase().replace(/_/g, '-').trim();
     const direction = (dirRaw === 'at-most' || dirRaw === 'most' || dirRaw === 'max' || dirRaw === '<=') ? 'at-most' : 'at-least';
     const isStrictPast = end < t;
+    const resolutionKey = (isStrictPast ? end : t);
+    const cfgForResolution = effectiveConfigFor(resolutionKey);
+    const effectiveForResolution = habitWithConfig(habit, cfgForResolution);
+    const cfgDirRaw = (effectiveForResolution.currentConfig?.direction ?? 'at-least').toString().toLowerCase().replace(/_/g, '-').trim();
+    const directionForResolution = (cfgDirRaw === 'at-most' || cfgDirRaw === 'most' || cfgDirRaw === 'max' || cfgDirRaw === '<=') ? 'at-most' : 'at-least';
+    const statusForResolution = getHabitPeriodStatus(effectiveForResolution, entryList, cursor);
+    const requiredForResolution = statusForResolution.required;
+    const satisfiedForResolution = statusForResolution.satisfied;
 
     // Prevent infinite loops on unexpected bounds.
     if (end < cursor) break;
@@ -535,19 +543,25 @@ const bars = computed<ChartBar[]>(() => {
       // - at-least: resolved as soon as satisfied, otherwise only once the period is in the past.
       // - at-most: resolved as soon as violated, otherwise only once the period is in the past.
       const isResolved =
-        status.required == null
+        satisfiedForResolution == null
           ? false
-          : (direction === 'at-least'
-              ? (status.satisfied === true || isStrictPast)
-              : (status.satisfied === false || isStrictPast));
+          : (directionForResolution === 'at-least'
+              ? (satisfiedForResolution === true || isStrictPast)
+              : (satisfiedForResolution === false || isStrictPast));
+
+      const barColor: HabitTileColor = !isResolved
+        ? 'neutral'
+        : (!isStrictPast
+            ? (directionForResolution === 'at-least' ? 'success' : 'error')
+            : (stack.color as HabitTileColor));
       out.push({
         index: idx,
         start,
         end,
-        color: (isResolved ? stack.color : 'neutral') as HabitTileColor,
+        color: barColor,
         actual: stack.actual,
-        required: stack.required,
-        satisfied: status.satisfied,
+        required: requiredForResolution ?? stack.required,
+        satisfied: satisfiedForResolution ?? status.satisfied,
         hasReports: status.hasReports,
         exceeded: stack.exceeded
       });
