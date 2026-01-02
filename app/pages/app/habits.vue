@@ -2365,7 +2365,7 @@ async function handleDeleteHabit(habit: Habit) {
 	                    </div>
 			                    <UDropdownMenu
 			                      :items="[[ 
-			                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', disabled: !habit.hasEntries, onSelect: () => openChart(habit) },
+			                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => openChart(habit) },
 			                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
 			                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
 			                      ]]"
