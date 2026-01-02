@@ -1291,36 +1291,46 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
-    await nextTick();
-    recomputeLayout();
-    if (import.meta.client) {
-      window.addEventListener('resize', recomputeLayout, { passive: true });
-    }
-    initializing.value = true;
-    offset.value = 0;
-    error.value = null;
-    const habit = activeHabit.value;
-    if (habit) {
-      loading.value = true;
-      await ensureChartCacheLoaded(habit.id);
-      const cachedErr = errorByHabitId.value[habit.id];
-      if (cachedErr) error.value = cachedErr;
+    try {
+      await nextTick();
+      recomputeLayout();
+      if (import.meta.client) {
+        window.addEventListener('resize', recomputeLayout, { passive: true });
+      }
+      initializing.value = true;
+      offset.value = 0;
+      error.value = null;
+      const habit = activeHabit.value;
+      if (habit) {
+        loading.value = true;
+        await ensureChartCacheLoaded(habit.id);
+        const cachedErr = errorByHabitId.value[habit.id];
+        if (cachedErr) error.value = cachedErr;
+        loading.value = false;
+      }
+      range.value = { kind: 'recent', preset: defaultPreset.value };
+      offset.value = 0;
+      await nextTick();
+      recomputeLayout();
+      initializing.value = false;
+      // Fetch entries for the current window in the background; render
+      // immediately using whatever is already cached in useHabitEntries.
+      const fetchWin = fetchWindowFromTo.value;
+      if (habit && fetchWin) {
+        void fetchEntries([habit.id], { from: fetchWin.from, to: fetchWin.to });
+      }
+      await nextTick();
+      recomputeBarLayout();
+      await scrollToEnd();
+    } catch (e: any) {
+      // If initialization throws (usually due to unexpected data), don't leave
+      // the modal overlay trapping the UI.
+      console.error('[HabitChartModal] failed to open', e);
+      error.value = e?.message || 'Failed to open chart';
       loading.value = false;
+      initializing.value = false;
+      isOpen.value = false;
     }
-    range.value = { kind: 'recent', preset: defaultPreset.value };
-    offset.value = 0;
-    await nextTick();
-    recomputeLayout();
-    initializing.value = false;
-    // Fetch entries for the current window in the background; render
-    // immediately using whatever is already cached in useHabitEntries.
-    const fetchWin = fetchWindowFromTo.value;
-    if (habit && fetchWin) {
-      void fetchEntries([habit.id], { from: fetchWin.from, to: fetchWin.to });
-    }
-    await nextTick();
-    recomputeBarLayout();
-    await scrollToEnd();
   }
 );
 
@@ -1399,6 +1409,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 <template>
   <UModal
     v-model:open="isOpen"
+    :dismissible="true"
     :close="false"
     :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)]' }"
   >
