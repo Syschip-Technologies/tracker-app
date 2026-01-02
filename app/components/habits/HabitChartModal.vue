@@ -239,12 +239,14 @@ const windowFromForPreset = (to: DateKey, preset: Exclude<RecentPreset, 'all'>):
 const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean => {
   // Never allow a range that is smaller than the cadence period.
   if (presetMinSpanDays(preset) < cadenceSpanDays.value) return true;
-  // Otherwise always allow manual zooming (even if the preset does not
-  // encapsulate the full dataset).
-  return false;
+
+  const fit = smallestFullFitPreset.value;
+  if (!fit) return false;
+  return recentPresetOrder[preset] > recentPresetOrder[fit];
 };
 
 const selectRecentPreset = (preset: RecentPreset) => {
+  if (preset !== 'all' && isRecentPresetDisabled(preset)) return;
   userTouchedRange.value = true;
   range.value = { kind: 'recent', preset };
   offset.value = 0;
@@ -288,20 +290,29 @@ const smallestFullFitPreset = computed<Exclude<RecentPreset, 'all'> | null>(() =
   const to = (meta.value?.maxEntryDate ?? today.value);
   const candidates: Array<Exclude<RecentPreset, 'all'>> = ['1w', '1m', '3m', '6m', '1y'];
   for (const p of candidates) {
+    // Never consider a preset that can't represent a single cadence window.
+    if (presetMinSpanDays(p) < cadenceSpanDays.value) continue;
     const from = windowFromForPreset(to, p);
     if (from <= start) return p;
   }
   return null;
 });
 
-const defaultPreset = computed<Exclude<RecentPreset, 'all'>>(() => {
+const defaultPreset = computed<RecentPreset>(() => {
   const fit = smallestFullFitPreset.value;
-  if (!fit) return '3m';
-  // Default should be the smallest period that fits the full data, but cap
-  // the default at 3M. Wider ranges are available via the dropdown.
-  if (fit === '1w') return '1w';
-  if (fit === '1m') return '1m';
-  return '3m';
+
+  const allowed = (p: Exclude<RecentPreset, 'all'>) => presetMinSpanDays(p) >= cadenceSpanDays.value;
+
+  // Default should be the smallest period that fits the full data, but cap at 3M
+  // when possible. When cadence spans are larger (e.g. multi-month windows),
+  // ensure we never default to a disabled preset.
+  if (fit === '1w' && allowed('1w')) return '1w';
+  if (fit === '1m' && allowed('1m')) return '1m';
+
+  if (allowed('3m')) return '3m';
+  if (allowed('6m')) return '6m';
+  if (allowed('1y')) return '1y';
+  return 'all';
 });
 
 const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } | null => {
@@ -1448,16 +1459,11 @@ watch(
       const habit = activeHabit.value;
       if (habit) {
         loading.value = true;
-        // Force-refresh meta/configs on open so the default range selection is
-        // correct even when a previous cache snapshot had no entries.
-        await ensureChartCacheLoaded(habit.id, { force: true });
+        await ensureChartCacheLoaded(habit.id);
         const cachedErr = errorByHabitId.value[habit.id];
         if (cachedErr) error.value = cachedErr;
         loading.value = false;
       }
-      // Let reactive cache updates (meta/configs) flush before choosing the
-      // final default range preset.
-      await nextTick();
       range.value = { kind: 'recent', preset: defaultPreset.value };
       offset.value = 0;
       await nextTick();
