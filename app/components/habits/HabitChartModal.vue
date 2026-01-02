@@ -862,7 +862,6 @@ const yAxisTitleShiftPx = computed(() => {
 const recomputeLayout = () => {
   recomputeChartHeight();
   recomputeBarLayout();
-  recomputeStatsCardWidth();
 };
 
 const goalPath = computed(() => {
@@ -1391,23 +1390,24 @@ const statsCards = computed(() => {
   const metValue = (() => {
     if (!s.total) return '—';
     const pct = Math.round((s.met / s.total) * 100);
-    return `${s.met}/${s.total} | ${pct}%`;
+    return `${pct}%`;
   })();
+  const metHint = s.total ? `${s.met}/${s.total}` : null;
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
   if (isSingleDayCadence.value) {
     return [
+      { key: 'met', label: 'Met', value: metValue, hint: metHint },
       { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
-      { key: 'met', label: 'Met', value: metValue },
       { key: 'streakBest', label: 'Best', value: formatNumberTrim(s.bestStreak) },
       { key: 'avg', label: avgLabel, value: avgValue }
     ];
   }
 
   return [
+    { key: 'met', label: 'Met', value: metValue, hint: metHint },
     { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
     { key: 'periodCurrent', label: 'Period', value: formatNumberTrim(s.currentPeriodStreak) },
-    { key: 'met', label: 'Met', value: metValue },
     { key: 'streakBest', label: 'Best', value: formatNumberTrim(s.bestStreak) },
     { key: 'periodBest', label: 'Best Period', value: formatNumberTrim(s.bestPeriodStreak) },
     { key: 'avg', label: avgLabel, value: avgValue }
@@ -1740,7 +1740,10 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               class="inline-flex items-baseline gap-2 rounded-full border border-default/40 bg-default/10 px-3 py-1 whitespace-nowrap"
             >
               <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-              <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+              <UTooltip v-if="item.hint" :text="item.hint">
+                <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+              </UTooltip>
+              <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
             </div>
           </div>
         </div>
