@@ -402,6 +402,20 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
   const now = nowIso();
   const configId = crypto.randomUUID();
   const effectiveFrom = resolveEffectiveFrom(parsed.applyScope ?? 'future', parsed.effectiveFrom, habitRow.startDate);
+
+  // When applying a config to the entire history, ensure it truly overrides
+  // any previously-created config versions (including those with later
+  // effectiveFrom dates). We do this by normalizing all existing config
+  // versions for the habit to the same effectiveFrom, so the most recently
+  // created config wins via the (effectiveFrom desc, createdAt desc) ordering.
+  if ((parsed.applyScope ?? 'future') === 'history') {
+    await db
+      .update(habitConfigVersions)
+      .set({ effectiveFrom, updatedAt: now })
+      .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
+      .run();
+  }
+
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed, now);
 
   await db.insert(habitConfigVersions).values(configRow).run();

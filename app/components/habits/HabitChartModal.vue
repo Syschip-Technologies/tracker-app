@@ -1982,13 +1982,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                          >
                           <UTooltip
                             :text="barHoverText(bar)"
-                            :delay-duration="0"
-                            :portal="true"
-                            :content="{ side: 'top', align: 'center', sideOffset: 6, class: 'z-[200]' }"
+                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
                             :ui="{
-                              content: 'bg-default text-highlighted shadow-sm rounded-md ring ring-default px-2.5 py-1 text-xs pointer-events-none',
-                              arrow: 'fill-default',
-                              text: 'whitespace-nowrap tabular-nums'
+                              content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
+                              arrow: 'hidden',
+                              text: 'text-xs font-medium text-primary tabular-nums whitespace-nowrap'
                             }"
                           >
                             <div class="relative w-full">

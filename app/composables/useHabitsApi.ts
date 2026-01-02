@@ -375,6 +375,7 @@ export function useHabitsApi() {
       }
 
       if (shouldCreateConfig) {
+        const chartCache = useHabitChartCache();
         const createdConfig = await $fetch<Habit['currentConfig']>(`/api/habits/${habitId}/configs`, {
           method: 'POST',
           body: nextConfig
@@ -390,6 +391,10 @@ export function useHabitsApi() {
           lastFetchedAt.value = Date.now();
           persist();
         }
+
+        // Config changes affect chart meta + goal interpretation; invalidate so
+        // the chart modal refetches immediately (even within TTL).
+        chartCache.invalidate(habitId);
       }
 
       // Reconcile local store with server canonical habit fields (missedEntryMode, dates, etc).
