@@ -86,6 +86,19 @@ const habitEntriesAll = computed<HabitEntry[]>(() => {
   return entriesMap.value[habit.id] ?? [];
 });
 
+const minEntryDateFromCache = computed<DateKey | null>(() => {
+  const list = habitEntriesAll.value;
+  if (!list.length) return null;
+  let min: DateKey | null = null;
+  for (const entry of list) {
+    const key = entry.entryDate as DateKey;
+    if (!min || key < min) {
+      min = key;
+    }
+  }
+  return min;
+});
+
 const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
   const list = configs.value;
   if (!list.length) return activeHabit.value?.currentConfig ?? null;
@@ -126,9 +139,12 @@ const rangeLabel = (r: ChartRange): string => {
   return String(r.year);
 };
 
+const userTouchedRange = ref(false);
+
 const rangeMode = computed<'recent' | 'calendar'>({
   get: () => (range.value.kind === 'recent' ? 'recent' : 'calendar'),
   set: (mode) => {
+    userTouchedRange.value = true;
     if (mode === 'recent') {
       range.value = { kind: 'recent', preset: defaultPreset.value };
       offset.value = 0;
@@ -230,16 +246,19 @@ const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean =
 };
 
 const selectRecentPreset = (preset: RecentPreset) => {
+  userTouchedRange.value = true;
   range.value = { kind: 'recent', preset };
   offset.value = 0;
 };
 
 const selectCalendarYear = (year: number) => {
+  userTouchedRange.value = true;
   range.value = { kind: 'calendar', preset: 'year', year };
   offset.value = 0;
 };
 
 const selectCalendarYtd = () => {
+  userTouchedRange.value = true;
   range.value = { kind: 'calendar', preset: 'ytd' };
   offset.value = 0;
 };
@@ -263,7 +282,7 @@ const windowFromForRecentPreset = (to: DateKey, preset: RecentPreset): DateKey =
 const smallestFullFitPreset = computed<Exclude<RecentPreset, 'all'> | null>(() => {
   const habit = activeHabit.value;
   if (!habit) return null;
-  const start = (meta.value?.minEntryDate ?? (habit.startDate as DateKey));
+  const start = (meta.value?.minEntryDate ?? minEntryDateFromCache.value ?? (habit.startDate as DateKey));
   const to = today.value;
   const candidates: Array<Exclude<RecentPreset, 'all'>> = ['1w', '1m', '3m', '6m', '1y'];
   for (const p of candidates) {
@@ -1407,6 +1426,7 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
+    userTouchedRange.value = false;
     // Reset range immediately to avoid an in-between state (e.g. showing the
     // previous habit's calendar/rolling selection) while we hydrate meta/cache.
     // This uses the best-available default (falls back to habit.startDate until
@@ -1455,6 +1475,19 @@ watch(
       isOpen.value = false;
     }
   }
+);
+
+watch(
+  defaultPreset,
+  (next) => {
+    if (!isOpen.value) return;
+    if (userTouchedRange.value) return;
+    if (range.value.kind !== 'recent') return;
+    if (range.value.preset === next) return;
+    range.value = { kind: 'recent', preset: next };
+    offset.value = 0;
+  },
+  { flush: 'post' }
 );
 
 watch(
