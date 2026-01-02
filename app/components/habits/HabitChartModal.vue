@@ -1366,12 +1366,12 @@ const recomputeStatsCardWidth = () => {
 
 watch(
   [isOpen, statsGroups],
-  async () => {
+  () => {
     if (!isOpen.value) return;
-    await nextTick();
     recomputeStatsCardWidth();
   },
-  { deep: true }
+  // Run after DOM + ref callbacks so statsCardEls is populated.
+  { deep: true, flush: 'post' }
 );
 
 const initializing = ref(false);
