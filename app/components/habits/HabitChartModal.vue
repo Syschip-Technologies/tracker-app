@@ -526,7 +526,10 @@ const bars = computed<ChartBar[]>(() => {
     const direction = (dirRaw === 'at-most' || dirRaw === 'most' || dirRaw === 'max' || dirRaw === '<=') ? 'at-most' : 'at-least';
     const isStrictPast = end < t;
     const resolutionKey = (isStrictPast ? end : t);
-    const cfgForResolution = effectiveConfigFor(resolutionKey);
+    // For the "current" period, treat `habit.currentConfig` as the source of truth.
+    // Relying on `effectiveFrom` dateKeys here can drift by a day due to UTC/local
+    // boundaries, which can make the chart interpret the current goal incorrectly.
+    const cfgForResolution = isStrictPast ? effectiveConfigFor(resolutionKey) : (habit.currentConfig ?? null);
     const effectiveForResolution = habitWithConfig(habit, cfgForResolution);
     const cfgDirRaw = (effectiveForResolution.currentConfig?.direction ?? 'at-least').toString().toLowerCase().replace(/_/g, '-').trim();
     const directionForResolution = (cfgDirRaw === 'at-most' || cfgDirRaw === 'most' || cfgDirRaw === 'max' || cfgDirRaw === '<=') ? 'at-most' : 'at-least';
