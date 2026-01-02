@@ -19,7 +19,6 @@ type RecentPreset = '1w' | '1m' | '3m' | '6m' | '1y' | 'all';
 
 type ChartRange =
   | { kind: 'recent'; preset: RecentPreset }
-  | { kind: 'calendar'; preset: 'ytd' }
   | { kind: 'calendar'; preset: 'year'; year: number };
 
 type ChartBar = {
@@ -135,7 +134,6 @@ const rangeLabel = (r: ChartRange): string => {
     if (r.preset === '1y') return '1Y';
     return 'All';
   }
-  if (r.preset === 'ytd') return 'YTD';
   return String(r.year);
 };
 
@@ -298,12 +296,6 @@ const selectCalendarYear = (year: number) => {
   offset.value = 0;
 };
 
-const selectCalendarYtd = () => {
-  userTouchedRange.value = true;
-  range.value = { kind: 'calendar', preset: 'ytd' };
-  offset.value = 0;
-};
-
 const recentPresetStep = (preset: RecentPreset): { months: number; days: number } => {
   if (preset === '1w') return { months: 0, days: 7 };
   if (preset === '1m') return { months: 1, days: 0 };
@@ -400,17 +392,11 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
     return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
   }
 
-  if (r.preset === 'ytd') {
-    const curYear = yearFromDateKey(t) - offset.value;
-    const from = startOfYearKey(curYear);
-    const endCandidate = curYear === yearFromDateKey(t) ? t : endOfYearKey(curYear);
-    const clamped = clampToHabitWindow(habit, from, endCandidate);
-    return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
-  }
-
   const year = r.year;
   const from = startOfYearKey(year);
-  const to = endOfYearKey(year);
+  // For the current year, behave like "year-to-date" so we don't render future
+  // empty calendar periods (this keeps x-labels + layout consistent with past years).
+  const to = year === yearFromDateKey(t) ? t : endOfYearKey(year);
   const clamped = clampToHabitWindow(habit, from, to);
   return { ...clamped, label: String(year) };
 });
@@ -428,17 +414,18 @@ const fetchWindowFromTo = computed((): { from: DateKey; to: DateKey } | null => 
 });
 
 const calendarDropdownItems = computed<DropdownMenuItem[][]>(() => {
-  const base: DropdownMenuItem[] = [
-    { label: 'YTD', onSelect: () => selectCalendarYtd() },
-    ...yearListDesc.value.map((y) => ({ label: String(y), onSelect: () => selectCalendarYear(y) }))
-  ];
+  const base: DropdownMenuItem[] = yearListDesc.value.map((y) => ({
+    label: String(y),
+    onSelect: () => selectCalendarYear(y)
+  }));
   return [base];
 });
 
 const calendarDropdownLabel = computed(() => {
   const r = range.value;
   if (r.kind === 'calendar' && r.preset === 'year') return String(r.year);
-  return 'YTD';
+  // Fallback should never be hit (calendar mode always uses a year).
+  return String(yearFromDateKey(today.value));
 });
 
 const canStepBack = computed(() => {
@@ -452,11 +439,6 @@ const canStepBack = computed(() => {
   if (r.kind === 'calendar' && r.preset === 'year') {
     const idx = yearListDesc.value.indexOf(r.year);
     return idx >= 0 && idx < yearListDesc.value.length - 1;
-  }
-  if (r.kind === 'calendar' && r.preset === 'ytd') {
-    const curYear = yearFromDateKey(today.value) - offset.value;
-    const next = curYear - 1;
-    return yearListDesc.value.includes(next) || startOfYearKey(next) >= min;
   }
 
   const previewOffset = offset.value + 1;
