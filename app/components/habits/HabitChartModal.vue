@@ -1535,6 +1535,8 @@ watch(
       isOpen.value = false;
     }
   }
+  ,
+  { immediate: true }
 );
 
 watch(
