@@ -1333,24 +1333,24 @@ const statsGroups = computed(() => {
 });
 
 const statsRowEl = ref<HTMLElement | null>(null);
-const statsCardEls = ref<HTMLElement[]>([]);
 const statsCardWidthPx = ref<number | null>(null);
-
-onBeforeUpdate(() => {
-  statsCardEls.value = [];
-});
 
 const allStatsCards = computed(() => statsGroups.value.flat());
 
-const recomputeStatsCardWidth = () => {
+const recomputeStatsCardWidthNow = () => {
   const row = statsRowEl.value;
-  const cards = statsCardEls.value;
-  if (!row || !cards.length) {
+  if (!row) {
     statsCardWidthPx.value = null;
     return;
   }
 
-  const maxIntrinsic = Math.max(...cards.map((el) => el.scrollWidth));
+  const cards = Array.from(row.querySelectorAll<HTMLElement>('[data-stats-card]'));
+  if (!cards.length) {
+    statsCardWidthPx.value = null;
+    return;
+  }
+
+  const maxIntrinsic = Math.max(...cards.map((el) => el.getBoundingClientRect().width));
   const rowW = row.clientWidth;
   const cardCount = allStatsCards.value.length;
 
@@ -1364,13 +1364,33 @@ const recomputeStatsCardWidth = () => {
   statsCardWidthPx.value = Math.max(0, Math.min(maxIntrinsic, perCardCap - 1));
 };
 
+const pendingStatsWidthJob = ref<number | null>(null);
+const recomputeStatsCardWidth = () => {
+  statsCardWidthPx.value = null;
+
+  if (!import.meta.client) {
+    return;
+  }
+
+  if (pendingStatsWidthJob.value != null) {
+    cancelAnimationFrame(pendingStatsWidthJob.value);
+  }
+
+  void nextTick(() => {
+    pendingStatsWidthJob.value = requestAnimationFrame(() => {
+      pendingStatsWidthJob.value = null;
+      recomputeStatsCardWidthNow();
+    });
+  });
+};
+
 watch(
   [isOpen, statsGroups],
   () => {
     if (!isOpen.value) return;
     recomputeStatsCardWidth();
   },
-  // Run after DOM + ref callbacks so statsCardEls is populated.
+  // Run after DOM updates so we can query rendered stat cards.
   { deep: true, flush: 'post' }
 );
 
@@ -1659,7 +1679,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               <div
                 v-for="item in group"
                 :key="item.key"
-                :ref="(el) => { if (el) statsCardEls.push(el as HTMLElement) }"
+                data-stats-card
                 class="min-w-0 rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
                 :style="statsCardWidthPx ? { width: `${statsCardWidthPx}px` } : undefined"
               >
