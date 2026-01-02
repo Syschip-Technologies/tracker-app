@@ -1415,7 +1415,7 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
     const pct = Math.round((s.met / s.total) * 100);
     return `${pct}%`;
   })();
-  const metHint = s.total ? `${s.met}/${s.total} periods` : null;
+  const metHint = s.total ? `${s.met}/${s.total}` : null;
 
   const avgLabel = (() => {
     if (!isCadence) return 'Avg/day';
@@ -1425,36 +1425,34 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
   })();
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
-  const currentStreakValue = `${formatNumberTrim(s.currentStreak)} day${s.currentStreak === 1 ? '' : 's'}`;
-  const bestStreakValue = `${formatNumberTrim(s.bestStreak)} day${s.bestStreak === 1 ? '' : 's'}`;
+  const currentStreakValue = formatNumberTrim(s.currentStreak);
+  const bestStreakValue = formatNumberTrim(s.bestStreak);
 
   const streak: StatChip[] = [
-    { key: 'currentStreak', label: 'Current streak', value: currentStreakValue, hint: 'Consecutive days meeting the daily goal (today counts only if reported).' },
+    { key: 'currentStreak', label: 'Current streak', value: currentStreakValue },
     ...(isCadence
       ? [{
           key: 'periodStreak',
           label: 'Period streak',
-          value: `${formatNumberTrim(s.currentPeriodStreak)}`,
-          hint: 'Consecutive cadence periods where the goal was met.'
+          value: `${formatNumberTrim(s.currentPeriodStreak)}`
         }]
       : [])
   ];
 
   const best: StatChip[] = [
-    { key: 'bestStreak', label: 'Best streak', value: bestStreakValue, hint: 'Best daily streak within the selected range.' },
+    { key: 'bestStreak', label: 'Best streak', value: bestStreakValue },
     ...(isCadence
       ? [{
           key: 'bestPeriod',
           label: 'Best period streak',
-          value: `${formatNumberTrim(s.bestPeriodStreak)}`,
-          hint: 'Best cadence streak within the selected range.'
+          value: `${formatNumberTrim(s.bestPeriodStreak)}`
         }]
       : [])
   ];
 
   const summary: StatChip[] = [
     { key: 'goalMet', label: 'Goal met', value: metPct, hint: metHint },
-    { key: 'avg', label: avgLabel, value: avgValue, hint: 'Average value per cadence across the selected range.' }
+    { key: 'avg', label: avgLabel, value: avgValue }
   ];
 
   return { streak, best, summary };
@@ -1779,54 +1777,44 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
         <div class="border-b border-default" />
 
         <div v-if="statsGroups" class="flex items-center justify-center overflow-x-auto pb-1">
-          <div class="flex items-center justify-center gap-4 w-max px-1">
-            <div class="inline-flex items-center gap-3 rounded-full border border-primary/30 bg-primary/15 px-4 py-1.5 whitespace-nowrap shadow-sm dark:border-primary/40 dark:bg-primary/20">
+          <div class="flex h-full items-center justify-center gap-4 w-max px-1">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
               <template v-for="(item, idx) in statsGroups.streak" :key="item.key">
-                <UTooltip v-if="item.hint" :text="item.hint" :content="statsTooltipContent" :delay-duration="0" :portal="true">
-                  <div class="inline-flex items-baseline gap-2">
-                    <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
-                  </div>
-                </UTooltip>
-                <div v-else class="inline-flex items-baseline gap-2">
+                <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                  <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  <UTooltip v-if="item.key === 'goalMet' && item.hint" :text="item.hint" :content="statsTooltipContent">
+                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  </UTooltip>
+                  <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
                 </div>
 
-                <!-- Visual separator between current streak and period streak (when present). -->
                 <div
                   v-if="idx === 0 && statsGroups.streak.length > 1 && statsGroups.streak[1]?.key === 'periodStreak'"
-                  class="h-4 w-px bg-default/50"
+                  class="flex h-full w-0.5 bg-primary/25 dark:bg-primary/55"
                 />
               </template>
             </div>
 
-            <div class="inline-flex items-center gap-3 rounded-full border border-primary/20 bg-primary/10 px-4 py-1.5 whitespace-nowrap shadow-sm dark:border-primary/25 dark:bg-primary/12">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
               <template v-for="item in statsGroups.best" :key="item.key">
-                <UTooltip v-if="item.hint" :text="item.hint" :content="statsTooltipContent" :delay-duration="0" :portal="true">
-                  <div class="inline-flex items-baseline gap-2">
-                    <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
-                  </div>
-                </UTooltip>
-                <div v-else class="inline-flex items-baseline gap-2">
+                <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                  <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  <UTooltip v-if="item.key === 'goalMet' && item.hint" :text="item.hint" :content="statsTooltipContent">
+                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  </UTooltip>
+                  <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
                 </div>
               </template>
             </div>
 
-            <div class="inline-flex items-center gap-3 rounded-full border border-primary/30 bg-primary/15 px-4 py-1.5 whitespace-nowrap shadow-sm dark:border-primary/40 dark:bg-primary/20">
+            <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
               <template v-for="item in statsGroups.summary" :key="item.key">
-                <UTooltip v-if="item.hint" :text="item.hint" :content="statsTooltipContent" :delay-duration="0" :portal="true">
-                  <div class="inline-flex items-baseline gap-2">
-                    <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
-                  </div>
-                </UTooltip>
-                <div v-else class="inline-flex items-baseline gap-2">
+                <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-                  <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  <UTooltip v-if="item.key === 'goalMet' && item.hint" :text="item.hint" :content="statsTooltipContent">
+                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  </UTooltip>
+                  <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
                 </div>
               </template>
             </div>
@@ -1949,7 +1937,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                          >
                           <UTooltip
                             :text="formatActual(bar)"
-                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
+                            :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
                             :ui="{
                               content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
                               arrow: 'hidden',
