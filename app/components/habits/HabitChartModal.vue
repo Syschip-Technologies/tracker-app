@@ -528,11 +528,12 @@ const bars = computed<ChartBar[]>(() => {
 
     const overlaps = end >= win.from && start <= win.to;
     if (overlaps) {
+      const isResolved = status.satisfied != null;
       out.push({
         index: idx,
         start,
         end,
-        color: stack.color as HabitTileColor,
+        color: (isResolved ? stack.color : 'neutral') as HabitTileColor,
         actual: stack.actual,
         required: stack.required,
         satisfied: status.satisfied,
