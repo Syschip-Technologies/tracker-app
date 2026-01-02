@@ -1423,12 +1423,25 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
           />
         </div>
 
-        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div class="grid grid-cols-[auto_1fr_auto_auto] items-stretch gap-3">
           <div class="flex items-end justify-start gap-3">
             <div class="flex flex-col items-start gap-2">
               <div class="text-xs uppercase tracking-widest">Goal</div>
               <div class="text-sm font-medium leading-tight tabular-nums">
                 {{ goalSummaryText ?? '—' }}
+              </div>
+            </div>
+          </div>
+
+          <div v-if="statsCards.length" class="min-w-0 flex items-stretch px-2">
+            <div class="flex w-full items-stretch justify-center gap-2 overflow-x-auto">
+              <div
+                v-for="card in statsCards"
+                :key="card.key"
+                class="flex h-full min-w-[8.25rem] flex-col items-center justify-center rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
+              >
+                <div class="text-xs text-muted whitespace-nowrap">{{ card.label }}</div>
+                <div class="text-sm font-semibold text-default tabular-nums whitespace-nowrap">{{ card.value }}</div>
               </div>
             </div>
           </div>
@@ -1544,28 +1557,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div class="border-b border-default" />
 
-        <div
-          v-if="statsCards.length"
-          class="grid gap-2 text-center"
-          :class="isSingleDayCadence ? 'grid-cols-2' : 'grid-cols-3'"
-        >
-          <div
-            v-for="card in statsCards"
-            :key="card.key"
-            class="rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 dark:border-primary/80 dark:bg-primary/50"
-          >
-            <div class="flex flex-col items-center justify-center gap-1">
-              <div class="text-xs text-muted">{{ card.label }}</div>
-              <div class="text-sm font-semibold text-default">{{ card.value }}</div>
-            </div>
-          </div>
-        </div>
-
         <div v-if="error" class="rounded-md border border-primary/15 bg-primary/5 p-3 text-sm text-default dark:border-primary/20 dark:bg-primary/10">
           {{ error }}
         </div>
 
-		        <div v-else class="mt-5 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
+		<div v-else class="mt-3 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
 	          <div
 	            class="grid gap-2 flex-1 min-h-0"
 	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
