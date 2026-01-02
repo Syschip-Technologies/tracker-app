@@ -1284,6 +1284,21 @@ const statsCards = computed(() => {
   ];
 });
 
+const statsGroups = computed(() => {
+  const map = new Map(statsCards.value.map((c) => [c.key, c]));
+  if (isSingleDayCadence.value) {
+    return [
+      [map.get('streakCurrent'), map.get('streakBest')],
+      [map.get('met'), map.get('avg')]
+    ].map((pair) => pair.filter(Boolean));
+  }
+  return [
+    [map.get('streakCurrent'), map.get('streakBest')],
+    [map.get('periodCurrent'), map.get('periodBest')],
+    [map.get('met'), map.get('avg')]
+  ].map((pair) => pair.filter(Boolean));
+});
+
 const initializing = ref(false);
 
 const scrollToEnd = async () => {
@@ -1441,27 +1456,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
         </div>
 
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <div class="min-w-0 flex items-stretch gap-3">
-            <div class="flex items-end justify-start">
-              <div class="flex flex-col items-start gap-2">
-                <div class="text-xs uppercase tracking-widest">Goal</div>
-                <div class="text-sm font-medium leading-tight tabular-nums">
-                  {{ goalSummaryText ?? '—' }}
-                </div>
-              </div>
-            </div>
-
-            <div v-if="statsCards.length" class="min-w-0 flex-1 flex items-stretch px-2">
-              <!-- No scrollbars: cards shrink to fit available space. -->
-              <div class="grid grid-flow-col auto-cols-fr gap-2 w-full min-w-0 overflow-hidden">
-                <div
-                  v-for="card in statsCards"
-                  :key="card.key"
-                  class="flex h-full min-w-0 flex-col items-center justify-center rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
-                >
-                  <div class="text-xs text-muted truncate w-full">{{ card.label }}</div>
-                  <div class="text-sm font-semibold text-default tabular-nums truncate w-full">{{ card.value }}</div>
-                </div>
+          <div class="flex items-end justify-start gap-3">
+            <div class="flex flex-col items-start gap-2">
+              <div class="text-xs uppercase tracking-widest">Goal</div>
+              <div class="text-sm font-medium leading-tight tabular-nums">
+                {{ goalSummaryText ?? '—' }}
               </div>
             </div>
           </div>
@@ -1576,6 +1575,24 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
         </div>
 
         <div class="border-b border-default" />
+
+        <div v-if="statsGroups.length" class="rounded-md border border-default/60 bg-muted/20 dark:bg-muted/10 px-3 py-2">
+          <div class="flex items-stretch justify-center gap-3">
+            <template v-for="(group, idx) in statsGroups" :key="`sg-${idx}`">
+              <div class="min-w-0 flex flex-col justify-center gap-1">
+                <div
+                  v-for="item in group"
+                  :key="item.key"
+                  class="flex items-baseline justify-between gap-3"
+                >
+                  <span class="text-xs text-muted truncate">{{ item.label }}</span>
+                  <span class="text-xs font-semibold text-default tabular-nums whitespace-nowrap">{{ item.value }}</span>
+                </div>
+              </div>
+              <div v-if="idx < statsGroups.length - 1" class="w-px bg-default/40 self-stretch" />
+            </template>
+          </div>
+        </div>
 
         <div v-if="error" class="rounded-md border border-primary/15 bg-primary/5 p-3 text-sm text-default dark:border-primary/20 dark:bg-primary/10">
           {{ error }}
