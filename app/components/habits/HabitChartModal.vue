@@ -1082,6 +1082,41 @@ const formatGoal = (bar: ChartBar): string | null => {
   return unit ? `${n} ${unit}` : n;
 };
 
+const formatProgressScalar = (value: number, cfg: HabitConfigVersion | null): string => {
+  if (!Number.isFinite(value)) return '—';
+  if (!cfg) return formatNumberTrim(value);
+
+  if (cfg.trackingMode === 'boolean') {
+    // For progress fractions like "4/6", keep the scalar numeric (no "days").
+    return formatNumberTrim(value);
+  }
+
+  const m = cfg.measured;
+  if (!m) return formatNumberTrim(value);
+  if (m.category === 'count') {
+    // Keep numeric for progress fractions.
+    return formatNumberTrim(value);
+  }
+  if (m.category === 'time') {
+    return formatTimeScalarForChart(value, m);
+  }
+  const unit = m.goalUnit || m.unit || '';
+  const n = formatNumberTrim(value);
+  return unit ? `${n} ${unit}` : n;
+};
+
+const barHoverText = (bar: ChartBar): string => {
+  // For cadence-period bars, show progress as actual/goal instead of
+  // unit-suffixed values like "4 days".
+  const isCadenceBar = bar.start !== bar.end;
+  const required = bar.required;
+  if (!isCadenceBar || required == null || !Number.isFinite(required) || required <= 0) {
+    return formatActual(bar);
+  }
+  const cfg = effectiveConfigFor(bar.start);
+  return `${formatProgressScalar(bar.actual, cfg)}/${formatProgressScalar(required, cfg)}`;
+};
+
 const tooltipForBar = (bar: ChartBar): { title: string; lines: string[] } => {
   const habit = activeHabit.value;
   const start = formatDateLong(bar.start);
@@ -1390,8 +1425,8 @@ type StatChip = {
 };
 
 const statsTooltipContent = {
-  side: 'top',
-  sideOffset: 8,
+  side: 'bottom',
+  sideOffset: 10,
   collisionPadding: 8,
   class: 'z-[200]'
 } as const;
@@ -1429,29 +1464,29 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
   const bestStreakValue = formatNumberTrim(s.bestStreak);
 
   const streak: StatChip[] = [
-    { key: 'currentStreak', label: 'Current streak', value: currentStreakValue },
+    { key: 'currentStreak', label: 'Current Streak', value: currentStreakValue },
     ...(isCadence
       ? [{
           key: 'periodStreak',
-          label: 'Period streak',
+          label: 'Period Streak',
           value: `${formatNumberTrim(s.currentPeriodStreak)}`
         }]
       : [])
   ];
 
   const best: StatChip[] = [
-    { key: 'bestStreak', label: 'Best streak', value: bestStreakValue },
+    { key: 'bestStreak', label: 'Best Streak', value: bestStreakValue },
     ...(isCadence
       ? [{
           key: 'bestPeriod',
-          label: 'Best period streak',
+          label: 'Best Period Streak',
           value: `${formatNumberTrim(s.bestPeriodStreak)}`
         }]
       : [])
   ];
 
   const summary: StatChip[] = [
-    { key: 'goalMet', label: 'Goal met', value: metPct, hint: metHint },
+    { key: 'goalMet', label: 'Goal Met', value: metPct, hint: metHint },
     { key: 'avg', label: avgLabel, value: avgValue }
   ];
 
@@ -1790,7 +1825,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
                 <div
                   v-if="idx === 0 && statsGroups.streak.length > 1 && statsGroups.streak[1]?.key === 'periodStreak'"
-                  class="flex h-full w-0.5 bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
                 />
               </template>
             </div>
@@ -1807,7 +1842,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
                 <div
                   v-if="idx === 0 && statsGroups.best.length > 1"
-                  class="flex h-full w-0.5 bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
                 />
               </template>
             </div>
@@ -1824,7 +1859,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
                 <div
                   v-if="idx === 0 && statsGroups.summary.length > 1"
-                  class="flex h-full w-0.5 bg-primary/25 dark:bg-primary/55"
+                  class="flex h-full w-[1px] bg-primary/25 dark:bg-primary/55"
                 />
               </template>
             </div>
@@ -1946,8 +1981,8 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                            class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
 	                          >
                           <UTooltip
-                            :text="formatActual(bar)"
-                            :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
+                            :text="barHoverText(bar)"
+                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
                             :ui="{
                               content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
                               arrow: 'hidden',
