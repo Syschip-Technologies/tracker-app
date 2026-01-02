@@ -1407,6 +1407,12 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
+    // Reset range immediately to avoid an in-between state (e.g. showing the
+    // previous habit's calendar/rolling selection) while we hydrate meta/cache.
+    // This uses the best-available default (falls back to habit.startDate until
+    // meta is loaded), and may be refined later in this open() flow.
+    range.value = { kind: 'recent', preset: defaultPreset.value };
+    offset.value = 0;
     try {
       await nextTick();
       recomputeLayout();
