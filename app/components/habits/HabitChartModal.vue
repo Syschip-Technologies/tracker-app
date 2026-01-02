@@ -245,11 +245,25 @@ const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean =
   return recentPresetOrder[preset] > recentPresetOrder[fit];
 };
 
+const pickSelectableRecentPreset = (): RecentPreset => {
+  const preferred = defaultPreset.value;
+  if (preferred === 'all') return preferred;
+  if (!isRecentPresetDisabled(preferred)) return preferred;
+
+  const candidates: RecentPreset[] = ['1w', '1m', '3m', '6m', '1y', 'all'];
+  for (const p of candidates) {
+    if (p === 'all') return 'all';
+    if (!isRecentPresetDisabled(p)) return p;
+  }
+  return 'all';
+};
+
 const normalizeRecentRangeSelection = () => {
   if (range.value.kind !== 'recent') return;
-  if (range.value.preset === 'all') return;
-  if (!isRecentPresetDisabled(range.value.preset)) return;
-  range.value = { kind: 'recent', preset: defaultPreset.value };
+  const preset = range.value.preset;
+  if (preset === 'all') return;
+  if (!isRecentPresetDisabled(preset)) return;
+  range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
   offset.value = 0;
 };
 
@@ -1452,7 +1466,7 @@ watch(
     // previous habit's calendar/rolling selection) while we hydrate meta/cache.
     // This uses the best-available default (falls back to habit.startDate until
     // meta is loaded), and may be refined later in this open() flow.
-    range.value = { kind: 'recent', preset: defaultPreset.value };
+    range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
     offset.value = 0;
     try {
       await nextTick();
@@ -1464,7 +1478,13 @@ watch(
       initializing.value = true;
       offset.value = 0;
       error.value = null;
-      const habit = activeHabit.value;
+      // The parent sets `habit` and `open` together; on some ticks the modal
+      // can observe `open=true` slightly before `habit` is propagated.
+      let habit = activeHabit.value;
+      if (!habit) {
+        await nextTick();
+        habit = activeHabit.value;
+      }
       if (habit) {
         loading.value = true;
         await ensureChartCacheLoaded(habit.id);
@@ -1472,7 +1492,7 @@ watch(
         if (cachedErr) error.value = cachedErr;
         loading.value = false;
       }
-      range.value = { kind: 'recent', preset: defaultPreset.value };
+      range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
       offset.value = 0;
       normalizeRecentRangeSelection();
       await nextTick();
