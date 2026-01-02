@@ -1342,6 +1342,12 @@ onBeforeUpdate(() => {
 
 const allStatsCards = computed(() => statsGroups.value.flat());
 
+const registerStatsCardEl = (el: unknown) => {
+  if (el instanceof HTMLElement) {
+    statsCardEls.value.push(el);
+  }
+};
+
 const recomputeStatsCardWidth = () => {
   const row = statsRowEl.value;
   const cards = statsCardEls.value;
@@ -1659,7 +1665,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               <div
                 v-for="item in group"
                 :key="item.key"
-                :ref="(el) => { if (el) statsCardEls.push(el as HTMLElement) }"
+                :ref="registerStatsCardEl"
                 class="min-w-0 rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
                 :style="statsCardWidthPx ? { width: `${statsCardWidthPx}px` } : undefined"
               >
