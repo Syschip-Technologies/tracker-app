@@ -29,6 +29,8 @@ const {
   setMode,
   theme,
   setTheme,
+  habitsShowTotalStreak,
+  setHabitsShowTotalStreak,
   bodyFont,
   setBodyFont,
   titleFont,
@@ -213,6 +215,20 @@ const handleSignOut = async () => {
                       { label: 'No Scroll', value: 'none' }
                     ]"
                     @update:model-value="(val) => setMode(val as ViewMode)"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Habits Total Streak</label>
+                    <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsShowTotalStreak"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                    @update:model-value="setHabitsShowTotalStreak"
                   />
                 </div>
               </div>

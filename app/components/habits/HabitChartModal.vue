@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
-import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
+import type { Habit, HabitConfigVersion } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
@@ -79,12 +79,6 @@ const plotEl = ref<HTMLElement | null>(null);
 const close = () => {
   isOpen.value = false;
 };
-
-const habitEntriesAll = computed<HabitEntry[]>(() => {
-  const habit = activeHabit.value;
-  if (!habit) return [];
-  return entriesMap.value[habit.id] ?? [];
-});
 
 const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
   const list = configs.value;
@@ -438,7 +432,8 @@ const bars = computed<ChartBar[]>(() => {
   if (!habit || !win || !fetchWin) return [];
 
   const out: ChartBar[] = [];
-  const entryList = habitEntriesAll.value.filter((e) => e.entryDate >= fetchWin.from && e.entryDate <= fetchWin.to);
+  const all = entriesMap.value[habit.id] ?? [];
+  const entryList = all.filter((e) => e.entryDate >= fetchWin.from && e.entryDate <= fetchWin.to);
   const t = today.value;
 
   let cursor = fetchWin.from;
@@ -656,7 +651,8 @@ const goalValue = computed(() => {
   // edge cases.
   const cfg = habit.currentConfig ?? null;
   const effective = habitWithConfig(habit, cfg);
-  return getHabitPeriodStatus(effective, habitEntriesAll.value, today.value).required;
+  const all = entriesMap.value[habit.id] ?? [];
+  return getHabitPeriodStatus(effective, all, today.value).required;
 });
 
 const goalSummaryText = computed(() => {
@@ -995,8 +991,7 @@ const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 };
 
-const dayEntriesFor = (dateKey: DateKey): HabitEntry[] =>
-  habitEntriesAll.value.filter((e) => e.entryDate === dateKey);
+const dayEntriesFor = (dateKey: DateKey): HabitEntry[] => (entries.value || []).filter((e) => e.entryDate === dateKey);
 
 const dayHasReports = (dateKey: DateKey): boolean => dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
 
@@ -1093,7 +1088,7 @@ const streakWithinWindow = (cursorInit: DateKey, minDate: DateKey): number => {
 
     const cfgAtCursor = effectiveConfigFor(cursor);
     const effective = habitWithConfig(habit, cfgAtCursor);
-    const cadence = getHabitPeriodStackState(effective, habitEntriesAll.value, cursor, t);
+    const cadence = getHabitPeriodStackState(effective, entries.value || [], cursor, t);
 
     // Cadence break rules:
     // - at-least: break once a completed cadence period has failed (warning/error).
