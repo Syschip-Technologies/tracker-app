@@ -1387,7 +1387,7 @@ const statsCards = computed(() => {
   const s = chartStats.value;
   if (!s) return [];
 
-  const avgLabel = isSingleDayCadence.value ? 'Avg / Day' : 'Avg / Period';
+  const avgLabel = isSingleDayCadence.value ? 'Avg/Day' : 'Avg/Period';
   const metValue = (() => {
     if (!s.total) return '—';
     const pct = Math.round((s.met / s.total) * 100);
@@ -1395,105 +1395,24 @@ const statsCards = computed(() => {
   })();
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
-  // Order cards row-major so paired stats land in the same column:
-  // - Col 1: Streak / Best streak
-  // - Col 2: Period wins / Best period (omitted for 1-day cadence)
-  // - Col 3: Met / Avg
   if (isSingleDayCadence.value) {
     return [
       { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
-      { key: 'met', label: 'Goal Met', value: metValue },
-      { key: 'streakBest', label: 'Best Streak', value: formatNumberTrim(s.bestStreak) },
+      { key: 'met', label: 'Met', value: metValue },
+      { key: 'streakBest', label: 'Best', value: formatNumberTrim(s.bestStreak) },
       { key: 'avg', label: avgLabel, value: avgValue }
     ];
   }
 
   return [
     { key: 'streakCurrent', label: 'Streak', value: formatNumberTrim(s.currentStreak) },
-    { key: 'periodCurrent', label: 'Period Streak', value: formatNumberTrim(s.currentPeriodStreak) },
-    { key: 'met', label: 'Goal Met', value: metValue },
-    { key: 'streakBest', label: 'Best Streak', value: formatNumberTrim(s.bestStreak) },
-    { key: 'periodBest', label: 'Best Period Streak', value: formatNumberTrim(s.bestPeriodStreak) },
+    { key: 'periodCurrent', label: 'Period', value: formatNumberTrim(s.currentPeriodStreak) },
+    { key: 'met', label: 'Met', value: metValue },
+    { key: 'streakBest', label: 'Best', value: formatNumberTrim(s.bestStreak) },
+    { key: 'periodBest', label: 'Best Period', value: formatNumberTrim(s.bestPeriodStreak) },
     { key: 'avg', label: avgLabel, value: avgValue }
   ];
 });
-
-const statsGroups = computed(() => {
-  const map = new Map(statsCards.value.map((c) => [c.key, c]));
-  if (isSingleDayCadence.value) {
-    return [
-      [map.get('streakCurrent'), map.get('streakBest')],
-      [map.get('met'), map.get('avg')]
-    ].map((pair) => pair.filter(Boolean));
-  }
-  return [
-    [map.get('streakCurrent'), map.get('streakBest')],
-    [map.get('periodCurrent'), map.get('periodBest')],
-    [map.get('met'), map.get('avg')]
-  ].map((pair) => pair.filter(Boolean));
-});
-
-const statsRowEl = ref<HTMLElement | null>(null);
-const statsCardWidthPx = ref<number | null>(null);
-
-const allStatsCards = computed(() => statsGroups.value.flat());
-
-const recomputeStatsCardWidthNow = () => {
-  const row = statsRowEl.value;
-  if (!row) {
-    statsCardWidthPx.value = null;
-    return;
-  }
-
-  const cards = Array.from(row.querySelectorAll<HTMLElement>('[data-stats-card]'));
-  if (!cards.length) {
-    statsCardWidthPx.value = null;
-    return;
-  }
-
-  const maxIntrinsic = Math.max(...cards.map((el) => el.getBoundingClientRect().width));
-  const rowW = row.clientWidth;
-  const cardCount = allStatsCards.value.length;
-
-  // Compute the non-card width (gaps/divider margins/etc.) from actual layout
-  // so we don't drift when font-size or spacing tokens change.
-  const cardRenderedWidth = cards.reduce((acc, el) => acc + el.getBoundingClientRect().width, 0);
-  const nonCardWidth = Math.max(0, row.scrollWidth - cardRenderedWidth);
-
-  const perCardCap = cardCount > 0 ? Math.floor((rowW - nonCardWidth) / cardCount) : 0;
-  // Safety margin to avoid 1px overflow due to rounding/subpixels.
-  statsCardWidthPx.value = Math.max(0, Math.min(maxIntrinsic, perCardCap - 1));
-};
-
-const pendingStatsWidthJob = ref<number | null>(null);
-const recomputeStatsCardWidth = () => {
-  statsCardWidthPx.value = null;
-
-  if (!import.meta.client) {
-    return;
-  }
-
-  if (pendingStatsWidthJob.value != null) {
-    cancelAnimationFrame(pendingStatsWidthJob.value);
-  }
-
-  void nextTick(() => {
-    pendingStatsWidthJob.value = requestAnimationFrame(() => {
-      pendingStatsWidthJob.value = null;
-      recomputeStatsCardWidthNow();
-    });
-  });
-};
-
-watch(
-  [isOpen, statsGroups],
-  () => {
-    if (!isOpen.value) return;
-    recomputeStatsCardWidth();
-  },
-  // Run after DOM updates so we can query rendered stat cards.
-  { deep: true, flush: 'post' }
-);
 
 const initializing = ref(false);
 
@@ -1813,24 +1732,17 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div class="border-b border-default" />
 
-        <div v-if="statsGroups.length" ref="statsRowEl" class="flex items-stretch justify-center overflow-hidden">
-          <template v-for="(group, idx) in statsGroups" :key="`sg-${idx}`">
-            <div class="flex items-stretch gap-2 min-w-0">
-              <div
-                v-for="item in group"
-                :key="item.key"
-                data-stats-card
-                class="min-w-0 rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
-                :style="statsCardWidthPx ? { width: `${statsCardWidthPx}px` } : undefined"
-              >
-                <div class="flex flex-col items-center justify-center gap-1">
-                  <div class="text-xs text-muted truncate w-full">{{ item.label }}</div>
-                  <div class="text-sm font-semibold text-default tabular-nums truncate w-full">{{ item.value }}</div>
-                </div>
-              </div>
+        <div v-if="statsCards.length" class="flex items-center justify-center overflow-x-auto pb-1">
+          <div class="flex items-center justify-center gap-2 w-max">
+            <div
+              v-for="item in statsCards"
+              :key="item.key"
+              class="inline-flex items-baseline gap-2 rounded-full border border-default/40 bg-default/10 px-3 py-1 whitespace-nowrap"
+            >
+              <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+              <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
             </div>
-            <div v-if="idx < statsGroups.length - 1" class="mx-3 w-px bg-default/70 self-stretch dark:bg-default/50" />
-          </template>
+          </div>
         </div>
 
         <div v-if="error" class="rounded-md border border-primary/15 bg-primary/5 p-3 text-sm text-default dark:border-primary/20 dark:bg-primary/10">
