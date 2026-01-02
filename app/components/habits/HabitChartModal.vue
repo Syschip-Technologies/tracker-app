@@ -1387,16 +1387,12 @@ type StatChip = {
   label: string;
   value: string;
   hint?: string | null; // tooltip for value
-  labelHint?: string | null; // tooltip for label
 };
 
-const statsAllChips = computed<StatChip[]>(() => {
+const statsGroups = computed((): { current: StatChip[]; best: StatChip[] } | null => {
   const habit = activeHabit.value;
-  const win = windowFromTo.value;
   const s = chartStats.value;
-  if (!habit || !win || !s) return [];
-
-  const entryList = entriesMap.value[habit.id] ?? [];
+  if (!habit || !s) return null;
 
   const cadenceInfo = (() => {
     const cfg = habit.currentConfig ?? null;
@@ -1404,6 +1400,8 @@ const statsAllChips = computed<StatChip[]>(() => {
     const interval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
     return { unit, interval };
   })();
+
+  const isCadence = !isSingleDayCadence.value;
 
   const metPct = (() => {
     if (!s.total) return '—';
@@ -1413,137 +1411,29 @@ const statsAllChips = computed<StatChip[]>(() => {
   const metHint = s.total ? `${s.met}/${s.total} periods` : null;
 
   const avgLabel = (() => {
-    if (isSingleDayCadence.value) return 'Avg/day';
+    if (!isCadence) return 'Avg/day';
     if (cadenceInfo.interval === 1 && cadenceInfo.unit === 'week') return 'Avg/week';
     if (cadenceInfo.interval === 1 && cadenceInfo.unit === 'month') return 'Avg/month';
     return 'Avg/period';
   })();
   const avgValue = s.avg == null ? '—' : formatSummaryValue(s.avg);
 
-  const dailyStreakValue = `${formatNumberTrim(s.currentStreak)} day${s.currentStreak === 1 ? '' : 's'}`;
-  const bestDailyStreakValue = `${formatNumberTrim(s.bestStreak)} day${s.bestStreak === 1 ? '' : 's'}`;
+  const currentStreakValue = `${formatNumberTrim(s.currentStreak)} day${s.currentStreak === 1 ? '' : 's'}`;
+  const bestStreakValue = `${formatNumberTrim(s.bestStreak)} day${s.bestStreak === 1 ? '' : 's'}`;
 
-  const cadenceGoalChip = (() => {
-    if (isSingleDayCadence.value) return null;
+  const current: StatChip[] = [
+    { key: 'currentStreak', label: 'Current streak', value: currentStreakValue },
+    ...(isCadence ? [{ key: 'periodStreak', label: 'Period streak', value: `${formatNumberTrim(s.currentPeriodStreak)}` }] : []),
+    { key: 'goalMet', label: 'Goal met', value: metPct, hint: metHint },
+    { key: 'avg', label: avgLabel, value: avgValue }
+  ];
 
-    // Anchor the "goal progress" chip on the period that contains "today" when visible,
-    // otherwise on the last day in the currently displayed range.
-    const anchor = (win.from <= today.value && today.value <= win.to) ? today.value : win.to;
-    const cfgForAnchor = (anchor === today.value) ? (habit.currentConfig ?? null) : effectiveConfigFor(anchor);
-    const effective = habitWithConfig(habit, cfgForAnchor);
-    const status = getHabitPeriodStatus(effective, entryList, anchor);
-    if (status.required == null) return null;
+  const best: StatChip[] = [
+    { key: 'bestStreak', label: 'Best streak', value: bestStreakValue },
+    ...(isCadence ? [{ key: 'bestPeriod', label: 'Best period streak', value: `${formatNumberTrim(s.bestPeriodStreak)}` }] : [])
+  ];
 
-    const cfg = effective.currentConfig ?? null;
-    const formatWithCfg = (value: number): string => {
-      if (!cfg) return formatNumberTrim(value);
-      if (cfg.trackingMode === 'boolean') return formatNumberTrim(value);
-      const m = cfg.measured;
-      if (!m) return formatNumberTrim(value);
-      if (m.category === 'time') return formatTimeScalarForChart(value, m);
-      return formatNumberTrim(value);
-    };
-
-    const label = (cadenceInfo.interval === 1 && (cadenceInfo.unit === 'week' || cadenceInfo.unit === 'month' || cadenceInfo.unit === 'day'))
-      ? `${capitalize(cadenceInfo.unit)} goal`
-      : 'Cadence goal';
-
-    return {
-      key: 'cadenceGoal',
-      label,
-      value: `${formatWithCfg(status.actual)}/${formatWithCfg(status.required)}`,
-      hint: `${formatDateCompact(status.start as DateKey)} – ${formatDateCompact(status.end as DateKey)}`,
-      labelHint: 'Progress in the current cadence period.'
-    } satisfies StatChip;
-  })();
-
-  const chips: StatChip[] = [];
-  if (cadenceGoalChip) chips.push(cadenceGoalChip);
-
-  chips.push({
-    key: 'goalMet',
-    label: 'Goal met',
-    value: metPct,
-    hint: metHint,
-    labelHint: 'Percent of periods in this range where the goal was met.'
-  });
-
-  chips.push({
-    key: 'dailyStreak',
-    label: 'Daily streak',
-    value: dailyStreakValue,
-    labelHint: 'Consecutive days meeting the daily goal (today counts only if reported).'
-  });
-
-  if (s.bestStreak > 0) {
-    chips.push({
-      key: 'bestDaily',
-      label: 'Best daily',
-      value: bestDailyStreakValue,
-      labelHint: 'Best daily streak within the selected range.'
-    });
-  }
-
-  if (!isSingleDayCadence.value && s.currentPeriodStreak > 0) {
-    chips.push({
-      key: 'cadenceStreak',
-      label: 'Cadence streak',
-      value: `${formatNumberTrim(s.currentPeriodStreak)} periods`,
-      labelHint: 'Consecutive cadence periods where the goal was met.'
-    });
-  }
-  if (!isSingleDayCadence.value && s.bestPeriodStreak > 0) {
-    chips.push({
-      key: 'bestCadence',
-      label: 'Best cadence',
-      value: `${formatNumberTrim(s.bestPeriodStreak)} periods`,
-      labelHint: 'Best cadence streak within the selected range.'
-    });
-  }
-
-  chips.push({
-    key: 'avg',
-    label: avgLabel,
-    value: avgValue,
-    labelHint: 'Average per day/period across the selected range.'
-  });
-
-  return chips;
-});
-
-const statsPrimaryChips = computed<StatChip[]>(() => {
-  const all = statsAllChips.value;
-  if (!all.length) return [];
-
-  const want = new Set<string>();
-  if (isSingleDayCadence.value) {
-    want.add('goalMet');
-    want.add('dailyStreak');
-    want.add('bestDaily');
-    want.add('avg');
-  } else {
-    want.add('cadenceGoal');
-    want.add('goalMet');
-    want.add('dailyStreak');
-    want.add('avg');
-  }
-
-  const out: StatChip[] = [];
-  for (const chip of all) {
-    if (want.has(chip.key)) out.push(chip);
-  }
-  return out;
-});
-
-const statsMoreMenuItems = computed<DropdownMenuItem[][]>(() => {
-  const primaryKeys = new Set(statsPrimaryChips.value.map((c) => c.key));
-  const items: DropdownMenuItem[] = statsAllChips.value
-    .filter((c) => !primaryKeys.has(c.key))
-    .map((c) => {
-      const suffix = c.hint ? ` (${c.hint})` : '';
-      return { label: `${c.label}: ${c.value}${suffix}`, onSelect: () => {} };
-    });
-  return items.length ? [items] : [];
+  return { current, best };
 });
 
 const initializing = ref(false);
@@ -1864,34 +1754,34 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div class="border-b border-default" />
 
-        <div v-if="statsPrimaryChips.length" class="flex items-center justify-center overflow-x-auto pb-1">
-          <div class="flex items-center justify-center gap-2 w-max">
-            <div
-              v-for="item in statsPrimaryChips"
-              :key="item.key"
-              class="inline-flex items-baseline gap-2 rounded-full border border-default/40 bg-default/10 px-3 py-1 whitespace-nowrap"
-            >
-              <UTooltip v-if="item.labelHint" :text="item.labelHint">
-                <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
-              </UTooltip>
-              <span v-else class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+        <div v-if="statsGroups" class="flex items-center justify-center overflow-x-auto pb-1">
+          <div class="flex items-center justify-center gap-4 w-max px-1">
+            <div class="inline-flex items-center gap-3 rounded-full border border-default/40 bg-default/10 px-4 py-1.5 whitespace-nowrap">
+              <template v-for="(item, idx) in statsGroups.current" :key="item.key">
+                <div class="inline-flex items-baseline gap-2">
+                  <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+                  <UTooltip v-if="item.hint" :text="item.hint">
+                    <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                  </UTooltip>
+                  <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                </div>
 
-              <UTooltip v-if="item.hint" :text="item.hint">
-                <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
-              </UTooltip>
-              <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                <!-- Visual separator between current streak and period streak (when present). -->
+                <div
+                  v-if="idx === 0 && statsGroups.current.length > 1 && statsGroups.current[1]?.key === 'periodStreak'"
+                  class="h-4 w-px bg-default/50"
+                />
+              </template>
             </div>
 
-            <UDropdownMenu v-if="statsMoreMenuItems.length" :items="statsMoreMenuItems">
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="xs"
-                label="More"
-                trailing-icon="i-lucide-chevron-down"
-                class="rounded-full"
-              />
-            </UDropdownMenu>
+            <div class="inline-flex items-center gap-3 rounded-full border border-default/40 bg-default/10 px-4 py-1.5 whitespace-nowrap">
+              <template v-for="item in statsGroups.best" :key="item.key">
+                <div class="inline-flex items-baseline gap-2">
+                  <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
+                  <span class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
+                </div>
+              </template>
+            </div>
           </div>
         </div>
 
