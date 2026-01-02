@@ -2243,12 +2243,11 @@ async function handleDeleteHabit(habit: Habit) {
                     <div
                       v-for="span in monthSpans"
                       :key="`${span.label}-${span.start}-${span.end}`"
-                      class="flex items-end"
-                      :class="span.size <= 2 ? 'justify-start' : 'justify-center'"
+                      class="flex justify-center"
                       :style="{ gridColumn: `${span.start + 1} / ${span.end + 2}` }"
                     >
                       <span
-                        class="text-md tracking-[0.12em] uppercase truncate"
+                        class="text-md tracking-widest uppercase"
                       >
                         {{ span.label }}
                       </span>
@@ -2267,7 +2266,7 @@ async function handleDeleteHabit(habit: Habit) {
                     >
                       <div
                         v-if="isMonthBoundaryAt(idx)"
-                        class="absolute -top-full bottom-2 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                        class="absolute -top-full bottom-full left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
                       />
                       <div
                         v-if="isWeekBoundaryAt(idx)"
