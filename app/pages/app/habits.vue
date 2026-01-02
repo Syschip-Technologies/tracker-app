@@ -2578,6 +2578,7 @@ async function handleDeleteHabit(habit: Habit) {
 	        />
 
 	        <HabitChartModal
+	          v-if="chartOpen"
 	          v-model:open="chartOpen"
 	          :habit="chartHabit"
 	        />
