@@ -262,6 +262,24 @@ const normalizeRecentRangeSelection = () => {
   if (range.value.kind !== 'recent') return;
   const preset = range.value.preset;
   if (preset === 'all') return;
+
+  // If the currently-selected preset is invalid, prefer snapping to the
+  // smallest preset that fits the full history (so the UI highlight always
+  // matches the visible clamped window), falling back to the best selectable
+  // preset.
+  if (presetMinSpanDays(preset) < cadenceSpanDays.value) {
+    range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
+    offset.value = 0;
+    return;
+  }
+
+  const fit = smallestFullFitPreset.value;
+  if (fit && recentPresetOrder[preset] > recentPresetOrder[fit]) {
+    range.value = { kind: 'recent', preset: fit };
+    offset.value = 0;
+    return;
+  }
+
   if (!isRecentPresetDisabled(preset)) return;
   range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
   offset.value = 0;
