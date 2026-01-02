@@ -2218,7 +2218,7 @@ async function handleDeleteHabit(habit: Habit) {
           <div class="grid grid-cols-[fit-content(16rem)_minmax(0,1fr)]">
             <!-- Header row -->
             <div
-              class="sticky top-[var(--app-header-h,56px)] z-30 bg-default/80 backdrop-blur border-b border-r border-default/60"
+              class="sticky z-20 backdrop-blur border-b border-r border-default/60"
             >
               <div class="h-full w-full flex items-center justify-center">
                 <div v-if="habitsShowTotalStreak" class="h-10 flex items-center justify-center gap-2 select-none">
@@ -2230,7 +2230,7 @@ async function handleDeleteHabit(habit: Habit) {
                 </div>
               </div>
             </div>
-            <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default/80 backdrop-blur border-b border-default/40">
+            <div class="border-b border-default/40">
               <div
                 ref="timelineRef"
                 class="relative px-5"
