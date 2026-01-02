@@ -80,6 +80,12 @@ const close = () => {
   isOpen.value = false;
 };
 
+const habitEntriesAll = computed<HabitEntry[]>(() => {
+  const habit = activeHabit.value;
+  if (!habit) return [];
+  return entriesMap.value[habit.id] ?? [];
+});
+
 const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
   const list = configs.value;
   if (!list.length) return activeHabit.value?.currentConfig ?? null;
@@ -432,8 +438,7 @@ const bars = computed<ChartBar[]>(() => {
   if (!habit || !win || !fetchWin) return [];
 
   const out: ChartBar[] = [];
-  const all = entriesMap.value[habit.id] ?? [];
-  const entryList = all.filter((e) => e.entryDate >= fetchWin.from && e.entryDate <= fetchWin.to);
+  const entryList = habitEntriesAll.value.filter((e) => e.entryDate >= fetchWin.from && e.entryDate <= fetchWin.to);
   const t = today.value;
 
   let cursor = fetchWin.from;
@@ -991,7 +996,8 @@ const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 };
 
-const dayEntriesFor = (dateKey: DateKey): HabitEntry[] => (entries.value || []).filter((e) => e.entryDate === dateKey);
+const dayEntriesFor = (dateKey: DateKey): HabitEntry[] =>
+  habitEntriesAll.value.filter((e) => e.entryDate === dateKey);
 
 const dayHasReports = (dateKey: DateKey): boolean => dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
 
@@ -1088,7 +1094,7 @@ const streakWithinWindow = (cursorInit: DateKey, minDate: DateKey): number => {
 
     const cfgAtCursor = effectiveConfigFor(cursor);
     const effective = habitWithConfig(habit, cfgAtCursor);
-    const cadence = getHabitPeriodStackState(effective, entries.value || [], cursor, t);
+    const cadence = getHabitPeriodStackState(effective, habitEntriesAll.value, cursor, t);
 
     // Cadence break rules:
     // - at-least: break once a completed cadence period has failed (warning/error).
