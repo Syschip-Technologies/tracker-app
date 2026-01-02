@@ -1642,17 +1642,18 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	            </div>
 
             <!-- Scrollable chart -->
-            <div ref="scrollEl" class="overflow-x-auto overflow-y-hidden">
-	              <div class="min-w-full">
+            <div
+              ref="scrollEl"
+              class="overflow-x-auto overflow-y-hidden"
+              :style="{ height: `${chartTotalHeight}px` }"
+            >
+	              <div class="min-w-full h-full">
 	                <div
 	                  ref="plotEl"
-	                  class="w-full [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
+	                  class="w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
 	                  :style="{ '--bar-gap': `${barGapPx}px` }"
 	                >
-                  <div
-                    class="relative"
-                    :style="{ height: `${chartHeight}px` }"
-                  >
+                  <div class="relative shrink-0" :style="{ height: `${chartHeight}px` }">
                     <!-- Gridlines -->
 	                    <div
 	                      v-for="tick in yTicks"
@@ -1719,26 +1720,28 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                  </div>
 
 	                  <!-- X axis labels -->
-	                  <div class="mt-0.5">
-	                    <div class="w-full flex" :class="barJustifyClass">
-	                      <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
-	                        <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
-	                        <div
-	                          class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
-	                          :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
-	                        />
-		                        <div
-		                          class="absolute inset-x-0 top-2 flex justify-center"
-		                        >
-		                          <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
-		                            {{ xLabelForBar(bar, i) }}
-		                          </span>
-		                        </div>
+	                  <div class="shrink-0 h-full" :style="{ height: `${X_AXIS_RESERVED_PX}px` }">
+	                    <div class="h-full flex flex-col justify-end">
+	                      <div class="mt-0.5">
+	                        <div class="w-full flex" :class="barJustifyClass">
+	                          <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
+	                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
+	                              <div
+	                                class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
+	                                :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
+	                              />
+		                            <div class="absolute inset-x-0 top-2 flex justify-center">
+		                              <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+		                                {{ xLabelForBar(bar, i) }}
+		                              </span>
+		                            </div>
+	                          </div>
+	                          </div>
+	                        </div>
+	                        <div class="flex justify-center items-center text-center text-xs uppercase tracking-widest text-wrap mt-2">
+	                          {{ axisTitles.x }}
+	                        </div>
 	                      </div>
-	                      </div>
-	                    </div>
-	                    <div class="flex justify-center items-center text-center text-xs uppercase tracking-widest text-wrap mt-2">
-	                      {{ axisTitles.x }}
 	                    </div>
 	                  </div>
                 </div>
