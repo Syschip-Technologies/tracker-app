@@ -1796,7 +1796,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
             </div>
 
             <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
-              <template v-for="item in statsGroups.best" :key="item.key">
+              <template v-for="(item, idx) in statsGroups.best" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
                   <UTooltip v-if="item.key === 'goalMet' && item.hint" :text="item.hint" :content="statsTooltipContent">
@@ -1804,11 +1804,16 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                   </UTooltip>
                   <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
                 </div>
+
+                <div
+                  v-if="idx === 0 && statsGroups.best.length > 1"
+                  class="flex h-full w-0.5 bg-primary/25 dark:bg-primary/55"
+                />
               </template>
             </div>
 
             <div class="flex h-full inline-flex items-center gap-3 rounded-full border border-primary/25 bg-primary/10 px-4 py-1.5 whitespace-nowrap dark:border-primary/55 dark:bg-primary/15">
-              <template v-for="item in statsGroups.summary" :key="item.key">
+              <template v-for="(item, idx) in statsGroups.summary" :key="item.key">
                 <div class="inline-flex items-baseline gap-2">
                   <span class="text-xs text-muted tracking-wider">{{ item.label }}</span>
                   <UTooltip v-if="item.key === 'goalMet' && item.hint" :text="item.hint" :content="statsTooltipContent">
@@ -1816,6 +1821,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                   </UTooltip>
                   <span v-else class="text-sm font-semibold text-default tabular-nums tracking-wider">{{ item.value }}</span>
                 </div>
+
+                <div
+                  v-if="idx === 0 && statsGroups.summary.length > 1"
+                  class="flex h-full w-0.5 bg-primary/25 dark:bg-primary/55"
+                />
               </template>
             </div>
           </div>
