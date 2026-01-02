@@ -522,13 +522,24 @@ const bars = computed<ChartBar[]>(() => {
     const status = getHabitPeriodStatus(effective, entryList, cursor);
     const start = stack.start as DateKey;
     const end = stack.end as DateKey;
+    const dirRaw = (effective.currentConfig?.direction ?? 'at-least').toString().toLowerCase().replace(/_/g, '-').trim();
+    const direction = (dirRaw === 'at-most' || dirRaw === 'most' || dirRaw === 'max' || dirRaw === '<=') ? 'at-most' : 'at-least';
+    const isStrictPast = end < t;
 
     // Prevent infinite loops on unexpected bounds.
     if (end < cursor) break;
 
     const overlaps = end >= win.from && start <= win.to;
     if (overlaps) {
-      const isResolved = status.satisfied != null;
+      // "Resolved" means the cadence outcome is decided:
+      // - at-least: resolved as soon as satisfied, otherwise only once the period is in the past.
+      // - at-most: resolved as soon as violated, otherwise only once the period is in the past.
+      const isResolved =
+        status.required == null
+          ? false
+          : (direction === 'at-least'
+              ? (status.satisfied === true || isStrictPast)
+              : (status.satisfied === false || isStrictPast));
       out.push({
         index: idx,
         start,
