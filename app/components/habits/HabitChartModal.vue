@@ -1440,25 +1440,28 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
           />
         </div>
 
-        <div class="grid grid-cols-[auto_1fr_auto_auto] items-stretch gap-3">
-          <div class="flex items-end justify-start gap-3">
-            <div class="flex flex-col items-start gap-2">
-              <div class="text-xs uppercase tracking-widest">Goal</div>
-              <div class="text-sm font-medium leading-tight tabular-nums">
-                {{ goalSummaryText ?? '—' }}
+        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div class="min-w-0 flex items-stretch gap-3">
+            <div class="flex items-end justify-start">
+              <div class="flex flex-col items-start gap-2">
+                <div class="text-xs uppercase tracking-widest">Goal</div>
+                <div class="text-sm font-medium leading-tight tabular-nums">
+                  {{ goalSummaryText ?? '—' }}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div v-if="statsCards.length" class="min-w-0 flex items-stretch px-2">
-            <div class="flex w-full items-stretch justify-center gap-2 overflow-x-auto">
-              <div
-                v-for="card in statsCards"
-                :key="card.key"
-                class="flex h-full min-w-[8.25rem] flex-col items-center justify-center rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
-              >
-                <div class="text-xs text-muted whitespace-nowrap">{{ card.label }}</div>
-                <div class="text-sm font-semibold text-default tabular-nums whitespace-nowrap">{{ card.value }}</div>
+            <div v-if="statsCards.length" class="min-w-0 flex-1 flex items-stretch px-2">
+              <!-- No scrollbars: cards shrink to fit available space. -->
+              <div class="grid grid-flow-col auto-cols-fr gap-2 w-full min-w-0 overflow-hidden">
+                <div
+                  v-for="card in statsCards"
+                  :key="card.key"
+                  class="flex h-full min-w-0 flex-col items-center justify-center rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
+                >
+                  <div class="text-xs text-muted truncate w-full">{{ card.label }}</div>
+                  <div class="text-sm font-semibold text-default tabular-nums truncate w-full">{{ card.value }}</div>
+                </div>
               </div>
             </div>
           </div>
