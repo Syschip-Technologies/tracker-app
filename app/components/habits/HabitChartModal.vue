@@ -245,6 +245,14 @@ const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean =
   return recentPresetOrder[preset] > recentPresetOrder[fit];
 };
 
+const normalizeRecentRangeSelection = () => {
+  if (range.value.kind !== 'recent') return;
+  if (range.value.preset === 'all') return;
+  if (!isRecentPresetDisabled(range.value.preset)) return;
+  range.value = { kind: 'recent', preset: defaultPreset.value };
+  offset.value = 0;
+};
+
 const selectRecentPreset = (preset: RecentPreset) => {
   if (preset !== 'all' && isRecentPresetDisabled(preset)) return;
   userTouchedRange.value = true;
@@ -1466,6 +1474,7 @@ watch(
       }
       range.value = { kind: 'recent', preset: defaultPreset.value };
       offset.value = 0;
+      normalizeRecentRangeSelection();
       await nextTick();
       recomputeLayout();
       initializing.value = false;
@@ -1499,6 +1508,16 @@ watch(
     if (range.value.preset === next) return;
     range.value = { kind: 'recent', preset: next };
     offset.value = 0;
+  },
+  { flush: 'post' }
+);
+
+watch(
+  [() => range.value.kind, () => range.value.preset, defaultPreset, cadenceSpanDays, smallestFullFitPreset],
+  () => {
+    if (!isOpen.value) return;
+    if (userTouchedRange.value) return;
+    normalizeRecentRangeSelection();
   },
   { flush: 'post' }
 );
@@ -1642,40 +1661,40 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               <div v-if="rangeMode === 'recent'">
                 <UFieldGroup size="sm">
                   <UButton
-                    :color="range.kind === 'recent' && range.preset === '1w' ? 'primary' : 'neutral'"
-                    :variant="range.kind === 'recent' && range.preset === '1w' ? 'subtle' : 'outline'"
+                    :color="range.kind === 'recent' && range.preset === '1w' && !isRecentPresetDisabled('1w') ? 'primary' : 'neutral'"
+                    :variant="range.kind === 'recent' && range.preset === '1w' && !isRecentPresetDisabled('1w') ? 'subtle' : 'outline'"
                     label="1W"
                     :disabled="isRecentPresetDisabled('1w')"
                     @click="selectRecentPreset('1w')"
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    :color="range.kind === 'recent' && range.preset === '1m' ? 'primary' : 'neutral'"
-                    :variant="range.kind === 'recent' && range.preset === '1m' ? 'subtle' : 'outline'"
+                    :color="range.kind === 'recent' && range.preset === '1m' && !isRecentPresetDisabled('1m') ? 'primary' : 'neutral'"
+                    :variant="range.kind === 'recent' && range.preset === '1m' && !isRecentPresetDisabled('1m') ? 'subtle' : 'outline'"
                     label="1M"
                     :disabled="isRecentPresetDisabled('1m')"
                     @click="selectRecentPreset('1m')"
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    :color="range.kind === 'recent' && range.preset === '3m' ? 'primary' : 'neutral'"
-                    :variant="range.kind === 'recent' && range.preset === '3m' ? 'subtle' : 'outline'"
+                    :color="range.kind === 'recent' && range.preset === '3m' && !isRecentPresetDisabled('3m') ? 'primary' : 'neutral'"
+                    :variant="range.kind === 'recent' && range.preset === '3m' && !isRecentPresetDisabled('3m') ? 'subtle' : 'outline'"
                     label="3M"
                     :disabled="isRecentPresetDisabled('3m')"
                     @click="selectRecentPreset('3m')"
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    :color="range.kind === 'recent' && range.preset === '6m' ? 'primary' : 'neutral'"
-                    :variant="range.kind === 'recent' && range.preset === '6m' ? 'subtle' : 'outline'"
+                    :color="range.kind === 'recent' && range.preset === '6m' && !isRecentPresetDisabled('6m') ? 'primary' : 'neutral'"
+                    :variant="range.kind === 'recent' && range.preset === '6m' && !isRecentPresetDisabled('6m') ? 'subtle' : 'outline'"
                     label="6M"
                     :disabled="isRecentPresetDisabled('6m')"
                     @click="selectRecentPreset('6m')"
                     class="disabled:text-muted/20"
                   />
                   <UButton
-                    :color="range.kind === 'recent' && range.preset === '1y' ? 'primary' : 'neutral'"
-                    :variant="range.kind === 'recent' && range.preset === '1y' ? 'subtle' : 'outline'"
+                    :color="range.kind === 'recent' && range.preset === '1y' && !isRecentPresetDisabled('1y') ? 'primary' : 'neutral'"
+                    :variant="range.kind === 'recent' && range.preset === '1y' && !isRecentPresetDisabled('1y') ? 'subtle' : 'outline'"
                     label="1Y"
                     :disabled="isRecentPresetDisabled('1y')"
                     @click="selectRecentPreset('1y')"
