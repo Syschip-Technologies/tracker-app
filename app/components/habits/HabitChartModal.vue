@@ -239,11 +239,9 @@ const windowFromForPreset = (to: DateKey, preset: Exclude<RecentPreset, 'all'>):
 const isRecentPresetDisabled = (preset: Exclude<RecentPreset, 'all'>): boolean => {
   // Never allow a range that is smaller than the cadence period.
   if (presetMinSpanDays(preset) < cadenceSpanDays.value) return true;
-
-  const fit = smallestFullFitPreset.value;
-  if (!fit) return false;
-  // Disable presets that are too *small* to include the full dataset.
-  return recentPresetOrder[preset] < recentPresetOrder[fit];
+  // Otherwise always allow manual zooming (even if the preset does not
+  // encapsulate the full dataset).
+  return false;
 };
 
 const selectRecentPreset = (preset: RecentPreset) => {
@@ -1450,7 +1448,9 @@ watch(
       const habit = activeHabit.value;
       if (habit) {
         loading.value = true;
-        await ensureChartCacheLoaded(habit.id);
+        // Force-refresh meta/configs on open so the default range selection is
+        // correct even when a previous cache snapshot had no entries.
+        await ensureChartCacheLoaded(habit.id, { force: true });
         const cachedErr = errorByHabitId.value[habit.id];
         if (cachedErr) error.value = cachedErr;
         loading.value = false;
