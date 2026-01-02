@@ -1576,22 +1576,22 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div class="border-b border-default" />
 
-        <div v-if="statsGroups.length" class="rounded-md border border-default/60 bg-muted/20 dark:bg-muted/10 px-3 py-2">
-          <div class="flex items-stretch justify-center gap-3">
-            <template v-for="(group, idx) in statsGroups" :key="`sg-${idx}`">
-              <div class="min-w-0 flex flex-col justify-center gap-1">
-                <div
-                  v-for="item in group"
-                  :key="item.key"
-                  class="flex items-baseline justify-between gap-3"
-                >
-                  <span class="text-xs text-muted truncate">{{ item.label }}</span>
-                  <span class="text-xs font-semibold text-default tabular-nums whitespace-nowrap">{{ item.value }}</span>
+        <div v-if="statsGroups.length" class="flex items-stretch justify-center gap-3 overflow-hidden">
+          <template v-for="(group, idx) in statsGroups" :key="`sg-${idx}`">
+            <div class="flex items-stretch gap-2 min-w-0">
+              <div
+                v-for="item in group"
+                :key="item.key"
+                class="min-w-0 flex-1 rounded-md border border-primary/30 bg-primary/15 tracking-wider px-3 py-1.5 text-center dark:border-primary/80 dark:bg-primary/50"
+              >
+                <div class="flex flex-col items-center justify-center gap-1">
+                  <div class="text-xs text-muted truncate w-full">{{ item.label }}</div>
+                  <div class="text-sm font-semibold text-default tabular-nums truncate w-full">{{ item.value }}</div>
                 </div>
               </div>
-              <div v-if="idx < statsGroups.length - 1" class="w-px bg-default/40 self-stretch" />
-            </template>
-          </div>
+            </div>
+            <div v-if="idx < statsGroups.length - 1" class="w-px bg-default/40 self-stretch" />
+          </template>
         </div>
 
         <div v-if="error" class="rounded-md border border-primary/15 bg-primary/5 p-3 text-sm text-default dark:border-primary/20 dark:bg-primary/10">
