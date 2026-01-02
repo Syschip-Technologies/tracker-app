@@ -3,6 +3,20 @@ import type { HabitEntry } from '~/lib/domain/habits';
 
 const HABIT_ENTRIES_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
+const mergeEntries = (existing: HabitEntry[] | undefined, incoming: HabitEntry[] | undefined): HabitEntry[] => {
+  const base = Array.isArray(existing) ? existing : [];
+  const next = Array.isArray(incoming) ? incoming : [];
+
+  if (!base.length) return next.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+  if (!next.length) return base.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+
+  const map = new Map<string, HabitEntry>();
+  for (const e of base) map.set(e.entryDate, e);
+  for (const e of next) map.set(e.entryDate, e);
+
+  return Array.from(map.values()).sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+};
+
 export function useHabitEntries() {
   // Persist entries in Nuxt app state so they survive view switches.
   const map = useState<Record<string, HabitEntry[]>>('habits.entries.map', () => ({})); // habitId -> entries
@@ -78,11 +92,12 @@ export function useHabitEntries() {
           method: 'POST',
           body: { habitIds, ...params }
         });
-        // Merge response into existing map to avoid wiping entries for
-        // habits that were not part of this request (e.g. editing a single habit).
+        // Merge response into existing map to avoid wiping entries outside the
+        // requested window (e.g. charting an older year) or for habits that were
+        // not part of this request.
         const next = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
         for (const habitId of habitIds) {
-          next[habitId] = res[habitId] ?? [];
+          next[habitId] = mergeEntries(next[habitId], res[habitId]);
         }
         map.value = next;
         lastFetchedAt.value = Date.now();
@@ -105,7 +120,13 @@ export function useHabitEntries() {
     const idx = list.findIndex((e) => e.entryDate === entry.entryDate);
     if (idx === -1) list.push(entry);
     else list.splice(idx, 1, entry);
-    map.value = { ...map.value, [entry.habitId]: list };
+    map.value = { ...map.value, [entry.habitId]: list.sort((a, b) => a.entryDate.localeCompare(b.entryDate)) };
+  };
+
+  const removeLocal = (habitId: string, entryDate: string) => {
+    const list = map.value[habitId] ? [...map.value[habitId]] : [];
+    const next = list.filter((e) => e.entryDate !== entryDate);
+    map.value = { ...map.value, [habitId]: next };
   };
 
   if (import.meta.client) {
@@ -122,5 +143,5 @@ export function useHabitEntries() {
     });
   }
 
-  return { map, byDate, loading, error, fetchEntries, upsertLocal };
+  return { map, byDate, loading, error, fetchEntries, upsertLocal, removeLocal };
 }

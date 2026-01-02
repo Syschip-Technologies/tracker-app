@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
-import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
+import type { Habit, HabitConfigVersion } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey } from '~~/app/utils/dates';
+import { useHabitEntries } from '~/composables/useHabitEntries';
+import { useHabitChartCache } from '~/composables/useHabitChartCache';
 
 type ChartMeta = {
   minEntryDate: DateKey | null;
@@ -50,9 +52,21 @@ const isOpen = computed({
 const activeHabit = computed(() => props.habit);
 const today = computed(() => todayKey() as DateKey);
 
-const meta = ref<ChartMeta | null>(null);
-const configs = ref<HabitConfigVersion[]>([]);
-const entries = ref<HabitEntry[]>([]);
+const { map: entriesMap, fetchEntries } = useHabitEntries();
+const { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded: ensureChartCacheLoaded } = useHabitChartCache();
+
+const meta = computed<ChartMeta | null>(() => {
+  const habit = activeHabit.value;
+  if (!habit) return null;
+  return (metaByHabitId.value[habit.id] as ChartMeta | undefined) ?? null;
+});
+
+const configs = computed<HabitConfigVersion[]>(() => {
+  const habit = activeHabit.value;
+  if (!habit) return [];
+  return configsByHabitId.value[habit.id] ?? [];
+});
+
 const loading = ref(false);
 const error = ref<string | null>(null);
 
@@ -418,7 +432,8 @@ const bars = computed<ChartBar[]>(() => {
   if (!habit || !win || !fetchWin) return [];
 
   const out: ChartBar[] = [];
-  const entryList = entries.value || [];
+  const all = entriesMap.value[habit.id] ?? [];
+  const entryList = all.filter((e) => e.entryDate >= fetchWin.from && e.entryDate <= fetchWin.to);
   const t = today.value;
 
   let cursor = fetchWin.from;
@@ -636,7 +651,8 @@ const goalValue = computed(() => {
   // edge cases.
   const cfg = habit.currentConfig ?? null;
   const effective = habitWithConfig(habit, cfg);
-  return getHabitPeriodStatus(effective, entries.value || [], today.value).required;
+  const all = entriesMap.value[habit.id] ?? [];
+  return getHabitPeriodStatus(effective, all, today.value).required;
 });
 
 const goalSummaryText = computed(() => {
@@ -1262,51 +1278,7 @@ const statsCards = computed(() => {
   ];
 });
 
-const ensureChartLoaded = async () => {
-  const habit = activeHabit.value;
-  if (!habit) return;
-  loading.value = true;
-  error.value = null;
-  try {
-    const [metaRes, cfgRes] = await Promise.all([
-      $fetch<ChartMeta>(`/api/habits/${habit.id}/chart-meta`),
-      $fetch<HabitConfigVersion[]>(`/api/habits/${habit.id}/configs`)
-    ]);
-    meta.value = metaRes;
-    configs.value = cfgRes ?? [];
-
-    // Default year selection should land on the latest year with data.
-    if (range.value.kind === 'calendar' && range.value.preset === 'year' && !yearListDesc.value.includes(range.value.year)) {
-      const latest = yearListDesc.value[0];
-      if (latest) range.value = { kind: 'calendar', preset: 'year', year: latest };
-    }
-  } catch (e: any) {
-    error.value = e?.data ?? e?.message ?? String(e);
-  } finally {
-    loading.value = false;
-  }
-};
-
 const initializing = ref(false);
-
-const loadEntries = async () => {
-  const habit = activeHabit.value;
-  const fetchWin = fetchWindowFromTo.value;
-  if (!habit || !fetchWin) return;
-  loading.value = true;
-  error.value = null;
-  try {
-    const res = await $fetch<Record<string, HabitEntry[]>>('/api/habits/entries', {
-      method: 'POST',
-      body: { habitIds: [habit.id], from: fetchWin.from, to: fetchWin.to }
-    });
-    entries.value = res?.[habit.id] ?? [];
-  } catch (e: any) {
-    error.value = e?.data ?? e?.message ?? String(e);
-  } finally {
-    loading.value = false;
-  }
-};
 
 const scrollToEnd = async () => {
   await nextTick();
@@ -1326,14 +1298,26 @@ watch(
     }
     initializing.value = true;
     offset.value = 0;
-    entries.value = [];
-    await ensureChartLoaded();
+    error.value = null;
+    const habit = activeHabit.value;
+    if (habit) {
+      loading.value = true;
+      await ensureChartCacheLoaded(habit.id);
+      const cachedErr = errorByHabitId.value[habit.id];
+      if (cachedErr) error.value = cachedErr;
+      loading.value = false;
+    }
     range.value = { kind: 'recent', preset: defaultPreset.value };
     offset.value = 0;
     await nextTick();
     recomputeLayout();
     initializing.value = false;
-    await loadEntries();
+    // Fetch entries for the current window in the background; render
+    // immediately using whatever is already cached in useHabitEntries.
+    const fetchWin = fetchWindowFromTo.value;
+    if (habit && fetchWin) {
+      void fetchEntries([habit.id], { from: fetchWin.from, to: fetchWin.to });
+    }
     await nextTick();
     recomputeBarLayout();
     await scrollToEnd();
@@ -1354,7 +1338,10 @@ watch(fetchWindowFromTo, async (next, prev) => {
   if (initializing.value) return;
   if (!next) return;
   if (prev && next.from === prev.from && next.to === prev.to) return;
-  await loadEntries();
+  const habit = activeHabit.value;
+  if (habit) {
+    void fetchEntries([habit.id], { from: next.from, to: next.to });
+  }
   await nextTick();
   recomputeBarLayout();
   if (offset.value === 0) await scrollToEnd();
