@@ -1874,10 +1874,14 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
   // Marks always align with the ring we actually render:
   // - green => ✓
   // - red => ×
-  // - yellow/neutral => no mark
+  // - yellow (when progress rings are disabled) => -
+  // - yellow/neutral (when progress rings are enabled) => no mark
 
   const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
-  if (cadenceRing) return cadenceRing.kind === 'error' ? '×' : '';
+  if (cadenceRing) {
+    if (cadenceRing.kind === 'error') return '×';
+    return habitsShowProgressRings.value ? '' : '-';
+  }
 
   if (tileAtMostSingleDayShowRing(habit, date, index)) {
     return tileAtMostSingleDayIsExceeded(habit, date, index) ? '×' : '✓';
@@ -1906,6 +1910,7 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
   const color = tileRingColorFor(habit, date, index);
   if (color === 'success') return '✓';
   if (color === 'error') return '×';
+  if (color === 'warning') return habitsShowProgressRings.value ? '' : '-';
   return '';
 };
 
@@ -1913,6 +1918,7 @@ const tileMarkTextClassFor = (habit: Habit, date: string, index: number): string
   const mark = tileDisplayMarkFor(habit, date, index);
   // Use Tailwind arbitrary colors so opacity can be applied via `/60` etc.
   if (mark === '✓') return 'text-[var(--habit-mark-success)]';
+  if (mark === '-') return 'text-[var(--habit-mark-warning)]';
   if (mark === '×') return 'text-[var(--habit-mark-error)]';
   return 'text-[var(--habit-mark-neutral)]';
 };
