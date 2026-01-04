@@ -1694,7 +1694,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               :disabled="!canStepBack"
               @click="stepBack"
             />
-            <div class="text-md text-default font-light text-center tracking-wider tabular-nums min-w-[10ch]">
+            <div class="text-md text-default font-light text-center tracking-wider tabular-nums">
               {{ windowFromTo?.label ?? '' }}
             </div>
             <UButton

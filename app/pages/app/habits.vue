@@ -8,7 +8,7 @@ import { todayKey as makeTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'habits' });
 
-const { habitsShowTotalStreak } = useUserPreferences();
+const { habitsShowTotalStreak, habitsShowProgressRings } = useUserPreferences();
 
 const { removeHabit } = useHabitsManager();
 const habitsApi = useHabitsApi();
@@ -1538,8 +1538,10 @@ const tileAtMostSingleDayRatioFor = (habit: Habit, date: string, index: number):
   return null;
 };
 
-const tileAtMostSingleDayShowRing = (habit: Habit, date: string, index: number): boolean =>
-  (tileAtMostSingleDayRatioFor(habit, date, index) ?? 0) > 0;
+const tileAtMostSingleDayShowRing = (habit: Habit, date: string, index: number): boolean => {
+  if (!habitsShowProgressRings.value) return false;
+  return (tileAtMostSingleDayRatioFor(habit, date, index) ?? 0) > 0;
+};
 
 const tileAtMostSingleDayIsExceeded = (habit: Habit, date: string, index: number): boolean => {
   const ratio = tileAtMostSingleDayRatioFor(habit, date, index);
@@ -1561,6 +1563,7 @@ const tileAtMostSingleDayProgressFillFor = (habit: Habit, date: string, index: n
   if (ratio == null) return 0;
   // Two-tone: progress is primary color, remainder is the alternate track.
   // When exceeded, show only the 100–200% range.
+  if (!habitsShowProgressRings.value) return 1;
   return clamp01(ratio > 1 ? ratio - 1 : ratio);
 };
 
@@ -1617,6 +1620,7 @@ const tileAtLeastSingleDayRatioFor = (habit: Habit, date: string, index: number)
 };
 
 const tileAtLeastSingleDayIsExceeded = (habit: Habit, date: string, index: number): boolean => {
+  if (!habitsShowProgressRings.value) return false;
   const ratio = tileAtLeastSingleDayRatioFor(habit, date, index);
   return ratio != null && ratio > 1;
 };
@@ -1707,7 +1711,7 @@ const tileAtMostCadenceProgressStroke = (habit: Habit, date: string, index: numb
 };
 
 const tileAtMostCadenceFillFor = (habit: Habit, date: string, index: number): number =>
-  tileAtMostCadenceRingFor(habit, date, index)?.fill ?? 0;
+  habitsShowProgressRings.value ? (tileAtMostCadenceRingFor(habit, date, index)?.fill ?? 0) : (tileAtMostCadenceRingFor(habit, date, index) ? 1 : 0);
 
 const tileAtLeastCadenceFillFor = (habit: Habit, date: string, index: number): number => {
   const span = spanForIndex(habit, index);
@@ -1919,6 +1923,7 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
     const dir = normalizeGoalDirection(habit.currentConfig?.direction);
     if (dir === 'at-least') {
       const color = tileRingColorFor(habit, date, index);
+      if (!habitsShowProgressRings.value) return color === 'neutral' ? 0 : 1;
       if (color === 'warning') return tileAtLeastCadenceFillFor(habit, date, index);
       if (color === 'neutral') return 0;
       return 1;
@@ -1927,6 +1932,7 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
     // keep neutral days as track-only rings (matches neutral base elsewhere),
     // while non-neutral days remain full rings unless the dedicated cadence ring branch applies.
     const color = tileRingColorFor(habit, date, index);
+    if (!habitsShowProgressRings.value) return color === 'neutral' ? 0 : 1;
     if (color === 'neutral') return 0;
     return 1;
   }
@@ -1939,6 +1945,7 @@ const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
   if (missedIsNotDone) return 1;
 
   const color = tileRingColorFor(habit, date, index);
+  if (!habitsShowProgressRings.value) return color === 'neutral' ? 0 : 1;
   if (color === 'neutral') return 0;
   if (isMeasureStyleHabit(habit)) {
     return measureShowsProgress(habit, color) ? (tileStateForUi(habit, date, index).fill ?? 0) : 1;
@@ -2325,7 +2332,7 @@ async function handleDeleteHabit(habit: Habit) {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="flex justify-between py-4 gap-6">
+                <div class="flex justify-between py-5 gap-6">
                   <div class="flex w-fit grid grid-rows-2 gap-1 items-center ">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
                       <UTooltip
