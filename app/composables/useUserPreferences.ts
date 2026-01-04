@@ -453,6 +453,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsShowTotalStreak: value };
   };
 
+  const setHabitsShowProgressRings = (value: boolean) => {
+    if (state.value.habitsShowProgressRings === value) return;
+    state.value = { ...state.value, habitsShowProgressRings: value };
+  };
+
   const setTheme = (value: ThemePreference) => {
     if (state.value.theme === value) return;
     state.value = { ...state.value, theme: value };
@@ -555,6 +560,7 @@ export function useUserPreferences() {
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     habitsShowTotalStreak: computed(() => state.value.habitsShowTotalStreak),
+    habitsShowProgressRings: computed(() => state.value.habitsShowProgressRings),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -574,6 +580,7 @@ export function useUserPreferences() {
     setMonthFlowWeekSeparator,
     setExpandMonthsWithData,
     setHabitsShowTotalStreak,
+    setHabitsShowProgressRings,
     setTheme,
     setBodyFont,
     setTitleFont,

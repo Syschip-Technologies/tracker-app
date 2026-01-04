@@ -22,6 +22,7 @@ export const userPreferencesSchema = z.object({
   showMonthFlowWeekSeparator: z.boolean().default(false),
   expandMonthsWithData: z.boolean().default(false),
   habitsShowTotalStreak: z.boolean().default(false),
+  habitsShowProgressRings: z.boolean().default(false),
   sidebarPinned: z.boolean().default(true),
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
