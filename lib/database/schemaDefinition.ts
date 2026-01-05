@@ -32,6 +32,57 @@ export const expectedSchema = {
 	      PRIMARY KEY (user_id, id)
 	    )`
 	  },
+  milestone_phases: {
+    columns: [
+      'id',
+      'user_id',
+      'title',
+      'start_date',
+      'end_date',
+      'color_key',
+      'description',
+      'sort_order',
+      'created_at',
+      'updated_at'
+    ],
+    createSql: `CREATE TABLE milestone_phases (
+      id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT,
+      color_key TEXT NOT NULL DEFAULT 'violet',
+      description TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, id)
+    )`
+  },
+  milestone_events: {
+    columns: [
+      'id',
+      'user_id',
+      'title',
+      'event_date',
+      'description',
+      'phase_id',
+      'created_at',
+      'updated_at'
+    ],
+    createSql: `CREATE TABLE milestone_events (
+      id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      event_date TEXT NOT NULL,
+      description TEXT,
+      phase_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, id),
+      FOREIGN KEY (user_id, phase_id) REFERENCES milestone_phases(user_id, id) ON DELETE SET NULL
+    )`
+  },
   days: {
     columns: ['date', 'summary', 'journal_entry', 'color', 'created_at', 'updated_at', 'user_id'],
     createSql: `CREATE TABLE days (
@@ -115,6 +166,8 @@ export const expectedSchema = {
 export const expectedTables = Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>;
 
 export const dropStatements = [
+  'DROP TABLE IF EXISTS milestone_events',
+  'DROP TABLE IF EXISTS milestone_phases',
   'DROP TABLE IF EXISTS habit_entries',
   'DROP TABLE IF EXISTS habit_config_versions',
   'DROP TABLE IF EXISTS day_habits',
