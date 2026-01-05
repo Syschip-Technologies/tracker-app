@@ -21,6 +21,7 @@ const setupOpen = ref(false);
 const birthDateDraft = ref<string | null>(milestonesBirthDate.value);
 const lifespanDraft = ref<number>(milestonesExpectedLifespanYears.value);
 const timeZoneDraft = ref<string | null>(milestonesTimeZone.value);
+const setupAccordion = ref<string | undefined>(timeZoneDraft.value ? 'advanced' : undefined);
 
 watch(milestonesBirthDate, (value) => {
   birthDateDraft.value = value;
@@ -30,6 +31,11 @@ watch(milestonesExpectedLifespanYears, (value) => {
 });
 watch(milestonesTimeZone, (value) => {
   timeZoneDraft.value = value;
+});
+watch(timeZoneDraft, (value) => {
+  if (value && value.trim().length > 0) {
+    setupAccordion.value = 'advanced';
+  }
 });
 
 const saveSetup = () => {
@@ -134,19 +140,15 @@ const hoveredWeekKey = ref<string | null>(null);
             </div>
 
             <UAccordion
-              :items="[{ label: 'Advanced', defaultOpen: !!timeZoneDraft, slot: 'advanced' }]"
+              v-model="setupAccordion"
+              :items="[{ label: 'Advanced', value: 'advanced' }]"
               variant="ghost"
             >
-              <template #advanced>
-                <div class="space-y-2">
+              <template #content="{ item }">
+                <div v-if="item.value === 'advanced'" class="space-y-2">
                   <div class="text-sm font-medium text-default">Timezone (optional)</div>
-                  <UInput
-                    v-model="timeZoneDraft"
-                    placeholder="IANA timezone, e.g. Asia/Kolkata"
-                  />
-                  <p class="text-xs text-muted">
-                    Leave empty to use your browser/device timezone.
-                  </p>
+                  <UInput v-model="timeZoneDraft" placeholder="IANA timezone, e.g. Asia/Kolkata" />
+                  <p class="text-xs text-muted">Leave empty to use your browser/device timezone.</p>
                 </div>
               </template>
             </UAccordion>

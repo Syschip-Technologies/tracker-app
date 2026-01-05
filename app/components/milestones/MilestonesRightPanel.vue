@@ -14,6 +14,12 @@ const emit = defineEmits<{
 }>();
 
 const currentYear = new Date().getFullYear();
+const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
+const tabItems = [
+  { label: 'This Year', value: 'this-year' },
+  { label: 'Phases', value: 'phases' },
+  { label: 'Events', value: 'events' }
+] as const;
 
 const phasesSorted = computed(() => {
   return [...(props.phases ?? [])].sort((a, b) => {
@@ -69,17 +75,11 @@ const formatRange = (start: string, end: string | null) => {
       </div>
     </div>
 
-    <UTabs
-      :items="[
-        { label: 'This Year', slot: 'this-year' },
-        { label: 'Phases', slot: 'phases' },
-        { label: 'Events', slot: 'events' }
-      ]"
-      variant="link"
-      class="px-3 pb-3"
-    >
-      <template #this-year>
-        <div class="space-y-4">
+    <div class="px-3 pb-3">
+      <UTabs v-model="activeTab" :items="tabItems" variant="link" />
+
+      <div class="mt-4">
+        <div v-if="activeTab === 'this-year'" class="space-y-4">
           <div class="space-y-2">
             <div class="text-xs font-semibold uppercase tracking-wide text-muted">Active phases</div>
             <div v-if="phasesThisYear.length === 0" class="text-sm text-muted">
@@ -121,10 +121,8 @@ const formatRange = (start: string, end: string | null) => {
             </div>
           </div>
         </div>
-      </template>
 
-      <template #phases>
-        <div class="space-y-2">
+        <div v-else-if="activeTab === 'phases'" class="space-y-2">
           <div v-if="phasesSorted.length === 0" class="text-sm text-muted">
             No phases yet.
           </div>
@@ -143,10 +141,8 @@ const formatRange = (start: string, end: string | null) => {
             </button>
           </div>
         </div>
-      </template>
 
-      <template #events>
-        <div class="space-y-3">
+        <div v-else class="space-y-3">
           <div v-if="eventsByYear.length === 0" class="text-sm text-muted">
             No events yet.
           </div>
@@ -167,8 +163,7 @@ const formatRange = (start: string, end: string | null) => {
             </div>
           </div>
         </div>
-      </template>
-    </UTabs>
+      </div>
+    </div>
   </aside>
 </template>
-
