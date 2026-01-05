@@ -234,7 +234,7 @@ const handleSignOut = async () => {
           </nav>
 
           <!-- Content area -->
-          <div class="flex-1 pl-8 pr-2 overflow-y-auto">
+          <div class="flex-1 pl-8 pr-2 pt-6 overflow-y-auto">
             <div v-if="activeCategory === 'general'" class="max-w-4xl">
               <div class="text-sm text-gray-500">General settings coming soon...</div>
             </div>
@@ -293,7 +293,7 @@ const handleSignOut = async () => {
 
             <div v-else-if="activeCategory === 'view'">
               <div class="space-y-0">
-                <div class="py-6 space-y-4">
+                <div class="pb-6 space-y-4">
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Journal</div>
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <label class="text-sm font-medium">Default Scroll</label>
