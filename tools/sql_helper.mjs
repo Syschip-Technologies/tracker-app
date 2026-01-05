@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 /**
- * Dev-only SQL helper for the Tracker App.
+ * Dev-only SQL helper for quick D1 schema/data inspection.
  *
- * Designed for LLM/tool-call workflows:
- * - Runs a single SQL statement against the currently-running `pnpm dev` server
- *   (which has NuxtHub D1 bindings wired via `hubDatabase()`).
- * - Prints results to stdout (table by default, JSON with `--json`).
+ * Standalone by design:
+ * - No package.json scripts required.
+ * - Configure via env vars (optional) and run with `node tools/sql_helper.mjs ...`.
+ *
+ * Requirements:
+ * - The dev server must be running (`pnpm dev`) because this calls the app's
+ *   dev-only endpoint `/api/dev/sql`, which executes against NuxtHub's D1 binding.
+ *
+ * Env:
+ * - SQL_HELPER_URL: base URL (default: http://localhost:3000)
  *
  * Usage:
- *   pnpm sql "select name from sqlite_master limit 5"
- *   pnpm sql --file extras/queries/example.sql
- *   pnpm sql "select * from habits where user_id = ':userId' limit 5" --user <uuid>
- *   pnpm sql "update habits set title = 'X' where id = ?" --params "[\"...\"]" --write
+ *   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
+ *   node tools/sql_helper.mjs --file ./query.sql
+ *   node tools/sql_helper.mjs "select * from habits where user_id = :userId limit 5" --user <uuid>
+ *   node tools/sql_helper.mjs "update habits set title='X' where id=?" --params "[\"...\"]" --write
  */
 
 import { readFile } from 'node:fs/promises';
@@ -19,17 +25,14 @@ import { readFile } from 'node:fs/promises';
 const DEFAULT_URL = process.env.SQL_HELPER_URL || 'http://localhost:3000';
 
 const usage = () => {
-  // Keep this short for tool-call readability.
   console.log(
     [
       'Usage:',
-      '  pnpm sql "<SQL>" [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
-      '  pnpm sql --file <path.sql> [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
+      '  node tools/sql_helper.mjs "<SQL>" [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
+      '  node tools/sql_helper.mjs --file <path.sql> [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
       '',
-      'Defaults:',
-      `  --url ${DEFAULT_URL}`,
-      '  --json false (prints a table when possible)',
-      '  --write false (blocks INSERT/UPDATE/DELETE/etc unless enabled)',
+      'Env:',
+      `  SQL_HELPER_URL=${DEFAULT_URL}`,
       '',
       'Notes:',
       '  - Requires the dev server to be running (pnpm dev).',
@@ -84,7 +87,6 @@ const applyUserSubstitution = (sql, user) => {
   if (!isUuidLike(user)) {
     throw new Error(`--user must be a UUID (got "${user}")`);
   }
-  // For convenience in ad-hoc queries; still validate + escape.
   return sql.replaceAll(':userId', `'${escapeSqlString(user)}'`);
 };
 
@@ -129,7 +131,6 @@ const run = async () => {
     });
     const text = await r.text();
     if (!r.ok) {
-      // Nitro/h3 errors usually serialize JSON with statusMessage/message; keep robust.
       let msg = text;
       try {
         const parsed = JSON.parse(text);

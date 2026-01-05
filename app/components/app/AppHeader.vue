@@ -214,7 +214,7 @@ const darkThemeButtonClasses = computed(() => [
         <UButton
           variant="ghost"
           color="neutral"
-          :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'i-ph-push-pin' : 'i-lucide-menu')"
+          :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'i-lucide-pin' : 'i-lucide-menu')"
           size="sm"
           class="rounded-full"
           @mouseenter="openSidebarPreview"
