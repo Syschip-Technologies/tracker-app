@@ -217,7 +217,7 @@ const handleSignOut = async () => {
 
         <div class="flex h-[360px]">
           <!-- Sidebar navigation -->
-          <nav class="w-36 flex-shrink-0 border-r border-default pr-6 space-y-0.5">
+          <nav class="w-36 flex-shrink-0 border-r border-default pr-6 space-y-1.5">
             <button
               v-for="category in categories"
               :key="category.value"
@@ -234,7 +234,7 @@ const handleSignOut = async () => {
           </nav>
 
           <!-- Content area -->
-          <div class="flex-1 pl-8 pr-2 pt-6 overflow-y-auto">
+          <div class="flex-1 pl-8 pr-2 pt-2 overflow-y-auto">
             <div v-if="activeCategory === 'general'" class="max-w-4xl">
               <div class="text-sm text-gray-500">General settings coming soon...</div>
             </div>

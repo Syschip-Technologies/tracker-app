@@ -98,16 +98,13 @@ const handleConfirm = () => {
           <UCard class="w-full max-w-xl">
             <template #header>
               <div class="space-y-2">
-                <h1 class="font-display text-xl font-semibold tracking-tight">Milestones</h1>
                 <p class="text-sm text-muted leading-relaxed">
-                  Add your birth date and an expected lifespan to generate your life-weeks view.
+                  Add your birth date and an expected lifespan to generate your milestones view.
                 </p>
               </div>
             </template>
 
             <div class="space-y-4">
-              <div class="h-px bg-muted" />
-
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Birth date</div>
@@ -132,7 +129,9 @@ const handleConfirm = () => {
 
               <UAlert v-if="formError" color="error" variant="soft" :title="formError" />
 
-              <div class="flex items-center justify-end">
+              <div class="h-px bg-muted" />
+
+              <div class="flex items-center justify-center">
                 <UButton color="primary" variant="solid" @click="handleConfirm">
                   Confirm
                 </UButton>
