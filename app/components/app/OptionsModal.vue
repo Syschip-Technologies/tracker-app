@@ -236,12 +236,10 @@ const handleSignOut = async () => {
           <!-- Content area -->
           <div class="flex-1 pl-8 pr-2 overflow-y-auto">
             <div v-if="activeCategory === 'general'" class="max-w-4xl">
-              <h3 class="text-lg font-semibold mb-6">General</h3>
               <div class="text-sm text-gray-500">General settings coming soon...</div>
             </div>
 
             <div v-else-if="activeCategory === 'appearance'">
-              <h3 class="text-lg font-semibold mb-4">Appearance</h3>
               <div class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Theme</label>
@@ -294,9 +292,8 @@ const handleSignOut = async () => {
             </div>
 
             <div v-else-if="activeCategory === 'view'">
-              <h3 class="text-lg font-semibold mb-4">View</h3>
-              <div class="space-y-8">
-                <div class="space-y-4">
+              <div class="space-y-0">
+                <div class="py-6 space-y-4">
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Journal</div>
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <label class="text-sm font-medium">Default Scroll</label>
@@ -312,7 +309,7 @@ const handleSignOut = async () => {
                   </div>
                 </div>
 
-                <div class="space-y-4">
+                <div class="py-6 border-t border-default space-y-4">
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
@@ -343,7 +340,7 @@ const handleSignOut = async () => {
                   </div>
                 </div>
 
-                <div class="space-y-4">
+                <div class="py-6 border-t border-default space-y-4">
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Milestones</div>
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
@@ -365,9 +362,6 @@ const handleSignOut = async () => {
                     <div class="space-y-1">
                       <div class="flex items-center gap-1.5">
                         <label class="text-sm font-medium">Birth Date</label>
-                        <UTooltip text="Changing this re-anchors the life-weeks grid; your data is not deleted." :content="{ side: 'top' }">
-                          <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                        </UTooltip>
                       </div>
                       <div class="text-xs text-muted">
                         Current: {{ milestonesBirthDate || 'Not set' }}
@@ -421,7 +415,6 @@ const handleSignOut = async () => {
             </div>
 
             <div v-else-if="activeCategory === 'account'" class="max-w-5xl">
-              <h3 class="text-lg font-semibold mb-4">Account</h3>
               <div class="space-y-6">
                 <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Email</label>
