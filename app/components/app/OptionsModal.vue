@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ViewMode, JournalLayout, ThemePreference, BodyFont, TitleFont } from '~~/lib/domain/userPreferences';
+import { dateKeySchema } from '~~/lib/domain/appData';
 
 const props = defineProps<{
   open: boolean;
@@ -33,6 +34,8 @@ const {
   setHabitsShowTotalStreak,
   habitsShowProgressRings,
   setHabitsShowProgressRings,
+  milestonesBirthDate,
+  setMilestonesBirthDate,
   milestonesExpectedLifespanYears,
   setMilestonesExpectedLifespanYears,
   bodyFont,
@@ -92,6 +95,85 @@ const milestonesLifespanModel = computed<number>({
   get: () => (milestonesExpectedLifespanYears.value as number) ?? 80,
   set: (val) => setMilestonesExpectedLifespanYears(val)
 });
+
+const todayKey = new Date().toISOString().slice(0, 10);
+const isEditingMilestonesDob = ref(false);
+const isConfirmingMilestonesDob = ref(false);
+const milestonesDobDraft = ref<string>('');
+const milestonesDobError = ref<string | null>(null);
+const milestonesDobTouched = ref(false);
+
+watch(milestonesBirthDate, (value) => {
+  if (!isEditingMilestonesDob.value) {
+    milestonesDobDraft.value = value ?? '';
+  }
+}, { immediate: true });
+
+const openMilestonesDobEditor = () => {
+  isEditingMilestonesDob.value = true;
+  isConfirmingMilestonesDob.value = false;
+  milestonesDobTouched.value = false;
+  milestonesDobError.value = null;
+  milestonesDobDraft.value = milestonesBirthDate.value ?? '';
+};
+
+const cancelMilestonesDobEditor = () => {
+  isEditingMilestonesDob.value = false;
+  isConfirmingMilestonesDob.value = false;
+  milestonesDobTouched.value = false;
+  milestonesDobError.value = null;
+  milestonesDobDraft.value = milestonesBirthDate.value ?? '';
+};
+
+const milestonesDobInvalid = computed(() => {
+  if (!milestonesDobTouched.value) return false;
+  const parsed = dateKeySchema.safeParse(milestonesDobDraft.value);
+  if (!parsed.success) return true;
+  return milestonesDobDraft.value > todayKey;
+});
+
+const validateMilestonesDobDraft = () => {
+  milestonesDobTouched.value = true;
+  milestonesDobError.value = null;
+
+  const parsed = dateKeySchema.safeParse(milestonesDobDraft.value);
+  if (!parsed.success) {
+    milestonesDobError.value = 'Enter a valid date';
+    return { ok: false as const };
+  }
+  if (milestonesDobDraft.value > todayKey) {
+    milestonesDobError.value = 'Birth date cannot be in the future';
+    return { ok: false as const };
+  }
+
+  return { ok: true as const };
+};
+
+const startConfirmMilestonesDobEditor = () => {
+  const validation = validateMilestonesDobDraft();
+  if (!validation.ok) return;
+
+  if (milestonesDobDraft.value === (milestonesBirthDate.value ?? '')) {
+    isEditingMilestonesDob.value = false;
+    isConfirmingMilestonesDob.value = false;
+    return;
+  }
+
+  isConfirmingMilestonesDob.value = true;
+};
+
+const confirmMilestonesDobEditor = () => {
+  const validation = validateMilestonesDobDraft();
+  if (!validation.ok) return;
+
+  setMilestonesBirthDate(milestonesDobDraft.value);
+  isEditingMilestonesDob.value = false;
+  isConfirmingMilestonesDob.value = false;
+};
+
+const backMilestonesDobEditor = () => {
+  isConfirmingMilestonesDob.value = false;
+};
 
 
 const handleClose = () => {
@@ -160,8 +242,8 @@ const handleSignOut = async () => {
 
             <div v-else-if="activeCategory === 'appearance'">
               <h3 class="text-lg font-semibold mb-4">Appearance</h3>
-              <div class="divide-y divide-default/20">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+              <div class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Theme</label>
                   <URadioGroup
                     :model-value="theme"
@@ -175,7 +257,7 @@ const handleSignOut = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Dark Theme Palette</label>
                   <USelect
                     v-model="neutralPaletteModel"
@@ -186,7 +268,7 @@ const handleSignOut = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Body Font</label>
                   <USelect
                     v-model="bodyFontModel"
@@ -197,7 +279,7 @@ const handleSignOut = async () => {
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Title Font</label>
                   <USelect
                     v-model="titleFontModel"
@@ -213,75 +295,140 @@ const handleSignOut = async () => {
 
             <div v-else-if="activeCategory === 'view'">
               <h3 class="text-lg font-semibold mb-4">View</h3>
-              <div class="divide-y divide-default/20">
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <label class="text-sm font-medium">Default Scroll</label>
-                  <URadioGroup
-                    :model-value="mode"
-                    orientation="horizontal"
-                    :items="[
-                      { label: 'Most Recent', value: 'recent' },
-                      { label: 'No Scroll', value: 'none' }
-                    ]"
-                    @update:model-value="(val) => setMode(val as ViewMode)"
-                  />
+              <div class="space-y-8">
+                <div class="space-y-4">
+                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Journal</div>
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <label class="text-sm font-medium">Default Scroll</label>
+                    <URadioGroup
+                      :model-value="mode"
+                      orientation="horizontal"
+                      :items="[
+                        { label: 'Most Recent', value: 'recent' },
+                        { label: 'No Scroll', value: 'none' }
+                      ]"
+                      @update:model-value="(val) => setMode(val as ViewMode)"
+                    />
+                  </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Habits Total Streak</label>
-                    <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
-                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                    </UTooltip>
+                <div class="space-y-4">
+                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Total Streak</label>
+                      <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch
+                      :model-value="habitsShowTotalStreak"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setHabitsShowTotalStreak"
+                    />
                   </div>
-                  <USwitch
-                    :model-value="habitsShowTotalStreak"
-                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                    @update:model-value="setHabitsShowTotalStreak"
-                  />
+
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Progress Rings</label>
+                      <UTooltip text="Show partial progress rings for habits" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch
+                      :model-value="habitsShowProgressRings"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setHabitsShowProgressRings"
+                    />
+                  </div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Habits Progress Rings</label>
-                    <UTooltip text="Show partial progress rings for habits" :content="{ side: 'top' }">
-                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                    </UTooltip>
+                <div class="space-y-4">
+                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Milestones</div>
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Lifespan</label>
+                      <UTooltip text="Years shown in the Milestones life flow" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <UInput
+                      v-model.number="milestonesLifespanModel"
+                      type="number"
+                      :min="40"
+                      :max="120"
+                      class="w-24"
+                    />
                   </div>
-                  <USwitch
-                    :model-value="habitsShowProgressRings"
-                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                    @update:model-value="setHabitsShowProgressRings"
-                  />
-                </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
-                  <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Milestones Lifespan</label>
-                    <UTooltip text="Years shown in the Milestones life flow" :content="{ side: 'top' }">
-                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                    </UTooltip>
+                  <div class="grid grid-cols-[160px_1fr] gap-4">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-1.5">
+                        <label class="text-sm font-medium">Birth Date</label>
+                        <UTooltip text="Changing this re-anchors the life-weeks grid; your data is not deleted." :content="{ side: 'top' }">
+                          <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                        </UTooltip>
+                      </div>
+                      <div class="text-xs text-muted">
+                        Current: {{ milestonesBirthDate || 'Not set' }}
+                      </div>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                      <div v-if="!isEditingMilestonesDob" class="flex items-center justify-start">
+                        <UButton size="sm" variant="soft" color="neutral" @click="openMilestonesDobEditor">
+                          Change
+                        </UButton>
+                      </div>
+
+                      <div v-else class="space-y-2">
+                        <UInput
+                          v-model="milestonesDobDraft"
+                          type="date"
+                          :ui="milestonesDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                        />
+                        <div v-if="milestonesDobError" class="text-xs text-error">
+                          {{ milestonesDobError }}
+                        </div>
+
+                        <div v-if="isConfirmingMilestonesDob" class="space-y-2">
+                          <div class="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted">
+                            This will re-anchor the life-weeks grid. Existing milestone data is not deleted.
+                          </div>
+                          <div class="flex items-center gap-2">
+                            <UButton size="sm" color="primary" variant="solid" @click="confirmMilestonesDobEditor">
+                              Confirm change
+                            </UButton>
+                            <UButton size="sm" variant="ghost" color="neutral" @click="backMilestonesDobEditor">
+                              Back
+                            </UButton>
+                          </div>
+                        </div>
+
+                        <div v-else class="flex items-center gap-2">
+                          <UButton size="sm" color="primary" variant="solid" @click="startConfirmMilestonesDobEditor">
+                            Continue
+                          </UButton>
+                          <UButton size="sm" variant="ghost" color="neutral" @click="cancelMilestonesDobEditor">
+                            Cancel
+                          </UButton>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <UInput
-                    v-model.number="milestonesLifespanModel"
-                    type="number"
-                    :min="40"
-                    :max="120"
-                    class="w-24"
-                  />
                 </div>
               </div>
             </div>
 
             <div v-else-if="activeCategory === 'account'" class="max-w-5xl">
               <h3 class="text-lg font-semibold mb-4">Account</h3>
-              <div class="divide-y divide-default/20">
-                <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+              <div class="space-y-6">
+                <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Email</label>
                   <div class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</div>
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4 py-3">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">{{ isDemoMode ? 'Exit Demo' : 'Sign Out' }}</label>
                   <div class="flex justify-start">
                     <UButton
