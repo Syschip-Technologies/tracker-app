@@ -698,6 +698,17 @@ const niceTimeStepSeconds = (maxSeconds: number, targetTicks = 4) => {
   return preferred.find((s) => s >= raw) ?? fallback.find((s) => s >= raw) ?? 24 * 60 * 60;
 };
 
+const isBooleanOncePerDayDaily = computed(() => {
+  const habit = activeHabit.value;
+  const cfg = habit?.currentConfig ?? null;
+  if (!habit || !cfg) return false;
+  if (cfg.trackingMode !== 'boolean') return false;
+  if (!cfg.boolean?.oncePerDay) return false;
+  const unit = cfg.boolean?.unit ?? 'day';
+  const interval = cfg.boolean?.interval ?? 1;
+  return unit === 'day' && interval === 1;
+});
+
 const yScale = computed(() => {
   const v = bars.value.map((b) => b.actual);
   const maxData = robustMax(v);
@@ -717,6 +728,10 @@ const yScale = computed(() => {
 
   const measured = cfg?.measured;
   const isTime = mode === 'measured' && measured?.category === 'time';
+
+  if (isBooleanOncePerDayDaily.value) {
+    return { max: 1, ticks: [0, 1] };
+  }
 
   if (once) {
     const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
@@ -970,6 +985,9 @@ const axisTitles = computed(() => {
 
   if (mode === 'boolean') {
     const once = Boolean(cfg?.boolean?.oncePerDay);
+    if (isBooleanOncePerDayDaily.value) {
+      return { y: 'Status', x: cadenceTitle(cfg, habit) };
+    }
     return { y: once ? 'Days done' : 'Count', x: cadenceTitle(cfg, habit) };
   }
   const m = cfg?.measured;
@@ -993,7 +1011,12 @@ const formatAxisValue = (value: number): string => {
   if (!habit) return formatNumberTrim(value);
   const cfg = habit.currentConfig;
   const mode = cfg?.trackingMode ?? 'boolean';
-  if (mode === 'boolean') return formatNumberTrim(value);
+  if (mode === 'boolean') {
+    if (isBooleanOncePerDayDaily.value) {
+      return value >= 1 ? 'Done' : 'Not done';
+    }
+    return formatNumberTrim(value);
+  }
   const m = cfg?.measured;
   if (!m) return formatNumberTrim(value);
   if (m.category === 'time') {
@@ -1027,6 +1050,9 @@ const formatActual = (bar: ChartBar): string => {
   const cfg = effectiveConfigFor(bar.start);
   if (cfg?.trackingMode === 'boolean') {
     const once = Boolean(cfg.boolean?.oncePerDay);
+    if (once && isBooleanOncePerDayDaily.value) {
+      return bar.actual >= 1 ? 'Done' : 'Not done';
+    }
     return once ? `${formatNumberTrim(bar.actual)} day${bar.actual === 1 ? '' : 's'}` : formatNumberTrim(bar.actual);
   }
   const m = cfg?.measured;
