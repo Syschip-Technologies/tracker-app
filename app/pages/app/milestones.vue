@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { useMilestonesData } from '~~/app/composables/useMilestonesData';
-
 definePageMeta({
   middleware: 'auth',
   appView: 'milestones'
