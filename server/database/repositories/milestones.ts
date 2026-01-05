@@ -3,52 +3,50 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { milestoneEvents, milestonePhases } from '../schema';
+import {
+  milestoneEventCreateSchema,
+  milestoneEventSchema,
+  milestoneEventUpdateSchema,
+  milestonePhaseCreateSchema,
+  milestonePhaseSchema,
+  milestonePhaseUpdateSchema,
+  type MilestoneEvent,
+  type MilestoneEventCreateInput,
+  type MilestoneEventUpdateInput,
+  type MilestonePhase,
+  type MilestonePhaseCreateInput,
+  type MilestonePhaseUpdateInput
+} from '~~/lib/domain/milestones';
 
 type MilestonePhaseRow = InferSelectModel<typeof milestonePhases>;
 type MilestoneEventRow = InferSelectModel<typeof milestoneEvents>;
 
-export type MilestonePhase = Omit<MilestonePhaseRow, 'userId'>;
-export type MilestoneEvent = Omit<MilestoneEventRow, 'userId'>;
-
-type CreatePhaseInput = {
-  title: string;
-  startDate: string; // YYYY-MM-DD
-  endDate?: string | null;
-  colorKey?: string | null;
-  description?: string | null;
-  sortOrder?: number | null;
-};
-
-type UpdatePhasePatch = Partial<CreatePhaseInput>;
-
-type CreateEventInput = {
-  title: string;
-  eventDate: string; // YYYY-MM-DD
-  description?: string | null;
-  phaseId?: string | null;
-};
-
-type UpdateEventPatch = Partial<CreateEventInput>;
-
 const nowIso = () => new Date().toISOString();
 
 function mapPhase(row: MilestonePhaseRow): MilestonePhase {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { userId: _userId, ...rest } = row;
-  return rest;
+  return milestonePhaseSchema.parse({
+    id: row.id,
+    title: row.title,
+    startDate: row.startDate,
+    endDate: row.endDate ?? null,
+    colorKey: row.colorKey ?? 'violet',
+    description: row.description ?? null,
+    sortOrder: row.sortOrder ?? 0,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  });
 }
 
 function mapEvent(row: MilestoneEventRow): MilestoneEvent {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { userId: _userId, ...rest } = row;
-  return rest;
-}
-
-function requireNonEmptyString(value: unknown, field: string) {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw createError({ statusCode: 400, statusMessage: `${field} is required` });
-  }
-  return value.trim();
+  return milestoneEventSchema.parse({
+    id: row.id,
+    title: row.title,
+    eventDate: row.eventDate,
+    description: row.description ?? null,
+    phaseId: row.phaseId ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  });
 }
 
 export async function listPhases(userId: string): Promise<MilestonePhase[]> {
@@ -63,13 +61,14 @@ export async function listPhases(userId: string): Promise<MilestonePhase[]> {
   return rows.map(mapPhase);
 }
 
-export async function createPhase(userId: string, input: CreatePhaseInput): Promise<MilestonePhase> {
-  const title = requireNonEmptyString(input?.title, 'title');
-  const startDate = requireNonEmptyString(input?.startDate, 'startDate');
+export async function createPhase(userId: string, input: MilestonePhaseCreateInput): Promise<MilestonePhase> {
+  const payload = milestonePhaseCreateSchema.parse(input ?? {});
+  const title = payload.title;
+  const startDate = payload.startDate;
 
   const db = getDb();
 
-  let sortOrder = typeof input.sortOrder === 'number' ? input.sortOrder : null;
+  let sortOrder = typeof payload.sortOrder === 'number' ? payload.sortOrder : null;
   if (sortOrder === null) {
     const row = await db
       .select({ max: sql<number>`max(${milestonePhases.sortOrder})` })
@@ -88,9 +87,9 @@ export async function createPhase(userId: string, input: CreatePhaseInput): Prom
     userId,
     title,
     startDate,
-    endDate: input.endDate ?? null,
-    colorKey: input.colorKey ?? 'violet',
-    description: input.description ?? null,
+    endDate: payload.endDate ?? null,
+    colorKey: payload.colorKey ?? 'violet',
+    description: payload.description ?? null,
     sortOrder,
     createdAt,
     updatedAt
@@ -101,8 +100,9 @@ export async function createPhase(userId: string, input: CreatePhaseInput): Prom
   return mapPhase(insert as unknown as MilestonePhaseRow);
 }
 
-export async function updatePhase(userId: string, phaseId: string, patch: UpdatePhasePatch): Promise<MilestonePhase> {
-  if (!patch || Object.keys(patch).length === 0) {
+export async function updatePhase(userId: string, phaseId: string, patch: MilestonePhaseUpdateInput): Promise<MilestonePhase> {
+  const payload = milestonePhaseUpdateSchema.parse(patch ?? {});
+  if (Object.keys(payload).length === 0) {
     throw createError({ statusCode: 400, statusMessage: 'No fields to update' });
   }
 
@@ -112,12 +112,12 @@ export async function updatePhase(userId: string, phaseId: string, patch: Update
   await db
     .update(milestonePhases)
     .set({
-      title: typeof patch.title === 'string' ? patch.title.trim() : undefined,
-      startDate: typeof patch.startDate === 'string' ? patch.startDate.trim() : undefined,
-      endDate: patch.endDate === undefined ? undefined : (patch.endDate ?? null),
-      colorKey: patch.colorKey === undefined ? undefined : (patch.colorKey ?? 'violet'),
-      description: patch.description === undefined ? undefined : (patch.description ?? null),
-      sortOrder: typeof patch.sortOrder === 'number' ? patch.sortOrder : undefined,
+      title: payload.title,
+      startDate: payload.startDate,
+      endDate: payload.endDate === undefined ? undefined : (payload.endDate ?? null),
+      colorKey: payload.colorKey,
+      description: payload.description === undefined ? undefined : (payload.description ?? null),
+      sortOrder: payload.sortOrder,
       updatedAt
     })
     .where(and(eq(milestonePhases.userId, userId), eq(milestonePhases.id, phaseId)))
@@ -156,9 +156,10 @@ export async function listEvents(userId: string): Promise<MilestoneEvent[]> {
   return rows.map(mapEvent);
 }
 
-export async function createEvent(userId: string, input: CreateEventInput): Promise<MilestoneEvent> {
-  const title = requireNonEmptyString(input?.title, 'title');
-  const eventDate = requireNonEmptyString(input?.eventDate, 'eventDate');
+export async function createEvent(userId: string, input: MilestoneEventCreateInput): Promise<MilestoneEvent> {
+  const payload = milestoneEventCreateSchema.parse(input ?? {});
+  const title = payload.title;
+  const eventDate = payload.eventDate;
 
   const createdAt = nowIso();
   const updatedAt = createdAt;
@@ -169,8 +170,8 @@ export async function createEvent(userId: string, input: CreateEventInput): Prom
     userId,
     title,
     eventDate,
-    description: input.description ?? null,
-    phaseId: input.phaseId ?? null,
+    description: payload.description ?? null,
+    phaseId: payload.phaseId ?? null,
     createdAt,
     updatedAt
   } satisfies typeof milestoneEvents.$inferInsert;
@@ -181,8 +182,9 @@ export async function createEvent(userId: string, input: CreateEventInput): Prom
   return mapEvent(insert as unknown as MilestoneEventRow);
 }
 
-export async function updateEvent(userId: string, eventId: string, patch: UpdateEventPatch): Promise<MilestoneEvent> {
-  if (!patch || Object.keys(patch).length === 0) {
+export async function updateEvent(userId: string, eventId: string, patch: MilestoneEventUpdateInput): Promise<MilestoneEvent> {
+  const payload = milestoneEventUpdateSchema.parse(patch ?? {});
+  if (Object.keys(payload).length === 0) {
     throw createError({ statusCode: 400, statusMessage: 'No fields to update' });
   }
 
@@ -192,10 +194,10 @@ export async function updateEvent(userId: string, eventId: string, patch: Update
   await db
     .update(milestoneEvents)
     .set({
-      title: typeof patch.title === 'string' ? patch.title.trim() : undefined,
-      eventDate: typeof patch.eventDate === 'string' ? patch.eventDate.trim() : undefined,
-      description: patch.description === undefined ? undefined : (patch.description ?? null),
-      phaseId: patch.phaseId === undefined ? undefined : (patch.phaseId ?? null),
+      title: payload.title,
+      eventDate: payload.eventDate,
+      description: payload.description === undefined ? undefined : (payload.description ?? null),
+      phaseId: payload.phaseId === undefined ? undefined : (payload.phaseId ?? null),
       updatedAt
     })
     .where(and(eq(milestoneEvents.userId, userId), eq(milestoneEvents.id, eventId)))
