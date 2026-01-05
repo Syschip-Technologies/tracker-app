@@ -93,6 +93,43 @@ export const dayHabits = sqliteTable('day_habits', {
   pk: primaryKey({ columns: [table.userId, table.dayDate, table.habitId] })
 }));
 
+export const milestonePhases = sqliteTable('milestone_phases', {
+  id: text('id').notNull(),
+  userId: text('user_id').notNull(),
+  title: text('title').notNull(),
+  startDate: text('start_date').notNull(),
+  endDate: text('end_date'),
+  colorKey: text('color_key').notNull().default('violet'),
+  description: text('description'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.id] }),
+  userStartDateIdx: index('idx_milestone_phases_user_start_date').on(table.userId, table.startDate),
+  userSortOrderIdx: index('idx_milestone_phases_user_sort_order').on(table.userId, table.sortOrder)
+}));
+
+export const milestoneEvents = sqliteTable('milestone_events', {
+  id: text('id').notNull(),
+  userId: text('user_id').notNull(),
+  title: text('title').notNull(),
+  eventDate: text('event_date').notNull(),
+  description: text('description'),
+  phaseId: text('phase_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.id] }),
+  fkPhase: foreignKey(() => ({
+    columns: [table.userId, table.phaseId],
+    foreignColumns: [milestonePhases.userId, milestonePhases.id],
+    name: 'fk_milestone_events_phase'
+  })).onDelete('set null'),
+  userEventDateIdx: index('idx_milestone_events_user_event_date').on(table.userId, table.eventDate),
+  userPhaseIdx: index('idx_milestone_events_user_phase_id').on(table.userId, table.phaseId)
+}));
+
 export const habitsRelations = relations(habits, ({ many }) => ({
   completedOn: many(dayHabits),
   configs: many(habitConfigVersions),
