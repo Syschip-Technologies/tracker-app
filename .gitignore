@@ -27,7 +27,8 @@ logs
 # Custom
 AGENTS.md
 CLAUDE.md
-/extras
+/extras/*
+!/extras/sql_helper.mjs
 /LLM
 .roo
 .claude
