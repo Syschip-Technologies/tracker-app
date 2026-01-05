@@ -46,9 +46,13 @@ Build & Deploy
 - `pnpm build` — production build
 - `pnpm preview` — preview on NuxtHub (Cloudflare module)
 - `pnpm deploy` — deploy via NuxtHub
-- `pnpm sql` — dev-only SQL helper (requires `pnpm dev` running)
 - `pnpm lint` — ESLint
 - `pnpm typecheck` — Vue/TS type check
+
+## Developer Utilities
+
+- SQL helper (dev only; requires `pnpm dev` running):
+  - `SQL_HELPER_URL=http://localhost:3000 node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json`
 
 ## Project Structure
 
