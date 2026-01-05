@@ -8,6 +8,7 @@
     "preview": "npx nuxthub preview",
     "deploy": "npx nuxthub deploy",
     "postinstall": "nuxt prepare",
+    "sql": "node extras/sql_helper.mjs",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck"
   },

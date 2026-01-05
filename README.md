@@ -46,6 +46,7 @@ Build & Deploy
 - `pnpm build` — production build
 - `pnpm preview` — preview on NuxtHub (Cloudflare module)
 - `pnpm deploy` — deploy via NuxtHub
+- `pnpm sql` — dev-only SQL helper (requires `pnpm dev` running)
 - `pnpm lint` — ESLint
 - `pnpm typecheck` — Vue/TS type check
 
