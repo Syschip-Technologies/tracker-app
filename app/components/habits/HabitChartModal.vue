@@ -1365,7 +1365,13 @@ const chartStats = computed(() => {
 
   // Period win streak: consecutive cadence periods meeting the goal.
   let currentPeriodStreak = 0;
-  for (let i = withGoalOutcomes.length - 1; i >= 0; i--) {
+  // If the most recent cadence period is still unresolved (e.g. current week
+  // not finished / not yet reported), do not let it reset the streak.
+  let cursorIdx = withGoalOutcomes.length - 1;
+  while (cursorIdx >= 0 && withGoalOutcomes[cursorIdx].outcome === 'unresolved') {
+    cursorIdx -= 1;
+  }
+  for (let i = cursorIdx; i >= 0; i--) {
     if (withGoalOutcomes[i].outcome !== 'success') break;
     currentPeriodStreak += 1;
   }
