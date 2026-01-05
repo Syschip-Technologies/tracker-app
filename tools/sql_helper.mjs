@@ -22,7 +22,27 @@
 
 import { readFile } from 'node:fs/promises';
 
-const DEFAULT_URL = process.env.SQL_HELPER_URL || 'http://localhost:3000';
+const FALLBACK_URL = 'http://localhost:3000';
+const ENV_URL = process.env.SQL_HELPER_URL || null;
+
+const stripTrailingSlash = (value) => String(value || '').replace(/\/+$/g, '');
+
+const detectDevServerUrlFromLogs = async () => {
+  // Best-effort: parse dev_logs.log for the most recent "Local:" URL.
+  // Keep it simple and robust (no deps, works for tool-call workflows).
+  try {
+    const path = 'dev_logs.log';
+    const raw = await readFile(path, 'utf8');
+    const re = /Local:\s+https?:\/\/(?:localhost|127\.0\.0\.1):\d+\//g;
+    const matches = raw.match(re);
+    const last = matches?.[matches.length - 1] ?? null;
+    if (!last) return null;
+    const url = last.replace(/^Local:\s+/i, '');
+    return stripTrailingSlash(url);
+  } catch {
+    return null;
+  }
+};
 
 const usage = () => {
   console.log(
@@ -32,7 +52,7 @@ const usage = () => {
       '  node tools/sql_helper.mjs --file <path.sql> [--json] [--write] [--params <json-array>] [--user <uuid>] [--url <baseUrl>]',
       '',
       'Env:',
-      `  SQL_HELPER_URL=${DEFAULT_URL}`,
+      `  SQL_HELPER_URL=${ENV_URL ? stripTrailingSlash(ENV_URL) : FALLBACK_URL}`,
       '',
       'Notes:',
       '  - Requires the dev server to be running (pnpm dev).',
@@ -49,7 +69,8 @@ const parseArgs = (argv) => {
     write: false,
     paramsJson: null,
     user: null,
-    url: DEFAULT_URL,
+    url: stripTrailingSlash(ENV_URL || FALLBACK_URL),
+    urlSource: ENV_URL ? 'env' : 'default',
     help: false
   };
 
@@ -64,7 +85,10 @@ const parseArgs = (argv) => {
     else if (a === '--file') out.file = args.shift() ?? null;
     else if (a === '--params') out.paramsJson = args.shift() ?? null;
     else if (a === '--user') out.user = args.shift() ?? null;
-    else if (a === '--url') out.url = args.shift() ?? DEFAULT_URL;
+    else if (a === '--url') {
+      out.url = stripTrailingSlash(args.shift() ?? FALLBACK_URL);
+      out.urlSource = 'cli';
+    }
     else if (a.startsWith('-')) {
       throw new Error(`Unknown option: ${a}`);
     } else {
@@ -108,6 +132,11 @@ const run = async () => {
     process.exit(0);
   }
 
+  if (opts.urlSource === 'default') {
+    const detected = await detectDevServerUrlFromLogs();
+    if (detected) opts.url = detected;
+  }
+
   let sql = opts.sql;
   if (!sql && opts.file) {
     sql = await readFile(opts.file, 'utf8');
@@ -120,7 +149,7 @@ const run = async () => {
   sql = applyUserSubstitution(sql, opts.user).trim();
   const params = parseParams(opts.paramsJson);
 
-  const url = `${opts.url.replace(/\/+$/g, '')}/api/dev/sql`;
+  const url = `${stripTrailingSlash(opts.url)}/api/dev/sql`;
 
   let res;
   try {
@@ -171,4 +200,3 @@ const run = async () => {
 };
 
 run();
-
