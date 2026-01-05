@@ -89,14 +89,16 @@ const formatSegment = (segment: string) => segment
 const knownViewLabels: Record<string, string> = {
   home: 'Home',
   journal: 'Journal',
-  habits: 'Habits'
+  habits: 'Habits',
+  milestones: 'Milestones'
 };
 
-const currentView = computed<'home' | 'journal' | 'habits'>(() => {
+const currentView = computed<'home' | 'journal' | 'habits' | 'milestones'>(() => {
   const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits'))  return 'habits';
+  if (p.startsWith('/app/milestones')) return 'milestones';
   return 'home';
 });
 

@@ -458,6 +458,33 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsShowProgressRings: value };
   };
 
+  const clampLifespan = (value: number) => {
+    if (!Number.isFinite(value)) return 80;
+    return Math.min(Math.max(40, Math.round(value)), 120);
+  };
+
+  const setMilestonesBirthDate = (value: string | null) => {
+    if (state.value.milestonesBirthDate === value) return;
+    state.value = { ...state.value, milestonesBirthDate: value };
+  };
+
+  const setMilestonesExpectedLifespanYears = (value: number) => {
+    const next = clampLifespan(value);
+    if (state.value.milestonesExpectedLifespanYears === next) return;
+    state.value = { ...state.value, milestonesExpectedLifespanYears: next };
+  };
+
+  const setMilestonesShowStats = (value: boolean) => {
+    if (state.value.milestonesShowStats === value) return;
+    state.value = { ...state.value, milestonesShowStats: value };
+  };
+
+  const setMilestonesTimeZone = (value: string | null) => {
+    const next = value && value.trim().length > 0 ? value.trim() : null;
+    if (state.value.milestonesTimeZone === next) return;
+    state.value = { ...state.value, milestonesTimeZone: next };
+  };
+
   const setTheme = (value: ThemePreference) => {
     if (state.value.theme === value) return;
     state.value = { ...state.value, theme: value };
@@ -561,6 +588,10 @@ export function useUserPreferences() {
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     habitsShowTotalStreak: computed(() => state.value.habitsShowTotalStreak),
     habitsShowProgressRings: computed(() => state.value.habitsShowProgressRings),
+    milestonesBirthDate: computed(() => state.value.milestonesBirthDate),
+    milestonesExpectedLifespanYears: computed(() => state.value.milestonesExpectedLifespanYears),
+    milestonesShowStats: computed(() => state.value.milestonesShowStats),
+    milestonesTimeZone: computed(() => state.value.milestonesTimeZone),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -581,6 +612,10 @@ export function useUserPreferences() {
     setExpandMonthsWithData,
     setHabitsShowTotalStreak,
     setHabitsShowProgressRings,
+    setMilestonesBirthDate,
+    setMilestonesExpectedLifespanYears,
+    setMilestonesShowStats,
+    setMilestonesTimeZone,
     setTheme,
     setBodyFont,
     setTitleFont,

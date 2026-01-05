@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateKeySchema } from './appData';
 
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
@@ -23,6 +24,10 @@ export const userPreferencesSchema = z.object({
   expandMonthsWithData: z.boolean().default(false),
   habitsShowTotalStreak: z.boolean().default(false),
   habitsShowProgressRings: z.boolean().default(false),
+  milestonesBirthDate: dateKeySchema.nullable().default(null),
+  milestonesExpectedLifespanYears: z.number().int().min(40).max(120).default(80),
+  milestonesShowStats: z.boolean().default(true),
+  milestonesTimeZone: z.string().min(1).max(64).nullable().default(null),
   sidebarPinned: z.boolean().default(true),
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
