@@ -98,9 +98,9 @@ const handleConfirm = () => {
           <UCard class="w-full max-w-xl">
             <template #header>
               <div class="space-y-2">
-                <h1 class="font-display text-lg font-semibold tracking-tight">Add info for this view</h1>
+                <h1 class="font-display text-lg font-semibold tracking-tight">Info for this View</h1>
                 <p class="text-sm text-muted leading-relaxed">
-                  Add your birth date and an expected lifespan to generate your milestones view.
+                  Add your birthday and expected lifespan to start visualizing your milestones.
                 </p>
               </div>
             </template>
@@ -108,7 +108,7 @@ const handleConfirm = () => {
             <div class="space-y-4">
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
-                  <div class="text-sm font-medium text-default">Birth date</div>
+                  <div class="text-sm font-medium text-default">Date of Birth</div>
                   <UInput
                     v-model="formBirthDate"
                     type="date"
@@ -132,7 +132,7 @@ const handleConfirm = () => {
             </div>
 
             <template #footer>
-              <div class="flex items-center justify-center">
+              <div class="flex justify-end">
                 <UButton color="primary" variant="solid" @click="handleConfirm">
                   Confirm
                 </UButton>
