@@ -144,17 +144,34 @@ const handleEditHabit = (habit: any, index: number) => {
 };
 
 const deletingId = ref<string | null>(null);
-const handleDeleteHabit = async (habit: any) => {
-  if (deletingId.value) return;
+
+const deleteConfirmOpen = ref(false);
+const deleteConfirmHabit = ref<any | null>(null);
+
+const confirmDeleting = computed(() => {
+  const id = deleteConfirmHabit.value?.id as string | undefined;
+  return !!id && deletingId.value === id;
+});
+
+const handleDeleteHabit = (habit: any) => {
+  if (!habit) return;
+  deleteConfirmHabit.value = habit;
+  deleteConfirmOpen.value = true;
+};
+
+const confirmDeleteHabit = async (habit: any) => {
+  if (!habit || deletingId.value) return;
   deletingId.value = habit.id;
   try {
     await removeHabit(habit.id);
+    deleteConfirmOpen.value = false;
+    deleteConfirmHabit.value = null;
   } catch (e: any) {
     console.error('[Habits] delete failed', e);
   } finally {
     deletingId.value = null;
   }
-}
+};
 
 const isBooleanHabit = (habit: any) =>
   habit?.currentConfig?.trackingMode === 'boolean' && !!habit?.currentConfig?.boolean;
@@ -228,6 +245,13 @@ function displayMeasurement(habit: any) {
 </script>
 
 <template>
+  <DeleteHabitConfirmModal
+    v-model:open="deleteConfirmOpen"
+    :habit="deleteConfirmHabit"
+    :loading="confirmDeleting"
+    @confirm="confirmDeleteHabit"
+  />
+
 <UModal
   v-model:open="modalOpen"
   size="xl"

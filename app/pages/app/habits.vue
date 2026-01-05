@@ -560,6 +560,14 @@ const chartOpen = ref(false);
 const chartHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
 
+const deleteConfirmOpen = ref(false);
+const deleteConfirmHabit = ref<Habit | null>(null);
+
+const confirmDeleting = computed(() => {
+  const id = deleteConfirmHabit.value?.id;
+  return !!id && deletingId.value === id;
+});
+
 const ensureWindowPinnedToToday = () => {
   const total = allDays.value.length;
   const count = clampedVisibleCount.value;
@@ -2182,17 +2190,25 @@ function handleEditHabit(habit: Habit) {
 }
 
 async function handleDeleteHabit(habit: Habit) {
+  if (!habit) return;
+  deleteConfirmHabit.value = habit;
+  deleteConfirmOpen.value = true;
+}
+
+const confirmDeleteHabit = async (habit: Habit) => {
   if (!habit || deletingId.value) return;
   deletingId.value = habit.id;
   try {
     await removeHabit(habit.id);
+    deleteConfirmOpen.value = false;
+    deleteConfirmHabit.value = null;
   } catch (e: any) {
     // eslint-disable-next-line no-console
     console.error('[Habits] delete from timeline failed', e);
   } finally {
     deletingId.value = null;
   }
-}
+};
 </script>
 
 <template>
@@ -2223,6 +2239,13 @@ async function handleDeleteHabit(habit: Habit) {
           <USkeleton class="h-24 w-2/3" />
         </div>
       </div>
+
+      <DeleteHabitConfirmModal
+        v-model:open="deleteConfirmOpen"
+        :habit="deleteConfirmHabit"
+        :loading="confirmDeleting"
+        @confirm="confirmDeleteHabit"
+      />
 
       <div
         :class="loading ? 'opacity-0 pointer-events-none' : ''"

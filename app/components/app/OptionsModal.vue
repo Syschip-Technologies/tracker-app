@@ -203,7 +203,7 @@ const handleSignOut = async () => {
     <template #content>
       <UCard class="w-full">
         <template #header>
-          <div class="flex items-center justify-between px-2">
+          <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
             <UButton
               color="gray"
