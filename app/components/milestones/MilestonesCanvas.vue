@@ -195,7 +195,6 @@ const yForRow = (rowIndex: number) => {
 
 const pipePathD = computed(() => {
   if (!rows.value.length) return '';
-  const r = Math.min(Math.floor(stridePx.value / 2), 10);
 
   const parts: string[] = [];
   for (let i = 0; i < rows.value.length; i++) {
@@ -205,27 +204,24 @@ const pipePathD = computed(() => {
     const y = yForRow(row.rowIndex);
     const startCol = row.startCol;
     const endCol = row.endCol;
-    const sign = endCol >= startCol ? 1 : -1;
     const xStart = xForCol(startCol);
     const xEnd = xForCol(endCol);
 
-    if (isFirst) parts.push(`M ${xStart} ${y}`);
-
-    const xPreTurn = Math.abs(xEnd - xStart) > r ? (xEnd - (sign * r)) : xEnd;
-    parts.push(`L ${xPreTurn} ${y}`);
-
-    if (isLast) {
-      parts.push(`L ${xEnd} ${y}`);
-      continue;
+    if (isFirst) {
+      parts.push(`M ${xStart} ${y}`);
+    } else {
+      // Ensure continuity even if we ever change placement rules.
+      parts.push(`L ${xStart} ${y}`);
     }
 
-    const nextRow = rows.value[i + 1]!;
-    const yNext = yForRow(nextRow.rowIndex);
-    const nextSign = nextRow.endCol >= nextRow.startCol ? 1 : -1;
+    // Full row segment (rounded joins render a smooth turn).
+    parts.push(`L ${xEnd} ${y}`);
 
-    parts.push(`Q ${xEnd} ${y} ${xEnd} ${y + r}`);
-    parts.push(`L ${xEnd} ${yNext - r}`);
-    parts.push(`Q ${xEnd} ${yNext} ${xEnd + (nextSign * r)} ${yNext}`);
+    if (!isLast) {
+      const nextRow = rows.value[i + 1]!;
+      const yNext = yForRow(nextRow.rowIndex);
+      parts.push(`L ${xEnd} ${yNext}`);
+    }
   }
 
   return parts.join(' ');
