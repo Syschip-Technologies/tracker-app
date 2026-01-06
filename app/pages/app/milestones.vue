@@ -324,7 +324,11 @@ const handleConfirm = () => {
                               :items="monthItems"
                               size="md"
                               class="w-fit min-w-0 font-medium"
-                              :ui="{ content: 'min-w-fit' }"
+                              :ui="{
+                                content: 'min-w-fit',
+                                value: 'truncate pointer-events-none text-left',
+                                placeholder: 'truncate text-dimmed text-left'
+                              }"
                             >
                               <template #default="{ modelValue, ui }">
                                 <SelectWidestTrigger
@@ -341,7 +345,11 @@ const handleConfirm = () => {
                               :items="yearItems"
                               size="md"
                               class="w-fit min-w-0 font-medium"
-                              :ui="{ content: 'min-w-fit' }"
+                              :ui="{
+                                content: 'min-w-fit',
+                                value: 'truncate pointer-events-none text-left',
+                                placeholder: 'truncate text-dimmed text-left'
+                              }"
                             >
                               <template #default="{ modelValue, ui }">
                                 <SelectWidestTrigger
