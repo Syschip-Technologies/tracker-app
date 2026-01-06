@@ -156,11 +156,11 @@ const yearItems = computed(() => {
 const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItems)
 const { sizerText: yearSelectSizerText, labelForModelValue: yearLabelForModelValue } = useSelectWidestTrigger(yearItems)
 
-const selectUi = {
-  content: 'min-w-fit',
-  value: 'truncate pointer-events-none text-left',
-  placeholder: 'truncate text-dimmed text-left'
-}
+	const selectUi = {
+	  content: 'min-w-fit',
+	  value: 'truncate pointer-events-none text-left',
+	  placeholder: 'truncate text-dimmed text-left'
+	}
 
 const calendarMonthModel = computed<number>({
   get: () => calendarPlaceholder.value.month,
@@ -199,19 +199,21 @@ const calendarButtonSize = computed(() => (triggerSize.value === 'sm' ? 'xs' : '
 </script>
 
 <template>
-  <div ref="anchorEl" :class="triggerClass">
-    <UInput
-      v-model="draftText"
+	  <div ref="anchorEl" :class="triggerClass">
+	    <UInput
+	      v-model="draftText"
       color="neutral"
       variant="outline"
       :size="triggerSize"
-      :placeholder="placeholder"
-      :aria-label="ariaLabel"
-      class="w-full tabular-nums font-normal"
-      :ui="{
-        base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
-        trailing: 'pe-1'
-      }"
+	      :placeholder="placeholder"
+	      :aria-label="ariaLabel"
+	      class="w-full tabular-nums font-normal"
+	      :ui="{
+	        base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
+	        trailing: 'pe-1',
+	        placeholder: 'w-full text-center',
+	        input: 'text-center'
+	      }"
       @focus="
         () => {
           isEditing = true

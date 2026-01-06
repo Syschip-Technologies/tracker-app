@@ -635,6 +635,22 @@ export function useUserPreferences() {
     }
   };
 
+  const persistNow = async () => {
+    if (!import.meta.client || isDemoMode.value) return;
+    const uid = user.value?.id ?? null;
+    const stamp = new Date().toISOString();
+    manualUpdatedAt.value = stamp;
+
+    if (!uid) {
+      pendingServerPush.value = true;
+      return;
+    }
+
+    pendingServerPush.value = false;
+    writeLocalCache(uid, state.value, stamp);
+    await pushPreferences(state.value);
+  };
+
   if (import.meta.client) {
     const preDemoSnapshot = useState<UserPreferences | null>('user.preferences.preDemoSnapshot', () => null);
     const preDemoUpdatedAt = useState<string | null>('user.preferences.preDemoUpdatedAt', () => null);
@@ -688,6 +704,7 @@ export function useUserPreferences() {
     saving: computed(() => isSaving.value),
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
+    persistNow,
     setMode,
     setJournalLayout,
     setSidebarPinned,
