@@ -426,7 +426,7 @@ watch(sidebarWidth, () => {
                 <div class="grid grid-cols-[auto_1.8rem] w-full gap-2 items-center">
                   <DatePopoverPicker
                     v-model="editDayInput"
-                    size="sm"
+                    size="md"
                     :max="todayIso"
                     aria-label="Select day to edit"
                   />
