@@ -1451,7 +1451,28 @@ const chartStats = computed(() => {
   // - missedEntryMode=neutral + unreported -> unresolved (never counts as met)
   // - missedEntryMode=not-done -> treated as 0, so at-most can succeed, at-least fails
   // resolvedOutcomeForBar already encodes those rules.
-  const met = eligible.filter((r) => r.outcome === 'success').length;
+  // For the "Goal met" percentage, do not give credit for completely unreported
+  // periods/days (otherwise at-most goals can show 100% even when the user has
+  // not logged anything). The only exception is an at-most 0 goal (abstinence),
+  // where a missing report can still be interpreted as compliant when
+  // missedEntryMode is configured as "not-done".
+  const countsAsMet = (row: { bar: ChartBar; outcome: ResolvedOutcome }): boolean => {
+    if (row.outcome !== 'success') return false;
+    if (row.bar.hasReports) return true;
+
+    const cfg = effectiveConfigFor(row.bar.start) ?? habit.currentConfig;
+    const dirRaw = (cfg?.direction ?? habit.currentConfig?.direction ?? 'at-least')
+      .toString()
+      .toLowerCase()
+      .replace(/_/g, '-')
+      .trim();
+    const dir = (dirRaw === 'at-most' || dirRaw === 'most' || dirRaw === 'max' || dirRaw === '<=') ? 'at-most' : 'at-least';
+    if (dir !== 'at-most') return false;
+    if ((row.bar.required ?? 0) !== 0) return false;
+    if (habit.missedEntryMode !== 'not-done') return false;
+    return true;
+  };
+  const met = eligible.filter(countsAsMet).length;
   const totalWithGoal = eligible.length;
 
   // For avg, keep the neutral-aware behavior: when missedEntryMode is neutral,
