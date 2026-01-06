@@ -1,6 +1,7 @@
 import { useDebounceFn } from '@vueuse/core';
 import {
   userPreferencesSchema,
+  userPreferencesPatchSchema,
   type UserPreferences,
   type ViewMode,
   type JournalLayout,
@@ -12,6 +13,12 @@ import {
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
+const MILESTONES_SETUP_CACHE_KEY_PREFIX = 'tracker.milestones.setup.v1';
+
+const milestonesSetupKeyForUser = (userId: string | null | undefined) => {
+  const safe = (userId && userId.trim().length > 0) ? userId.trim() : 'anon';
+  return `${MILESTONES_SETUP_CACHE_KEY_PREFIX}.${safe}`;
+};
 
 const localCacheKeyForUser = (userId: string) => `${LOCAL_CACHE_KEY_PREFIX}.${userId}`;
 
@@ -77,6 +84,55 @@ const writeLocalCache = (
   } catch (error) {
     console.warn('[useUserPreferences] Failed to write local cache', error);
   }
+};
+
+const readMilestonesSetupCache = (
+  userId: string | null | undefined
+): Pick<UserPreferences, 'milestonesBirthDate' | 'milestonesExpectedLifespanYears' | 'milestonesTimeZone'> | null => {
+  if (!import.meta.client) {
+    return null;
+  }
+  try {
+    const raw = localStorage.getItem(milestonesSetupKeyForUser(userId))
+      ?? localStorage.getItem(milestonesSetupKeyForUser('anon'))
+      ?? localStorage.getItem(MILESTONES_SETUP_CACHE_KEY_PREFIX);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { prefs?: unknown };
+    const prefs = userPreferencesPatchSchema.parse(parsed.prefs ?? {});
+    if (!prefs.milestonesBirthDate) return null;
+    return {
+      milestonesBirthDate: prefs.milestonesBirthDate ?? null,
+      milestonesExpectedLifespanYears: typeof prefs.milestonesExpectedLifespanYears === 'number'
+        ? prefs.milestonesExpectedLifespanYears
+        : 80,
+      milestonesTimeZone: prefs.milestonesTimeZone ?? null
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeMilestonesSetupCache = (userId: string | null | undefined, prefs: UserPreferences) => {
+  if (!import.meta.client) {
+    return;
+  }
+  try {
+    const key = milestonesSetupKeyForUser(userId);
+    if (!prefs.milestonesBirthDate) {
+      localStorage.removeItem(key);
+      return;
+    }
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        prefs: {
+          milestonesBirthDate: prefs.milestonesBirthDate ?? null,
+          milestonesExpectedLifespanYears: prefs.milestonesExpectedLifespanYears,
+          milestonesTimeZone: prefs.milestonesTimeZone ?? null
+        }
+      })
+    );
+  } catch {}
 };
 
 export function useUserPreferences() {
@@ -304,6 +360,17 @@ export function useUserPreferences() {
       if (cached) {
         applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
       }
+    }
+    // Always rehydrate milestones setup from local cache (demo mode + pre-auth),
+    // so refreshing the milestones view doesn't lose DOB/lifespan.
+    const milestonesSetup = readMilestonesSetupCache(user.value?.id ?? null);
+    if (milestonesSetup && !state.value.milestonesBirthDate) {
+      state.value = {
+        ...state.value,
+        milestonesBirthDate: milestonesSetup.milestonesBirthDate,
+        milestonesExpectedLifespanYears: Math.min(Math.max(40, Math.round(milestonesSetup.milestonesExpectedLifespanYears ?? 80)), 120),
+        milestonesTimeZone: milestonesSetup.milestonesTimeZone
+      };
     }
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
     // even before theme toggles or any settings interaction.
@@ -548,12 +615,14 @@ export function useUserPreferences() {
   const setMilestonesBirthDate = (value: string | null) => {
     if (state.value.milestonesBirthDate === value) return;
     state.value = { ...state.value, milestonesBirthDate: value };
+    writeMilestonesSetupCache(user.value?.id ?? null, state.value);
   };
 
   const setMilestonesExpectedLifespanYears = (value: number) => {
     const next = clampLifespan(value);
     if (state.value.milestonesExpectedLifespanYears === next) return;
     state.value = { ...state.value, milestonesExpectedLifespanYears: next };
+    writeMilestonesSetupCache(user.value?.id ?? null, state.value);
   };
 
   const setMilestonesShowStats = (value: boolean) => {
@@ -565,6 +634,7 @@ export function useUserPreferences() {
     const next = value && value.trim().length > 0 ? value.trim() : null;
     if (state.value.milestonesTimeZone === next) return;
     state.value = { ...state.value, milestonesTimeZone: next };
+    writeMilestonesSetupCache(user.value?.id ?? null, state.value);
   };
 
   const setTheme = (value: ThemePreference) => {
