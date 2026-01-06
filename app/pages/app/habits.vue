@@ -1376,28 +1376,43 @@ const bandBoxStyle = (span: HabitPeriodSpan) => ({
   transform: 'translate(-50%, -50%)'
 });
 
+const bandLeftOpen = (span: HabitPeriodSpan): boolean => {
+  if (!!span.partialLeft) return true;
+  // If the cadence period started in the past but hasn't fully completed yet,
+  // keep the left edge open so it reads as an in-progress window.
+  return span.start < todayKey.value && span.end >= todayKey.value;
+};
+
 const bandRightOpen = (span: HabitPeriodSpan): boolean =>
   !!span.partialRight || span.end > todayKey.value;
 
 const bandOutlineClass = (span: HabitPeriodSpan): string => {
-  const leftOpen = !!span.partialLeft;
+  const leftOpen = bandLeftOpen(span);
   const rightOpen = bandRightOpen(span);
 
-  if (leftOpen && rightOpen) return 'rounded-none border-l-0 border-r-0';
-  if (leftOpen) return 'rounded-r border-l-0 rounded-l-none';
-  if (rightOpen) return 'rounded-l border-r-0 rounded-r-none';
-  return 'rounded';
+  if (leftOpen && rightOpen) return 'border-l-0 border-r-0';
+  if (leftOpen) return 'border-l-0';
+  if (rightOpen) return 'border-r-0';
+  return '';
 };
 
-const bandOutlineStyle = (span: HabitPeriodSpan) => ({
-  borderColor: span.color === 'neutral' ? 'var(--ui-border)' : ringFillStroke(span.color)
-});
+const bandOutlineStyle = (span: HabitPeriodSpan) => {
+  const outlineColor = (() => {
+    // Use journal card background tokens so band outlines feel consistent.
+    if (span.color === 'success') return 'color-mix(in srgb, var(--journal-green-bg) 65%, transparent)';
+    // Bands are binary (met vs unmet); treat warning like error.
+    if (span.color === 'warning' || span.color === 'error') return 'color-mix(in srgb, var(--journal-red-bg) 65%, transparent)';
+    return 'color-mix(in srgb, var(--journal-neutral-bg) 65%, var(--ui-border))';
+  })();
+
+  return { borderColor: outlineColor };
+};
 
 const tileContributesToBand = (habit: Habit, date: string): boolean =>
   entryHasPositiveProgress(byDate.value[date]?.[habit.id]);
 
 const bandFillClass = (span: HabitPeriodSpan): string => {
-  const leftOpen = !!span.partialLeft;
+  const leftOpen = bandLeftOpen(span);
   const rightOpen = bandRightOpen(span);
 
   // Match the same edge semantics as the previous band indicator:
@@ -1409,20 +1424,11 @@ const bandFillClass = (span: HabitPeriodSpan): string => {
 };
 
 const bandFillStyle = (span: HabitPeriodSpan) => {
-  const outlineColor = (() => {
-    // Use journal card background tokens so band outlines feel consistent
-    // with the rest of the app's color system.
-    if (span.color === 'success') return 'color-mix(in srgb, var(--journal-green-bg) 65%, transparent)';
-    // Bands are binary (met vs unmet); treat warning like error.
-    if (span.color === 'warning' || span.color === 'error') return 'color-mix(in srgb, var(--journal-red-bg) 65%, transparent)';
-    return 'color-mix(in srgb, var(--journal-neutral-bg) 65%, var(--ui-border))';
-  })();
-
   // Bands are binary: goal met (green) vs unmet (red). Neutral remains neutral.
-  if (span.color === 'success') return { background: 'var(--habit-period-success-bg)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
-  if (span.color === 'warning') return { background: 'var(--habit-period-error-bg)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
-  if (span.color === 'error') return { background: 'var(--habit-period-error-bg)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
-  return { background: 'color-mix(in srgb, var(--habit-period-neutral) 30%, transparent)', boxShadow: `inset 0 0 0 1px ${outlineColor}` };
+  if (span.color === 'success') return { background: 'var(--habit-period-success-bg)' };
+  if (span.color === 'warning') return { background: 'var(--habit-period-error-bg)' };
+  if (span.color === 'error') return { background: 'var(--habit-period-error-bg)' };
+  return { background: 'color-mix(in srgb, var(--habit-period-neutral) 30%, transparent)' };
 };
 
 const dayMarkForUi = (habit: Habit, date: string, index: number): string => {
