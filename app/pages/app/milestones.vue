@@ -12,7 +12,8 @@ const {
   milestonesExpectedLifespanYears,
   milestonesTimeZone,
   setMilestonesBirthDate,
-  setMilestonesExpectedLifespanYears
+  setMilestonesExpectedLifespanYears,
+  persistNow
 } = useUserPreferences();
 
 const { phases, events, loading, dataReady, load, createPhase, updatePhase, deletePhase, createEvent, updateEvent, deleteEvent } = useMilestonesData();
@@ -149,6 +150,7 @@ const handleConfirm = () => {
 
   setMilestonesBirthDate(parsed.data.birthDate);
   setMilestonesExpectedLifespanYears(parsed.data.lifespanYears);
+  void persistNow();
 };
 </script>
 
