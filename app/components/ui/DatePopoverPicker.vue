@@ -9,12 +9,14 @@ const props = withDefaults(defineProps<{
   max?: string
   placeholder?: string
   size?: PickerSize
+  triggerSize?: PickerSize
   invalid?: boolean
   ariaLabel?: string
 }>(), {
   modelValue: '',
   placeholder: 'dd-mm-yyyy',
   size: 'md',
+  triggerSize: undefined,
   invalid: false,
   ariaLabel: 'Select date'
 })
@@ -129,7 +131,7 @@ const stepCalendarYear = (delta: 1 | -1) => {
     : calendarPlaceholder.value.subtract({ years: 1 })
 }
 
-const triggerSize = computed(() => props.size)
+const triggerSize = computed(() => props.triggerSize ?? props.size)
 const selectSize = computed(() => props.size)
 </script>
 
