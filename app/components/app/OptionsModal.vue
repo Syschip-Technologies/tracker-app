@@ -217,9 +217,9 @@ const open = computed({
           </div>
         </template>
 
-        <div class="flex flex-1 min-h-0">
+        <div class="flex flex-1 min-h-0 items-stretch">
           <!-- Sidebar navigation -->
-          <nav class="w-36 flex-shrink-0 border-r border-default pr-6 space-y-1.5 overflow-y-auto min-h-0">
+          <nav class="w-36 h-full flex-shrink-0 border-r border-default pr-6 space-y-1.5 overflow-y-auto min-h-0">
             <button
               v-for="category in categories"
               :key="category.value"
@@ -236,7 +236,7 @@ const open = computed({
           </nav>
 
           <!-- Content area -->
-          <div class="flex-1 pl-8 pr-2 pt-2 overflow-y-auto min-h-0">
+          <div class="flex-1 h-full pl-8 pr-2 pt-2 overflow-y-auto min-h-0">
             <div v-if="activeCategory === 'general'" class="max-w-4xl">
               <div class="text-sm text-gray-500">General settings coming soon...</div>
             </div>
