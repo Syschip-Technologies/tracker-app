@@ -203,7 +203,7 @@ const open = computed({
 <template>
   <UModal v-model:open="open" :ui="{ content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-4xl h-[70dvh] max-h-[70dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }">
     <template #content>
-      <UCard class="flex flex-col w-full h-full min-h-0">
+      <UCard :ui="{ root: 'flex flex-col w-full h-full min-h-0', header: 'p-0', body: 'flex-1 min-h-0 p-0' }">
         <template #header>
           <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
@@ -217,9 +217,9 @@ const open = computed({
           </div>
         </template>
 
-        <div class="flex flex-1 min-h-0">
+        <div class="flex h-full min-h-0">
           <!-- Sidebar navigation -->
-          <nav class="w-36 shrink-0 border-r border-default pr-6 space-y-1.5 overflow-y-auto min-h-0">
+          <nav class="w-36 h-full shrink-0 border-r border-default pr-6 space-y-1.5 overflow-y-auto min-h-0">
             <button
               v-for="category in categories"
               :key="category.value"
@@ -236,7 +236,7 @@ const open = computed({
           </nav>
 
           <!-- Content area -->
-          <div class="flex-1 pl-8 pr-2 pt-2 overflow-y-auto min-h-0">
+          <div class="flex-1 h-full pl-8 pr-2 pt-2 overflow-y-auto min-h-0">
             <div v-if="activeCategory === 'general'" class="max-w-4xl">
               <div class="text-sm text-gray-500">General settings coming soon...</div>
             </div>
