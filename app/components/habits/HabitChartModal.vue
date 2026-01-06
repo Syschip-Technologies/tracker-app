@@ -433,7 +433,9 @@ const canStepBack = computed(() => {
   const win = windowFromTo.value;
   if (!habit || !win) return false;
 
-  const min = meta.value?.minEntryDate ?? (habit.startDate as DateKey);
+  // For navigation, allow stepping back to the habit's start window even if the
+  // first logged entry is later (we still want to show empty/partial periods).
+  const min = habit.startDate as DateKey;
   const r = range.value;
 
   if (r.kind === 'calendar' && r.preset === 'year') {
@@ -446,9 +448,21 @@ const canStepBack = computed(() => {
   if (r2.kind !== 'recent' || r2.preset === 'all') return false;
 
   const t = today.value;
+  if (r2.preset === '1w') {
+    const cadence = cadenceUnitForToday.value;
+    const ref = addDaysKey(t, -(previewOffset * 7));
+    // Weekly cadence: 1W is aligned to week boundaries, so the preview window
+    // can still overlap the habit start even if `ref` itself is earlier.
+    if (cadence.unit === 'week' && cadence.interval === 1) {
+      const weekStart = startOfIsoWeekKey(ref);
+      const weekEnd = addDaysKey(weekStart, 6);
+      return weekEnd >= min;
+    }
+    return ref >= min;
+  }
+
   const months = r2.preset === '1m' ? 1 : r2.preset === '3m' ? 3 : r2.preset === '6m' ? 6 : r2.preset === '1y' ? 12 : 0;
-  const days = r2.preset === '1w' ? 7 : 0;
-  const toPreview = months ? addMonthsKeyClamped(t, -(previewOffset * months)) : addDaysKey(t, -(previewOffset * days));
+  const toPreview = addMonthsKeyClamped(t, -(previewOffset * months));
   return toPreview >= min;
 });
 
