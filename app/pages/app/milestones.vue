@@ -275,14 +275,17 @@ const handleConfirm = () => {
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-                  <UPopover v-model:open="birthDatePickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }" class="w-full">
-                    <UInput
-                      :model-value="birthDateDisplay"
-                      placeholder="dd-mm-yyyy"
-                      readonly
-                      trailing-icon="i-lucide-calendar"
-                      class="w-full cursor-pointer"
-                      :ui="birthDateInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                  <UPopover v-model:open="birthDatePickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+                    <UButton
+                      color="neutral"
+                      variant="outline"
+                      size="md"
+                      icon="i-lucide-calendar"
+                      trailing
+                      class="w-fit tabular-nums font-normal"
+                      :class="birthDateInvalid ? 'ring-2 ring-error' : ''"
+                      :label="birthDateDisplay || 'dd-mm-yyyy'"
+                      aria-label="Select date of birth"
                     />
 
                     <template #content>
