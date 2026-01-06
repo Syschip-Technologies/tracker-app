@@ -102,6 +102,8 @@ const maxBirthDate = computed(() => {
   return new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 });
 
+const minBirthDate = new CalendarDate(1900, 1, 1);
+
 const formBirthDateCalendar = computed<CalendarDate | null>({
   get: () => {
     const s = formBirthDate.value;
@@ -127,10 +129,62 @@ const formBirthDateCalendar = computed<CalendarDate | null>({
 const birthDateDisplay = computed(() => {
   const s = formBirthDate.value;
   if (!s) return '';
-  const dt = new Date(`${s}T00:00:00`);
-  if (Number.isNaN(dt.getTime())) return '';
-  return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const [y, m, d] = s.split('-');
+  if (!y || !m || !d) return '';
+  return `${d}-${m}-${y}`;
 });
+
+const calendarPlaceholder = ref<CalendarDate>(maxBirthDate.value);
+
+watch(birthDatePickerOpen, (open) => {
+  if (!open) return;
+  calendarPlaceholder.value = formBirthDateCalendar.value ?? maxBirthDate.value;
+});
+
+const monthItems = [
+  { label: 'Jan', value: 1 },
+  { label: 'Feb', value: 2 },
+  { label: 'Mar', value: 3 },
+  { label: 'Apr', value: 4 },
+  { label: 'May', value: 5 },
+  { label: 'Jun', value: 6 },
+  { label: 'Jul', value: 7 },
+  { label: 'Aug', value: 8 },
+  { label: 'Sep', value: 9 },
+  { label: 'Oct', value: 10 },
+  { label: 'Nov', value: 11 },
+  { label: 'Dec', value: 12 }
+];
+
+const yearItems = computed(() => {
+  const maxY = maxBirthDate.value.year;
+  const minY = minBirthDate.year;
+  const out: Array<{ label: string; value: number }> = [];
+  for (let y = maxY; y >= minY; y--) out.push({ label: String(y), value: y });
+  return out;
+});
+
+const calendarMonthModel = computed<number>({
+  get: () => calendarPlaceholder.value.month,
+  set: (m) => {
+    if (!Number.isFinite(m) || m < 1 || m > 12) return;
+    calendarPlaceholder.value = new CalendarDate(calendarPlaceholder.value.year, m, 1);
+  }
+});
+
+const calendarYearModel = computed<number>({
+  get: () => calendarPlaceholder.value.year,
+  set: (y) => {
+    if (!Number.isFinite(y) || y < minBirthDate.year || y > maxBirthDate.value.year) return;
+    calendarPlaceholder.value = new CalendarDate(y, calendarPlaceholder.value.month, 1);
+  }
+});
+
+const stepCalendarMonth = (delta: 1 | -1) => {
+  calendarPlaceholder.value = delta === 1
+    ? calendarPlaceholder.value.add({ months: 1 })
+    : calendarPlaceholder.value.subtract({ months: 1 });
+};
 
 const setupSchema = z.object({
   birthDate: dateKeySchema.refine((d) => d <= new Date().toISOString().slice(0, 10), {
@@ -212,7 +266,7 @@ const handleConfirm = () => {
               <div class="space-y-2">
                 <h1 class="font-display text-lg font-semibold tracking-tight">Info for this View</h1>
                 <p class="text-sm text-muted leading-relaxed">
-                  Add your birthday and expected lifespan to start visualizing your milestones.
+                  Add your birth date and expected lifespan to start visualizing your milestones.
                 </p>
               </div>
             </template>
@@ -221,29 +275,62 @@ const handleConfirm = () => {
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-                  <UPopover v-model:open="birthDatePickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+                  <UPopover v-model:open="birthDatePickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }" class="w-full">
                     <UInput
                       :model-value="birthDateDisplay"
-                      placeholder="Select a date"
+                      placeholder="dd-mm-yyyy"
                       readonly
+                      trailing-icon="i-lucide-calendar"
+                      class="w-full cursor-pointer"
                       :ui="birthDateInvalid ? { base: 'ring-2 ring-error' } : undefined"
-                      @click="birthDatePickerOpen = true"
-                    >
-                      <template #trailing>
-                        <UButton
-                          color="neutral"
-                          variant="link"
-                          size="sm"
-                          icon="i-lucide-calendar"
-                          aria-label="Select a date"
-                          class="px-0"
-                          @click.stop="birthDatePickerOpen = true"
-                        />
-                      </template>
-                    </UInput>
+                    />
 
                     <template #content>
-                      <UCalendar v-model="formBirthDateCalendar" class="p-2" :max-value="maxBirthDate" />
+                      <div class="w-fit">
+                        <div class="flex items-center justify-between gap-2 p-2 pb-0">
+                          <div class="flex items-center gap-2">
+                            <USelect
+                              v-model="calendarMonthModel"
+                              :items="monthItems"
+                              size="sm"
+                              class="w-24"
+                            />
+                            <USelect
+                              v-model="calendarYearModel"
+                              :items="yearItems"
+                              size="sm"
+                              class="w-28"
+                            />
+                          </div>
+                          <div class="flex items-center gap-1">
+                            <UButton
+                              icon="i-lucide-chevron-left"
+                              color="neutral"
+                              variant="ghost"
+                              size="xs"
+                              aria-label="Previous month"
+                              @click="stepCalendarMonth(-1)"
+                            />
+                            <UButton
+                              icon="i-lucide-chevron-right"
+                              color="neutral"
+                              variant="ghost"
+                              size="xs"
+                              aria-label="Next month"
+                              @click="stepCalendarMonth(1)"
+                            />
+                          </div>
+                        </div>
+                        <UCalendar
+                          v-model="formBirthDateCalendar"
+                          v-model:placeholder="calendarPlaceholder"
+                          :min-value="minBirthDate"
+                          :max-value="maxBirthDate"
+                          :month-controls="false"
+                          :year-controls="false"
+                          class="p-2 pt-1"
+                        />
+                      </div>
                     </template>
                   </UPopover>
                 </div>
