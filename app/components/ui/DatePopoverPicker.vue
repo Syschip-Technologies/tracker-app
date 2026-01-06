@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
   size?: PickerSize
   triggerSize?: PickerSize
   triggerClass?: string
+  inputClass?: string
   weekStartsOn?: number
   invalid?: boolean
   ariaLabel?: string
@@ -20,6 +21,7 @@ const props = withDefaults(defineProps<{
   size: 'md',
   triggerSize: undefined,
   triggerClass: undefined,
+  inputClass: undefined,
   weekStartsOn: 1,
   invalid: false,
   ariaLabel: 'Select date'
@@ -196,163 +198,169 @@ const stepCalendarYear = (delta: 1 | -1) => {
 const triggerSize = computed(() => props.triggerSize ?? props.size)
 const selectSize = computed(() => props.size)
 const calendarButtonSize = computed(() => (triggerSize.value === 'sm' ? 'xs' : 'sm'))
+
+const popoverReferenceEl = ref<HTMLElement | null>(null)
 </script>
 
 <template>
   <div ref="anchorEl" :class="triggerClass">
-    <div class="flex w-full items-center justify-center gap-2">
-      <UInput
-        v-model="draftText"
-        color="neutral"
-        variant="outline"
-        :size="triggerSize"
-        :placeholder="placeholder"
-        :aria-label="ariaLabel"
-        class="w-[11ch] tabular-nums font-normal"
-        :ui="{
-          base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
-          input: 'text-center placeholder:text-center'
-        }"
-        @focus="
-          () => {
-            isEditing = true
-            open = false
-          }
-        "
-        @blur="
-          () => {
-            commitDraft()
-            isEditing = false
-            draftText = displayLabel
-          }
-        "
-        @keydown.enter.prevent="
-          () => {
-            commitDraft()
-            isEditing = false
-          }
-        "
-        @keydown.escape.prevent="
-          () => {
-            isEditing = false
-            draftText = displayLabel
-          }
-        "
-      />
+    <div class="flex w-full justify-center">
+      <div ref="popoverReferenceEl" class="w-fit">
+        <UFieldGroup :size="triggerSize">
+          <UInput
+            v-model="draftText"
+            color="neutral"
+            variant="outline"
+            :size="triggerSize"
+            :placeholder="placeholder"
+            :aria-label="ariaLabel"
+            :class="['tabular-nums font-normal', props.inputClass ?? 'w-[11ch]']"
+            :ui="{
+              base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
+              input: 'text-center placeholder:text-center'
+            }"
+            @focus="
+              () => {
+                isEditing = true
+                open = false
+              }
+            "
+            @blur="
+              () => {
+                commitDraft()
+                isEditing = false
+                draftText = displayLabel
+              }
+            "
+            @keydown.enter.prevent="
+              () => {
+                commitDraft()
+                isEditing = false
+              }
+            "
+            @keydown.escape.prevent="
+              () => {
+                isEditing = false
+                draftText = displayLabel
+              }
+            "
+          />
 
-      <UPopover
-        v-model:open="open"
-        :reference="anchorEl ?? undefined"
-        :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
-      >
-        <UButton
-          icon="i-lucide-calendar"
-          color="neutral"
-          variant="ghost"
-          :size="calendarButtonSize"
-          class="rounded-full"
-          :aria-label="ariaLabel"
-          @click.stop
-        />
-
-        <template #content>
-          <div class="w-fit">
-            <div class="flex items-center gap-2 p-2 pb-0">
-              <div class="flex shrink-0 items-center gap-1">
-                <UButton
-                  icon="i-lucide-chevrons-left"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Previous year"
-                  @click="stepCalendarYear(-1)"
-                />
-                <UButton
-                  icon="i-lucide-chevron-left"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Previous month"
-                  @click="stepCalendarMonth(-1)"
-                />
-              </div>
-
-              <div class="flex min-w-0 flex-1 items-center justify-center gap-2">
-                <USelect
-                  v-model="calendarMonthModel"
-                  :items="monthItems"
-                  :size="selectSize"
-                  class="w-fit min-w-0 font-medium"
-                  :ui="selectUi"
-                >
-                  <template #default="{ modelValue, ui }">
-                    <SelectWidestTrigger
-                      :model-value="modelValue"
-                      :ui="ui"
-                      placeholder=""
-                      :label="monthLabelForModelValue(modelValue)"
-                      :sizer-text="monthSelectSizerText"
-                    />
-                  </template>
-                </USelect>
-
-                <USelect
-                  v-model="calendarYearModel"
-                  :items="yearItems"
-                  :size="selectSize"
-                  class="w-fit min-w-0 font-medium"
-                  :ui="selectUi"
-                >
-                  <template #default="{ modelValue, ui }">
-                    <SelectWidestTrigger
-                      :model-value="modelValue"
-                      :ui="ui"
-                      placeholder=""
-                      :label="yearLabelForModelValue(modelValue)"
-                      :sizer-text="yearSelectSizerText"
-                    />
-                  </template>
-                </USelect>
-              </div>
-
-              <div class="flex shrink-0 items-center gap-1">
-                <UButton
-                  icon="i-lucide-chevron-right"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Next month"
-                  @click="stepCalendarMonth(1)"
-                />
-                <UButton
-                  icon="i-lucide-chevrons-right"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  aria-label="Next year"
-                  @click="stepCalendarYear(1)"
-                />
-              </div>
-            </div>
-
-            <UCalendar
-              v-model="calendarValue"
-              v-model:placeholder="calendarPlaceholder"
-              :min-value="calendarMin ?? undefined"
-              :max-value="calendarMax ?? undefined"
-              :month-controls="false"
-              :year-controls="false"
-              :fixed-weeks="false"
-              :week-starts-on="weekStartsOn"
-              :ui="{
-                header: 'hidden',
-                cellTrigger: 'data-[outside-view]:opacity-15'
-              }"
-              class="p-2 pt-1"
+          <UPopover
+            v-model:open="open"
+            :reference="popoverReferenceEl ?? undefined"
+            :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
+          >
+            <UButton
+              icon="i-lucide-calendar"
+              color="neutral"
+              variant="ghost"
+              :size="calendarButtonSize"
+              class="rounded-full"
+              :aria-label="ariaLabel"
+              @click.stop
             />
-          </div>
-        </template>
-      </UPopover>
+
+            <template #content>
+              <div class="w-fit">
+                <div class="flex items-center gap-2 p-2 pb-0">
+                  <div class="flex shrink-0 items-center gap-1">
+                    <UButton
+                      icon="i-lucide-chevrons-left"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Previous year"
+                      @click="stepCalendarYear(-1)"
+                    />
+                    <UButton
+                      icon="i-lucide-chevron-left"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Previous month"
+                      @click="stepCalendarMonth(-1)"
+                    />
+                  </div>
+
+                  <div class="flex min-w-0 flex-1 items-center justify-center gap-2">
+                    <USelect
+                      v-model="calendarMonthModel"
+                      :items="monthItems"
+                      :size="selectSize"
+                      class="w-fit min-w-0 font-medium"
+                      :ui="selectUi"
+                    >
+                      <template #default="{ modelValue, ui }">
+                        <SelectWidestTrigger
+                          :model-value="modelValue"
+                          :ui="ui"
+                          placeholder=""
+                          :label="monthLabelForModelValue(modelValue)"
+                          :sizer-text="monthSelectSizerText"
+                        />
+                      </template>
+                    </USelect>
+
+                    <USelect
+                      v-model="calendarYearModel"
+                      :items="yearItems"
+                      :size="selectSize"
+                      class="w-fit min-w-0 font-medium"
+                      :ui="selectUi"
+                    >
+                      <template #default="{ modelValue, ui }">
+                        <SelectWidestTrigger
+                          :model-value="modelValue"
+                          :ui="ui"
+                          placeholder=""
+                          :label="yearLabelForModelValue(modelValue)"
+                          :sizer-text="yearSelectSizerText"
+                        />
+                      </template>
+                    </USelect>
+                  </div>
+
+                  <div class="flex shrink-0 items-center gap-1">
+                    <UButton
+                      icon="i-lucide-chevron-right"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Next month"
+                      @click="stepCalendarMonth(1)"
+                    />
+                    <UButton
+                      icon="i-lucide-chevrons-right"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Next year"
+                      @click="stepCalendarYear(1)"
+                    />
+                  </div>
+                </div>
+
+                <UCalendar
+                  v-model="calendarValue"
+                  v-model:placeholder="calendarPlaceholder"
+                  :min-value="calendarMin ?? undefined"
+                  :max-value="calendarMax ?? undefined"
+                  :month-controls="false"
+                  :year-controls="false"
+                  :fixed-weeks="false"
+                  :week-starts-on="weekStartsOn"
+                  :ui="{
+                    header: 'hidden',
+                    cellTrigger: 'data-[outside-view]:opacity-15'
+                  }"
+                  class="p-2 pt-1"
+                />
+              </div>
+            </template>
+          </UPopover>
+        </UFieldGroup>
+      </div>
     </div>
   </div>
 </template>

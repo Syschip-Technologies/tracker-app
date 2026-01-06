@@ -206,7 +206,8 @@ const handleConfirm = () => {
 	                  <DatePopoverPicker
 	                    v-model="formBirthDate"
 	                    size="md"
-	                    trigger-class="w-32"
+	                    trigger-class="w-fit"
+	                    input-class="w-[10ch]"
 	                    :min="minBirthDateIso"
 	                    :max="maxBirthDateIso"
 	                    :invalid="birthDateInvalid"
