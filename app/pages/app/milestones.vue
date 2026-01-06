@@ -124,6 +124,14 @@ const formBirthDateCalendar = computed<CalendarDate | null>({
   }
 });
 
+const birthDateDisplay = computed(() => {
+  const s = formBirthDate.value;
+  if (!s) return '';
+  const dt = new Date(`${s}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+});
+
 const setupSchema = z.object({
   birthDate: dateKeySchema.refine((d) => d <= new Date().toISOString().slice(0, 10), {
     message: 'Birth date cannot be in the future'
@@ -213,13 +221,15 @@ const handleConfirm = () => {
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-                  <UInputDate
-                    v-model="formBirthDateCalendar"
-                    :max-value="maxBirthDate"
-                    :ui="birthDateInvalid ? { base: 'ring-2 ring-error' } : undefined"
-                  >
-                    <template #trailing>
-                      <UPopover v-model:open="birthDatePickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+                  <UPopover v-model:open="birthDatePickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+                    <UInput
+                      :model-value="birthDateDisplay"
+                      placeholder="Select a date"
+                      readonly
+                      :ui="birthDateInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                      @click="birthDatePickerOpen = true"
+                    >
+                      <template #trailing>
                         <UButton
                           color="neutral"
                           variant="link"
@@ -227,14 +237,15 @@ const handleConfirm = () => {
                           icon="i-lucide-calendar"
                           aria-label="Select a date"
                           class="px-0"
+                          @click.stop="birthDatePickerOpen = true"
                         />
+                      </template>
+                    </UInput>
 
-                        <template #content>
-                          <UCalendar v-model="formBirthDateCalendar" class="p-2" :max-value="maxBirthDate" />
-                        </template>
-                      </UPopover>
+                    <template #content>
+                      <UCalendar v-model="formBirthDateCalendar" class="p-2" :max-value="maxBirthDate" />
                     </template>
-                  </UInputDate>
+                  </UPopover>
                 </div>
 
                 <div class="space-y-2">
