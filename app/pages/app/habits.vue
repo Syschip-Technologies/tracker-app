@@ -207,7 +207,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 32; // horizontal gap between days (px), matches Tailwind gap-3
+const DAY_GAP_PX = 46; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -2387,7 +2387,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="flex justify-between py-5 gap-6">
+                <div class="flex justify-between py-6 gap-6">
                   <div class="flex w-fit grid grid-rows-2 gap-1 items-center ">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
                       <UTooltip
@@ -2466,15 +2466,16 @@ const confirmDeleteHabit = async (habit: Habit) => {
 				                          :content="{ side: 'bottom'}"
 				                          :ui="{ content: 'z-[9999] max-w-xs' }"
 				                        >
-					                          <div
-					                            class="absolute top-1/2 h-[75%] pointer-events-auto"
-					                            :style="[bandBoxStyle(span), bandFillStyle(span)]"
-				                            :class="[
-				                              bandFillClass(span),
-				                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
-				                            ]"
-				                          />
-					                        </UTooltip>
+						                          <div
+						                            class="absolute top-1/2 h-[75%] pointer-events-auto border border-default/60"
+						                            :style="[bandBoxStyle(span), bandFillStyle(span), bandOutlineStyle(span)]"
+					                            :class="[
+					                              bandFillClass(span),
+					                              bandOutlineClass(span),
+					                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
+					                            ]"
+					                          />
+						                        </UTooltip>
 			                      </div>
 		                    </div>
 
