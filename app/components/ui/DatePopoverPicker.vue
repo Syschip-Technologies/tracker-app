@@ -251,15 +251,15 @@ const popoverReferenceEl = ref<HTMLElement | null>(null)
             :reference="popoverReferenceEl ?? undefined"
             :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
           >
-            <UButton
-              icon="i-lucide-calendar"
-              color="neutral"
-              variant="ghost"
-              :size="calendarButtonSize"
-              class="rounded-full"
-              :aria-label="ariaLabel"
-              @click.stop
-            />
+          <UButton
+            icon="i-lucide-calendar"
+            color="neutral"
+            variant="outline"
+            :size="calendarButtonSize"
+            :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
+            :aria-label="ariaLabel"
+            @click.stop
+          />
 
             <template #content>
               <div class="w-fit">
