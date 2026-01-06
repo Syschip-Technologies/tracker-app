@@ -1621,9 +1621,21 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
       : [])
   ];
 
+  const isDailyBinary = (() => {
+    const cfg = habit.currentConfig;
+    if (!cfg) return false;
+    if (cfg.trackingMode !== 'boolean') return false;
+    const b = cfg.boolean;
+    if (!b) return false;
+    if (!b.oncePerDay) return false;
+    const unit = b.unit ?? 'day';
+    const interval = b.interval ?? 1;
+    return unit === 'day' && interval === 1;
+  })();
+
   const summary: StatChip[] = [
     { key: 'goalMet', label: 'Goal Met', value: metPct, hint: metHint },
-    { key: 'avg', label: avgLabel, value: avgValue }
+    ...(isDailyBinary ? [] : [{ key: 'avg', label: avgLabel, value: avgValue }])
   ];
 
   return { streak, best, summary };
