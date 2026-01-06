@@ -190,20 +190,20 @@ const open = computed({
   }
 });
 
-const handleSignOut = async () => {
-  handleClose(); // Close modal before signing out
-  if (isDemoMode.value) {
-    await exitDemo();
-  } else {
-    await signOut();
-  }
-};
+	const handleSignOut = async () => {
+	  handleClose(); // Close modal before signing out
+	  if (isDemoMode.value) {
+	    await exitDemo();
+	  } else {
+	    await signOut();
+	  }
+	};
 </script>
 
 <template>
-  <UModal v-model:open="open" :ui="{ content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-4xl max-h-[75dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }">
+  <UModal v-model:open="open" :ui="{ content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-4xl h-[70dvh] max-h-[70dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }">
     <template #content>
-      <UCard class="w-full max-h-[75dvh] flex flex-col min-h-0">
+      <UCard class="w-full h-full flex flex-col min-h-0">
         <template #header>
           <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
