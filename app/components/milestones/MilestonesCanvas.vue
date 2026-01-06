@@ -27,7 +27,9 @@ const emit = defineEmits<{
 }>();
 
 const CELL_PX = 14;
-const COLS = 53;
+// Stream columns: allow the "end-of-row" connector column to exist even when
+// adjacent years have different ISO week counts (52 vs 53).
+const COLS = 54;
 const GUTTER_PX = 56;
 const MIN_GAP_PX = 0;
 const MAX_GAP_PX = 16;
@@ -60,6 +62,9 @@ type YearRow = {
   maxWeeks: number;
   startWeek: number;
   endWeek: number;
+  lengthWeeks: number;
+  startCol: number;
+  endCol: number;
   direction: 'ltr' | 'rtl';
   labelSide: 'left' | 'right';
 };
@@ -97,13 +102,15 @@ const gridWidthPx = computed(() => (COLS * CELL_PX) + (Math.max(0, COLS - 1) * g
 const rowStridePx = computed(() => CELL_PX + ROW_GAP_PX);
 const canvasHeightPx = computed(() => (rows.value.length * CELL_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
-const rows = computed<YearRow[]>(() => {
+type BaseYearRow = Omit<YearRow, 'lengthWeeks' | 'startCol' | 'endCol'>;
+
+const baseRows = computed<BaseYearRow[]>(() => {
   const startYear = birthWeekYear.value;
   const startWeek = birthWeek.value;
   const endYear = endInfo.value.year;
   const endWeek = endInfo.value.week;
 
-  const out: YearRow[] = [];
+  const out: BaseYearRow[] = [];
   rowYears.value.forEach((year, rowIndex) => {
     if (year < startYear || year > endYear) return;
     const maxWeeks = weeksInIsoYear(year);
@@ -130,12 +137,38 @@ const rows = computed<YearRow[]>(() => {
   return out;
 });
 
-const weekToCol = (direction: YearRow['direction'], week: number) => {
-  // Cols are 1..53. For RTL, week 1 is rightmost.
-  return direction === 'rtl' ? (COLS - week) : (week - 1);
-};
-const xForWeek = (direction: YearRow['direction'], week: number) => {
-  const col = weekToCol(direction, week);
+const rows = computed<YearRow[]>(() => {
+  const list = baseRows.value;
+  if (!list.length) return [];
+
+  const lenFor = (row: BaseYearRow) => (row.endWeek - row.startWeek + 1);
+
+  const tryPlace = (startCol0: number) => {
+    let startCol = startCol0;
+    const placed: YearRow[] = [];
+    for (const row of list) {
+      const lengthWeeks = lenFor(row);
+      const endCol = row.direction === 'rtl'
+        ? (startCol - (lengthWeeks - 1))
+        : (startCol + (lengthWeeks - 1));
+      if (startCol < 0 || startCol >= COLS) return null;
+      if (endCol < 0 || endCol >= COLS) return null;
+      placed.push({ ...row, startCol, endCol, lengthWeeks });
+      startCol = endCol;
+    }
+    return placed;
+  };
+
+  for (let start = 0; start < COLS; start++) {
+    const placed = tryPlace(start);
+    if (placed) return placed;
+  }
+
+  // Fallback (should be unreachable with COLS=54): keep rendering without crashing.
+  return list.map((row) => ({ ...row, startCol: 0, endCol: 0, lengthWeeks: lenFor(row) }));
+});
+
+const xForCol = (col: number) => {
   return col * stridePx.value + (CELL_PX / 2);
 };
 const yForRow = (rowIndex: number) => {
@@ -144,7 +177,7 @@ const yForRow = (rowIndex: number) => {
 
 const pipePathD = computed(() => {
   if (!rows.value.length) return '';
-  const endWeekEdge = COLS; // week 53 column (phantom for 52-week years)
+  const r = Math.min(Math.floor(stridePx.value / 2), 10);
 
   const parts: string[] = [];
   for (let i = 0; i < rows.value.length; i++) {
@@ -152,24 +185,29 @@ const pipePathD = computed(() => {
     const isFirst = i === 0;
     const isLast = i === rows.value.length - 1;
     const y = yForRow(row.rowIndex);
+    const startCol = row.startCol;
+    const endCol = row.endCol;
+    const sign = endCol >= startCol ? 1 : -1;
+    const xStart = xForCol(startCol);
+    const xEnd = xForCol(endCol);
 
-    const startWeek = isFirst ? row.startWeek : 1;
-    const endWeek = isLast ? row.endWeek : endWeekEdge;
+    if (isFirst) parts.push(`M ${xStart} ${y}`);
 
-    const xStart = xForWeek(row.direction, startWeek);
-    const xEnd = xForWeek(row.direction, endWeek);
+    const xPreTurn = Math.abs(xEnd - xStart) > r ? (xEnd - (sign * r)) : xEnd;
+    parts.push(`L ${xPreTurn} ${y}`);
 
-    if (isFirst) {
-      parts.push(`M ${xStart} ${y}`);
-    } else {
-      parts.push(`L ${xStart} ${y}`);
+    if (isLast) {
+      parts.push(`L ${xEnd} ${y}`);
+      continue;
     }
-    parts.push(`L ${xEnd} ${y}`);
 
-    if (!isLast) {
-      const yNext = yForRow(rows.value[i + 1]!.rowIndex);
-      parts.push(`L ${xEnd} ${yNext}`);
-    }
+    const nextRow = rows.value[i + 1]!;
+    const yNext = yForRow(nextRow.rowIndex);
+    const nextSign = nextRow.endCol >= nextRow.startCol ? 1 : -1;
+
+    parts.push(`Q ${xEnd} ${y} ${xEnd} ${y + r}`);
+    parts.push(`L ${xEnd} ${yNext - r}`);
+    parts.push(`Q ${xEnd} ${yNext} ${xEnd + (nextSign * r)} ${yNext}`);
   }
 
   return parts.join(' ');
@@ -268,6 +306,15 @@ type RowPhaseSegment = {
 
 const phaseSegments = computed<RowPhaseSegment[]>(() => {
   const out: RowPhaseSegment[] = [];
+
+  const colForWeek = (row: YearRow, week: number) => {
+    if (week < row.startWeek || week > row.endWeek) return null;
+    const offset = week - row.startWeek;
+    const col = row.direction === 'rtl' ? (row.startCol - offset) : (row.startCol + offset);
+    if (col < 0 || col >= COLS) return null;
+    return col;
+  };
+
   for (const span of phaseSpans.value) {
     for (const row of rows.value) {
       const year = row.year;
@@ -281,8 +328,9 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
       const endWeek = Math.min(Math.min(row.endWeek, maxWeeks), rawEnd);
       if (endWeek < startWeek) continue;
 
-      const colStart = row.direction === 'rtl' ? (COLS - startWeek) : (startWeek - 1);
-      const colEnd = row.direction === 'rtl' ? (COLS - endWeek) : (endWeek - 1);
+      const colStart = colForWeek(row, startWeek);
+      const colEnd = colForWeek(row, endWeek);
+      if (colStart == null || colEnd == null) continue;
       const left = Math.min(colStart, colEnd) * stridePx.value;
       const width = Math.abs(colEnd - colStart) * stridePx.value + CELL_PX;
       const top = span.track * trackHeightPx.value;
@@ -376,10 +424,17 @@ const labelForRow = (row: YearRow) => {
 };
 
 const weekForCol = (row: YearRow, col1: number) => {
-  return row.direction === 'rtl' ? (COLS - (col1 - 1)) : col1;
+  const col = col1 - 1;
+  const offset = row.direction === 'rtl' ? (row.startCol - col) : (col - row.startCol);
+  if (offset < 0 || offset >= row.lengthWeeks) return null;
+  const week = row.startWeek + offset;
+  if (week < row.startWeek || week > row.endWeek) return null;
+  if (week > row.maxWeeks) return null;
+  return week;
 };
-const isWeekRenderable = (row: YearRow, week: number) => {
-  return week >= row.startWeek && week <= row.endWeek && week <= row.maxWeeks;
+const weekForColUnsafe = (row: YearRow, col1: number) => {
+  // Used only inside template branches where weekForCol(...) !== null.
+  return weekForCol(row, col1) ?? row.startWeek;
 };
 const weekKey = (year: number, week: number) => `${year}-W${week}`;
 </script>
@@ -457,26 +512,26 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
                 }"
               >
                 <template v-for="col1 in COLS" :key="`${row.year}-${col1}`">
-                  <template v-if="isWeekRenderable(row, weekForCol(row, col1))">
+                  <template v-if="weekForCol(row, col1) !== null">
                     <button
                       type="button"
                       class="relative box-border h-[14px] w-[14px] rounded-full border border-dotted border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                      :class="isKeyHovered(weekKey(row.year, weekForCol(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
-                      @mouseenter="handleTileEnter($event, row.year, weekForCol(row, col1))"
-                      @mouseleave="handleTileLeave(row.year, weekForCol(row, col1))"
-                      @click="handleTileClick(row.year, weekForCol(row, col1))"
+                      :class="isKeyHovered(weekKey(row.year, weekForColUnsafe(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
+                      @mouseenter="handleTileEnter($event, row.year, weekForColUnsafe(row, col1))"
+                      @mouseleave="handleTileLeave(row.year, weekForColUnsafe(row, col1))"
+                      @click="handleTileClick(row.year, weekForColUnsafe(row, col1))"
                     >
                       <span
-                        v-if="(eventCounts.get(weekKey(row.year, weekForCol(row, col1))) ?? 0) > 0"
+                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 0"
                         class="absolute inset-0 flex items-center justify-center text-[11px] text-muted"
                       >
                         ✦
                       </span>
                       <span
-                        v-if="(eventCounts.get(weekKey(row.year, weekForCol(row, col1))) ?? 0) > 1"
+                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 1"
                         class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
                       >
-                        {{ eventCounts.get(weekKey(row.year, weekForCol(row, col1))) }}
+                        {{ eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) }}
                       </span>
                     </button>
                   </template>
