@@ -20,11 +20,29 @@ const emit = defineEmits<{
 
 const currentYear = new Date().getFullYear();
 const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
-const tabItems = [
-  { label: 'This Year', value: 'this-year' },
-  { label: 'Phases', value: 'phases' },
-  { label: 'Events', value: 'events' }
-] as const;
+
+const tabsEl = ref<HTMLElement | null>(null);
+const panelWidthPx = useState<number>('milestones.rightPanelWidthPx', () => 280);
+const updatePanelWidth = () => {
+  if (!import.meta.client) return;
+  const el = tabsEl.value;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const w = Math.ceil(rect.width);
+  if (!w) return;
+  // Fit to tab group + outer padding; clamp to keep it tidy.
+  panelWidthPx.value = Math.min(380, Math.max(240, w + 24));
+};
+
+onMounted(() => {
+  updatePanelWidth();
+  if (!import.meta.client) return;
+  const el = tabsEl.value;
+  if (!el || typeof ResizeObserver === 'undefined') return;
+  const ro = new ResizeObserver(() => updatePanelWidth());
+  ro.observe(el);
+  onBeforeUnmount(() => ro.disconnect());
+});
 
 const phasesSorted = computed(() => {
   return [...(props.phases ?? [])].sort((a, b) => {
@@ -74,113 +92,193 @@ const weekKeyForDate = (dateKey: string) => {
   const info = getIsoWeekInfoUTC(dateKey);
   return `${info.year}-W${info.week}`;
 };
+
+const safeColorVar = (key: string | null | undefined) => {
+  const safe = (key || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  return `--ui-color-${safe}-500`;
+};
+const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${safeColorVar(phase.colorKey)})` });
 </script>
 
 <template>
   <div class="h-full px-3 py-3">
-      <UTabs v-model="activeTab" :items="tabItems" variant="link" />
+    <div class="flex justify-center">
+      <div
+        ref="tabsEl"
+        class="inline-flex rounded-full bg-muted/70 p-0.5 ring-1 ring-default/50"
+      >
+        <button
+          type="button"
+          class="px-3 py-1 text-xs font-semibold tracking-tight rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          :class="activeTab === 'this-year' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          @click="activeTab = 'this-year'"
+        >
+          Year
+        </button>
+        <button
+          type="button"
+          class="px-3 py-1 text-xs font-semibold tracking-tight rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          :class="activeTab === 'phases' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          @click="activeTab = 'phases'"
+        >
+          Phases
+        </button>
+        <button
+          type="button"
+          class="px-3 py-1 text-xs font-semibold tracking-tight rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          :class="activeTab === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          @click="activeTab = 'events'"
+        >
+          Events
+        </button>
+      </div>
+    </div>
 
-      <div class="mt-4">
-        <div v-if="activeTab === 'this-year'" class="space-y-4">
-          <div class="space-y-2">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted">Active phases</div>
-            <div v-if="phasesThisYear.length === 0" class="text-sm text-muted">
-              No phases this year.
-            </div>
-            <div v-else class="space-y-1">
-              <button
-                v-for="phase in phasesThisYear"
-                :key="phase.id"
-                type="button"
-                class="w-full rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-primary/10"
-                :class="hoveredPhaseId === phase.id ? 'bg-primary/10' : ''"
-                @mouseenter="emit('hover-phase', phase.id)"
-                @mouseleave="emit('hover-phase', null)"
-                @click="emit('edit-phase', phase.id)"
-              >
-                <div class="truncate font-medium text-default">{{ phase.title }}</div>
-                <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
-              </button>
-            </div>
+    <div class="mt-4">
+      <div v-if="activeTab === 'this-year'" class="space-y-5">
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-md bg-muted/50 px-2.5 py-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-muted">Year</div>
+            <div class="text-sm font-semibold text-default">{{ currentYear }}</div>
           </div>
-
-          <div class="space-y-2">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted">Events</div>
-            <div v-if="eventsThisYear.length === 0" class="text-sm text-muted">
-              No events this year.
-            </div>
-            <div v-else class="space-y-1">
-              <button
-                v-for="event in eventsThisYear"
-                :key="event.id"
-                type="button"
-                class="w-full rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-primary/10"
-                :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-primary/10' : ''"
-                @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
-                @mouseleave="emit('hover-week', null)"
-                @click="emit('edit-event', event.id)"
-              >
-                <div class="truncate font-medium text-default">{{ event.title }}</div>
-                <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
-              </button>
-            </div>
+          <div class="rounded-md bg-muted/50 px-2.5 py-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-muted">Items</div>
+            <div class="text-sm font-semibold text-default">{{ phasesThisYear.length + eventsThisYear.length }}</div>
           </div>
         </div>
 
-        <div v-else-if="activeTab === 'phases'" class="space-y-2">
-          <div class="flex items-center justify-between">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted">Phases</div>
-            <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-phase')" />
+        <div class="space-y-2">
+          <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
+            <div class="h-px flex-1 bg-neutral-600/35" />
+            <span class="px-2 font-semibold">Phases</span>
+            <div class="h-px flex-1 bg-neutral-600/35" />
           </div>
-          <div v-if="phasesSorted.length === 0" class="text-sm text-muted">
-            No phases yet.
+          <div v-if="phasesThisYear.length === 0" class="px-1 text-sm text-muted">
+            No phases this year.
           </div>
           <div v-else class="space-y-1">
             <button
-              v-for="phase in phasesSorted"
+              v-for="phase in phasesThisYear"
               :key="phase.id"
               type="button"
-              class="w-full rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-primary/10"
-              :class="hoveredPhaseId === phase.id ? 'bg-primary/10' : ''"
+              class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+              :class="hoveredPhaseId === phase.id ? 'bg-muted/60' : ''"
               @mouseenter="emit('hover-phase', phase.id)"
               @mouseleave="emit('hover-phase', null)"
               @click="emit('edit-phase', phase.id)"
             >
-              <div class="truncate font-medium text-default">{{ phase.title }}</div>
-              <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
+              <div class="flex items-start gap-2">
+                <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
+                  <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
+                </div>
+              </div>
             </button>
           </div>
         </div>
 
-        <div v-else class="space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted">Events</div>
-            <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-event')" />
+        <div class="space-y-2">
+          <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
+            <div class="h-px flex-1 bg-neutral-600/35" />
+            <span class="px-2 font-semibold">Events</span>
+            <div class="h-px flex-1 bg-neutral-600/35" />
           </div>
-          <div v-if="eventsByYear.length === 0" class="text-sm text-muted">
-            No events yet.
+          <div v-if="eventsThisYear.length === 0" class="px-1 text-sm text-muted">
+            No events this year.
           </div>
-          <div v-else class="space-y-4">
-            <div v-for="bucket in eventsByYear" :key="bucket.year" class="space-y-2">
-              <div class="text-xs font-semibold uppercase tracking-wide text-muted">{{ bucket.year }}</div>
-              <div class="space-y-1">
-                <button
-                  v-for="event in bucket.events"
-                  :key="event.id"
-                  type="button"
-                  class="w-full rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-primary/10"
-                  :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-primary/10' : ''"
-                  @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
-                  @mouseleave="emit('hover-week', null)"
-                  @click="emit('edit-event', event.id)"
-                >
-                  <div class="truncate font-medium text-default">{{ event.title }}</div>
+          <div v-else class="space-y-1">
+            <button
+              v-for="event in eventsThisYear"
+              :key="event.id"
+              type="button"
+              class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+              :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
+              @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
+              @mouseleave="emit('hover-week', null)"
+              @click="emit('edit-event', event.id)"
+            >
+              <div class="flex items-start gap-2">
+                <UIcon name="i-lucide-sparkles" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-medium text-default">{{ event.title }}</div>
                   <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
-                </button>
+                </div>
               </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div v-else-if="activeTab === 'phases'" class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">All phases</div>
+          <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-phase')" />
+        </div>
+        <div v-if="phasesSorted.length === 0" class="px-1 text-sm text-muted">
+          No phases yet.
+        </div>
+        <div v-else class="space-y-1">
+          <button
+            v-for="phase in phasesSorted"
+            :key="phase.id"
+            type="button"
+            class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+            :class="hoveredPhaseId === phase.id ? 'bg-muted/60' : ''"
+            @mouseenter="emit('hover-phase', phase.id)"
+            @mouseleave="emit('hover-phase', null)"
+            @click="emit('edit-phase', phase.id)"
+          >
+            <div class="flex items-start gap-2">
+              <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
+              <div class="min-w-0">
+                <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
+                <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div v-else class="space-y-4">
+        <div class="flex items-center justify-between px-1">
+          <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">All events</div>
+          <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-event')" />
+        </div>
+
+        <div v-if="eventsByYear.length === 0" class="px-1 text-sm text-muted">
+          No events yet.
+        </div>
+        <div v-else class="space-y-4">
+          <div v-for="bucket in eventsByYear" :key="bucket.year" class="space-y-2">
+            <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
+              <div class="h-px flex-1 bg-neutral-600/35" />
+              <span class="px-2 font-semibold">{{ bucket.year }}</span>
+              <div class="h-px flex-1 bg-neutral-600/35" />
+            </div>
+            <div class="space-y-1">
+              <button
+                v-for="event in bucket.events"
+                :key="event.id"
+                type="button"
+                class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+                :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
+                @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
+                @mouseleave="emit('hover-week', null)"
+                @click="emit('edit-event', event.id)"
+              >
+                <div class="flex items-start gap-2">
+                  <UIcon name="i-lucide-sparkles" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
+                  <div class="min-w-0">
+                    <div class="truncate text-sm font-medium text-default">{{ event.title }}</div>
+                    <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
         </div>
       </div>
+    </div>
   </div>
 </template>

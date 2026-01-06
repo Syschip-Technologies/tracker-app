@@ -24,11 +24,11 @@ const hoveredPhaseId = ref<string | null>(null);
 const hoveredWeekKey = ref<string | null>(null);
 
 const rightPanelOpen = useState<boolean>('milestones.rightPanelOpen', () => true);
-const RIGHT_PANEL_WIDTH_REM = 22;
-const MAIN_RIGHT_PADDING_REM = 2.5; // layout uses px-10 on <main>
+const rightPanelWidthPx = useState<number>('milestones.rightPanelWidthPx', () => 260);
+const MAIN_RIGHT_PADDING_PX = 40; // layout uses px-10 on <main> (2.5rem ≈ 40px)
 const canvasReservedRight = computed(() => {
-  if (!rightPanelOpen.value) return '0rem';
-  return `calc(${RIGHT_PANEL_WIDTH_REM}rem - ${MAIN_RIGHT_PADDING_REM}rem)`;
+  if (!rightPanelOpen.value) return '0px';
+  return `${Math.max(0, rightPanelWidthPx.value - MAIN_RIGHT_PADDING_PX)}px`;
 });
 
 const phaseModalOpen = ref(false);
@@ -255,19 +255,13 @@ const handleConfirm = () => {
       <!-- Right-side Milestones panel (sidebar-like) -->
       <div v-if="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
         <div
-          class="h-full w-[22rem] border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
+          class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
           :style="{
+            width: rightPanelWidthPx + 'px',
             backgroundColor: 'color-mix(in srgb, var(--app-sidebar-bg, rgb(241, 245, 249)) 92%, transparent)'
           }"
         >
           <div class="h-full flex flex-col">
-            <div class="flex items-center justify-between px-3 py-2 border-b border-default">
-              <div class="flex items-center gap-2">
-                <UIcon name="i-lucide-flag" class="h-4 w-4 text-muted" />
-                <div class="text-sm font-semibold text-default">Milestones</div>
-              </div>
-            </div>
-
             <div class="flex-1 overflow-y-auto">
               <MilestonesRightPanel
                 :phases="phases"
