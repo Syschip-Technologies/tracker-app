@@ -424,15 +424,11 @@ watch(sidebarWidth, () => {
               </div>
               <div class="flex justify-center">
                 <div class="grid grid-cols-[auto_1.8rem] w-full gap-2 items-center">
-                  <UInput
+                  <DatePopoverPicker
                     v-model="editDayInput"
-                    type="date"
                     size="sm"
-                    placeholder="Search..."
                     :max="todayIso"
-                    :ui="{ 
-                      base: 'flex justify-center',
-                      }"
+                    aria-label="Select day to edit"
                   />
                   <UButton
                     icon="i-lucide-arrow-right"

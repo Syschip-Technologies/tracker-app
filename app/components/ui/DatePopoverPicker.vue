@@ -1,0 +1,241 @@
+<script setup lang="ts">
+import { CalendarDate } from '@internationalized/date'
+
+type PickerSize = 'sm' | 'md'
+
+const props = withDefaults(defineProps<{
+  modelValue: string
+  min?: string
+  max?: string
+  placeholder?: string
+  size?: PickerSize
+  ariaLabel?: string
+}>(), {
+  modelValue: '',
+  placeholder: 'dd-mm-yyyy',
+  size: 'md',
+  ariaLabel: 'Select date'
+})
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string): void
+}>()
+
+const open = ref(false)
+
+const parseIsoToCalendarDate = (s: string | null | undefined) => {
+  if (!s) return null
+  const [y, m, d] = s.split('-').map((n) => Number.parseInt(n, 10))
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return null
+  if (y <= 0 || m <= 0 || d <= 0) return null
+  return new CalendarDate(y, m, d)
+}
+
+const calendarMax = computed(() => parseIsoToCalendarDate(props.max))
+const calendarMin = computed(() => parseIsoToCalendarDate(props.min))
+
+const calendarValue = computed<CalendarDate | null>({
+  get: () => parseIsoToCalendarDate(props.modelValue),
+  set: (v) => {
+    if (!v) {
+      emit('update:modelValue', '')
+      return
+    }
+    const y = String(v.year).padStart(4, '0')
+    const m = String(v.month).padStart(2, '0')
+    const d = String(v.day).padStart(2, '0')
+    emit('update:modelValue', `${y}-${m}-${d}`)
+    open.value = false
+  }
+})
+
+const displayLabel = computed(() => {
+  const s = props.modelValue
+  if (!s) return ''
+  const [y, m, d] = s.split('-')
+  if (!y || !m || !d) return ''
+  return `${d}-${m}-${y}`
+})
+
+const calendarPlaceholder = ref<CalendarDate>(calendarMax.value ?? new CalendarDate(1970, 1, 1))
+
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  calendarPlaceholder.value = calendarValue.value ?? (calendarMax.value ?? calendarPlaceholder.value)
+})
+
+const monthItems = [
+  { label: 'January', value: 1 },
+  { label: 'February', value: 2 },
+  { label: 'March', value: 3 },
+  { label: 'April', value: 4 },
+  { label: 'May', value: 5 },
+  { label: 'June', value: 6 },
+  { label: 'July', value: 7 },
+  { label: 'August', value: 8 },
+  { label: 'September', value: 9 },
+  { label: 'October', value: 10 },
+  { label: 'November', value: 11 },
+  { label: 'December', value: 12 }
+]
+
+const yearItems = computed(() => {
+  const maxY = calendarMax.value?.year ?? new Date().getFullYear()
+  const minY = calendarMin.value?.year ?? 1900
+  const out: Array<{ label: string; value: number }> = []
+  for (let y = maxY; y >= minY; y--) out.push({ label: String(y), value: y })
+  return out
+})
+
+const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItems)
+const { sizerText: yearSelectSizerText, labelForModelValue: yearLabelForModelValue } = useSelectWidestTrigger(yearItems)
+
+const selectUi = {
+  content: 'min-w-fit',
+  value: 'truncate pointer-events-none text-left',
+  placeholder: 'truncate text-dimmed text-left'
+}
+
+const calendarMonthModel = computed<number>({
+  get: () => calendarPlaceholder.value.month,
+  set: (m) => {
+    if (!Number.isFinite(m) || m < 1 || m > 12) return
+    calendarPlaceholder.value = new CalendarDate(calendarPlaceholder.value.year, m, 1)
+  }
+})
+
+const calendarYearModel = computed<number>({
+  get: () => calendarPlaceholder.value.year,
+  set: (y) => {
+    if (!Number.isFinite(y)) return
+    const minY = calendarMin.value?.year ?? 1900
+    const maxY = calendarMax.value?.year ?? new Date().getFullYear()
+    if (y < minY || y > maxY) return
+    calendarPlaceholder.value = new CalendarDate(y, calendarPlaceholder.value.month, 1)
+  }
+})
+
+const stepCalendarMonth = (delta: 1 | -1) => {
+  calendarPlaceholder.value = delta === 1
+    ? calendarPlaceholder.value.add({ months: 1 })
+    : calendarPlaceholder.value.subtract({ months: 1 })
+}
+
+const stepCalendarYear = (delta: 1 | -1) => {
+  calendarPlaceholder.value = delta === 1
+    ? calendarPlaceholder.value.add({ years: 1 })
+    : calendarPlaceholder.value.subtract({ years: 1 })
+}
+
+const triggerSize = computed(() => props.size)
+const selectSize = computed(() => props.size)
+</script>
+
+<template>
+  <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+    <UButton
+      color="neutral"
+      variant="outline"
+      :size="triggerSize"
+      icon="i-lucide-calendar"
+      trailing
+      class="w-fit tabular-nums font-normal"
+      :label="displayLabel || placeholder"
+      :aria-label="ariaLabel"
+    />
+
+    <template #content>
+      <div class="w-fit">
+        <div class="flex items-center gap-2 p-2 pb-0">
+          <div class="flex shrink-0 items-center gap-1">
+            <UButton
+              icon="i-lucide-chevrons-left"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              aria-label="Previous year"
+              @click="stepCalendarYear(-1)"
+            />
+            <UButton
+              icon="i-lucide-chevron-left"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              aria-label="Previous month"
+              @click="stepCalendarMonth(-1)"
+            />
+          </div>
+
+          <div class="flex min-w-0 flex-1 items-center justify-center gap-2">
+            <USelect
+              v-model="calendarMonthModel"
+              :items="monthItems"
+              :size="selectSize"
+              class="w-fit min-w-0 font-medium"
+              :ui="selectUi"
+            >
+              <template #default="{ modelValue, ui }">
+                <SelectWidestTrigger
+                  :model-value="modelValue"
+                  :ui="ui"
+                  placeholder=""
+                  :label="monthLabelForModelValue(modelValue)"
+                  :sizer-text="monthSelectSizerText"
+                />
+              </template>
+            </USelect>
+
+            <USelect
+              v-model="calendarYearModel"
+              :items="yearItems"
+              :size="selectSize"
+              class="w-fit min-w-0 font-medium"
+              :ui="selectUi"
+            >
+              <template #default="{ modelValue, ui }">
+                <SelectWidestTrigger
+                  :model-value="modelValue"
+                  :ui="ui"
+                  placeholder=""
+                  :label="yearLabelForModelValue(modelValue)"
+                  :sizer-text="yearSelectSizerText"
+                />
+              </template>
+            </USelect>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-1">
+            <UButton
+              icon="i-lucide-chevron-right"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              aria-label="Next month"
+              @click="stepCalendarMonth(1)"
+            />
+            <UButton
+              icon="i-lucide-chevrons-right"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              aria-label="Next year"
+              @click="stepCalendarYear(1)"
+            />
+          </div>
+        </div>
+
+        <UCalendar
+          v-model="calendarValue"
+          v-model:placeholder="calendarPlaceholder"
+          :min-value="calendarMin ?? undefined"
+          :max-value="calendarMax ?? undefined"
+          :month-controls="false"
+          :year-controls="false"
+          :ui="{ header: 'hidden' }"
+          class="p-2 pt-1"
+        />
+      </div>
+    </template>
+  </UPopover>
+</template>
+
