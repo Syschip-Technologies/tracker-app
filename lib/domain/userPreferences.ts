@@ -24,7 +24,7 @@ export const userPreferencesSchema = z.object({
   expandMonthsWithData: z.boolean().default(false),
   habitsShowTotalStreak: z.boolean().default(false),
   habitsShowProgressRings: z.boolean().default(false),
-  habitsTileStyle: z.enum(['ring', 'fill']).default('ring'),
+  habitsTileStyle: z.enum(['ring', 'fill']).default('fill'),
   milestonesBirthDate: dateKeySchema.nullable().default(null),
   milestonesExpectedLifespanYears: z.number().int().min(40).max(120).default(80),
   milestonesShowStats: z.boolean().default(true),

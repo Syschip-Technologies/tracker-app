@@ -334,20 +334,15 @@ const handleSignOut = async () => {
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
-                    <UFieldGroup size="sm">
-                      <UButton
-                        label="Ring"
-                        :color="habitsTileStyle === 'ring' ? 'primary' : 'neutral'"
-                        :variant="habitsTileStyle === 'ring' ? 'subtle' : 'outline'"
-                        @click="setHabitsTileStyle('ring')"
-                      />
-                      <UButton
-                        label="Fill"
-                        :color="habitsTileStyle === 'fill' ? 'primary' : 'neutral'"
-                        :variant="habitsTileStyle === 'fill' ? 'subtle' : 'outline'"
-                        @click="setHabitsTileStyle('fill')"
-                      />
-                    </UFieldGroup>
+                    <URadioGroup
+                      :model-value="habitsTileStyle"
+                      orientation="horizontal"
+                      :items="[
+                        { label: 'Fill', value: 'fill' },
+                        { label: 'Ring', value: 'ring' }
+                      ]"
+                      @update:model-value="(val) => setHabitsTileStyle(val as 'ring' | 'fill')"
+                    />
                   </div>
 
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
