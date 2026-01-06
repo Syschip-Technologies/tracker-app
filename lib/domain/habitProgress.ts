@@ -151,14 +151,10 @@ export function getHabitDayTileState(
       }
     }
 
-    if (oncePerDay) {
-      // Binary daily report: any non-zero means "done", 0 means "not done".
-      // Respect direction so "at-most 0" abstinence-style habits render correctly.
-      if (direction === 'at-most') {
-        return val <= goal ? { color: 'success', badge: null } : { color: 'error', badge: null };
-      }
-      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
-    }
+	    if (oncePerDay) {
+	      // Binary daily report: any non-zero means "done", 0 means "not done".
+	      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
+	    }
 
     // Now we have an effective value to evaluate.
     if (direction === 'at-least') {

@@ -2,7 +2,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
 import type { Habit, HabitConfigVersion } from '~~/lib/domain/habits';
-import { getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
+import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey } from '~~/app/utils/dates';
@@ -1207,6 +1207,55 @@ const dayEntriesFor = (dateKey: DateKey): HabitEntry[] =>
 
 const dayHasReports = (dateKey: DateKey): boolean => dayEntriesFor(dateKey).some((e) => hasEntryReport(e));
 
+const aggregatedEntryForDay = (dateKey: DateKey): HabitEntry | undefined => {
+  const habit = activeHabit.value;
+  if (!habit) return undefined;
+  const cfg = effectiveConfigFor(dateKey) ?? habit.currentConfig;
+  if (!cfg) return undefined;
+
+  const list = dayEntriesFor(dateKey).filter((e) => hasEntryReport(e));
+  if (!list.length) return undefined;
+
+  if (cfg.trackingMode === 'boolean') {
+    const valueCount = list.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
+    return { entryDate: dateKey, valueCount } as HabitEntry;
+  }
+
+  const m = cfg.measured;
+  if (!m) {
+    const valueNumber = list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
+    return { entryDate: dateKey, valueNumber } as HabitEntry;
+  }
+
+  if (m.category === 'count') {
+    const valueCount = list.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
+    return { entryDate: dateKey, valueCount } as HabitEntry;
+  }
+
+  if (m.category === 'time') {
+    const fmt = String(m.timeFormat ?? '').toLowerCase();
+    if (fmt === 'minutes' || fmt === 'hours') {
+      // Keep raw units so getMeasuredEntryValue can convert correctly.
+      const valueNumber = list.reduce((acc, e) => acc + Number(e.valueNumber ?? 0), 0);
+      return { entryDate: dateKey, valueNumber } as HabitEntry;
+    }
+
+    // For parts-based formats, aggregate to seconds and pass as valueNumber.
+    const seconds = list.reduce((acc, e) => {
+      const parts = (e.valueParts ?? {}) as any;
+      const hh = Number(parts.hh ?? 0);
+      const mm = Number(parts.mm ?? 0);
+      const ss = Number(parts.ss ?? 0);
+      if (e.valueParts) return acc + hh * 3600 + mm * 60 + ss;
+      return acc + Number(e.valueNumber ?? 0);
+    }, 0);
+    return { entryDate: dateKey, valueNumber: seconds } as HabitEntry;
+  }
+
+  const valueNumber = list.reduce((acc, e) => acc + (e.valueNumber ?? 0), 0);
+  return { entryDate: dateKey, valueNumber } as HabitEntry;
+};
+
 const dayActualValue = (dateKey: DateKey): number => {
   const habit = activeHabit.value;
   if (!habit) return 0;
@@ -1327,7 +1376,9 @@ const streakWithinWindow = (cursorInit: DateKey, minDate: DateKey): number => {
         break;
       }
 
-      if (cadence.color !== 'success') break;
+      const aggEntry = aggregatedEntryForDay(cursor);
+      const dayState = getHabitDayTileState(effective, aggEntry, cursor, t);
+      if (dayState.color !== 'success') break;
       streak += 1;
       cursor = addDaysKey(cursor, -1);
       continue;
