@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{
   triggerSize?: PickerSize
   triggerClass?: string
   inputClass?: string
+  overlayGapClass?: string
   weekStartsOn?: number
   invalid?: boolean
   ariaLabel?: string
@@ -22,10 +23,13 @@ const props = withDefaults(defineProps<{
   triggerSize: undefined,
   triggerClass: undefined,
   inputClass: undefined,
+  overlayGapClass: 'gap-2',
   weekStartsOn: 1,
   invalid: false,
   ariaLabel: 'Select date'
 })
+
+const overlayGapClass = computed(() => props.overlayGapClass)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
@@ -256,7 +260,7 @@ const focusInput = async () => {
       <!-- Display layer: centered label + icon inside the input group -->
       <div
         v-if="!isEditing"
-        class="absolute inset-0 flex items-center justify-center gap-2"
+        :class="['absolute inset-0 flex items-center justify-center', overlayGapClass]"
       >
         <button
           type="button"

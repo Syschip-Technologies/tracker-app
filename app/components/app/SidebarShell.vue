@@ -424,14 +424,15 @@ watch(sidebarWidth, () => {
               </div>
               <div class="flex justify-center">
                 <div class="grid grid-cols-[auto_1.8rem] w-full gap-2 items-stretch">
-                  <DatePopoverPicker
-                    v-model="editDayInput"
-                    size="md"
-                    trigger-size="sm"
-                    trigger-class="w-full justify-center rounded-md"
-                    :max="todayIso"
-                    aria-label="Select day to edit"
-                  />
+	                  <DatePopoverPicker
+	                    v-model="editDayInput"
+	                    size="md"
+	                    trigger-size="sm"
+	                    trigger-class="w-full justify-center rounded-md"
+	                    overlay-gap-class="gap-1"
+	                    :max="todayIso"
+	                    aria-label="Select day to edit"
+	                  />
                   <UButton
                     icon="i-lucide-arrow-right"
                     class="w-full justify-center rounded-full border"
