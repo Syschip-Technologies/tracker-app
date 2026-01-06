@@ -1339,9 +1339,6 @@ const remainderStyle = (fill: number | undefined) => {
 };
 
 const RING_RADIUS = 45;
-// Fill-style tiles should cover the same outer diameter as ring tiles:
-// ring outer radius = RING_RADIUS + (strokeWidth / 2) = 45 + 5 = 50
-const FILL_RADIUS = 50;
 const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 const ringDashStyle = (fill: number | undefined) => {
   const f = clamp01(fill ?? 0);
@@ -1351,32 +1348,18 @@ const ringDashStyle = (fill: number | undefined) => {
   };
 };
 
-const sectorPath = (fill: number | undefined) => {
+// Fill-style progress is rendered as a bottom-to-top fill (more intuitive "fill up"
+// metaphor than a sector slice at this tile size).
+const tileFillClipIdFor = (habitId: string, dateKey: string) =>
+  `habit-tile-fill-${habitId}-${dateKey}`.replace(/[^a-zA-Z0-9_-]/g, '');
+const tileFillClipUrlFor = (habitId: string, dateKey: string) => `url(#${tileFillClipIdFor(habitId, dateKey)})`;
+const tileFillClipY = (fill: number | undefined) => {
   const f = clamp01(fill ?? 0);
-  if (f <= 0) return '';
-  if (f >= 1) return '';
-
-  const cx = 50;
-  const cy = 50;
-  const r = FILL_RADIUS;
-
-  const startAngle = -90;
-  const endAngle = startAngle + f * 360;
-
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const polar = (angleDeg: number) => {
-    const a = toRad(angleDeg);
-    return {
-      x: cx + r * Math.cos(a),
-      y: cy + r * Math.sin(a)
-    };
-  };
-
-  const start = polar(startAngle);
-  const end = polar(endAngle);
-  const largeArc = f > 0.5 ? 1 : 0;
-
-  return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
+  return 100 - (f * 100);
+};
+const tileFillClipH = (fill: number | undefined) => {
+  const f = clamp01(fill ?? 0);
+  return f * 100;
 };
 
 const BAND_OVERHANG_PX = 10; // extra width beyond end rings (px per side)
@@ -2650,15 +2633,29 @@ const confirmDeleteHabit = async (habit: Habit) => {
 					                                  r="50"
 					                                  :fill="tileAtMostCadenceProgressStroke(habit, d, dIdx)"
 					                                />
-				                                <path
-				                                  v-else-if="tileAtMostCadenceFillFor(habit, d, dIdx) > 0"
-				                                  :d="sectorPath(tileAtMostCadenceFillFor(habit, d, dIdx))"
-				                                  :fill="tileAtMostCadenceProgressStroke(habit, d, dIdx)"
-				                                />
-				                              </template>
-				                            </template>
+					                                <template v-else-if="tileAtMostCadenceFillFor(habit, d, dIdx) > 0">
+					                                  <defs>
+					                                    <clipPath :id="tileFillClipIdFor(habit.id, d)">
+					                                      <rect
+					                                        x="0"
+					                                        :y="tileFillClipY(tileAtMostCadenceFillFor(habit, d, dIdx))"
+					                                        width="100"
+					                                        :height="tileFillClipH(tileAtMostCadenceFillFor(habit, d, dIdx))"
+					                                      />
+					                                    </clipPath>
+					                                  </defs>
+					                                  <circle
+					                                    cx="50"
+					                                    cy="50"
+					                                    r="50"
+					                                    :fill="tileAtMostCadenceProgressStroke(habit, d, dIdx)"
+					                                    :clip-path="tileFillClipUrlFor(habit.id, d)"
+					                                  />
+					                                </template>
+					                              </template>
+					                            </template>
 
-					                            <!-- At-most single-day: show 0–100% or 100–200% as a sector -->
+					                            <!-- At-most single-day: show 0–100% or 100–200% as a fill -->
 					                            <template v-else-if="tileAtMostSingleDayShowRing(habit, d, dIdx)">
 					                              <circle
 					                                cx="50"
@@ -2673,14 +2670,28 @@ const confirmDeleteHabit = async (habit: Habit) => {
 					                                r="50"
 					                                :fill="tileAtMostSingleDayProgressStroke(habit, d, dIdx)"
 					                              />
-				                              <path
-				                                v-else-if="tileAtMostSingleDayProgressFillFor(habit, d, dIdx) > 0"
-				                                :d="sectorPath(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))"
-				                                :fill="tileAtMostSingleDayProgressStroke(habit, d, dIdx)"
-				                              />
-				                            </template>
+					                              <template v-else-if="tileAtMostSingleDayProgressFillFor(habit, d, dIdx) > 0">
+					                                <defs>
+					                                  <clipPath :id="tileFillClipIdFor(habit.id, d)">
+					                                    <rect
+					                                      x="0"
+					                                      :y="tileFillClipY(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))"
+					                                      width="100"
+					                                      :height="tileFillClipH(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))"
+					                                    />
+					                                  </clipPath>
+					                                </defs>
+					                                <circle
+					                                  cx="50"
+					                                  cy="50"
+					                                  r="50"
+					                                  :fill="tileAtMostSingleDayProgressStroke(habit, d, dIdx)"
+					                                  :clip-path="tileFillClipUrlFor(habit.id, d)"
+					                                />
+					                              </template>
+					                            </template>
 
-					                            <!-- At-least single-day exceeded: show 100–200% as a green sector -->
+					                            <!-- At-least single-day exceeded: show 100–200% as a green fill -->
 					                            <template v-else-if="tileAtLeastSingleDayIsExceeded(habit, d, dIdx)">
 					                              <circle
 					                                cx="50"
@@ -2695,14 +2706,28 @@ const confirmDeleteHabit = async (habit: Habit) => {
 					                                r="50"
 					                                fill="var(--habit-tile-success-bg)"
 					                              />
-				                              <path
-				                                v-else-if="tileAtLeastSingleDayOverFillFor(habit, d, dIdx) > 0"
-				                                :d="sectorPath(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))"
-				                                fill="var(--habit-tile-success-bg)"
-				                              />
-				                            </template>
+					                              <template v-else-if="tileAtLeastSingleDayOverFillFor(habit, d, dIdx) > 0">
+					                                <defs>
+					                                  <clipPath :id="tileFillClipIdFor(habit.id, d)">
+					                                    <rect
+					                                      x="0"
+					                                      :y="tileFillClipY(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))"
+					                                      width="100"
+					                                      :height="tileFillClipH(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))"
+					                                    />
+					                                  </clipPath>
+					                                </defs>
+					                                <circle
+					                                  cx="50"
+					                                  cy="50"
+					                                  r="50"
+					                                  fill="var(--habit-tile-success-bg)"
+					                                  :clip-path="tileFillClipUrlFor(habit.id, d)"
+					                                />
+					                              </template>
+					                            </template>
 
-					                            <!-- Default: solid fill when progress is disabled, otherwise two-tone sector -->
+					                            <!-- Default: solid fill when progress is disabled, otherwise two-tone fill -->
 					                            <template v-else>
 					                              <circle
 					                                cx="50"
@@ -2718,14 +2743,30 @@ const confirmDeleteHabit = async (habit: Habit) => {
 					                                  r="50"
 					                                  :fill="tileRingProgressStroke(habit, d, dIdx)"
 					                                />
-				                                <path
-				                                  v-else-if="ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)) > 0"
-				                                  :d="sectorPath(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))"
-				                                  :fill="tileRingProgressStroke(habit, d, dIdx)"
-				                                />
-				                              </template>
-				                            </template>
-				                          </svg>
+					                                <template
+					                                  v-else-if="ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)) > 0"
+					                                >
+					                                  <defs>
+					                                    <clipPath :id="tileFillClipIdFor(habit.id, d)">
+					                                      <rect
+					                                        x="0"
+					                                        :y="tileFillClipY(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))"
+					                                        width="100"
+					                                        :height="tileFillClipH(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))"
+					                                      />
+					                                    </clipPath>
+					                                  </defs>
+					                                  <circle
+					                                    cx="50"
+					                                    cy="50"
+					                                    r="50"
+					                                    :fill="tileRingProgressStroke(habit, d, dIdx)"
+					                                    :clip-path="tileFillClipUrlFor(habit.id, d)"
+					                                  />
+					                                </template>
+					                              </template>
+					                            </template>
+					                          </svg>
                           <span
                             v-if="tileDisplayMarkFor(habit, d, dIdx)"
                             class="relative inline-flex items-center justify-center text-md font-black leading-none select-none"
