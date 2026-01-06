@@ -185,7 +185,6 @@ watch(current, () => {
 
 const activeView = computed(() => pendingView.value ?? current.value);
 
-const showOptions = computed(() => activeView.value === 'journal' || activeView.value === 'habits');
 const viewButtonClass = (view: string) => {
   const base = 'justify-start px-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
@@ -402,7 +401,7 @@ watch(sidebarWidth, () => {
         </div>
 
         <!-- Section: Options (view-specific) -->
-        <div v-if="showOptions" class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
+        <div v-if="activeView === 'journal' || activeView === 'habits'" class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
           <div class="h-px flex-1 bg-neutral-600/40" />
           <span class="px-2 font-semibold">Options</span>
           <div class="h-px flex-1 bg-neutral-600/40" />
