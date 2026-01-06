@@ -42,8 +42,14 @@ const updatePanelWidth = () => {
   const rect = el.getBoundingClientRect();
   const w = Math.ceil(rect.width);
   if (!w) return;
-  // Fit to tab group + outer padding; clamp to keep it tidy.
-  panelWidthPx.value = Math.min(380, Math.max(240, w + 24));
+  const css = window.getComputedStyle(el);
+  const toPx = (value: string) => {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const marginX = Math.ceil(toPx(css.marginLeft) + toPx(css.marginRight));
+  // Fit to tab group + outer padding + any explicit tab-group margins; clamp to keep it tidy.
+  panelWidthPx.value = Math.min(380, Math.max(240, w + 24 + marginX));
 };
 
 onMounted(() => {
@@ -123,16 +129,16 @@ const segmentInactiveClass =
 </script>
 
 <template>
-  <div class="h-full px-3 py-3 border">
+  <div class="h-full px-3 py-3">
     <div class="flex justify-center">
       <div
         ref="tabsEl"
-        class="inline-flex rounded-full bg-transparent border border-default/70 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)] overflow-hidden divide-x divide-default/70 dark:divide-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
+        class="inline-flex rounded-full bg-transparent m-2 border border-default/70 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)] overflow-hidden divide-x divide-default/70 dark:divide-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
       >
         <button
           ref="yearTabEl"
           type="button"
-          class="rounded-l-full rounded-r-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-l-full rounded-r-none inline-flex items-center justify-center text-center px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'this-year' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'this-year'"
@@ -142,7 +148,7 @@ const segmentInactiveClass =
         <button
           ref="phasesTabEl"
           type="button"
-          class="rounded-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-none inline-flex items-center justify-center text-center px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'phases' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'phases'"
@@ -152,7 +158,7 @@ const segmentInactiveClass =
         <button
           ref="eventsTabEl"
           type="button"
-          class="rounded-r-full rounded-l-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-r-full rounded-l-none inline-flex items-center justify-center text-center px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'events' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'events'"
