@@ -101,7 +101,7 @@ const handleConfirm = () => {
         <div
           v-if="!birthDateReady"
           class="flex items-center justify-center"
-          style="min-height: calc(100dvh - var(--app-header-h, 56px));"
+          style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
         >
           <UCard class="w-full max-w-xl">
             <template #header>
