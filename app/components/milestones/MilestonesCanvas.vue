@@ -346,17 +346,8 @@ const handleClick = () => {
 </script>
 
 <template>
-  <div class="rounded-lg border border-muted bg-default overflow-auto">
+  <div class="w-full h-full overflow-auto">
     <div class="min-w-[980px]">
-      <div class="px-3 py-2 border-b border-muted flex items-center justify-between">
-        <div class="text-sm font-medium text-default">
-          Life Flow
-        </div>
-        <div class="text-xs text-muted">
-          Weeks run Mon–Sun · {{ rowYears[0] }}–{{ rowYears[rowYears.length - 1] }}
-        </div>
-      </div>
-
       <div
         class="relative"
         :style="{ width: canvasWidth + 'px', height: canvasHeight + 'px' }"

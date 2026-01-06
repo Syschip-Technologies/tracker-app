@@ -77,15 +77,7 @@ const weekKeyForDate = (dateKey: string) => {
 </script>
 
 <template>
-  <aside class="sticky top-[calc(var(--app-header-h,48px)+12px)] rounded-lg border border-muted bg-default/70 backdrop-blur">
-    <div class="p-3">
-      <div class="flex items-center justify-between">
-        <h2 class="font-display text-sm font-semibold tracking-tight">Milestones</h2>
-        <span class="text-xs text-muted">{{ currentYear }}</span>
-      </div>
-    </div>
-
-    <div class="px-3 pb-3">
+  <div class="h-full px-3 py-3">
       <UTabs v-model="activeTab" :items="tabItems" variant="link" />
 
       <div class="mt-4">
@@ -190,6 +182,5 @@ const weekKeyForDate = (dateKey: string) => {
           </div>
         </div>
       </div>
-    </div>
-  </aside>
+  </div>
 </template>

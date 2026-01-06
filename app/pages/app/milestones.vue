@@ -23,6 +23,14 @@ const birthDateForCanvas = computed(() => milestonesBirthDate.value ?? '1970-01-
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredWeekKey = ref<string | null>(null);
 
+const rightPanelOpen = useState<boolean>('milestones.rightPanelOpen', () => true);
+const RIGHT_PANEL_WIDTH_REM = 22;
+const MAIN_RIGHT_PADDING_REM = 2.5; // layout uses px-10 on <main>
+const canvasReservedRight = computed(() => {
+  if (!rightPanelOpen.value) return '0rem';
+  return `calc(${RIGHT_PANEL_WIDTH_REM}rem - ${MAIN_RIGHT_PADDING_REM}rem)`;
+});
+
 const phaseModalOpen = ref(false);
 const phaseModalMode = ref<'create' | 'edit'>('create');
 const editingPhaseId = ref<string | null>(null);
@@ -227,7 +235,7 @@ const handleConfirm = () => {
           </UCard>
         </div>
 
-        <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <div v-else class="relative" :style="{ marginRight: canvasReservedRight }">
           <MilestonesCanvas
             :birth-date="birthDateForCanvas"
             :lifespan-years="milestonesExpectedLifespanYears"
@@ -236,24 +244,78 @@ const handleConfirm = () => {
             :events="events"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-week-key="hoveredWeekKey"
-            class="min-h-[60vh]"
+            class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-week="hoveredWeekKey = $event"
             @select-week="handleCanvasSelectWeek"
           />
+        </div>
+      </div>
 
-          <MilestonesRightPanel
-            :phases="phases"
-            :events="events"
-            :hovered-phase-id="hoveredPhaseId"
-            :hovered-week-key="hoveredWeekKey"
-            @hover-phase="hoveredPhaseId = $event"
-            @hover-week="hoveredWeekKey = $event"
-            @create-phase="openCreatePhase"
-            @edit-phase="openEditPhase"
-            @create-event="openCreateEvent"
-            @edit-event="openEditEvent"
+      <!-- Right-side Milestones panel (sidebar-like) -->
+      <div class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
+        <!-- Edge handle when closed -->
+        <div
+          v-if="!rightPanelOpen"
+          class="absolute right-0 top-1/2 -translate-y-1/2 flex items-center"
+        >
+          <button
+            type="button"
+            class="h-40 w-3 rounded-l-sm bg-elevated/80 border border-inverted/30 shadow cursor-pointer"
+            aria-label="Open milestones panel"
+            @click="rightPanelOpen = true"
           />
+          <UButton
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            icon="i-lucide-panel-right-open"
+            class="-ml-1 rounded-full"
+            aria-label="Open milestones panel"
+            @click="rightPanelOpen = true"
+          />
+        </div>
+
+        <!-- Panel -->
+        <div
+          v-else
+          class="h-full w-[22rem] border-l border-default shadow-sm backdrop-blur-md"
+          :style="{
+            backgroundColor: 'color-mix(in srgb, var(--app-sidebar-bg, rgb(241, 245, 249)) 92%, transparent)'
+          }"
+        >
+          <div class="h-full flex flex-col">
+            <div class="flex items-center justify-between px-3 py-2 border-b border-default">
+              <div class="flex items-center gap-2">
+                <UIcon name="i-lucide-flag" class="h-4 w-4 text-muted" />
+                <div class="text-sm font-semibold text-default">Milestones</div>
+              </div>
+              <UButton
+                variant="ghost"
+                color="neutral"
+                size="sm"
+                icon="i-lucide-panel-right-close"
+                class="rounded-full"
+                aria-label="Close milestones panel"
+                @click="rightPanelOpen = false"
+              />
+            </div>
+
+            <div class="flex-1 overflow-y-auto">
+              <MilestonesRightPanel
+                :phases="phases"
+                :events="events"
+                :hovered-phase-id="hoveredPhaseId"
+                :hovered-week-key="hoveredWeekKey"
+                @hover-phase="hoveredPhaseId = $event"
+                @hover-week="hoveredWeekKey = $event"
+                @create-phase="openCreatePhase"
+                @edit-phase="openEditPhase"
+                @create-event="openCreateEvent"
+                @edit-event="openEditEvent"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
