@@ -114,20 +114,26 @@ const safeColorVar = (key: string | null | undefined) => {
   return `--ui-color-${safe}-500`;
 };
 const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${safeColorVar(phase.colorKey)})` });
+
+const segmentActiveClass = 'bg-primary-600 dark:bg-primary-500 text-white shadow-sm';
+const segmentInactiveClass =
+  'bg-default/70 text-muted hover:text-default hover:bg-default/90 ' +
+  'dark:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_55%,transparent)] ' +
+  'dark:hover:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]';
 </script>
 
 <template>
-  <div class="h-full px-3 py-3">
+  <div class="h-full px-3 py-3 border">
     <div class="flex justify-center">
       <div
         ref="tabsEl"
-        class="inline-flex rounded-full bg-transparent border border-default/60 dark:border-default/70 overflow-hidden divide-x divide-default/60 dark:divide-default/70"
+        class="inline-flex rounded-full bg-transparent border border-default/70 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)] overflow-hidden divide-x divide-default/70 dark:divide-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
       >
         <button
           ref="yearTabEl"
           type="button"
           class="rounded-l-full rounded-r-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-          :class="activeTab === 'this-year' ? 'bg-primary-600 dark:bg-primary-500 text-white shadow-sm' : 'bg-elevated/70 text-muted hover:text-default hover:bg-elevated/90'"
+          :class="activeTab === 'this-year' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'this-year'"
         >
@@ -137,7 +143,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
           ref="phasesTabEl"
           type="button"
           class="rounded-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-          :class="activeTab === 'phases' ? 'bg-primary-600 dark:bg-primary-500 text-white shadow-sm' : 'bg-elevated/70 text-muted hover:text-default hover:bg-elevated/90'"
+          :class="activeTab === 'phases' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'phases'"
         >
@@ -147,7 +153,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
           ref="eventsTabEl"
           type="button"
           class="rounded-r-full rounded-l-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-          :class="activeTab === 'events' ? 'bg-primary-600 dark:bg-primary-500 text-white shadow-sm' : 'bg-elevated/70 text-muted hover:text-default hover:bg-elevated/90'"
+          :class="activeTab === 'events' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'events'"
         >
@@ -156,7 +162,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
       </div>
     </div>
 
-    <div class="mt-3 border-t border-default/50 dark:border-default/60" />
+    <div class="mt-3 border-t border-default/60 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]" />
 
     <div class="mt-4">
       <div v-if="activeTab === 'this-year'" class="space-y-5">
