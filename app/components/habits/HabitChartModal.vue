@@ -551,21 +551,28 @@ const bars = computed<ChartBar[]>(() => {
 
     const overlaps = end >= win.from && start <= win.to;
     if (overlaps) {
-      // "Resolved" means the cadence outcome is decided:
-      // - at-least: resolved as soon as satisfied, otherwise only once the period is in the past.
-      // - at-most: resolved as soon as violated, otherwise only once the period is in the past.
-      const isResolved =
-        satisfiedForResolution == null
-          ? false
-          : (directionForResolution === 'at-least'
-              ? (satisfiedForResolution === true || isStrictPast)
-              : (satisfiedForResolution === false || isStrictPast));
+      const isSingleDay = start === end;
 
-      const barColor: HabitTileColor = !isResolved
-        ? 'neutral'
-        : (!isStrictPast
-            ? (directionForResolution === 'at-least' ? 'success' : 'error')
-            : (stack.color as HabitTileColor));
+      // Single-day cadence bars should mirror the Habits view day-tile semantics.
+      // In particular, daily at-most goals should turn green immediately once a
+      // compliant report is logged (they can still later flip to red if exceeded).
+      const barColor: HabitTileColor = isSingleDay
+        ? (getHabitDayTileState(effective, aggregatedEntryForDay(start), start, t).color as HabitTileColor)
+        : (() => {
+            // "Resolved" means the cadence outcome is decided:
+            // - at-least: resolved as soon as satisfied, otherwise only once the period is in the past.
+            // - at-most: resolved as soon as violated, otherwise only once the period is in the past.
+            const isResolved =
+              satisfiedForResolution == null
+                ? false
+                : (directionForResolution === 'at-least'
+                    ? (satisfiedForResolution === true || isStrictPast)
+                    : (satisfiedForResolution === false || isStrictPast));
+
+            if (!isResolved) return 'neutral';
+            if (!isStrictPast) return directionForResolution === 'at-least' ? 'success' : 'error';
+            return stack.color as HabitTileColor;
+          })();
       out.push({
         index: idx,
         start,
