@@ -253,33 +253,9 @@ const handleConfirm = () => {
       </div>
 
       <!-- Right-side Milestones panel (sidebar-like) -->
-      <div class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
-        <!-- Edge handle when closed -->
+      <div v-if="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
         <div
-          v-if="!rightPanelOpen"
-          class="absolute right-0 top-1/2 -translate-y-1/2 flex items-center"
-        >
-          <button
-            type="button"
-            class="h-40 w-3 rounded-l-sm bg-elevated/80 border border-inverted/30 shadow cursor-pointer"
-            aria-label="Open milestones panel"
-            @click="rightPanelOpen = true"
-          />
-          <UButton
-            variant="ghost"
-            color="neutral"
-            size="sm"
-            icon="i-lucide-panel-right-open"
-            class="-ml-1 rounded-full"
-            aria-label="Open milestones panel"
-            @click="rightPanelOpen = true"
-          />
-        </div>
-
-        <!-- Panel -->
-        <div
-          v-else
-          class="h-full w-[22rem] border-l border-default shadow-sm backdrop-blur-md"
+          class="h-full w-[22rem] border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
           :style="{
             backgroundColor: 'color-mix(in srgb, var(--app-sidebar-bg, rgb(241, 245, 249)) 92%, transparent)'
           }"
@@ -290,15 +266,6 @@ const handleConfirm = () => {
                 <UIcon name="i-lucide-flag" class="h-4 w-4 text-muted" />
                 <div class="text-sm font-semibold text-default">Milestones</div>
               </div>
-              <UButton
-                variant="ghost"
-                color="neutral"
-                size="sm"
-                icon="i-lucide-panel-right-close"
-                class="rounded-full"
-                aria-label="Close milestones panel"
-                @click="rightPanelOpen = false"
-              />
             </div>
 
             <div class="flex-1 overflow-y-auto">

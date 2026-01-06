@@ -102,6 +102,11 @@ const currentView = computed<'home' | 'journal' | 'habits' | 'milestones'>(() =>
   return 'home';
 });
 
+const milestonesPanelOpen = useState<boolean>('milestones.rightPanelOpen', () => true);
+const toggleMilestonesPanel = () => {
+  milestonesPanelOpen.value = !milestonesPanelOpen.value;
+};
+
 const breadcrumbItems = computed(() => {
   const items: Array<{ label: string; to: string }> = [{ label: 'Tracker', to: '/app' }];
   const view = currentView.value;
@@ -317,6 +322,18 @@ const darkThemeButtonClasses = computed(() => [
         >
           Exit Demo
         </UButton>
+
+        <UButton
+          v-if="currentView === 'milestones'"
+          variant="ghost"
+          color="neutral"
+          :icon="milestonesPanelOpen ? 'i-lucide-panel-right-close' : 'i-lucide-panel-right-open'"
+          size="sm"
+          class="rounded-full"
+          :aria-label="milestonesPanelOpen ? 'Close milestones panel' : 'Open milestones panel'"
+          @click="toggleMilestonesPanel"
+        />
+
         <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8, class: 'bg-var(ui-color-neutral-50) dark:bg-neutral-800' }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>

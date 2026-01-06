@@ -225,7 +225,7 @@ const sidebarStyle = computed(() => {
     borderTopLeftRadius: '0',
     borderBottomLeftRadius: '0',
     borderTopRightRadius: radius,
-    borderBottomRightRadius: radius,
+    borderBottomRightRadius: '0',
     boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
     backdropFilter: autoCollapse.value ? undefined : 'blur(12px)'
   } as Record<string, string | undefined>;
@@ -335,7 +335,7 @@ watch(sidebarWidth, () => {
     <div
       v-show="open || !autoCollapse"
       :class="[
-        'app-sidebar border border-default shadow-sm rounded-r-sm',
+        'app-sidebar border border-default shadow-sm rounded-tr-sm rounded-br-none',
         autoCollapse ? '' : 'backdrop-blur-md'
       ]"
       :style="sidebarStyle"
