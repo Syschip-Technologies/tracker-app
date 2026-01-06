@@ -10,6 +10,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   size?: PickerSize
   triggerSize?: PickerSize
+  triggerClass?: string
   invalid?: boolean
   ariaLabel?: string
 }>(), {
@@ -17,6 +18,7 @@ const props = withDefaults(defineProps<{
   placeholder: 'dd-mm-yyyy',
   size: 'md',
   triggerSize: undefined,
+  triggerClass: undefined,
   invalid: false,
   ariaLabel: 'Select date'
 })
@@ -144,7 +146,7 @@ const selectSize = computed(() => props.size)
       icon="i-lucide-calendar"
       trailing
       class="w-fit tabular-nums font-normal"
-      :class="invalid ? 'ring-2 ring-error' : ''"
+      :class="[triggerClass, invalid ? 'ring-2 ring-error' : '']"
       :label="displayLabel || placeholder"
       :aria-label="ariaLabel"
     />
