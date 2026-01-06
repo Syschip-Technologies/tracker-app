@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
   size?: PickerSize
   triggerSize?: PickerSize
   triggerClass?: string
+  weekStartsOn?: number
   invalid?: boolean
   ariaLabel?: string
 }>(), {
@@ -19,6 +20,7 @@ const props = withDefaults(defineProps<{
   size: 'md',
   triggerSize: undefined,
   triggerClass: undefined,
+  weekStartsOn: 1,
   invalid: false,
   ariaLabel: 'Select date'
 })
@@ -239,9 +241,10 @@ const selectSize = computed(() => props.size)
           :month-controls="false"
           :year-controls="false"
           :fixed-weeks="false"
+          :week-starts-on="weekStartsOn"
           :ui="{
             header: 'hidden',
-            cellTrigger: 'data-[outside-view]:opacity-25'
+            cellTrigger: 'data-[outside-view]:opacity-15'
           }"
           class="p-2 pt-1"
         />
