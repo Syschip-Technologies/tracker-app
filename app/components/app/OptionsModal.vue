@@ -201,9 +201,9 @@ const handleSignOut = async () => {
 </script>
 
 <template>
-  <UModal v-model:open="open" :ui="{ content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-4xl max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)] rounded-lg shadow-lg ring ring-default overflow-hidden' }">
+  <UModal v-model:open="open" :ui="{ content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-4xl max-h-[75dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }">
     <template #content>
-      <UCard class="w-full">
+      <UCard class="w-full max-h-[75dvh] flex flex-col min-h-0">
         <template #header>
           <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
@@ -217,9 +217,9 @@ const handleSignOut = async () => {
           </div>
         </template>
 
-        <div class="flex h-[360px]">
+        <div class="flex flex-1 min-h-0">
           <!-- Sidebar navigation -->
-          <nav class="w-36 flex-shrink-0 border-r border-default pr-6 space-y-1.5">
+          <nav class="w-36 flex-shrink-0 border-r border-default pr-6 space-y-1.5 overflow-y-auto min-h-0">
             <button
               v-for="category in categories"
               :key="category.value"
@@ -236,7 +236,7 @@ const handleSignOut = async () => {
           </nav>
 
           <!-- Content area -->
-          <div class="flex-1 pl-8 pr-2 pt-2 overflow-y-auto">
+          <div class="flex-1 pl-8 pr-2 pt-2 overflow-y-auto min-h-0">
             <div v-if="activeCategory === 'general'" class="max-w-4xl">
               <div class="text-sm text-gray-500">General settings coming soon...</div>
             </div>
@@ -253,6 +253,7 @@ const handleSignOut = async () => {
                       { label: 'Light', value: 'light' },
                       { label: 'Dark', value: 'dark' }
                     ]"
+                    :ui="{ wrapper: 'flex gap-4' }"
                     @update:model-value="(val) => setTheme(val as ThemePreference)"
                   />
                 </div>
@@ -306,6 +307,7 @@ const handleSignOut = async () => {
                         { label: 'Most Recent', value: 'recent' },
                         { label: 'No Scroll', value: 'none' }
                       ]"
+                      :ui="{ wrapper: 'flex gap-4' }"
                       @update:model-value="(val) => setMode(val as ViewMode)"
                     />
                   </div>
@@ -313,20 +315,6 @@ const handleSignOut = async () => {
 
                 <div class="py-6 border-t border-default space-y-4">
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Total Streak</label>
-                      <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsShowTotalStreak"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                      @update:model-value="setHabitsShowTotalStreak"
-                    />
-                  </div>
-
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Tile Style</label>
@@ -341,7 +329,22 @@ const handleSignOut = async () => {
                         { label: 'Fill', value: 'fill' },
                         { label: 'Ring', value: 'ring' }
                       ]"
+                      :ui="{ wrapper: 'flex gap-4' }"
                       @update:model-value="(val) => setHabitsTileStyle(val as 'ring' | 'fill')"
+                    />
+                  </div>
+
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Total Streak</label>
+                      <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch
+                      :model-value="habitsShowTotalStreak"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setHabitsShowTotalStreak"
                     />
                   </div>
 
