@@ -186,6 +186,12 @@ const stepCalendarMonth = (delta: 1 | -1) => {
     : calendarPlaceholder.value.subtract({ months: 1 });
 };
 
+const stepCalendarYear = (delta: 1 | -1) => {
+  calendarPlaceholder.value = delta === 1
+    ? calendarPlaceholder.value.add({ years: 1 })
+    : calendarPlaceholder.value.subtract({ years: 1 });
+};
+
 const setupSchema = z.object({
   birthDate: dateKeySchema.refine((d) => d <= new Date().toISOString().slice(0, 10), {
     message: 'Birth date cannot be in the future'
@@ -291,7 +297,25 @@ const handleConfirm = () => {
                     <template #content>
                       <div class="w-fit">
                         <div class="flex items-center justify-between gap-2 p-2 pb-0">
-                          <div class="flex items-center gap-2">
+                          <div class="flex items-center gap-1">
+                            <UButton
+                              icon="i-lucide-chevrons-left"
+                              color="neutral"
+                              variant="ghost"
+                              size="xs"
+                              aria-label="Previous year"
+                              @click="stepCalendarYear(-1)"
+                            />
+                            <UButton
+                              icon="i-lucide-chevron-left"
+                              color="neutral"
+                              variant="ghost"
+                              size="xs"
+                              aria-label="Previous month"
+                              @click="stepCalendarMonth(-1)"
+                            />
+                          </div>
+                          <div class="flex items-center justify-center gap-2">
                             <USelect
                               v-model="calendarMonthModel"
                               :items="monthItems"
@@ -307,20 +331,20 @@ const handleConfirm = () => {
                           </div>
                           <div class="flex items-center gap-1">
                             <UButton
-                              icon="i-lucide-chevron-left"
-                              color="neutral"
-                              variant="ghost"
-                              size="xs"
-                              aria-label="Previous month"
-                              @click="stepCalendarMonth(-1)"
-                            />
-                            <UButton
                               icon="i-lucide-chevron-right"
                               color="neutral"
                               variant="ghost"
                               size="xs"
                               aria-label="Next month"
                               @click="stepCalendarMonth(1)"
+                            />
+                            <UButton
+                              icon="i-lucide-chevrons-right"
+                              color="neutral"
+                              variant="ghost"
+                              size="xs"
+                              aria-label="Next year"
+                              @click="stepCalendarYear(1)"
                             />
                           </div>
                         </div>
@@ -331,6 +355,7 @@ const handleConfirm = () => {
                           :max-value="maxBirthDate"
                           :month-controls="false"
                           :year-controls="false"
+                          :ui="{ header: 'hidden' }"
                           class="p-2 pt-1"
                         />
                       </div>
