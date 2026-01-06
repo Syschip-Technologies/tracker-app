@@ -1378,9 +1378,7 @@ const bandBoxStyle = (span: HabitPeriodSpan) => ({
 
 const bandLeftOpen = (span: HabitPeriodSpan): boolean => {
   if (!!span.partialLeft) return true;
-  // If the cadence period started in the past but hasn't fully completed yet,
-  // keep the left edge open so it reads as an in-progress window.
-  return span.start < todayKey.value && span.end >= todayKey.value;
+  return false;
 };
 
 const bandRightOpen = (span: HabitPeriodSpan): boolean =>
