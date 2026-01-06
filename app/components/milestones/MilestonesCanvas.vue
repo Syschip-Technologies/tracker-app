@@ -159,10 +159,28 @@ const rows = computed<YearRow[]>(() => {
     return placed;
   };
 
+  const mid = (COLS - 1) / 2;
+  let best: { score: number; rows: YearRow[] } | null = null;
   for (let start = 0; start < COLS; start++) {
     const placed = tryPlace(start);
-    if (placed) return placed;
+    if (!placed) continue;
+
+    let minCol = Number.POSITIVE_INFINITY;
+    let maxCol = Number.NEGATIVE_INFINITY;
+    for (const row of placed) {
+      const lo = Math.min(row.startCol, row.endCol);
+      const hi = Math.max(row.startCol, row.endCol);
+      minCol = Math.min(minCol, lo);
+      maxCol = Math.max(maxCol, hi);
+    }
+
+    const center = (minCol + maxCol) / 2;
+    const score = Math.abs(center - mid);
+    if (!best || score < best.score) {
+      best = { score, rows: placed };
+    }
   }
+  if (best) return best.rows;
 
   // Fallback (should be unreachable with COLS=54): keep rendering without crashing.
   return list.map((row) => ({ ...row, startCol: 0, endCol: 0, lengthWeeks: lenFor(row) }));
