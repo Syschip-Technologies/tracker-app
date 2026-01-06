@@ -127,7 +127,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
           ref="yearTabEl"
           type="button"
           class="rounded-l-full rounded-r-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-          :class="activeTab === 'this-year' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          :class="activeTab === 'this-year' ? 'bg-primary-600 text-white shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'this-year'"
         >
@@ -137,7 +137,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
           ref="phasesTabEl"
           type="button"
           class="rounded-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-          :class="activeTab === 'phases' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          :class="activeTab === 'phases' ? 'bg-primary-600 text-white shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'phases'"
         >
@@ -147,7 +147,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
           ref="eventsTabEl"
           type="button"
           class="rounded-r-full rounded-l-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-          :class="activeTab === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          :class="activeTab === 'events' ? 'bg-primary-600 text-white shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'events'"
         >
