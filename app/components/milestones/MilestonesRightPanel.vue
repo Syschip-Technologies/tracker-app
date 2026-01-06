@@ -22,7 +22,19 @@ const currentYear = new Date().getFullYear();
 const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
 
 const tabsEl = ref<HTMLElement | null>(null);
+const yearTabEl = ref<HTMLElement | null>(null);
+const phasesTabEl = ref<HTMLElement | null>(null);
+const eventsTabEl = ref<HTMLElement | null>(null);
+const segmentWidthPx = ref<number>(0);
 const panelWidthPx = useState<number>('milestones.rightPanelWidthPx', () => 280);
+const updateSegmentWidth = () => {
+  if (!import.meta.client) return;
+  const els = [yearTabEl.value, phasesTabEl.value, eventsTabEl.value].filter(Boolean) as HTMLElement[];
+  if (!els.length) return;
+  const max = Math.max(...els.map((el) => Math.ceil(el.scrollWidth)));
+  // Add a small fudge factor so text never feels cramped.
+  segmentWidthPx.value = Math.min(160, Math.max(84, max + 12));
+};
 const updatePanelWidth = () => {
   if (!import.meta.client) return;
   const el = tabsEl.value;
@@ -35,11 +47,15 @@ const updatePanelWidth = () => {
 };
 
 onMounted(() => {
+  updateSegmentWidth();
   updatePanelWidth();
   if (!import.meta.client) return;
   const el = tabsEl.value;
   if (!el || typeof ResizeObserver === 'undefined') return;
-  const ro = new ResizeObserver(() => updatePanelWidth());
+  const ro = new ResizeObserver(() => {
+    updateSegmentWidth();
+    updatePanelWidth();
+  });
   ro.observe(el);
   onBeforeUnmount(() => ro.disconnect());
 });
@@ -105,34 +121,42 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
     <div class="flex justify-center">
       <div
         ref="tabsEl"
-        class="inline-flex rounded-full bg-muted/60 ring-1 ring-default/50 overflow-hidden"
+        class="inline-flex rounded-full bg-muted/60 border border-default overflow-hidden divide-x divide-default"
       >
         <button
+          ref="yearTabEl"
           type="button"
-          class="rounded-l-full rounded-r-none px-4 py-2 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-l-full rounded-r-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'this-year' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'this-year'"
         >
           Year
         </button>
         <button
+          ref="phasesTabEl"
           type="button"
-          class="rounded-none px-4 py-2 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'phases' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'phases'"
         >
           Phases
         </button>
         <button
+          ref="eventsTabEl"
           type="button"
-          class="rounded-r-full rounded-l-none px-4 py-2 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-r-full rounded-l-none px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
+          :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'events'"
         >
           Events
         </button>
       </div>
     </div>
+
+    <div class="mt-3 h-px bg-default/15" />
 
     <div class="mt-4">
       <div v-if="activeTab === 'this-year'" class="space-y-5">
