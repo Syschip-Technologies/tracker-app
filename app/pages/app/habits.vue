@@ -1339,6 +1339,9 @@ const remainderStyle = (fill: number | undefined) => {
 };
 
 const RING_RADIUS = 45;
+// Fill-style tiles should cover the same outer diameter as ring tiles:
+// ring outer radius = RING_RADIUS + (strokeWidth / 2) = 45 + 5 = 50
+const FILL_RADIUS = 50;
 const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 const ringDashStyle = (fill: number | undefined) => {
   const f = clamp01(fill ?? 0);
@@ -1355,7 +1358,7 @@ const sectorPath = (fill: number | undefined) => {
 
   const cx = 50;
   const cy = 50;
-  const r = RING_RADIUS;
+  const r = FILL_RADIUS;
 
   const startAngle = -90;
   const endAngle = startAngle + f * 360;
@@ -1952,12 +1955,21 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
 
 const tileMarkTextClassFor = (habit: Habit, date: string, index: number): string => {
   const mark = tileDisplayMarkFor(habit, date, index);
-  if (habitsTileStyle.value === 'fill' && mark) return 'text-inverted drop-shadow-sm';
   // Use Tailwind arbitrary colors so opacity can be applied via `/60` etc.
   if (mark === '✓') return 'text-[var(--habit-mark-success)]';
   if (mark === '-') return 'text-[var(--habit-mark-warning)]';
   if (mark === '×') return 'text-[var(--habit-mark-error)]';
   return 'text-[var(--habit-mark-neutral)]';
+};
+
+const tileMarkBackdropClassFor = (habit: Habit, date: string, index: number): string => {
+  const mark = tileDisplayMarkFor(habit, date, index);
+  if (!mark) return '';
+  if (habitsTileStyle.value !== 'fill') return '';
+  // When using a two-tone sector fill, add a subtle neutral backdrop so marks
+  // remain readable over both the primary and remainder colors.
+  if (!habitsShowProgressRings.value) return '';
+  return 'h-5 w-5 rounded-full bg-[var(--habit-tile-neutral-bg)]/70 ring-1 ring-black/5 dark:bg-[var(--habit-tile-neutral-bg)]/60 dark:ring-white/10';
 };
 
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
@@ -2619,27 +2631,27 @@ const confirmDeleteHabit = async (habit: Habit) => {
 				                            </template>
 				                          </svg>
 
-				                          <svg
-				                            v-else
-				                            class="absolute inset-0 pointer-events-none"
-				                            viewBox="0 0 100 100"
-				                          >
-				                            <!-- At-most cadence: per-day sectors only on non-zero report days -->
-				                            <template v-if="tileAtMostCadenceShowRing(habit, d, dIdx)">
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                :fill="habitsShowProgressRings ? tileAtMostCadenceTrackStroke(habit, d, dIdx) : tileAtMostCadenceProgressStroke(habit, d, dIdx)"
-				                              />
-				                              <template v-if="habitsShowProgressRings">
-				                                <circle
-				                                  v-if="tileAtMostCadenceFillFor(habit, d, dIdx) >= 1"
-				                                  cx="50"
-				                                  cy="50"
-				                                  r="45"
-				                                  :fill="tileAtMostCadenceProgressStroke(habit, d, dIdx)"
-				                                />
+					                          <svg
+					                            v-else
+					                            class="absolute inset-0 pointer-events-none"
+					                            viewBox="0 0 100 100"
+					                          >
+					                            <!-- At-most cadence: per-day sectors only on non-zero report days -->
+					                            <template v-if="tileAtMostCadenceShowRing(habit, d, dIdx)">
+					                              <circle
+					                                cx="50"
+					                                cy="50"
+					                                r="50"
+					                                :fill="habitsShowProgressRings ? tileAtMostCadenceTrackStroke(habit, d, dIdx) : tileAtMostCadenceProgressStroke(habit, d, dIdx)"
+					                              />
+					                              <template v-if="habitsShowProgressRings">
+					                                <circle
+					                                  v-if="tileAtMostCadenceFillFor(habit, d, dIdx) >= 1"
+					                                  cx="50"
+					                                  cy="50"
+					                                  r="50"
+					                                  :fill="tileAtMostCadenceProgressStroke(habit, d, dIdx)"
+					                                />
 				                                <path
 				                                  v-else-if="tileAtMostCadenceFillFor(habit, d, dIdx) > 0"
 				                                  :d="sectorPath(tileAtMostCadenceFillFor(habit, d, dIdx))"
@@ -2648,21 +2660,21 @@ const confirmDeleteHabit = async (habit: Habit) => {
 				                              </template>
 				                            </template>
 
-				                            <!-- At-most single-day: show 0–100% or 100–200% as a sector -->
-				                            <template v-else-if="tileAtMostSingleDayShowRing(habit, d, dIdx)">
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                :fill="tileAtMostSingleDayTrackStroke(habit, d, dIdx)"
-				                              />
-				                              <circle
-				                                v-if="tileAtMostSingleDayProgressFillFor(habit, d, dIdx) >= 1"
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                :fill="tileAtMostSingleDayProgressStroke(habit, d, dIdx)"
-				                              />
+					                            <!-- At-most single-day: show 0–100% or 100–200% as a sector -->
+					                            <template v-else-if="tileAtMostSingleDayShowRing(habit, d, dIdx)">
+					                              <circle
+					                                cx="50"
+					                                cy="50"
+					                                r="50"
+					                                :fill="tileAtMostSingleDayTrackStroke(habit, d, dIdx)"
+					                              />
+					                              <circle
+					                                v-if="tileAtMostSingleDayProgressFillFor(habit, d, dIdx) >= 1"
+					                                cx="50"
+					                                cy="50"
+					                                r="50"
+					                                :fill="tileAtMostSingleDayProgressStroke(habit, d, dIdx)"
+					                              />
 				                              <path
 				                                v-else-if="tileAtMostSingleDayProgressFillFor(habit, d, dIdx) > 0"
 				                                :d="sectorPath(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))"
@@ -2670,21 +2682,21 @@ const confirmDeleteHabit = async (habit: Habit) => {
 				                              />
 				                            </template>
 
-				                            <!-- At-least single-day exceeded: show 100–200% as a green sector -->
-				                            <template v-else-if="tileAtLeastSingleDayIsExceeded(habit, d, dIdx)">
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="var(--habit-period-success-bg)"
-				                              />
-				                              <circle
-				                                v-if="tileAtLeastSingleDayOverFillFor(habit, d, dIdx) >= 1"
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="var(--habit-tile-success-bg)"
-				                              />
+					                            <!-- At-least single-day exceeded: show 100–200% as a green sector -->
+					                            <template v-else-if="tileAtLeastSingleDayIsExceeded(habit, d, dIdx)">
+					                              <circle
+					                                cx="50"
+					                                cy="50"
+					                                r="50"
+					                                fill="var(--habit-period-success-bg)"
+					                              />
+					                              <circle
+					                                v-if="tileAtLeastSingleDayOverFillFor(habit, d, dIdx) >= 1"
+					                                cx="50"
+					                                cy="50"
+					                                r="50"
+					                                fill="var(--habit-tile-success-bg)"
+					                              />
 				                              <path
 				                                v-else-if="tileAtLeastSingleDayOverFillFor(habit, d, dIdx) > 0"
 				                                :d="sectorPath(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))"
@@ -2692,22 +2704,22 @@ const confirmDeleteHabit = async (habit: Habit) => {
 				                              />
 				                            </template>
 
-				                            <!-- Default: solid fill when progress is disabled, otherwise two-tone sector -->
-				                            <template v-else>
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                :fill="habitsShowProgressRings ? tileRingTrackStroke(habit, d, dIdx) : ringFillStroke(tileRingColorFor(habit, d, dIdx))"
-				                              />
-				                              <template v-if="habitsShowProgressRings">
-				                                <circle
-				                                  v-if="ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)) >= 1"
-				                                  cx="50"
-				                                  cy="50"
-				                                  r="45"
-				                                  :fill="tileRingProgressStroke(habit, d, dIdx)"
-				                                />
+					                            <!-- Default: solid fill when progress is disabled, otherwise two-tone sector -->
+					                            <template v-else>
+					                              <circle
+					                                cx="50"
+					                                cy="50"
+					                                r="50"
+					                                :fill="habitsShowProgressRings ? tileRingTrackStroke(habit, d, dIdx) : ringFillStroke(tileRingColorFor(habit, d, dIdx))"
+					                              />
+					                              <template v-if="habitsShowProgressRings">
+					                                <circle
+					                                  v-if="ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)) >= 1"
+					                                  cx="50"
+					                                  cy="50"
+					                                  r="50"
+					                                  :fill="tileRingProgressStroke(habit, d, dIdx)"
+					                                />
 				                                <path
 				                                  v-else-if="ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)) > 0"
 				                                  :d="sectorPath(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))"
@@ -2718,8 +2730,8 @@ const confirmDeleteHabit = async (habit: Habit) => {
 				                          </svg>
                           <span
                             v-if="tileDisplayMarkFor(habit, d, dIdx)"
-                            class="relative text-md font-black leading-none select-none"
-                            :class="tileMarkTextClassFor(habit, d, dIdx)"
+                            class="relative inline-flex items-center justify-center text-md font-black leading-none select-none"
+                            :class="[tileMarkBackdropClassFor(habit, d, dIdx), tileMarkTextClassFor(habit, d, dIdx)]"
                           >
                             {{ tileDisplayMarkFor(habit, d, dIdx) }}
                           </span>
