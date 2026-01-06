@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { z } from 'zod';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { CalendarDate } from '@internationalized/date';
 
 definePageMeta({
   middleware: 'auth',
@@ -94,6 +95,34 @@ const formBirthDate = ref<string>('');
 const formLifespanYears = ref<number>(milestonesExpectedLifespanYears.value ?? 80);
 const formError = ref<string | null>(null);
 const didAttemptSubmit = ref(false);
+const birthDatePickerOpen = ref(false);
+
+const maxBirthDate = computed(() => {
+  const now = new Date();
+  return new CalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+});
+
+const formBirthDateCalendar = computed<CalendarDate | null>({
+  get: () => {
+    const s = formBirthDate.value;
+    if (!s) return null;
+    const [y, m, d] = s.split('-').map((n) => Number.parseInt(n, 10));
+    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return null;
+    if (y <= 0 || m <= 0 || d <= 0) return null;
+    return new CalendarDate(y, m, d);
+  },
+  set: (v) => {
+    if (!v) {
+      formBirthDate.value = '';
+      return;
+    }
+    const y = String(v.year).padStart(4, '0');
+    const m = String(v.month).padStart(2, '0');
+    const d = String(v.day).padStart(2, '0');
+    formBirthDate.value = `${y}-${m}-${d}`;
+    birthDatePickerOpen.value = false;
+  }
+});
 
 const setupSchema = z.object({
   birthDate: dateKeySchema.refine((d) => d <= new Date().toISOString().slice(0, 10), {
@@ -184,11 +213,28 @@ const handleConfirm = () => {
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-                  <UInput
-                    v-model="formBirthDate"
-                    type="date"
+                  <UInputDate
+                    v-model="formBirthDateCalendar"
+                    :max-value="maxBirthDate"
                     :ui="birthDateInvalid ? { base: 'ring-2 ring-error' } : undefined"
-                  />
+                  >
+                    <template #trailing>
+                      <UPopover v-model:open="birthDatePickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+                        <UButton
+                          color="neutral"
+                          variant="link"
+                          size="sm"
+                          icon="i-lucide-calendar"
+                          aria-label="Select a date"
+                          class="px-0"
+                        />
+
+                        <template #content>
+                          <UCalendar v-model="formBirthDateCalendar" class="p-2" :max-value="maxBirthDate" />
+                        </template>
+                      </UPopover>
+                    </template>
+                  </UInputDate>
                 </div>
 
                 <div class="space-y-2">
