@@ -34,6 +34,8 @@ const {
   setHabitsShowTotalStreak,
   habitsShowProgressRings,
   setHabitsShowProgressRings,
+  habitsTileStyle,
+  setHabitsTileStyle,
   milestonesBirthDate,
   setMilestonesBirthDate,
   milestonesExpectedLifespanYears,
@@ -327,8 +329,31 @@ const handleSignOut = async () => {
 
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Progress Rings</label>
-                      <UTooltip text="Show partial progress rings for habits" :content="{ side: 'top' }">
+                      <label class="text-sm font-medium">Tile Style</label>
+                      <UTooltip text="Choose how day tiles are rendered in the Habits view" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <UFieldGroup size="sm">
+                      <UButton
+                        label="Ring"
+                        :color="habitsTileStyle === 'ring' ? 'primary' : 'neutral'"
+                        :variant="habitsTileStyle === 'ring' ? 'subtle' : 'outline'"
+                        @click="setHabitsTileStyle('ring')"
+                      />
+                      <UButton
+                        label="Fill"
+                        :color="habitsTileStyle === 'fill' ? 'primary' : 'neutral'"
+                        :variant="habitsTileStyle === 'fill' ? 'subtle' : 'outline'"
+                        @click="setHabitsTileStyle('fill')"
+                      />
+                    </UFieldGroup>
+                  </div>
+
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Show Progress</label>
+                      <UTooltip text="Show partial progress visualization for habits" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
