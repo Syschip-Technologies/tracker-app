@@ -10,17 +10,26 @@ import {
   type NeutralPalette
 } from '~~/lib/domain/userPreferences';
 
-const LOCAL_CACHE_KEY = 'tracker.user.preferences.v2';
+const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
+const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
+
+const localCacheKeyForUser = (userId: string) => `${LOCAL_CACHE_KEY_PREFIX}.${userId}`;
 
 const schemaDefaults = userPreferencesSchema.parse({});
 
-const readLocalCache = (): { prefs: UserPreferences; updatedAt: string | null } | null => {
+const readLocalCache = (
+  userId: string | null | undefined
+): { prefs: UserPreferences; updatedAt: string | null } | null => {
   if (!import.meta.client) {
+    return null;
+  }
+  if (!userId) {
     return null;
   }
 
   try {
-    const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+    const key = localCacheKeyForUser(userId);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { prefs?: unknown; updatedAt?: unknown };
     const prefs = userPreferencesSchema.parse(parsed.prefs ?? {});
@@ -28,17 +37,41 @@ const readLocalCache = (): { prefs: UserPreferences; updatedAt: string | null } 
     return { prefs, updatedAt };
   } catch (error) {
     console.warn('[useUserPreferences] Failed to read local cache', error);
+    // Fall through to legacy cache migration attempt below.
+  }
+
+  // Legacy single-cache key (pre user scoping): migrate if present.
+  try {
+    const raw = localStorage.getItem(LEGACY_LOCAL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { prefs?: unknown; updatedAt?: unknown };
+    const prefs = userPreferencesSchema.parse(parsed.prefs ?? {});
+    const updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
+    try {
+      localStorage.setItem(localCacheKeyForUser(userId), JSON.stringify({ prefs, updatedAt }));
+      localStorage.removeItem(LEGACY_LOCAL_CACHE_KEY);
+    } catch {}
+    return { prefs, updatedAt };
+  } catch (error) {
+    console.warn('[useUserPreferences] Failed to read legacy local cache', error);
     return null;
   }
 };
 
-const writeLocalCache = (prefs: UserPreferences, updatedAt: string | null) => {
+const writeLocalCache = (
+  userId: string | null | undefined,
+  prefs: UserPreferences,
+  updatedAt: string | null
+) => {
   if (!import.meta.client) {
+    return;
+  }
+  if (!userId) {
     return;
   }
   try {
     localStorage.setItem(
-      LOCAL_CACHE_KEY,
+      localCacheKeyForUser(userId),
       JSON.stringify({ prefs, updatedAt })
     );
   } catch (error) {
@@ -254,7 +287,7 @@ export function useUserPreferences() {
         applyNeutralPalette(merged.neutralPalette);
       }
       if (!isDemoMode.value) {
-        writeLocalCache(merged, manualUpdatedAt.value);
+        writeLocalCache(user.value?.id, merged, manualUpdatedAt.value);
       }
     }
     // server: no remap
@@ -266,7 +299,7 @@ export function useUserPreferences() {
 
   if (import.meta.client && !isHydrated.value) {
     if (!isDemoMode.value) {
-      const cached = readLocalCache();
+      const cached = readLocalCache(user.value?.id);
       if (cached) {
         applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
       }
@@ -311,7 +344,7 @@ export function useUserPreferences() {
       manualUpdatedAt.value = response.updatedAt;
       isDirty.value = false;
       if (import.meta.client) {
-        writeLocalCache(state.value, manualUpdatedAt.value);
+        writeLocalCache(user.value.id, state.value, manualUpdatedAt.value);
       }
     } catch (error) {
       console.error('[useUserPreferences] Failed to persist preferences', error);
@@ -329,7 +362,7 @@ export function useUserPreferences() {
     }
 
     isFetching.value = true;
-    const localSnapshot = import.meta.client ? readLocalCache() : null;
+    const localSnapshot = import.meta.client ? readLocalCache(user.value.id) : null;
 
     fetchPromise = (async () => {
       try {
@@ -365,10 +398,36 @@ export function useUserPreferences() {
 
   if (import.meta.client) {
     watch(
-      () => user.value?.id,
-      (uid) => {
+      () => user.value?.id ?? null,
+      async (uid, prevUid) => {
+        if (uid !== prevUid) {
+          // Reset per-user state so timestamps and dirty flags never leak across logins.
+          isApplying.value = true;
+          isDirty.value = false;
+          isFetching.value = false;
+          isSaving.value = false;
+          writeSeq.value = 0;
+          manualUpdatedAt.value = null;
+          fetchPromise = null;
+          state.value = userPreferencesSchema.parse({
+            ...baseDefaults,
+            ...(isDemoMode.value ? {} : cookieDefaults)
+          });
+          queueMicrotask(() => {
+            isApplying.value = false;
+          });
+        }
+
         if (!uid) return;
-        loadFromServer();
+
+        if (!isDemoMode.value) {
+          const cached = readLocalCache(uid);
+          if (cached) {
+            applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+          }
+        }
+
+        await loadFromServer();
       },
       { immediate: true }
     );
@@ -381,7 +440,7 @@ export function useUserPreferences() {
     const stamp = manualUpdatedAt.value ?? new Date().toISOString();
     manualUpdatedAt.value = stamp;
     if (!isDemoMode.value) {
-      writeLocalCache(state.value, stamp);
+      writeLocalCache(user.value?.id, state.value, stamp);
       if (user.value) {
         pushPreferences(state.value);
       }

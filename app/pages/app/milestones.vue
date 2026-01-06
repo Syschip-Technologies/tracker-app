@@ -26,6 +26,7 @@ const hoveredWeekKey = ref<string | null>(null);
 const rightPanelOpen = useState<boolean>('milestones.rightPanelOpen', () => true);
 const rightPanelWidthPx = useState<number>('milestones.rightPanelWidthPx', () => 260);
 const canvasReservedRight = computed(() => {
+  if (!birthDateReady.value) return '0px';
   if (!rightPanelOpen.value) return '0px';
   // Reserve the full panel width so the milestones gutters never sit under the panel.
   return `${Math.max(0, rightPanelWidthPx.value)}px`;
@@ -258,7 +259,7 @@ const handleConfirm = () => {
 
 	      <!-- Right-side Milestones panel (sidebar-like) -->
         <Transition name="sidebar-slide-right">
-	        <div v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
+	        <div v-if="birthDateReady" v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
 	          <div
 	            class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
 	            :style="{
