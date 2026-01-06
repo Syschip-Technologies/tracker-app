@@ -1303,6 +1303,19 @@ const resolvedOutcomeForBar = (bar: ChartBar): ResolvedOutcome => {
   const habit = activeHabit.value;
   if (!habit || bar.required == null) return 'unresolved';
 
+  // For single-day cadence, reuse the same day-tile semantics as the Habits view.
+  // This avoids incorrectly treating "at-most" days as unresolved until they're
+  // strictly in the past (that rule is for multi-day cadence windows).
+  if (bar.start === bar.end) {
+    const cfg = effectiveConfigFor(bar.start) ?? habit.currentConfig;
+    const effective = habitWithConfig(habit, cfg);
+    const aggEntry = aggregatedEntryForDay(bar.start);
+    const state = getHabitDayTileState(effective, aggEntry, bar.start, today.value);
+    if (state.color === 'success') return 'success';
+    if (state.color === 'warning' || state.color === 'error') return 'fail';
+    return 'unresolved';
+  }
+
   // When missed days are neutral, a totally unreported period is excluded from stats.
   if (habit.missedEntryMode === 'neutral' && !bar.hasReports) return 'unresolved';
 
