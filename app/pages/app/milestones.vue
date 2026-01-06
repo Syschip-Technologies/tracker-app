@@ -69,7 +69,7 @@ const handleConfirm = () => {
 </script>
 
 <template>
-  <section class="-mt-6 pb-6 sm:-mt-8">
+  <section>
     <ClientOnly>
       <template #fallback>
         <div class="px-4 sm:px-6 lg:px-8 py-8">
@@ -97,10 +97,10 @@ const handleConfirm = () => {
         </div>
       </div>
 
-      <div v-else class="px-3 sm:px-8 lg:px-12 py-6">
+      <div v-else class="px-4 sm:px-6 lg:px-8 py-6">
         <div
           v-if="!birthDateReady"
-          class="flex items-center justify-center px-3 sm:px-8 lg:px-12"
+          class="flex items-center justify-center"
           style="min-height: calc(100vh - var(--app-header-h, 48px));"
         >
           <UCard class="w-full max-w-xl">
