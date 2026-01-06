@@ -30,6 +30,9 @@ const emit = defineEmits<{
 }>()
 
 const open = ref(false)
+const anchorEl = ref<HTMLElement | null>(null)
+const isEditing = ref(false)
+const draftText = ref('')
 
 const parseIsoToCalendarDate = (s: string | null | undefined) => {
   if (!s) return null
@@ -64,6 +67,61 @@ const displayLabel = computed(() => {
   if (!y || !m || !d) return ''
   return `${d}-${m}-${y}`
 })
+
+watch(
+  () => props.modelValue,
+  () => {
+    if (isEditing.value) return
+    draftText.value = displayLabel.value
+  },
+  { immediate: true }
+)
+
+const parseUserDateToIso = (raw: string): string | null => {
+  const s = raw.trim()
+  if (!s) return ''
+
+  // ISO yyyy-mm-dd
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+
+  // dd-mm-yyyy (also accept / or . separators)
+  const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/)
+  if (m) {
+    const dd = Number.parseInt(m[1] ?? '', 10)
+    const mm = Number.parseInt(m[2] ?? '', 10)
+    const yyyy = Number.parseInt(m[3] ?? '', 10)
+    if (!Number.isFinite(dd) || !Number.isFinite(mm) || !Number.isFinite(yyyy)) return null
+    const iso = `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
+    return iso
+  }
+
+  return null
+}
+
+const isIsoInRange = (iso: string): boolean => {
+  if (!iso) return true
+  if (props.min && iso < props.min) return false
+  if (props.max && iso > props.max) return false
+  return true
+}
+
+const draftIsInvalid = computed(() => {
+  if (!isEditing.value) return false
+  const iso = parseUserDateToIso(draftText.value)
+  if (iso == null) return true
+  if (!isIsoInRange(iso)) return true
+  return false
+})
+
+const effectiveInvalid = computed(() => props.invalid || draftIsInvalid.value)
+
+const commitDraft = () => {
+  const iso = parseUserDateToIso(draftText.value)
+  if (iso == null) return
+  if (!isIsoInRange(iso)) return
+  emit('update:modelValue', iso)
+  draftText.value = displayLabel.value
+}
 
 const calendarPlaceholder = ref<CalendarDate>(calendarMax.value ?? new CalendarDate(1970, 1, 1))
 
@@ -137,118 +195,164 @@ const stepCalendarYear = (delta: 1 | -1) => {
 
 const triggerSize = computed(() => props.triggerSize ?? props.size)
 const selectSize = computed(() => props.size)
+const calendarButtonSize = computed(() => (triggerSize.value === 'sm' ? 'xs' : 'sm'))
 </script>
 
 <template>
-  <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
-    <UButton
+  <div ref="anchorEl" :class="triggerClass">
+    <UInput
+      v-model="draftText"
       color="neutral"
       variant="outline"
       :size="triggerSize"
-      icon="i-lucide-calendar"
-      trailing
-      class="w-fit tabular-nums font-normal"
-      :class="[triggerClass, invalid ? 'ring-2 ring-error' : '']"
-      :label="displayLabel || placeholder"
+      :placeholder="placeholder"
       :aria-label="ariaLabel"
-    />
+      class="w-full tabular-nums font-normal"
+      :ui="{
+        base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
+        trailing: 'pe-1'
+      }"
+      @focus="
+        () => {
+          isEditing = true
+          open = false
+        }
+      "
+      @blur="
+        () => {
+          commitDraft()
+          isEditing = false
+          draftText = displayLabel
+        }
+      "
+      @keydown.enter.prevent="
+        () => {
+          commitDraft()
+          isEditing = false
+        }
+      "
+      @keydown.escape.prevent="
+        () => {
+          isEditing = false
+          draftText = displayLabel
+        }
+      "
+    >
+      <template #trailing>
+        <UPopover
+          v-model:open="open"
+          :reference="anchorEl ?? undefined"
+          :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
+        >
+          <UButton
+            icon="i-lucide-calendar"
+            color="neutral"
+            variant="ghost"
+            :size="calendarButtonSize"
+            class="rounded-full"
+            :aria-label="ariaLabel"
+            @click.stop
+          />
 
-    <template #content>
-      <div class="w-fit">
-        <div class="flex items-center gap-2 p-2 pb-0">
-          <div class="flex shrink-0 items-center gap-1">
-            <UButton
-              icon="i-lucide-chevrons-left"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              aria-label="Previous year"
-              @click="stepCalendarYear(-1)"
-            />
-            <UButton
-              icon="i-lucide-chevron-left"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              aria-label="Previous month"
-              @click="stepCalendarMonth(-1)"
-            />
-          </div>
+          <template #content>
+            <div class="w-fit">
+              <div class="flex items-center gap-2 p-2 pb-0">
+                <div class="flex shrink-0 items-center gap-1">
+                  <UButton
+                    icon="i-lucide-chevrons-left"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    aria-label="Previous year"
+                    @click="stepCalendarYear(-1)"
+                  />
+                  <UButton
+                    icon="i-lucide-chevron-left"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    aria-label="Previous month"
+                    @click="stepCalendarMonth(-1)"
+                  />
+                </div>
 
-          <div class="flex min-w-0 flex-1 items-center justify-center gap-2">
-            <USelect
-              v-model="calendarMonthModel"
-              :items="monthItems"
-              :size="selectSize"
-              class="w-fit min-w-0 font-medium"
-              :ui="selectUi"
-            >
-              <template #default="{ modelValue, ui }">
-                <SelectWidestTrigger
-                  :model-value="modelValue"
-                  :ui="ui"
-                  placeholder=""
-                  :label="monthLabelForModelValue(modelValue)"
-                  :sizer-text="monthSelectSizerText"
-                />
-              </template>
-            </USelect>
+                <div class="flex min-w-0 flex-1 items-center justify-center gap-2">
+                  <USelect
+                    v-model="calendarMonthModel"
+                    :items="monthItems"
+                    :size="selectSize"
+                    class="w-fit min-w-0 font-medium"
+                    :ui="selectUi"
+                  >
+                    <template #default="{ modelValue, ui }">
+                      <SelectWidestTrigger
+                        :model-value="modelValue"
+                        :ui="ui"
+                        placeholder=""
+                        :label="monthLabelForModelValue(modelValue)"
+                        :sizer-text="monthSelectSizerText"
+                      />
+                    </template>
+                  </USelect>
 
-            <USelect
-              v-model="calendarYearModel"
-              :items="yearItems"
-              :size="selectSize"
-              class="w-fit min-w-0 font-medium"
-              :ui="selectUi"
-            >
-              <template #default="{ modelValue, ui }">
-                <SelectWidestTrigger
-                  :model-value="modelValue"
-                  :ui="ui"
-                  placeholder=""
-                  :label="yearLabelForModelValue(modelValue)"
-                  :sizer-text="yearSelectSizerText"
-                />
-              </template>
-            </USelect>
-          </div>
+                  <USelect
+                    v-model="calendarYearModel"
+                    :items="yearItems"
+                    :size="selectSize"
+                    class="w-fit min-w-0 font-medium"
+                    :ui="selectUi"
+                  >
+                    <template #default="{ modelValue, ui }">
+                      <SelectWidestTrigger
+                        :model-value="modelValue"
+                        :ui="ui"
+                        placeholder=""
+                        :label="yearLabelForModelValue(modelValue)"
+                        :sizer-text="yearSelectSizerText"
+                      />
+                    </template>
+                  </USelect>
+                </div>
 
-          <div class="flex shrink-0 items-center gap-1">
-            <UButton
-              icon="i-lucide-chevron-right"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              aria-label="Next month"
-              @click="stepCalendarMonth(1)"
-            />
-            <UButton
-              icon="i-lucide-chevrons-right"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              aria-label="Next year"
-              @click="stepCalendarYear(1)"
-            />
-          </div>
-        </div>
+                <div class="flex shrink-0 items-center gap-1">
+                  <UButton
+                    icon="i-lucide-chevron-right"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    aria-label="Next month"
+                    @click="stepCalendarMonth(1)"
+                  />
+                  <UButton
+                    icon="i-lucide-chevrons-right"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    aria-label="Next year"
+                    @click="stepCalendarYear(1)"
+                  />
+                </div>
+              </div>
 
-        <UCalendar
-          v-model="calendarValue"
-          v-model:placeholder="calendarPlaceholder"
-          :min-value="calendarMin ?? undefined"
-          :max-value="calendarMax ?? undefined"
-          :month-controls="false"
-          :year-controls="false"
-          :fixed-weeks="false"
-          :week-starts-on="weekStartsOn"
-          :ui="{
-            header: 'hidden',
-            cellTrigger: 'data-[outside-view]:opacity-15'
-          }"
-          class="p-2 pt-1"
-        />
-      </div>
-    </template>
-  </UPopover>
+              <UCalendar
+                v-model="calendarValue"
+                v-model:placeholder="calendarPlaceholder"
+                :min-value="calendarMin ?? undefined"
+                :max-value="calendarMax ?? undefined"
+                :month-controls="false"
+                :year-controls="false"
+                :fixed-weeks="false"
+                :week-starts-on="weekStartsOn"
+                :ui="{
+                  header: 'hidden',
+                  cellTrigger: 'data-[outside-view]:opacity-15'
+                }"
+                class="p-2 pt-1"
+              />
+            </div>
+          </template>
+        </UPopover>
+      </template>
+    </UInput>
+  </div>
 </template>
