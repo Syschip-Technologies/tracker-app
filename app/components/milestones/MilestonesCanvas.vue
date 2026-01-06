@@ -99,6 +99,11 @@ const gapPx = computed(() => {
 });
 const stridePx = computed(() => CELL_PX + gapPx.value);
 const gridWidthPx = computed(() => (COLS * CELL_PX) + (Math.max(0, COLS - 1) * gapPx.value));
+const gridOffsetPx = computed(() => {
+  const available = Math.max(0, canvasWidthPx.value - (GUTTER_PX * 2));
+  const extra = available - gridWidthPx.value;
+  return extra > 0 ? Math.floor(extra / 2) : 0;
+});
 const rowStridePx = computed(() => CELL_PX + ROW_GAP_PX);
 const canvasHeightPx = computed(() => (rows.value.length * CELL_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
@@ -461,7 +466,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
         class="absolute top-0 pointer-events-none"
         :width="gridWidthPx"
         :height="canvasHeightPx"
-        :style="{ left: GUTTER_PX + 'px' }"
+        :style="{ left: (GUTTER_PX + gridOffsetPx) + 'px' }"
       >
         <path
           :d="pipePathD"
@@ -494,7 +499,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           </div>
 
           <!-- tiles -->
-          <div class="relative" :style="{ height: CELL_PX + 'px' }">
+          <div class="relative" :style="{ height: CELL_PX + 'px', paddingLeft: gridOffsetPx + 'px' }">
             <div class="relative" :style="{ width: gridWidthPx + 'px', height: CELL_PX + 'px' }">
               <!-- phase tracks -->
               <div class="absolute inset-0">
