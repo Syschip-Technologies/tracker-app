@@ -25,10 +25,10 @@ const hoveredWeekKey = ref<string | null>(null);
 
 const rightPanelOpen = useState<boolean>('milestones.rightPanelOpen', () => true);
 const rightPanelWidthPx = useState<number>('milestones.rightPanelWidthPx', () => 260);
-const MAIN_RIGHT_PADDING_PX = 40; // layout uses px-10 on <main> (2.5rem ≈ 40px)
 const canvasReservedRight = computed(() => {
   if (!rightPanelOpen.value) return '0px';
-  return `${Math.max(0, rightPanelWidthPx.value - MAIN_RIGHT_PADDING_PX)}px`;
+  // Reserve the full panel width so the milestones gutters never sit under the panel.
+  return `${Math.max(0, rightPanelWidthPx.value)}px`;
 });
 
 const phaseModalOpen = ref(false);
@@ -180,7 +180,7 @@ const handleConfirm = () => {
         </div>
       </div>
 
-      <div :class="birthDateReady ? 'px-4 sm:px-6 lg:px-8 py-6' : 'px-4 sm:px-6 lg:px-8'">
+      <div :class="birthDateReady ? 'px-2 sm:px-4 lg:px-6 py-4' : 'px-2 sm:px-4 lg:px-6'">
         <div
           v-if="!birthDateReady"
           class="flex items-center justify-center"
