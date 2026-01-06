@@ -464,6 +464,17 @@ body {
   transform: translateY(-4px);
 }
 
+/* Sidebar-like panel slide (right) */
+.sidebar-slide-right-enter-active,
+.sidebar-slide-right-leave-active {
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.sidebar-slide-right-enter-from,
+.sidebar-slide-right-leave-to {
+  opacity: 0;
+  transform: translateX(8px);
+}
+
 /* Utility: prevent wrapping in specific sidebar labels */
 .nowrap {
   white-space: nowrap;

@@ -235,11 +235,15 @@ const handleConfirm = () => {
           </UCard>
         </div>
 
-        <div v-else class="relative" :style="{ marginRight: canvasReservedRight }">
-          <MilestonesCanvas
-            :birth-date="birthDateForCanvas"
-            :lifespan-years="milestonesExpectedLifespanYears"
-            :time-zone="milestonesTimeZone"
+	        <div
+            v-else
+            class="relative transition-[margin-right] duration-300 ease"
+            :style="{ marginRight: canvasReservedRight }"
+          >
+	          <MilestonesCanvas
+	            :birth-date="birthDateForCanvas"
+	            :lifespan-years="milestonesExpectedLifespanYears"
+	            :time-zone="milestonesTimeZone"
             :phases="phases"
             :events="events"
             :hovered-phase-id="hoveredPhaseId"
@@ -250,39 +254,41 @@ const handleConfirm = () => {
             @select-week="handleCanvasSelectWeek"
           />
         </div>
-      </div>
+	      </div>
 
-      <!-- Right-side Milestones panel (sidebar-like) -->
-      <div v-if="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
-        <div
-          class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
-          :style="{
-            width: rightPanelWidthPx + 'px',
-            backgroundColor: 'color-mix(in srgb, var(--app-sidebar-bg, rgb(241, 245, 249)) 92%, transparent)'
-          }"
-        >
-          <div class="h-full flex flex-col">
-            <div class="flex-1 overflow-y-auto">
-              <MilestonesRightPanel
-                :phases="phases"
-                :events="events"
-                :hovered-phase-id="hoveredPhaseId"
-                :hovered-week-key="hoveredWeekKey"
-                @hover-phase="hoveredPhaseId = $event"
-                @hover-week="hoveredWeekKey = $event"
-                @create-phase="openCreatePhase"
-                @edit-phase="openEditPhase"
-                @create-event="openCreateEvent"
-                @edit-event="openEditEvent"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+	      <!-- Right-side Milestones panel (sidebar-like) -->
+        <Transition name="sidebar-slide-right">
+	        <div v-show="rightPanelOpen" class="fixed right-0 top-[var(--app-header-h,56px)] bottom-0 z-40">
+	          <div
+	            class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
+	            :style="{
+	              width: rightPanelWidthPx + 'px',
+	              backgroundColor: 'color-mix(in srgb, var(--app-sidebar-bg, rgb(241, 245, 249)) 92%, transparent)'
+	            }"
+	          >
+	            <div class="h-full flex flex-col">
+	              <div class="flex-1 overflow-y-auto">
+	                <MilestonesRightPanel
+	                  :phases="phases"
+	                  :events="events"
+	                  :hovered-phase-id="hoveredPhaseId"
+	                  :hovered-week-key="hoveredWeekKey"
+	                  @hover-phase="hoveredPhaseId = $event"
+	                  @hover-week="hoveredWeekKey = $event"
+	                  @create-phase="openCreatePhase"
+	                  @edit-phase="openEditPhase"
+	                  @create-event="openCreateEvent"
+	                  @edit-event="openEditEvent"
+	                />
+	              </div>
+	            </div>
+	          </div>
+	        </div>
+        </Transition>
 
-      <PhaseModal
-        v-model:open="phaseModalOpen"
-        :mode="phaseModalMode"
+	      <PhaseModal
+	        v-model:open="phaseModalOpen"
+	        :mode="phaseModalMode"
         :phase="editingPhase"
         @save="handleSavePhase"
         @delete="handleDeletePhase"
