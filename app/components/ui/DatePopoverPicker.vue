@@ -9,11 +9,13 @@ const props = withDefaults(defineProps<{
   max?: string
   placeholder?: string
   size?: PickerSize
+  invalid?: boolean
   ariaLabel?: string
 }>(), {
   modelValue: '',
   placeholder: 'dd-mm-yyyy',
   size: 'md',
+  invalid: false,
   ariaLabel: 'Select date'
 })
 
@@ -140,6 +142,7 @@ const selectSize = computed(() => props.size)
       icon="i-lucide-calendar"
       trailing
       class="w-fit tabular-nums font-normal"
+      :class="invalid ? 'ring-2 ring-error' : ''"
       :label="displayLabel || placeholder"
       :aria-label="ariaLabel"
     />
@@ -231,11 +234,14 @@ const selectSize = computed(() => props.size)
           :max-value="calendarMax ?? undefined"
           :month-controls="false"
           :year-controls="false"
-          :ui="{ header: 'hidden' }"
+          :fixed-weeks="false"
+          :ui="{
+            header: 'hidden',
+            cellTrigger: 'data-[outside-view]:opacity-50'
+          }"
           class="p-2 pt-1"
         />
       </div>
     </template>
   </UPopover>
 </template>
-
