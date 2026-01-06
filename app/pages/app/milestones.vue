@@ -142,18 +142,18 @@ watch(birthDatePickerOpen, (open) => {
 });
 
 const monthItems = [
-  { label: 'Jan', value: 1 },
-  { label: 'Feb', value: 2 },
-  { label: 'Mar', value: 3 },
-  { label: 'Apr', value: 4 },
+  { label: 'January', value: 1 },
+  { label: 'February', value: 2 },
+  { label: 'March', value: 3 },
+  { label: 'April', value: 4 },
   { label: 'May', value: 5 },
-  { label: 'Jun', value: 6 },
-  { label: 'Jul', value: 7 },
-  { label: 'Aug', value: 8 },
-  { label: 'Sep', value: 9 },
-  { label: 'Oct', value: 10 },
-  { label: 'Nov', value: 11 },
-  { label: 'Dec', value: 12 }
+  { label: 'June', value: 6 },
+  { label: 'July', value: 7 },
+  { label: 'August', value: 8 },
+  { label: 'September', value: 9 },
+  { label: 'October', value: 10 },
+  { label: 'November', value: 11 },
+  { label: 'December', value: 12 }
 ];
 
 const yearItems = computed(() => {
@@ -163,6 +163,9 @@ const yearItems = computed(() => {
   for (let y = maxY; y >= minY; y--) out.push({ label: String(y), value: y });
   return out;
 });
+
+const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItems);
+const { sizerText: yearSelectSizerText, labelForModelValue: yearLabelForModelValue } = useSelectWidestTrigger(yearItems);
 
 const calendarMonthModel = computed<number>({
   get: () => calendarPlaceholder.value.month,
@@ -296,8 +299,8 @@ const handleConfirm = () => {
 
                     <template #content>
                       <div class="w-fit">
-                        <div class="flex items-center justify-between gap-2 p-2 pb-0">
-                          <div class="flex items-center gap-1">
+                        <div class="flex items-center gap-2 p-2 pb-0">
+                          <div class="flex shrink-0 items-center gap-1">
                             <UButton
                               icon="i-lucide-chevrons-left"
                               color="neutral"
@@ -315,21 +318,43 @@ const handleConfirm = () => {
                               @click="stepCalendarMonth(-1)"
                             />
                           </div>
-                          <div class="flex items-center justify-center gap-2">
+                          <div class="flex min-w-0 flex-1 items-center justify-center gap-2">
                             <USelect
                               v-model="calendarMonthModel"
                               :items="monthItems"
-                              size="sm"
-                              class="w-24"
-                            />
+                              size="md"
+                              class="w-fit min-w-0 font-medium"
+                              :ui="{ content: 'min-w-fit' }"
+                            >
+                              <template #default="{ modelValue, ui }">
+                                <SelectWidestTrigger
+                                  :model-value="modelValue"
+                                  :ui="ui"
+                                  placeholder=""
+                                  :label="monthLabelForModelValue(modelValue)"
+                                  :sizer-text="monthSelectSizerText"
+                                />
+                              </template>
+                            </USelect>
                             <USelect
                               v-model="calendarYearModel"
                               :items="yearItems"
-                              size="sm"
-                              class="w-28"
-                            />
+                              size="md"
+                              class="w-fit min-w-0 font-medium"
+                              :ui="{ content: 'min-w-fit' }"
+                            >
+                              <template #default="{ modelValue, ui }">
+                                <SelectWidestTrigger
+                                  :model-value="modelValue"
+                                  :ui="ui"
+                                  placeholder=""
+                                  :label="yearLabelForModelValue(modelValue)"
+                                  :sizer-text="yearSelectSizerText"
+                                />
+                              </template>
+                            </USelect>
                           </div>
-                          <div class="flex items-center gap-1">
+                          <div class="flex shrink-0 items-center gap-1">
                             <UButton
                               icon="i-lucide-chevron-right"
                               color="neutral"
