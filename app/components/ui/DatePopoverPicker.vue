@@ -13,6 +13,7 @@ const props = withDefaults(defineProps<{
   triggerClass?: string
   inputClass?: string
   overlayGapClass?: string
+  overlayTextClass?: string
   weekStartsOn?: number
   invalid?: boolean
   ariaLabel?: string
@@ -24,12 +25,14 @@ const props = withDefaults(defineProps<{
   triggerClass: undefined,
   inputClass: undefined,
   overlayGapClass: 'gap-2',
+  overlayTextClass: 'text-sm',
   weekStartsOn: 1,
   invalid: false,
   ariaLabel: 'Select date'
 })
 
 const overlayGapClass = computed(() => props.overlayGapClass)
+const overlayTextClass = computed(() => props.overlayTextClass)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
@@ -264,8 +267,11 @@ const focusInput = async () => {
       >
         <button
           type="button"
-          class="max-w-[70%] truncate text-sm tabular-nums font-normal text-default"
-          :class="!displayLabel ? 'text-muted' : undefined"
+          :class="[
+            'max-w-[70%] truncate tabular-nums font-normal text-default',
+            overlayTextClass,
+            !displayLabel ? 'text-muted' : undefined
+          ]"
           @click="
             () => {
               isEditing = true

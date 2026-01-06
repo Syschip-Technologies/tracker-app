@@ -153,7 +153,10 @@ export function getHabitDayTileState(
 
     if (oncePerDay) {
       // Binary daily report: any non-zero means "done", 0 means "not done".
-      // Goal/direction apply to period aggregation (bands), not to the day tile.
+      // Respect direction so "at-most 0" abstinence-style habits render correctly.
+      if (direction === 'at-most') {
+        return val <= goal ? { color: 'success', badge: null } : { color: 'error', badge: null };
+      }
       return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
     }
 

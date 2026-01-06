@@ -185,11 +185,7 @@ watch(current, () => {
 
 const activeView = computed(() => pendingView.value ?? current.value);
 
-// Whether there are any view-specific options to display
-const hasOptions = computed(() => {
-  const v = pendingView.value ?? current.value;
-  return v === 'journal' || v === 'habits';
-});
+const showOptions = computed(() => activeView.value === 'journal' || activeView.value === 'habits');
 const viewButtonClass = (view: string) => {
   const base = 'justify-start px-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
@@ -406,14 +402,14 @@ watch(sidebarWidth, () => {
         </div>
 
         <!-- Section: Options (view-specific) -->
-        <div v-if="hasOptions" class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
+        <div v-if="showOptions" class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
           <div class="h-px flex-1 bg-neutral-600/40" />
           <span class="px-2 font-semibold">Options</span>
           <div class="h-px flex-1 bg-neutral-600/40" />
         </div>
 
         <!-- Journal options -->
-        <template v-if="(pendingView ?? current)==='journal'">
+        <template v-if="activeView === 'journal'">
           <div class="flex flex-col gap-1">
             <div class="px-2 py-1">
               <div class="flex items-center gap-2 text-sm font-medium text-default mb-3">
@@ -426,10 +422,11 @@ watch(sidebarWidth, () => {
                 <div class="grid grid-cols-[auto_1.8rem] w-full gap-2 items-stretch">
 	                  <DatePopoverPicker
 	                    v-model="editDayInput"
-	                    size="md"
+	                    size="xs"
 	                    trigger-size="sm"
 	                    trigger-class="w-full justify-center rounded-md"
 	                    overlay-gap-class="gap-1"
+	                    overlay-text-class="text-xs"
 	                    :max="todayIso"
 	                    aria-label="Select day to edit"
 	                  />
@@ -557,7 +554,7 @@ watch(sidebarWidth, () => {
         </template>
 
         <!-- Habits options -->
-        <template v-else-if="(pendingView ?? current)==='habits'">
+        <template v-else-if="activeView === 'habits'">
           <div class="flex flex-col gap-1">
             <UButton
               color="neutral"
