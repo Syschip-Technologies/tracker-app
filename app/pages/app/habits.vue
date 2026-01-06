@@ -1955,21 +1955,19 @@ const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string =
 
 const tileMarkTextClassFor = (habit: Habit, date: string, index: number): string => {
   const mark = tileDisplayMarkFor(habit, date, index);
+  if (habitsTileStyle.value === 'fill' && mark) {
+    // Fill tiles can be two-tone (progress wedge + remainder). Use high-contrast
+    // text tokens that remain readable across both sectors in light/dark.
+    if (mark === '✓') return 'text-[var(--journal-green-text)] drop-shadow-sm';
+    if (mark === '-') return 'text-[var(--journal-yellow-text)] drop-shadow-sm';
+    if (mark === '×') return 'text-[var(--journal-red-text)] drop-shadow-sm';
+    return 'text-[var(--journal-neutral-fg)] drop-shadow-sm';
+  }
   // Use Tailwind arbitrary colors so opacity can be applied via `/60` etc.
   if (mark === '✓') return 'text-[var(--habit-mark-success)]';
   if (mark === '-') return 'text-[var(--habit-mark-warning)]';
   if (mark === '×') return 'text-[var(--habit-mark-error)]';
   return 'text-[var(--habit-mark-neutral)]';
-};
-
-const tileMarkBackdropClassFor = (habit: Habit, date: string, index: number): string => {
-  const mark = tileDisplayMarkFor(habit, date, index);
-  if (!mark) return '';
-  if (habitsTileStyle.value !== 'fill') return '';
-  // When using a two-tone sector fill, add a subtle neutral backdrop so marks
-  // remain readable over both the primary and remainder colors.
-  if (!habitsShowProgressRings.value) return '';
-  return 'h-5 w-5 rounded-full bg-[var(--habit-tile-neutral-bg)]/70 ring-1 ring-black/5 dark:bg-[var(--habit-tile-neutral-bg)]/60 dark:ring-white/10';
 };
 
 const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
@@ -2731,7 +2729,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                           <span
                             v-if="tileDisplayMarkFor(habit, d, dIdx)"
                             class="relative inline-flex items-center justify-center text-md font-black leading-none select-none"
-                            :class="[tileMarkBackdropClassFor(habit, d, dIdx), tileMarkTextClassFor(habit, d, dIdx)]"
+                            :class="tileMarkTextClassFor(habit, d, dIdx)"
                           >
                             {{ tileDisplayMarkFor(habit, d, dIdx) }}
                           </span>
