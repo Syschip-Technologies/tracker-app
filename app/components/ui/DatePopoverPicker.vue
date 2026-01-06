@@ -199,21 +199,20 @@ const calendarButtonSize = computed(() => (triggerSize.value === 'sm' ? 'xs' : '
 </script>
 
 <template>
-	  <div ref="anchorEl" :class="triggerClass">
-	    <UInput
-	      v-model="draftText"
+  <div ref="anchorEl" :class="triggerClass">
+    <UInput
+      v-model="draftText"
       color="neutral"
       variant="outline"
       :size="triggerSize"
-	      :placeholder="placeholder"
-	      :aria-label="ariaLabel"
-	      class="w-full tabular-nums font-normal"
-	      :ui="{
-	        base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
-	        trailing: 'pe-1',
-	        placeholder: 'w-full text-center',
-	        input: 'text-center'
-	      }"
+      :placeholder="placeholder"
+      :aria-label="ariaLabel"
+      class="w-full tabular-nums font-normal"
+      :ui="{
+        base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
+        trailing: 'pe-1',
+        input: 'text-center placeholder:text-center'
+      }"
       @focus="
         () => {
           isEditing = true
@@ -240,6 +239,19 @@ const calendarButtonSize = computed(() => (triggerSize.value === 'sm' ? 'xs' : '
         }
       "
     >
+      <template #leading>
+        <!-- Spacer to keep the text visually centered even with a trailing icon button -->
+        <UButton
+          icon="i-lucide-calendar"
+          color="neutral"
+          variant="ghost"
+          :size="calendarButtonSize"
+          class="rounded-full opacity-0 pointer-events-none"
+          aria-hidden="true"
+          tabindex="-1"
+        />
+      </template>
+
       <template #trailing>
         <UPopover
           v-model:open="open"
