@@ -427,6 +427,7 @@ watch(sidebarWidth, () => {
                   <DatePopoverPicker
                     v-model="editDayInput"
                     size="md"
+                    trigger-size="sm"
                     :max="todayIso"
                     aria-label="Select day to edit"
                   />
