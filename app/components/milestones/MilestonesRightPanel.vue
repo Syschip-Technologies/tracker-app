@@ -133,12 +133,12 @@ const segmentInactiveClass =
     <div class="flex justify-center">
       <div
         ref="tabsEl"
-        class="inline-flex rounded-full bg-transparent m-2 border border-default/70 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)] overflow-hidden divide-x divide-default/70 dark:divide-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
+        class="inline-flex rounded-full bg-transparent m-2 border border-default/70 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)] overflow-hidden"
       >
         <button
           ref="yearTabEl"
           type="button"
-          class="rounded-l-full rounded-r-none inline-flex items-center justify-center text-center px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-l-full rounded-r-none relative inline-flex items-center justify-center text-center px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60 after:content-[''] after:absolute after:top-0 after:bottom-0 after:right-0 after:w-px after:bg-default/70 dark:after:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
           :class="activeTab === 'this-year' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'this-year'"
@@ -148,7 +148,7 @@ const segmentInactiveClass =
         <button
           ref="phasesTabEl"
           type="button"
-          class="rounded-none inline-flex items-center justify-center text-center px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-none relative inline-flex items-center justify-center text-center px-4 py-1.5 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60 after:content-[''] after:absolute after:top-0 after:bottom-0 after:right-0 after:w-px after:bg-default/70 dark:after:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
           :class="activeTab === 'phases' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'phases'"
