@@ -105,11 +105,11 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
     <div class="flex justify-center">
       <div
         ref="tabsEl"
-        class="inline-flex rounded-full bg-muted/70 p-0.5 ring-1 ring-default/50"
+        class="inline-flex rounded-full bg-muted/60 ring-1 ring-default/50 overflow-hidden"
       >
         <button
           type="button"
-          class="px-3 py-1 text-xs font-semibold tracking-tight rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-l-full rounded-r-none px-4 py-2 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'this-year' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
           @click="activeTab = 'this-year'"
         >
@@ -117,7 +117,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
         </button>
         <button
           type="button"
-          class="px-3 py-1 text-xs font-semibold tracking-tight rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-none px-4 py-2 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'phases' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
           @click="activeTab = 'phases'"
         >
@@ -125,7 +125,7 @@ const phaseChipStyle = (phase: MilestonePhase) => ({ backgroundColor: `var(${saf
         </button>
         <button
           type="button"
-          class="px-3 py-1 text-xs font-semibold tracking-tight rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-r-full rounded-l-none px-4 py-2 text-sm font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default hover:bg-muted/40'"
           @click="activeTab = 'events'"
         >
