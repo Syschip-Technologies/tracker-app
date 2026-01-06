@@ -10,17 +10,84 @@ definePageMeta({
 const {
   milestonesBirthDate,
   milestonesExpectedLifespanYears,
+  milestonesTimeZone,
   setMilestonesBirthDate,
   setMilestonesExpectedLifespanYears
 } = useUserPreferences();
 
-const { phases, events, loading, dataReady, load } = useMilestonesData();
+const { phases, events, loading, dataReady, load, createPhase, updatePhase, deletePhase, createEvent, updateEvent, deleteEvent } = useMilestonesData();
 
 const birthDateReady = computed(() => !!milestonesBirthDate.value);
 const birthDateForCanvas = computed(() => milestonesBirthDate.value ?? '1970-01-01');
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredWeekKey = ref<string | null>(null);
+
+const phaseModalOpen = ref(false);
+const phaseModalMode = ref<'create' | 'edit'>('create');
+const editingPhaseId = ref<string | null>(null);
+
+const eventModalOpen = ref(false);
+const eventModalMode = ref<'create' | 'edit'>('create');
+const editingEventId = ref<string | null>(null);
+const eventModalDefaultDate = ref<string | null>(null);
+
+const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
+const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
+
+const openCreatePhase = () => {
+  editingPhaseId.value = null;
+  phaseModalMode.value = 'create';
+  phaseModalOpen.value = true;
+};
+const openEditPhase = (id: string) => {
+  editingPhaseId.value = id;
+  phaseModalMode.value = 'edit';
+  phaseModalOpen.value = true;
+};
+
+const handleSavePhase = async (payload: any) => {
+  if (payload?.id && payload?.patch) {
+    await updatePhase(payload.id, payload.patch);
+    return;
+  }
+  if (payload?.create) {
+    await createPhase(payload.create);
+  }
+};
+const handleDeletePhase = async (id: string) => {
+  await deletePhase(id);
+};
+
+const openCreateEvent = (dateKey?: string) => {
+  editingEventId.value = null;
+  eventModalMode.value = 'create';
+  eventModalDefaultDate.value = dateKey ?? null;
+  eventModalOpen.value = true;
+};
+const openEditEvent = (id: string) => {
+  editingEventId.value = id;
+  eventModalMode.value = 'edit';
+  eventModalDefaultDate.value = null;
+  eventModalOpen.value = true;
+};
+
+const handleSaveEvent = async (payload: any) => {
+  if (payload?.id && payload?.patch) {
+    await updateEvent(payload.id, payload.patch);
+    return;
+  }
+  if (payload?.create) {
+    await createEvent(payload.create);
+  }
+};
+const handleDeleteEvent = async (id: string) => {
+  await deleteEvent(id);
+};
+
+const handleCanvasSelectWeek = (payload: { defaultEventDate: string }) => {
+  openCreateEvent(payload.defaultEventDate);
+};
 
 // Setup form (only shown until birthdate is set)
 const formBirthDate = ref<string>('');
@@ -153,7 +220,7 @@ const handleConfirm = () => {
           <MilestonesCanvas
             :birth-date="birthDateForCanvas"
             :lifespan-years="milestonesExpectedLifespanYears"
-            :time-zone="null"
+            :time-zone="milestonesTimeZone"
             :phases="phases"
             :events="events"
             :hovered-phase-id="hoveredPhaseId"
@@ -161,6 +228,7 @@ const handleConfirm = () => {
             class="min-h-[60vh]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-week="hoveredWeekKey = $event"
+            @select-week="handleCanvasSelectWeek"
           />
 
           <MilestonesRightPanel
@@ -170,9 +238,31 @@ const handleConfirm = () => {
             :hovered-week-key="hoveredWeekKey"
             @hover-phase="hoveredPhaseId = $event"
             @hover-week="hoveredWeekKey = $event"
+            @create-phase="openCreatePhase"
+            @edit-phase="openEditPhase"
+            @create-event="openCreateEvent"
+            @edit-event="openEditEvent"
           />
         </div>
       </div>
+
+      <PhaseModal
+        v-model:open="phaseModalOpen"
+        :mode="phaseModalMode"
+        :phase="editingPhase"
+        @save="handleSavePhase"
+        @delete="handleDeletePhase"
+      />
+
+      <EventModal
+        v-model:open="eventModalOpen"
+        :mode="eventModalMode"
+        :event="editingEvent"
+        :phases="phases"
+        :default-date="eventModalDefaultDate"
+        @save="handleSaveEvent"
+        @delete="handleDeleteEvent"
+      />
     </ClientOnly>
   </section>
 </template>

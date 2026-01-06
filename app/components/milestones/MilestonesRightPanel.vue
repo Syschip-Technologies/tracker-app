@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
+import { getIsoWeekInfoUTC } from '~~/lib/domain/milestonesLayout';
 
 const props = defineProps<{
   phases: MilestonePhase[];
@@ -11,6 +12,10 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'hover-phase', id: string | null): void;
   (e: 'hover-week', key: string | null): void;
+  (e: 'create-phase'): void;
+  (e: 'edit-phase', id: string): void;
+  (e: 'create-event', dateKey?: string): void;
+  (e: 'edit-event', id: string): void;
 }>();
 
 const currentYear = new Date().getFullYear();
@@ -64,6 +69,11 @@ const formatRange = (start: string, end: string | null) => {
   if (!end || end === start) return start;
   return `${start} → ${end}`;
 };
+
+const weekKeyForDate = (dateKey: string) => {
+  const info = getIsoWeekInfoUTC(dateKey);
+  return `${info.year}-W${info.week}`;
+};
 </script>
 
 <template>
@@ -94,6 +104,7 @@ const formatRange = (start: string, end: string | null) => {
                 :class="hoveredPhaseId === phase.id ? 'bg-primary/10' : ''"
                 @mouseenter="emit('hover-phase', phase.id)"
                 @mouseleave="emit('hover-phase', null)"
+                @click="emit('edit-phase', phase.id)"
               >
                 <div class="truncate font-medium text-default">{{ phase.title }}</div>
                 <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
@@ -112,8 +123,10 @@ const formatRange = (start: string, end: string | null) => {
                 :key="event.id"
                 type="button"
                 class="w-full rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-primary/10"
-                @mouseenter="emit('hover-week', null)"
+                :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-primary/10' : ''"
+                @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
                 @mouseleave="emit('hover-week', null)"
+                @click="emit('edit-event', event.id)"
               >
                 <div class="truncate font-medium text-default">{{ event.title }}</div>
                 <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
@@ -123,6 +136,10 @@ const formatRange = (start: string, end: string | null) => {
         </div>
 
         <div v-else-if="activeTab === 'phases'" class="space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold uppercase tracking-wide text-muted">Phases</div>
+            <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-phase')" />
+          </div>
           <div v-if="phasesSorted.length === 0" class="text-sm text-muted">
             No phases yet.
           </div>
@@ -135,6 +152,7 @@ const formatRange = (start: string, end: string | null) => {
               :class="hoveredPhaseId === phase.id ? 'bg-primary/10' : ''"
               @mouseenter="emit('hover-phase', phase.id)"
               @mouseleave="emit('hover-phase', null)"
+              @click="emit('edit-phase', phase.id)"
             >
               <div class="truncate font-medium text-default">{{ phase.title }}</div>
               <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
@@ -143,6 +161,10 @@ const formatRange = (start: string, end: string | null) => {
         </div>
 
         <div v-else class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold uppercase tracking-wide text-muted">Events</div>
+            <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-event')" />
+          </div>
           <div v-if="eventsByYear.length === 0" class="text-sm text-muted">
             No events yet.
           </div>
@@ -155,6 +177,10 @@ const formatRange = (start: string, end: string | null) => {
                   :key="event.id"
                   type="button"
                   class="w-full rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-primary/10"
+                  :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-primary/10' : ''"
+                  @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
+                  @mouseleave="emit('hover-week', null)"
+                  @click="emit('edit-event', event.id)"
                 >
                   <div class="truncate font-medium text-default">{{ event.title }}</div>
                   <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>

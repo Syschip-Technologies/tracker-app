@@ -22,6 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'hover-phase', id: string | null): void;
   (e: 'hover-week', key: string | null): void;
+  (e: 'select-week', payload: { weekKey: string; weekYear: number; week: number; defaultEventDate: string }): void;
 }>();
 
 const CELL = 14;
@@ -226,6 +227,46 @@ const eventCells = computed<EventCell[]>(() => {
 const hoveredCell = ref<{ row: number; col: number; key: string } | null>(null);
 const tooltip = ref<{ x: number; y: number; text: string } | null>(null);
 
+const externalHoveredCell = computed(() => {
+  const key = props.hoveredWeekKey;
+  if (!key) return null;
+  const match = /^(\d{4})-W(\d{1,2})$/.exec(key);
+  if (!match) return null;
+
+  const weekYear = Number.parseInt(match[1]!, 10);
+  const week = Number.parseInt(match[2]!, 10);
+  if (!Number.isFinite(weekYear) || !Number.isFinite(week)) return null;
+
+  const row = rowYears.value.indexOf(weekYear);
+  if (row === -1) return null;
+
+  const maxWeeks = weeksInIsoYear(weekYear);
+  if (week < 1 || week > maxWeeks) return null;
+
+  const evenRow = row % 2 === 0;
+  const weekIndex = week - 1;
+  const col = evenRow ? weekIndex : (WEEKS_PER_YEAR_MAX - 1 - weekIndex);
+  return { row, col, key };
+});
+
+const renderedHighlightCell = computed(() => hoveredCell.value ?? externalHoveredCell.value);
+const renderedTooltip = computed(() => {
+  if (tooltip.value) return tooltip.value;
+  const ext = externalHoveredCell.value;
+  if (!ext) return null;
+  const match = /^(\d{4})-W(\d{1,2})$/.exec(ext.key);
+  if (!match) return null;
+  const weekYear = Number.parseInt(match[1]!, 10);
+  const week = Number.parseInt(match[2]!, 10);
+  const start = weekStartUTC(weekYear, week);
+  const end = weekEndUTC(weekYear, week);
+  return {
+    x: ext.col * COL_STRIDE + CELL / 2,
+    y: ext.row * ROW_STRIDE,
+    text: `${ext.key} · ${formatDate(start)} – ${formatDate(end)}`
+  };
+});
+
 const formatDate = (date: Date) => {
   try {
     const fmt = new Intl.DateTimeFormat('en-US', {
@@ -288,6 +329,20 @@ const handleLeave = () => {
 
 const handlePhaseEnter = (id: string) => emit('hover-phase', id);
 const handlePhaseLeave = () => emit('hover-phase', null);
+
+const handleClick = () => {
+  const cell = hoveredCell.value;
+  if (!cell) return;
+  const match = /^(\d{4})-W(\d{1,2})$/.exec(cell.key);
+  if (!match) return;
+  const weekYear = Number.parseInt(match[1]!, 10);
+  const week = Number.parseInt(match[2]!, 10);
+  if (!Number.isFinite(weekYear) || !Number.isFinite(week)) return;
+
+  const start = weekStartUTC(weekYear, week);
+  const defaultEventDate = start.toISOString().slice(0, 10);
+  emit('select-week', { weekKey: cell.key, weekYear, week, defaultEventDate });
+};
 </script>
 
 <template>
@@ -307,6 +362,7 @@ const handlePhaseLeave = () => emit('hover-phase', null);
         :style="{ width: canvasWidth + 'px', height: canvasHeight + 'px' }"
         @mousemove="handleMove"
         @mouseleave="handleLeave"
+        @click="handleClick"
       >
         <svg
           :width="canvasWidth"
@@ -323,7 +379,7 @@ const handlePhaseLeave = () => emit('hover-phase', null);
                 x="0"
                 y="0"
                 fill="transparent"
-                stroke="rgba(148,163,184,0.22)"
+                stroke="rgba(148,163,184,0.14)"
                 stroke-width="1"
               />
             </pattern>
@@ -352,7 +408,7 @@ const handlePhaseLeave = () => emit('hover-phase', null);
               :height="seg.height"
               :fill="seg.fill"
               :stroke="seg.stroke"
-              :stroke-width="1"
+              :stroke-width="seg.isHovered ? 1 : 0"
               :opacity="seg.isHovered ? 1 : 0.75"
               rx="3"
               @mouseenter="handlePhaseEnter(seg.phaseId)"
@@ -393,9 +449,9 @@ const handlePhaseLeave = () => emit('hover-phase', null);
           </g>
 
           <rect
-            v-if="hoveredCell"
-            :x="hoveredCell.col * COL_STRIDE"
-            :y="hoveredCell.row * ROW_STRIDE"
+            v-if="renderedHighlightCell"
+            :x="renderedHighlightCell.col * COL_STRIDE"
+            :y="renderedHighlightCell.row * ROW_STRIDE"
             :width="CELL"
             :height="CELL"
             fill="transparent"
@@ -406,14 +462,13 @@ const handlePhaseLeave = () => emit('hover-phase', null);
         </svg>
 
         <div
-          v-if="tooltip"
+          v-if="renderedTooltip"
           class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md bg-black/70 px-2 py-1 text-[11px] text-white backdrop-blur"
-          :style="{ left: tooltip.x + 'px', top: tooltip.y + 'px' }"
+          :style="{ left: renderedTooltip.x + 'px', top: renderedTooltip.y + 'px' }"
         >
-          {{ tooltip.text }}
+          {{ renderedTooltip.text }}
         </div>
       </div>
     </div>
   </div>
 </template>
-
