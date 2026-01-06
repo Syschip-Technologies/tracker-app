@@ -1481,11 +1481,11 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
   const bestStreakValue = formatNumberTrim(s.bestStreak);
 
   const streak: StatChip[] = [
-    { key: 'currentStreak', label: 'Current Streak', value: currentStreakValue },
+    { key: 'currentStreak', label: 'Streak', value: currentStreakValue },
     ...(isCadence
       ? [{
           key: 'periodStreak',
-          label: 'Period Streak',
+          label: 'Goal Streak',
           value: `${formatNumberTrim(s.currentPeriodStreak)}`
         }]
       : [])
@@ -1496,7 +1496,7 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
     ...(isCadence
       ? [{
           key: 'bestPeriod',
-          label: 'Best Period Streak',
+          label: 'Best Goal Streak',
           value: `${formatNumberTrim(s.bestPeriodStreak)}`
         }]
       : [])
