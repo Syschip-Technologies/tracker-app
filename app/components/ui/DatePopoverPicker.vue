@@ -237,7 +237,7 @@ const selectSize = computed(() => props.size)
           :fixed-weeks="false"
           :ui="{
             header: 'hidden',
-            cellTrigger: 'data-[outside-view]:opacity-50'
+            cellTrigger: 'data-[outside-view]:opacity-25'
           }"
           class="p-2 pt-1"
         />
