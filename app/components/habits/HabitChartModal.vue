@@ -324,6 +324,19 @@ const smallestFullFitPreset = computed<Exclude<RecentPreset, 'all'> | null>(() =
   for (const p of candidates) {
     // Never consider a preset that can't represent a single cadence window.
     if (presetMinSpanDays(p) < cadenceSpanDays.value) continue;
+    // Weekly cadence uses a calendar-week view for 1W that is anchored to "today"
+    // (not the last entry date). Only treat 1W as a "full fit" when the current
+    // calendar week covers the habit history window we care about.
+    if (p === '1w') {
+      const cadence = cadenceUnitForToday.value;
+      if (cadence.unit === 'week' && cadence.interval === 1) {
+        const weekStart = startOfIsoWeekKey(today.value);
+        const weekEnd = addDaysKey(weekStart, 6);
+        if (weekStart <= start && weekEnd >= to) return p;
+        continue;
+      }
+    }
+
     const from = windowFromForPreset(to, p);
     if (from <= start) return p;
   }
