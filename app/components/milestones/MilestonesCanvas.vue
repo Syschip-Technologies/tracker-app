@@ -27,10 +27,12 @@ const emit = defineEmits<{
 }>();
 
 const CELL_PX = 14;
-const GUTTER_PX = 76;
-const MIN_GAP_PX = 2;
+const GUTTER_PX = 64;
+const MIN_GAP_PX = 0;
 const MAX_GAP_PX = 16;
 const MAX_LIFESPAN_YEARS = 120;
+const PIPE_H_PX = 10;
+const ROW_GAP_PX = 4; // must match parent spacing between rows
 
 const addYearsUTC = (dateKey: string, years: number) => {
   const base = parseDateKeyToUTC(dateKey);
@@ -63,13 +65,15 @@ type YearRow = {
   gapPx: number;
   edgePx: number;
   stridePx: number;
+  contentWidthPx: number;
 };
 
-const canvasEl = ref<HTMLElement | null>(null);
+const viewportEl = ref<HTMLElement | null>(null);
+const innerEl = ref<HTMLElement | null>(null);
 const canvasWidthPx = ref(0);
 onMounted(() => {
   if (!import.meta.client) return;
-  const el = canvasEl.value;
+  const el = viewportEl.value;
   if (!el || typeof ResizeObserver === 'undefined') return;
   const ro = new ResizeObserver(() => {
     canvasWidthPx.value = Math.ceil(el.getBoundingClientRect().width);
@@ -111,6 +115,7 @@ const rows = computed<YearRow[]>(() => {
     const gapPx = Math.min(MAX_GAP_PX, Math.max(MIN_GAP_PX, Math.floor(rawGap)));
     const edgePx = gapPx;
     const stridePx = CELL_PX + gapPx;
+    const contentWidthPx = weekCount * CELL_PX + Math.max(0, weekCount - 1) * gapPx + edgePx * 2;
 
     const asc = Array.from({ length: weekCount }, (_v, i) => rowStart + i);
     const weeks = direction === 'ltr' ? asc : [...asc].reverse();
@@ -127,7 +132,8 @@ const rows = computed<YearRow[]>(() => {
       weeks,
       gapPx,
       edgePx,
-      stridePx
+      stridePx,
+      contentWidthPx
     });
   });
 
@@ -245,7 +251,7 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
       const physStart = row.direction === 'rtl' ? (row.weekCount - 1 - localStart) : localStart;
       const physEnd = row.direction === 'rtl' ? (row.weekCount - 1 - localEnd) : localEnd;
 
-      const left = Math.min(physStart, physEnd) * row.stridePx;
+      const left = row.edgePx + Math.min(physStart, physEnd) * row.stridePx;
       const width = Math.abs(physEnd - physStart) * row.stridePx + CELL_PX;
       const top = span.track * trackHeightPx.value;
 
@@ -303,7 +309,7 @@ const handleTileEnter = (evt: MouseEvent, weekYear: number, week: number) => {
   emit('hover-week', key);
 
   const el = evt.currentTarget as HTMLElement | null;
-  const host = canvasEl.value;
+  const host = innerEl.value;
   if (!el || !host) return;
   const hostRect = host.getBoundingClientRect();
   const tileRect = el.getBoundingClientRect();
@@ -336,33 +342,50 @@ const labelForRow = (row: YearRow) => {
   const age = row.year - birthWeekYear.value;
   return { year: row.year, age };
 };
+
+const pipeTopPx = computed(() => Math.max(0, Math.floor((CELL_PX - PIPE_H_PX) / 2)));
 </script>
 
 <template>
-  <div class="w-full h-full overflow-auto">
-    <div ref="canvasEl" class="relative min-w-[760px]">
-      <div class="rounded-lg bg-muted/35 dark:bg-muted/15 px-3 py-3">
-        <div class="space-y-2">
-          <div
-            v-for="row in rows"
-            :key="row.id"
-            class="grid items-center"
-            :style="{ gridTemplateColumns: `${GUTTER_PX}px 1fr ${GUTTER_PX}px` }"
-          >
-            <!-- left gutter -->
-            <div class="flex items-center justify-start">
-              <div v-if="row.labelSide === 'left'" class="flex flex-col gap-0.5">
-                <div class="text-xs font-semibold text-default leading-none">
-                  {{ labelForRow(row).year }}
-                </div>
-                <div class="text-[11px] text-muted leading-none">
-                  Age {{ labelForRow(row).age }}
-                </div>
+  <div ref="viewportEl" class="milestones-canvas w-full h-full overflow-x-auto overflow-y-visible">
+    <div ref="innerEl" class="relative">
+      <div class="space-y-1">
+        <div
+          v-for="row in rows"
+          :key="row.id"
+          class="grid items-center"
+          :style="{ gridTemplateColumns: `${GUTTER_PX}px 1fr ${GUTTER_PX}px` }"
+        >
+          <!-- left gutter -->
+          <div class="flex items-center justify-start">
+            <div v-if="row.labelSide === 'left'" class="flex flex-col gap-0.5">
+              <div class="text-xs font-semibold text-default leading-none">
+                {{ labelForRow(row).year }}
+              </div>
+              <div class="text-[11px] text-muted leading-none">
+                Age {{ labelForRow(row).age }}
               </div>
             </div>
+          </div>
 
-            <!-- tiles -->
-            <div class="relative" :style="{ height: CELL_PX + 'px', paddingLeft: row.edgePx + 'px', paddingRight: row.edgePx + 'px' }">
+          <!-- tiles -->
+          <div class="relative flex" :style="{ height: CELL_PX + 'px' }" :class="row.direction === 'rtl' ? 'justify-end' : 'justify-start'">
+            <div
+              class="relative"
+              :style="{ width: row.contentWidthPx + 'px', height: CELL_PX + 'px', paddingLeft: row.edgePx + 'px', paddingRight: row.edgePx + 'px' }"
+            >
+              <!-- serpentine ribbon (pipe) -->
+              <div
+                class="absolute inset-x-0 pointer-events-none rounded-full bg-muted/45 dark:bg-muted/20"
+                :style="{ top: pipeTopPx + 'px', height: PIPE_H_PX + 'px' }"
+              ></div>
+              <div
+                v-if="row.rowIndex < rows.length - 1"
+                class="absolute pointer-events-none rounded-full bg-muted/45 dark:bg-muted/20"
+                :class="row.direction === 'ltr' ? 'right-0' : 'left-0'"
+                :style="{ top: pipeTopPx + 'px', width: PIPE_H_PX + 'px', height: (CELL_PX + ROW_GAP_PX) + 'px' }"
+              ></div>
+
               <!-- phase tracks -->
               <div class="absolute inset-0">
                 <div
@@ -382,7 +405,7 @@ const labelForRow = (row: YearRow) => {
                   }"
                   @mouseenter="emit('hover-phase', seg.phaseId)"
                   @mouseleave="emit('hover-phase', null)"
-                />
+                ></div>
               </div>
 
               <div class="relative z-10 flex items-center" :style="{ columnGap: row.gapPx + 'px' }">
@@ -390,8 +413,8 @@ const labelForRow = (row: YearRow) => {
                   v-for="week in row.weeks"
                   :key="`${row.year}-W${week}`"
                   type="button"
-                  class="relative box-border h-[14px] w-[14px] rounded-full border border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                  :class="isKeyHovered(`${row.year}-W${week}`) ? 'border-dotted border-muted/80' : 'hover:border-dotted hover:border-muted/70'"
+                  class="relative box-border h-[14px] w-[14px] rounded-full border border-dotted border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                  :class="isKeyHovered(`${row.year}-W${week}`) ? 'border-white/85' : 'hover:border-white/70'"
                   @mouseenter="handleTileEnter($event, row.year, week)"
                   @mouseleave="handleTileLeave(row.year, week)"
                   @click="handleTileClick(row.year, week)"
@@ -411,16 +434,16 @@ const labelForRow = (row: YearRow) => {
                 </button>
               </div>
             </div>
+          </div>
 
-            <!-- right gutter -->
-            <div class="flex items-center justify-end text-right">
-              <div v-if="row.labelSide === 'right'" class="flex flex-col gap-0.5">
-                <div class="text-xs font-semibold text-default leading-none">
-                  {{ labelForRow(row).year }}
-                </div>
-                <div class="text-[11px] text-muted leading-none">
-                  Age {{ labelForRow(row).age }}
-                </div>
+          <!-- right gutter -->
+          <div class="flex items-center justify-end text-right">
+            <div v-if="row.labelSide === 'right'" class="flex flex-col gap-0.5">
+              <div class="text-xs font-semibold text-default leading-none">
+                {{ labelForRow(row).year }}
+              </div>
+              <div class="text-[11px] text-muted leading-none">
+                Age {{ labelForRow(row).age }}
               </div>
             </div>
           </div>
@@ -437,3 +460,14 @@ const labelForRow = (row: YearRow) => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.milestones-canvas {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.milestones-canvas::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+</style>
