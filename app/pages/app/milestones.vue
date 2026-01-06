@@ -74,7 +74,11 @@ const handleConfirm = () => {
       <template #fallback>
         <div class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">
-            <USkeleton class="h-6 w-40" />
+            <div class="flex items-center gap-3">
+              <USkeleton class="h-6 w-36" />
+              <USkeleton class="h-6 w-20" />
+            </div>
+            <USkeleton class="h-24 w-full" />
             <USkeleton class="h-24 w-full" />
             <USkeleton class="h-24 w-2/3" />
           </div>
@@ -83,7 +87,11 @@ const handleConfirm = () => {
 
       <div v-if="loading && !dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
         <div class="space-y-4">
-          <USkeleton class="h-6 w-40" />
+          <div class="flex items-center gap-3">
+            <USkeleton class="h-6 w-36" />
+            <USkeleton class="h-6 w-20" />
+          </div>
+          <USkeleton class="h-24 w-full" />
           <USkeleton class="h-24 w-full" />
           <USkeleton class="h-24 w-2/3" />
         </div>

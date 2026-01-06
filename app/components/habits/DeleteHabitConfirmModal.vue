@@ -36,12 +36,12 @@ const onConfirm = () => {
     <template #content>
       <UCard>
         <template #header>
-          <div class="flex items-start gap-3">
+          <div class="flex items-start gap-3 py-2">
             <div class="mt-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-error/10 text-error">
               <UIcon name="i-lucide-trash-2" class="h-4 w-4" />
             </div>
             <div class="min-w-0">
-              <h3 class="text-base font-semibold tracking-tight text-default">Delete habit?</h3>
+              <h3 class="text-base font-semibold tracking-tight text-default">Delete <span class="font-medium text-default">{{ title }}</span>?</h3>
               <p class="mt-0.5 text-sm text-muted">
                 This will permanently delete <span class="font-medium text-default">{{ title }}</span> and its history.
               </p>
@@ -50,11 +50,11 @@ const onConfirm = () => {
         </template>
 
         <template #footer>
-          <div class="flex justify-end gap-2">
-            <UButton color="neutral" variant="outline" :disabled="loading" @click="modalOpen = false">
+          <div class="flex justify-end gap-2 py-0">
+            <UButton color="neutral" size="sm" variant="outline" :disabled="loading" @click="modalOpen = false">
               Cancel
             </UButton>
-            <UButton color="error" variant="solid" :loading="loading" :disabled="!habit" @click="onConfirm">
+            <UButton color="error" size="sm" variant="solid" :loading="loading" :disabled="!habit" @click="onConfirm">
               Delete
             </UButton>
           </div>
