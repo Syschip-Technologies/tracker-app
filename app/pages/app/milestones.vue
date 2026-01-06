@@ -203,14 +203,15 @@ const handleConfirm = () => {
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-                  <DatePopoverPicker
-                    v-model="formBirthDate"
-                    size="md"
-                    :min="minBirthDateIso"
-                    :max="maxBirthDateIso"
-                    :invalid="birthDateInvalid"
-                    aria-label="Select date of birth"
-                  />
+	                  <DatePopoverPicker
+	                    v-model="formBirthDate"
+	                    size="md"
+	                    trigger-class="w-44"
+	                    :min="minBirthDateIso"
+	                    :max="maxBirthDateIso"
+	                    :invalid="birthDateInvalid"
+	                    aria-label="Select date of birth"
+	                  />
                 </div>
 
                 <div class="space-y-2">
