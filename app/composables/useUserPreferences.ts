@@ -197,6 +197,7 @@ export function useUserPreferences() {
   const isSaving = useState<boolean>('user.preferences.saving', () => false);
   const isApplying = useState<boolean>('user.preferences.applying', () => false);
   const isDirty = useState<boolean>('user.preferences.dirty', () => false);
+  const pendingServerPush = useState<boolean>('user.preferences.pendingServerPush', () => false);
   // Monotonic sequence to guard against out-of-order server responses
   const writeSeq = useState<number>('user.preferences.writeSeq', () => 0);
 
@@ -400,10 +401,14 @@ export function useUserPreferences() {
     watch(
       () => user.value?.id ?? null,
       async (uid, prevUid) => {
-        if (uid !== prevUid) {
+        const switchedUsers = !!prevUid && !!uid && uid !== prevUid;
+        const loggedOut = !!prevUid && !uid;
+
+        if (switchedUsers || loggedOut) {
           // Reset per-user state so timestamps and dirty flags never leak across logins.
           isApplying.value = true;
           isDirty.value = false;
+          pendingServerPush.value = false;
           isFetching.value = false;
           isSaving.value = false;
           writeSeq.value = 0;
@@ -427,6 +432,14 @@ export function useUserPreferences() {
           }
         }
 
+        if (!isDemoMode.value && pendingServerPush.value) {
+          pendingServerPush.value = false;
+          const stamp = manualUpdatedAt.value ?? new Date().toISOString();
+          manualUpdatedAt.value = stamp;
+          writeLocalCache(uid, state.value, stamp);
+          await pushPreferences(state.value);
+        }
+
         await loadFromServer();
       },
       { immediate: true }
@@ -440,10 +453,15 @@ export function useUserPreferences() {
     const stamp = manualUpdatedAt.value ?? new Date().toISOString();
     manualUpdatedAt.value = stamp;
     if (!isDemoMode.value) {
-      writeLocalCache(user.value?.id, state.value, stamp);
-      if (user.value) {
-        pushPreferences(state.value);
+      const uid = user.value?.id ?? null;
+      if (!uid) {
+        // During hydration/auth transitions, user can be temporarily unavailable.
+        // Keep local state and push to server once the user id is available.
+        pendingServerPush.value = true;
+        return;
       }
+      writeLocalCache(uid, state.value, stamp);
+      pushPreferences(state.value);
     }
   }, 600);
 
