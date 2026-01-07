@@ -187,8 +187,32 @@ const rows = computed<YearRow[]>(() => {
   }
   if (best) return best.rows;
 
-  // Fallback (should be unreachable with COLS=54): keep rendering without crashing.
-  return list.map((row) => ({ ...row, startCol: 0, endCol: 0, lengthWeeks: lenFor(row) }));
+  // Fallback: keep a continuous serpentine by anchoring the first row to the
+  // edge and chaining each row from the previous end. This handles partial
+  // first/last years (birth/end weeks) that can otherwise make placement fail.
+  const fallbackPlaced: YearRow[] = [];
+  const first = list[0];
+  const firstLen = lenFor(first);
+  let startCol = first.direction === 'rtl' ? (firstLen - 1) : (COLS - firstLen);
+
+  for (const row of list) {
+    const lengthWeeks = lenFor(row);
+    let endCol = row.direction === 'rtl'
+      ? (startCol - (lengthWeeks - 1))
+      : (startCol + (lengthWeeks - 1));
+
+    if (endCol < 0 || endCol >= COLS || startCol < 0 || startCol >= COLS) {
+      startCol = row.direction === 'rtl' ? (lengthWeeks - 1) : (COLS - lengthWeeks);
+      endCol = row.direction === 'rtl'
+        ? (startCol - (lengthWeeks - 1))
+        : (startCol + (lengthWeeks - 1));
+    }
+
+    fallbackPlaced.push({ ...row, startCol, endCol, lengthWeeks });
+    startCol = endCol;
+  }
+
+  return fallbackPlaced;
 });
 
 const xForCol = (col: number) => {
