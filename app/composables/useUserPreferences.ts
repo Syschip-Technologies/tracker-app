@@ -552,7 +552,7 @@ export function useUserPreferences() {
     const stamp = manualUpdatedAt.value ?? new Date().toISOString();
     manualUpdatedAt.value = stamp;
 
-    const uid = user.value?.id ?? null;
+    const uid = authUserId.value;
     if (!uid || isDemoMode.value) {
       // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
       // Keep local state and push to server once we have a real user session.
