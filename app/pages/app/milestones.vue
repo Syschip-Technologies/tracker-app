@@ -13,7 +13,8 @@ const {
   milestonesTimeZone,
   setMilestonesBirthDate,
   setMilestonesExpectedLifespanYears,
-  persistNow
+  persistNow,
+  loading: prefsLoading
 } = useUserPreferences();
 
 const { phases, events, loading, dataReady, load, createPhase, updatePhase, deletePhase, createEvent, updateEvent, deleteEvent } = useMilestonesData();
@@ -189,7 +190,33 @@ const handleConfirm = () => {
           class="flex items-center justify-center"
           style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
         >
-          <UCard class="w-full max-w-xl">
+          <UCard v-if="prefsLoading" class="w-full max-w-xl">
+            <template #header>
+              <div class="space-y-2">
+                <USkeleton class="h-6 w-44" />
+                <USkeleton class="h-4 w-80 max-w-full" />
+              </div>
+            </template>
+            <div class="space-y-4">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="space-y-2">
+                  <USkeleton class="h-4 w-28" />
+                  <USkeleton class="h-9 w-36" />
+                </div>
+                <div class="space-y-2">
+                  <USkeleton class="h-4 w-36" />
+                  <USkeleton class="h-9 w-full" />
+                </div>
+              </div>
+            </div>
+            <template #footer>
+              <div class="flex justify-end">
+                <USkeleton class="h-9 w-24" />
+              </div>
+            </template>
+          </UCard>
+
+          <UCard v-else class="w-full max-w-xl">
             <template #header>
               <div class="space-y-2">
                 <h1 class="font-display text-lg font-semibold tracking-tight">Info for this View</h1>
