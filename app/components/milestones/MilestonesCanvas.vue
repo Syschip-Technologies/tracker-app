@@ -99,7 +99,11 @@ const gapPx = computed(() => {
 });
 const stridePx = computed(() => CELL_PX + gapPx.value);
 const gridWidthPx = computed(() => (COLS * CELL_PX) + (Math.max(0, COLS - 1) * gapPx.value));
-const frameWidthPx = computed(() => gridWidthPx.value + (GUTTER_PX * 2));
+const gridOffsetPx = computed(() => {
+  const available = Math.max(0, canvasWidthPx.value - (GUTTER_PX * 2));
+  const extra = available - gridWidthPx.value;
+  return extra > 0 ? Math.floor(extra / 2) : 0;
+});
 const rowStridePx = computed(() => CELL_PX + ROW_GAP_PX);
 const canvasHeightPx = computed(() => (rows.value.length * CELL_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
@@ -143,72 +147,51 @@ const rows = computed<YearRow[]>(() => {
   if (!list.length) return [];
 
   const lenFor = (row: BaseYearRow) => (row.endWeek - row.startWeek + 1);
-
-  const tryPlace = (startCol0: number) => {
-    let startCol = startCol0;
-    const placed: YearRow[] = [];
-    for (const row of list) {
-      const lengthWeeks = lenFor(row);
-      const endCol = row.direction === 'rtl'
-        ? (startCol - (lengthWeeks - 1))
-        : (startCol + (lengthWeeks - 1));
-      if (startCol < 0 || startCol >= COLS) return null;
-      if (endCol < 0 || endCol >= COLS) return null;
-      placed.push({ ...row, startCol, endCol, lengthWeeks });
-      startCol = endCol;
-    }
-    return placed;
-  };
-
-  const mid = (COLS - 1) / 2;
-  let best: { score: number; rows: YearRow[] } | null = null;
-  for (let start = 0; start < COLS; start++) {
-    const placed = tryPlace(start);
-    if (!placed) continue;
-
-    let minCol = Number.POSITIVE_INFINITY;
-    let maxCol = Number.NEGATIVE_INFINITY;
-    for (const row of placed) {
-      const lo = Math.min(row.startCol, row.endCol);
-      const hi = Math.max(row.startCol, row.endCol);
-      minCol = Math.min(minCol, lo);
-      maxCol = Math.max(maxCol, hi);
-    }
-
-    const center = (minCol + maxCol) / 2;
-    const score = Math.abs(center - mid);
-    if (!best || score < best.score) {
-      best = { score, rows: placed };
-    }
-  }
-  if (best) return best.rows;
-
-  // Fallback: keep a continuous serpentine by anchoring the first row to the
-  // edge and chaining each row from the previous end. This handles partial
-  // first/last years (birth/end weeks) that can otherwise make placement fail.
-  const fallbackPlaced: YearRow[] = [];
-  const first = list[0];
-  const firstLen = lenFor(first);
-  let startCol = first.direction === 'rtl' ? (firstLen - 1) : (COLS - firstLen);
+  // Determine the feasible start column for the first row so every row stays
+  // within the grid while keeping a continuous serpentine.
+  let offset = 0;
+  let minStart = Number.NEGATIVE_INFINITY;
+  let maxStart = Number.POSITIVE_INFINITY;
+  const dirSigns: number[] = [];
 
   for (const row of list) {
     const lengthWeeks = lenFor(row);
-    let endCol = row.direction === 'rtl'
+    const dirSign = row.direction === 'rtl' ? -1 : 1;
+    dirSigns.push(dirSign);
+
+    const startMin = -offset;
+    const startMax = (COLS - 1) - offset;
+    const endOffset = offset + dirSign * (lengthWeeks - 1);
+    const endMin = -endOffset;
+    const endMax = (COLS - 1) - endOffset;
+    minStart = Math.max(minStart, startMin, endMin);
+    maxStart = Math.min(maxStart, startMax, endMax);
+    offset = endOffset;
+  }
+
+  const minInt = Math.ceil(minStart);
+  const maxInt = Math.floor(maxStart);
+  let startCol = Math.round((minInt + maxInt) / 2);
+  if (!Number.isFinite(startCol)) startCol = 0;
+  if (minInt > maxInt) {
+    startCol = Math.max(0, Math.min(COLS - 1, startCol));
+  } else {
+    startCol = Math.max(minInt, Math.min(maxInt, startCol));
+  }
+
+  const placed: YearRow[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const row = list[i]!;
+    const lengthWeeks = lenFor(row);
+    const dirSign = dirSigns[i] ?? 1;
+    const endCol = dirSign === -1
       ? (startCol - (lengthWeeks - 1))
       : (startCol + (lengthWeeks - 1));
-
-    if (endCol < 0 || endCol >= COLS || startCol < 0 || startCol >= COLS) {
-      startCol = row.direction === 'rtl' ? (lengthWeeks - 1) : (COLS - lengthWeeks);
-      endCol = row.direction === 'rtl'
-        ? (startCol - (lengthWeeks - 1))
-        : (startCol + (lengthWeeks - 1));
-    }
-
-    fallbackPlaced.push({ ...row, startCol, endCol, lengthWeeks });
+    placed.push({ ...row, startCol, endCol, lengthWeeks });
     startCol = endCol;
   }
 
-  return fallbackPlaced;
+  return placed;
 });
 
 const xForCol = (col: number) => {
@@ -480,13 +463,13 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 
 <template>
   <div ref="viewportEl" class="milestones-canvas w-full h-full overflow-x-auto overflow-y-visible">
-    <div ref="innerEl" class="relative mx-auto" :style="{ width: frameWidthPx + 'px' }">
+    <div ref="innerEl" class="relative">
       <!-- Continuous serpentine pipe (behind tiles) -->
       <svg
         class="absolute top-0 pointer-events-none"
         :width="gridWidthPx"
         :height="canvasHeightPx"
-        :style="{ left: GUTTER_PX + 'px' }"
+        :style="{ left: (GUTTER_PX + gridOffsetPx) + 'px' }"
       >
         <path
           :d="pipePathD"
@@ -504,7 +487,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           v-for="row in rows"
           :key="row.id"
           class="grid items-center"
-          :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px` }"
+          :style="{ gridTemplateColumns: `${GUTTER_PX}px 1fr ${GUTTER_PX}px` }"
         >
           <!-- left gutter -->
           <div class="flex items-center justify-start">
@@ -519,7 +502,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           </div>
 
           <!-- tiles -->
-          <div class="relative" :style="{ height: CELL_PX + 'px', width: gridWidthPx + 'px' }">
+          <div class="relative" :style="{ height: CELL_PX + 'px', paddingLeft: gridOffsetPx + 'px' }">
             <div class="relative" :style="{ width: gridWidthPx + 'px', height: CELL_PX + 'px' }">
               <!-- phase tracks -->
               <div class="absolute inset-0">
