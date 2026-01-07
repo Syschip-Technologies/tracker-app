@@ -2282,16 +2282,17 @@ const confirmDeleteHabit = async (habit: Habit) => {
 	            <div
 	              class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60"
 	            >
-	              <div v-if="habitsShowTotalStreak" class="h-full w-full grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-6 px-4 select-none">
-	                <div />
-	                <div class="flex items-center gap-2 text-md font-semibold text-default">
-	                  <span class="text-md tracking-wide font-medium text-default">Total Streak :</span>
-	                  <span class="flex items-center gap-0.5">
+	              <div v-if="habitsShowTotalStreak" class="h-full w-full px-4">
+	                <div class="h-10 grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,auto)_auto] items-center gap-6 select-none">
+	                  <div class="flex items-center justify-end text-md tracking-wide font-medium text-default">
+	                    Total Streak :
+	                  </div>
+	                  <div class="min-w-[3.5rem] flex items-center justify-start gap-0.5 text-md font-semibold text-default">
 	                    <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
 	                    <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
-	                  </span>
+	                  </div>
+	                  <div class="w-7" />
 	                </div>
-	                <div class="w-6" />
 	              </div>
 	            </div>
             <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-default/40">
@@ -2386,14 +2387,14 @@ const confirmDeleteHabit = async (habit: Habit) => {
             <!-- Habits rows -->
             <template v-for="habit in habits" :key="habit.id">
               <!-- Info + actions (sticky) -->
-              <div
-                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
-              >
-	                <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center py-6 gap-6">
-	                  <div class="flex w-fit grid grid-rows-2 gap-1 items-center ">
+	              <div
+	                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
+	              >
+	                <div class="grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,auto)_auto] items-center py-6 gap-6">
+	                  <div class="grid grid-rows-2 gap-1 min-w-0">
 	                    <div class="text-sm font-semibold text-default break-words tracking-wide">
 	                      <UTooltip
-                        v-if="habit.description?.trim()"
+	                        v-if="habit.description?.trim()"
                         :text="habit.description"
                         :content="{ side: 'bottom' }"
                         :ui="{
@@ -2415,9 +2416,9 @@ const confirmDeleteHabit = async (habit: Habit) => {
                           v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
                         >
                           <span>{{ formatMeasuredToken(habit.currentConfig.measured, habit.currentConfig.direction) }}</span>
-                        </template>
-                    </div>
-                  </div>
+	                        </template>
+	                    </div>
+	                  </div>
 
 	                  <div class="min-w-[3.5rem] flex items-center justify-start">
 	                    <div
