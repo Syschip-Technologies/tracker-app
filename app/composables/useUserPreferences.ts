@@ -492,19 +492,20 @@ export function useUserPreferences() {
 
         if (!uid) return;
 
-        if (!isDemoMode.value) {
-          const cached = readLocalCache(uid);
-          if (cached) {
-            applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
-          }
-        }
-
+        // If we had changes while the user wasn't available (or while in demo),
+        // persist the current in-memory state first. This avoids overwriting it
+        // with stale local/server snapshots before pushing.
         if (!isDemoMode.value && pendingServerPush.value) {
           pendingServerPush.value = false;
           const stamp = manualUpdatedAt.value ?? new Date().toISOString();
           manualUpdatedAt.value = stamp;
           writeLocalCache(uid, state.value, stamp);
           await pushPreferences(state.value);
+        } else if (!isDemoMode.value) {
+          const cached = readLocalCache(uid);
+          if (cached) {
+            applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
+          }
         }
 
         await loadFromServer();
@@ -519,17 +520,17 @@ export function useUserPreferences() {
     }
     const stamp = manualUpdatedAt.value ?? new Date().toISOString();
     manualUpdatedAt.value = stamp;
-    if (!isDemoMode.value) {
-      const uid = user.value?.id ?? null;
-      if (!uid) {
-        // During hydration/auth transitions, user can be temporarily unavailable.
-        // Keep local state and push to server once the user id is available.
-        pendingServerPush.value = true;
-        return;
-      }
-      writeLocalCache(uid, state.value, stamp);
-      pushPreferences(state.value);
+
+    const uid = user.value?.id ?? null;
+    if (!uid || isDemoMode.value) {
+      // During hydration/auth transitions (or demo mode), user can be temporarily unavailable.
+      // Keep local state and push to server once we have a real user session.
+      pendingServerPush.value = true;
+      return;
     }
+
+    writeLocalCache(uid, state.value, stamp);
+    pushPreferences(state.value);
   }, 600);
 
   watch(
@@ -539,9 +540,7 @@ export function useUserPreferences() {
       const stamp = new Date().toISOString();
       manualUpdatedAt.value = stamp;
       isDirty.value = true;
-      if (!isDemoMode.value) {
-        schedulePersist();
-      }
+      schedulePersist();
     },
     { deep: true }
   );
@@ -706,12 +705,12 @@ export function useUserPreferences() {
   };
 
   const persistNow = async () => {
-    if (!import.meta.client || isDemoMode.value) return;
+    if (!import.meta.client) return;
     const uid = user.value?.id ?? null;
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
 
-    if (!uid) {
+    if (!uid || isDemoMode.value) {
       pendingServerPush.value = true;
       return;
     }
