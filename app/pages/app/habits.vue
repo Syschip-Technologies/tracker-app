@@ -207,7 +207,7 @@ const keyToDate = (key: string) => {
 const todayKey = computed<string>(() => makeTodayKey());
 
 const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 46; // horizontal gap between days (px), matches Tailwind gap-3
+const DAY_GAP_PX = 20; // horizontal gap between days (px), matches Tailwind gap-3
 const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
 
 const timelineRef = ref<HTMLElement | null>(null);
@@ -1362,7 +1362,7 @@ const tileFillClipH = (fill: number | undefined) => {
   return f * 100;
 };
 
-const BAND_OVERHANG_PX = 10; // extra width beyond end rings (px per side)
+const BAND_OVERHANG_PX = 7; // extra width beyond end rings (px per side)
 
 const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
   const days = Math.max(1, span.endIndex - span.startIndex + 1);
@@ -2287,7 +2287,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                   <span class="text-md tracking-wide font-medium text-default">Total Streak :</span>
                   <span class="flex items-center gap-0.5 text-md font-semibold text-default">
                     <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
-                    <span class="tabular-nums">{{ totalStreakCount }}</span>
+                    <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
                   </span>
                 </div>
               </div>
@@ -2420,10 +2420,10 @@ const confirmDeleteHabit = async (habit: Habit) => {
 	                  <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
 	                    <div
 	                      v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-	                      class="flex items-center align-center text-sm font-semibold text-muted gap-0.5 "
+	                      class="flex items-center align-left text-sm font-semibold text-muted gap-0.5 "
 	                    >
 		                      <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
-	                      <span>{{ habitStreaksById[habit.id] ?? 0 }}</span>
+	                      <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
 	                    </div>
 			                    <UDropdownMenu
 			                      :items="[[ 

@@ -11,8 +11,14 @@ export const resetDemoStores = () => {
 export function useDemoMode() {
   const flag = useCookie<string | null>(DEMO_MODE_COOKIE)
   const exitLoading = useState('demo:exit-loading', () => false)
+  const user = useSupabaseUser()
 
   const isDemoMode = computed(() => {
+    // Demo mode only applies when we are not authenticated via Supabase.
+    // If a real user is logged in, we should persist preferences normally.
+    if (user.value?.id || (user.value as any)?.sub) {
+      return false
+    }
     const expiresAt = Number(flag.value ?? '')
     return Number.isFinite(expiresAt) && expiresAt > Date.now()
   })
