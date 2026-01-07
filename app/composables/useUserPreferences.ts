@@ -452,6 +452,21 @@ export function useUserPreferences() {
           return;
         }
 
+        // If the server already has a preferences row but milestones setup was only ever stored
+        // locally (older clients used an anon/local cache), backfill missing milestones fields
+        // without overriding any existing server values.
+        if (!response.prefs.milestonesBirthDate && state.value.milestonesBirthDate) {
+          const nextPrefs = userPreferencesSchema.parse({
+            ...response.prefs,
+            milestonesBirthDate: state.value.milestonesBirthDate,
+            milestonesExpectedLifespanYears: state.value.milestonesExpectedLifespanYears,
+            milestonesTimeZone: state.value.milestonesTimeZone
+          });
+          applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
+          await pushPreferences(state.value);
+          return;
+        }
+
         // First-time server bootstrap: if there's no server row yet but we have meaningful
         // local state (e.g. milestones DOB set via local cache), persist it instead of
         // overwriting with defaults.
