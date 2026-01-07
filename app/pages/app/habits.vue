@@ -2277,24 +2277,26 @@ const confirmDeleteHabit = async (habit: Habit) => {
         :class="loading ? 'opacity-0 pointer-events-none' : ''"
       >
           <div>
-          <div class="grid grid-cols-[fit-content(16rem)_minmax(0,1fr)]">
+          <div class="grid grid-cols-[minmax(16rem,max-content)_minmax(0,1fr)]">
             <!-- Header row -->
-	            <div
-	              class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60"
-	            >
-	              <div v-if="habitsShowTotalStreak" class="h-full w-full px-4">
-	                <div class="h-10 grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,auto)_auto] items-center gap-6 select-none">
-	                  <div class="flex items-center justify-end text-md tracking-wide font-medium text-default">
-	                    Total Streak :
-	                  </div>
-	                  <div class="min-w-[3.5rem] flex items-center justify-start gap-0.5 text-md font-semibold text-default">
-	                    <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
-	                    <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
-	                  </div>
-	                  <div class="w-7" />
-	                </div>
-	              </div>
-	            </div>
+            <div
+              class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60 max-w-[36rem] w-full"
+            >
+              <div v-if="habitsShowTotalStreak" class="h-full w-full px-4">
+                <div class="h-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 select-none">
+                  <div class="flex items-center justify-end text-md tracking-wide font-medium text-default">
+                    Total Streak :
+                  </div>
+                  <div class="flex items-center justify-end gap-2">
+                    <div class="min-w-[3.5rem] flex items-center justify-start gap-0.5 text-md font-semibold text-default">
+                      <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
+                      <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
+                    </div>
+                    <div class="w-7" />
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-default/40">
               <div
                 ref="timelineRef"
@@ -2387,12 +2389,12 @@ const confirmDeleteHabit = async (habit: Habit) => {
             <!-- Habits rows -->
             <template v-for="habit in habits" :key="habit.id">
               <!-- Info + actions (sticky) -->
-	              <div
-	                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
-	              >
-	                <div class="grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,auto)_auto] items-center py-6 gap-6">
-	                  <div class="grid grid-rows-2 gap-1 min-w-0">
-	                    <div class="text-sm font-semibold text-default break-words tracking-wide">
+              <div
+                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60 max-w-[36rem] w-full"
+              >
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center py-6 gap-6">
+                  <div class="grid grid-rows-2 gap-1 min-w-0">
+                    <div class="text-sm font-semibold text-default break-words tracking-wide">
 	                      <UTooltip
 	                        v-if="habit.description?.trim()"
                         :text="habit.description"
@@ -2420,35 +2422,35 @@ const confirmDeleteHabit = async (habit: Habit) => {
 	                    </div>
 	                  </div>
 
-	                  <div class="min-w-[3.5rem] flex items-center justify-start">
-	                    <div
-	                      v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-	                      class="flex items-center text-sm font-semibold text-muted gap-0.5"
-	                    >
-	                      <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
-	                      <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
-	                    </div>
-	                  </div>
-	                  <div class="flex items-center justify-end mr-2">
-	                    <UDropdownMenu
-	                      :items="[[ 
-	                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => openChart(habit) },
-	                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
-	                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
-	                      ]]"
-	                    >
-	                      <UButton
-	                        icon="i-lucide-more-vertical"
-	                        color="neutral"
-	                        variant="ghost"
-	                        size="xs"
-	                        :loading="deletingId === habit.id"
-	                        :disabled="deletingId === habit.id"
-	                      />
-	                    </UDropdownMenu>
-	                  </div>
-	                </div>
-	              </div>
+                  <div class="flex items-center justify-end gap-2">
+                    <div class="min-w-[3.5rem] flex items-center justify-start">
+                      <div
+                        v-if="(habitStreaksById[habit.id] ?? 0) > 0"
+                        class="flex items-center text-sm font-semibold text-muted gap-0.5"
+                      >
+                        <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
+                        <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
+                      </div>
+                    </div>
+                    <UDropdownMenu
+                      :items="[[ 
+                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => openChart(habit) },
+                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
+                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
+                      ]]"
+                    >
+                      <UButton
+                        icon="i-lucide-more-vertical"
+                        color="neutral"
+                        variant="ghost"
+                        size="xs"
+                        :loading="deletingId === habit.id"
+                        :disabled="deletingId === habit.id"
+                      />
+                    </UDropdownMenu>
+                  </div>
+                </div>
+              </div>
 
               <!-- Tiles -->
               <div class="grid items-center border-t border-default/60">
