@@ -2279,19 +2279,21 @@ const confirmDeleteHabit = async (habit: Habit) => {
           <div>
           <div class="grid grid-cols-[fit-content(16rem)_minmax(0,1fr)]">
             <!-- Header row -->
-            <div
-              class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60"
-            >
-              <div class="h-full w-full flex items-center justify-center">
-                <div v-if="habitsShowTotalStreak" class="h-10 flex items-center justify-center gap-2 select-none">
-                  <span class="text-md tracking-wide font-medium text-default">Total Streak :</span>
-                  <span class="flex items-center gap-0.5 text-md font-semibold text-default">
-                    <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
-                    <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
+	            <div
+	              class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60"
+	            >
+	              <div v-if="habitsShowTotalStreak" class="h-full w-full grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-6 px-4 select-none">
+	                <div />
+	                <div class="flex items-center gap-2 text-md font-semibold text-default">
+	                  <span class="text-md tracking-wide font-medium text-default">Total Streak :</span>
+	                  <span class="flex items-center gap-0.5">
+	                    <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
+	                    <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
+	                  </span>
+	                </div>
+	                <div class="w-6" />
+	              </div>
+	            </div>
             <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-default/40">
               <div
                 ref="timelineRef"
@@ -2387,10 +2389,10 @@ const confirmDeleteHabit = async (habit: Habit) => {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60"
               >
-                <div class="flex justify-between py-6 gap-6">
-                  <div class="flex w-fit grid grid-rows-2 gap-1 items-center ">
-                    <div class="text-sm font-semibold text-default break-words tracking-wide">
-                      <UTooltip
+	                <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center py-6 gap-6">
+	                  <div class="flex w-fit grid grid-rows-2 gap-1 items-center ">
+	                    <div class="text-sm font-semibold text-default break-words tracking-wide">
+	                      <UTooltip
                         v-if="habit.description?.trim()"
                         :text="habit.description"
                         :content="{ side: 'bottom' }"
@@ -2417,33 +2419,35 @@ const confirmDeleteHabit = async (habit: Habit) => {
                     </div>
                   </div>
 
-	                  <div class="flex w-fit items-center justify-end gap-2 shrink-0 mr-2 ">
+	                  <div class="min-w-[3.5rem] flex items-center justify-start">
 	                    <div
 	                      v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-	                      class="flex items-center align-left text-sm font-semibold text-muted gap-0.5 "
+	                      class="flex items-center text-sm font-semibold text-muted gap-0.5"
 	                    >
-		                      <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
+	                      <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
 	                      <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
 	                    </div>
-			                    <UDropdownMenu
-			                      :items="[[ 
-			                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => openChart(habit) },
-			                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
-			                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
-			                      ]]"
-			                    >
+	                  </div>
+	                  <div class="flex items-center justify-end mr-2">
+	                    <UDropdownMenu
+	                      :items="[[ 
+	                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => openChart(habit) },
+	                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
+	                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
+	                      ]]"
+	                    >
 	                      <UButton
-                        icon="i-lucide-more-vertical"
-                        color="neutral"
-                        variant="ghost"
-                        size="xs"
-                        :loading="deletingId === habit.id"
-                        :disabled="deletingId === habit.id"
-                      />
-                    </UDropdownMenu>
-                  </div> 
-                </div>
-              </div>
+	                        icon="i-lucide-more-vertical"
+	                        color="neutral"
+	                        variant="ghost"
+	                        size="xs"
+	                        :loading="deletingId === habit.id"
+	                        :disabled="deletingId === habit.id"
+	                      />
+	                    </UDropdownMenu>
+	                  </div>
+	                </div>
+	              </div>
 
               <!-- Tiles -->
               <div class="grid items-center border-t border-default/60">
