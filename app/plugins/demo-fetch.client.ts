@@ -25,7 +25,7 @@ export default defineNuxtPlugin(() => {
   }
 
   watch(
-    () => user.value?.id,
+    () => (user.value as any)?.sub ?? (user.value as any)?.id ?? null,
     async (uid) => {
       // If a real user signs in while demo cookie is set, immediately exit demo and clear overlays.
       if (uid && isDemoMode.value) {

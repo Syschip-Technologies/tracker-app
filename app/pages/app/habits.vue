@@ -2277,7 +2277,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
         :class="loading ? 'opacity-0 pointer-events-none' : ''"
       >
           <div>
-          <div class="grid grid-cols-[minmax(16rem,max-content)_minmax(0,1fr)]">
+          <div class="grid grid-cols-[minmax(12rem,max-content)_minmax(0,1fr)]">
             <!-- Header row -->
             <div
               class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60 max-w-[36rem] w-full"
@@ -2390,7 +2390,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
             <template v-for="habit in habits" :key="habit.id">
               <!-- Info + actions (sticky) -->
               <div
-                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60 max-w-[36rem] w-full"
+                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60 max-w-[32rem] w-full"
               >
                 <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center py-6 gap-6">
                   <div class="grid grid-rows-2 gap-1 min-w-0">
@@ -2422,14 +2422,14 @@ const confirmDeleteHabit = async (habit: Habit) => {
 	                    </div>
 	                  </div>
 
-                  <div class="flex items-center justify-end gap-2">
-                    <div class="min-w-[3.5rem] flex items-center justify-start">
+                  <div class="flex items-center justify-end">
+                    <div class="min-w-[3rem] flex items-center justify-start">
                       <div
                         v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-                        class="flex items-center text-sm font-semibold text-muted gap-0.5"
+                        class="flex items-center text-sm font-semibold text-muted gap-1"
                       >
                         <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
-                        <span class="tabular-nums">{{ habitStreaksById[habit.id] ?? 0 }}</span>
+                        <span class="tabular-nums tracking-wider">{{ habitStreaksById[habit.id] ?? 0 }}</span>
                       </div>
                     </div>
                     <UDropdownMenu

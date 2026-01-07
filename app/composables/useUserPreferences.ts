@@ -139,6 +139,11 @@ export function useUserPreferences() {
   const colorMode = import.meta.client ? useColorMode() : { preference: 'system' as const };
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
+  const authUserId = computed<string | null>(() => {
+    const u = user.value as any;
+    const id = (u?.sub ?? u?.id ?? null) as string | null;
+    return typeof id === 'string' && id.length > 0 ? id : null;
+  });
   const baseDefaults: UserPreferences = {
     ...schemaDefaults
   };
@@ -344,7 +349,10 @@ export function useUserPreferences() {
         applyNeutralPalette(merged.neutralPalette);
       }
       if (!isDemoMode.value) {
-        writeLocalCache(user.value?.id, merged, manualUpdatedAt.value);
+        const uid = authUserId.value;
+        if (uid) {
+          writeLocalCache(uid, merged, manualUpdatedAt.value);
+        }
       }
     }
     // server: no remap
@@ -356,14 +364,14 @@ export function useUserPreferences() {
 
   if (import.meta.client && !isHydrated.value) {
     if (!isDemoMode.value) {
-      const cached = readLocalCache(user.value?.id);
+      const cached = readLocalCache(authUserId.value);
       if (cached) {
         applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
       }
     }
     // Always rehydrate milestones setup from local cache (demo mode + pre-auth),
     // so refreshing the milestones view doesn't lose DOB/lifespan.
-    const milestonesSetup = readMilestonesSetupCache(user.value?.id ?? null);
+    const milestonesSetup = readMilestonesSetupCache(authUserId.value ?? null);
     if (milestonesSetup && !state.value.milestonesBirthDate) {
       state.value = {
         ...state.value,
@@ -393,7 +401,8 @@ export function useUserPreferences() {
   let fetchPromise: Promise<void> | null = null;
 
   const pushPreferences = async (prefs: UserPreferences) => {
-    if (!user.value) {
+    const uid = authUserId.value;
+    if (!uid) {
       return;
     }
     // Capture sequence for this request and mark saving state for the latest write
@@ -412,7 +421,7 @@ export function useUserPreferences() {
       manualUpdatedAt.value = response.updatedAt;
       isDirty.value = false;
       if (import.meta.client) {
-        writeLocalCache(user.value.id, state.value, manualUpdatedAt.value);
+        writeLocalCache(uid, state.value, manualUpdatedAt.value);
       }
     } catch (error) {
       console.error('[useUserPreferences] Failed to persist preferences', error);
@@ -425,12 +434,13 @@ export function useUserPreferences() {
   };
 
   const loadFromServer = async () => {
-    if (!user.value || isFetching.value) {
+    const uid = authUserId.value;
+    if (!uid || isFetching.value) {
       return fetchPromise ?? Promise.resolve();
     }
 
     isFetching.value = true;
-    const localSnapshot = import.meta.client ? readLocalCache(user.value.id) : null;
+    const localSnapshot = import.meta.client ? readLocalCache(uid) : null;
 
     fetchPromise = (async () => {
       try {
@@ -440,6 +450,27 @@ export function useUserPreferences() {
           applyPreferences(localSnapshot.prefs, { updatedAt: localSnapshot.updatedAt ?? null });
           await pushPreferences(state.value);
           return;
+        }
+
+        // First-time server bootstrap: if there's no server row yet but we have meaningful
+        // local state (e.g. milestones DOB set via local cache), persist it instead of
+        // overwriting with defaults.
+        if (!response.updatedAt) {
+          const strip = (p: UserPreferences) => {
+            // Avoid treating internal demo version as meaningful.
+            const { demoInternalVersion: _demo, ...rest } = p as any;
+            return rest;
+          };
+          const hasMeaningfulLocal = JSON.stringify(strip(state.value)) !== JSON.stringify(strip(baseDefaults));
+          if (hasMeaningfulLocal) {
+            const stamp = manualUpdatedAt.value ?? new Date().toISOString();
+            manualUpdatedAt.value = stamp;
+            if (import.meta.client) {
+              writeLocalCache(uid, state.value, stamp);
+            }
+            await pushPreferences(state.value);
+            return;
+          }
         }
 
         const responseUpdatedAt = response.updatedAt;
@@ -466,7 +497,7 @@ export function useUserPreferences() {
 
   if (import.meta.client) {
     watch(
-      () => user.value?.id ?? null,
+      () => authUserId.value,
       async (uid, prevUid) => {
         const switchedUsers = !!prevUid && !!uid && uid !== prevUid;
         const loggedOut = !!prevUid && !uid;
@@ -614,14 +645,14 @@ export function useUserPreferences() {
   const setMilestonesBirthDate = (value: string | null) => {
     if (state.value.milestonesBirthDate === value) return;
     state.value = { ...state.value, milestonesBirthDate: value };
-    writeMilestonesSetupCache(user.value?.id ?? null, state.value);
+    writeMilestonesSetupCache(authUserId.value ?? null, state.value);
   };
 
   const setMilestonesExpectedLifespanYears = (value: number) => {
     const next = clampLifespan(value);
     if (state.value.milestonesExpectedLifespanYears === next) return;
     state.value = { ...state.value, milestonesExpectedLifespanYears: next };
-    writeMilestonesSetupCache(user.value?.id ?? null, state.value);
+    writeMilestonesSetupCache(authUserId.value ?? null, state.value);
   };
 
   const setMilestonesShowStats = (value: boolean) => {
@@ -633,7 +664,7 @@ export function useUserPreferences() {
     const next = value && value.trim().length > 0 ? value.trim() : null;
     if (state.value.milestonesTimeZone === next) return;
     state.value = { ...state.value, milestonesTimeZone: next };
-    writeMilestonesSetupCache(user.value?.id ?? null, state.value);
+    writeMilestonesSetupCache(authUserId.value ?? null, state.value);
   };
 
   const setTheme = (value: ThemePreference) => {
@@ -706,7 +737,7 @@ export function useUserPreferences() {
 
   const persistNow = async () => {
     if (!import.meta.client) return;
-    const uid = user.value?.id ?? null;
+    const uid = authUserId.value;
     const stamp = new Date().toISOString();
     manualUpdatedAt.value = stamp;
 
