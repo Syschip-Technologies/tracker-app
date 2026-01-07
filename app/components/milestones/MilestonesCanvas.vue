@@ -27,6 +27,10 @@ const emit = defineEmits<{
 }>();
 
 const CELL_PX = 14;
+// Each year row contains two lines of gutter text, so the row height must be
+// larger than the tile size. This keeps the gutters, tiles, and SVG pipe in a
+// single consistent coordinate system.
+const ROW_PX = 28;
 // Stream columns: allow the "end-of-row" connector column to exist even when
 // adjacent years have different ISO week counts (52 vs 53).
 const COLS = 54;
@@ -104,8 +108,8 @@ const gridOffsetPx = computed(() => {
   const extra = available - gridWidthPx.value;
   return extra > 0 ? Math.floor(extra / 2) : 0;
 });
-const rowStridePx = computed(() => CELL_PX + ROW_GAP_PX);
-const canvasHeightPx = computed(() => (rows.value.length * CELL_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
+const rowStridePx = computed(() => ROW_PX + ROW_GAP_PX);
+const canvasHeightPx = computed(() => (rows.value.length * ROW_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
 type BaseYearRow = Omit<YearRow, 'lengthWeeks' | 'startCol' | 'endCol'>;
 
@@ -198,7 +202,7 @@ const xForCol = (col: number) => {
   return col * stridePx.value + (CELL_PX / 2);
 };
 const yForRow = (rowIndex: number) => {
-  return rowIndex * rowStridePx.value + (CELL_PX / 2);
+  return rowIndex * rowStridePx.value + (ROW_PX / 2);
 };
 
 const pipePathD = computed(() => {
@@ -487,7 +491,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           v-for="row in rows"
           :key="row.id"
           class="grid items-center"
-          :style="{ gridTemplateColumns: `${GUTTER_PX}px 1fr ${GUTTER_PX}px` }"
+          :style="{ gridTemplateColumns: `${GUTTER_PX}px 1fr ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
         >
           <!-- left gutter -->
           <div class="flex items-center justify-start">
@@ -502,7 +506,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           </div>
 
           <!-- tiles -->
-          <div class="relative" :style="{ height: CELL_PX + 'px', paddingLeft: gridOffsetPx + 'px' }">
+          <div class="relative flex items-center" :style="{ height: ROW_PX + 'px', paddingLeft: gridOffsetPx + 'px' }">
             <div class="relative" :style="{ width: gridWidthPx + 'px', height: CELL_PX + 'px' }">
               <!-- phase tracks -->
               <div class="absolute inset-0">
