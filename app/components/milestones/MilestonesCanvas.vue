@@ -99,11 +99,7 @@ const gapPx = computed(() => {
 });
 const stridePx = computed(() => CELL_PX + gapPx.value);
 const gridWidthPx = computed(() => (COLS * CELL_PX) + (Math.max(0, COLS - 1) * gapPx.value));
-const gridOffsetPx = computed(() => {
-  const available = Math.max(0, canvasWidthPx.value - (GUTTER_PX * 2));
-  const extra = available - gridWidthPx.value;
-  return extra > 0 ? Math.floor(extra / 2) : 0;
-});
+const frameWidthPx = computed(() => gridWidthPx.value + (GUTTER_PX * 2));
 const rowStridePx = computed(() => CELL_PX + ROW_GAP_PX);
 const canvasHeightPx = computed(() => (rows.value.length * CELL_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
@@ -484,13 +480,13 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 
 <template>
   <div ref="viewportEl" class="milestones-canvas w-full h-full overflow-x-auto overflow-y-visible">
-    <div ref="innerEl" class="relative">
+    <div ref="innerEl" class="relative mx-auto" :style="{ width: frameWidthPx + 'px' }">
       <!-- Continuous serpentine pipe (behind tiles) -->
       <svg
         class="absolute top-0 pointer-events-none"
         :width="gridWidthPx"
         :height="canvasHeightPx"
-        :style="{ left: (GUTTER_PX + gridOffsetPx) + 'px' }"
+        :style="{ left: GUTTER_PX + 'px' }"
       >
         <path
           :d="pipePathD"
@@ -508,7 +504,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           v-for="row in rows"
           :key="row.id"
           class="grid items-center"
-          :style="{ gridTemplateColumns: `${GUTTER_PX}px 1fr ${GUTTER_PX}px` }"
+          :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px` }"
         >
           <!-- left gutter -->
           <div class="flex items-center justify-start">
@@ -523,7 +519,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           </div>
 
           <!-- tiles -->
-          <div class="relative" :style="{ height: CELL_PX + 'px', paddingLeft: gridOffsetPx + 'px' }">
+          <div class="relative" :style="{ height: CELL_PX + 'px', width: gridWidthPx + 'px' }">
             <div class="relative" :style="{ width: gridWidthPx + 'px', height: CELL_PX + 'px' }">
               <!-- phase tracks -->
               <div class="absolute inset-0">
