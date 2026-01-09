@@ -2289,7 +2289,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                   </div>
                   <div class="flex w-fit gap-2">
                     <div class="flex w-fit items-center gap-0.5 text-md font-semibold text-default">
-                      <UIcon name="i-solar:flame-bold-duotone" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
+	                    <UIcon name="i-lucide-flame" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
                       <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
                     </div>
                   </div>
@@ -2427,7 +2427,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                         v-if="(habitStreaksById[habit.id] ?? 0) > 0"
                         class="flex items-center text-sm font-semibold text-muted gap-1"
                       >
-                        <UIcon name="i-solar:flame-bold-duotone" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
+		                      <UIcon name="i-lucide-flame" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
                         <span class="tabular-nums tracking-wider">{{ habitStreaksById[habit.id] ?? 0 }}</span>
                       </div>
                     </div>

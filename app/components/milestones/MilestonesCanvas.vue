@@ -5,7 +5,6 @@ import {
   getIsoWeekInfoUTC,
   parseDateKeyToUTC,
   utcDateToDateKey,
-  weekEndUTC,
   weekStartUTC,
   weeksInIsoYear
 } from '~~/lib/domain/milestonesLayout';
@@ -31,9 +30,9 @@ const CELL_PX = 14;
 // larger than the tile size. This keeps the gutters, tiles, and SVG pipe in a
 // single consistent coordinate system.
 const ROW_PX = 28;
-// Stream columns: allow the "end-of-row" connector column to exist even when
-// adjacent years have different ISO week counts (52 vs 53).
-const COLS = 54;
+// Fixed ISO week columns (1..53). Years with only 52 weeks get a disabled
+// placeholder in column 53 so week numbers stay vertically aligned.
+const COLS = 53;
 const GUTTER_PX = 56;
 const MIN_GAP_PX = 0;
 const MAX_GAP_PX = 16;
@@ -66,9 +65,6 @@ type YearRow = {
   maxWeeks: number;
   startWeek: number;
   endWeek: number;
-  lengthWeeks: number;
-  startCol: number;
-  endCol: number;
   direction: 'ltr' | 'rtl';
   labelSide: 'left' | 'right';
 };
@@ -103,23 +99,17 @@ const gapPx = computed(() => {
 });
 const stridePx = computed(() => CELL_PX + gapPx.value);
 const gridWidthPx = computed(() => (COLS * CELL_PX) + (Math.max(0, COLS - 1) * gapPx.value));
-const gridOffsetPx = computed(() => {
-  const available = Math.max(0, canvasWidthPx.value - (GUTTER_PX * 2));
-  const extra = available - gridWidthPx.value;
-  return extra > 0 ? Math.floor(extra / 2) : 0;
-});
+const frameWidthPx = computed(() => gridWidthPx.value + (GUTTER_PX * 2));
 const rowStridePx = computed(() => ROW_PX + ROW_GAP_PX);
 const canvasHeightPx = computed(() => (rows.value.length * ROW_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
-type BaseYearRow = Omit<YearRow, 'lengthWeeks' | 'startCol' | 'endCol'>;
-
-const baseRows = computed<BaseYearRow[]>(() => {
+const baseRows = computed<YearRow[]>(() => {
   const startYear = birthWeekYear.value;
   const startWeek = birthWeek.value;
   const endYear = endInfo.value.year;
   const endWeek = endInfo.value.week;
 
-  const out: BaseYearRow[] = [];
+  const out: YearRow[] = [];
   rowYears.value.forEach((year, rowIndex) => {
     if (year < startYear || year > endYear) return;
     const maxWeeks = weeksInIsoYear(year);
@@ -147,60 +137,10 @@ const baseRows = computed<BaseYearRow[]>(() => {
 });
 
 const rows = computed<YearRow[]>(() => {
-  const list = baseRows.value;
-  if (!list.length) return [];
-
-  const lenFor = (row: BaseYearRow) => (row.endWeek - row.startWeek + 1);
-  // Determine the feasible start column for the first row so every row stays
-  // within the grid while keeping a continuous serpentine.
-  let offset = 0;
-  let minStart = Number.NEGATIVE_INFINITY;
-  let maxStart = Number.POSITIVE_INFINITY;
-  const dirSigns: number[] = [];
-
-  for (const row of list) {
-    const lengthWeeks = lenFor(row);
-    const dirSign = row.direction === 'rtl' ? -1 : 1;
-    dirSigns.push(dirSign);
-
-    const startMin = -offset;
-    const startMax = (COLS - 1) - offset;
-    const endOffset = offset + dirSign * (lengthWeeks - 1);
-    const endMin = -endOffset;
-    const endMax = (COLS - 1) - endOffset;
-    minStart = Math.max(minStart, startMin, endMin);
-    maxStart = Math.min(maxStart, startMax, endMax);
-    offset = endOffset;
-  }
-
-  const minInt = Math.ceil(minStart);
-  const maxInt = Math.floor(maxStart);
-  let startCol = Math.round((minInt + maxInt) / 2);
-  if (!Number.isFinite(startCol)) startCol = 0;
-  if (minInt > maxInt) {
-    startCol = Math.max(0, Math.min(COLS - 1, startCol));
-  } else {
-    startCol = Math.max(minInt, Math.min(maxInt, startCol));
-  }
-
-  const placed: YearRow[] = [];
-  for (let i = 0; i < list.length; i++) {
-    const row = list[i]!;
-    const lengthWeeks = lenFor(row);
-    const dirSign = dirSigns[i] ?? 1;
-    const endCol = dirSign === -1
-      ? (startCol - (lengthWeeks - 1))
-      : (startCol + (lengthWeeks - 1));
-    placed.push({ ...row, startCol, endCol, lengthWeeks });
-    startCol = endCol;
-  }
-
-  return placed;
+  return baseRows.value;
 });
 
-const xForCol = (col: number) => {
-  return col * stridePx.value + (CELL_PX / 2);
-};
+const xForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value) + (CELL_PX / 2);
 const yForRow = (rowIndex: number) => {
   return rowIndex * rowStridePx.value + (ROW_PX / 2);
 };
@@ -208,16 +148,22 @@ const yForRow = (rowIndex: number) => {
 const pipePathD = computed(() => {
   if (!rows.value.length) return '';
 
+  const leftX = xForCol(1);
+  const rightX = xForCol(COLS);
+  const r = Math.max(1, Math.floor(rowStridePx.value / 2));
+
   const parts: string[] = [];
   for (let i = 0; i < rows.value.length; i++) {
     const row = rows.value[i]!;
     const isFirst = i === 0;
     const isLast = i === rows.value.length - 1;
     const y = yForRow(row.rowIndex);
-    const startCol = row.startCol;
-    const endCol = row.endCol;
-    const xStart = xForCol(startCol);
-    const xEnd = xForCol(endCol);
+    const xStart = isFirst
+      ? xForCol(row.startWeek)
+      : (row.direction === 'rtl' ? rightX : leftX);
+    const xEnd = isLast
+      ? xForCol(row.endWeek)
+      : (row.direction === 'rtl' ? leftX : rightX);
 
     if (isFirst) {
       parts.push(`M ${xStart} ${y}`);
@@ -226,13 +172,15 @@ const pipePathD = computed(() => {
       parts.push(`L ${xStart} ${y}`);
     }
 
-    // Full row segment (rounded joins render a smooth turn).
+    // Full row segment.
     parts.push(`L ${xEnd} ${y}`);
 
     if (!isLast) {
       const nextRow = rows.value[i + 1]!;
       const yNext = yForRow(nextRow.rowIndex);
-      parts.push(`L ${xEnd} ${yNext}`);
+      // Smooth semicircle turn at the edge (bulges into the gutter).
+      const sweep = xEnd === rightX ? 1 : 0;
+      parts.push(`A ${r} ${r} 0 0 ${sweep} ${xEnd} ${yNext}`);
     }
   }
 
@@ -335,10 +283,9 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
 
   const colForWeek = (row: YearRow, week: number) => {
     if (week < row.startWeek || week > row.endWeek) return null;
-    const offset = week - row.startWeek;
-    const col = row.direction === 'rtl' ? (row.startCol - offset) : (row.startCol + offset);
-    if (col < 0 || col >= COLS) return null;
-    return col;
+    if (week > row.maxWeeks) return null;
+    if (week < 1 || week > COLS) return null;
+    return week - 1;
   };
 
   for (const span of phaseSpans.value) {
@@ -388,49 +335,20 @@ const eventCounts = computed(() => {
   return map;
 });
 
-const formatDate = (date: Date) => {
-  try {
-    const fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone: props.timeZone || undefined,
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-    return fmt.format(date);
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-};
-
 const hoveredKeyLocal = ref<string | null>(null);
-const tooltip = ref<{ x: number; y: number; text: string } | null>(null);
 
 const isKeyHovered = (key: string) => {
   return key === hoveredKeyLocal.value || key === props.hoveredWeekKey;
 };
 
-const handleTileEnter = (evt: MouseEvent, weekYear: number, week: number) => {
+const handleTileEnter = (weekYear: number, week: number) => {
   const key = `${weekYear}-W${week}`;
   hoveredKeyLocal.value = key;
   emit('hover-week', key);
-
-  const el = evt.currentTarget as HTMLElement | null;
-  const host = innerEl.value;
-  if (!el || !host) return;
-  const hostRect = host.getBoundingClientRect();
-  const tileRect = el.getBoundingClientRect();
-  const start = weekStartUTC(weekYear, week);
-  const end = weekEndUTC(weekYear, week);
-  tooltip.value = {
-    x: tileRect.left - hostRect.left + tileRect.width / 2,
-    y: tileRect.top - hostRect.top,
-    text: `${key} · ${formatDate(start)} – ${formatDate(end)}`
-  };
 };
 
 const handleTileLeave = (weekYear: number, week: number) => {
   hoveredKeyLocal.value = null;
-  tooltip.value = null;
   emit('hover-week', null);
 };
 
@@ -450,10 +368,7 @@ const labelForRow = (row: YearRow) => {
 };
 
 const weekForCol = (row: YearRow, col1: number) => {
-  const col = col1 - 1;
-  const offset = row.direction === 'rtl' ? (row.startCol - col) : (col - row.startCol);
-  if (offset < 0 || offset >= row.lengthWeeks) return null;
-  const week = row.startWeek + offset;
+  const week = col1;
   if (week < row.startWeek || week > row.endWeek) return null;
   if (week > row.maxWeeks) return null;
   return week;
@@ -467,13 +382,16 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 
 <template>
   <div ref="viewportEl" class="milestones-canvas w-full h-full overflow-x-auto overflow-y-visible">
-    <div ref="innerEl" class="relative">
+    <div
+      ref="innerEl"
+      class="relative mx-auto"
+      :style="{ width: frameWidthPx + 'px' }"
+    >
       <!-- Continuous serpentine pipe (behind tiles) -->
       <svg
         class="absolute top-0 pointer-events-none"
-        :width="gridWidthPx"
+        :width="frameWidthPx"
         :height="canvasHeightPx"
-        :style="{ left: (GUTTER_PX + gridOffsetPx) + 'px' }"
       >
         <path
           :d="pipePathD"
@@ -491,7 +409,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           v-for="row in rows"
           :key="row.id"
           class="grid items-center"
-          :style="{ gridTemplateColumns: `${GUTTER_PX}px 1fr ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
+          :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
         >
           <!-- left gutter -->
           <div class="flex items-center justify-start">
@@ -506,7 +424,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           </div>
 
           <!-- tiles -->
-          <div class="relative flex items-center" :style="{ height: ROW_PX + 'px', paddingLeft: gridOffsetPx + 'px' }">
+          <div class="relative flex items-center" :style="{ height: ROW_PX + 'px', width: gridWidthPx + 'px' }">
             <div class="relative" :style="{ width: gridWidthPx + 'px', height: CELL_PX + 'px' }">
               <!-- phase tracks -->
               <div class="absolute inset-0">
@@ -543,7 +461,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
                       type="button"
                       class="relative box-border h-[14px] w-[14px] rounded-full border border-dotted border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
                       :class="isKeyHovered(weekKey(row.year, weekForColUnsafe(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
-                      @mouseenter="handleTileEnter($event, row.year, weekForColUnsafe(row, col1))"
+                      @mouseenter="handleTileEnter(row.year, weekForColUnsafe(row, col1))"
                       @mouseleave="handleTileLeave(row.year, weekForColUnsafe(row, col1))"
                       @click="handleTileClick(row.year, weekForColUnsafe(row, col1))"
                     >
@@ -579,14 +497,6 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
             </div>
           </div>
         </div>
-      </div>
-
-      <div
-        v-if="tooltip"
-        class="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md bg-black/70 px-2 py-1 text-[11px] text-white backdrop-blur"
-        :style="{ left: tooltip.x + 'px', top: tooltip.y + 'px' }"
-      >
-        {{ tooltip.text }}
       </div>
     </div>
   </div>
