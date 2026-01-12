@@ -30,19 +30,6 @@ type MilestoneBucketItemRow = InferSelectModel<typeof milestoneBucketItems>;
 
 const nowIso = () => new Date().toISOString();
 
-const getErrorMessages = (err: unknown) => {
-  const anyErr = err as any;
-  return [
-    anyErr?.message,
-    anyErr?.cause?.message,
-    anyErr?.cause?.cause?.message
-  ].filter(Boolean).map((m) => String(m));
-};
-
-const isMissingTableError = (err: unknown, tableName: string) => {
-  return getErrorMessages(err).some((msg) => msg.includes('no such table') && msg.includes(tableName));
-};
-
 function mapPhase(row: MilestonePhaseRow): MilestonePhase {
   return milestonePhaseSchema.parse({
     id: row.id,
@@ -258,23 +245,14 @@ export async function deleteEvent(userId: string, eventId: string): Promise<void
 
 export async function listBucketItems(userId: string): Promise<MilestoneBucketItem[]> {
   const db = getDb();
-  try {
-    const rows = await db
-      .select()
-      .from(milestoneBucketItems)
-      .where(eq(milestoneBucketItems.userId, userId))
-      .orderBy(asc(milestoneBucketItems.targetDate), asc(milestoneBucketItems.title))
-      .all<MilestoneBucketItemRow>();
+  const rows = await db
+    .select()
+    .from(milestoneBucketItems)
+    .where(eq(milestoneBucketItems.userId, userId))
+    .orderBy(asc(milestoneBucketItems.targetDate), asc(milestoneBucketItems.title))
+    .all<MilestoneBucketItemRow>();
 
-    return rows.map(mapBucketItem);
-  } catch (err) {
-    // If the migration hasn't been applied yet, keep milestones usable (phases
-    // + events still render) and treat bucket items as empty.
-    if (isMissingTableError(err, 'milestone_bucket_items')) {
-      return [];
-    }
-    throw err;
-  }
+  return rows.map(mapBucketItem);
 }
 
 export async function createBucketItem(userId: string, input: MilestoneBucketItemCreateInput): Promise<MilestoneBucketItem> {
