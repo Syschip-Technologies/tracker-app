@@ -20,6 +20,7 @@ const emit = defineEmits<{
 
 const currentYear = new Date().getFullYear();
 const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
+const todayDateKey = computed(() => todayKey());
 
 const tabsEl = ref<HTMLElement | null>(null);
 const yearTabEl = ref<HTMLElement | null>(null);
@@ -189,8 +190,17 @@ const segmentInactiveClass =
             <span class="px-2 font-semibold">Phases</span>
             <div class="h-px flex-1 bg-neutral-600/35" />
           </div>
-          <div v-if="phasesThisYear.length === 0" class="px-1 text-sm text-muted">
-            No phases this year.
+          <div v-if="phasesThisYear.length === 0" class="px-1">
+            <UButton
+              color="primary"
+              variant="soft"
+              size="sm"
+              icon="i-lucide-plus"
+              class="w-full justify-center"
+              @click="emit('create-phase')"
+            >
+              Add phase
+            </UButton>
           </div>
           <div v-else class="space-y-1">
             <button
@@ -220,8 +230,17 @@ const segmentInactiveClass =
             <span class="px-2 font-semibold">Events</span>
             <div class="h-px flex-1 bg-neutral-600/35" />
           </div>
-          <div v-if="eventsThisYear.length === 0" class="px-1 text-sm text-muted">
-            No events this year.
+          <div v-if="eventsThisYear.length === 0" class="px-1">
+            <UButton
+              color="primary"
+              variant="soft"
+              size="sm"
+              icon="i-lucide-plus"
+              class="w-full justify-center"
+              @click="emit('create-event', todayDateKey)"
+            >
+              Add event
+            </UButton>
           </div>
           <div v-else class="space-y-1">
             <button
@@ -276,7 +295,7 @@ const segmentInactiveClass =
         </div>
       </div>
 
-      <div v-else class="space-y-4">
+      <div v-else class="space-y-3">
         <div class="flex items-center justify-between px-1">
           <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">All events</div>
           <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-event')" />
@@ -285,7 +304,7 @@ const segmentInactiveClass =
         <div v-if="eventsByYear.length === 0" class="px-1 text-sm text-muted">
           No events yet.
         </div>
-        <div v-else class="space-y-4">
+        <div v-else class="space-y-3">
           <div v-for="bucket in eventsByYear" :key="bucket.year" class="space-y-2">
             <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
               <div class="h-px flex-1 bg-neutral-600/35" />

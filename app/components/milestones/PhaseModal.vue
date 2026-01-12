@@ -7,6 +7,7 @@ const props = defineProps<{
   open: boolean;
   mode: 'create' | 'edit';
   phase?: MilestonePhase | null;
+  defaultStartDate?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -52,7 +53,7 @@ watch(
       description.value = props.phase.description ?? '';
     } else {
       title.value = '';
-      startDate.value = '';
+      startDate.value = props.defaultStartDate ?? '';
       endDate.value = '';
       colorKey.value = 'violet';
       description.value = '';
@@ -182,4 +183,3 @@ const handleDelete = () => {
     </template>
   </UModal>
 </template>
-
