@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import type { MilestoneBucketItem, MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
-import { getIsoWeekInfoUTC } from '~~/lib/domain/milestonesLayout';
+import { parseDateKeyToUTC } from '~~/lib/domain/milestonesLayout';
 
 const props = defineProps<{
   phases: MilestonePhase[];
   events: MilestoneEvent[];
   bucketItems: MilestoneBucketItem[];
   hoveredPhaseId: string | null;
-  hoveredWeekKey: string | null;
+  hoveredMonthKey: string | null;
 }>();
 
 const emit = defineEmits<{
   (e: 'hover-phase', id: string | null): void;
-  (e: 'hover-week', key: string | null): void;
+  (e: 'hover-month', key: string | null): void;
   (e: 'create-phase'): void;
   (e: 'edit-phase', id: string): void;
   (e: 'create-event', dateKey?: string): void;
@@ -142,9 +142,9 @@ const formatRange = (start: string, end: string | null) => {
   return `${start} → ${end}`;
 };
 
-const weekKeyForDate = (dateKey: string) => {
-  const info = getIsoWeekInfoUTC(dateKey);
-  return `${info.year}-W${info.week}`;
+const monthKeyForDate = (dateKey: string) => {
+  const dt = parseDateKeyToUTC(dateKey);
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
 const safeColorVar = (key: string | null | undefined) => {
@@ -277,9 +277,9 @@ const segmentInactiveClass =
               :key="event.id"
               type="button"
               class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
-              :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
-              @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
-              @mouseleave="emit('hover-week', null)"
+              :class="hoveredMonthKey === monthKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
+              @mouseenter="emit('hover-month', monthKeyForDate(event.eventDate))"
+              @mouseleave="emit('hover-month', null)"
               @click="emit('edit-event', event.id)"
             >
               <div class="flex items-start gap-2">
@@ -375,9 +375,9 @@ const segmentInactiveClass =
                   :key="event.id"
                   type="button"
                   class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
-                  :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
-                  @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
-                  @mouseleave="emit('hover-week', null)"
+                  :class="hoveredMonthKey === monthKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
+                  @mouseenter="emit('hover-month', monthKeyForDate(event.eventDate))"
+                  @mouseleave="emit('hover-month', null)"
                   @click="emit('edit-event', event.id)"
                 >
                   <div class="flex items-start gap-2">
@@ -410,9 +410,9 @@ const segmentInactiveClass =
                   :key="item.id"
                   type="button"
                   class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
-                  :class="item.targetDate ? (hoveredWeekKey === weekKeyForDate(item.targetDate) ? 'bg-muted/60' : '') : ''"
-                  @mouseenter="item.targetDate ? emit('hover-week', weekKeyForDate(item.targetDate)) : undefined"
-                  @mouseleave="item.targetDate ? emit('hover-week', null) : undefined"
+                  :class="item.targetDate ? (hoveredMonthKey === monthKeyForDate(item.targetDate) ? 'bg-muted/60' : '') : ''"
+                  @mouseenter="item.targetDate ? emit('hover-month', monthKeyForDate(item.targetDate)) : undefined"
+                  @mouseleave="item.targetDate ? emit('hover-month', null) : undefined"
                   @click="emit('edit-bucket-item', item.id)"
                 >
                   <div class="flex items-start gap-2">

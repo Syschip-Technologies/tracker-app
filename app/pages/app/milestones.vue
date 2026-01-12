@@ -39,7 +39,7 @@ const birthDateReady = computed(() => !!milestonesBirthDate.value);
 const birthDateForCanvas = computed(() => milestonesBirthDate.value ?? '1970-01-01');
 
 const hoveredPhaseId = ref<string | null>(null);
-const hoveredWeekKey = ref<string | null>(null);
+const hoveredMonthKey = ref<string | null>(null);
 
 const rightPanelOpen = useState<boolean>('milestones.rightPanelOpen', () => true);
 const rightPanelWidthPx = useState<number>('milestones.rightPanelWidthPx', () => 260);
@@ -144,7 +144,7 @@ const handleDeleteBucketItem = async (id: string) => {
   await deleteBucketItem(id);
 };
 
-const handleCanvasSelectWeek = (payload: { defaultEventDate: string }) => {
+const handleCanvasSelectMonth = (payload: { defaultEventDate: string }) => {
   openCreateEvent(payload.defaultEventDate);
 };
 
@@ -327,11 +327,11 @@ const handleConfirm = () => {
             :events="events"
             :bucket-items="bucketItems"
             :hovered-phase-id="hoveredPhaseId"
-            :hovered-week-key="hoveredWeekKey"
+            :hovered-month-key="hoveredMonthKey"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
-            @hover-week="hoveredWeekKey = $event"
-            @select-week="handleCanvasSelectWeek"
+            @hover-month="hoveredMonthKey = $event"
+            @select-month="handleCanvasSelectMonth"
           />
         </div>
 	      </div>
@@ -353,9 +353,9 @@ const handleConfirm = () => {
 	                  :events="events"
 	                  :bucket-items="bucketItems"
 	                  :hovered-phase-id="hoveredPhaseId"
-	                  :hovered-week-key="hoveredWeekKey"
+	                  :hovered-month-key="hoveredMonthKey"
 	                  @hover-phase="hoveredPhaseId = $event"
-	                  @hover-week="hoveredWeekKey = $event"
+	                  @hover-month="hoveredMonthKey = $event"
 	                  @create-phase="openCreatePhase"
 	                  @edit-phase="openEditPhase"
 	                  @create-event="openCreateEvent"
