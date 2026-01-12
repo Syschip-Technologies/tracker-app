@@ -105,6 +105,14 @@ export function useHabitEntries() {
       } catch (e: any) {
         const msg = (e?.data as any)?.message || e?.message || 'Failed to load entries';
         error.value = msg;
+        // Even on failure, mark the requested habits as present so UI can
+        // render deterministically (unreported/empty) rather than hanging on
+        // a skeleton forever.
+        const next = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
+        for (const habitId of habitIds) {
+          if (!(habitId in next)) next[habitId] = [];
+        }
+        map.value = next;
       } finally {
         loading.value = false;
         inFlight.value = null;
