@@ -130,6 +130,21 @@ export const milestoneEvents = sqliteTable('milestone_events', {
   userPhaseIdx: index('idx_milestone_events_user_phase_id').on(table.userId, table.phaseId)
 }));
 
+export const milestoneBucketItems = sqliteTable('milestone_bucket_items', {
+  id: text('id').notNull(),
+  userId: text('user_id').notNull(),
+  title: text('title').notNull(),
+  targetDate: text('target_date'),
+  status: text('status').notNull().default('planned'),
+  description: text('description'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.id] }),
+  userTargetDateIdx: index('idx_milestone_bucket_items_user_target_date').on(table.userId, table.targetDate),
+  userStatusIdx: index('idx_milestone_bucket_items_user_status').on(table.userId, table.status)
+}));
+
 export const habitsRelations = relations(habits, ({ many }) => ({
   completedOn: many(dayHabits),
   configs: many(habitConfigVersions),
