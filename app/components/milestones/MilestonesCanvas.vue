@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
+import type { MilestoneBucketItem, MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
 import {
   clampWeekForYear,
   getIsoWeekInfoUTC,
   parseDateKeyToUTC,
   utcDateToDateKey,
-  weekEndUTC,
   weekStartUTC,
   weeksInIsoYear
 } from '~~/lib/domain/milestonesLayout';
@@ -16,6 +15,7 @@ const props = defineProps<{
   timeZone: string | null;
   phases: MilestonePhase[];
   events: MilestoneEvent[];
+  bucketItems: MilestoneBucketItem[];
   hoveredPhaseId: string | null;
   hoveredWeekKey: string | null;
 }>();
@@ -48,29 +48,6 @@ const addYearsUTC = (dateKey: string, years: number) => {
   const next = new Date(base.getTime());
   next.setUTCFullYear(next.getUTCFullYear() + years);
   return utcDateToDateKey(next);
-};
-
-const formatMonthDay = (dateKey: string) => {
-  const dt = parseDateKeyToUTC(dateKey);
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dt);
-};
-
-const formatWeekRange = (startKey: string, endKey: string) => {
-  const start = parseDateKeyToUTC(startKey);
-  const end = parseDateKeyToUTC(endKey);
-  const sameMonth = start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth();
-  if (sameMonth) {
-    const startLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(start);
-    const endDay = new Intl.DateTimeFormat(undefined, { day: 'numeric' }).format(end);
-    return `${startLabel} – ${endDay}`;
-  }
-  return `${formatMonthDay(startKey)} – ${formatMonthDay(endKey)}`;
-};
-
-const weekTooltipText = (isoYear: number, week: number) => {
-  const startKey = utcDateToDateKey(weekStartUTC(isoYear, week));
-  const endKey = utcDateToDateKey(weekEndUTC(isoYear, week));
-  return `W${week} · ${formatWeekRange(startKey, endKey)}`;
 };
 
 const birthInfo = computed(() => getIsoWeekInfoUTC(props.birthDate));
@@ -379,6 +356,36 @@ const eventCounts = computed(() => {
   return map;
 });
 
+type BucketMarker = { count: number; colorClass: string };
+
+const bucketMarkers = computed(() => {
+  const acc = new Map<string, { count: number; planned: boolean; done: boolean; dropped: boolean }>();
+  for (const item of props.bucketItems ?? []) {
+    if (!item.targetDate) continue;
+    const info = getIsoWeekInfoUTC(item.targetDate);
+    const key = `${info.year}-W${info.week}`;
+    const existing = acc.get(key) ?? { count: 0, planned: false, done: false, dropped: false };
+    existing.count += 1;
+    if (item.status === 'done') existing.done = true;
+    else if (item.status === 'dropped') existing.dropped = true;
+    else existing.planned = true;
+    acc.set(key, existing);
+  }
+
+  const out = new Map<string, BucketMarker>();
+  for (const [key, meta] of acc.entries()) {
+    // If multiple statuses exist in the same week, bias towards "planned" so
+    // future intent stands out on the canvas.
+    const colorClass = meta.planned
+      ? 'bg-primary-500/80'
+      : (meta.done ? 'bg-emerald-500/80' : 'bg-muted/70');
+    out.set(key, { count: meta.count, colorClass });
+  }
+  return out;
+});
+
+const bucketMarkerForKey = (key: string) => bucketMarkers.value.get(key) ?? null;
+
 const hoveredKeyLocal = ref<string | null>(null);
 
 const isKeyHovered = (key: string) => {
@@ -507,34 +514,39 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
               >
                 <template v-for="col1 in COLS" :key="`${row.year}-${col1}`">
                   <template v-if="weekForCol(row, col1) !== null">
-                    <UTooltip>
-                      <template #content>
-                        <span class="text-xs font-medium text-default whitespace-nowrap">
-                          {{ weekTooltipText(row.year, weekForColUnsafe(row, col1)) }}
-                        </span>
-                      </template>
-                      <button
-                        type="button"
-                        class="relative box-border h-[14px] w-[14px] rounded-full border border-solid border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                        :class="isKeyHovered(weekKey(row.year, weekForColUnsafe(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
-                        @mouseenter="handleTileEnter(row.year, weekForColUnsafe(row, col1))"
-                        @mouseleave="handleTileLeave(row.year, weekForColUnsafe(row, col1))"
-                        @click="handleTileClick(row.year, weekForColUnsafe(row, col1))"
+                    <button
+                      type="button"
+                      class="relative box-border h-[14px] w-[14px] rounded-full border border-dotted border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      :class="isKeyHovered(weekKey(row.year, weekForColUnsafe(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
+                      @mouseenter="handleTileEnter(row.year, weekForColUnsafe(row, col1))"
+                      @mouseleave="handleTileLeave(row.year, weekForColUnsafe(row, col1))"
+                      @click="handleTileClick(row.year, weekForColUnsafe(row, col1))"
+                    >
+                      <span
+                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 0"
+                        class="absolute inset-0 flex items-center justify-center text-[11px] text-muted"
                       >
-                        <span
-                          v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 0"
-                          class="absolute inset-0 flex items-center justify-center text-[11px] text-muted"
-                        >
-                          ✦
-                        </span>
-                        <span
-                          v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 1"
-                          class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
-                        >
-                          {{ eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) }}
-                        </span>
-                      </button>
-                    </UTooltip>
+                        ✦
+                      </span>
+                      <span
+                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 1"
+                        class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
+                      >
+                        {{ eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) }}
+                      </span>
+
+                      <span
+                        v-if="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))"
+                        class="absolute bottom-0.5 left-0.5 h-1.5 w-1.5 rounded-full"
+                        :class="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.colorClass"
+                      />
+                      <span
+                        v-if="(bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count ?? 0) > 1"
+                        class="absolute -bottom-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
+                      >
+                        {{ bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count }}
+                      </span>
+                    </button>
                   </template>
                   <div v-else class="h-[14px] w-[14px]" aria-hidden="true"></div>
                 </template>

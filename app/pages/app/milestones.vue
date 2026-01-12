@@ -17,7 +17,23 @@ const {
   loading: prefsLoading
 } = useUserPreferences();
 
-const { phases, events, loading, dataReady, load, createPhase, updatePhase, deletePhase, createEvent, updateEvent, deleteEvent } = useMilestonesData();
+const {
+  phases,
+  events,
+  bucketItems,
+  loading,
+  dataReady,
+  load,
+  createPhase,
+  updatePhase,
+  deletePhase,
+  createEvent,
+  updateEvent,
+  deleteEvent,
+  createBucketItem,
+  updateBucketItem,
+  deleteBucketItem
+} = useMilestonesData();
 
 const birthDateReady = computed(() => !!milestonesBirthDate.value);
 const birthDateForCanvas = computed(() => milestonesBirthDate.value ?? '1970-01-01');
@@ -44,8 +60,13 @@ const eventModalMode = ref<'create' | 'edit'>('create');
 const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 
+const bucketModalOpen = ref(false);
+const bucketModalMode = ref<'create' | 'edit'>('create');
+const editingBucketItemId = ref<string | null>(null);
+
 const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
 const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
+const editingBucketItem = computed(() => bucketItems.value.find((it) => it.id === editingBucketItemId.value) ?? null);
 
 const openCreatePhase = () => {
   editingPhaseId.value = null;
@@ -86,6 +107,17 @@ const openEditEvent = (id: string) => {
   eventModalOpen.value = true;
 };
 
+const openCreateBucketItem = () => {
+  editingBucketItemId.value = null;
+  bucketModalMode.value = 'create';
+  bucketModalOpen.value = true;
+};
+const openEditBucketItem = (id: string) => {
+  editingBucketItemId.value = id;
+  bucketModalMode.value = 'edit';
+  bucketModalOpen.value = true;
+};
+
 const handleSaveEvent = async (payload: any) => {
   if (payload?.id && payload?.patch) {
     await updateEvent(payload.id, payload.patch);
@@ -97,6 +129,19 @@ const handleSaveEvent = async (payload: any) => {
 };
 const handleDeleteEvent = async (id: string) => {
   await deleteEvent(id);
+};
+
+const handleSaveBucketItem = async (payload: any) => {
+  if (payload?.id && payload?.patch) {
+    await updateBucketItem(payload.id, payload.patch);
+    return;
+  }
+  if (payload?.create) {
+    await createBucketItem(payload.create);
+  }
+};
+const handleDeleteBucketItem = async (id: string) => {
+  await deleteBucketItem(id);
 };
 
 const handleCanvasSelectWeek = (payload: { defaultEventDate: string }) => {
@@ -280,6 +325,7 @@ const handleConfirm = () => {
 	            :time-zone="milestonesTimeZone"
             :phases="phases"
             :events="events"
+            :bucket-items="bucketItems"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-week-key="hoveredWeekKey"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
@@ -305,6 +351,7 @@ const handleConfirm = () => {
 	                <MilestonesRightPanel
 	                  :phases="phases"
 	                  :events="events"
+	                  :bucket-items="bucketItems"
 	                  :hovered-phase-id="hoveredPhaseId"
 	                  :hovered-week-key="hoveredWeekKey"
 	                  @hover-phase="hoveredPhaseId = $event"
@@ -313,6 +360,8 @@ const handleConfirm = () => {
 	                  @edit-phase="openEditPhase"
 	                  @create-event="openCreateEvent"
 	                  @edit-event="openEditEvent"
+	                  @create-bucket-item="openCreateBucketItem"
+	                  @edit-bucket-item="openEditBucketItem"
 	                />
 	              </div>
 	            </div>
@@ -337,6 +386,14 @@ const handleConfirm = () => {
         :default-date="eventModalDefaultDate"
         @save="handleSaveEvent"
         @delete="handleDeleteEvent"
+      />
+
+      <BucketItemModal
+        v-model:open="bucketModalOpen"
+        :mode="bucketModalMode"
+        :item="editingBucketItem"
+        @save="handleSaveBucketItem"
+        @delete="handleDeleteBucketItem"
       />
     </ClientOnly>
   </section>
