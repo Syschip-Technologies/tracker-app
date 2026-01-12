@@ -535,6 +535,7 @@ const canPageLeft = computed(() => windowStart.value > sliderMin.value);
 const canPageRight = computed(() => windowStart.value < sliderMax.value);
 
 const timelineMeasured = useState<boolean>('habits.timeline.measured', () => false);
+const firstLoadComplete = useState<boolean>('habits.ui.firstLoadComplete', () => false);
 const entriesPrimedForHabits = computed(() => {
   const list = habits.value ?? [];
   if (!list.length) return true;
@@ -544,22 +545,23 @@ const entriesPrimedForHabits = computed(() => {
 
 const loading = computed(() => {
   const noHabits = habits.value.length === 0;
+  const isFirstLoad = !firstLoadComplete.value;
 
   // Initial load while we have no habits yet.
-  if (habitsLoading.value && noHabits) {
+  if (isFirstLoad && habitsLoading.value && noHabits) {
     return true;
   }
 
   // Keep the skeleton visible until we have entry lists for every habit.
   // This prevents a first-frame flash of "empty" rows in default colors.
-  if (!noHabits && !entriesPrimedForHabits.value) {
+  if (isFirstLoad && !noHabits && !entriesPrimedForHabits.value) {
     return true;
   }
 
   // Keep the skeleton visible until the timeline has a measured width.
   // This prevents repeated layout shifts while the header snaps to its
   // computed day window.
-  if (!noHabits && !timelineMeasured.value) {
+  if (isFirstLoad && !noHabits && !timelineMeasured.value) {
     return true;
   }
 
@@ -606,8 +608,6 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
     ensureWindowPinnedToToday();
     return;
   }
-  const diff = Math.abs(containerWidth - lastMeasuredWidth);
-  if (!options.force && diff < 4) return;
   lastMeasuredWidth = containerWidth;
 
   const total = allDays.value.length;
@@ -626,6 +626,10 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   // Max number of day slots that keeps gap at or below DAY_GAP_PX.
   const rawCount = Math.floor((containerWidth + DAY_GAP_PX) / TILE_SLOT_PX);
   const nextCount = Math.min(Math.max(rawCount, 1), total);
+
+  if (!options.force && nextCount === visibleCount.value) {
+    return;
+  }
 
   visibleCount.value = nextCount;
 
@@ -688,15 +692,6 @@ const syncEntriesForRange = async () => {
 };
 
 onMounted(async () => {
-  // Ensure habits list is loaded using shared cached loader.
-  await habitsApi.refresh({ silent: habits.value.length > 0 });
-
-  // Kick off entries fetch for the current visible range as early as
-  // possible so that badges and colors are ready by the time we drop
-  // the skeleton. The loading flag above will keep the skeleton
-  // visible while this initial fetch is in progress.
-  syncEntriesForRange();
-
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -717,6 +712,19 @@ onMounted(async () => {
     timelineMeasured.value = true;
     recomputeVisibleCount(0, { force: true });
   }
+
+  // After measuring layout, refresh habits/entries.
+  const hasCachedHabits = habits.value.length > 0;
+  const refreshPromise = habitsApi.refresh({ silent: hasCachedHabits });
+  if (!hasCachedHabits) {
+    await refreshPromise;
+  } else {
+    void refreshPromise;
+  }
+
+  // Kick off entries fetch; on first load this is what should keep the
+  // skeleton visible, but on view switches we want instant rendering.
+  void syncEntriesForRange();
 });
 
 watch(loading, async (isLoading, wasLoading) => {
@@ -730,6 +738,23 @@ watch(loading, async (isLoading, wasLoading) => {
   const width = el.getBoundingClientRect().width;
   recomputeVisibleCount(width, { force: true });
 }, { flush: 'post' });
+
+watch(
+  () => [habitsLoading.value, habits.value.length, entriesPrimedForHabits.value, timelineMeasured.value] as const,
+  ([isHabitsLoading, habitCount, primed, measured]) => {
+    if (firstLoadComplete.value) return;
+    if (isHabitsLoading) return;
+    if (!measured) return;
+    if (habitCount === 0) {
+      firstLoadComplete.value = true;
+      return;
+    }
+    if (primed) {
+      firstLoadComplete.value = true;
+    }
+  },
+  { immediate: true }
+);
 
 onBeforeMount(() => {
   // For a fresh session (full reload / first visit), pin the window so
@@ -2323,7 +2348,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
             <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-default/40">
               <div
                 ref="timelineRef"
-                class="relative px-5"
+                class="relative px-5 overflow-x-hidden"
               >
                 <div class="relative">
                   <div class="space-y-2 relative">
@@ -2479,7 +2504,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
               <!-- Tiles -->
               <div class="grid items-center border-t border-default/60">
                 <div class="relative h-full">
-                  <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
+                  <div class="habit-timeline-grid relative grid gap-0 h-full overflow-x-hidden" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
                       v-if="spansForHabit(habit).length"
