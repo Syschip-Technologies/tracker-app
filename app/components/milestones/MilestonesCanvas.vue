@@ -112,6 +112,7 @@ type YearRow = {
 
 const viewportEl = ref<HTMLElement | null>(null);
 const innerEl = ref<HTMLElement | null>(null);
+const scrollbarEl = ref<HTMLElement | null>(null);
 const canvasWidthPx = ref(0);
 onMounted(() => {
   if (!import.meta.client) return;
@@ -129,6 +130,40 @@ const showHorizontalScrollbar = computed(() => {
   // Only show a scrollbar when the viewport is too narrow to display the full
   // 53-week grid even at the minimum gap.
   return canvasWidthPx.value > 0 && canvasWidthPx.value < MIN_FRAME_WIDTH_PX;
+});
+
+onMounted(() => {
+  if (!import.meta.client) return;
+  const main = viewportEl.value;
+  const bar = scrollbarEl.value;
+  if (!main || !bar) return;
+
+  let syncing = false;
+  const syncFromMain = () => {
+    if (syncing) return;
+    syncing = true;
+    bar.scrollLeft = main.scrollLeft;
+    requestAnimationFrame(() => {
+      syncing = false;
+    });
+  };
+  const syncFromBar = () => {
+    if (syncing) return;
+    syncing = true;
+    main.scrollLeft = bar.scrollLeft;
+    requestAnimationFrame(() => {
+      syncing = false;
+    });
+  };
+
+  main.addEventListener('scroll', syncFromMain, { passive: true });
+  bar.addEventListener('scroll', syncFromBar, { passive: true });
+  bar.scrollLeft = main.scrollLeft;
+
+  onBeforeUnmount(() => {
+    main.removeEventListener('scroll', syncFromMain);
+    bar.removeEventListener('scroll', syncFromBar);
+  });
 });
 
 const rowYears = computed(() => {
@@ -520,17 +555,17 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 </script>
 
 <template>
-  <div
-    ref="viewportEl"
-    class="milestones-canvas w-full overflow-x-auto"
-    :class="showHorizontalScrollbar ? 'milestones-canvas--show-scrollbar' : 'milestones-canvas--hide-scrollbar'"
-    @scroll="clearHoverTooltip"
-  >
+  <div class="relative">
     <div
-      ref="innerEl"
-      class="relative mx-auto"
-      :style="{ width: frameWidthPx + 'px' }"
+      ref="viewportEl"
+      class="milestones-canvas milestones-canvas--hide-scrollbar w-full overflow-x-auto"
+      @scroll="clearHoverTooltip"
     >
+      <div
+        ref="innerEl"
+        class="relative mx-auto"
+        :style="{ width: frameWidthPx + 'px' }"
+      >
       <!-- Single lightweight tooltip (avoid 4k tooltip components) -->
       <div
         v-if="hoverTooltip"
@@ -681,6 +716,21 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           </div>
         </div>
       </div>
+      </div>
+    </div>
+
+    <!-- Sticky horizontal scrollbar helper (keeps horizontal scrolling accessible) -->
+    <div
+      v-if="showHorizontalScrollbar"
+      class="milestones-scrollbar sticky bottom-0 z-40 w-full bg-default/85 backdrop-blur-sm ring-1 ring-default/10"
+    >
+      <div
+        ref="scrollbarEl"
+        class="milestones-scrollbar__inner h-4 w-full overflow-x-auto overflow-y-hidden"
+        aria-hidden="true"
+      >
+        <div :style="{ width: frameWidthPx + 'px', height: '1px' }"></div>
+      </div>
     </div>
   </div>
 </template>
@@ -695,13 +745,13 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
   height: 0;
 }
 
-.milestones-canvas--show-scrollbar {
-  scrollbar-width: auto;
+.milestones-scrollbar__inner {
+  scrollbar-width: thin;
 }
-.milestones-canvas--show-scrollbar::-webkit-scrollbar:horizontal {
+.milestones-scrollbar__inner::-webkit-scrollbar:horizontal {
   height: 10px;
 }
-.milestones-canvas--show-scrollbar::-webkit-scrollbar:vertical {
-  width: 0;
+.milestones-scrollbar__inner::-webkit-scrollbar:vertical {
+  width: 0px;
 }
 </style>
