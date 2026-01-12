@@ -5,6 +5,7 @@ import {
   getIsoWeekInfoUTC,
   parseDateKeyToUTC,
   utcDateToDateKey,
+  weekEndUTC,
   weekStartUTC,
   weeksInIsoYear
 } from '~~/lib/domain/milestonesLayout';
@@ -48,6 +49,29 @@ const addYearsUTC = (dateKey: string, years: number) => {
   const next = new Date(base.getTime());
   next.setUTCFullYear(next.getUTCFullYear() + years);
   return utcDateToDateKey(next);
+};
+
+const formatMonthDay = (dateKey: string) => {
+  const dt = parseDateKeyToUTC(dateKey);
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dt);
+};
+
+const formatWeekRange = (startKey: string, endKey: string) => {
+  const start = parseDateKeyToUTC(startKey);
+  const end = parseDateKeyToUTC(endKey);
+  const sameMonth = start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth();
+  if (sameMonth) {
+    const startLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(start);
+    const endDay = new Intl.DateTimeFormat(undefined, { day: 'numeric' }).format(end);
+    return `${startLabel}–${endDay}`;
+  }
+  return `${formatMonthDay(startKey)}–${formatMonthDay(endKey)}`;
+};
+
+const weekTooltipText = (isoYear: number, week: number) => {
+  const startKey = utcDateToDateKey(weekStartUTC(isoYear, week));
+  const endKey = utcDateToDateKey(weekEndUTC(isoYear, week));
+  return `W${week} · ${formatWeekRange(startKey, endKey)}`;
 };
 
 const birthInfo = computed(() => getIsoWeekInfoUTC(props.birthDate));
@@ -448,7 +472,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           :d="pipePathD"
           fill="none"
           stroke="currentColor"
-          class="text-muted/45 dark:text-muted/25"
+          class="text-muted/35 dark:text-muted/25"
           :stroke-width="PIPE_H_PX"
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -456,12 +480,18 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
       </svg>
 
       <div class="flex flex-col" :style="{ gap: ROW_GAP_PX + 'px' }">
-        <div
-          v-for="row in rows"
-          :key="row.id"
-          class="grid items-center"
-          :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
-        >
+        <div v-for="row in rows" :key="row.id" class="relative" :style="{ height: ROW_PX + 'px' }">
+          <!-- ribbon background spans the full frame, including gutters -->
+          <div
+            class="absolute left-0 right-0 top-0 rounded-md bg-muted/30 dark:bg-muted/20"
+            :style="{ height: RIBBON_PX + 'px' }"
+            aria-hidden="true"
+          />
+
+          <div
+            class="relative z-10 grid items-center"
+            :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
+          >
           <!-- left gutter -->
           <div class="flex items-center justify-start">
             <div v-if="row.labelSide === 'left'" class="flex flex-col gap-0.5">
@@ -479,7 +509,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
             <div class="relative" :style="{ width: gridWidthPx + 'px', height: ROW_PX + 'px' }">
               <!-- phase ribbon -->
               <div
-                class="absolute left-0 right-0 top-0 rounded-md bg-muted/30 dark:bg-muted/20"
+                class="absolute left-0 right-0 top-0"
                 :style="{ height: RIBBON_PX + 'px' }"
               >
                 <div
@@ -514,39 +544,44 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
               >
                 <template v-for="col1 in COLS" :key="`${row.year}-${col1}`">
                   <template v-if="weekForCol(row, col1) !== null">
-                    <button
-                      type="button"
-                      class="relative box-border h-[14px] w-[14px] rounded-full border border-dotted border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                      :class="isKeyHovered(weekKey(row.year, weekForColUnsafe(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
-                      @mouseenter="handleTileEnter(row.year, weekForColUnsafe(row, col1))"
-                      @mouseleave="handleTileLeave(row.year, weekForColUnsafe(row, col1))"
-                      @click="handleTileClick(row.year, weekForColUnsafe(row, col1))"
+                    <UTooltip
+                      :text="weekTooltipText(row.year, weekForColUnsafe(row, col1))"
+                      :content="{ side: 'top' }"
                     >
-                      <span
-                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 0"
-                        class="absolute inset-0 flex items-center justify-center text-[11px] text-muted"
+                      <button
+                        type="button"
+                        class="relative box-border h-[14px] w-[14px] rounded-full border border-solid border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                        :class="isKeyHovered(weekKey(row.year, weekForColUnsafe(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
+                        @mouseenter="handleTileEnter(row.year, weekForColUnsafe(row, col1))"
+                        @mouseleave="handleTileLeave(row.year, weekForColUnsafe(row, col1))"
+                        @click="handleTileClick(row.year, weekForColUnsafe(row, col1))"
                       >
-                        ✦
-                      </span>
-                      <span
-                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 1"
-                        class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
-                      >
-                        {{ eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) }}
-                      </span>
+                        <span
+                          v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 0"
+                          class="absolute inset-0 flex items-center justify-center text-[11px] text-muted"
+                        >
+                          ✦
+                        </span>
+                        <span
+                          v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 1"
+                          class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
+                        >
+                          {{ eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) }}
+                        </span>
 
-                      <span
-                        v-if="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))"
-                        class="absolute bottom-0.5 left-0.5 h-1.5 w-1.5 rounded-full"
-                        :class="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.colorClass"
-                      />
-                      <span
-                        v-if="(bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count ?? 0) > 1"
-                        class="absolute -bottom-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
-                      >
-                        {{ bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count }}
-                      </span>
-                    </button>
+                        <span
+                          v-if="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))"
+                          class="absolute bottom-0.5 left-0.5 h-1.5 w-1.5 rounded-full"
+                          :class="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.colorClass"
+                        />
+                        <span
+                          v-if="(bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count ?? 0) > 1"
+                          class="absolute -bottom-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
+                        >
+                          {{ bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count }}
+                        </span>
+                      </button>
+                    </UTooltip>
                   </template>
                   <div v-else class="h-[14px] w-[14px]" aria-hidden="true"></div>
                 </template>
@@ -564,6 +599,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
                 Age {{ labelForRow(row).age }}
               </div>
             </div>
+          </div>
           </div>
         </div>
       </div>
