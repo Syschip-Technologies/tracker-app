@@ -1414,18 +1414,7 @@ const tileFillClipH = (fill: number | undefined) => {
 };
 
 const BAND_OVERHANG_PX = 7; // extra width beyond end rings (px per side)
-
-const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
-  const days = Math.max(1, span.endIndex - span.startIndex + 1);
-  const base = days * DAY_WIDTH_PX + Math.max(0, days - 1) * DAY_GAP_PX;
-  return base + (2 * BAND_OVERHANG_PX);
-};
-
-const bandBoxStyle = (span: HabitPeriodSpan) => ({
-  left: '50%',
-  width: `${bandBoxWidthPx(span)}px`,
-  transform: 'translate(-50%, -50%)'
-});
+const BAND_OPEN_OVERHANG_PX = 12; // extra overhang when the band is open-ended (partial/future)
 
 const bandLeftOpen = (span: HabitPeriodSpan): boolean => {
   if (!!span.partialLeft) return true;
@@ -1434,6 +1423,26 @@ const bandLeftOpen = (span: HabitPeriodSpan): boolean => {
 
 const bandRightOpen = (span: HabitPeriodSpan): boolean =>
   !!span.partialRight || span.end > todayKey.value;
+
+const bandOverhangLeftPx = (span: HabitPeriodSpan) => (bandLeftOpen(span) ? BAND_OPEN_OVERHANG_PX : BAND_OVERHANG_PX);
+const bandOverhangRightPx = (span: HabitPeriodSpan) => (bandRightOpen(span) ? BAND_OPEN_OVERHANG_PX : BAND_OVERHANG_PX);
+
+const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
+  const days = Math.max(1, span.endIndex - span.startIndex + 1);
+  const base = days * DAY_WIDTH_PX + Math.max(0, days - 1) * DAY_GAP_PX;
+  return base + bandOverhangLeftPx(span) + bandOverhangRightPx(span);
+};
+
+const bandBoxStyle = (span: HabitPeriodSpan) => {
+  const leftOver = bandOverhangLeftPx(span);
+  const rightOver = bandOverhangRightPx(span);
+  const shiftPx = (rightOver - leftOver) / 2;
+  return {
+    left: shiftPx === 0 ? '50%' : `calc(50% + ${shiftPx}px)`,
+    width: `${bandBoxWidthPx(span)}px`,
+    transform: 'translate(-50%, -50%)'
+  };
+};
 
 const bandOutlineClass = (span: HabitPeriodSpan): string => {
   const leftOpen = bandLeftOpen(span);
