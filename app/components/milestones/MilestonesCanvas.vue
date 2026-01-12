@@ -522,7 +522,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 <template>
   <div
     ref="viewportEl"
-    class="milestones-canvas w-full h-full overflow-x-auto overflow-y-visible"
+    class="milestones-canvas w-full overflow-x-auto"
     :class="showHorizontalScrollbar ? 'milestones-canvas--show-scrollbar' : 'milestones-canvas--hide-scrollbar'"
     @scroll="clearHoverTooltip"
   >
@@ -698,7 +698,10 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 .milestones-canvas--show-scrollbar {
   scrollbar-width: auto;
 }
-.milestones-canvas--show-scrollbar::-webkit-scrollbar {
+.milestones-canvas--show-scrollbar::-webkit-scrollbar:horizontal {
   height: 10px;
+}
+.milestones-canvas--show-scrollbar::-webkit-scrollbar:vertical {
+  width: 0;
 }
 </style>
