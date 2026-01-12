@@ -39,6 +39,7 @@ const ROW_PX = RIBBON_PX + CELL_PX;
 // placeholder in column 53 so week numbers stay vertically aligned.
 const COLS = 53;
 const GUTTER_PX = 56;
+const MIN_FRAME_WIDTH_PX = (COLS * CELL_PX) + (GUTTER_PX * 2);
 const MIN_GAP_PX = 0;
 const MAX_GAP_PX = 16;
 const MAX_LIFESPAN_YEARS = 120;
@@ -69,9 +70,21 @@ const formatWeekRange = (startKey: string, endKey: string) => {
   return `${formatMonthDay(startKey)}–${formatMonthDay(endKey)}`;
 };
 
-const weekTooltipText = (isoYear: number, week: number) => {
-  const startKey = utcDateToDateKey(weekStartUTC(isoYear, week));
-  const endKey = utcDateToDateKey(weekEndUTC(isoYear, week));
+const clampWeekRangeToCalendarYear = (calendarYear: number, isoYear: number, week: number) => {
+  const start = weekStartUTC(isoYear, week);
+  const end = weekEndUTC(isoYear, week);
+  const yearStart = parseDateKeyToUTC(`${calendarYear}-01-01`);
+  const yearEnd = parseDateKeyToUTC(`${calendarYear}-12-31`);
+  const clampedStart = new Date(Math.max(start.getTime(), yearStart.getTime()));
+  const clampedEnd = new Date(Math.min(end.getTime(), yearEnd.getTime()));
+  return {
+    startKey: utcDateToDateKey(clampedStart),
+    endKey: utcDateToDateKey(clampedEnd)
+  };
+};
+
+const weekTooltipText = (calendarYear: number, isoYear: number, week: number) => {
+  const { startKey, endKey } = clampWeekRangeToCalendarYear(calendarYear, isoYear, week);
   return `W${week} · ${formatWeekRange(startKey, endKey)}`;
 };
 
@@ -112,6 +125,12 @@ onMounted(() => {
   onBeforeUnmount(() => ro.disconnect());
 });
 
+const showHorizontalScrollbar = computed(() => {
+  // Only show a scrollbar when the viewport is too narrow to display the full
+  // 53-week grid even at the minimum gap.
+  return canvasWidthPx.value > 0 && canvasWidthPx.value < MIN_FRAME_WIDTH_PX;
+});
+
 const rowYears = computed(() => {
   const start = birthWeekYear.value;
   const end = endInfo.value.year;
@@ -146,7 +165,8 @@ const baseRows = computed<YearRow[]>(() => {
     const rowEnd = year === endYear ? clampWeekForYear(year, endWeek) : maxWeeks;
     if (rowEnd < rowStart) return;
 
-    const direction: YearRow['direction'] = rowIndex % 2 === 0 ? 'ltr' : 'rtl';
+    // Alternate direction based on rendered rows (robust even if rows are skipped).
+    const direction: YearRow['direction'] = out.length % 2 === 0 ? 'ltr' : 'rtl';
     const labelSide: YearRow['labelSide'] = direction === 'ltr' ? 'left' : 'right';
 
     out.push({
@@ -462,7 +482,7 @@ const handleTileEnter = (evt: MouseEvent, weekYear: number, week: number) => {
   const key = `${weekYear}-W${week}`;
   hoveredKeyLocal.value = key;
   emit('hover-week', key);
-  setHoverTooltipFromEvent(evt, weekTooltipText(weekYear, week));
+  setHoverTooltipFromEvent(evt, weekTooltipText(weekYear, weekYear, week));
 };
 
 const handleTileLeave = (weekYear: number, week: number) => {
@@ -472,12 +492,12 @@ const handleTileLeave = (weekYear: number, week: number) => {
 };
 
 const handleTileClick = (weekYear: number, week: number) => {
-  const start = weekStartUTC(weekYear, week);
+  const { startKey } = clampWeekRangeToCalendarYear(weekYear, weekYear, week);
   emit('select-week', {
     weekKey: `${weekYear}-W${week}`,
     weekYear,
     week,
-    defaultEventDate: start.toISOString().slice(0, 10)
+    defaultEventDate: startKey
   });
 };
 
@@ -503,6 +523,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
   <div
     ref="viewportEl"
     class="milestones-canvas w-full h-full overflow-x-auto overflow-y-visible"
+    :class="showHorizontalScrollbar ? 'milestones-canvas--show-scrollbar' : 'milestones-canvas--hide-scrollbar'"
     @scroll="clearHoverTooltip"
   >
     <div
@@ -665,12 +686,19 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 </template>
 
 <style scoped>
-.milestones-canvas {
+.milestones-canvas--hide-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-.milestones-canvas::-webkit-scrollbar {
+.milestones-canvas--hide-scrollbar::-webkit-scrollbar {
   width: 0;
   height: 0;
+}
+
+.milestones-canvas--show-scrollbar {
+  scrollbar-width: auto;
+}
+.milestones-canvas--show-scrollbar::-webkit-scrollbar {
+  height: 10px;
 }
 </style>
