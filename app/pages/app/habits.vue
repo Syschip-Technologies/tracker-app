@@ -13,7 +13,7 @@ const { habitsShowTotalStreak, habitsShowProgressRings, habitsTileStyle } = useU
 const { removeHabit } = useHabitsManager();
 const habitsApi = useHabitsApi();
 const { items: habits, loading: habitsLoading } = habitsApi;
-const { byDate, fetchEntries, loading: entriesLoading } = useHabitEntries();
+const { map: entriesMap, byDate, fetchEntries, loading: entriesLoading } = useHabitEntries();
 const { openEdit: openEditHabit } = useAddHabit();
 
 const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
@@ -534,20 +534,32 @@ const sliderValue = computed({
 const canPageLeft = computed(() => windowStart.value > sliderMin.value);
 const canPageRight = computed(() => windowStart.value < sliderMax.value);
 
+const timelineMeasured = useState<boolean>('habits.timeline.measured', () => false);
+const entriesPrimedForHabits = computed(() => {
+  const list = habits.value ?? [];
+  if (!list.length) return true;
+  const m = entriesMap.value || {};
+  return list.every((habit) => Object.prototype.hasOwnProperty.call(m, habit.id));
+});
+
 const loading = computed(() => {
   const noHabits = habits.value.length === 0;
-  const hasAnyEntry = Object.keys(byDate.value).length > 0;
 
   // Initial load while we have no habits yet.
   if (habitsLoading.value && noHabits) {
     return true;
   }
 
-  // Keep the skeleton visible while the first entries fetch is in
-  // flight and we don't yet have any entry data to render badges or
-  // colors. Once we have some entry data cached, further background
-  // refreshes won't block the UI.
-  if (entriesLoading.value && !hasAnyEntry) {
+  // Keep the skeleton visible until we have entry lists for every habit.
+  // This prevents a first-frame flash of "empty" rows in default colors.
+  if (!noHabits && !entriesPrimedForHabits.value) {
+    return true;
+  }
+
+  // Keep the skeleton visible until the timeline has a measured width.
+  // This prevents repeated layout shifts while the header snaps to its
+  // computed day window.
+  if (!noHabits && !timelineMeasured.value) {
     return true;
   }
 
@@ -582,6 +594,7 @@ let lastMeasuredWidth = 0;
 let resizeObserver: ResizeObserver | null = null;
 
 const recomputeVisibleCount = (containerWidth: number, options: { force?: boolean } = {}) => {
+  if (containerWidth > 0) timelineMeasured.value = true;
   if (!containerWidth) {
     // Degenerate case: fall back to a reasonable trailing window.
     const total = allDays.value.length;
@@ -701,9 +714,22 @@ onMounted(async () => {
     }
     recomputeVisibleCount(width, { force: true });
   } else {
+    timelineMeasured.value = true;
     recomputeVisibleCount(0, { force: true });
   }
 });
+
+watch(loading, async (isLoading, wasLoading) => {
+  if (isLoading || !wasLoading) return;
+  await nextTick();
+  const el = timelineRef.value;
+  if (!el) {
+    timelineMeasured.value = true;
+    return;
+  }
+  const width = el.getBoundingClientRect().width;
+  recomputeVisibleCount(width, { force: true });
+}, { flush: 'post' });
 
 onBeforeMount(() => {
   // For a fresh session (full reload / first visit), pin the window so
@@ -2037,13 +2063,13 @@ const pageRight = () => {
 
 const timelineColsStyle = computed(() => {
   const count = visibleDays.value.length || 0;
-  if (!count) return {};
-  return {
-    gridTemplateColumns: `repeat(${count}, ${DAY_WIDTH_PX}px)`,
+  const base: Record<string, any> = {
     columnGap: `${DAY_GAP_PX}px`,
     justifyContent: 'center',
     ['--habit-day-gap' as any]: `${DAY_GAP_PX}px`
   };
+  if (!count) return base;
+  return { ...base, gridTemplateColumns: `repeat(${count}, ${DAY_WIDTH_PX}px)` };
 });
 
 
@@ -2254,18 +2280,6 @@ const confirmDeleteHabit = async (habit: Habit) => {
         </div>
       </template>
 
-      <div v-if="loading" class="px-4 sm:px-6 lg:px-8 py-8">
-        <div class="space-y-4">
-          <div class="flex items-center gap-3">
-            <USkeleton class="h-6 w-36" />
-            <USkeleton class="h-6 w-20" />
-          </div>
-          <USkeleton class="h-24 w-full" />
-          <USkeleton class="h-24 w-full" />
-          <USkeleton class="h-24 w-2/3" />
-        </div>
-      </div>
-
       <DeleteHabitConfirmModal
         v-model:open="deleteConfirmOpen"
         :habit="deleteConfirmHabit"
@@ -2273,10 +2287,20 @@ const confirmDeleteHabit = async (habit: Habit) => {
         @confirm="confirmDeleteHabit"
       />
 
-      <div
-        :class="loading ? 'opacity-0 pointer-events-none' : ''"
-      >
-          <div>
+      <div class="relative">
+        <div v-if="loading" class="absolute inset-0 z-40 bg-default px-4 sm:px-6 lg:px-8 py-8">
+          <div class="space-y-4">
+            <div class="flex items-center gap-3">
+              <USkeleton class="h-6 w-36" />
+              <USkeleton class="h-6 w-20" />
+            </div>
+            <USkeleton class="h-24 w-full" />
+            <USkeleton class="h-24 w-full" />
+            <USkeleton class="h-24 w-2/3" />
+          </div>
+        </div>
+
+        <div :class="loading ? 'invisible' : ''">
           <div class="grid grid-cols-[minmax(12rem,max-content)_minmax(0,1fr)]">
             <!-- Header row -->
             <div
@@ -2350,24 +2374,24 @@ const confirmDeleteHabit = async (habit: Habit) => {
                   </div>
                 </div>
               </div>
-                <UButton
-                  icon="i-lucide-chevron-left"
-                  color="primary"
-                  variant="ghost"
-                  size="xs"
-                  :disabled="!canPageLeft"
-                  class="absolute left-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
-                  @click="pageLeft"
-                />
-                <UButton
-                  icon="i-lucide-chevron-right"
-                  color="primary"
-                  variant="ghost"
-                  size="xs"
-                  :disabled="!canPageRight"
-                  class="absolute right-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
-                  @click="pageRight"
-                />
+              <UButton
+                icon="i-lucide-chevron-left"
+                color="primary"
+                variant="ghost"
+                size="xs"
+                :disabled="!canPageLeft"
+                class="absolute left-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
+                @click="pageLeft"
+              />
+              <UButton
+                icon="i-lucide-chevron-right"
+                color="primary"
+                variant="ghost"
+                size="xs"
+                :disabled="!canPageRight"
+                class="absolute right-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
+                @click="pageRight"
+              />
               </div>
               <div class="px-2">
                 <div class="relative h-6">
@@ -2794,7 +2818,6 @@ const confirmDeleteHabit = async (habit: Habit) => {
               </div>
             </template>
           </div>
-        </div>
 
 	        <HabitDayModal
 	          v-model:open="modalOpen"
@@ -2809,6 +2832,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
 	          :habit="chartHabit"
 	        />
 	      </div>
+      </div>
 	    </ClientOnly>
 	  </section>
 </template>
