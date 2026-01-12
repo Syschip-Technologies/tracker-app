@@ -316,10 +316,10 @@ const smallestFullFitPreset = computed<Exclude<RecentPreset, 'all'> | null>(() =
   const habit = activeHabit.value;
   if (!habit) return null;
   const start = (meta.value?.minEntryDate ?? minEntryDateFromCache.value ?? (habit.startDate as DateKey));
-  // Use the last known entry date (when available) as the reference for
-  // determining which preset "fits all data". Using `today` can incorrectly
-  // force a wider default when the habit has no recent entries.
-  const to = (meta.value?.maxEntryDate ?? today.value);
+  // Always anchor to "today" for default range selection, even if the most
+  // recent logged entry is in the past (so the default range reflects the
+  // current date context, not only the last entry date).
+  const to = today.value;
   const candidates: Array<Exclude<RecentPreset, 'all'>> = ['1w', '1m', '3m', '6m', '1y'];
   for (const p of candidates) {
     // Never consider a preset that can't represent a single cadence window.

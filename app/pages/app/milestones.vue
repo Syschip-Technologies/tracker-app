@@ -37,6 +37,7 @@ const canvasReservedRight = computed(() => {
 const phaseModalOpen = ref(false);
 const phaseModalMode = ref<'create' | 'edit'>('create');
 const editingPhaseId = ref<string | null>(null);
+const phaseModalDefaultStartDate = ref<string | null>(null);
 
 const eventModalOpen = ref(false);
 const eventModalMode = ref<'create' | 'edit'>('create');
@@ -49,11 +50,13 @@ const editingEvent = computed(() => events.value.find((e) => e.id === editingEve
 const openCreatePhase = () => {
   editingPhaseId.value = null;
   phaseModalMode.value = 'create';
+  phaseModalDefaultStartDate.value = todayKey();
   phaseModalOpen.value = true;
 };
 const openEditPhase = (id: string) => {
   editingPhaseId.value = id;
   phaseModalMode.value = 'edit';
+  phaseModalDefaultStartDate.value = null;
   phaseModalOpen.value = true;
 };
 
@@ -317,10 +320,11 @@ const handleConfirm = () => {
 	        </div>
         </Transition>
 
-	      <PhaseModal
+      <PhaseModal
 	        v-model:open="phaseModalOpen"
 	        :mode="phaseModalMode"
         :phase="editingPhase"
+        :default-start-date="phaseModalDefaultStartDate"
         @save="handleSavePhase"
         @delete="handleDeletePhase"
       />
