@@ -1414,7 +1414,7 @@ const tileFillClipH = (fill: number | undefined) => {
 };
 
 const BAND_OVERHANG_PX = 7; // extra width beyond end rings (px per side)
-const BAND_OPEN_OVERHANG_PX = 12; // extra overhang when the band is open-ended (partial/future)
+const BAND_OPEN_OVERHANG_PX = 16; // extra overhang when the band is open-ended (partial/future)
 
 const bandLeftOpen = (span: HabitPeriodSpan): boolean => {
   if (!!span.partialLeft) return true;
@@ -2518,14 +2518,14 @@ const confirmDeleteHabit = async (habit: Habit) => {
 
               <!-- Tiles -->
               <div class="grid items-center border-t border-default/60">
-                <div class="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] h-full items-stretch">
+                <div class="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] h-full items-stretch overflow-x-hidden">
                   <div aria-hidden="true"></div>
                   <div class="relative h-full min-w-0">
-                    <div class="habit-timeline-grid relative grid gap-0 h-full overflow-x-hidden" :style="timelineColsStyle">
-                    <!-- Multi-day period bands -->
-                    <div
-                      v-if="spansForHabit(habit).length"
-                      class="absolute inset-0 grid items-center gap-0"
+                    <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
+                      <!-- Multi-day period bands -->
+                      <div
+                        v-if="spansForHabit(habit).length"
+                        class="absolute inset-0 grid items-center gap-0"
                       :style="timelineColsStyle"
                     >
                       <div
