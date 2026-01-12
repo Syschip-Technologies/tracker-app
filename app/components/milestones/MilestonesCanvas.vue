@@ -167,6 +167,27 @@ const rows = computed<YearRow[]>(() => {
   return baseRows.value;
 });
 
+type HoverTooltipState = { text: string; x: number; y: number };
+const hoverTooltip = ref<HoverTooltipState | null>(null);
+
+const setHoverTooltipFromEvent = (evt: MouseEvent, text: string) => {
+  if (!import.meta.client) return;
+  const target = evt.currentTarget as HTMLElement | null;
+  const container = innerEl.value;
+  if (!target || !container) return;
+  const t = target.getBoundingClientRect();
+  const c = container.getBoundingClientRect();
+  hoverTooltip.value = {
+    text,
+    x: t.left - c.left + (t.width / 2),
+    y: t.top - c.top
+  };
+};
+
+const clearHoverTooltip = () => {
+  hoverTooltip.value = null;
+};
+
 const xForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value) + (CELL_PX / 2);
 const yForRow = (rowIndex: number) => {
   // Keep the pipe centered on the week tiles row (not the full row).
@@ -370,6 +391,20 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
   return out;
 });
 
+const phaseSegmentsByRowId = computed(() => {
+  const map = new Map<string, RowPhaseSegment[]>();
+  for (const seg of phaseSegments.value) {
+    const list = map.get(seg.rowId) ?? [];
+    list.push(seg);
+    map.set(seg.rowId, list);
+  }
+  // Keep the DOM stable (less reflow) by sorting each row's segments.
+  for (const list of map.values()) {
+    list.sort((a, b) => (a.top - b.top) || (a.left - b.left) || a.id.localeCompare(b.id));
+  }
+  return map;
+});
+
 const eventCounts = computed(() => {
   const map = new Map<string, number>();
   for (const event of props.events ?? []) {
@@ -416,15 +451,17 @@ const isKeyHovered = (key: string) => {
   return key === hoveredKeyLocal.value || key === props.hoveredWeekKey;
 };
 
-const handleTileEnter = (weekYear: number, week: number) => {
+const handleTileEnter = (evt: MouseEvent, weekYear: number, week: number) => {
   const key = `${weekYear}-W${week}`;
   hoveredKeyLocal.value = key;
   emit('hover-week', key);
+  setHoverTooltipFromEvent(evt, weekTooltipText(weekYear, week));
 };
 
 const handleTileLeave = (weekYear: number, week: number) => {
   hoveredKeyLocal.value = null;
   emit('hover-week', null);
+  clearHoverTooltip();
 };
 
 const handleTileClick = (weekYear: number, week: number) => {

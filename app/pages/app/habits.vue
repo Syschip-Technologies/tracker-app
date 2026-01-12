@@ -2346,77 +2346,83 @@ const confirmDeleteHabit = async (habit: Habit) => {
               </div>
             </div>
             <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-default/40">
-              <div
-                ref="timelineRef"
-                class="relative px-5 overflow-x-hidden"
-              >
-                <div class="relative">
-                  <div class="space-y-2 relative">
-                    <!-- Month labels row -->
-                    <div
-                      class="grid gap-0"
-                      :style="timelineColsStyle"
-                    >
-                    <div
-                      v-for="span in monthSpans"
-                      :key="`${span.label}-${span.start}-${span.end}`"
-                      class="flex justify-center"
-                      :style="{ gridColumn: `${span.start + 1} / ${span.end + 2}` }"
-                    >
-                      <span
-                        class="text-md tracking-widest uppercase"
-                      >
-                        {{ span.label }}
-                      </span>
-                    </div>
-                  </div>
+              <div class="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center">
+                <div class="flex items-center justify-center">
+                  <UButton
+                    icon="i-lucide-chevron-left"
+                    color="primary"
+                    variant="ghost"
+                    size="xs"
+                    :disabled="!canPageLeft"
+                    class="backdrop-blur"
+                    @click="pageLeft"
+                  />
+                </div>
 
-                  <!-- Days of week + dates row -->
-                  <div
-                    class="habit-timeline-grid grid"
-                    :style="timelineColsStyle"
-                  >
-                    <div
-                      v-for="(d, idx) in visibleDays"
-                      :key="d"
-                      class="relative text-center"
-                    >
+                <div
+                  ref="timelineRef"
+                  class="relative min-w-0 overflow-x-hidden"
+                >
+                  <div class="relative">
+                    <div class="space-y-2 relative">
+                      <!-- Month labels row -->
                       <div
-                        v-if="isMonthBoundaryAt(idx)"
-                        class="absolute -top-full bottom-full left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
-                      />
-                      <div
-                        v-if="isWeekBoundaryAt(idx)"
-                        class="absolute top-0 bottom-0 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
-                      />
-                      <div class="text-xs text-muted">
-                        {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+                        class="grid gap-0"
+                        :style="timelineColsStyle"
+                      >
+                        <div
+                          v-for="span in monthSpans"
+                          :key="`${span.label}-${span.start}-${span.end}`"
+                          class="flex justify-center"
+                          :style="{ gridColumn: `${span.start + 1} / ${span.end + 2}` }"
+                        >
+                          <span class="text-md tracking-widest uppercase">
+                            {{ span.label }}
+                          </span>
+                        </div>
                       </div>
-                      <div class="text-sm font-semibold text-default">
-                        {{ new Date(d + 'T00:00:00').getDate() }}
+
+                      <!-- Days of week + dates row -->
+                      <div
+                        class="habit-timeline-grid grid"
+                        :style="timelineColsStyle"
+                      >
+                        <div
+                          v-for="(d, idx) in visibleDays"
+                          :key="d"
+                          class="relative text-center"
+                        >
+                          <div
+                            v-if="isMonthBoundaryAt(idx)"
+                            class="absolute -top-full bottom-full left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                          />
+                          <div
+                            v-if="isWeekBoundaryAt(idx)"
+                            class="absolute top-0 bottom-0 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
+                          />
+                          <div class="text-xs text-muted">
+                            {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
+                          </div>
+                          <div class="text-sm font-semibold text-default">
+                            {{ new Date(d + 'T00:00:00').getDate() }}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-              <UButton
-                icon="i-lucide-chevron-left"
-                color="primary"
-                variant="ghost"
-                size="xs"
-                :disabled="!canPageLeft"
-                class="absolute left-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
-                @click="pageLeft"
-              />
-              <UButton
-                icon="i-lucide-chevron-right"
-                color="primary"
-                variant="ghost"
-                size="xs"
-                :disabled="!canPageRight"
-                class="absolute right-1.5 top-[55%] -translate-y-1/2 backdrop-blur"
-                @click="pageRight"
-              />
+
+                <div class="flex items-center justify-center">
+                  <UButton
+                    icon="i-lucide-chevron-right"
+                    color="primary"
+                    variant="ghost"
+                    size="xs"
+                    :disabled="!canPageRight"
+                    class="backdrop-blur"
+                    @click="pageRight"
+                  />
+                </div>
               </div>
               <div class="px-2">
                 <div class="relative h-6">
@@ -2503,8 +2509,10 @@ const confirmDeleteHabit = async (habit: Habit) => {
 
               <!-- Tiles -->
               <div class="grid items-center border-t border-default/60">
-                <div class="relative h-full">
-                  <div class="habit-timeline-grid relative grid gap-0 h-full overflow-x-hidden" :style="timelineColsStyle">
+                <div class="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] h-full items-stretch">
+                  <div aria-hidden="true"></div>
+                  <div class="relative h-full min-w-0">
+                    <div class="habit-timeline-grid relative grid gap-0 h-full overflow-x-hidden" :style="timelineColsStyle">
                     <!-- Multi-day period bands -->
                     <div
                       v-if="spansForHabit(habit).length"
@@ -2839,6 +2847,8 @@ const confirmDeleteHabit = async (habit: Habit) => {
                       </UTooltip>
                     </div>
                   </div>
+                  </div>
+                  <div aria-hidden="true"></div>
                 </div>
               </div>
             </template>
