@@ -535,19 +535,12 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 
       <div class="flex flex-col" :style="{ gap: ROW_GAP_PX + 'px' }">
         <div v-for="row in rows" :key="row.id" class="relative" :style="{ height: ROW_PX + 'px' }">
-          <!-- ribbon background spans the full frame, including gutters -->
           <div
-            class="absolute left-0 right-0 top-0 rounded-md bg-muted/30 dark:bg-muted/20"
-            :style="{ height: RIBBON_PX + 'px' }"
-            aria-hidden="true"
-          />
-
-          <div
-            class="relative z-10 grid items-end"
+            class="relative z-10 grid items-center"
             :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
           >
           <!-- left gutter -->
-          <div class="flex items-end justify-start pb-[1px]">
+          <div class="flex items-center justify-start">
             <div v-if="row.labelSide === 'left'" class="flex flex-col gap-0.5">
               <div class="text-xs font-semibold text-default leading-none">
                 {{ labelForRow(row).year }}
@@ -639,7 +632,7 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           </div>
 
           <!-- right gutter -->
-          <div class="flex items-end justify-end pb-[1px] text-right">
+          <div class="flex items-center justify-end text-right">
             <div v-if="row.labelSide === 'right'" class="flex flex-col gap-0.5">
               <div class="text-xs font-semibold text-default leading-none">
                 {{ labelForRow(row).year }}
