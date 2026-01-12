@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import type { MilestoneBucketItem, MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
 import {
-  clampWeekForYear,
-  getIsoWeekInfoUTC,
   parseDateKeyToUTC,
-  utcDateToDateKey,
-  weekEndUTC,
-  weekStartUTC,
-  weeksInIsoYear
+  utcDateToDateKey
 } from '~~/lib/domain/milestonesLayout';
 
 const props = defineProps<{
@@ -18,16 +13,16 @@ const props = defineProps<{
   events: MilestoneEvent[];
   bucketItems: MilestoneBucketItem[];
   hoveredPhaseId: string | null;
-  hoveredWeekKey: string | null;
+  hoveredMonthKey: string | null;
 }>();
 
 const emit = defineEmits<{
   (e: 'hover-phase', id: string | null): void;
-  (e: 'hover-week', key: string | null): void;
-  (e: 'select-week', payload: { weekKey: string; weekYear: number; week: number; defaultEventDate: string }): void;
+  (e: 'hover-month', key: string | null): void;
+  (e: 'select-month', payload: { monthKey: string; year: number; month: number; defaultEventDate: string }): void;
 }>();
 
-const CELL_PX = 14;
+const CELL_PX = 34;
 // Phase ribbon area above each week row.
 // Baseline is 3 lanes (always reserved), with 4–5 lanes shrinking to fit.
 const RIBBON_PX = 24;
@@ -35,13 +30,12 @@ const GUTTER_LABEL_OFFSET_PX = Math.floor(RIBBON_PX / 2);
 // Each year row contains two lines of gutter text + phase ribbon + week tiles,
 // all sharing a single consistent coordinate system.
 const ROW_PX = RIBBON_PX + CELL_PX;
-// Fixed ISO week columns (1..53). Years with only 52 weeks get a disabled
-// placeholder in column 53 so week numbers stay vertically aligned.
-const COLS = 53;
+// Calendar months (1..12).
+const COLS = 12;
 const GUTTER_PX = 56;
 const MIN_FRAME_WIDTH_PX = (COLS * CELL_PX) + (GUTTER_PX * 2);
 const MIN_GAP_PX = 0;
-const MAX_GAP_PX = 16;
+const MAX_GAP_PX = 20;
 const MAX_LIFESPAN_YEARS = 120;
 const PIPE_H_PX = 10;
 const ROW_GAP_PX = 4;
@@ -70,42 +64,41 @@ const formatWeekRange = (startKey: string, endKey: string) => {
   return `${formatMonthDay(startKey)}–${formatMonthDay(endKey)}`;
 };
 
-const clampWeekRangeToCalendarYear = (calendarYear: number, isoYear: number, week: number) => {
-  const start = weekStartUTC(isoYear, week);
-  const end = weekEndUTC(isoYear, week);
-  const yearStart = parseDateKeyToUTC(`${calendarYear}-01-01`);
-  const yearEnd = parseDateKeyToUTC(`${calendarYear}-12-31`);
-  const clampedStart = new Date(Math.max(start.getTime(), yearStart.getTime()));
-  const clampedEnd = new Date(Math.min(end.getTime(), yearEnd.getTime()));
-  return {
-    startKey: utcDateToDateKey(clampedStart),
-    endKey: utcDateToDateKey(clampedEnd)
-  };
+const monthLabel = (year: number, month1: number) => {
+  const dt = new Date(Date.UTC(year, month1 - 1, 1));
+  return new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(dt);
+};
+const monthRange = (year: number, month1: number) => {
+  const startKey = `${year}-${String(month1).padStart(2, '0')}-01`;
+  const lastDay = new Date(Date.UTC(year, month1, 0)).getUTCDate();
+  const endKey = `${year}-${String(month1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return { startKey, endKey };
+};
+const monthTooltipText = (year: number, month1: number) => {
+  const { startKey, endKey } = monthRange(year, month1);
+  return `${monthLabel(year, month1)} · ${formatWeekRange(startKey, endKey)}`;
 };
 
-const weekTooltipText = (calendarYear: number, isoYear: number, week: number) => {
-  const { startKey, endKey } = clampWeekRangeToCalendarYear(calendarYear, isoYear, week);
-  return `W${week} · ${formatWeekRange(startKey, endKey)}`;
-};
-
-const birthInfo = computed(() => getIsoWeekInfoUTC(props.birthDate));
-const birthWeekYear = computed(() => birthInfo.value.year);
-const birthWeek = computed(() => birthInfo.value.week);
+const birthDt = computed(() => parseDateKeyToUTC(props.birthDate));
+const birthYear = computed(() => birthDt.value.getUTCFullYear());
+const birthMonth = computed(() => birthDt.value.getUTCMonth() + 1);
 
 const lifespanYearsClamped = computed(() => {
   return Math.max(1, Math.min(MAX_LIFESPAN_YEARS, Math.round(props.lifespanYears || 80)));
 });
 
 const endDateKey = computed(() => addYearsUTC(props.birthDate, lifespanYearsClamped.value));
-const endInfo = computed(() => getIsoWeekInfoUTC(endDateKey.value));
+const endDt = computed(() => parseDateKeyToUTC(endDateKey.value));
+const endYear = computed(() => endDt.value.getUTCFullYear());
+const endMonth = computed(() => endDt.value.getUTCMonth() + 1);
 
 type YearRow = {
   id: string;
   rowIndex: number;
   year: number;
-  maxWeeks: number;
-  startWeek: number;
-  endWeek: number;
+  maxMonths: number;
+  startMonth: number;
+  endMonth: number;
   direction: 'ltr' | 'rtl';
   labelSide: 'left' | 'right';
 };
@@ -167,8 +160,8 @@ onMounted(() => {
 });
 
 const rowYears = computed(() => {
-  const start = birthWeekYear.value;
-  const end = endInfo.value.year;
+  const start = birthYear.value;
+  const end = endYear.value;
   const count = Math.max(1, Math.min(MAX_LIFESPAN_YEARS, end - start + 1));
   return Array.from({ length: count }, (_v, idx) => start + idx);
 });
@@ -186,18 +179,18 @@ const rowStridePx = computed(() => ROW_PX + ROW_GAP_PX);
 const canvasHeightPx = computed(() => (rows.value.length * ROW_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
 const baseRows = computed<YearRow[]>(() => {
-  const startYear = birthWeekYear.value;
-  const startWeek = birthWeek.value;
-  const endYear = endInfo.value.year;
-  const endWeek = endInfo.value.week;
+  const startYear = birthYear.value;
+  const startMonthLocal = birthMonth.value;
+  const endYearLocal = endYear.value;
+  const endMonthLocal = endMonth.value;
 
   const out: YearRow[] = [];
   rowYears.value.forEach((year, rowIndex) => {
-    if (year < startYear || year > endYear) return;
-    const maxWeeks = weeksInIsoYear(year);
+    if (year < startYear || year > endYearLocal) return;
+    const maxMonths = 12;
 
-    const rowStart = year === startYear ? clampWeekForYear(year, startWeek) : 1;
-    const rowEnd = year === endYear ? clampWeekForYear(year, endWeek) : maxWeeks;
+    const rowStart = year === startYear ? Math.min(12, Math.max(1, startMonthLocal)) : 1;
+    const rowEnd = year === endYearLocal ? Math.min(12, Math.max(1, endMonthLocal)) : maxMonths;
     if (rowEnd < rowStart) return;
 
     // Alternate direction based on rendered rows (robust even if rows are skipped).
@@ -205,12 +198,12 @@ const baseRows = computed<YearRow[]>(() => {
     const labelSide: YearRow['labelSide'] = direction === 'ltr' ? 'left' : 'right';
 
     out.push({
-      id: `${year}-${rowStart}-${rowEnd}-${maxWeeks}`,
+      id: `${year}-${rowStart}-${rowEnd}-${maxMonths}`,
       rowIndex,
       year,
-      maxWeeks,
-      startWeek: rowStart,
-      endWeek: rowEnd,
+      maxMonths,
+      startMonth: rowStart,
+      endMonth: rowEnd,
       direction,
       labelSide
     });
@@ -245,11 +238,11 @@ const clearHoverTooltip = () => {
 };
 
 const xForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value) + (CELL_PX / 2);
-const displayColForWeek = (row: YearRow, week: number) => {
-  return row.direction === 'rtl' ? (COLS - week + 1) : week;
+const displayColForMonth = (row: YearRow, month1: number) => {
+  return row.direction === 'rtl' ? (COLS - month1 + 1) : month1;
 };
-const xForWeekInRow = (row: YearRow, week: number) => {
-  return xForCol(displayColForWeek(row, week));
+const xForMonthInRow = (row: YearRow, month1: number) => {
+  return xForCol(displayColForMonth(row, month1));
 };
 const yForRow = (rowIndex: number) => {
   // Keep the pipe centered on the week tiles row (not the full row).
@@ -270,10 +263,10 @@ const pipePathD = computed(() => {
     const isLast = i === rows.value.length - 1;
     const y = yForRow(row.rowIndex);
     const xStart = isFirst
-      ? xForWeekInRow(row, row.startWeek)
+      ? xForMonthInRow(row, row.startMonth)
       : (row.direction === 'rtl' ? rightX : leftX);
     const xEnd = isLast
-      ? xForWeekInRow(row, row.endWeek)
+      ? xForMonthInRow(row, row.endMonth)
       : (row.direction === 'rtl' ? leftX : rightX);
 
     if (isFirst) {
@@ -303,9 +296,9 @@ type PhaseSpan = {
   startDateKey: string;
   endDateKey: string;
   startYear: number;
-  startWeek: number;
+  startMonth: number;
   endYear: number;
-  endWeek: number;
+  endMonth: number;
 };
 
 const phaseSpans = computed<PhaseSpan[]>(() => {
@@ -315,16 +308,16 @@ const phaseSpans = computed<PhaseSpan[]>(() => {
     const endDateKey = phase.endDate ?? phase.startDate;
     const lo = startDateKey <= endDateKey ? startDateKey : endDateKey;
     const hi = startDateKey <= endDateKey ? endDateKey : startDateKey;
-    const startInfo = getIsoWeekInfoUTC(lo);
-    const endInfo = getIsoWeekInfoUTC(hi);
+    const startDtLocal = parseDateKeyToUTC(lo);
+    const endDtLocal = parseDateKeyToUTC(hi);
     spans.push({
       phase,
       startDateKey: lo,
       endDateKey: hi,
-      startYear: startInfo.year,
-      startWeek: startInfo.week,
-      endYear: endInfo.year,
-      endWeek: endInfo.week
+      startYear: startDtLocal.getUTCFullYear(),
+      startMonth: startDtLocal.getUTCMonth() + 1,
+      endYear: endDtLocal.getUTCFullYear(),
+      endMonth: endDtLocal.getUTCMonth() + 1
     });
   }
 
@@ -356,18 +349,18 @@ type RowPhaseSegment = {
 const phaseSegments = computed<RowPhaseSegment[]>(() => {
   const out: RowPhaseSegment[] = [];
 
-  const colForWeek = (row: YearRow, week: number) => {
-    if (week < row.startWeek || week > row.endWeek) return null;
-    if (week > row.maxWeeks) return null;
-    if (week < 1 || week > COLS) return null;
-    return displayColForWeek(row, week) - 1;
+  const colForMonth = (row: YearRow, month1: number) => {
+    if (month1 < row.startMonth || month1 > row.endMonth) return null;
+    if (month1 > row.maxMonths) return null;
+    if (month1 < 1 || month1 > COLS) return null;
+    return displayColForMonth(row, month1) - 1;
   };
 
   for (const row of rows.value) {
     const segmentsForRow: Array<{
       span: PhaseSpan;
-      startWeek: number;
-      endWeek: number;
+      startMonth: number;
+      endMonth: number;
       colStart: number;
       colEnd: number;
       track: number;
@@ -379,27 +372,27 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
       const year = row.year;
       if (year < span.startYear || year > span.endYear) continue;
 
-      const maxWeeks = row.maxWeeks;
-      const rawStart = year === span.startYear ? clampWeekForYear(year, span.startWeek) : 1;
-      const rawEnd = year === span.endYear ? clampWeekForYear(year, span.endWeek) : maxWeeks;
+      const maxMonths = row.maxMonths;
+      const rawStart = year === span.startYear ? Math.min(12, Math.max(1, span.startMonth)) : 1;
+      const rawEnd = year === span.endYear ? Math.min(12, Math.max(1, span.endMonth)) : maxMonths;
 
-      const startWeek = Math.max(row.startWeek, rawStart);
-      const endWeek = Math.min(Math.min(row.endWeek, maxWeeks), rawEnd);
-      if (endWeek < startWeek) continue;
+      const startMonthLocal = Math.max(row.startMonth, rawStart);
+      const endMonthLocal = Math.min(Math.min(row.endMonth, maxMonths), rawEnd);
+      if (endMonthLocal < startMonthLocal) continue;
 
-      const colStart = colForWeek(row, startWeek);
-      const colEnd = colForWeek(row, endWeek);
+      const colStart = colForMonth(row, startMonthLocal);
+      const colEnd = colForMonth(row, endMonthLocal);
       if (colStart == null || colEnd == null) continue;
 
       segmentsForRow.push({
         span,
-        startWeek,
-        endWeek,
+        startMonth: startMonthLocal,
+        endMonth: endMonthLocal,
         colStart,
         colEnd,
         track: -1,
-        isTrueStart: year === span.startYear && startWeek === rawStart,
-        isTrueEnd: year === span.endYear && endWeek === rawEnd
+        isTrueStart: year === span.startYear && startMonthLocal === rawStart,
+        isTrueEnd: year === span.endYear && endMonthLocal === rawEnd
       });
     }
 
@@ -407,15 +400,15 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
 
     // Per-year track assignment, so lane sizing is determined by max overlap
     // within the year (even if overlap changes mid-year).
-    segmentsForRow.sort((a, b) => (a.startWeek - b.startWeek) || (a.endWeek - b.endWeek) || a.span.phase.title.localeCompare(b.span.phase.title));
+    segmentsForRow.sort((a, b) => (a.startMonth - b.startMonth) || (a.endMonth - b.endMonth) || a.span.phase.title.localeCompare(b.span.phase.title));
     const trackEnd: number[] = [];
     for (const seg of segmentsForRow) {
-      let track = trackEnd.findIndex((end) => end < seg.startWeek);
+      let track = trackEnd.findIndex((end) => end < seg.startMonth);
       if (track === -1) {
         track = trackEnd.length;
-        trackEnd.push(seg.endWeek);
+        trackEnd.push(seg.endMonth);
       } else {
-        trackEnd[track] = seg.endWeek;
+        trackEnd[track] = seg.endMonth;
       }
       seg.track = track;
     }
@@ -436,7 +429,7 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
       ].filter(Boolean).join(' ');
 
       out.push({
-        id: `${seg.span.phase.id}-${row.year}-${seg.startWeek}-${seg.endWeek}`,
+        id: `${seg.span.phase.id}-${row.year}-${seg.startMonth}-${seg.endMonth}`,
         rowId: row.id,
         phaseId: seg.span.phase.id,
         left,
@@ -470,8 +463,8 @@ const phaseSegmentsByRowId = computed(() => {
 const eventCounts = computed(() => {
   const map = new Map<string, number>();
   for (const event of props.events ?? []) {
-    const info = getIsoWeekInfoUTC(event.eventDate);
-    const key = `${info.year}-W${info.week}`;
+    const dt = parseDateKeyToUTC(event.eventDate);
+    const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
     map.set(key, (map.get(key) ?? 0) + 1);
   }
   return map;
@@ -483,8 +476,8 @@ const bucketMarkers = computed(() => {
   const acc = new Map<string, { count: number; planned: boolean; done: boolean; dropped: boolean }>();
   for (const item of props.bucketItems ?? []) {
     if (!item.targetDate) continue;
-    const info = getIsoWeekInfoUTC(item.targetDate);
-    const key = `${info.year}-W${info.week}`;
+    const dt = parseDateKeyToUTC(item.targetDate);
+    const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
     const existing = acc.get(key) ?? { count: 0, planned: false, done: false, dropped: false };
     existing.count += 1;
     if (item.status === 'done') existing.done = true;
@@ -510,48 +503,48 @@ const bucketMarkerForKey = (key: string) => bucketMarkers.value.get(key) ?? null
 const hoveredKeyLocal = ref<string | null>(null);
 
 const isKeyHovered = (key: string) => {
-  return key === hoveredKeyLocal.value || key === props.hoveredWeekKey;
+  return key === hoveredKeyLocal.value || key === props.hoveredMonthKey;
 };
 
-const handleTileEnter = (evt: MouseEvent, weekYear: number, week: number) => {
-  const key = `${weekYear}-W${week}`;
+const handleTileEnter = (evt: MouseEvent, year: number, month1: number) => {
+  const key = `${year}-${String(month1).padStart(2, '0')}`;
   hoveredKeyLocal.value = key;
-  emit('hover-week', key);
-  setHoverTooltipFromEvent(evt, weekTooltipText(weekYear, weekYear, week));
+  emit('hover-month', key);
+  setHoverTooltipFromEvent(evt, monthTooltipText(year, month1));
 };
 
-const handleTileLeave = (weekYear: number, week: number) => {
+const handleTileLeave = (_year: number, _month1: number) => {
   hoveredKeyLocal.value = null;
-  emit('hover-week', null);
+  emit('hover-month', null);
   clearHoverTooltip();
 };
 
-const handleTileClick = (weekYear: number, week: number) => {
-  const { startKey } = clampWeekRangeToCalendarYear(weekYear, weekYear, week);
-  emit('select-week', {
-    weekKey: `${weekYear}-W${week}`,
-    weekYear,
-    week,
+const handleTileClick = (year: number, month1: number) => {
+  const { startKey } = monthRange(year, month1);
+  emit('select-month', {
+    monthKey: `${year}-${String(month1).padStart(2, '0')}`,
+    year,
+    month: month1,
     defaultEventDate: startKey
   });
 };
 
 const labelForRow = (row: YearRow) => {
-  const age = row.year - birthWeekYear.value;
+  const age = row.year - birthYear.value;
   return { year: row.year, age };
 };
 
-const weekForCol = (row: YearRow, col1: number) => {
-  const week = row.direction === 'rtl' ? (COLS - col1 + 1) : col1;
-  if (week < row.startWeek || week > row.endWeek) return null;
-  if (week > row.maxWeeks) return null;
-  return week;
+const monthForCol = (row: YearRow, col1: number) => {
+  const month1 = row.direction === 'rtl' ? (COLS - col1 + 1) : col1;
+  if (month1 < row.startMonth || month1 > row.endMonth) return null;
+  if (month1 > row.maxMonths) return null;
+  return month1;
 };
-const weekForColUnsafe = (row: YearRow, col1: number) => {
-  // Used only inside template branches where weekForCol(...) !== null.
-  return weekForCol(row, col1) ?? row.startWeek;
+const monthForColUnsafe = (row: YearRow, col1: number) => {
+  // Used only inside template branches where monthForCol(...) !== null.
+  return monthForCol(row, col1) ?? row.startMonth;
 };
-const weekKey = (year: number, week: number) => `${year}-W${week}`;
+const monthKey = (year: number, month1: number) => `${year}-${String(month1).padStart(2, '0')}`;
 </script>
 
 <template>
@@ -647,9 +640,9 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
                 ></div>
               </div>
 
-              <!-- week tiles -->
+              <!-- month tiles -->
               <div
-                class="absolute left-0 right-0 bottom-0 z-10 grid"
+                class="absolute left-0 right-0 bottom-0 z-10 grid items-center"
                 :style="{
                   height: CELL_PX + 'px',
                   gridTemplateColumns: `repeat(${COLS}, ${CELL_PX}px)`,
@@ -657,42 +650,42 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
                 }"
               >
                 <template v-for="col1 in COLS" :key="`${row.year}-${col1}`">
-                  <template v-if="weekForCol(row, col1) !== null">
+                  <template v-if="monthForCol(row, col1) !== null">
                     <button
                       type="button"
-                      class="relative box-border h-[14px] w-[14px] rounded-full border border-solid border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                      :class="isKeyHovered(weekKey(row.year, weekForColUnsafe(row, col1))) ? 'border-white drop-shadow-[0_0_0.75px_rgba(0,0,0,0.55)]' : 'hover:border-white/80 hover:drop-shadow-[0_0_0.75px_rgba(0,0,0,0.45)]'"
-                      @mouseenter="handleTileEnter($event, row.year, weekForColUnsafe(row, col1))"
-                      @mouseleave="handleTileLeave(row.year, weekForColUnsafe(row, col1))"
-                      @click="handleTileClick(row.year, weekForColUnsafe(row, col1))"
+                      class="relative box-border h-[14px] w-full rounded-full border border-solid border-transparent transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/50 border-white/80 drop-shadow-[0_0_0.75px_rgba(0,0,0,0.35)]' : 'hover:bg-muted/35 hover:border-white/50'"
+                      @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
+                      @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
+                      @click="handleTileClick(row.year, monthForColUnsafe(row, col1))"
                     >
                       <span
-                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 0"
+                        v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0"
                         class="absolute inset-0 flex items-center justify-center text-[11px] text-muted"
                       >
                         ✦
                       </span>
                       <span
-                        v-if="(eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) ?? 0) > 1"
+                        v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 1"
                         class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
                       >
-                        {{ eventCounts.get(weekKey(row.year, weekForColUnsafe(row, col1))) }}
+                        {{ eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) }}
                       </span>
 
                       <span
-                        v-if="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))"
+                        v-if="bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))"
                         class="absolute bottom-0.5 left-0.5 h-1.5 w-1.5 rounded-full"
-                        :class="bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.colorClass"
+                        :class="bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorClass"
                       />
                       <span
-                        v-if="(bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count ?? 0) > 1"
+                        v-if="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 1"
                         class="absolute -bottom-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
                       >
-                        {{ bucketMarkerForKey(weekKey(row.year, weekForColUnsafe(row, col1)))?.count }}
+                        {{ bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count }}
                       </span>
                     </button>
                   </template>
-                  <div v-else class="h-[14px] w-[14px]" aria-hidden="true"></div>
+                  <div v-else class="h-[14px] w-full" aria-hidden="true"></div>
                 </template>
               </div>
             </div>
