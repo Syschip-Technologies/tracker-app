@@ -31,6 +31,7 @@ const CELL_PX = 14;
 // Phase ribbon area above each week row.
 // Baseline is 3 lanes (always reserved), with 4–5 lanes shrinking to fit.
 const RIBBON_PX = 24;
+const GUTTER_LABEL_OFFSET_PX = Math.floor(RIBBON_PX / 2);
 // Each year row contains two lines of gutter text + phase ribbon + week tiles,
 // all sharing a single consistent coordinate system.
 const ROW_PX = RIBBON_PX + CELL_PX;
@@ -189,6 +190,12 @@ const clearHoverTooltip = () => {
 };
 
 const xForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value) + (CELL_PX / 2);
+const displayColForWeek = (row: YearRow, week: number) => {
+  return row.direction === 'rtl' ? (COLS - week + 1) : week;
+};
+const xForWeekInRow = (row: YearRow, week: number) => {
+  return xForCol(displayColForWeek(row, week));
+};
 const yForRow = (rowIndex: number) => {
   // Keep the pipe centered on the week tiles row (not the full row).
   return rowIndex * rowStridePx.value + RIBBON_PX + (CELL_PX / 2);
@@ -208,10 +215,10 @@ const pipePathD = computed(() => {
     const isLast = i === rows.value.length - 1;
     const y = yForRow(row.rowIndex);
     const xStart = isFirst
-      ? xForCol(row.startWeek)
+      ? xForWeekInRow(row, row.startWeek)
       : (row.direction === 'rtl' ? rightX : leftX);
     const xEnd = isLast
-      ? xForCol(row.endWeek)
+      ? xForWeekInRow(row, row.endWeek)
       : (row.direction === 'rtl' ? leftX : rightX);
 
     if (isFirst) {
@@ -298,7 +305,7 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
     if (week < row.startWeek || week > row.endWeek) return null;
     if (week > row.maxWeeks) return null;
     if (week < 1 || week > COLS) return null;
-    return week - 1;
+    return displayColForWeek(row, week) - 1;
   };
 
   for (const row of rows.value) {
@@ -480,7 +487,7 @@ const labelForRow = (row: YearRow) => {
 };
 
 const weekForCol = (row: YearRow, col1: number) => {
-  const week = col1;
+  const week = row.direction === 'rtl' ? (COLS - col1 + 1) : col1;
   if (week < row.startWeek || week > row.endWeek) return null;
   if (week > row.maxWeeks) return null;
   return week;
@@ -541,7 +548,11 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
           >
           <!-- left gutter -->
           <div class="flex items-center justify-start">
-            <div v-if="row.labelSide === 'left'" class="flex flex-col gap-0.5">
+            <div
+              v-if="row.labelSide === 'left'"
+              class="flex flex-col gap-0.5"
+              :style="{ transform: `translateY(${GUTTER_LABEL_OFFSET_PX}px)` }"
+            >
               <div class="text-xs font-semibold text-default leading-none">
                 {{ labelForRow(row).year }}
               </div>
@@ -633,7 +644,11 @@ const weekKey = (year: number, week: number) => `${year}-W${week}`;
 
           <!-- right gutter -->
           <div class="flex items-center justify-end text-right">
-            <div v-if="row.labelSide === 'right'" class="flex flex-col gap-0.5">
+            <div
+              v-if="row.labelSide === 'right'"
+              class="flex flex-col gap-0.5"
+              :style="{ transform: `translateY(${GUTTER_LABEL_OFFSET_PX}px)` }"
+            >
               <div class="text-xs font-semibold text-default leading-none">
                 {{ labelForRow(row).year }}
               </div>
