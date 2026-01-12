@@ -1,4 +1,7 @@
 import type {
+  MilestoneBucketItem,
+  MilestoneBucketItemCreateInput,
+  MilestoneBucketItemUpdateInput,
   MilestoneEvent,
   MilestoneEventCreateInput,
   MilestoneEventUpdateInput,
@@ -13,6 +16,7 @@ type LoadOptions = { silent?: boolean };
 export function useMilestonesData() {
   const phases = useState<MilestonePhase[]>('milestones.phases', () => []);
   const events = useState<MilestoneEvent[]>('milestones.events', () => []);
+  const bucketItems = useState<MilestoneBucketItem[]>('milestones.bucketItems', () => []);
   const isLoading = useState<boolean>('milestones.loading', () => false);
   const isReady = useState<boolean>('milestones.ready', () => false);
   const error = useState<string | null>('milestones.error', () => null);
@@ -29,6 +33,7 @@ export function useMilestonesData() {
       const parsed = milestonesPayloadSchema.parse(payload ?? {});
       phases.value = parsed.phases;
       events.value = parsed.events;
+      bucketItems.value = parsed.bucketItems;
       isReady.value = true;
     } catch (err: any) {
       error.value = err?.message ? String(err.message) : 'Failed to load milestones';
@@ -185,9 +190,83 @@ export function useMilestonesData() {
     }
   };
 
+  const createBucketItem = async (payload: MilestoneBucketItemCreateInput) => {
+    const nowIso = new Date().toISOString();
+    const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+    const tempId = `temp-${tempSuffix}`;
+
+    const optimistic: MilestoneBucketItem = {
+      id: tempId,
+      title: payload.title,
+      targetDate: payload.targetDate ?? null,
+      status: payload.status ?? 'planned',
+      description: payload.description ?? null,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+
+    bucketItems.value = [...(bucketItems.value || []), optimistic];
+    isReady.value = true;
+
+    try {
+      const created = await $fetch<MilestoneBucketItem>('/api/milestones/bucket', { method: 'POST', body: payload });
+      bucketItems.value = (bucketItems.value || []).map((it) => (it.id === tempId ? created : it));
+      return created;
+    } catch (err) {
+      bucketItems.value = (bucketItems.value || []).filter((it) => it.id !== tempId);
+      throw err;
+    }
+  };
+
+  const updateBucketItem = async (id: string, patch: MilestoneBucketItemUpdateInput) => {
+    const snapshot = [...(bucketItems.value || [])];
+    const idx = bucketItems.value.findIndex((it) => it.id === id);
+    if (idx === -1) return null;
+
+    const existing = bucketItems.value[idx];
+    const optimistic: MilestoneBucketItem = {
+      ...existing,
+      ...patch,
+      targetDate: patch.targetDate === undefined ? existing.targetDate : patch.targetDate,
+      description: patch.description === undefined ? existing.description : patch.description,
+      status: patch.status === undefined ? existing.status : patch.status,
+      updatedAt: new Date().toISOString()
+    };
+    const next = [...bucketItems.value];
+    next.splice(idx, 1, optimistic);
+    bucketItems.value = next;
+
+    try {
+      const updated = await $fetch<MilestoneBucketItem>(`/api/milestones/bucket/${id}`, { method: 'PUT', body: patch });
+      const idx2 = bucketItems.value.findIndex((it) => it.id === id);
+      if (idx2 !== -1) {
+        const next2 = [...bucketItems.value];
+        next2.splice(idx2, 1, updated);
+        bucketItems.value = next2;
+      }
+      return updated;
+    } catch (err) {
+      bucketItems.value = snapshot;
+      throw err;
+    }
+  };
+
+  const deleteBucketItem = async (id: string) => {
+    const snapshot = [...(bucketItems.value || [])];
+    bucketItems.value = (bucketItems.value || []).filter((it) => it.id !== id);
+
+    try {
+      await $fetch(`/api/milestones/bucket/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      bucketItems.value = snapshot;
+      throw err;
+    }
+  };
+
   return {
     phases,
     events,
+    bucketItems,
     loading: computed(() => isLoading.value),
     dataReady: computed(() => isReady.value),
     error: computed(() => error.value),
@@ -197,6 +276,9 @@ export function useMilestonesData() {
     deletePhase,
     createEvent,
     updateEvent,
-    deleteEvent
+    deleteEvent,
+    createBucketItem,
+    updateBucketItem,
+    deleteBucketItem
   };
 }

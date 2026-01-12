@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
+import type { MilestoneBucketItem, MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
 import { getIsoWeekInfoUTC } from '~~/lib/domain/milestonesLayout';
 
 const props = defineProps<{
   phases: MilestonePhase[];
   events: MilestoneEvent[];
+  bucketItems: MilestoneBucketItem[];
   hoveredPhaseId: string | null;
   hoveredWeekKey: string | null;
 }>();
@@ -16,10 +17,13 @@ const emit = defineEmits<{
   (e: 'edit-phase', id: string): void;
   (e: 'create-event', dateKey?: string): void;
   (e: 'edit-event', id: string): void;
+  (e: 'create-bucket-item'): void;
+  (e: 'edit-bucket-item', id: string): void;
 }>();
 
 const currentYear = new Date().getFullYear();
 const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
+const eventsMode = ref<'events' | 'bucket'>('events');
 const todayDateKey = computed(() => todayKey());
 
 const tabsEl = ref<HTMLElement | null>(null);
@@ -104,6 +108,33 @@ const eventsByYear = computed(() => {
     year: y,
     events: (map.get(y) ?? []).sort((a, b) => a.eventDate.localeCompare(b.eventDate))
   }));
+});
+
+const bucketSections = computed(() => {
+  const planned: MilestoneBucketItem[] = [];
+  const done: MilestoneBucketItem[] = [];
+  const dropped: MilestoneBucketItem[] = [];
+
+  for (const item of props.bucketItems ?? []) {
+    if (item.status === 'done') done.push(item);
+    else if (item.status === 'dropped') dropped.push(item);
+    else planned.push(item);
+  }
+
+  const sortItems = (items: MilestoneBucketItem[]) => {
+    return [...items].sort((a, b) => {
+      const aKey = a.targetDate ?? '9999-12-31';
+      const bKey = b.targetDate ?? '9999-12-31';
+      if (aKey !== bKey) return aKey.localeCompare(bKey);
+      return a.title.localeCompare(b.title);
+    });
+  };
+
+  return [
+    { key: 'planned' as const, label: 'Planned', icon: 'i-lucide-flag', items: sortItems(planned) },
+    { key: 'done' as const, label: 'Done', icon: 'i-lucide-check', items: sortItems(done) },
+    { key: 'dropped' as const, label: 'Dropped', icon: 'i-lucide-x', items: sortItems(dropped) }
+  ].filter((s) => s.items.length > 0);
 });
 
 const formatRange = (start: string, end: string | null) => {
@@ -197,10 +228,9 @@ const segmentInactiveClass =
               size="sm"
               icon="i-lucide-plus"
               class="w-full justify-center"
+              aria-label="Add phase"
               @click="emit('create-phase')"
-            >
-              Add phase
-            </UButton>
+            />
           </div>
           <div v-else class="space-y-1">
             <button
@@ -237,10 +267,9 @@ const segmentInactiveClass =
               size="sm"
               icon="i-lucide-plus"
               class="w-full justify-center"
+              aria-label="Add event"
               @click="emit('create-event', todayDateKey)"
-            >
-              Add event
-            </UButton>
+            />
           </div>
           <div v-else class="space-y-1">
             <button
@@ -297,42 +326,109 @@ const segmentInactiveClass =
 
       <div v-else class="space-y-3">
         <div class="flex items-center justify-between px-1">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">All events</div>
-          <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-event')" />
-        </div>
-
-        <div v-if="eventsByYear.length === 0" class="px-1 text-sm text-muted">
-          No events yet.
-        </div>
-        <div v-else class="space-y-3">
-          <div v-for="bucket in eventsByYear" :key="bucket.year" class="space-y-2">
-            <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
-              <div class="h-px flex-1 bg-neutral-600/35" />
-              <span class="px-2 font-semibold">{{ bucket.year }}</span>
-              <div class="h-px flex-1 bg-neutral-600/35" />
+          <div class="flex items-center gap-2">
+            <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              {{ eventsMode === 'events' ? 'All events' : 'Bucket list' }}
             </div>
-            <div class="space-y-1">
+            <div class="inline-flex rounded-full bg-muted/40 p-0.5">
               <button
-                v-for="event in bucket.events"
-                :key="event.id"
                 type="button"
-                class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
-                :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
-                @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
-                @mouseleave="emit('hover-week', null)"
-                @click="emit('edit-event', event.id)"
+                class="h-7 rounded-full px-2 text-xs font-semibold transition-colors"
+                :class="eventsMode === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
+                @click="eventsMode = 'events'"
               >
-                <div class="flex items-start gap-2">
-                  <UIcon name="i-lucide-sparkles" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-medium text-default">{{ event.title }}</div>
-                    <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
-                  </div>
-                </div>
+                Events
+              </button>
+              <button
+                type="button"
+                class="h-7 rounded-full px-2 text-xs font-semibold transition-colors"
+                :class="eventsMode === 'bucket' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
+                @click="eventsMode = 'bucket'"
+              >
+                Bucket
               </button>
             </div>
           </div>
+          <UButton
+            size="xs"
+            color="primary"
+            variant="soft"
+            icon="i-lucide-plus"
+            @click="eventsMode === 'events' ? emit('create-event') : emit('create-bucket-item')"
+          />
         </div>
+
+        <template v-if="eventsMode === 'events'">
+          <div v-if="eventsByYear.length === 0" class="px-1 text-sm text-muted">
+            No events yet.
+          </div>
+          <div v-else class="space-y-3">
+            <div v-for="bucket in eventsByYear" :key="bucket.year" class="space-y-2">
+              <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
+                <div class="h-px flex-1 bg-neutral-600/35" />
+                <span class="px-2 font-semibold">{{ bucket.year }}</span>
+                <div class="h-px flex-1 bg-neutral-600/35" />
+              </div>
+              <div class="space-y-1">
+                <button
+                  v-for="event in bucket.events"
+                  :key="event.id"
+                  type="button"
+                  class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+                  :class="hoveredWeekKey === weekKeyForDate(event.eventDate) ? 'bg-muted/60' : ''"
+                  @mouseenter="emit('hover-week', weekKeyForDate(event.eventDate))"
+                  @mouseleave="emit('hover-week', null)"
+                  @click="emit('edit-event', event.id)"
+                >
+                  <div class="flex items-start gap-2">
+                    <UIcon name="i-lucide-sparkles" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
+                    <div class="min-w-0">
+                      <div class="truncate text-sm font-medium text-default">{{ event.title }}</div>
+                      <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <div v-if="(props.bucketItems?.length ?? 0) === 0" class="px-1 text-sm text-muted">
+            No bucket items yet.
+          </div>
+          <div v-else class="space-y-3">
+            <div v-for="section in bucketSections" :key="section.key" class="space-y-2">
+              <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
+                <div class="h-px flex-1 bg-neutral-600/35" />
+                <span class="px-2 font-semibold">{{ section.label }}</span>
+                <div class="h-px flex-1 bg-neutral-600/35" />
+              </div>
+              <div class="space-y-1">
+                <button
+                  v-for="item in section.items"
+                  :key="item.id"
+                  type="button"
+                  class="group w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+                  :class="item.targetDate ? (hoveredWeekKey === weekKeyForDate(item.targetDate) ? 'bg-muted/60' : '') : ''"
+                  @mouseenter="item.targetDate ? emit('hover-week', weekKeyForDate(item.targetDate)) : undefined"
+                  @mouseleave="item.targetDate ? emit('hover-week', null) : undefined"
+                  @click="emit('edit-bucket-item', item.id)"
+                >
+                  <div class="flex items-start gap-2">
+                    <UIcon :name="section.icon" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
+                    <div class="min-w-0">
+                      <div class="truncate text-sm font-medium text-default">{{ item.title }}</div>
+                      <div class="truncate text-xs text-muted">
+                        {{ item.targetDate ?? 'Unscheduled' }}
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
   </div>
