@@ -608,7 +608,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
             :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
           >
           <!-- left gutter -->
-          <div class="flex items-center justify-start">
+          <div class="flex items-center justify-start pr-2.5">
             <div
               v-if="row.labelSide === 'left'"
               class="flex items-center gap-1.5"
@@ -672,7 +672,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                   <template v-if="monthForCol(row, col1) !== null">
                     <button
                       type="button"
-                      class="relative box-border h-full w-full rounded-sm transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      class="relative box-border h-full w-full rounded-xs transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
                       :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/35 ring-1 ring-inset ring-black/15 dark:ring-white/15' : 'hover:bg-muted/20'"
                       @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
                       @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
@@ -728,7 +728,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           </div>
 
           <!-- right gutter -->
-          <div class="flex items-center justify-end text-right">
+          <div class="flex items-center justify-end pl-2.5 text-right">
             <div
               v-if="row.labelSide === 'right'"
               class="flex items-center justify-end gap-1.5"
