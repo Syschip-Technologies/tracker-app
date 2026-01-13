@@ -241,11 +241,11 @@ const segmentInactiveClass =
             <template #content>
               <div class="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-xs leading-snug">
                 <span class="text-muted">Days lived</span>
-                <span class="font-semibold text-default tabular-nums">
+                <span class="font-semibold text-default tabular-nums tracking-wide">
                   {{ formatInt(lifeProgress.livedDays) }} · {{ lifeProgress.percent }}%
                 </span>
                 <span class="text-muted">Days ahead</span>
-                <span class="font-semibold text-default tabular-nums">
+                <span class="font-semibold text-default tabular-nums tracking-wide">
                   {{ formatInt(lifeProgress.aheadDays) }} · {{ Math.max(0, 100 - lifeProgress.percent) }}%
                 </span>
               </div>
