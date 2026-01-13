@@ -22,7 +22,7 @@ const emit = defineEmits<{
   (e: 'select-month', payload: { monthKey: string; year: number; month: number; defaultEventDate: string }): void;
 }>();
 
-const CELL_PX = 34;
+const CELL_PX = 18;
 // Phase ribbon area above each week row.
 // Baseline is 3 lanes (always reserved), with 4–5 lanes shrinking to fit.
 const RIBBON_PX = 24;
@@ -32,10 +32,9 @@ const GUTTER_LABEL_OFFSET_PX = Math.floor(RIBBON_PX / 2);
 const ROW_PX = RIBBON_PX + CELL_PX;
 // Calendar months (1..12).
 const COLS = 12;
-const GUTTER_PX = 56;
-const MIN_FRAME_WIDTH_PX = (COLS * CELL_PX) + (GUTTER_PX * 2);
-const MIN_GAP_PX = 0;
-const MAX_GAP_PX = 20;
+const GUTTER_PX = 44;
+const MIN_CELL_W_PX = 28;
+const MIN_FRAME_WIDTH_PX = (COLS * MIN_CELL_W_PX) + (GUTTER_PX * 2);
 const MAX_LIFESPAN_YEARS = 120;
 const PIPE_H_PX = 10;
 const ROW_GAP_PX = 4;
@@ -75,8 +74,7 @@ const monthRange = (year: number, month1: number) => {
   return { startKey, endKey };
 };
 const monthTooltipText = (year: number, month1: number) => {
-  const { startKey, endKey } = monthRange(year, month1);
-  return `${monthLabel(year, month1)} · ${formatWeekRange(startKey, endKey)}`;
+  return monthLabel(year, month1);
 };
 
 const birthDt = computed(() => parseDateKeyToUTC(props.birthDate));
@@ -166,14 +164,15 @@ const rowYears = computed(() => {
   return Array.from({ length: count }, (_v, idx) => start + idx);
 });
 
-const gapPx = computed(() => {
+const cellWidthPx = computed(() => {
   const available = Math.max(0, canvasWidthPx.value - (GUTTER_PX * 2));
-  const rawGap = (available - (COLS * CELL_PX)) / Math.max(1, (COLS - 1));
-  if (!Number.isFinite(rawGap)) return MIN_GAP_PX;
-  return Math.min(MAX_GAP_PX, Math.max(MIN_GAP_PX, Math.floor(rawGap)));
+  const raw = available / COLS;
+  if (!Number.isFinite(raw) || raw <= 0) return MIN_CELL_W_PX;
+  return Math.max(MIN_CELL_W_PX, raw);
 });
-const stridePx = computed(() => CELL_PX + gapPx.value);
-const gridWidthPx = computed(() => (COLS * CELL_PX) + (Math.max(0, COLS - 1) * gapPx.value));
+const gapPx = computed(() => 0);
+const stridePx = computed(() => cellWidthPx.value + gapPx.value);
+const gridWidthPx = computed(() => (COLS * cellWidthPx.value) + (Math.max(0, COLS - 1) * gapPx.value));
 const frameWidthPx = computed(() => gridWidthPx.value + (GUTTER_PX * 2));
 const rowStridePx = computed(() => ROW_PX + ROW_GAP_PX);
 const canvasHeightPx = computed(() => (rows.value.length * ROW_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
@@ -237,7 +236,7 @@ const clearHoverTooltip = () => {
   hoverTooltip.value = null;
 };
 
-const xForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value) + (CELL_PX / 2);
+const xForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value) + (cellWidthPx.value / 2);
 const displayColForMonth = (row: YearRow, month1: number) => {
   return row.direction === 'rtl' ? (COLS - month1 + 1) : month1;
 };
@@ -419,7 +418,7 @@ const phaseSegments = computed<RowPhaseSegment[]>(() => {
 
     for (const seg of segmentsForRow) {
       const left = Math.min(seg.colStart, seg.colEnd) * stridePx.value;
-      const width = Math.abs(seg.colEnd - seg.colStart) * stridePx.value + CELL_PX;
+      const width = Math.abs(seg.colEnd - seg.colStart) * stridePx.value + cellWidthPx.value;
       const top = seg.track * laneHeight;
 
       const radiusClass = [
@@ -642,50 +641,62 @@ const monthKey = (year: number, month1: number) => `${year}-${String(month1).pad
 
               <!-- month tiles -->
               <div
-                class="absolute left-0 right-0 bottom-0 z-10 grid items-center"
+                class="absolute left-0 right-0 bottom-0 z-10 grid items-center overflow-hidden rounded-md bg-muted/20 dark:bg-muted/15 divide-x divide-black/10 dark:divide-white/10"
                 :style="{
                   height: CELL_PX + 'px',
-                  gridTemplateColumns: `repeat(${COLS}, ${CELL_PX}px)`,
-                  columnGap: gapPx + 'px'
+                  gridTemplateColumns: `repeat(${COLS}, ${cellWidthPx}px)`,
+                  columnGap: '0px'
                 }"
               >
                 <template v-for="col1 in COLS" :key="`${row.year}-${col1}`">
                   <template v-if="monthForCol(row, col1) !== null">
                     <button
                       type="button"
-                      class="relative box-border h-[14px] w-full rounded-full border border-solid border-transparent transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/50 border-white/80 drop-shadow-[0_0_0.75px_rgba(0,0,0,0.35)]' : 'hover:bg-muted/35 hover:border-white/50'"
+                      class="relative box-border h-[16px] w-full transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/45 ring-1 ring-inset ring-black/15 dark:ring-white/15' : 'hover:bg-muted/30'"
                       @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
                       @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
                       @click="handleTileClick(row.year, monthForColUnsafe(row, col1))"
                     >
-                      <span
-                        v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0"
-                        class="absolute inset-0 flex items-center justify-center text-[11px] text-muted"
-                      >
-                        ✦
-                      </span>
-                      <span
-                        v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 1"
-                        class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
-                      >
-                        {{ eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) }}
-                      </span>
+                      <!-- Event markers (spread across cell width, then collapse to +N) -->
+                      <template v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0">
+                        <div
+                          class="absolute inset-x-1 top-0.5 flex items-center pointer-events-none"
+                          :class="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) === 1 ? 'justify-center' : 'justify-between'"
+                        >
+                          <span
+                            v-for="i in Math.min((eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0), 6)"
+                            :key="`e-${row.year}-${col1}-${i}`"
+                            class="text-[11px] leading-none text-muted/80"
+                          >✦</span>
+                        </div>
+                        <span
+                          v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 6"
+                          class="absolute right-0.5 top-0.5 text-[10px] font-semibold leading-none text-muted"
+                        >+{{ (eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) - 6 }}</span>
+                      </template>
 
-                      <span
-                        v-if="bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))"
-                        class="absolute bottom-0.5 left-0.5 h-1.5 w-1.5 rounded-full"
-                        :class="bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorClass"
-                      />
-                      <span
-                        v-if="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 1"
-                        class="absolute -bottom-1 -left-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/70 px-1 text-[10px] font-semibold text-white"
-                      >
-                        {{ bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count }}
-                      </span>
+                      <!-- Bucket markers (spread across cell width, then collapse to +N) -->
+                      <template v-if="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 0">
+                        <div
+                          class="absolute inset-x-1 bottom-0.5 flex items-center pointer-events-none"
+                          :class="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) === 1 ? 'justify-center' : 'justify-between'"
+                        >
+                          <span
+                            v-for="i in Math.min((bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0), 5)"
+                            :key="`b-${row.year}-${col1}-${i}`"
+                            class="h-1.5 w-1.5 rounded-full"
+                            :class="bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorClass"
+                          />
+                        </div>
+                        <span
+                          v-if="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 5"
+                          class="absolute left-0.5 bottom-0.5 text-[10px] font-semibold leading-none text-muted"
+                        >+{{ (bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) - 5 }}</span>
+                      </template>
                     </button>
                   </template>
-                  <div v-else class="h-[14px] w-full" aria-hidden="true"></div>
+                  <div v-else class="h-[16px] w-full" aria-hidden="true"></div>
                 </template>
               </div>
             </div>
