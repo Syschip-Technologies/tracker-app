@@ -235,18 +235,18 @@ const segmentInactiveClass =
       <div v-if="activeTab === 'this-year'" class="space-y-5">
         <div v-if="milestonesShowStats && lifeProgress" class="space-y-3">
           <UTooltip
-            :content="{ side: 'top' }"
+            :content="{ side: 'bottom' }"
             :ui="{ content: 'z-[200] h-auto items-start px-3 py-2 max-w-none min-w-[180px]' }"
           >
             <template #content>
               <div class="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-xs leading-snug">
                 <span class="text-muted">Days lived</span>
                 <span class="font-semibold text-default tabular-nums">
-                  {{ formatInt(lifeProgress.livedDays) }} ({{ lifeProgress.percent }}%)
+                  {{ formatInt(lifeProgress.livedDays) }} · {{ lifeProgress.percent }}%
                 </span>
                 <span class="text-muted">Days ahead</span>
                 <span class="font-semibold text-default tabular-nums">
-                  {{ formatInt(lifeProgress.aheadDays) }} ({{ Math.max(0, 100 - lifeProgress.percent) }}%)
+                  {{ formatInt(lifeProgress.aheadDays) }} · {{ Math.max(0, 100 - lifeProgress.percent) }}%
                 </span>
               </div>
             </template>
