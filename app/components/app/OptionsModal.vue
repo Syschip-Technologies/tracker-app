@@ -340,6 +340,26 @@ const open = computed({
 
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Info Height</label>
+                      <UTooltip text="Adjust the height of each habit's title/goal row" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <URadioGroup
+                      :model-value="habitsInfoHeight"
+                      orientation="horizontal"
+                      :items="[
+                        { label: 'Short', value: 'short' },
+                        { label: 'Normal', value: 'normal' },
+                        { label: 'Tall', value: 'tall' }
+                      ]"
+                      :ui="{ wrapper: 'flex gap-4' }"
+                      @update:model-value="(val) => setHabitsInfoHeight(val as 'short' | 'normal' | 'tall')"
+                    />
+                  </div>
+
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Total Streak</label>
                       <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />

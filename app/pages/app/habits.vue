@@ -8,7 +8,19 @@ import { todayKey as makeTodayKey } from '~/utils/dates';
 
 definePageMeta({ appView: 'habits' });
 
-const { habitsShowTotalStreak, habitsShowProgressRings, habitsTileStyle } = useUserPreferences();
+const { habitsShowTotalStreak, habitsShowProgressRings, habitsTileStyle, habitsInfoHeight } = useUserPreferences();
+
+const habitInfoPaddingClass = computed(() => {
+  if (habitsInfoHeight.value === 'short') return 'py-3';
+  if (habitsInfoHeight.value === 'tall') return 'py-7';
+  return 'py-5';
+});
+
+const habitInfoTitleGapClass = computed(() => {
+  if (habitsInfoHeight.value === 'short') return 'gap-1';
+  if (habitsInfoHeight.value === 'tall') return 'gap-3';
+  return 'gap-2';
+});
 
 const { removeHabit } = useHabitsManager();
 const habitsApi = useHabitsApi();
@@ -2455,8 +2467,8 @@ const confirmDeleteHabit = async (habit: Habit) => {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60 max-w-[32rem] w-full"
               >
-                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center py-5 gap-4">
-                  <div class="grid grid-rows-2 gap-2 min-w-0">
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4" :class="habitInfoPaddingClass">
+                  <div class="grid grid-rows-2 min-w-0" :class="habitInfoTitleGapClass">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
 	                      <UTooltip
 	                        v-if="habit.description?.trim()"
