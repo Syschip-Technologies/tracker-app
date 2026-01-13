@@ -301,7 +301,6 @@ const pipePathD = computed(() => {
 });
 
 type PipeTone = 'past' | 'current' | 'future';
-type PipeToneSegment = { id: string; d: string; tone: PipeTone };
 
 const currentMonthKey = computed(() => {
   if (!import.meta.client) return '1970-01';
@@ -329,52 +328,14 @@ const toneForMonthKey = (key: string): PipeTone => {
   return 'future';
 };
 
-const pipeToneSegments = computed<PipeToneSegment[]>(() => {
-  const out: PipeToneSegment[] = [];
-  for (const row of rows.value) {
-    const y = yForRow(row.rowIndex);
-    if (row.endMonth < row.startMonth) continue;
+const toneForYearMonth = (year: number, month1: number): PipeTone => {
+  return toneForMonthKey(`${year}-${String(month1).padStart(2, '0')}`);
+};
 
-    let groupTone: PipeTone | null = null;
-    let groupStart = row.startMonth;
-    for (let month1 = row.startMonth; month1 <= row.endMonth; month1++) {
-      const key = `${row.year}-${String(month1).padStart(2, '0')}`;
-      const tone = toneForMonthKey(key);
-      if (groupTone == null) {
-        groupTone = tone;
-        groupStart = month1;
-        continue;
-      }
-      if (tone !== groupTone) {
-        const x1 = xStartEdgeForMonthInRow(row, groupStart);
-        const x2 = xEndEdgeForMonthInRow(row, month1 - 1);
-        out.push({
-          id: `${row.id}-${groupStart}-${month1 - 1}-${groupTone}`,
-          d: `M ${x1} ${y} L ${x2} ${y}`,
-          tone: groupTone
-        });
-        groupTone = tone;
-        groupStart = month1;
-      }
-    }
-
-    if (groupTone != null) {
-      const x1 = xStartEdgeForMonthInRow(row, groupStart);
-      const x2 = xEndEdgeForMonthInRow(row, row.endMonth);
-      out.push({
-        id: `${row.id}-${groupStart}-${row.endMonth}-${groupTone}`,
-        d: `M ${x1} ${y} L ${x2} ${y}`,
-        tone: groupTone
-      });
-    }
-  }
-  return out;
-});
-
-const pipeToneStroke = (tone: PipeTone) => {
-  if (tone === 'past') return 'var(--milestones-pipe-past)';
-  if (tone === 'current') return 'var(--milestones-pipe-current)';
-  return 'var(--milestones-pipe-future)';
+const toneBgClass = (tone: PipeTone) => {
+  if (tone === 'past') return 'bg-[var(--milestones-month-past)]';
+  if (tone === 'current') return 'bg-[var(--milestones-month-current)]';
+  return 'bg-[var(--milestones-month-future)]';
 };
 
 const effectiveHoveredMonthKey = computed(() => hoveredKeyLocal.value || props.hoveredMonthKey || null);
@@ -720,22 +681,10 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
         <path
           :d="pipePathD"
           fill="none"
-          stroke="currentColor"
-          class="text-muted/35 dark:text-muted/25"
+          stroke="var(--milestones-pipe)"
           :stroke-width="PIPE_H_PX"
           stroke-linecap="round"
           stroke-linejoin="round"
-        />
-        <!-- Month tone overlays (inside the pipe) -->
-        <path
-          v-for="seg in pipeToneSegments"
-          :key="seg.id"
-          :d="seg.d"
-          fill="none"
-          :stroke="pipeToneStroke(seg.tone)"
-          :stroke-width="Math.max(1, PIPE_H_PX - 2)"
-          stroke-linecap="butt"
-          stroke-linejoin="miter"
         />
         <!-- Hover highlight (fades in/out, stays inside pipe) -->
         <path
@@ -822,12 +771,24 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                   <template v-if="monthForCol(row, col1) !== null">
                     <button
                       type="button"
-                      class="relative box-border h-full w-full rounded-xs transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/35 ring-1 ring-inset ring-black/15 dark:ring-white/15' : 'hover:bg-muted/20'"
+                      class="group relative box-border h-full w-full rounded-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'ring-1 ring-inset ring-black/15 dark:ring-white/15' : ''"
                       @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
                       @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
                       @click="handleTileClick(row.year, monthForColUnsafe(row, col1))"
                     >
+                      <!-- Past / current / future region tint (Design A) -->
+                      <span
+                        aria-hidden="true"
+                        class="absolute inset-0 rounded-xs"
+                        :class="toneBgClass(toneForYearMonth(row.year, monthForColUnsafe(row, col1)))"
+                      />
+                      <!-- Hover/active overlay (keeps the hover box within the month cell) -->
+                      <span
+                        aria-hidden="true"
+                        class="absolute inset-0 rounded-xs bg-muted/0 transition-colors duration-150 group-hover:bg-muted/15"
+                        :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/20' : ''"
+                      />
                       <span
                         v-if="hasMonthDividerLeft(row, col1)"
                         class="absolute inset-y-0 left-0 w-0.5 bg-[var(--milestones-divider)]"
