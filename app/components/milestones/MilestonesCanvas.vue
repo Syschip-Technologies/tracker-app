@@ -33,7 +33,7 @@ const GUTTER_LABEL_OFFSET_PX = Math.floor(RIBBON_PX / 2);
 const ROW_PX = RIBBON_PX + CELL_PX;
 // Calendar months (1..12).
 const COLS = 12;
-const GUTTER_PX = 64;
+const GUTTER_PX = 76;
 const MIN_CELL_W_PX = 28;
 const MIN_FRAME_WIDTH_PX = (COLS * MIN_CELL_W_PX) + (GUTTER_PX * 2);
 const MAX_LIFESPAN_YEARS = 120;
@@ -608,7 +608,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
             :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
           >
           <!-- left gutter -->
-          <div class="flex items-center justify-start pr-2.5">
+          <div class="flex items-center justify-start">
             <div
               v-if="row.labelSide === 'left'"
               class="flex items-center gap-1.5"
@@ -680,7 +680,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                     >
                       <span
                         v-if="hasMonthDividerLeft(row, col1)"
-                        class="absolute inset-y-0 left-0 w-px bg-black/10 dark:bg-white/10"
+                        class="absolute inset-y-0 left-0 w-0.5 bg-[var(--ui-bg)]"
                         aria-hidden="true"
                       />
                       <!-- Event markers (spread across cell width, then collapse to +N) -->
@@ -728,7 +728,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           </div>
 
           <!-- right gutter -->
-          <div class="flex items-center justify-end pl-2.5 text-right">
+          <div class="flex items-center justify-end text-right">
             <div
               v-if="row.labelSide === 'right'"
               class="flex items-center justify-end gap-1.5"
