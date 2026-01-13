@@ -22,7 +22,7 @@ const emit = defineEmits<{
   (e: 'select-month', payload: { monthKey: string; year: number; month: number; defaultEventDate: string }): void;
 }>();
 
-const CELL_PX = 18;
+const CELL_PX = 16;
 // Phase ribbon area above each week row.
 // Baseline is 3 lanes (always reserved), with 4–5 lanes shrinking to fit.
 const RIBBON_PX = 24;
@@ -73,9 +73,7 @@ const monthRange = (year: number, month1: number) => {
   const endKey = `${year}-${String(month1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
   return { startKey, endKey };
 };
-const monthTooltipText = (year: number, month1: number) => {
-  return monthLabel(year, month1);
-};
+const monthTooltipText = (year: number, month1: number) => monthLabel(year, month1);
 
 const birthDt = computed(() => parseDateKeyToUTC(props.birthDate));
 const birthYear = computed(() => birthDt.value.getUTCFullYear());
@@ -641,7 +639,7 @@ const monthKey = (year: number, month1: number) => `${year}-${String(month1).pad
 
               <!-- month tiles -->
               <div
-                class="absolute left-0 right-0 bottom-0 z-10 grid items-center overflow-hidden rounded-md bg-muted/20 dark:bg-muted/15 divide-x divide-black/10 dark:divide-white/10"
+                class="absolute left-0 right-0 bottom-0 z-10 grid items-center divide-x divide-black/10 dark:divide-white/10"
                 :style="{
                   height: CELL_PX + 'px',
                   gridTemplateColumns: `repeat(${COLS}, ${cellWidthPx}px)`,
@@ -652,8 +650,8 @@ const monthKey = (year: number, month1: number) => `${year}-${String(month1).pad
                   <template v-if="monthForCol(row, col1) !== null">
                     <button
                       type="button"
-                      class="relative box-border h-[16px] w-full transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/45 ring-1 ring-inset ring-black/15 dark:ring-white/15' : 'hover:bg-muted/30'"
+                      class="relative box-border h-full w-full rounded-sm transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/35 ring-1 ring-inset ring-black/15 dark:ring-white/15' : 'hover:bg-muted/20'"
                       @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
                       @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
                       @click="handleTileClick(row.year, monthForColUnsafe(row, col1))"
@@ -696,7 +694,7 @@ const monthKey = (year: number, month1: number) => `${year}-${String(month1).pad
                       </template>
                     </button>
                   </template>
-                  <div v-else class="h-[16px] w-full" aria-hidden="true"></div>
+                  <div v-else class="h-full w-full" aria-hidden="true"></div>
                 </template>
               </div>
             </div>
