@@ -80,10 +80,11 @@
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
-  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 72%, transparent);
-  --milestones-pipe-current: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
-  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 42%, transparent);
-  --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
+  --milestones-pipe: color-mix(in srgb, var(--ui-border) 45%, transparent);
+  --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
+  --milestones-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
+  --milestones-month-current: color-mix(in srgb, var(--ui-primary) 12%, transparent);
+  --milestones-month-future: color-mix(in srgb, var(--ui-border) 6%, transparent);
 
   /* Brand mapping */
   --ui-primary: var(--ui-color-primary-500);
@@ -156,10 +157,11 @@
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
-  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 68%, transparent);
-  --milestones-pipe-current: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-border));
-  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 32%, transparent);
-  --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
+  --milestones-pipe: color-mix(in srgb, var(--ui-border) 58%, transparent);
+  --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 38%, var(--ui-border));
+  --milestones-month-past: color-mix(in srgb, var(--ui-border) 22%, transparent);
+  --milestones-month-current: color-mix(in srgb, var(--ui-primary) 12%, transparent);
+  --milestones-month-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
 
   /* Journal badge tokens (dark) */
   --journal-red-badge: var(--color-red-700);
