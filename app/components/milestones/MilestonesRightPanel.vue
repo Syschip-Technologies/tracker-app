@@ -234,22 +234,35 @@ const segmentInactiveClass =
     <div class="mt-4">
       <div v-if="activeTab === 'this-year'" class="space-y-5">
         <div v-if="milestonesShowStats && lifeProgress" class="space-y-3">
-          <div class="rounded-md bg-muted/50 px-2.5 py-2">
-            <div class="flex items-baseline justify-between gap-3">
-              <div class="text-[11px] font-semibold uppercase tracking-wide text-muted">Life progress</div>
-              <div class="text-sm font-semibold text-default">{{ lifeProgress.percent }}%</div>
+          <UTooltip :content="{ side: 'top' }">
+            <template #content>
+              <div class="space-y-1.5 px-0.5">
+                <div class="flex items-baseline justify-between gap-4 text-xs">
+                  <span class="text-muted">Days lived</span>
+                  <span class="font-semibold text-default tabular-nums">{{ formatInt(lifeProgress.livedDays) }}</span>
+                </div>
+                <div class="flex items-baseline justify-between gap-4 text-xs">
+                  <span class="text-muted">Days ahead</span>
+                  <span class="font-semibold text-default tabular-nums">{{ formatInt(lifeProgress.aheadDays) }}</span>
+                </div>
+              </div>
+            </template>
+
+            <div class="rounded-md bg-muted/50 px-2.5 py-2">
+              <div class="flex items-baseline justify-between gap-3">
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-muted">Life progress</div>
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-muted tabular-nums">
+                  {{ lifeProgress.percent }}%
+                </div>
+              </div>
+              <div class="mt-2 h-1.5 w-full rounded-full bg-default/50 overflow-hidden">
+                <div
+                  class="h-full rounded-full bg-primary-500/80"
+                  :style="{ width: `${lifeProgress.percent}%` }"
+                />
+              </div>
             </div>
-            <div class="mt-2 h-1.5 w-full rounded-full bg-default/50 overflow-hidden">
-              <div
-                class="h-full rounded-full bg-primary-500/80"
-                :style="{ width: `${lifeProgress.percent}%` }"
-              />
-            </div>
-            <div class="mt-2 flex items-center justify-between text-[11px] font-medium text-muted">
-              <span>{{ formatInt(lifeProgress.livedDays) }} lived</span>
-              <span>{{ formatInt(lifeProgress.aheadDays) }} ahead</span>
-            </div>
-          </div>
+          </UTooltip>
           <div class="border-t border-default/60 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]" />
         </div>
 
