@@ -33,7 +33,7 @@ const GUTTER_LABEL_OFFSET_PX = Math.floor(RIBBON_PX / 2);
 const ROW_PX = RIBBON_PX + CELL_PX;
 // Calendar months (1..12).
 const COLS = 12;
-const GUTTER_PX = 44;
+const GUTTER_PX = 64;
 const MIN_CELL_W_PX = 28;
 const MIN_FRAME_WIDTH_PX = (COLS * MIN_CELL_W_PX) + (GUTTER_PX * 2);
 const MAX_LIFESPAN_YEARS = 120;
@@ -578,7 +578,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
         :style="{ left: hoverTooltip.x + 'px', top: hoverTooltip.y + 'px' }"
       >
         <div
-          class="-translate-x-1/2 -translate-y-full mb-1 rounded-md bg-default/95 px-2 py-1 text-[11px] font-semibold text-default shadow-sm ring-1 ring-default/30 whitespace-nowrap"
+          class="-translate-x-1/2 -translate-y-full mb-1 rounded-md bg-default/95 px-2 py-1 text-[11px] font-semibold text-primary shadow-sm whitespace-nowrap"
         >
           {{ hoverTooltip.text }}
         </div>
@@ -611,15 +611,22 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           <div class="flex items-center justify-start">
             <div
               v-if="row.labelSide === 'left'"
-              class="flex flex-col gap-0.5"
+              class="flex items-center gap-1.5"
               :style="{ transform: `translateY(${GUTTER_LABEL_OFFSET_PX}px)` }"
             >
-              <div class="text-xs font-semibold text-default leading-none">
-                {{ labelForRow(row).year }}
+              <div class="flex flex-col gap-0.5">
+                <div class="text-xs font-semibold text-default leading-none">
+                  {{ labelForRow(row).year }}
+                </div>
+                <div class="text-[11px] text-muted leading-none">
+                  Age {{ labelForRow(row).age }}
+                </div>
               </div>
-              <div class="text-[11px] text-muted leading-none">
-                Age {{ labelForRow(row).age }}
-              </div>
+              <UIcon
+                name="i-lucide-arrow-right"
+                class="h-3 w-3 text-muted"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
@@ -665,7 +672,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                   <template v-if="monthForCol(row, col1) !== null">
                     <button
                       type="button"
-                      class="relative box-border h-full w-full rounded-[2px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      class="relative box-border h-full w-full rounded-sm transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
                       :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/35 ring-1 ring-inset ring-black/15 dark:ring-white/15' : 'hover:bg-muted/20'"
                       @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
                       @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
@@ -724,14 +731,21 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           <div class="flex items-center justify-end text-right">
             <div
               v-if="row.labelSide === 'right'"
-              class="flex flex-col gap-0.5"
+              class="flex items-center justify-end gap-1.5"
               :style="{ transform: `translateY(${GUTTER_LABEL_OFFSET_PX}px)` }"
             >
-              <div class="text-xs font-semibold text-default leading-none">
-                {{ labelForRow(row).year }}
-              </div>
-              <div class="text-[11px] text-muted leading-none">
-                Age {{ labelForRow(row).age }}
+              <UIcon
+                name="i-lucide-arrow-left"
+                class="h-3 w-3 text-muted"
+                aria-hidden="true"
+              />
+              <div class="flex flex-col gap-0.5">
+                <div class="text-xs font-semibold text-default leading-none">
+                  {{ labelForRow(row).year }}
+                </div>
+                <div class="text-[11px] text-muted leading-none">
+                  Age {{ labelForRow(row).age }}
+                </div>
               </div>
             </div>
           </div>
