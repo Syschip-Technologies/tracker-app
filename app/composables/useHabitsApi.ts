@@ -57,6 +57,9 @@ export function useHabitsApi() {
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.api.lastFetched', () => null);
+  // Guards against in-flight refreshes overwriting newer optimistic/local changes.
+  const lastLocalMutationAt = useState<number>('habits.api.lastLocalMutationAt', () => 0);
+  const mutationsInFlight = useState<number>('habits.api.mutationsInFlight', () => 0);
   const hydrated = useState<boolean>('habits.api.hydrated', () => false);
   const inFlight = useState<Promise<void> | null>('habits.api.inflight', () => null);
 
@@ -99,6 +102,19 @@ export function useHabitsApi() {
     } catch (err) {
       console.warn('[useHabitsApi] Failed to persist habits cache', err);
     }
+  };
+
+  const markLocalMutation = () => {
+    lastLocalMutationAt.value = Date.now();
+  };
+
+  const beginMutation = () => {
+    mutationsInFlight.value += 1;
+    markLocalMutation();
+  };
+
+  const endMutation = () => {
+    mutationsInFlight.value = Math.max(0, mutationsInFlight.value - 1);
   };
 
   const resetLocal = () => {
@@ -147,6 +163,7 @@ export function useHabitsApi() {
     error.value = null;
 
     const p = (async () => {
+      const startedAt = Date.now();
       try {
         const res = await retryWithBackoff(
           () => $fetch<Habit[]>('/api/habits'),
@@ -159,6 +176,12 @@ export function useHabitsApi() {
             }
           }
         );
+        // If a local mutation happened while this request was in-flight, do not
+        // overwrite local state (it can revert a freshly reordered/created habit).
+        if (mutationsInFlight.value > 0 || lastLocalMutationAt.value > startedAt) {
+          return;
+        }
+
         items.value = res;
         lastFetchedAt.value = Date.now();
         persist();
@@ -283,8 +306,11 @@ export function useHabitsApi() {
       return null;
     }
 
-    // Snapshot for rollback
-    const snapshot = [...items.value];
+    beginMutation();
+    try {
+
+      // Snapshot for rollback
+      const snapshot = [...items.value];
 
     // Build optimistic next habit
     const nextCreate = mapModalToCreate(modalHabit);
@@ -411,83 +437,96 @@ export function useHabitsApi() {
           persist();
         }
       }
-    } catch (err) {
-      // Roll back optimistic update
-      console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
-      items.value = snapshot;
-      persist();
-      throw err;
-    }
+      } catch (err) {
+        // Roll back optimistic update
+        console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
+        items.value = snapshot;
+        persist();
+        throw err;
+      }
 
-    return items.value.find((h) => h.id === habitId) || null;
+      return items.value.find((h) => h.id === habitId) || null;
+    } finally {
+      endMutation();
+    }
   };
 
   const createFromModal = async (modalHabit: ModalHabit) => {
-    const payload = mapModalToCreate(modalHabit);
-    const nowIso = new Date().toISOString();
-    const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
-    const tempId = `temp-${tempSuffix}`;
-    const nextSortOrder = (items.value || []).reduce((max, h) => Math.max(max, h.sortOrder ?? 0), -1) + 1;
-
-    // Optimistic create: render immediately, then reconcile with server result.
-    const optimistic: Habit = {
-      id: tempId,
-      title: payload.title,
-      description: payload.description ?? null,
-      startDate: payload.startDate ?? modalHabit.startDate,
-      endDate: payload.endDate ?? null,
-      missedEntryMode: payload.missedEntryMode ?? 'neutral',
-      sortOrder: nextSortOrder,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      archivedAt: null,
-      hasEntries: false,
-      currentConfig: {
-        id: `temp-config-${tempSuffix}`,
-        habitId: tempId,
-        effectiveFrom: payload.config.effectiveFrom ?? (payload.startDate ?? modalHabit.startDate),
-        trackingMode: payload.config.trackingMode,
-        direction: payload.config.direction ?? 'at-least',
-        boolean: payload.config.boolean ?? null,
-        measured: payload.config.measured ?? null,
-        createdAt: nowIso,
-        updatedAt: nowIso
-      }
-    };
-
-    items.value = [...(items.value || []), optimistic];
-    lastFetchedAt.value = Date.now();
-    persist();
-
+    beginMutation();
     try {
-      const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
-      items.value = (items.value || []).map((h) => (h.id === tempId ? created : h));
+      const payload = mapModalToCreate(modalHabit);
+      const nowIso = new Date().toISOString();
+      const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+      const tempId = `temp-${tempSuffix}`;
+      const nextSortOrder = (items.value || []).reduce((max, h) => Math.max(max, h.sortOrder ?? 0), -1) + 1;
+
+      // Optimistic create: render immediately, then reconcile with server result.
+      const optimistic: Habit = {
+        id: tempId,
+        title: payload.title,
+        description: payload.description ?? null,
+        startDate: payload.startDate ?? modalHabit.startDate,
+        endDate: payload.endDate ?? null,
+        missedEntryMode: payload.missedEntryMode ?? 'neutral',
+        sortOrder: nextSortOrder,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        archivedAt: null,
+        hasEntries: false,
+        currentConfig: {
+          id: `temp-config-${tempSuffix}`,
+          habitId: tempId,
+          effectiveFrom: payload.config.effectiveFrom ?? (payload.startDate ?? modalHabit.startDate),
+          trackingMode: payload.config.trackingMode,
+          direction: payload.config.direction ?? 'at-least',
+          boolean: payload.config.boolean ?? null,
+          measured: payload.config.measured ?? null,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        }
+      };
+
+      items.value = [...(items.value || []), optimistic];
       lastFetchedAt.value = Date.now();
       persist();
-      return created;
-    } catch (err) {
-      // Roll back optimistic create (targeted rollback to avoid clobbering other local edits).
-      items.value = (items.value || []).filter((h) => h.id !== tempId);
-      lastFetchedAt.value = Date.now();
-      persist();
-      throw err;
+
+      try {
+        const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
+        items.value = (items.value || []).map((h) => (h.id === tempId ? created : h));
+        lastFetchedAt.value = Date.now();
+        persist();
+        return created;
+      } catch (err) {
+        // Roll back optimistic create (targeted rollback to avoid clobbering other local edits).
+        items.value = (items.value || []).filter((h) => h.id !== tempId);
+        lastFetchedAt.value = Date.now();
+        persist();
+        throw err;
+      }
+    } finally {
+      endMutation();
     }
   }
 
   const deleteHabit = async (id: string) => {
-    const snapshot = [...items.value];
-    const next = items.value.filter(h => h.id !== id);
-    items.value = next;
-    lastFetchedAt.value = Date.now();
-    persist();
-
+    beginMutation();
     try {
-      await $fetch(`/api/habits/${id}`, { method: 'DELETE' });
-    } catch (err) {
-      console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
-      items.value = snapshot;
+      const snapshot = [...items.value];
+      const next = items.value.filter(h => h.id !== id);
+      items.value = next;
+      lastFetchedAt.value = Date.now();
       persist();
-      throw err;
+
+      try {
+        await $fetch(`/api/habits/${id}`, { method: 'DELETE' });
+      } catch (err) {
+        console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
+        items.value = snapshot;
+        persist();
+        throw err;
+      }
+    } finally {
+      endMutation();
     }
   }
 
@@ -496,6 +535,7 @@ export function useHabitsApi() {
     if (!ids.length) return
 
     // Persist order server-side; local items are already reordered optimistically by callers.
+    beginMutation();
     try {
       await $fetch('/api/habits/order', { method: 'PUT', body: { order: ids } })
       lastFetchedAt.value = Date.now()
@@ -503,6 +543,8 @@ export function useHabitsApi() {
     } catch (err) {
       console.error('[useHabitsApi] persistOrder failed', err)
       throw err
+    } finally {
+      endMutation()
     }
   }
 
