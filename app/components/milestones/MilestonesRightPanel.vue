@@ -26,6 +26,35 @@ const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
 const eventsMode = ref<'events' | 'bucket'>('events');
 const todayDateKey = computed(() => todayKey());
 
+const { milestonesBirthDate, milestonesExpectedLifespanYears, milestonesShowStats } = useUserPreferences();
+const numberFormatter = new Intl.NumberFormat();
+const formatInt = (value: number) => numberFormatter.format(Math.max(0, Math.floor(value)));
+
+const lifeProgress = computed(() => {
+  const birthKey = milestonesBirthDate.value;
+  if (!birthKey) return null;
+
+  const birthDate = parseDateKeyToUTC(birthKey);
+  const todayDate = parseDateKeyToUTC(todayDateKey.value);
+
+  const lifespanYears = typeof milestonesExpectedLifespanYears.value === 'number'
+    ? milestonesExpectedLifespanYears.value
+    : 80;
+
+  const endDate = new Date(birthDate);
+  endDate.setUTCFullYear(endDate.getUTCFullYear() + lifespanYears);
+
+  const msPerDay = 86400000;
+  const totalDays = Math.max(1, Math.round((endDate.getTime() - birthDate.getTime()) / msPerDay));
+  const livedDays = Math.max(0, Math.round((todayDate.getTime() - birthDate.getTime()) / msPerDay) + 1);
+
+  const clampedLived = Math.min(totalDays, livedDays);
+  const aheadDays = Math.max(0, totalDays - clampedLived);
+  const percent = Math.max(0, Math.min(100, Math.round((clampedLived / totalDays) * 100)));
+
+  return { totalDays, livedDays: clampedLived, aheadDays, percent };
+});
+
 const tabsEl = ref<HTMLElement | null>(null);
 const yearTabEl = ref<HTMLElement | null>(null);
 const phasesTabEl = ref<HTMLElement | null>(null);
@@ -204,6 +233,26 @@ const segmentInactiveClass =
 
     <div class="mt-4">
       <div v-if="activeTab === 'this-year'" class="space-y-5">
+        <div v-if="milestonesShowStats && lifeProgress" class="space-y-3">
+          <div class="rounded-md bg-muted/50 px-2.5 py-2">
+            <div class="flex items-baseline justify-between gap-3">
+              <div class="text-[11px] font-semibold uppercase tracking-wide text-muted">Life progress</div>
+              <div class="text-sm font-semibold text-default">{{ lifeProgress.percent }}%</div>
+            </div>
+            <div class="mt-2 h-1.5 w-full rounded-full bg-default/50 overflow-hidden">
+              <div
+                class="h-full rounded-full bg-primary-500/80"
+                :style="{ width: `${lifeProgress.percent}%` }"
+              />
+            </div>
+            <div class="mt-2 flex items-center justify-between text-[11px] font-medium text-muted">
+              <span>{{ formatInt(lifeProgress.livedDays) }} lived</span>
+              <span>{{ formatInt(lifeProgress.aheadDays) }} ahead</span>
+            </div>
+          </div>
+          <div class="border-t border-default/60 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]" />
+        </div>
+
         <div class="grid grid-cols-2 gap-2">
           <div class="rounded-md bg-muted/50 px-2.5 py-2">
             <div class="text-[11px] font-semibold uppercase tracking-wide text-muted">Year</div>

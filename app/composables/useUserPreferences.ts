@@ -652,6 +652,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsTileStyle: value };
   };
 
+  const setHabitsInfoHeight = (value: 'short' | 'normal' | 'tall') => {
+    if (state.value.habitsInfoHeight === value) return;
+    state.value = { ...state.value, habitsInfoHeight: value };
+  };
+
   const clampLifespan = (value: number) => {
     if (!Number.isFinite(value)) return 80;
     return Math.min(Math.max(40, Math.round(value)), 120);
@@ -802,6 +807,7 @@ export function useUserPreferences() {
     habitsShowTotalStreak: computed(() => state.value.habitsShowTotalStreak),
     habitsShowProgressRings: computed(() => state.value.habitsShowProgressRings),
     habitsTileStyle: computed(() => state.value.habitsTileStyle),
+    habitsInfoHeight: computed(() => state.value.habitsInfoHeight),
     milestonesBirthDate: computed(() => state.value.milestonesBirthDate),
     milestonesExpectedLifespanYears: computed(() => state.value.milestonesExpectedLifespanYears),
     milestonesShowStats: computed(() => state.value.milestonesShowStats),
@@ -828,6 +834,7 @@ export function useUserPreferences() {
     setHabitsShowTotalStreak,
     setHabitsShowProgressRings,
     setHabitsTileStyle,
+    setHabitsInfoHeight,
     setMilestonesBirthDate,
     setMilestonesExpectedLifespanYears,
     setMilestonesShowStats,
