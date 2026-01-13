@@ -43,7 +43,7 @@ const emitSaveIfChanged = () => {
 };
 
 const selectColor = (value: DayColor) => {
-  color.value = value;
+  color.value = (color.value === value ? 'neutral' : value);
 };
 
 // Local state for modal open/close
