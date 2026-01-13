@@ -22,7 +22,8 @@ const emit = defineEmits<{
   (e: 'select-month', payload: { monthKey: string; year: number; month: number; defaultEventDate: string }): void;
 }>();
 
-const CELL_PX = 16;
+const PIPE_H_PX = 12;
+const CELL_PX = PIPE_H_PX;
 // Phase ribbon area above each week row.
 // Baseline is 3 lanes (always reserved), with 4–5 lanes shrinking to fit.
 const RIBBON_PX = 24;
@@ -36,7 +37,6 @@ const GUTTER_PX = 44;
 const MIN_CELL_W_PX = 28;
 const MIN_FRAME_WIDTH_PX = (COLS * MIN_CELL_W_PX) + (GUTTER_PX * 2);
 const MAX_LIFESPAN_YEARS = 120;
-const PIPE_H_PX = 10;
 const ROW_GAP_PX = 4;
 
 const addYearsUTC = (dateKey: string, years: number) => {
@@ -234,12 +234,22 @@ const clearHoverTooltip = () => {
   hoverTooltip.value = null;
 };
 
-const xForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value) + (cellWidthPx.value / 2);
+const xLeftForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value);
+const xRightForCol = (col1: number) => xLeftForCol(col1) + cellWidthPx.value;
+const xForCol = (col1: number) => xLeftForCol(col1) + (cellWidthPx.value / 2);
 const displayColForMonth = (row: YearRow, month1: number) => {
   return row.direction === 'rtl' ? (COLS - month1 + 1) : month1;
 };
 const xForMonthInRow = (row: YearRow, month1: number) => {
   return xForCol(displayColForMonth(row, month1));
+};
+const xStartEdgeForMonthInRow = (row: YearRow, month1: number) => {
+  const col = displayColForMonth(row, month1);
+  return row.direction === 'rtl' ? xRightForCol(col) : xLeftForCol(col);
+};
+const xEndEdgeForMonthInRow = (row: YearRow, month1: number) => {
+  const col = displayColForMonth(row, month1);
+  return row.direction === 'rtl' ? xLeftForCol(col) : xRightForCol(col);
 };
 const yForRow = (rowIndex: number) => {
   // Keep the pipe centered on the week tiles row (not the full row).
@@ -249,8 +259,8 @@ const yForRow = (rowIndex: number) => {
 const pipePathD = computed(() => {
   if (!rows.value.length) return '';
 
-  const leftX = xForCol(1);
-  const rightX = xForCol(COLS);
+  const leftX = xLeftForCol(1);
+  const rightX = xRightForCol(COLS);
   const r = Math.max(1, Math.floor(rowStridePx.value / 2));
 
   const parts: string[] = [];
@@ -260,10 +270,10 @@ const pipePathD = computed(() => {
     const isLast = i === rows.value.length - 1;
     const y = yForRow(row.rowIndex);
     const xStart = isFirst
-      ? xForMonthInRow(row, row.startMonth)
+      ? xStartEdgeForMonthInRow(row, row.startMonth)
       : (row.direction === 'rtl' ? rightX : leftX);
     const xEnd = isLast
-      ? xForMonthInRow(row, row.endMonth)
+      ? xEndEdgeForMonthInRow(row, row.endMonth)
       : (row.direction === 'rtl' ? leftX : rightX);
 
     if (isFirst) {
@@ -542,6 +552,11 @@ const monthForColUnsafe = (row: YearRow, col1: number) => {
   return monthForCol(row, col1) ?? row.startMonth;
 };
 const monthKey = (year: number, month1: number) => `${year}-${String(month1).padStart(2, '0')}`;
+
+const hasMonthDividerLeft = (row: YearRow, col1: number) => {
+  if (col1 <= 1) return false;
+  return monthForCol(row, col1) !== null && monthForCol(row, col1 - 1) !== null;
+};
 </script>
 
 <template>
@@ -639,7 +654,7 @@ const monthKey = (year: number, month1: number) => `${year}-${String(month1).pad
 
               <!-- month tiles -->
               <div
-                class="absolute left-0 right-0 bottom-0 z-10 grid items-center divide-x divide-black/10 dark:divide-white/10"
+                class="absolute left-0 right-0 bottom-0 z-10 grid items-center"
                 :style="{
                   height: CELL_PX + 'px',
                   gridTemplateColumns: `repeat(${COLS}, ${cellWidthPx}px)`,
@@ -650,12 +665,17 @@ const monthKey = (year: number, month1: number) => `${year}-${String(month1).pad
                   <template v-if="monthForCol(row, col1) !== null">
                     <button
                       type="button"
-                      class="relative box-border h-full w-full rounded-sm transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+                      class="relative box-border h-full w-full rounded-[2px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
                       :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/35 ring-1 ring-inset ring-black/15 dark:ring-white/15' : 'hover:bg-muted/20'"
                       @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
                       @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
                       @click="handleTileClick(row.year, monthForColUnsafe(row, col1))"
                     >
+                      <span
+                        v-if="hasMonthDividerLeft(row, col1)"
+                        class="absolute inset-y-0 left-0 w-px bg-black/10 dark:bg-white/10"
+                        aria-hidden="true"
+                      />
                       <!-- Event markers (spread across cell width, then collapse to +N) -->
                       <template v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0">
                         <div
