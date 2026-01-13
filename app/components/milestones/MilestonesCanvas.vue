@@ -256,6 +256,8 @@ const yForRow = (rowIndex: number) => {
   return rowIndex * rowStridePx.value + RIBBON_PX + (CELL_PX / 2);
 };
 
+const hoveredKeyLocal = ref<string | null>(null);
+
 const pipePathD = computed(() => {
   if (!rows.value.length) return '';
 
@@ -297,6 +299,133 @@ const pipePathD = computed(() => {
 
   return parts.join(' ');
 });
+
+type PipeTone = 'past' | 'current' | 'future';
+type PipeToneSegment = { id: string; d: string; tone: PipeTone };
+
+const currentMonthKey = computed(() => {
+  if (!import.meta.client) return '1970-01';
+  const now = new Date();
+  const tz = props.timeZone ?? undefined;
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit'
+    }).formatToParts(now);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    if (y && m) return `${y}-${m}`;
+  } catch {
+    // fall through
+  }
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+});
+
+const toneForMonthKey = (key: string): PipeTone => {
+  const nowKey = currentMonthKey.value;
+  if (key < nowKey) return 'past';
+  if (key === nowKey) return 'current';
+  return 'future';
+};
+
+const pipeToneSegments = computed<PipeToneSegment[]>(() => {
+  const out: PipeToneSegment[] = [];
+  for (const row of rows.value) {
+    const y = yForRow(row.rowIndex);
+    if (row.endMonth < row.startMonth) continue;
+
+    let groupTone: PipeTone | null = null;
+    let groupStart = row.startMonth;
+    for (let month1 = row.startMonth; month1 <= row.endMonth; month1++) {
+      const key = `${row.year}-${String(month1).padStart(2, '0')}`;
+      const tone = toneForMonthKey(key);
+      if (groupTone == null) {
+        groupTone = tone;
+        groupStart = month1;
+        continue;
+      }
+      if (tone !== groupTone) {
+        const x1 = xStartEdgeForMonthInRow(row, groupStart);
+        const x2 = xEndEdgeForMonthInRow(row, month1 - 1);
+        out.push({
+          id: `${row.id}-${groupStart}-${month1 - 1}-${groupTone}`,
+          d: `M ${x1} ${y} L ${x2} ${y}`,
+          tone: groupTone
+        });
+        groupTone = tone;
+        groupStart = month1;
+      }
+    }
+
+    if (groupTone != null) {
+      const x1 = xStartEdgeForMonthInRow(row, groupStart);
+      const x2 = xEndEdgeForMonthInRow(row, row.endMonth);
+      out.push({
+        id: `${row.id}-${groupStart}-${row.endMonth}-${groupTone}`,
+        d: `M ${x1} ${y} L ${x2} ${y}`,
+        tone: groupTone
+      });
+    }
+  }
+  return out;
+});
+
+const pipeToneStroke = (tone: PipeTone) => {
+  if (tone === 'past') return 'var(--milestones-pipe-past)';
+  if (tone === 'current') return 'var(--milestones-pipe-current)';
+  return 'var(--milestones-pipe-future)';
+};
+
+const effectiveHoveredMonthKey = computed(() => hoveredKeyLocal.value || props.hoveredMonthKey || null);
+
+const hoverPipeD = ref<string>('');
+const hoverPipeActive = ref(false);
+let hoverPipeClearTimer: number | null = null;
+
+const setHoverPipe = (monthKeyLocal: string | null) => {
+  if (!import.meta.client) return;
+
+  if (hoverPipeClearTimer != null) {
+    window.clearTimeout(hoverPipeClearTimer);
+    hoverPipeClearTimer = null;
+  }
+
+  if (!monthKeyLocal) {
+    hoverPipeActive.value = false;
+    hoverPipeClearTimer = window.setTimeout(() => {
+      if (!hoverPipeActive.value) hoverPipeD.value = '';
+      hoverPipeClearTimer = null;
+    }, 160);
+    return;
+  }
+
+  const [yStr, mStr] = monthKeyLocal.split('-');
+  const year = Number(yStr);
+  const month1 = Number(mStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month1) || month1 < 1 || month1 > 12) {
+    hoverPipeActive.value = false;
+    hoverPipeD.value = '';
+    return;
+  }
+
+  const row = rows.value.find((r) => r.year === year) ?? null;
+  if (!row || month1 < row.startMonth || month1 > row.endMonth) {
+    hoverPipeActive.value = false;
+    hoverPipeD.value = '';
+    return;
+  }
+
+  const y = yForRow(row.rowIndex);
+  const x1 = xStartEdgeForMonthInRow(row, month1);
+  const x2 = xEndEdgeForMonthInRow(row, month1);
+  hoverPipeD.value = `M ${x1} ${y} L ${x2} ${y}`;
+  hoverPipeActive.value = true;
+};
+
+watch(effectiveHoveredMonthKey, (key) => {
+  setHoverPipe(key);
+}, { immediate: true });
 
 type PhaseSpan = {
   phase: MilestonePhase;
@@ -507,8 +636,6 @@ const bucketMarkers = computed(() => {
 
 const bucketMarkerForKey = (key: string) => bucketMarkers.value.get(key) ?? null;
 
-const hoveredKeyLocal = ref<string | null>(null);
-
 const isKeyHovered = (key: string) => {
   return key === hoveredKeyLocal.value || key === props.hoveredMonthKey;
 };
@@ -599,6 +726,29 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           stroke-linecap="round"
           stroke-linejoin="round"
         />
+        <!-- Month tone overlays (inside the pipe) -->
+        <path
+          v-for="seg in pipeToneSegments"
+          :key="seg.id"
+          :d="seg.d"
+          fill="none"
+          :stroke="pipeToneStroke(seg.tone)"
+          :stroke-width="Math.max(1, PIPE_H_PX - 2)"
+          stroke-linecap="butt"
+          stroke-linejoin="miter"
+        />
+        <!-- Hover highlight (fades in/out, stays inside pipe) -->
+        <path
+          v-if="hoverPipeD"
+          :d="hoverPipeD"
+          fill="none"
+          stroke="var(--milestones-pipe-hover)"
+          :stroke-width="Math.max(1, PIPE_H_PX - 1)"
+          stroke-linecap="butt"
+          stroke-linejoin="miter"
+          class="transition-opacity duration-150"
+          :class="hoverPipeActive ? 'opacity-100' : 'opacity-0'"
+        />
       </svg>
 
       <div class="flex flex-col" :style="{ gap: ROW_GAP_PX + 'px' }">
@@ -680,7 +830,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                     >
                       <span
                         v-if="hasMonthDividerLeft(row, col1)"
-                        class="absolute inset-y-0 left-0 w-0.5 bg-[var(--ui-bg)]"
+                        class="absolute inset-y-0 left-0 w-0.5 bg-[var(--milestones-divider)]"
                         aria-hidden="true"
                       />
                       <!-- Event markers (spread across cell width, then collapse to +N) -->
