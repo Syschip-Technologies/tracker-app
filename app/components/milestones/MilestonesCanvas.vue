@@ -510,6 +510,22 @@ const pipeMonthDividers = computed<PipeDivider[]>(() => {
   return out;
 });
 
+type CurrentMarker = { x: number; y: number };
+const currentMonthMarker = computed<CurrentMarker | null>(() => {
+  const [yStr, mStr] = currentMonthKey.value.split('-');
+  const year = Number(yStr);
+  const month1 = Number(mStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month1)) return null;
+
+  const row = rows.value.find((r) => r.year === year) ?? null;
+  if (!row || month1 < row.startMonth || month1 > row.endMonth) return null;
+
+  return {
+    x: snapPx(xForMonthInRow(row, month1)),
+    y: yForRow(row.rowIndex)
+  };
+});
+
 type PhaseSpan = {
   phase: MilestonePhase;
   startDateKey: string;
@@ -847,17 +863,45 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           stroke-linecap="round"
           stroke-linejoin="round"
         />
-        <!-- Month boundaries inside the serpentine ribbon -->
+        <!-- Month boundaries inside the serpentine ribbon (always visible) -->
         <path
           v-for="seg in pipeMonthDividers"
           :key="seg.id"
           :d="seg.d"
           fill="none"
-          stroke="var(--milestones-divider)"
-          stroke-width="1.5"
+          stroke="var(--ui-bg)"
+          :stroke-width="2"
           stroke-linecap="butt"
           shape-rendering="geometricPrecision"
         />
+        <path
+          v-for="seg in pipeMonthDividers"
+          :key="`${seg.id}-ink`"
+          :d="seg.d"
+          fill="none"
+          stroke="var(--milestones-divider)"
+          stroke-width="1"
+          stroke-linecap="butt"
+          shape-rendering="geometricPrecision"
+        />
+        <!-- Current month marker -->
+        <g v-if="currentMonthMarker">
+          <circle
+            :cx="currentMonthMarker.x"
+            :cy="currentMonthMarker.y"
+            r="6"
+            fill="var(--ui-primary)"
+            opacity="0.12"
+          />
+          <circle
+            :cx="currentMonthMarker.x"
+            :cy="currentMonthMarker.y"
+            r="2.75"
+            fill="var(--ui-primary)"
+            stroke="var(--ui-bg)"
+            stroke-width="1.5"
+          />
+        </g>
         <!-- Hover highlight (on top; hides boundaries for a clean primary segment) -->
         <path
           v-if="hoverPipeD"
@@ -960,12 +1004,6 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                         aria-hidden="true"
                         class="absolute inset-0 rounded-xs bg-muted/0 transition-colors duration-150 group-hover:bg-muted/15"
                         :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/20' : ''"
-                      />
-                      <!-- Current month indicator (always visible, intuitive on first use) -->
-                      <span
-                        v-if="isCurrentMonth(row.year, monthForColUnsafe(row, col1)) && !isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1)))"
-                        aria-hidden="true"
-                        class="absolute inset-0 rounded-xs ring-1 ring-inset ring-primary/35 dark:ring-primary/30"
                       />
                       <!-- Event markers (spread across cell width, then collapse to +N) -->
                       <template v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0">
