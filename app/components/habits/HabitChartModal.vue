@@ -74,6 +74,7 @@ const offset = ref(0);
 
 const scrollEl = ref<HTMLElement | null>(null);
 const plotEl = ref<HTMLElement | null>(null);
+const hoveredBarIndex = ref<number | null>(null);
 
 const close = () => {
   isOpen.value = false;
@@ -2153,26 +2154,19 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                            class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
 	                          >
                           <UTooltip
+                            :text="barHoverText(bar)"
                             :content="{ side: 'top', align: 'center', sideOffset: 6 }"
                             :ui="{
                               content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
-                              arrow: 'hidden'
+                              arrow: 'hidden',
+                              text: 'text-xs font-medium text-primary tabular-nums whitespace-nowrap'
                             }"
                           >
-                            <template #content>
-                              <div class="flex flex-col items-center leading-tight">
-                                <span
-                                  v-if="barTooltipXAxisText(bar, i)"
-                                  class="text-[11px] text-muted whitespace-nowrap"
-                                >
-                                  {{ barTooltipXAxisText(bar, i) }}
-                                </span>
-                                <span class="text-xs font-medium text-primary tabular-nums whitespace-nowrap">
-                                  {{ barHoverText(bar) }}
-                                </span>
-                              </div>
-                            </template>
-                            <div class="relative w-full">
+                            <div
+                              class="relative w-full"
+                              @mouseenter="hoveredBarIndex = i"
+                              @mouseleave="hoveredBarIndex = null"
+                            >
                               <div
                                 class="rounded-t-xs w-full"
                                 :class="barClass(bar.color)"
@@ -2198,6 +2192,14 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                        <div class="w-full flex" :class="barJustifyClass">
 	                          <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
 	                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
+                                <div
+                                  v-if="hoveredBarIndex === i && barTooltipXAxisText(bar, i)"
+                                  class="pointer-events-none absolute left-1/2 -translate-x-1/2 top-0 z-30"
+                                >
+                                  <div class="rounded-xs border border-default/50 bg-default px-1.5 py-0.5 text-[11px] text-default whitespace-nowrap shadow-sm">
+                                    {{ barTooltipXAxisText(bar, i) }}
+                                  </div>
+                                </div>
 	                              <div
 	                                class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
 	                                :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
