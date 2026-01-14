@@ -104,6 +104,8 @@ const innerEl = ref<HTMLElement | null>(null);
 const scrollbarEl = ref<HTMLElement | null>(null);
 const canvasWidthPx = ref(0);
 const didAutoCenterCurrentMonth = ref(false);
+const currentRowEl = ref<HTMLElement | null>(null);
+const didAutoScrollToCurrentRow = ref(false);
 onMounted(() => {
   if (!import.meta.client) return;
   const el = viewportEl.value;
@@ -530,6 +532,7 @@ const currentMonthMarker = computed<CurrentMarker | null>(() => {
 const autoCenterOnCurrentMonth = async () => {
   if (!import.meta.client) return;
   if (didAutoCenterCurrentMonth.value) return;
+  if (!showHorizontalScrollbar.value) return;
   if (!canvasWidthPx.value) return;
 
   const marker = currentMonthMarker.value;
@@ -550,6 +553,48 @@ const autoCenterOnCurrentMonth = async () => {
 watch(
   () => [currentMonthMarker.value?.x ?? null, canvasWidthPx.value, rows.value.length],
   () => { void autoCenterOnCurrentMonth(); },
+  { immediate: true }
+);
+
+const rowForCurrentMonth = computed(() => {
+  const [yStr, mStr] = currentMonthKey.value.split('-');
+  const year = Number(yStr);
+  const month1 = Number(mStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month1)) return null;
+  const row = rows.value.find((r) => r.year === year) ?? null;
+  if (!row || month1 < row.startMonth || month1 > row.endMonth) return null;
+  return row;
+});
+
+const setRowEl = (row: YearRow, el: Element | null) => {
+  if (!import.meta.client) return;
+  if (!el) return;
+  if (rowForCurrentMonth.value?.id === row.id) {
+    currentRowEl.value = el as HTMLElement;
+  }
+};
+
+const autoScrollToCurrentRow = async () => {
+  if (!import.meta.client) return;
+  if (didAutoScrollToCurrentRow.value) return;
+
+  const el = currentRowEl.value;
+  if (!el) return;
+
+  await nextTick();
+  requestAnimationFrame(() => {
+    const rect = el.getBoundingClientRect();
+    const headerRaw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-h').trim();
+    const headerPx = Number.parseFloat(headerRaw) || 0;
+    const target = window.scrollY + rect.top - (window.innerHeight / 2) + (rect.height / 2) - (headerPx / 2);
+    window.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+    didAutoScrollToCurrentRow.value = true;
+  });
+};
+
+watch(
+  () => [rowForCurrentMonth.value?.id ?? null, rows.value.length],
+  () => { void autoScrollToCurrentRow(); },
   { immediate: true }
 );
 
@@ -887,8 +932,8 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           fill="none"
           :stroke="pipeToneStroke(seg.tone)"
           :stroke-width="PIPE_H_PX"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+          stroke-linecap="butt"
+          stroke-linejoin="miter"
         />
         <!-- Month boundaries inside the serpentine ribbon (always visible) -->
         <path
@@ -944,7 +989,13 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
       </svg>
 
       <div class="flex flex-col" :style="{ gap: ROW_GAP_PX + 'px' }">
-        <div v-for="row in rows" :key="row.id" class="relative" :style="{ height: ROW_PX + 'px' }">
+        <div
+          v-for="row in rows"
+          :key="row.id"
+          :ref="(el) => setRowEl(row, el)"
+          class="relative"
+          :style="{ height: ROW_PX + 'px' }"
+        >
           <div
             class="relative z-10 grid items-center"
             :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
