@@ -612,9 +612,21 @@ export function useUserPreferences() {
     state.value = { ...state.value, mode: value };
   };
 
+  const coerceJournalLayout = (value: unknown): JournalLayout => {
+    if (value && typeof value === 'object' && 'value' in value) {
+      return coerceJournalLayout((value as { value?: unknown }).value);
+    }
+    const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    if (v === 'calendar') return 'calendar';
+    if (v === 'month-flow' || v === 'monthflow' || v === 'month_flow') return 'month-flow';
+    if (v === 'week-flow' || v === 'weekflow' || v === 'week_flow') return 'week-flow';
+    return 'calendar';
+  };
+
   const setJournalLayout = (value: JournalLayout) => {
-    if (state.value.journalLayout === value) return;
-    state.value = { ...state.value, journalLayout: value };
+    const next = coerceJournalLayout(value);
+    if (state.value.journalLayout === next) return;
+    state.value = { ...state.value, journalLayout: next };
   };
 
   const setSidebarPinned = (value: boolean) => {
