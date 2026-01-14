@@ -159,13 +159,38 @@ const monthModel = computed({
     }
   }
 });
+
+const currentYear = computed(() => new Date().getFullYear());
+const currentMonth = computed(() => new Date().getMonth() + 1);
+const prevDisabled = computed(() => {
+  if (!showMonths.value) {
+    return year.value <= 1900;
+  }
+  return year.value <= 1900 && month.value <= 1;
+});
+const nextDisabled = computed(() => {
+  if (!showMonths.value) {
+    return year.value >= currentYear.value;
+  }
+  // Disable month navigation once we're already at the current month.
+  return year.value === currentYear.value && month.value === currentMonth.value;
+});
+
 const handlePrev = () => {
-  if (!showMonths.value) return;
-  goPrevMonth();
+  if (showMonths.value) {
+    goPrevMonth();
+    return;
+  }
+  if (prevDisabled.value) return;
+  setYear(year.value - 1);
 };
 const handleNext = () => {
-  if (!showMonths.value) return;
-  goNextMonth();
+  if (showMonths.value) {
+    goNextMonth();
+    return;
+  }
+  if (nextDisabled.value) return;
+  setYear(year.value + 1);
 };
 
 const menuOpen = ref(false);
@@ -249,7 +274,7 @@ const darkThemeButtonClasses = computed(() => [
             variant="subtle"
             color="neutral"
             size="xs"
-            :disabled="!showMonths"
+            :disabled="prevDisabled"
             @click="handlePrev"
           />
 	          <Transition name="fade">
@@ -287,7 +312,7 @@ const darkThemeButtonClasses = computed(() => [
             variant="subtle"
             color="neutral"
             size="xs"
-            :disabled="!showMonths"
+            :disabled="nextDisabled"
             @click="handleNext"
           />
           <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
