@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { z } from 'zod';
-import type { MilestoneBucketItem } from '~~/lib/domain/milestones';
+import type { MilestonePlan } from '~~/lib/domain/milestones';
 import { dateKeySchema } from '~~/lib/domain/appData';
 
 const props = defineProps<{
   open: boolean;
   mode: 'create' | 'edit';
-  item?: MilestoneBucketItem | null;
+  plan?: MilestonePlan | null;
+  defaultDate?: string | null;
 }>();
 
 const emit = defineEmits<{
   'update:open': [value: boolean];
-  save: [payload: { id?: string; create?: { title: string; targetDate: string | null; status: 'planned' | 'done' | 'dropped'; description: string | null }; patch?: { title?: string; targetDate?: string | null; status?: 'planned' | 'done' | 'dropped'; description?: string | null } }];
+  save: [payload: { id?: string; create?: { title: string; targetDate: string | null; status: 'planned' | 'done' | 'dropped'; colorKey: string; description: string | null }; patch?: { title?: string; targetDate?: string | null; status?: 'planned' | 'done' | 'dropped'; colorKey?: string; description?: string | null } }];
   delete: [id: string];
 }>();
 
@@ -23,9 +24,18 @@ const open = computed({
 const title = ref('');
 const targetDate = ref<string>('');
 const status = ref<'planned' | 'done' | 'dropped'>('planned');
+const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
+
+const categoryOptions = [
+  { label: 'Work', value: 'blue' },
+  { label: 'Relationships', value: 'rose' },
+  { label: 'Health', value: 'emerald' },
+  { label: 'Home', value: 'amber' },
+  { label: 'Learning', value: 'violet' }
+];
 
 const statusOptions = [
   { label: 'Planned', value: 'planned' },
@@ -34,23 +44,25 @@ const statusOptions = [
 ];
 
 watch(
-  () => [props.open, props.mode, props.item?.id] as const,
+  () => [props.open, props.mode, props.plan?.id] as const,
   ([isOpen]) => {
     if (!isOpen) return;
     didAttemptSubmit.value = false;
     error.value = null;
 
-    if (props.mode === 'edit' && props.item) {
-      title.value = props.item.title;
-      targetDate.value = props.item.targetDate ?? '';
-      status.value = props.item.status;
-      description.value = props.item.description ?? '';
+    if (props.mode === 'edit' && props.plan) {
+      title.value = props.plan.title;
+      targetDate.value = props.plan.targetDate ?? '';
+      status.value = props.plan.status;
+      colorKey.value = props.plan.colorKey || 'violet';
+      description.value = props.plan.description ?? '';
       return;
     }
 
     title.value = '';
-    targetDate.value = '';
+    targetDate.value = props.defaultDate ?? '';
     status.value = 'planned';
+    colorKey.value = 'violet';
     description.value = '';
   },
   { immediate: true }
@@ -85,11 +97,12 @@ const handleSave = () => {
     title: parsed.data.title,
     targetDate: parsed.data.targetDate,
     status: status.value,
+    colorKey: colorKey.value,
     description: description.value.trim() ? description.value.trim() : null
   };
 
-  if (props.mode === 'edit' && props.item) {
-    emit('save', { id: props.item.id, patch: payload });
+  if (props.mode === 'edit' && props.plan) {
+    emit('save', { id: props.plan.id, patch: payload });
   } else {
     emit('save', { create: payload });
   }
@@ -98,9 +111,9 @@ const handleSave = () => {
 };
 
 const handleDelete = () => {
-  if (!props.item) return;
-  if (!confirm('Delete this bucket item?')) return;
-  emit('delete', props.item.id);
+  if (!props.plan) return;
+  if (!confirm('Delete this plan?')) return;
+  emit('delete', props.plan.id);
   emit('update:open', false);
 };
 </script>
@@ -111,7 +124,7 @@ const handleDelete = () => {
       <UCard class="w-full max-w-xl">
         <template #header>
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Bucket Item' : 'New Bucket Item' }}</h3>
+            <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Plan' : 'New Plan' }}</h3>
             <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
           </div>
         </template>
@@ -125,13 +138,24 @@ const handleDelete = () => {
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="space-y-2">
               <div class="text-sm font-medium text-default">Target date</div>
-              <UInput v-model="targetDate" type="date" :ui="dateInvalid ? { base: 'ring-2 ring-error' } : undefined" />
-              <div class="text-xs text-muted">Optional — anchors the item on the canvas.</div>
+              <DatePopoverPicker
+                v-model="targetDate"
+                size="md"
+                trigger-class="w-full"
+                :invalid="dateInvalid"
+                aria-label="Select target date"
+              />
+              <div class="text-xs text-muted">Optional — anchors the plan on the canvas.</div>
             </div>
             <div class="space-y-2">
               <div class="text-sm font-medium text-default">Status</div>
               <USelect v-model="status" :items="statusOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
             </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-sm font-medium text-default">Category</div>
+            <USelect v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
           </div>
 
           <div class="space-y-2">
@@ -165,4 +189,3 @@ const handleDelete = () => {
     </template>
   </UModal>
 </template>
-

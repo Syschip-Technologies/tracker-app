@@ -2353,15 +2353,15 @@ const confirmDeleteHabit = async (habit: Habit) => {
               class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60 max-w-[36rem] w-full"
             >
               <div v-if="habitsShowTotalStreak" class="flex h-full w-full items-center justify-center">
-                <div class="flex w-fit h-10 justify-center gap-2 select-none">
+                <div class="flex w-fit h-10 items-center justify-center gap-2 select-none">
                   <div class="flex items-center justify-end text-md tracking-wide font-medium text-default">
-                    Total Streak :
+                    Total Streak
                   </div>
-                  <div class="flex w-fit gap-2">
-                    <div class="flex w-fit items-center gap-0.5 text-md font-semibold text-default">
-	                    <UIcon name="i-lucide-flame" class="h-6 w-6 text-amber-500 dark:text-amber-400" />
-                      <span class="tabular-nums tracking-wider">{{ totalStreakCount }}</span>
-                    </div>
+                  <div
+                    class="flex justify-center items-center mx-1 flex-1 size-12 rounded-full border border-primary/50 bg-muted/50 text-sm font-semibold text-default tabular-nums tracking-wider"
+                    aria-label="Total streak"
+                  >
+                    {{ totalStreakCount }}
                   </div>
                 </div>
               </div>
@@ -2470,8 +2470,8 @@ const confirmDeleteHabit = async (habit: Habit) => {
                 <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4" :class="habitInfoPaddingClass">
                   <div class="grid grid-rows-2 min-w-0" :class="habitInfoTitleGapClass">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
-	                      <UTooltip
-	                        v-if="habit.description?.trim()"
+                      <UTooltip
+                        v-if="habit.description?.trim()"
                         :text="habit.description"
                         :content="{ side: 'bottom' }"
                         :ui="{
@@ -2483,28 +2483,26 @@ const confirmDeleteHabit = async (habit: Habit) => {
                       </UTooltip>
                       <span v-else>{{ habit.title }}</span>
                     </div>
-	                    <div class="text-xs text-muted/60 flex gap-1.5 tracking-wide">
-	                      <template
-	                        v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean"
-	                      >
-	                        <span>{{ formatBooleanToken(habit.currentConfig.boolean, habit.currentConfig.direction) }}</span>
+                    <div class="text-xs text-muted/60 flex gap-1.5 tracking-wide">
+                      <template v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean">
+                        <span>{{ formatBooleanToken(habit.currentConfig.boolean, habit.currentConfig.direction) }}</span>
                         </template>
                         <template
                           v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
                         >
                           <span>{{ formatMeasuredToken(habit.currentConfig.measured, habit.currentConfig.direction) }}</span>
-	                        </template>
-	                    </div>
-	                  </div>
+                        </template>
+                    </div>
+                  </div>
 
                   <div class="flex items-center justify-end">
                     <div class="min-w-[3rem] flex items-center justify-start">
                       <div
                         v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-                        class="flex items-center text-sm font-semibold text-muted gap-1"
+                        class="flex justify-center items-center mx-1 flex-1 size-7 rounded-full ring-2 ring-primary/50 bg-muted/50 text-xs font-semibold tabular-nums tracking-wider"
+                        aria-label="Habit streak"
                       >
-		                      <UIcon name="i-lucide-flame" class="h-5 w-5 text-amber-500 dark:text-amber-400" />
-                        <span class="tabular-nums tracking-wider">{{ habitStreaksById[habit.id] ?? 0 }}</span>
+                        {{ habitStreaksById[habit.id] ?? 0 }}
                       </div>
                     </div>
                     <UDropdownMenu

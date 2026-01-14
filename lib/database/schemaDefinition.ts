@@ -65,6 +65,7 @@ export const expectedSchema = {
       'user_id',
       'title',
       'event_date',
+      'color_key',
       'description',
       'phase_id',
       'created_at',
@@ -75,6 +76,7 @@ export const expectedSchema = {
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       event_date TEXT NOT NULL,
+      color_key TEXT,
       description TEXT,
       phase_id TEXT,
       created_at TEXT NOT NULL,
@@ -83,23 +85,25 @@ export const expectedSchema = {
       FOREIGN KEY (user_id, phase_id) REFERENCES milestone_phases(user_id, id) ON DELETE SET NULL
     )`
   },
-  milestone_bucket_items: {
+  milestone_plans: {
     columns: [
       'id',
       'user_id',
       'title',
       'target_date',
       'status',
+      'color_key',
       'description',
       'created_at',
       'updated_at'
     ],
-    createSql: `CREATE TABLE milestone_bucket_items (
+    createSql: `CREATE TABLE milestone_plans (
       id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
       target_date TEXT,
       status TEXT NOT NULL DEFAULT 'planned',
+      color_key TEXT,
       description TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
@@ -189,7 +193,7 @@ export const expectedSchema = {
 export const expectedTables = Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>;
 
 export const dropStatements = [
-  'DROP TABLE IF EXISTS milestone_bucket_items',
+  'DROP TABLE IF EXISTS milestone_plans',
   'DROP TABLE IF EXISTS milestone_events',
   'DROP TABLE IF EXISTS milestone_phases',
   'DROP TABLE IF EXISTS habit_entries',

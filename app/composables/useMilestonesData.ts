@@ -1,10 +1,10 @@
 import type {
-  MilestoneBucketItem,
-  MilestoneBucketItemCreateInput,
-  MilestoneBucketItemUpdateInput,
   MilestoneEvent,
   MilestoneEventCreateInput,
   MilestoneEventUpdateInput,
+  MilestonePlan,
+  MilestonePlanCreateInput,
+  MilestonePlanUpdateInput,
   MilestonePhase,
   MilestonePhaseCreateInput,
   MilestonePhaseUpdateInput
@@ -16,7 +16,7 @@ type LoadOptions = { silent?: boolean };
 export function useMilestonesData() {
   const phases = useState<MilestonePhase[]>('milestones.phases', () => []);
   const events = useState<MilestoneEvent[]>('milestones.events', () => []);
-  const bucketItems = useState<MilestoneBucketItem[]>('milestones.bucketItems', () => []);
+  const plans = useState<MilestonePlan[]>('milestones.plans', () => []);
   const isLoading = useState<boolean>('milestones.loading', () => false);
   const isReady = useState<boolean>('milestones.ready', () => false);
   const error = useState<string | null>('milestones.error', () => null);
@@ -33,7 +33,7 @@ export function useMilestonesData() {
       const parsed = milestonesPayloadSchema.parse(payload ?? {});
       phases.value = parsed.phases;
       events.value = parsed.events;
-      bucketItems.value = parsed.bucketItems;
+      plans.value = parsed.plans;
       isReady.value = true;
     } catch (err: any) {
       error.value = err?.message ? String(err.message) : 'Failed to load milestones';
@@ -127,6 +127,7 @@ export function useMilestonesData() {
       id: tempId,
       title: payload.title,
       eventDate: payload.eventDate,
+      colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
       phaseId: payload.phaseId ?? null,
       createdAt: nowIso,
@@ -156,6 +157,7 @@ export function useMilestonesData() {
       ...existing,
       ...patch,
       phaseId: patch.phaseId === undefined ? existing.phaseId : patch.phaseId,
+      colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       description: patch.description === undefined ? existing.description : patch.description,
       updatedAt: new Date().toISOString()
     };
@@ -190,75 +192,77 @@ export function useMilestonesData() {
     }
   };
 
-  const createBucketItem = async (payload: MilestoneBucketItemCreateInput) => {
+  const createPlan = async (payload: MilestonePlanCreateInput) => {
     const nowIso = new Date().toISOString();
     const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
     const tempId = `temp-${tempSuffix}`;
 
-    const optimistic: MilestoneBucketItem = {
+    const optimistic: MilestonePlan = {
       id: tempId,
       title: payload.title,
       targetDate: payload.targetDate ?? null,
       status: payload.status ?? 'planned',
+      colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
       createdAt: nowIso,
       updatedAt: nowIso
     };
 
-    bucketItems.value = [...(bucketItems.value || []), optimistic];
+    plans.value = [...(plans.value || []), optimistic];
     isReady.value = true;
 
     try {
-      const created = await $fetch<MilestoneBucketItem>('/api/milestones/bucket', { method: 'POST', body: payload });
-      bucketItems.value = (bucketItems.value || []).map((it) => (it.id === tempId ? created : it));
+      const created = await $fetch<MilestonePlan>('/api/milestones/plans', { method: 'POST', body: payload });
+      plans.value = (plans.value || []).map((it) => (it.id === tempId ? created : it));
       return created;
     } catch (err) {
-      bucketItems.value = (bucketItems.value || []).filter((it) => it.id !== tempId);
+      plans.value = (plans.value || []).filter((it) => it.id !== tempId);
       throw err;
     }
   };
 
-  const updateBucketItem = async (id: string, patch: MilestoneBucketItemUpdateInput) => {
-    const snapshot = [...(bucketItems.value || [])];
-    const idx = bucketItems.value.findIndex((it) => it.id === id);
+  const updatePlan = async (id: string, patch: MilestonePlanUpdateInput) => {
+    const snapshot = [...(plans.value || [])];
+    const idx = plans.value.findIndex((it) => it.id === id);
     if (idx === -1) return null;
 
-    const existing = bucketItems.value[idx];
-    const optimistic: MilestoneBucketItem = {
+    const existing = plans.value[idx];
+    const optimistic: MilestonePlan = {
       ...existing,
       ...patch,
       targetDate: patch.targetDate === undefined ? existing.targetDate : patch.targetDate,
       description: patch.description === undefined ? existing.description : patch.description,
       status: patch.status === undefined ? existing.status : patch.status,
+      colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       updatedAt: new Date().toISOString()
     };
-    const next = [...bucketItems.value];
+    const next = [...plans.value];
     next.splice(idx, 1, optimistic);
-    bucketItems.value = next;
+    plans.value = next;
 
     try {
-      const updated = await $fetch<MilestoneBucketItem>(`/api/milestones/bucket/${id}`, { method: 'PUT', body: patch });
-      const idx2 = bucketItems.value.findIndex((it) => it.id === id);
+      const updated = await $fetch<MilestonePlan>(`/api/milestones/plans/${id}`, { method: 'PUT', body: patch });
+      const idx2 = plans.value.findIndex((it) => it.id === id);
       if (idx2 !== -1) {
-        const next2 = [...bucketItems.value];
+        const next2 = [...plans.value];
         next2.splice(idx2, 1, updated);
-        bucketItems.value = next2;
+        plans.value = next2;
       }
       return updated;
     } catch (err) {
-      bucketItems.value = snapshot;
+      plans.value = snapshot;
       throw err;
     }
   };
 
-  const deleteBucketItem = async (id: string) => {
-    const snapshot = [...(bucketItems.value || [])];
-    bucketItems.value = (bucketItems.value || []).filter((it) => it.id !== id);
+  const deletePlan = async (id: string) => {
+    const snapshot = [...(plans.value || [])];
+    plans.value = (plans.value || []).filter((it) => it.id !== id);
 
     try {
-      await $fetch(`/api/milestones/bucket/${id}`, { method: 'DELETE' });
+      await $fetch(`/api/milestones/plans/${id}`, { method: 'DELETE' });
     } catch (err) {
-      bucketItems.value = snapshot;
+      plans.value = snapshot;
       throw err;
     }
   };
@@ -266,7 +270,7 @@ export function useMilestonesData() {
   return {
     phases,
     events,
-    bucketItems,
+    plans,
     loading: computed(() => isLoading.value),
     dataReady: computed(() => isReady.value),
     error: computed(() => error.value),
@@ -277,8 +281,8 @@ export function useMilestonesData() {
     createEvent,
     updateEvent,
     deleteEvent,
-    createBucketItem,
-    updateBucketItem,
-    deleteBucketItem
+    createPlan,
+    updatePlan,
+    deletePlan
   };
 }

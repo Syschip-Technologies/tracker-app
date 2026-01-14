@@ -13,7 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:open': [value: boolean];
-  save: [payload: { id?: string; create?: { title: string; eventDate: string; description: string | null; phaseId: string | null }; patch?: { title?: string; eventDate?: string; description?: string | null; phaseId?: string | null } }];
+  save: [payload: { id?: string; create?: { title: string; eventDate: string; colorKey: string; description: string | null; phaseId: string | null }; patch?: { title?: string; eventDate?: string; colorKey?: string; description?: string | null; phaseId?: string | null } }];
   delete: [id: string];
 }>();
 
@@ -24,10 +24,19 @@ const open = computed({
 
 const title = ref('');
 const eventDate = ref('');
+const colorKey = ref('violet');
 const description = ref<string>('');
 const phaseId = ref<string | null>(null);
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
+
+const categoryOptions = [
+  { label: 'Work', value: 'blue' },
+  { label: 'Relationships', value: 'rose' },
+  { label: 'Health', value: 'emerald' },
+  { label: 'Home', value: 'amber' },
+  { label: 'Learning', value: 'violet' }
+];
 
 const phaseOptions = computed(() => {
   const items = (props.phases || []).map((p) => ({ label: p.title, value: p.id }));
@@ -44,6 +53,7 @@ watch(
     if (props.mode === 'edit' && props.event) {
       title.value = props.event.title;
       eventDate.value = props.event.eventDate;
+      colorKey.value = props.event.colorKey || 'violet';
       description.value = props.event.description ?? '';
       phaseId.value = props.event.phaseId ?? null;
       return;
@@ -51,6 +61,7 @@ watch(
 
     title.value = '';
     eventDate.value = props.defaultDate ?? '';
+    colorKey.value = 'violet';
     description.value = '';
     phaseId.value = null;
   },
@@ -81,6 +92,7 @@ const handleSave = () => {
   const payload = {
     title: parsed.data.title,
     eventDate: parsed.data.eventDate,
+    colorKey: colorKey.value,
     description: description.value.trim() ? description.value.trim() : null,
     phaseId: phaseId.value ?? null
   };
@@ -96,7 +108,7 @@ const handleSave = () => {
 
 const handleDelete = () => {
   if (!props.event) return;
-  if (!confirm('Delete this event?')) return;
+  if (!confirm('Delete this memory?')) return;
   emit('delete', props.event.id);
   emit('update:open', false);
 };
@@ -108,7 +120,7 @@ const handleDelete = () => {
       <UCard class="w-full max-w-xl">
         <template #header>
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Event' : 'New Event' }}</h3>
+            <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Memory' : 'New Memory' }}</h3>
             <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
           </div>
         </template>
@@ -122,12 +134,23 @@ const handleDelete = () => {
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="space-y-2">
               <div class="text-sm font-medium text-default">Date</div>
-              <UInput v-model="eventDate" type="date" :ui="dateInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+              <DatePopoverPicker
+                v-model="eventDate"
+                size="md"
+                trigger-class="w-full"
+                :invalid="dateInvalid"
+                aria-label="Select date"
+              />
             </div>
             <div class="space-y-2">
-              <div class="text-sm font-medium text-default">Phase</div>
-              <USelect v-model="phaseId" :items="phaseOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
+              <div class="text-sm font-medium text-default">Category</div>
+              <USelect v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
             </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-sm font-medium text-default">Phase (optional)</div>
+            <USelect v-model="phaseId" :items="phaseOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
           </div>
 
           <div class="space-y-2">
@@ -161,4 +184,3 @@ const handleDelete = () => {
     </template>
   </UModal>
 </template>
-

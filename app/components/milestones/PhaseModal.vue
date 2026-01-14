@@ -24,19 +24,43 @@ const open = computed({
 const title = ref('');
 const startDate = ref('');
 const endDate = ref<string>('');
+const isOngoing = ref(false);
 const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
 
-const colorOptions = [
-  { label: 'Violet', value: 'violet' },
-  { label: 'Indigo', value: 'indigo' },
-  { label: 'Blue', value: 'blue' },
-  { label: 'Emerald', value: 'emerald' },
-  { label: 'Amber', value: 'amber' },
-  { label: 'Rose', value: 'rose' }
+const categoryOptions = [
+  { label: 'Work', value: 'blue' },
+  { label: 'Relationships', value: 'rose' },
+  { label: 'Health', value: 'emerald' },
+  { label: 'Home', value: 'amber' },
+  { label: 'Learning', value: 'violet' }
 ];
+
+const dateKeyToUTC = (key: string) => {
+  const [y, m, d] = key.split('-').map((n) => Number.parseInt(n, 10));
+  return new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1));
+};
+const utcDateToKey = (dt: Date) => {
+  const y = String(dt.getUTCFullYear()).padStart(4, '0');
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+const addYearsToKey = (key: string, years: number) => {
+  const base = dateKeyToUTC(key);
+  const next = new Date(base.getTime());
+  next.setUTCFullYear(next.getUTCFullYear() + years);
+  return utcDateToKey(next);
+};
+const shouldDefaultOngoing = (startKey: string) => {
+  const today = todayKey();
+  if (!startKey || startKey > today) return false;
+  const msPerDay = 86400000;
+  const deltaDays = Math.floor((dateKeyToUTC(today).getTime() - dateKeyToUTC(startKey).getTime()) / msPerDay);
+  return deltaDays >= 0 && deltaDays < 365;
+};
 
 watch(
   () => [props.open, props.mode, props.phase?.id] as const,
@@ -49,12 +73,14 @@ watch(
       title.value = props.phase.title;
       startDate.value = props.phase.startDate;
       endDate.value = props.phase.endDate ?? '';
+      isOngoing.value = !props.phase.endDate;
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
     } else {
       title.value = '';
       startDate.value = props.defaultStartDate ?? '';
-      endDate.value = '';
+      isOngoing.value = !!startDate.value && shouldDefaultOngoing(startDate.value);
+      endDate.value = isOngoing.value || !startDate.value ? '' : addYearsToKey(startDate.value, 1);
       colorKey.value = 'violet';
       description.value = '';
     }
@@ -79,6 +105,16 @@ const endInvalid = computed(() => {
   return !dateKeySchema.safeParse(endDate.value).success;
 });
 
+watch(isOngoing, (v) => {
+  if (v) {
+    endDate.value = '';
+    return;
+  }
+  if (!endDate.value && dateKeySchema.safeParse(startDate.value).success) {
+    endDate.value = addYearsToKey(startDate.value, 1);
+  }
+});
+
 const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
@@ -86,7 +122,7 @@ const handleSave = () => {
   const parsed = schema.safeParse({
     title: title.value.trim(),
     startDate: startDate.value,
-    endDate: endDate.value ? endDate.value : null
+    endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
   });
   if (!parsed.success) {
     error.value = parsed.error.issues[0]?.message ?? 'Invalid values';
@@ -139,17 +175,37 @@ const handleDelete = () => {
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="space-y-2">
               <div class="text-sm font-medium text-default">Start</div>
-              <UInput v-model="startDate" type="date" :ui="startInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+              <DatePopoverPicker
+                v-model="startDate"
+                size="md"
+                trigger-class="w-full"
+                :invalid="startInvalid"
+                aria-label="Select start date"
+              />
             </div>
             <div class="space-y-2">
-              <div class="text-sm font-medium text-default">End</div>
-              <UInput v-model="endDate" type="date" :ui="endInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+              <div class="flex items-center justify-between gap-3">
+                <div class="text-sm font-medium text-default">End</div>
+                <div class="flex items-center gap-2">
+                  <div class="text-xs text-muted">Ongoing</div>
+                  <UCheckbox v-model="isOngoing" />
+                </div>
+              </div>
+              <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
+                <DatePopoverPicker
+                  v-model="endDate"
+                  size="md"
+                  trigger-class="w-full"
+                  :invalid="endInvalid"
+                  aria-label="Select end date"
+                />
+              </div>
             </div>
           </div>
 
           <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Color</div>
-            <USelect v-model="colorKey" :items="colorOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
+            <div class="text-sm font-medium text-default">Category</div>
+            <USelect v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
           </div>
 
           <div class="space-y-2">

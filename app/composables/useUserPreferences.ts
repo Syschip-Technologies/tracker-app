@@ -765,6 +765,14 @@ export function useUserPreferences() {
     const nextMonth = clampMonth(state.value.journalMonth, nextYear);
     if (state.value.journalYear === nextYear && state.value.journalMonth === nextMonth) return;
     state.value = { ...state.value, journalYear: nextYear, journalMonth: nextMonth };
+    // Ensure in-flight preference hydration can’t overwrite an immediate user action
+    // (e.g. switching month/year) before the deep watcher runs.
+    if (import.meta.client && !isApplying.value) {
+      const stamp = new Date().toISOString();
+      manualUpdatedAt.value = stamp;
+      isDirty.value = true;
+      schedulePersist();
+    }
     if (import.meta.client) {
       if (!isDemoMode.value) {
         try {
@@ -779,6 +787,14 @@ export function useUserPreferences() {
     const nextMonth = clampMonth(value, state.value.journalYear);
     if (state.value.journalMonth === nextMonth) return;
     state.value = { ...state.value, journalMonth: nextMonth };
+    // Ensure in-flight preference hydration can’t overwrite an immediate user action
+    // (e.g. switching month) before the deep watcher runs.
+    if (import.meta.client && !isApplying.value) {
+      const stamp = new Date().toISOString();
+      manualUpdatedAt.value = stamp;
+      isDirty.value = true;
+      schedulePersist();
+    }
     if (import.meta.client) {
       if (!isDemoMode.value) {
         try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch {}
@@ -789,6 +805,14 @@ export function useUserPreferences() {
   const setJournalShowMonths = (value: boolean) => {
     if (state.value.journalShowMonths === value) return;
     state.value = { ...state.value, journalShowMonths: value };
+    // Ensure in-flight preference hydration can’t overwrite an immediate user action
+    // (e.g. toggling “Show Entire Year”) before the deep watcher runs.
+    if (import.meta.client && !isApplying.value) {
+      const stamp = new Date().toISOString();
+      manualUpdatedAt.value = stamp;
+      isDirty.value = true;
+      schedulePersist();
+    }
     if (import.meta.client) {
       if (!isDemoMode.value) {
         try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
