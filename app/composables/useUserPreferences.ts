@@ -620,10 +620,12 @@ export function useUserPreferences() {
       if ('id' in obj) return coerceJournalLayout(obj.id);
       if ('label' in obj) return coerceJournalLayout(obj.label);
     }
-    const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    const vRaw = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    // Normalize common separators (some components emit the label like "Month Flow").
+    const v = vRaw.replace(/[\s_]+/g, '-');
     if (v === 'calendar') return 'calendar';
-    if (v === 'month-flow' || v === 'monthflow' || v === 'month_flow') return 'month-flow';
-    if (v === 'week-flow' || v === 'weekflow' || v === 'week_flow') return 'week-flow';
+    if (v === 'month-flow' || v === 'monthflow') return 'month-flow';
+    if (v === 'week-flow' || v === 'weekflow') return 'week-flow';
     return 'calendar';
   };
 
