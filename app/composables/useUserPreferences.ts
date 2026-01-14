@@ -454,6 +454,13 @@ export function useUserPreferences() {
           return;
         }
 
+        // If we currently have local edits waiting to be persisted, do not apply the
+        // server snapshot (which can be ahead/behind or simply stale) over the UI.
+        // We'll reconcile once the pending write completes.
+        if (isDirty.value) {
+          return;
+        }
+
         if (!response.updatedAt && localSnapshot?.prefs) {
           // If the user changed preferences while this fetch was in-flight, keep the
           // current in-memory state and persist it instead of overwriting with a stale snapshot.
