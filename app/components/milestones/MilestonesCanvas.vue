@@ -342,6 +342,12 @@ const hoverPipeD = ref<string>('');
 const hoverPipeActive = ref(false);
 let hoverPipeClearTimer: number | null = null;
 
+const snapPx = (x: number) => {
+  if (!import.meta.client) return x;
+  const dpr = window.devicePixelRatio || 1;
+  return Math.round(x * dpr) / dpr;
+};
+
 const clearHoverPipeSoon = () => {
   if (!import.meta.client) return;
 
@@ -365,8 +371,8 @@ const setHoverPipeFromEdges = (left: number, right: number, y: number) => {
     hoverPipeClearTimer = null;
   }
 
-  const x1 = Math.min(left, right);
-  const x2 = Math.max(left, right);
+  const x1 = snapPx(Math.min(left, right));
+  const x2 = snapPx(Math.max(left, right));
   hoverPipeD.value = `M ${x1} ${y} L ${x2} ${y}`;
   hoverPipeActive.value = true;
 };
@@ -402,6 +408,25 @@ const setHoverPipeByMonthKey = (monthKeyLocal: string | null) => {
 watch(() => props.hoveredMonthKey, (key) => {
   setHoverPipeByMonthKey(key || null);
 }, { immediate: true });
+
+type PipeDivider = { id: string; d: string };
+const pipeMonthDividers = computed<PipeDivider[]>(() => {
+  const out: PipeDivider[] = [];
+  for (const row of rows.value) {
+    const y = yForRow(row.rowIndex);
+    const y1 = y - (PIPE_H_PX / 2);
+    const y2 = y + (PIPE_H_PX / 2);
+    for (let col1 = 2; col1 <= COLS; col1++) {
+      if (!hasMonthDividerLeft(row, col1)) continue;
+      const x = snapPx(xLeftForCol(col1));
+      out.push({
+        id: `${row.id}-divider-${col1}`,
+        d: `M ${x} ${y1} L ${x} ${y2}`
+      });
+    }
+  }
+  return out;
+});
 
 type PhaseSpan = {
   phase: MilestonePhase;
@@ -729,6 +754,17 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           class="transition-opacity duration-150"
           :class="hoverPipeActive ? 'opacity-100' : 'opacity-0'"
         />
+        <!-- Month boundaries inside the serpentine ribbon -->
+        <path
+          v-for="seg in pipeMonthDividers"
+          :key="seg.id"
+          :d="seg.d"
+          fill="none"
+          stroke="var(--milestones-divider)"
+          stroke-width="1.5"
+          stroke-linecap="butt"
+          shape-rendering="geometricPrecision"
+        />
       </svg>
 
       <div class="flex flex-col" :style="{ gap: ROW_GAP_PX + 'px' }">
@@ -819,11 +855,6 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                         aria-hidden="true"
                         class="absolute inset-0 rounded-xs bg-muted/0 transition-colors duration-150 group-hover:bg-muted/15"
                         :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/20' : ''"
-                      />
-                      <span
-                        v-if="hasMonthDividerLeft(row, col1)"
-                        class="absolute inset-y-0 left-0 w-0.5 bg-[var(--milestones-divider)]"
-                        aria-hidden="true"
                       />
                       <!-- Event markers (spread across cell width, then collapse to +N) -->
                       <template v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0">
