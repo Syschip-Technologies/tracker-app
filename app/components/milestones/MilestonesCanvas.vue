@@ -103,6 +103,7 @@ const viewportEl = ref<HTMLElement | null>(null);
 const innerEl = ref<HTMLElement | null>(null);
 const scrollbarEl = ref<HTMLElement | null>(null);
 const canvasWidthPx = ref(0);
+const didAutoCenterCurrentMonth = ref(false);
 onMounted(() => {
   if (!import.meta.client) return;
   const el = viewportEl.value;
@@ -526,6 +527,32 @@ const currentMonthMarker = computed<CurrentMarker | null>(() => {
   };
 });
 
+const autoCenterOnCurrentMonth = async () => {
+  if (!import.meta.client) return;
+  if (didAutoCenterCurrentMonth.value) return;
+  if (!canvasWidthPx.value) return;
+
+  const marker = currentMonthMarker.value;
+  const viewport = viewportEl.value;
+  if (!marker || !viewport) return;
+
+  // Wait for layout so clientWidth/scrollWidth are correct.
+  await nextTick();
+  requestAnimationFrame(() => {
+    const vw = viewport.clientWidth;
+    const maxScroll = Math.max(0, frameWidthPx.value - vw);
+    const target = Math.max(0, Math.min(maxScroll, marker.x - (vw / 2)));
+    viewport.scrollTo({ left: target, behavior: 'smooth' });
+    didAutoCenterCurrentMonth.value = true;
+  });
+};
+
+watch(
+  () => [currentMonthMarker.value?.x ?? null, canvasWidthPx.value, rows.value.length],
+  () => { void autoCenterOnCurrentMonth(); },
+  { immediate: true }
+);
+
 type PhaseSpan = {
   phase: MilestonePhase;
   startDateKey: string;
@@ -838,7 +865,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           fill="none"
           stroke="var(--milestones-pipe-future)"
           :stroke-width="PIPE_H_PX"
-          stroke-linecap="round"
+          stroke-linecap="butt"
           stroke-linejoin="round"
         />
         <!-- Subtle past/current tint along the serpentine (future is base pipe) -->
