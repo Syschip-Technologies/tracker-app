@@ -45,6 +45,7 @@ const anchorEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
 const isEditing = ref(false)
 const draftText = ref('')
+const suppressEditOnFocus = ref(false)
 const inputModel = computed<string>({
   get: () => (isEditing.value ? draftText.value : ''),
   set: (v) => { draftText.value = v }
@@ -242,6 +243,10 @@ const focusInput = async () => {
         }"
         @focus="
           () => {
+            if (suppressEditOnFocus) {
+              suppressEditOnFocus = false
+              return
+            }
             isEditing = true
             open = false
           }
@@ -306,11 +311,7 @@ const focusInput = async () => {
             :size="calendarButtonSize"
             class="-my-0.5 rounded-full"
             :aria-label="ariaLabel"
-            @click.stop="
-              () => {
-                open = !open
-              }
-            "
+            @mousedown="() => { suppressEditOnFocus = true }"
           />
 
           <template #content>
