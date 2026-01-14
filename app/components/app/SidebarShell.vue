@@ -239,6 +239,12 @@ const {
 } = useUserPreferences();
 const { showMonths, setShowMonths } = useJournalScope();
 
+// Bridge URadioGroup v-model to our preference setter.
+const journalLayoutModel = computed({
+  get: () => journalLayout.value,
+  set: (val) => setJournalLayout(val as any)
+});
+
 const layoutOptions = [
   { label: 'Calendar', value: 'calendar', icon: 'i-lucide-calendar-days' },
   { label: 'Month Flow', value: 'month-flow', icon: 'i-lucide-panels-top-left' },
@@ -478,12 +484,11 @@ watch(sidebarWidth, () => {
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
                   <URadioGroup
-                    :model-value="journalLayout"
+                    v-model="journalLayoutModel"
                     :items="layoutOptions"
                     value-key="value"
                     label-key="label"
                     orientation="vertical"
-                    @update:model-value="(v) => setJournalLayout(v as any)"
                   >
                     <template #label="{ item }">
                       <span class="text-sm">{{ item.label }}</span>
