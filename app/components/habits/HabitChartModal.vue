@@ -606,7 +606,7 @@ const bars = computed<ChartBar[]>(() => {
 
 const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
-const X_AXIS_RESERVED_PX = 56;
+const X_AXIS_RESERVED_PX = 72;
 const Y_AXIS_GUTTER_PX = 56;
 const MIN_BAR_GAP_PX = 2;
 const DEFAULT_BAR_GAP_PX = 6;
@@ -943,9 +943,11 @@ const goalPath = computed(() => {
   return d;
 });
 
-const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
+type XLabelParts = { day: string; month: string };
+
+const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
   const habit = activeHabit.value;
-  if (!habit) return '';
+  if (!habit) return { day: '', month: '' };
   const cfg = effectiveConfigFor(bar.start);
   const unit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
   const interval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
@@ -957,6 +959,7 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
   const isFirstOfMonth = bar.start.slice(8, 10) === '01';
   const isMonthEnd = isLastDayOfMonthKey(bar.start);
   const isMonday = isMondayKey(bar.start);
+  const monthShort = formatMonthShort(bar.start);
   const monthKey = bar.start.slice(0, 7);
   const prevMonthKey = prev?.start.slice(0, 7);
   const monthChanged = !prev || prevMonthKey !== monthKey;
@@ -965,35 +968,35 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
   // Daily cadence: vary by selected range for legibility.
   if (unit === 'day' && interval === 1) {
     if (r.kind === 'recent' && r.preset === '1w') {
-      // Use day numbers (with month+day on first + month boundaries) for clarity.
-      if (bar.index === 0 || monthChanged) return formatMonthDayShort(bar.start);
-      return dayNum();
+      // Always keep day numbers on the first row; month (when needed) in a second row.
+      if (bar.index === 0 || monthChanged) return { day: dayNum(), month: monthShort };
+      return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '1m') {
       // 1M is still compact enough to label every day.
-      if (bar.index === 0 || monthChanged) return formatMonthDayShort(bar.start);
-      return dayNum();
+      if (bar.index === 0 || monthChanged) return { day: dayNum(), month: monthShort };
+      return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '3m') {
-      if (isFirstOfMonth || isMonthEnd) return formatMonthDayShort(bar.start);
-      if (isMonday) return dayNum();
-      return '';
+      if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+      if (isMonday) return { day: dayNum(), month: '' };
+      return { day: '', month: '' };
     }
     if (n <= 14) {
-      if (bar.index === 0 || monthChanged) return formatMonthDayShort(bar.start);
-      return dayNum();
+      if (bar.index === 0 || monthChanged) return { day: dayNum(), month: monthShort };
+      return { day: dayNum(), month: '' };
     }
     if (n <= 40) {
       // Approx monthly: label weekly.
-      if (isFirstOfMonth || isMonthEnd) return formatMonthDayShort(bar.start);
-      if (isMonday) return dayNum();
-      if (bar.index === 0) return formatMonthShort(bar.start);
-      return '';
+      if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+      if (isMonday) return { day: dayNum(), month: '' };
+      if (bar.index === 0) return { day: '', month: monthShort };
+      return { day: '', month: '' };
     }
     // 3M+ : show sparse ticks: month start/end + Mondays.
-    if (isFirstOfMonth || isMonthEnd) return formatMonthDayShort(bar.start);
-    if (isMonday) return dayNum();
-    return '';
+    if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+    if (isMonday) return { day: dayNum(), month: '' };
+    return { day: '', month: '' };
   }
 
   // Weekly cadence: month boundaries are the cleanest.
@@ -1002,29 +1005,39 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
     const startMonth = formatMonthShort(bar.start);
     const endMonth = formatMonthShort(bar.end);
     if (sameMonth) {
-      return `${startMonth} ${dayNum()} - ${endDayNum()}`;
+      return { day: `${startMonth} ${dayNum()} - ${endDayNum()}`, month: '' };
     }
-    return `${startMonth} ${dayNum()} - ${endDayNum()} ${endMonth}`;
+    return { day: `${startMonth} ${dayNum()} - ${endDayNum()} ${endMonth}`, month: '' };
   }
 
   // Monthly cadence: always show month.
   if (unit === 'month' && interval === 1) {
-    return formatMonthShort(bar.start);
+    return { day: '', month: formatMonthShort(bar.start) };
   }
 
   // Multi-interval cadences (e.g. 5 days, 2 weeks): keep labels sparse.
   if (n <= 12) {
-    return monthChanged ? `${formatMonthShort(bar.start)} ${dayNum()}` : '';
+    return monthChanged ? { day: `${formatMonthShort(bar.start)} ${dayNum()}`, month: '' } : { day: '', month: '' };
   }
-  return monthChanged ? formatMonthShort(bar.start) : '';
+  return monthChanged ? { day: '', month: formatMonthShort(bar.start) } : { day: '', month: '' };
 };
 
-const xLabelForBar = (bar: ChartBar, i: number): string => {
-  const base = labelForBar(bar, bars.value[i - 1]);
-  if (base) return base;
-  if (i === 0 || i === bars.value.length - 1) return formatDateCompact(bar.start);
-  return '';
+const xLabelPartsForBar = (bar: ChartBar, i: number): XLabelParts => {
+  const base = labelPartsForBar(bar, bars.value[i - 1]);
+  if (base.day || base.month) return base;
+
+  if (i === 0 || i === bars.value.length - 1) {
+    // Match the x-axis two-row convention: day number on first row, month short on second.
+    if (bar.start === bar.end) {
+      return { day: String(parseInt(bar.start.slice(8, 10), 10)), month: formatMonthShort(bar.start) };
+    }
+    return { day: formatDateCompact(bar.start), month: '' };
+  }
+
+  return { day: '', month: '' };
 };
+
+const xLabels = computed<XLabelParts[]>(() => bars.value.map((bar, i) => xLabelPartsForBar(bar, i)));
 
 const axisTitles = computed(() => {
   const habit = activeHabit.value;
@@ -1181,8 +1194,8 @@ const barHoverText = (bar: ChartBar): string => {
 const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
   // Only show the x-axis value when the axis is intentionally hiding labels
   // for density; prevents duplicate tooltip content.
-  const axisLabel = xLabelForBar(bar, i);
-  if (axisLabel) return null;
+  const axisLabel = xLabels.value[i] ?? xLabelPartsForBar(bar, i);
+  if (axisLabel.day || axisLabel.month) return null;
   if (bar.start === bar.end) return String(parseInt(bar.start.slice(8, 10), 10));
   return `${formatDateCompact(bar.start)} – ${formatDateCompact(bar.end)}`;
 };
@@ -2191,24 +2204,29 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                      <div class="mt-0.5">
 	                        <div class="w-full flex" :class="barJustifyClass">
 	                          <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
-	                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-7 relative">
+		                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
                                 <div
                                   v-if="hoveredBarIndex === i && barTooltipXAxisText(bar, i)"
                                   class="pointer-events-none absolute inset-x-0 top-2 flex justify-center z-30"
                                 >
                                   <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
-                                    {{ barTooltipXAxisText(bar, i) }}
+                                    <span class="relative -top-px">{{ barTooltipXAxisText(bar, i) }}</span>
                                   </div>
                                 </div>
-	                              <div
-	                                class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
-	                                :class="xLabelForBar(bar, i) ? 'bg-default/35' : 'bg-default/15'"
-	                              />
-		                            <div class="absolute inset-x-0 top-2 flex justify-center">
-		                              <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
-		                                {{ xLabelForBar(bar, i) }}
-		                              </span>
-		                            </div>
+		                              <div
+		                                class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
+                                :class="(xLabels[i]?.day || xLabels[i]?.month) ? 'bg-default/35' : 'bg-default/15'"
+		                              />
+                              <div class="absolute inset-x-0 top-2 flex justify-center">
+                                <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+                                  {{ xLabels[i]?.day ?? '' }}
+                                </span>
+                              </div>
+                              <div class="absolute inset-x-0 top-6 flex justify-center">
+                                <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
+                                  {{ xLabels[i]?.month ?? '' }}
+                                </span>
+                              </div>
 	                          </div>
 	                          </div>
 	                        </div>
