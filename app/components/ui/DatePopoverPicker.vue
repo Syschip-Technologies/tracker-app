@@ -231,7 +231,7 @@ const focusInput = async () => {
           base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
           input: isEditing
             ? 'text-center placeholder:text-center'
-            : 'text-transparent caret-transparent selection:bg-transparent text-center'
+            : '!text-transparent !caret-transparent selection:bg-transparent text-center'
         }"
         @focus="
           () => {
@@ -295,7 +295,11 @@ const focusInput = async () => {
             :size="calendarButtonSize"
             class="-my-0.5 rounded-full"
             :aria-label="ariaLabel"
-            @click.stop
+            @click.stop="
+              () => {
+                open = !open
+              }
+            "
           />
 
           <template #content>
