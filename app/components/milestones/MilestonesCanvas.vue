@@ -390,6 +390,36 @@ const pipeToneStroke = (tone: PipeToneSegment['tone']) => {
   return 'var(--milestones-pipe-current)';
 };
 
+type PipeArcSegment = { id: string; d: string; tone: PipeToneSegment['tone'] };
+const pipeArcSegments = computed<PipeArcSegment[]>(() => {
+  const out: PipeArcSegment[] = [];
+  if (rows.value.length <= 1) return out;
+
+  const leftX = xLeftForCol(1);
+  const rightX = xRightForCol(COLS);
+  const r = Math.max(1, Math.floor(rowStridePx.value / 2));
+
+  for (let i = 0; i < rows.value.length - 1; i++) {
+    const row = rows.value[i]!;
+    const nextRow = rows.value[i + 1]!;
+    const y = yForRow(row.rowIndex);
+    const yNext = yForRow(nextRow.rowIndex);
+    const xEdge = row.direction === 'rtl' ? leftX : rightX;
+    const sweep = xEdge === rightX ? 1 : 0;
+
+    const tone = toneForYearMonth(row.year, row.endMonth);
+    if (tone === 'future') continue;
+
+    out.push({
+      id: `${row.id}-arc-${tone}`,
+      d: `M ${xEdge} ${y} A ${r} ${r} 0 0 ${sweep} ${xEdge} ${yNext}`,
+      tone
+    });
+  }
+
+  return out;
+});
+
 const hoverPipeD = ref<string>('');
 const hoverPipeActive = ref(false);
 let hoverPipeClearTimer: number | null = null;
@@ -748,6 +778,7 @@ const monthForColUnsafe = (row: YearRow, col1: number) => {
   return monthForCol(row, col1) ?? row.startMonth;
 };
 const monthKey = (year: number, month1: number) => `${year}-${String(month1).padStart(2, '0')}`;
+const isCurrentMonth = (year: number, month1: number) => monthKey(year, month1) === currentMonthKey.value;
 
 const hasMonthDividerLeft = (row: YearRow, col1: number) => {
   if (col1 <= 1) return false;
@@ -801,9 +832,20 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           :d="seg.d"
           fill="none"
           :stroke="pipeToneStroke(seg.tone)"
-          :stroke-width="Math.max(1, PIPE_H_PX - 2)"
+          :stroke-width="PIPE_H_PX"
           stroke-linecap="butt"
           stroke-linejoin="miter"
+        />
+        <!-- Tint the non-interactive year connector curves too -->
+        <path
+          v-for="seg in pipeArcSegments"
+          :key="seg.id"
+          :d="seg.d"
+          fill="none"
+          :stroke="pipeToneStroke(seg.tone)"
+          :stroke-width="PIPE_H_PX"
+          stroke-linecap="round"
+          stroke-linejoin="round"
         />
         <!-- Month boundaries inside the serpentine ribbon -->
         <path
@@ -918,6 +960,12 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                         aria-hidden="true"
                         class="absolute inset-0 rounded-xs bg-muted/0 transition-colors duration-150 group-hover:bg-muted/15"
                         :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/20' : ''"
+                      />
+                      <!-- Current month indicator (always visible, intuitive on first use) -->
+                      <span
+                        v-if="isCurrentMonth(row.year, monthForColUnsafe(row, col1)) && !isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1)))"
+                        aria-hidden="true"
+                        class="absolute inset-0 rounded-xs ring-1 ring-inset ring-primary/35 dark:ring-primary/30"
                       />
                       <!-- Event markers (spread across cell width, then collapse to +N) -->
                       <template v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0">
