@@ -2196,7 +2196,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                                   v-if="hoveredBarIndex === i && barTooltipXAxisText(bar, i)"
                                   class="pointer-events-none absolute inset-x-0 top-2 flex justify-center z-30"
                                 >
-                                  <div class="rounded-xs border border-default/50 bg-default px-1.5 py-0 text-[11px] leading-4 text-default whitespace-nowrap shadow-sm">
+                                  <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
                                     {{ barTooltipXAxisText(bar, i) }}
                                   </div>
                                 </div>
