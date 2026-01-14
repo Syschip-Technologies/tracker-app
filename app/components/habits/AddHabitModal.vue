@@ -1332,8 +1332,7 @@ watch(isDailyOncePerDay, (v) => {
 	                      <DatePopoverPicker
 	                        v-model="startDate"
 	                        size="md"
-	                        trigger-class="w-full"
-	                        input-class="w-full"
+	                        fit-content
 	                        :invalid="showValidation && startDateInvalid"
 	                      />
 	                    </UFormField>
@@ -1341,8 +1340,7 @@ watch(isDailyOncePerDay, (v) => {
 	                      <DatePopoverPicker
 	                        v-model="endDateModel"
 	                        size="md"
-	                        trigger-class="w-full"
-	                        input-class="w-full"
+	                        fit-content
 	                        placeholder="Never"
 	                        :min="startDate || undefined"
 	                        :invalid="showValidation && endDateInvalid"
