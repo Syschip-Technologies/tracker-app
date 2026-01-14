@@ -507,9 +507,6 @@ watch(sidebarWidth, () => {
                       </span>
                     </UButton>
                   </div>
-                  <div class="mt-2 text-[11px] text-muted">
-                    Current: {{ journalLayout }}
-                  </div>
                 </div>
               </template>
             </UPopover>

@@ -441,12 +441,19 @@ export function useUserPreferences() {
 
     isFetching.value = true;
     const localSnapshot = import.meta.client ? readLocalCache(uid) : null;
+    const localUpdatedAtAtStart = manualUpdatedAt.value;
 
     fetchPromise = (async () => {
       try {
         const response = await $fetch<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
 
         if (!response.updatedAt && localSnapshot?.prefs) {
+          // If the user changed preferences while this fetch was in-flight, keep the
+          // current in-memory state and persist it instead of overwriting with a stale snapshot.
+          if (isDirty.value && manualUpdatedAt.value !== localUpdatedAtAtStart) {
+            await pushPreferences(state.value);
+            return;
+          }
           applyPreferences(localSnapshot.prefs, { updatedAt: localSnapshot.updatedAt ?? null });
           await pushPreferences(state.value);
           return;
@@ -623,9 +630,10 @@ export function useUserPreferences() {
     const vRaw = typeof value === 'string' ? value.trim().toLowerCase() : '';
     // Normalize common separators (some components emit the label like "Month Flow").
     const v = vRaw.replace(/[\s_]+/g, '-');
-    if (v === 'calendar') return 'calendar';
-    if (v === 'month-flow' || v === 'monthflow') return 'month-flow';
-    if (v === 'week-flow' || v === 'weekflow') return 'week-flow';
+    const compact = vRaw.replace(/[^a-z]/g, ''); // handles non-ascii hyphens too
+    if (v === 'calendar' || compact === 'calendar') return 'calendar';
+    if (v === 'month-flow' || compact === 'monthflow') return 'month-flow';
+    if (v === 'week-flow' || compact === 'weekflow') return 'week-flow';
     return 'calendar';
   };
 
