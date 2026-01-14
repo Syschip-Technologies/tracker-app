@@ -447,6 +447,20 @@ export function useUserPreferences() {
       try {
         const response = await $fetch<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
 
+        // If local state changed while this request was in-flight, don't apply a stale
+        // server snapshot over the user's latest in-memory preferences.
+        const responseUpdatedAt = response.updatedAt;
+        const localUpdatedAtNow = manualUpdatedAt.value;
+        const localChangedDuringFetch =
+          !!localUpdatedAtAtStart
+          && !!localUpdatedAtNow
+          && localUpdatedAtNow !== localUpdatedAtAtStart;
+        if (localChangedDuringFetch && isDirty.value) {
+          if (!responseUpdatedAt || responseUpdatedAt < localUpdatedAtNow) {
+            return;
+          }
+        }
+
         if (!response.updatedAt && localSnapshot?.prefs) {
           // If the user changed preferences while this fetch was in-flight, keep the
           // current in-memory state and persist it instead of overwriting with a stale snapshot.
@@ -495,7 +509,6 @@ export function useUserPreferences() {
           }
         }
 
-        const responseUpdatedAt = response.updatedAt;
         const localUpdatedAt = manualUpdatedAt.value;
         // If server snapshot is older than our local edits, prefer local and optionally re-push
         if (responseUpdatedAt && localUpdatedAt && responseUpdatedAt < localUpdatedAt) {
@@ -641,6 +654,14 @@ export function useUserPreferences() {
     const next = coerceJournalLayout(value);
     if (state.value.journalLayout === next) return;
     state.value = { ...state.value, journalLayout: next };
+    // Ensure in-flight preference hydration can’t overwrite an immediate user action
+    // (e.g. switching layout) before the deep watcher runs.
+    if (import.meta.client && !isApplying.value) {
+      const stamp = new Date().toISOString();
+      manualUpdatedAt.value = stamp;
+      isDirty.value = true;
+      schedulePersist();
+    }
   };
 
   const setSidebarPinned = (value: boolean) => {

@@ -10,6 +10,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   size?: PickerSize
   triggerSize?: PickerSize
+  fitContent?: boolean
   triggerClass?: string
   inputClass?: string
   overlayGapClass?: string
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<{
   placeholder: 'dd-mm-yyyy',
   size: 'md',
   triggerSize: undefined,
+  fitContent: false,
   triggerClass: undefined,
   inputClass: undefined,
   overlayGapClass: 'gap-2',
@@ -210,6 +212,7 @@ const stepCalendarYear = (delta: 1 | -1) => {
 const triggerSize = computed(() => props.triggerSize ?? props.size)
 const selectSize = computed(() => props.size)
 const calendarButtonSize = computed(() => (triggerSize.value === 'sm' ? 'xs' : 'sm'))
+const widthClass = computed(() => (props.fitContent ? 'w-fit inline-block' : 'w-full'))
 
 const focusInput = async () => {
   await nextTick()
