@@ -61,6 +61,10 @@ const parseIsoToCalendarDate = (s: string | null | undefined) => {
 
 const calendarMax = computed(() => parseIsoToCalendarDate(props.max))
 const calendarMin = computed(() => parseIsoToCalendarDate(props.min))
+const nowCalendarDate = computed(() => {
+  const d = new Date()
+  return new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate())
+})
 
 const calendarValue = computed<CalendarDate | null>({
   get: () => parseIsoToCalendarDate(props.modelValue),
@@ -140,11 +144,19 @@ const commitDraft = () => {
   draftText.value = displayLabel.value
 }
 
-const calendarPlaceholder = ref<CalendarDate>(calendarMax.value ?? new CalendarDate(1970, 1, 1))
+const defaultPlaceholderDate = (): CalendarDate =>
+  calendarValue.value
+  ?? calendarMax.value
+  ?? calendarMin.value
+  ?? nowCalendarDate.value
+
+const calendarPlaceholder = ref<CalendarDate>(defaultPlaceholderDate())
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  calendarPlaceholder.value = calendarValue.value ?? (calendarMax.value ?? calendarPlaceholder.value)
+  // Always open to a valid in-range month/year so the month/year selects
+  // never "collapse" due to the placeholder being outside the select items.
+  calendarPlaceholder.value = defaultPlaceholderDate()
 })
 
 const monthItems = [
@@ -174,7 +186,8 @@ const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelV
 const { sizerText: yearSelectSizerText, labelForModelValue: yearLabelForModelValue } = useSelectWidestTrigger(yearItems)
 
 const selectUi = {
-  content: 'min-w-fit',
+  // Ensure nested dropdowns appear above popovers/modals.
+  content: 'min-w-fit z-[140]',
   value: 'truncate pointer-events-none text-left',
   placeholder: 'truncate text-dimmed text-left'
 }

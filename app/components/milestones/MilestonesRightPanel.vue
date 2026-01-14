@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { MilestoneBucketItem, MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
+import type { MilestoneEvent, MilestonePhase, MilestonePlan } from '~~/lib/domain/milestones';
 import { parseDateKeyToUTC } from '~~/lib/domain/milestonesLayout';
 
 const props = defineProps<{
   phases: MilestonePhase[];
   events: MilestoneEvent[];
-  bucketItems: MilestoneBucketItem[];
+  plans: MilestonePlan[];
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
 }>();
@@ -17,13 +17,13 @@ const emit = defineEmits<{
   (e: 'edit-phase', id: string): void;
   (e: 'create-event', dateKey?: string): void;
   (e: 'edit-event', id: string): void;
-  (e: 'create-bucket-item'): void;
-  (e: 'edit-bucket-item', id: string): void;
+  (e: 'create-plan'): void;
+  (e: 'edit-plan', id: string): void;
 }>();
 
 const currentYear = new Date().getFullYear();
 const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
-const eventsMode = ref<'events' | 'bucket'>('events');
+const eventsMode = ref<'events' | 'plans'>('events');
 const todayDateKey = computed(() => todayKey());
 
 const { milestonesBirthDate, milestonesExpectedLifespanYears, milestonesShowStats } = useUserPreferences();
@@ -139,18 +139,18 @@ const eventsByYear = computed(() => {
   }));
 });
 
-const bucketSections = computed(() => {
-  const planned: MilestoneBucketItem[] = [];
-  const done: MilestoneBucketItem[] = [];
-  const dropped: MilestoneBucketItem[] = [];
+const planSections = computed(() => {
+  const planned: MilestonePlan[] = [];
+  const done: MilestonePlan[] = [];
+  const dropped: MilestonePlan[] = [];
 
-  for (const item of props.bucketItems ?? []) {
+  for (const item of props.plans ?? []) {
     if (item.status === 'done') done.push(item);
     else if (item.status === 'dropped') dropped.push(item);
     else planned.push(item);
   }
 
-  const sortItems = (items: MilestoneBucketItem[]) => {
+  const sortItems = (items: MilestonePlan[]) => {
     return [...items].sort((a, b) => {
       const aKey = a.targetDate ?? '9999-12-31';
       const bKey = b.targetDate ?? '9999-12-31';
@@ -405,10 +405,10 @@ const segmentInactiveClass =
             <button
               type="button"
               class="h-7 rounded-full px-3 text-xs font-semibold transition-colors"
-              :class="eventsMode === 'bucket' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
-              @click="eventsMode = 'bucket'"
+              :class="eventsMode === 'plans' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
+              @click="eventsMode = 'plans'"
             >
-              Bucket List
+              Plans
             </button>
           </div>
 
@@ -418,8 +418,8 @@ const segmentInactiveClass =
               color="primary"
               variant="soft"
               icon="i-lucide-plus"
-              :aria-label="eventsMode === 'events' ? 'Add memory' : 'Add bucket item'"
-              @click="eventsMode === 'events' ? emit('create-event') : emit('create-bucket-item')"
+              :aria-label="eventsMode === 'events' ? 'Add memory' : 'Add plan'"
+              @click="eventsMode === 'events' ? emit('create-event') : emit('create-plan')"
             />
           </div>
         </div>
@@ -460,11 +460,11 @@ const segmentInactiveClass =
         </template>
 
         <template v-else>
-          <div v-if="(props.bucketItems?.length ?? 0) === 0" class="px-1 text-sm text-muted">
-            No bucket items yet.
+          <div v-if="(props.plans?.length ?? 0) === 0" class="px-1 text-sm text-muted">
+            No plans yet.
           </div>
           <div v-else class="space-y-3">
-            <div v-for="section in bucketSections" :key="section.key" class="space-y-2">
+            <div v-for="section in planSections" :key="section.key" class="space-y-2">
               <div class="flex items-center px-1 text-[11px] uppercase tracking-[0.08em] text-muted">
                 <div class="h-px flex-1 bg-neutral-600/35" />
                 <span class="px-2 font-semibold">{{ section.label }}</span>
@@ -479,7 +479,7 @@ const segmentInactiveClass =
                   :class="item.targetDate ? (hoveredMonthKey === monthKeyForDate(item.targetDate) ? 'bg-muted/60' : '') : ''"
                   @mouseenter="item.targetDate ? emit('hover-month', monthKeyForDate(item.targetDate)) : undefined"
                   @mouseleave="item.targetDate ? emit('hover-month', null) : undefined"
-                  @click="emit('edit-bucket-item', item.id)"
+                  @click="emit('edit-plan', item.id)"
                 >
                   <div class="flex items-start gap-2">
                     <UIcon :name="section.icon" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
