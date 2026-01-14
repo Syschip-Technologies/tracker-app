@@ -480,6 +480,8 @@ watch(sidebarWidth, () => {
                   <URadioGroup
                     :model-value="journalLayout"
                     :items="layoutOptions"
+                    value-key="value"
+                    label-key="label"
                     orientation="vertical"
                     @update:model-value="(v) => setJournalLayout(v as any)"
                   >
