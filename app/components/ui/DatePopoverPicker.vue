@@ -223,7 +223,7 @@ const focusInput = async () => {
 </script>
 
 <template>
-  <div ref="anchorEl" :class="triggerClass">
+  <div ref="anchorEl" :class="[widthClass, triggerClass]">
     <div class="relative">
       <UInput
         v-model="inputModel"
@@ -233,7 +233,7 @@ const focusInput = async () => {
         :placeholder="isEditing ? placeholder : ''"
         :aria-label="ariaLabel"
         :readonly="!isEditing"
-        :class="['w-full tabular-nums font-normal', props.inputClass ?? 'w-full']"
+        :class="[props.fitContent ? 'w-fit tabular-nums font-normal' : 'w-full tabular-nums font-normal', props.inputClass]"
         :ui="{
           base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
           input: isEditing
