@@ -121,6 +121,10 @@ const breadcrumbItems = computed(() => {
 
 const showMonthsPopover = ref(false);
 const yearItems = computed(() => availableYears.value.map((y) => ({ label: String(y), value: y })));
+const showEntireYearModel = computed({
+  get: () => !showMonths.value,
+  set: (val: boolean) => setShowMonths(!val)
+});
 	const monthItemsForYear = computed(() => {
 	  const items = monthOptions.slice();
 	  const now = new Date();
@@ -327,7 +331,7 @@ const darkThemeButtonClasses = computed(() => [
               <div class="w-fit space-y-3 p-3 mt-2">
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-sm font-medium">Show Entire Year</span>
-                  <USwitch :model-value="!showMonths" @update:model-value="(val: boolean) => setShowMonths(!val)" />
+                  <USwitch v-model="showEntireYearModel" />
                 </div>
               </div>
             </template>

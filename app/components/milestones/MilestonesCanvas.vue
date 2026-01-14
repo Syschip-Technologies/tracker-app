@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MilestoneBucketItem, MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
+import type { MilestoneEvent, MilestonePhase, MilestonePlan } from '~~/lib/domain/milestones';
 import {
   parseDateKeyToUTC,
   utcDateToDateKey
@@ -11,7 +11,7 @@ const props = defineProps<{
   timeZone: string | null;
   phases: MilestonePhase[];
   events: MilestoneEvent[];
-  bucketItems: MilestoneBucketItem[];
+  plans: MilestonePlan[];
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
 }>();
@@ -20,6 +20,12 @@ const emit = defineEmits<{
   (e: 'hover-phase', id: string | null): void;
   (e: 'hover-month', key: string | null): void;
   (e: 'select-month', payload: { monthKey: string; year: number; month: number; defaultEventDate: string }): void;
+  (e: 'create-phase', defaultStartDate: string): void;
+  (e: 'create-event', defaultDate: string): void;
+  (e: 'create-plan', defaultTargetDate: string | null): void;
+  (e: 'edit-phase', id: string): void;
+  (e: 'edit-event', id: string): void;
+  (e: 'edit-plan', id: string): void;
 }>();
 
 const PIPE_H_PX = 12;
@@ -237,6 +243,29 @@ const clearHoverTooltip = () => {
   hoverTooltip.value = null;
 };
 
+type HoverPanelState = { monthKey: string; x: number; y: number };
+const hoverPanel = ref<HoverPanelState | null>(null);
+const hoverPanelHovered = ref(false);
+
+const setHoverPanelFromEvent = (evt: MouseEvent, monthKey: string) => {
+  if (!import.meta.client) return;
+  const target = evt.currentTarget as HTMLElement | null;
+  const container = innerEl.value;
+  if (!target || !container) return;
+  const t = target.getBoundingClientRect();
+  const c = container.getBoundingClientRect();
+  hoverPanel.value = {
+    monthKey,
+    x: t.left - c.left + (t.width / 2),
+    y: t.bottom - c.top
+  };
+};
+
+const clearHoverPanel = () => {
+  hoverPanelHovered.value = false;
+  hoverPanel.value = null;
+};
+
 const xLeftForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value);
 const xRightForCol = (col1: number) => xLeftForCol(col1) + cellWidthPx.value;
 const xForCol = (col1: number) => xLeftForCol(col1) + (cellWidthPx.value / 2);
@@ -446,6 +475,32 @@ const clearHoverPipeSoon = () => {
     if (!hoverPipeActive.value) hoverPipeD.value = '';
     hoverPipeClearTimer = null;
   }, 160);
+};
+
+let hoverUiClearTimer: number | null = null;
+const cancelClearHoverUi = () => {
+  if (!import.meta.client) return;
+  if (hoverUiClearTimer != null) {
+    window.clearTimeout(hoverUiClearTimer);
+    hoverUiClearTimer = null;
+  }
+};
+const clearHoverUiNow = () => {
+  cancelClearHoverUi();
+  hoveredKeyLocal.value = null;
+  emit('hover-month', null);
+  clearHoverTooltip();
+  clearHoverPanel();
+  clearHoverPipeSoon();
+};
+const scheduleClearHoverUi = () => {
+  if (!import.meta.client) return;
+  cancelClearHoverUi();
+  hoverUiClearTimer = window.setTimeout(() => {
+    hoverUiClearTimer = null;
+    if (hoverPanelHovered.value) return;
+    clearHoverUiNow();
+  }, 140);
 };
 
 const setHoverPipeFromEdges = (left: number, right: number, y: number) => {
@@ -767,45 +822,47 @@ const phaseSegmentsByRowId = computed(() => {
   return map;
 });
 
-const eventCounts = computed(() => {
-  const map = new Map<string, number>();
+type MonthMarker = { count: number; colorKeys: string[] };
+
+const safeColorVar = (key: string | null | undefined) => {
+  const safe = (key || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  return `--ui-color-${safe}-500`;
+};
+const markerTextStyle = (key: string | null | undefined) => ({ color: `var(${safeColorVar(key)})` });
+const markerBgStyle = (key: string | null | undefined) => ({ backgroundColor: `var(${safeColorVar(key)})` });
+
+const memoryMarkers = computed(() => {
+  const map = new Map<string, MonthMarker>();
   for (const event of props.events ?? []) {
     const dt = parseDateKeyToUTC(event.eventDate);
     const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-    map.set(key, (map.get(key) ?? 0) + 1);
+    const existing = map.get(key) ?? { count: 0, colorKeys: [] };
+    existing.count += 1;
+    existing.colorKeys.push(event.colorKey ?? 'violet');
+    map.set(key, existing);
   }
   return map;
 });
 
-type BucketMarker = { count: number; colorClass: string };
+const memoryMarkerForKey = (key: string) => memoryMarkers.value.get(key) ?? null;
 
-const bucketMarkers = computed(() => {
-  const acc = new Map<string, { count: number; planned: boolean; done: boolean; dropped: boolean }>();
-  for (const item of props.bucketItems ?? []) {
+type PlanMarker = { count: number; colorKeys: string[] };
+
+const planMarkers = computed(() => {
+  const acc = new Map<string, PlanMarker>();
+  for (const item of props.plans ?? []) {
     if (!item.targetDate) continue;
     const dt = parseDateKeyToUTC(item.targetDate);
     const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-    const existing = acc.get(key) ?? { count: 0, planned: false, done: false, dropped: false };
+    const existing = acc.get(key) ?? { count: 0, colorKeys: [] };
     existing.count += 1;
-    if (item.status === 'done') existing.done = true;
-    else if (item.status === 'dropped') existing.dropped = true;
-    else existing.planned = true;
+    existing.colorKeys.push(item.colorKey ?? 'violet');
     acc.set(key, existing);
   }
-
-  const out = new Map<string, BucketMarker>();
-  for (const [key, meta] of acc.entries()) {
-    // If multiple statuses exist in the same week, bias towards "planned" so
-    // future intent stands out on the canvas.
-    const colorClass = meta.planned
-      ? 'bg-primary-500/80'
-      : (meta.done ? 'bg-emerald-500/80' : 'bg-muted/70');
-    out.set(key, { count: meta.count, colorClass });
-  }
-  return out;
+  return acc;
 });
 
-const bucketMarkerForKey = (key: string) => bucketMarkers.value.get(key) ?? null;
+const planMarkerForKey = (key: string) => planMarkers.value.get(key) ?? null;
 
 const isKeyHovered = (key: string) => {
   return key === hoveredKeyLocal.value || key === props.hoveredMonthKey;
@@ -813,9 +870,11 @@ const isKeyHovered = (key: string) => {
 
 const handleTileEnter = (evt: MouseEvent, year: number, month1: number) => {
   const key = `${year}-${String(month1).padStart(2, '0')}`;
+  cancelClearHoverUi();
   hoveredKeyLocal.value = key;
   emit('hover-month', key);
   setHoverTooltipFromEvent(evt, monthTooltipText(year, month1));
+  setHoverPanelFromEvent(evt, key);
 
   // Pixel-perfect hover bar: use the actual rendered tile bounds to avoid
   // sub-pixel drift between CSS layout and the SVG coordinate space.
@@ -834,10 +893,7 @@ const handleTileEnter = (evt: MouseEvent, year: number, month1: number) => {
 };
 
 const handleTileLeave = (_year: number, _month1: number) => {
-  hoveredKeyLocal.value = null;
-  emit('hover-month', null);
-  clearHoverTooltip();
-  clearHoverPipeSoon();
+  scheduleClearHoverUi();
 };
 
 const handleTileClick = (year: number, month1: number) => {
@@ -872,6 +928,135 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
   if (col1 <= 1) return false;
   return monthForCol(row, col1) !== null && monthForCol(row, col1 - 1) !== null;
 };
+
+const todayDateKey = computed(() => todayKey());
+
+type HoverPanelTone = 'past' | 'current' | 'future';
+type HoverPanelRowItem =
+  | { kind: 'phase'; id: string; title: string; subtitle: string }
+  | { kind: 'memory'; id: string; title: string; subtitle: string; dateKey: string }
+  | { kind: 'plan'; id: string; title: string; subtitle: string; dateKey: string };
+
+const hoverToneForMonthKey = (key: string): HoverPanelTone => {
+  if (key < currentMonthKey.value) return 'past';
+  if (key > currentMonthKey.value) return 'future';
+  return 'current';
+};
+
+const monthWindowForKey = (key: string) => {
+  const [yStr, mStr] = key.split('-');
+  const year = Number(yStr);
+  const month1 = Number(mStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month1) || month1 < 1 || month1 > 12) return null;
+  const { startKey: rawStart, endKey: rawEnd } = monthRange(year, month1);
+  const startKey = rawStart < props.birthDate ? props.birthDate : rawStart;
+  const endKey = rawEnd > endDateKey.value ? endDateKey.value : rawEnd;
+  if (endKey < startKey) return null;
+  return { year, month1, startKey, endKey };
+};
+
+const hoverPanelModel = computed(() => {
+  const panel = hoverPanel.value;
+  if (!panel) return null;
+
+  const win = monthWindowForKey(panel.monthKey);
+  if (!win) return null;
+
+  const tone = hoverToneForMonthKey(panel.monthKey);
+  const defaultDateKey = tone === 'current' ? todayDateKey.value : win.startKey;
+  const defaultPhaseStartKey = tone === 'current' ? todayDateKey.value : win.startKey;
+
+  const phaseEndForFilter = (phase: MilestonePhase) => phase.endDate ?? todayDateKey.value;
+  const phasesInMonth = (props.phases ?? [])
+    .filter((p) => p.startDate <= win.endKey && phaseEndForFilter(p) >= win.startKey)
+    .sort((a, b) => (a.sortOrder - b.sortOrder) || a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title));
+
+  const phaseItems = phasesInMonth.slice(0, 5).map<HoverPanelRowItem>((p) => {
+    const end = phaseEndForFilter(p);
+    const subtitle = p.endDate
+      ? `${formatMonthDay(p.startDate)}–${formatMonthDay(end)}`
+      : `${formatMonthDay(p.startDate)}–present`;
+    return { kind: 'phase', id: p.id, title: p.title, subtitle };
+  });
+  const morePhases = Math.max(0, phasesInMonth.length - phaseItems.length);
+
+  const memoriesInMonth = (props.events ?? [])
+    .filter((e) => e.eventDate >= win.startKey && e.eventDate <= win.endKey)
+    .sort((a, b) => a.eventDate.localeCompare(b.eventDate) || a.title.localeCompare(b.title));
+
+  const plansInMonth = (props.plans ?? [])
+    .filter((p) => !!p.targetDate && (p.targetDate! >= win.startKey && p.targetDate! <= win.endKey))
+    .sort((a, b) => (a.targetDate ?? '').localeCompare(b.targetDate ?? '') || a.title.localeCompare(b.title));
+
+  const eventRows: HoverPanelRowItem[] = [
+    ...memoriesInMonth.map((e) => ({
+      kind: 'memory' as const,
+      id: e.id,
+      title: e.title,
+      subtitle: formatMonthDay(e.eventDate),
+      dateKey: e.eventDate
+    })),
+    ...plansInMonth.map((p) => ({
+      kind: 'plan' as const,
+      id: p.id,
+      title: p.title,
+      subtitle: formatMonthDay(p.targetDate!),
+      dateKey: p.targetDate!
+    }))
+  ].sort((a, b) => {
+    if (a.kind === 'phase' || b.kind === 'phase') return 0;
+    const ak = (a as any).dateKey as string;
+    const bk = (b as any).dateKey as string;
+    return ak.localeCompare(bk) || a.title.localeCompare(b.title);
+  });
+
+  const visibleEventRows = eventRows.slice(0, 10);
+  const moreEvents = Math.max(0, eventRows.length - visibleEventRows.length);
+
+  const hasAny = phaseItems.length > 0 || visibleEventRows.length > 0;
+
+  return {
+    tone,
+    monthKey: panel.monthKey,
+    startKey: win.startKey,
+    endKey: win.endKey,
+    defaultDateKey,
+    defaultPhaseStartKey,
+    phases: phaseItems,
+    events: visibleEventRows,
+    morePhases,
+    moreEvents,
+    hasAny
+  };
+});
+
+const handleHoverPanelAddPhase = () => {
+  const model = hoverPanelModel.value;
+  if (!model) return;
+  emit('create-phase', model.defaultPhaseStartKey);
+  clearHoverUiNow();
+};
+
+const handleHoverPanelAddMemory = () => {
+  const model = hoverPanelModel.value;
+  if (!model) return;
+  emit('create-event', model.defaultDateKey);
+  clearHoverUiNow();
+};
+
+const handleHoverPanelAddPlan = () => {
+  const model = hoverPanelModel.value;
+  if (!model) return;
+  emit('create-plan', model.defaultDateKey);
+  clearHoverUiNow();
+};
+
+const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
+  if (item.kind === 'phase') emit('edit-phase', item.id);
+  else if (item.kind === 'memory') emit('edit-event', item.id);
+  else emit('edit-plan', item.id);
+  clearHoverUiNow();
+};
 </script>
 
 <template>
@@ -879,7 +1064,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
     <div
       ref="viewportEl"
       class="milestones-canvas milestones-canvas--hide-scrollbar w-full overflow-x-auto"
-      @scroll="clearHoverTooltip"
+      @scroll="clearHoverUiNow"
     >
       <div
         ref="innerEl"
@@ -896,6 +1081,108 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           class="-translate-x-1/2 -translate-y-full mb-1 rounded-md bg-default/95 px-2 py-1 text-[11px] font-semibold text-primary shadow-sm whitespace-nowrap"
         >
           {{ hoverTooltip.text }}
+        </div>
+      </div>
+
+      <!-- Hover month panel (clickable; stays open while hovered) -->
+      <div
+        v-if="hoverPanel && hoverPanelModel"
+        class="absolute z-40"
+        :style="{ left: hoverPanel.x + 'px', top: hoverPanel.y + 'px' }"
+        @mouseenter="hoverPanelHovered = true; cancelClearHoverUi()"
+        @mouseleave="hoverPanelHovered = false; scheduleClearHoverUi()"
+      >
+        <div
+          class="-translate-x-1/2 mt-2 w-[360px] max-w-[min(360px,calc(100vw-1.5rem))] rounded-lg border border-default bg-default/95 shadow-sm backdrop-blur-md overflow-hidden"
+        >
+          <div v-if="hoverPanelModel.hasAny" class="p-3 space-y-3">
+            <div v-if="hoverPanelModel.phases.length" class="space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Phases</div>
+              <div class="space-y-1">
+                <button
+                  v-for="item in hoverPanelModel.phases"
+                  :key="item.id"
+                  type="button"
+                  class="w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
+                  @click="handleHoverPanelEdit(item)"
+                >
+                  <div class="flex items-start gap-2">
+                    <UIcon name="i-lucide-ribbon" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
+                    <div class="min-w-0">
+                      <div class="truncate text-sm font-medium text-default">{{ item.title }}</div>
+                      <div class="truncate text-xs text-muted">{{ item.subtitle }}</div>
+                    </div>
+                  </div>
+                </button>
+                <div v-if="hoverPanelModel.morePhases > 0" class="px-2 text-xs text-muted">
+                  +{{ hoverPanelModel.morePhases }} more
+                </div>
+              </div>
+            </div>
+
+            <div v-if="hoverPanelModel.events.length" class="space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Events</div>
+              <div class="space-y-1">
+                <button
+                  v-for="item in hoverPanelModel.events"
+                  :key="`${item.kind}-${item.id}`"
+                  type="button"
+                  class="w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
+                  @click="handleHoverPanelEdit(item)"
+                >
+                  <div class="flex items-start gap-2">
+                    <UIcon
+                      :name="item.kind === 'memory' ? 'i-lucide-sparkles' : 'i-lucide-flag'"
+                      class="mt-0.5 h-4 w-4 text-muted shrink-0"
+                    />
+                    <div class="min-w-0">
+                      <div class="truncate text-sm font-medium text-default">{{ item.title }}</div>
+                      <div class="truncate text-xs text-muted">{{ item.subtitle }}</div>
+                    </div>
+                  </div>
+                </button>
+                <div v-if="hoverPanelModel.moreEvents > 0" class="px-2 text-xs text-muted">
+                  +{{ hoverPanelModel.moreEvents }} more
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="hoverPanelModel.hasAny" class="border-t border-default/60 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]" />
+
+          <div class="p-3">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <UButton
+                size="xs"
+                color="primary"
+                variant="solid"
+                class="rounded-full"
+                @click="handleHoverPanelAddPhase"
+              >
+                Add phase
+              </UButton>
+              <UButton
+                v-if="hoverPanelModel.tone !== 'future'"
+                size="xs"
+                color="primary"
+                variant="solid"
+                class="rounded-full"
+                @click="handleHoverPanelAddMemory"
+              >
+                Add memory
+              </UButton>
+              <UButton
+                v-if="hoverPanelModel.tone !== 'past'"
+                size="xs"
+                color="primary"
+                variant="solid"
+                class="rounded-full"
+                @click="handleHoverPanelAddPlan"
+              >
+                Add plan
+              </UButton>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1074,41 +1361,42 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
                         class="absolute inset-0 rounded-xs bg-muted/0 transition-colors duration-150 group-hover:bg-muted/15"
                         :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/20' : ''"
                       />
-                      <!-- Event markers (spread across cell width, then collapse to +N) -->
-                      <template v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 0">
+                      <!-- Memory markers (spread across cell width, then collapse to +N) -->
+                      <template v-if="(memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 0">
                         <div
                           class="absolute inset-x-1 top-0.5 flex items-center pointer-events-none"
-                          :class="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) === 1 ? 'justify-center' : 'justify-between'"
+                          :class="(memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) === 1 ? 'justify-center' : 'justify-between'"
                         >
                           <span
-                            v-for="i in Math.min((eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0), 6)"
+                            v-for="(c, i) in (memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorKeys ?? []).slice(0, 6)"
                             :key="`e-${row.year}-${col1}-${i}`"
-                            class="text-[11px] leading-none text-muted/80"
+                            class="text-[11px] leading-none"
+                            :style="markerTextStyle(c)"
                           >✦</span>
                         </div>
                         <span
-                          v-if="(eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) > 6"
+                          v-if="(memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 6"
                           class="absolute right-0.5 top-0.5 text-[10px] font-semibold leading-none text-muted"
-                        >+{{ (eventCounts.get(monthKey(row.year, monthForColUnsafe(row, col1))) ?? 0) - 6 }}</span>
+                        >+{{ (memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) - 6 }}</span>
                       </template>
 
-                      <!-- Bucket markers (spread across cell width, then collapse to +N) -->
-                      <template v-if="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 0">
+                      <!-- Plan markers (spread across cell width, then collapse to +N) -->
+                      <template v-if="(planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 0">
                         <div
                           class="absolute inset-x-1 bottom-0.5 flex items-center pointer-events-none"
-                          :class="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) === 1 ? 'justify-center' : 'justify-between'"
+                          :class="(planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) === 1 ? 'justify-center' : 'justify-between'"
                         >
                           <span
-                            v-for="i in Math.min((bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0), 5)"
+                            v-for="(c, i) in (planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorKeys ?? []).slice(0, 5)"
                             :key="`b-${row.year}-${col1}-${i}`"
                             class="h-1.5 w-1.5 rounded-full"
-                            :class="bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorClass"
+                            :style="markerBgStyle(c)"
                           />
                         </div>
                         <span
-                          v-if="(bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 5"
+                          v-if="(planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 5"
                           class="absolute left-0.5 bottom-0.5 text-[10px] font-semibold leading-none text-muted"
-                        >+{{ (bucketMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) - 5 }}</span>
+                        >+{{ (planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) - 5 }}</span>
                       </template>
                     </button>
                   </template>

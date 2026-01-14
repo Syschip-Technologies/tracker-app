@@ -115,6 +115,7 @@ export const milestoneEvents = sqliteTable('milestone_events', {
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
   eventDate: text('event_date').notNull(),
+  colorKey: text('color_key'),
   description: text('description'),
   phaseId: text('phase_id'),
   createdAt: text('created_at').notNull(),
@@ -130,20 +131,25 @@ export const milestoneEvents = sqliteTable('milestone_events', {
   userPhaseIdx: index('idx_milestone_events_user_phase_id').on(table.userId, table.phaseId)
 }));
 
-export const milestoneBucketItems = sqliteTable('milestone_bucket_items', {
+export const milestonePlans = sqliteTable('milestone_plans', {
   id: text('id').notNull(),
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
   targetDate: text('target_date'),
   status: text('status').notNull().default('planned'),
+  colorKey: text('color_key'),
   description: text('description'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.id] }),
-  userTargetDateIdx: index('idx_milestone_bucket_items_user_target_date').on(table.userId, table.targetDate),
-  userStatusIdx: index('idx_milestone_bucket_items_user_status').on(table.userId, table.status)
+  userTargetDateIdx: index('idx_milestone_plans_user_target_date').on(table.userId, table.targetDate),
+  userStatusIdx: index('idx_milestone_plans_user_status').on(table.userId, table.status)
 }));
+
+// Backward compatibility: older API endpoints still reference "bucket items".
+// TODO: remove once UI + endpoints are fully migrated to plans.
+export const milestoneBucketItems = milestonePlans;
 
 export const habitsRelations = relations(habits, ({ many }) => ({
   completedOn: many(dayHabits),

@@ -7,6 +7,9 @@ import {
   milestoneBucketItemCreateSchema,
   milestoneBucketItemSchema,
   milestoneBucketItemUpdateSchema,
+  milestonePlanCreateSchema,
+  milestonePlanSchema,
+  milestonePlanUpdateSchema,
   milestoneEventCreateSchema,
   milestoneEventSchema,
   milestoneEventUpdateSchema,
@@ -21,7 +24,10 @@ import {
   type MilestoneEventUpdateInput,
   type MilestonePhase,
   type MilestonePhaseCreateInput,
-  type MilestonePhaseUpdateInput
+  type MilestonePhaseUpdateInput,
+  type MilestonePlan,
+  type MilestonePlanCreateInput,
+  type MilestonePlanUpdateInput
 } from '~~/lib/domain/milestones';
 
 type MilestonePhaseRow = InferSelectModel<typeof milestonePhases>;
@@ -49,6 +55,7 @@ function mapEvent(row: MilestoneEventRow): MilestoneEvent {
     id: row.id,
     title: row.title,
     eventDate: row.eventDate,
+    colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
     phaseId: row.phaseId ?? null,
     createdAt: row.createdAt,
@@ -62,6 +69,7 @@ function mapBucketItem(row: MilestoneBucketItemRow): MilestoneBucketItem {
     title: row.title,
     targetDate: row.targetDate ?? null,
     status: row.status ?? 'planned',
+    colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
@@ -189,6 +197,7 @@ export async function createEvent(userId: string, input: MilestoneEventCreateInp
     userId,
     title,
     eventDate,
+    colorKey: payload.colorKey ?? 'violet',
     description: payload.description ?? null,
     phaseId: payload.phaseId ?? null,
     createdAt,
@@ -215,6 +224,7 @@ export async function updateEvent(userId: string, eventId: string, patch: Milest
     .set({
       title: payload.title,
       eventDate: payload.eventDate,
+      colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
       phaseId: payload.phaseId === undefined ? undefined : (payload.phaseId ?? null),
       updatedAt
@@ -269,6 +279,7 @@ export async function createBucketItem(userId: string, input: MilestoneBucketIte
     title,
     targetDate: payload.targetDate ?? null,
     status: payload.status ?? 'planned',
+    colorKey: payload.colorKey ?? 'violet',
     description: payload.description ?? null,
     createdAt,
     updatedAt
@@ -295,6 +306,7 @@ export async function updateBucketItem(userId: string, itemId: string, patch: Mi
       title: payload.title,
       targetDate: payload.targetDate === undefined ? undefined : (payload.targetDate ?? null),
       status: payload.status,
+      colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
       updatedAt
     })
@@ -320,4 +332,26 @@ export async function deleteBucketItem(userId: string, itemId: string): Promise<
     .delete(milestoneBucketItems)
     .where(and(eq(milestoneBucketItems.userId, userId), eq(milestoneBucketItems.id, itemId)))
     .run();
+}
+
+// Plans are the renamed bucket-items concept.
+export async function listPlans(userId: string): Promise<MilestonePlan[]> {
+  const items = await listBucketItems(userId);
+  return items.map((it) => milestonePlanSchema.parse(it));
+}
+
+export async function createPlan(userId: string, input: MilestonePlanCreateInput): Promise<MilestonePlan> {
+  const payload = milestonePlanCreateSchema.parse(input ?? {});
+  const created = await createBucketItem(userId, payload);
+  return milestonePlanSchema.parse(created);
+}
+
+export async function updatePlan(userId: string, planId: string, patch: MilestonePlanUpdateInput): Promise<MilestonePlan> {
+  const payload = milestonePlanUpdateSchema.parse(patch ?? {});
+  const updated = await updateBucketItem(userId, planId, payload);
+  return milestonePlanSchema.parse(updated);
+}
+
+export async function deletePlan(userId: string, planId: string): Promise<void> {
+  await deleteBucketItem(userId, planId);
 }
