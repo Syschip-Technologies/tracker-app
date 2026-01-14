@@ -245,11 +245,18 @@ const journalLayoutModel = computed({
   set: (val) => setJournalLayout(val as any)
 });
 
-const layoutOptions = [
-  { label: 'Calendar', value: 'calendar', icon: 'i-lucide-calendar-days' },
-  { label: 'Month Flow', value: 'month-flow', icon: 'i-lucide-panels-top-left' },
-  { label: 'Week Flow', value: 'week-flow', icon: 'i-lucide-rows-4' }
-];
+// Use primitive items to avoid any object/valueKey emission quirks.
+const layoutItems = ['calendar', 'month-flow', 'week-flow'] as const;
+const layoutLabel = (value: string) => {
+  if (value === 'month-flow') return 'Month Flow';
+  if (value === 'week-flow') return 'Week Flow';
+  return 'Calendar';
+};
+
+const showEntireYearModel = computed({
+  get: () => !showMonths.value,
+  set: (val) => setShowMonths(!val)
+});
 
 // Theme selection highlights: resolve system from cookie on SSR
 const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light'|'dark'|null)) : null;
@@ -485,13 +492,11 @@ watch(sidebarWidth, () => {
                   <p class="text-sm font-medium mb-2">Layout</p>
                   <URadioGroup
                     v-model="journalLayoutModel"
-                    :items="layoutOptions"
-                    value-key="value"
-                    label-key="label"
+                    :items="layoutItems"
                     orientation="vertical"
                   >
                     <template #label="{ item }">
-                      <span class="text-sm">{{ item.label }}</span>
+                      <span class="text-sm">{{ layoutLabel(item as string) }}</span>
                     </template>
                   </URadioGroup>
                 </div>
@@ -522,9 +527,8 @@ watch(sidebarWidth, () => {
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-sm">Show Entire Year</span>
                     <USwitch
-                      :model-value="!showMonths"
+                      v-model="showEntireYearModel"
                       :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                      @update:model-value="(val) => setShowMonths(!val)"
                     />
                   </div>
                   <div class="flex items-center justify-between gap-2">
