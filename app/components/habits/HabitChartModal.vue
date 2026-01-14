@@ -170,6 +170,16 @@ const parseDateKeyUTC = (key: DateKey): Date => {
   const [y, m, d] = key.split('-').map((p) => Number.parseInt(p, 10));
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 };
+const isMondayKey = (key: DateKey): boolean => parseDateKeyUTC(key).getUTCDay() === 1;
+const isLastDayOfMonthKey = (key: DateKey): boolean => {
+  const [yStr, mStr, dStr] = key.split('-');
+  const y = Number.parseInt(yStr || '', 10);
+  const m = Number.parseInt(mStr || '', 10);
+  const d = Number.parseInt(dStr || '', 10);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return false;
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); // `m` is 1-indexed here
+  return d === last;
+};
 const daysBetweenInclusive = (from: DateKey, to: DateKey): number => {
   const a = parseDateKeyUTC(from).getTime();
   const b = parseDateKeyUTC(to).getTime();
@@ -943,6 +953,9 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
 
   const dayNum = () => String(parseInt(bar.start.slice(8, 10), 10));
   const endDayNum = () => String(parseInt(bar.end.slice(8, 10), 10));
+  const isFirstOfMonth = bar.start.slice(8, 10) === '01';
+  const isMonthEnd = isLastDayOfMonthKey(bar.start);
+  const isMonday = isMondayKey(bar.start);
   const monthKey = bar.start.slice(0, 7);
   const prevMonthKey = prev?.start.slice(0, 7);
   const monthChanged = !prev || prevMonthKey !== monthKey;
@@ -961,8 +974,8 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
       return dayNum();
     }
     if (r.kind === 'recent' && r.preset === '3m') {
-      if (bar.index === 0 || monthChanged) return formatMonthShort(bar.start);
-      if (bar.index % 7 === 0) return dayNum();
+      if (isFirstOfMonth || isMonthEnd) return formatMonthDayShort(bar.start);
+      if (isMonday) return dayNum();
       return '';
     }
     if (n <= 14) {
@@ -971,13 +984,15 @@ const labelForBar = (bar: ChartBar, prev?: ChartBar): string => {
     }
     if (n <= 40) {
       // Approx monthly: label weekly.
+      if (isFirstOfMonth || isMonthEnd) return formatMonthDayShort(bar.start);
+      if (isMonday) return dayNum();
       if (bar.index === 0) return formatMonthShort(bar.start);
-      if (bar.index % 7 === 0) return dayNum();
-      if (monthChanged) return formatMonthShort(bar.start);
       return '';
     }
-    // 3M+ : show month boundaries only.
-    return monthChanged ? formatMonthShort(bar.start) : '';
+    // 3M+ : show sparse ticks: month start/end + Mondays.
+    if (isFirstOfMonth || isMonthEnd) return formatMonthDayShort(bar.start);
+    if (isMonday) return dayNum();
+    return '';
   }
 
   // Weekly cadence: month boundaries are the cleanest.
@@ -1160,6 +1175,15 @@ const barHoverText = (bar: ChartBar): string => {
   }
   const cfg = effectiveConfigFor(bar.start);
   return `${formatProgressScalar(bar.actual, cfg)}/${formatProgressScalar(required, cfg)}`;
+};
+
+const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
+  // Only show the x-axis value when the axis is intentionally hiding labels
+  // for density; prevents duplicate tooltip content.
+  const axisLabel = xLabelForBar(bar, i);
+  if (axisLabel) return null;
+  if (bar.start === bar.end) return formatDateCompact(bar.start);
+  return `${formatDateCompact(bar.start)} – ${formatDateCompact(bar.end)}`;
 };
 
 const tooltipForBar = (bar: ChartBar): { title: string; lines: string[] } => {
@@ -2129,14 +2153,25 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                            class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
 	                          >
                           <UTooltip
-                            :text="barHoverText(bar)"
                             :content="{ side: 'top', align: 'center', sideOffset: 6 }"
                             :ui="{
                               content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
-                              arrow: 'hidden',
-                              text: 'text-xs font-medium text-primary tabular-nums whitespace-nowrap'
+                              arrow: 'hidden'
                             }"
                           >
+                            <template #content>
+                              <div class="flex flex-col items-center leading-tight">
+                                <span
+                                  v-if="barTooltipXAxisText(bar, i)"
+                                  class="text-[11px] text-muted whitespace-nowrap"
+                                >
+                                  {{ barTooltipXAxisText(bar, i) }}
+                                </span>
+                                <span class="text-xs font-medium text-primary tabular-nums whitespace-nowrap">
+                                  {{ barHoverText(bar) }}
+                                </span>
+                              </div>
+                            </template>
                             <div class="relative w-full">
                               <div
                                 class="rounded-t-xs w-full"
