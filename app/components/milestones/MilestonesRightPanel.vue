@@ -390,37 +390,38 @@ const segmentInactiveClass =
       </div>
 
       <div v-else class="space-y-3">
-        <div class="flex items-center justify-between px-1">
-          <div class="flex items-center gap-2">
-            <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
-              {{ eventsMode === 'events' ? 'All events' : 'Bucket list' }}
-            </div>
-            <div class="inline-flex rounded-full bg-muted/40 p-0.5">
-              <button
-                type="button"
-                class="h-7 rounded-full px-2 text-xs font-semibold transition-colors"
-                :class="eventsMode === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
-                @click="eventsMode = 'events'"
-              >
-                Events
-              </button>
-              <button
-                type="button"
-                class="h-7 rounded-full px-2 text-xs font-semibold transition-colors"
-                :class="eventsMode === 'bucket' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
-                @click="eventsMode = 'bucket'"
-              >
-                Bucket
-              </button>
-            </div>
+        <div class="grid grid-cols-[1fr_auto_1fr] items-center px-1">
+          <div />
+
+          <div class="inline-flex rounded-full bg-muted/40 p-0.5">
+            <button
+              type="button"
+              class="h-7 rounded-full px-3 text-xs font-semibold transition-colors"
+              :class="eventsMode === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
+              @click="eventsMode = 'events'"
+            >
+              Memories
+            </button>
+            <button
+              type="button"
+              class="h-7 rounded-full px-3 text-xs font-semibold transition-colors"
+              :class="eventsMode === 'bucket' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
+              @click="eventsMode = 'bucket'"
+            >
+              Bucket List
+            </button>
           </div>
-          <UButton
-            size="xs"
-            color="primary"
-            variant="soft"
-            icon="i-lucide-plus"
-            @click="eventsMode === 'events' ? emit('create-event') : emit('create-bucket-item')"
-          />
+
+          <div class="flex justify-end">
+            <UButton
+              size="xs"
+              color="primary"
+              variant="soft"
+              icon="i-lucide-plus"
+              :aria-label="eventsMode === 'events' ? 'Add memory' : 'Add bucket item'"
+              @click="eventsMode === 'events' ? emit('create-event') : emit('create-bucket-item')"
+            />
+          </div>
         </div>
 
         <template v-if="eventsMode === 'events'">
