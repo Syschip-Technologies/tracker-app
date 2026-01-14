@@ -961,17 +961,8 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           <circle
             :cx="currentMonthMarker.x"
             :cy="currentMonthMarker.y"
-            r="6"
-            fill="var(--ui-primary)"
-            opacity="0.12"
-          />
-          <circle
-            :cx="currentMonthMarker.x"
-            :cy="currentMonthMarker.y"
             r="2.75"
-            fill="var(--ui-primary)"
-            stroke="var(--ui-bg)"
-            stroke-width="1.5"
+            fill="var(--color-white)"
           />
         </g>
         <!-- Hover highlight (on top; hides boundaries for a clean primary segment) -->
