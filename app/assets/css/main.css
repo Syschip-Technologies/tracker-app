@@ -80,8 +80,8 @@
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
-  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 30%, transparent);
-  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 52%, transparent);
+  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 18%, transparent);
+  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 62%, transparent);
   --milestones-pipe-current: color-mix(in srgb, var(--ui-primary) 20%, var(--ui-border));
   --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
   --milestones-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
@@ -159,8 +159,8 @@
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
-  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 40%, transparent);
-  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 70%, transparent);
+  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 26%, transparent);
+  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 78%, transparent);
   --milestones-pipe-current: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-border));
   --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
   --milestones-month-past: color-mix(in srgb, var(--ui-border) 22%, transparent);
