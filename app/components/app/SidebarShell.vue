@@ -253,6 +253,17 @@ const layoutLabel = (value: string) => {
   if (value === 'week-flow') return 'Week Flow';
   return 'Calendar';
 };
+const layoutLabelForItem = (item: unknown) => {
+  const candidate =
+    typeof item === 'string'
+      ? item
+      : (item && typeof item === 'object' && 'value' in item)
+          ? String((item as any).value)
+          : (item && typeof item === 'object' && 'label' in item)
+              ? String((item as any).label)
+              : String(item ?? '');
+  return layoutLabel(candidate);
+};
 
 const showEntireYearModel = computed({
   get: () => !showMonths.value,
@@ -497,7 +508,7 @@ watch(sidebarWidth, () => {
                     orientation="vertical"
                   >
                     <template #label="{ item }">
-                      <span class="text-sm">{{ layoutLabel(item as string) }}</span>
+                      <span class="text-sm">{{ layoutLabelForItem(item) }}</span>
                     </template>
                   </URadioGroup>
                 </div>
