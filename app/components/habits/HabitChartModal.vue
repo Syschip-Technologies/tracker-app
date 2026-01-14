@@ -1183,7 +1183,7 @@ const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
   // for density; prevents duplicate tooltip content.
   const axisLabel = xLabelForBar(bar, i);
   if (axisLabel) return null;
-  if (bar.start === bar.end) return formatDateCompact(bar.start);
+  if (bar.start === bar.end) return String(parseInt(bar.start.slice(8, 10), 10));
   return `${formatDateCompact(bar.start)} – ${formatDateCompact(bar.end)}`;
 };
 
