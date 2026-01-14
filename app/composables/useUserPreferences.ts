@@ -613,8 +613,12 @@ export function useUserPreferences() {
   };
 
   const coerceJournalLayout = (value: unknown): JournalLayout => {
-    if (value && typeof value === 'object' && 'value' in value) {
-      return coerceJournalLayout((value as { value?: unknown }).value);
+    if (value && typeof value === 'object') {
+      const obj = value as Record<string, unknown>;
+      // Nuxt UI components sometimes emit normalized item objects.
+      if ('value' in obj) return coerceJournalLayout(obj.value);
+      if ('id' in obj) return coerceJournalLayout(obj.id);
+      if ('label' in obj) return coerceJournalLayout(obj.label);
     }
     const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
     if (v === 'calendar') return 'calendar';
