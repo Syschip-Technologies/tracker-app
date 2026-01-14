@@ -2358,7 +2358,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                     Total Streak
                   </div>
                   <div
-                    class="flex justify-center items-center mx-1 flex-1 size-12 rounded-full border border-primary/50 bg-muted/50 text-sm font-semibold text-default tabular-nums tracking-wider"
+                    class="flex w-5 justify-center items-center mx-1 flex-1 size-8 rounded-full ring-2 ring-primary/50 bg-muted/50 text-sm font-semibold text-default tabular-nums tracking-wider"
                     aria-label="Total streak"
                   >
                     {{ totalStreakCount }}
