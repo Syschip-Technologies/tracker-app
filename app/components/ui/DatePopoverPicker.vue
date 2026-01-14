@@ -43,6 +43,10 @@ const anchorEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
 const isEditing = ref(false)
 const draftText = ref('')
+const inputModel = computed<string>({
+  get: () => (isEditing.value ? draftText.value : ''),
+  set: (v) => { draftText.value = v }
+})
 
 const parseIsoToCalendarDate = (s: string | null | undefined) => {
   if (!s) return null
@@ -219,7 +223,7 @@ const focusInput = async () => {
   <div ref="anchorEl" :class="triggerClass">
     <div class="relative">
       <UInput
-        v-model="draftText"
+        v-model="inputModel"
         color="neutral"
         variant="outline"
         :size="triggerSize"
