@@ -338,13 +338,11 @@ const toneBgClass = (tone: PipeTone) => {
   return 'bg-[var(--milestones-month-future)]';
 };
 
-const effectiveHoveredMonthKey = computed(() => hoveredKeyLocal.value || props.hoveredMonthKey || null);
-
 const hoverPipeD = ref<string>('');
 const hoverPipeActive = ref(false);
 let hoverPipeClearTimer: number | null = null;
 
-const setHoverPipe = (monthKeyLocal: string | null) => {
+const clearHoverPipeSoon = () => {
   if (!import.meta.client) return;
 
   if (hoverPipeClearTimer != null) {
@@ -352,12 +350,31 @@ const setHoverPipe = (monthKeyLocal: string | null) => {
     hoverPipeClearTimer = null;
   }
 
+  hoverPipeActive.value = false;
+  hoverPipeClearTimer = window.setTimeout(() => {
+    if (!hoverPipeActive.value) hoverPipeD.value = '';
+    hoverPipeClearTimer = null;
+  }, 160);
+};
+
+const setHoverPipeFromEdges = (left: number, right: number, y: number) => {
+  if (!import.meta.client) return;
+
+  if (hoverPipeClearTimer != null) {
+    window.clearTimeout(hoverPipeClearTimer);
+    hoverPipeClearTimer = null;
+  }
+
+  const x1 = Math.min(left, right);
+  const x2 = Math.max(left, right);
+  hoverPipeD.value = `M ${x1} ${y} L ${x2} ${y}`;
+  hoverPipeActive.value = true;
+};
+
+const setHoverPipeByMonthKey = (monthKeyLocal: string | null) => {
+  if (!import.meta.client) return;
   if (!monthKeyLocal) {
-    hoverPipeActive.value = false;
-    hoverPipeClearTimer = window.setTimeout(() => {
-      if (!hoverPipeActive.value) hoverPipeD.value = '';
-      hoverPipeClearTimer = null;
-    }, 160);
+    clearHoverPipeSoon();
     return;
   }
 
@@ -372,26 +389,18 @@ const setHoverPipe = (monthKeyLocal: string | null) => {
 
   const row = rows.value.find((r) => r.year === year) ?? null;
   if (!row || month1 < row.startMonth || month1 > row.endMonth) {
-    hoverPipeActive.value = false;
-    hoverPipeD.value = '';
+    clearHoverPipeSoon();
     return;
   }
 
   const y = yForRow(row.rowIndex);
-  const w = Math.max(1, PIPE_H_PX - 1);
-  const inset = w / 2;
   const edgeA = xStartEdgeForMonthInRow(row, month1);
   const edgeB = xEndEdgeForMonthInRow(row, month1);
-  const left = Math.min(edgeA, edgeB);
-  const right = Math.max(edgeA, edgeB);
-  const x1 = left + inset;
-  const x2 = right - inset;
-  hoverPipeD.value = x2 > x1 ? `M ${x1} ${y} L ${x2} ${y}` : `M ${left} ${y} L ${right} ${y}`;
-  hoverPipeActive.value = true;
+  setHoverPipeFromEdges(edgeA, edgeB, y);
 };
 
-watch(effectiveHoveredMonthKey, (key) => {
-  setHoverPipe(key);
+watch(() => props.hoveredMonthKey, (key) => {
+  setHoverPipeByMonthKey(key || null);
 }, { immediate: true });
 
 type PhaseSpan = {
@@ -612,12 +621,28 @@ const handleTileEnter = (evt: MouseEvent, year: number, month1: number) => {
   hoveredKeyLocal.value = key;
   emit('hover-month', key);
   setHoverTooltipFromEvent(evt, monthTooltipText(year, month1));
+
+  // Pixel-perfect hover bar: use the actual rendered tile bounds to avoid
+  // sub-pixel drift between CSS layout and the SVG coordinate space.
+  const target = evt.currentTarget as HTMLElement | null;
+  const container = innerEl.value;
+  const row = rows.value.find((r) => r.year === year) ?? null;
+  if (target && container && row) {
+    const t = target.getBoundingClientRect();
+    const c = container.getBoundingClientRect();
+    const left = t.left - c.left;
+    const right = t.right - c.left;
+    setHoverPipeFromEdges(left, right, yForRow(row.rowIndex));
+  } else {
+    setHoverPipeByMonthKey(key);
+  }
 };
 
 const handleTileLeave = (_year: number, _month1: number) => {
   hoveredKeyLocal.value = null;
   emit('hover-month', null);
   clearHoverTooltip();
+  clearHoverPipeSoon();
 };
 
 const handleTileClick = (year: number, month1: number) => {
@@ -699,7 +724,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           fill="none"
           stroke="var(--milestones-pipe-hover)"
           :stroke-width="Math.max(1, PIPE_H_PX - 1)"
-          stroke-linecap="square"
+          stroke-linecap="butt"
           stroke-linejoin="miter"
           class="transition-opacity duration-150"
           :class="hoverPipeActive ? 'opacity-100' : 'opacity-0'"
