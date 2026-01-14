@@ -705,7 +705,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
 
       <!-- Continuous serpentine pipe (behind tiles) -->
       <svg
-        class="absolute top-0 pointer-events-none"
+        class="absolute left-0 top-0 pointer-events-none"
         :width="frameWidthPx"
         :height="canvasHeightPx"
       >
