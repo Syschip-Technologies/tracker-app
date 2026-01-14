@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MilestoneEvent, MilestonePhase, MilestonePlan } from '~~/lib/domain/milestones';
+import type { MilestoneBucketItem, MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
 import {
   parseDateKeyToUTC,
   utcDateToDateKey
@@ -11,7 +11,7 @@ const props = defineProps<{
   timeZone: string | null;
   phases: MilestonePhase[];
   events: MilestoneEvent[];
-  plans: MilestonePlan[];
+  bucketItems: MilestoneBucketItem[];
   hoveredPhaseId: string | null;
   hoveredMonthKey: string | null;
 }>();
