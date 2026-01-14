@@ -294,6 +294,10 @@ const focusInput = async () => {
           v-model:open="open"
           :reference="anchorEl ?? undefined"
           :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
+          :ui="{
+            // Ensure the calendar popover appears above modals (UModal uses z-[80]/z-[90]).
+            content: 'z-[120]'
+          }"
         >
           <UButton
             icon="i-lucide-calendar"
