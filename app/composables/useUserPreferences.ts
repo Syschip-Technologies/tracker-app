@@ -595,7 +595,7 @@ export function useUserPreferences() {
       isDirty.value = true;
       schedulePersist();
     },
-    { deep: true }
+    { deep: true, flush: 'sync' }
   );
 
   if (import.meta.client && typeof colorMode === 'object' && 'preference' in colorMode) {
