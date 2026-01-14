@@ -20,7 +20,7 @@ const {
 const {
   phases,
   events,
-  plans,
+  bucketItems,
   loading,
   dataReady,
   load,
@@ -30,9 +30,9 @@ const {
   createEvent,
   updateEvent,
   deleteEvent,
-  createPlan,
-  updatePlan,
-  deletePlan
+  createBucketItem,
+  updateBucketItem,
+  deleteBucketItem
 } = useMilestonesData();
 
 const birthDateReady = computed(() => !!milestonesBirthDate.value);
@@ -60,13 +60,13 @@ const eventModalMode = ref<'create' | 'edit'>('create');
 const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 
-const planModalOpen = ref(false);
-const planModalMode = ref<'create' | 'edit'>('create');
-const editingPlanId = ref<string | null>(null);
+const bucketModalOpen = ref(false);
+const bucketModalMode = ref<'create' | 'edit'>('create');
+const editingBucketItemId = ref<string | null>(null);
 
 const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
 const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
-const editingPlan = computed(() => plans.value.find((it) => it.id === editingPlanId.value) ?? null);
+const editingBucketItem = computed(() => bucketItems.value.find((it) => it.id === editingBucketItemId.value) ?? null);
 
 const openCreatePhase = () => {
   editingPhaseId.value = null;
@@ -107,15 +107,15 @@ const openEditEvent = (id: string) => {
   eventModalOpen.value = true;
 };
 
-const openCreatePlan = () => {
-  editingPlanId.value = null;
-  planModalMode.value = 'create';
-  planModalOpen.value = true;
+const openCreateBucketItem = () => {
+  editingBucketItemId.value = null;
+  bucketModalMode.value = 'create';
+  bucketModalOpen.value = true;
 };
-const openEditPlan = (id: string) => {
-  editingPlanId.value = id;
-  planModalMode.value = 'edit';
-  planModalOpen.value = true;
+const openEditBucketItem = (id: string) => {
+  editingBucketItemId.value = id;
+  bucketModalMode.value = 'edit';
+  bucketModalOpen.value = true;
 };
 
 const handleSaveEvent = async (payload: any) => {
@@ -131,17 +131,17 @@ const handleDeleteEvent = async (id: string) => {
   await deleteEvent(id);
 };
 
-const handleSavePlan = async (payload: any) => {
+const handleSaveBucketItem = async (payload: any) => {
   if (payload?.id && payload?.patch) {
-    await updatePlan(payload.id, payload.patch);
+    await updateBucketItem(payload.id, payload.patch);
     return;
   }
   if (payload?.create) {
-    await createPlan(payload.create);
+    await createBucketItem(payload.create);
   }
 };
-const handleDeletePlan = async (id: string) => {
-  await deletePlan(id);
+const handleDeleteBucketItem = async (id: string) => {
+  await deleteBucketItem(id);
 };
 
 const handleCanvasSelectMonth = (payload: { defaultEventDate: string }) => {
@@ -325,7 +325,7 @@ const handleConfirm = () => {
 	            :time-zone="milestonesTimeZone"
             :phases="phases"
             :events="events"
-            :plans="plans"
+            :bucket-items="bucketItems"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
@@ -351,7 +351,7 @@ const handleConfirm = () => {
 	                <MilestonesRightPanel
 	                  :phases="phases"
 	                  :events="events"
-	                  :plans="plans"
+	                  :bucket-items="bucketItems"
 	                  :hovered-phase-id="hoveredPhaseId"
 	                  :hovered-month-key="hoveredMonthKey"
 	                  @hover-phase="hoveredPhaseId = $event"
@@ -360,8 +360,8 @@ const handleConfirm = () => {
 	                  @edit-phase="openEditPhase"
 	                  @create-event="openCreateEvent"
 	                  @edit-event="openEditEvent"
-	                  @create-plan="openCreatePlan"
-	                  @edit-plan="openEditPlan"
+	                  @create-bucket-item="openCreateBucketItem"
+	                  @edit-bucket-item="openEditBucketItem"
 	                />
 	              </div>
 	            </div>
@@ -388,12 +388,12 @@ const handleConfirm = () => {
         @delete="handleDeleteEvent"
       />
 
-      <PlanModal
-        v-model:open="planModalOpen"
-        :mode="planModalMode"
-        :plan="editingPlan"
-        @save="handleSavePlan"
-        @delete="handleDeletePlan"
+      <BucketItemModal
+        v-model:open="bucketModalOpen"
+        :mode="bucketModalMode"
+        :item="editingBucketItem"
+        @save="handleSaveBucketItem"
+        @delete="handleDeleteBucketItem"
       />
     </ClientOnly>
   </section>
