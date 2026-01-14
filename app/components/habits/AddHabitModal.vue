@@ -213,6 +213,14 @@ const startDate = ref(todayKey());
 const endDate = ref<string | null>(null);
 const { addHabit: persistHabit, updateHabit } = useHabitsManager();
 
+const endDateModel = computed<string>({
+  get: () => endDate.value ?? '',
+  set: (value) => {
+    const next = value?.trim() ?? '';
+    endDate.value = next ? next : null;
+  }
+});
+
 // UI state
 const saving = ref(false);
 const showValidation = ref(false);
@@ -676,15 +684,25 @@ const measuredGoalTimeValueInvalid = computed(() => {
   if (timeFormat.value !== 'minutes' && timeFormat.value !== 'hours') return false;
   return !goalValueTime.value;
 });
+const startDateInvalid = computed(() => !startDate.value);
+const endDateInvalid = computed(() => {
+  const s = startDate.value;
+  const e = endDate.value;
+  if (!e) return false;
+  if (!s) return true;
+  return e < s;
+});
 const frequencyCountLabel = computed(() => (toOptionalInt(frequencyCount.value) ?? 1) === 1 ? 'time' : 'times');
 
-	// Save enablement
-	const canSave = computed(() => {
-	  if (!title.value.trim()) return false;
-	  if (trackingMode.value === 'boolean') {
-	    if (booleanCountInvalid.value) return false;
-	    if (booleanIntervalInvalid.value) return false;
-	  }
+		// Save enablement
+		const canSave = computed(() => {
+		  if (!title.value.trim()) return false;
+		  if (startDateInvalid.value) return false;
+		  if (endDateInvalid.value) return false;
+		  if (trackingMode.value === 'boolean') {
+		    if (booleanCountInvalid.value) return false;
+		    if (booleanIntervalInvalid.value) return false;
+		  }
 	  if (trackingMode.value === 'measured' && measurementCategory.value === 'count') {
 	    if (measuredQuantityGoalInvalid.value) return false;
 	    if (customCountLabel.value) {
@@ -1309,16 +1327,30 @@ watch(isDailyOncePerDay, (v) => {
                     </UFormField>
                   </div>
 
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <UFormField label="Start Date">
-                      <UInput v-model="startDate" type="date" size="md" class="w-full" />
-                    </UFormField>
-                    <UFormField label="End Date (optional)">
-                      <UInput v-model="endDate" type="date" size="md" class="w-full" placeholder="Never" />
-                    </UFormField>
-                  </div>
-                </div>
-              </template>
+	                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+	                    <UFormField label="Start Date">
+	                      <DatePopoverPicker
+	                        v-model="startDate"
+	                        size="md"
+	                        trigger-class="w-full"
+	                        input-class="w-full"
+	                        :invalid="showValidation && startDateInvalid"
+	                      />
+	                    </UFormField>
+	                    <UFormField label="End Date (optional)">
+	                      <DatePopoverPicker
+	                        v-model="endDateModel"
+	                        size="md"
+	                        trigger-class="w-full"
+	                        input-class="w-full"
+	                        placeholder="Never"
+	                        :min="startDate || undefined"
+	                        :invalid="showValidation && endDateInvalid"
+	                      />
+	                    </UFormField>
+	                  </div>
+	                </div>
+	              </template>
             </UCollapsible>
           </section>
 
