@@ -2353,12 +2353,12 @@ const confirmDeleteHabit = async (habit: Habit) => {
               class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60 max-w-[36rem] w-full"
             >
               <div v-if="habitsShowTotalStreak" class="flex h-full w-full items-center justify-center">
-                <div class="flex h-10 items-center justify-center gap-2 select-none">
+                <div class="flex w-fit h-10 items-center justify-center gap-2 select-none">
                   <div class="flex items-center justify-end text-md tracking-wide font-medium text-default">
                     Total Streak
                   </div>
                   <div
-                    class="flex w-12 justify-center items-center mx-1 flex-1 size-7 rounded-full ring-2 ring-primary/50 bg-primary/50 text-sm font-semibold text-default tabular-nums tracking-wider"
+                    class="flex w-5 justify-center items-center mx-1 flex-1 size-8 rounded-full ring-2 ring-primary/50 bg-muted/50 text-sm font-semibold text-default tabular-nums tracking-wider"
                     aria-label="Total streak"
                   >
                     {{ totalStreakCount }}
@@ -2467,7 +2467,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
               <div
                 class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60 max-w-[32rem] w-full"
               >
-                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3" :class="habitInfoPaddingClass">
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4" :class="habitInfoPaddingClass">
                   <div class="grid grid-rows-2 min-w-0" :class="habitInfoTitleGapClass">
                     <div class="text-sm font-semibold text-default break-words tracking-wide">
                       <UTooltip
@@ -2496,10 +2496,10 @@ const confirmDeleteHabit = async (habit: Habit) => {
                   </div>
 
                   <div class="flex items-center justify-end">
-                    <div class="min-w-[3.5rem] flex items-center justify-start">
+                    <div class="min-w-[3rem] flex items-center justify-start">
                       <div
                         v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-                        class="flex justify-center items-center mr-3 flex-1 size-7 rounded-full ring-2 ring-primary/50 bg-primary/50 text-xs font-semibold tracking-widest"
+                        class="flex justify-center items-center mx-1 flex-1 size-7 rounded-full ring-2 ring-primary/50 bg-muted/50 text-xs font-semibold tabular-nums tracking-wider"
                         aria-label="Habit streak"
                       >
                         {{ habitStreaksById[habit.id] ?? 0 }}
