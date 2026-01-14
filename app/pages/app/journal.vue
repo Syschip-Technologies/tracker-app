@@ -285,18 +285,10 @@ const visibleMonths = computed<MonthSummary[]>(() => {
   if (showMonths.value) {
     return [ensureMonthSummary(year.value, month.value)];
   }
+  const maxMonth = year.value === todayYear ? todayMonth : 12;
   const out: MonthSummary[] = [];
-  for (let m = 1; m <= 12; m += 1) {
-    const summary = ensureMonthSummary(year.value, m);
-    // For empty months, don't render future days.
-    if (summary.isEmpty) {
-      out.push({
-        ...summary,
-        visibleDays: summary.days.filter((dk) => dk <= today)
-      });
-    } else {
-      out.push(summary);
-    }
+  for (let m = 1; m <= maxMonth; m += 1) {
+    out.push(ensureMonthSummary(year.value, m));
   }
   return out;
 });
