@@ -338,6 +338,58 @@ const toneBgClass = (tone: PipeTone) => {
   return 'bg-[var(--milestones-month-future)]';
 };
 
+type PipeToneSegment = { id: string; d: string; tone: Exclude<PipeTone, 'future'> };
+const pipeToneSegments = computed<PipeToneSegment[]>(() => {
+  const out: PipeToneSegment[] = [];
+  for (const row of rows.value) {
+    const y = yForRow(row.rowIndex);
+    if (row.endMonth < row.startMonth) continue;
+
+    let groupTone: PipeTone | null = null;
+    let groupStart = row.startMonth;
+    for (let month1 = row.startMonth; month1 <= row.endMonth; month1++) {
+      const key = `${row.year}-${String(month1).padStart(2, '0')}`;
+      const tone = toneForMonthKey(key);
+      if (tone === 'future') {
+        // Future is drawn by the base pipe; only overlay past/current.
+        if (groupTone && groupTone !== 'future') {
+          const x1 = xStartEdgeForMonthInRow(row, groupStart);
+          const x2 = xEndEdgeForMonthInRow(row, month1 - 1);
+          out.push({ id: `${row.id}-${groupStart}-${month1 - 1}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
+        }
+        groupTone = null;
+        groupStart = month1 + 1;
+        continue;
+      }
+
+      if (groupTone == null) {
+        groupTone = tone;
+        groupStart = month1;
+        continue;
+      }
+      if (tone !== groupTone) {
+        const x1 = xStartEdgeForMonthInRow(row, groupStart);
+        const x2 = xEndEdgeForMonthInRow(row, month1 - 1);
+        out.push({ id: `${row.id}-${groupStart}-${month1 - 1}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
+        groupTone = tone;
+        groupStart = month1;
+      }
+    }
+
+    if (groupTone && groupTone !== 'future') {
+      const x1 = xStartEdgeForMonthInRow(row, groupStart);
+      const x2 = xEndEdgeForMonthInRow(row, row.endMonth);
+      out.push({ id: `${row.id}-${groupStart}-${row.endMonth}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
+    }
+  }
+  return out;
+});
+
+const pipeToneStroke = (tone: PipeToneSegment['tone']) => {
+  if (tone === 'past') return 'var(--milestones-pipe-past)';
+  return 'var(--milestones-pipe-current)';
+};
+
 const hoverPipeD = ref<string>('');
 const hoverPipeActive = ref(false);
 let hoverPipeClearTimer: number | null = null;
@@ -737,22 +789,21 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
         <path
           :d="pipePathD"
           fill="none"
-          stroke="var(--milestones-pipe)"
+          stroke="var(--milestones-pipe-future)"
           :stroke-width="PIPE_H_PX"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
-        <!-- Hover highlight (fades in/out, stays inside pipe) -->
+        <!-- Subtle past/current tint along the serpentine (future is base pipe) -->
         <path
-          v-if="hoverPipeD"
-          :d="hoverPipeD"
+          v-for="seg in pipeToneSegments"
+          :key="seg.id"
+          :d="seg.d"
           fill="none"
-          stroke="var(--milestones-pipe-hover)"
-          :stroke-width="Math.max(1, PIPE_H_PX - 1)"
+          :stroke="pipeToneStroke(seg.tone)"
+          :stroke-width="Math.max(1, PIPE_H_PX - 2)"
           stroke-linecap="butt"
           stroke-linejoin="miter"
-          class="transition-opacity duration-150"
-          :class="hoverPipeActive ? 'opacity-100' : 'opacity-0'"
         />
         <!-- Month boundaries inside the serpentine ribbon -->
         <path
@@ -764,6 +815,18 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           stroke-width="1.5"
           stroke-linecap="butt"
           shape-rendering="geometricPrecision"
+        />
+        <!-- Hover highlight (on top; hides boundaries for a clean primary segment) -->
+        <path
+          v-if="hoverPipeD"
+          :d="hoverPipeD"
+          fill="none"
+          stroke="var(--milestones-pipe-hover)"
+          :stroke-width="PIPE_H_PX"
+          stroke-linecap="butt"
+          stroke-linejoin="miter"
+          class="transition-opacity duration-150"
+          :class="hoverPipeActive ? 'opacity-100' : 'opacity-0'"
         />
       </svg>
 
