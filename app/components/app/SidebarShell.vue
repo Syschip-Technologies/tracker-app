@@ -239,31 +239,11 @@ const {
 } = useUserPreferences();
 const { showMonths, setShowMonths } = useJournalScope();
 
-// Bridge URadioGroup v-model to our preference setter.
-const journalLayoutModel = computed({
-  get: () => journalLayout.value,
-  set: (val) => setJournalLayout(val as any)
-});
-
-// Use primitive items + explicit label mapping to avoid any RadioGroup
-// object/valueKey/labelKey quirks.
-const layoutItems = ['calendar', 'month-flow', 'week-flow'] as const;
-const layoutLabel = (value: string) => {
-  if (value === 'month-flow') return 'Month Flow';
-  if (value === 'week-flow') return 'Week Flow';
-  return 'Calendar';
-};
-const layoutLabelForItem = (item: unknown) => {
-  const candidate =
-    typeof item === 'string'
-      ? item
-      : (item && typeof item === 'object' && 'value' in item)
-          ? String((item as any).value)
-          : (item && typeof item === 'object' && 'label' in item)
-              ? String((item as any).label)
-              : String(item ?? '');
-  return layoutLabel(candidate);
-};
+const layoutOptions = [
+  { label: 'Calendar', value: 'calendar' },
+  { label: 'Month Flow', value: 'month-flow' },
+  { label: 'Week Flow', value: 'week-flow' }
+] as const;
 
 const showEntireYearModel = computed({
   get: () => !showMonths.value,
@@ -503,12 +483,15 @@ watch(sidebarWidth, () => {
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
                   <URadioGroup
-                    v-model="journalLayoutModel"
-                    :items="layoutItems"
+                    :model-value="journalLayout"
+                    :items="layoutOptions"
                     orientation="vertical"
+                    label-key="label"
+                    value-key="value"
+                    @update:model-value="(v) => setJournalLayout(v as any)"
                   >
                     <template #label="{ item }">
-                      <span class="text-sm">{{ layoutLabelForItem(item) }}</span>
+                      <span class="text-sm">{{ item.label }}</span>
                     </template>
                   </URadioGroup>
                 </div>
