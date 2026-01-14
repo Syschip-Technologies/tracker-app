@@ -378,9 +378,15 @@ const setHoverPipe = (monthKeyLocal: string | null) => {
   }
 
   const y = yForRow(row.rowIndex);
-  const x1 = xStartEdgeForMonthInRow(row, month1);
-  const x2 = xEndEdgeForMonthInRow(row, month1);
-  hoverPipeD.value = `M ${x1} ${y} L ${x2} ${y}`;
+  const w = Math.max(1, PIPE_H_PX - 1);
+  const inset = w / 2;
+  const edgeA = xStartEdgeForMonthInRow(row, month1);
+  const edgeB = xEndEdgeForMonthInRow(row, month1);
+  const left = Math.min(edgeA, edgeB);
+  const right = Math.max(edgeA, edgeB);
+  const x1 = left + inset;
+  const x2 = right - inset;
+  hoverPipeD.value = x2 > x1 ? `M ${x1} ${y} L ${x2} ${y}` : `M ${left} ${y} L ${right} ${y}`;
   hoverPipeActive.value = true;
 };
 
@@ -693,7 +699,7 @@ const hasMonthDividerLeft = (row: YearRow, col1: number) => {
           fill="none"
           stroke="var(--milestones-pipe-hover)"
           :stroke-width="Math.max(1, PIPE_H_PX - 1)"
-          stroke-linecap="butt"
+          stroke-linecap="square"
           stroke-linejoin="miter"
           class="transition-opacity duration-150"
           :class="hoverPipeActive ? 'opacity-100' : 'opacity-0'"
