@@ -447,18 +447,11 @@ export function useUserPreferences() {
       try {
         const response = await $fetch<{ prefs: UserPreferences; updatedAt: string | null }>('/api/preferences');
 
-        // If local state changed while this request was in-flight, don't apply a stale
-        // server snapshot over the user's latest in-memory preferences.
-        const responseUpdatedAt = response.updatedAt;
-        const localUpdatedAtNow = manualUpdatedAt.value;
-        const localChangedDuringFetch =
-          !!localUpdatedAtAtStart
-          && !!localUpdatedAtNow
-          && localUpdatedAtNow !== localUpdatedAtAtStart;
-        if (localChangedDuringFetch && isDirty.value) {
-          if (!responseUpdatedAt || responseUpdatedAt < localUpdatedAtNow) {
-            return;
-          }
+        // If local state changed while this request was in-flight, never apply the
+        // fetched snapshot over the user's latest in-memory preferences.
+        // (Server timestamps can be ahead/behind in dev; use our local dirty marker.)
+        if (isDirty.value && manualUpdatedAt.value !== localUpdatedAtAtStart) {
+          return;
         }
 
         if (!response.updatedAt && localSnapshot?.prefs) {
@@ -509,6 +502,7 @@ export function useUserPreferences() {
           }
         }
 
+        const responseUpdatedAt = response.updatedAt;
         const localUpdatedAt = manualUpdatedAt.value;
         // If server snapshot is older than our local edits, prefer local and optionally re-push
         if (responseUpdatedAt && localUpdatedAt && responseUpdatedAt < localUpdatedAt) {
