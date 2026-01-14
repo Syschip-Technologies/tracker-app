@@ -245,6 +245,11 @@ const layoutOptions = [
   { label: 'Week Flow', value: 'week-flow' }
 ] as const;
 
+const selectJournalLayout = (value: (typeof layoutOptions)[number]['value']) => {
+  setJournalLayout(value as any);
+  layoutPopoverOpen.value = false;
+};
+
 const showEntireYearModel = computed({
   get: () => !showMonths.value,
   set: (val) => setShowMonths(!val)
@@ -482,18 +487,29 @@ watch(sidebarWidth, () => {
               <template #content>
                 <div class="p-3 w-56">
                   <p class="text-sm font-medium mb-2">Layout</p>
-                  <URadioGroup
-                    :model-value="journalLayout"
-                    :items="layoutOptions"
-                    orientation="vertical"
-                    label-key="label"
-                    value-key="value"
-                    @update:model-value="(v) => setJournalLayout(v as any)"
-                  >
-                    <template #label="{ item }">
-                      <span class="text-sm">{{ item.label }}</span>
-                    </template>
-                  </URadioGroup>
+                  <div class="space-y-1">
+                    <UButton
+                      v-for="opt in layoutOptions"
+                      :key="opt.value"
+                      :color="journalLayout === opt.value ? 'primary' : 'neutral'"
+                      :variant="journalLayout === opt.value ? 'solid' : 'ghost'"
+                      size="sm"
+                      class="w-full justify-start"
+                      @click="selectJournalLayout(opt.value)"
+                    >
+                      <span class="flex items-center justify-between w-full">
+                        <span class="text-sm">{{ opt.label }}</span>
+                        <UIcon
+                          v-if="journalLayout === opt.value"
+                          name="i-lucide-check"
+                          class="h-4 w-4"
+                        />
+                      </span>
+                    </UButton>
+                  </div>
+                  <div class="mt-2 text-[11px] text-muted">
+                    Current: {{ journalLayout }}
+                  </div>
                 </div>
               </template>
             </UPopover>
