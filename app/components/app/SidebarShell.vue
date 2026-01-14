@@ -245,13 +245,11 @@ const journalLayoutModel = computed({
   set: (val) => setJournalLayout(val as any)
 });
 
-// Use primitive items to avoid any object/valueKey emission quirks.
-const layoutItems = ['calendar', 'month-flow', 'week-flow'] as const;
-const layoutLabel = (value: string) => {
-  if (value === 'month-flow') return 'Month Flow';
-  if (value === 'week-flow') return 'Week Flow';
-  return 'Calendar';
-};
+const layoutItems = [
+  { label: 'Calendar', value: 'calendar' },
+  { label: 'Month Flow', value: 'month-flow' },
+  { label: 'Week Flow', value: 'week-flow' }
+] as const;
 
 const showEntireYearModel = computed({
   get: () => !showMonths.value,
@@ -494,10 +492,9 @@ watch(sidebarWidth, () => {
                     v-model="journalLayoutModel"
                     :items="layoutItems"
                     orientation="vertical"
+                    label-key="label"
+                    value-key="value"
                   >
-                    <template #label="{ item }">
-                      <span class="text-sm">{{ layoutLabel(item as string) }}</span>
-                    </template>
                   </URadioGroup>
                 </div>
               </template>
