@@ -2168,8 +2168,6 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                          >
                           <UTooltip
                             :text="barHoverText(bar)"
-                            :open="hoveredBarIndex === i"
-                            :delay-duration="0"
                             :content="{ side: 'top', align: 'center', sideOffset: 6 }"
                             :ui="{
                               content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
