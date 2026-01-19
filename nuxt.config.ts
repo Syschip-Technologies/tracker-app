@@ -1,4 +1,43 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+
+const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
+  'PostgrestError',
+  'FunctionRegion',
+  'FunctionsError',
+  'FunctionsFetchError',
+  'FunctionsHttpError',
+  'FunctionsRelayError',
+])
+
+function shouldIgnoreSupabaseUnusedImportWarning(warning: any) {
+  const warningId = typeof warning?.id === 'string' ? warning.id : ''
+  const warningMessage = typeof warning?.message === 'string' ? warning.message : ''
+
+  const looksLikeUnusedImportWarning =
+    warning?.code === 'UNUSED_EXTERNAL_IMPORT' ||
+    (warningMessage.includes('is imported from external module') && warningMessage.includes('but never used in'))
+
+  if (!looksLikeUnusedImportWarning) {
+    return false
+  }
+
+  const isSupabaseJsBundle =
+    warningId.includes('@supabase+supabase-js') ||
+    warningId.includes('@supabase/supabase-js') ||
+    warningMessage.includes('@supabase+supabase-js') ||
+    warningMessage.includes('@supabase/supabase-js')
+
+  if (!isSupabaseJsBundle) {
+    return false
+  }
+
+  const warningNames = Array.isArray(warning?.names) ? warning.names : []
+  if (warningNames.some((name: string) => SUPABASE_UNUSED_IMPORT_NAMES.has(name))) {
+    return true
+  }
+
+  return Array.from(SUPABASE_UNUSED_IMPORT_NAMES).some((name) => warningMessage.includes(name))
+}
 export default defineNuxtConfig({
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
@@ -141,6 +180,23 @@ export default defineNuxtConfig({
     compressPublicAssets: true,
     experimental: {
       openAPI: false,
+    },
+    hooks: {
+      'rollup:before': (_nitro, config) => {
+        const previousOnWarn = config.onwarn
+        config.onwarn = (warning, warn) => {
+          if (shouldIgnoreSupabaseUnusedImportWarning(warning)) {
+            return
+          }
+
+          if (typeof previousOnWarn === 'function') {
+            previousOnWarn(warning, warn)
+            return
+          }
+
+          warn(warning)
+        }
+      },
     },
     preset: 'cloudflare-module',
     alias: {
