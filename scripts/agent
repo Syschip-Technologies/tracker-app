@@ -128,7 +128,7 @@ You are a Worker agent running inside worktree slot: $slot
 
 ## Definition of done
 - Non-UI tickets: \`./scripts/gate\` passes.
-- UI tickets: (1) \`./scripts/gate-ui <ticket>\` passes, AND (2) you ran a Playwright MCP loop to verify UI interactivity against the ticket acceptance criteria.
+- UI tickets: (1) you ran a Playwright MCP loop to verify UI interactivity against the ticket acceptance criteria, AND (2) if the ticket requires Playwright tests, \`RUN_PW_TESTS=1 ./scripts/gate-ui <ticket>\` passes.
 
 ## Rules
 - Never merge to dev. Stop after opening PR and passing gates.
