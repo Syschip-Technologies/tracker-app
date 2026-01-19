@@ -14,6 +14,14 @@ PORT="${PORT:-3101}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
 
 WT_BASE="${WT_BASE:-"$(cd "$ROOT/.." && pwd)/_wt"}"
+
+# When running inside a slot worktree (../_wt/wN), ROOT/.. is already ../_wt.
+# When running from integration checkout, ROOT/.. is the parent and we want ../_wt.
+if [[ "$(basename "$WT_BASE")" != "_wt" && -d "$(cd "$ROOT/.." && pwd)/_wt" ]]; then
+  WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
+elif [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_wt" ]]; then
+  WT_BASE="$(cd "$ROOT/.." && pwd)"
+fi
 OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
 
 # Preferred: workers set ARTIFACTS_DIR via ./scripts/agent start (../_wt/_ops/artifacts/<slot>).
