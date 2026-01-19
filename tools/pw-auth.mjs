@@ -46,14 +46,11 @@ if (AUTH_EMAIL && AUTH_PASSWORD) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL('**/app**', { timeout: 60_000 });
 } else if (headless) {
-  console.error('\nCannot perform manual login in headless mode.');
-  console.error('Provide credentials via:');
-  console.error('  PW_AUTH_EMAIL=... PW_AUTH_PASSWORD=... pnpm -s pw-auth');
-  console.error('Or force headed mode (requires a working display):');
-  console.error('  PW_AUTH_HEADED=1 pnpm -s pw-auth');
-  await browser.close();
-  rl.close();
-  process.exit(1);
+  // Headless fallback: use the built-in demo flow if available.
+  // This avoids needing credentials or a headed browser and is sufficient for UI smoke tests.
+  console.log('\nNo credentials provided; attempting demo sign-in (Load Demo)...');
+  await page.getByRole('button', { name: 'Load Demo' }).click();
+  await page.waitForURL('**/app**', { timeout: 60_000 });
 } else {
   console.log('\n1) Log in manually in the opened browser window.');
   console.log('2) Navigate to an authenticated page if needed.');
