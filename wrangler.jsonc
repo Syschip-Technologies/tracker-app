@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Production Worker (deploy from main)
+  "name": "tracker-app",
+
+  // Nuxt/Nitro (cloudflare-module) output
+  "main": "dist/server/index.mjs",
+  "assets": { "directory": "dist/public" },
+
+  "compatibility_date": "2025-04-25",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tracker-app",
+      "database_id": "2607bf3f-9034-46e9-a6d5-f128eb625ec5"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "2a8e6d0844194f3d9a6420b5a7f82bca"
+    },
+    {
+      "binding": "CACHE",
+      "id": "05423955f92b4b57ac1bf8481a82fd9d"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BLOB",
+      "bucket_name": "tracker-app"
+    }
+  ]
+}

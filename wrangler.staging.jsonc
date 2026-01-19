@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Staging Worker (deploy from dev)
+  // Uses the existing "*-preview" resources for isolation from production.
+  "name": "tracker-app-staging",
+
+  // Nuxt/Nitro (cloudflare-module) output
+  "main": "dist/server/index.mjs",
+  "assets": { "directory": "dist/public" },
+
+  "compatibility_date": "2025-04-25",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tracker-app-preview",
+      "database_id": "fcb876f4-5ea6-4a7b-a2c1-37ad39db32a0"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "3570648ae67f4c1f80649135800edc55"
+    },
+    {
+      "binding": "CACHE",
+      "id": "54b19b5148df4459b03a32ec03a2d432"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BLOB",
+      "bucket_name": "tracker-app-preview"
+    }
+  ]
+}
