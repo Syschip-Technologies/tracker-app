@@ -120,8 +120,7 @@ Under pnpm, transitive deps are nested in the store; if Nuxt/Vite expects certai
 3. Once hydration is restored, re-validate “Load Demo” and general click handlers.
 
 ## Current Status
-- **Unresolved**: client-side runtime import exceptions continue; UI remains non-interactive.
-- Repo contains iterative config changes under `nuxt.config.ts` from debugging; these should be cleaned up once the correct approach is chosen.
+- **Resolved** after Step 1 + Step 2 below (details at the end of this section).
 
 ## Resolution Plan (execute in descending order)
 Each step is **attempted**, then validated with the same smoke test.
@@ -145,6 +144,20 @@ If Step 1 fails, adjust Vite config to ensure Supabase’s transitive deps are p
 
 ### Step 3 — Temporary downgrade Vite / Nuxt builder (last resort)
 If Step 1 and 2 fail, temporarily pin Vite (and/or Nuxt builder) to a version known to work with this Supabase stack, then re-test.
+
+## Resolution (what fixed it)
+### What was applied
+1. **Upgraded Supabase stack**:
+   - `@nuxtjs/supabase` → `2.0.3`
+   - Forced via overrides:
+     - `@supabase/supabase-js` → `2.90.1`
+     - `@supabase/postgrest-js` → `2.90.1`
+2. **Fixed `cookie` CJS-in-browser interop**:
+   - Vite plugin rewrites `cookie/dist/index.js` to re-export `parse`/`serialize` from `cookie-es`.
+
+### Verification (Playwright)
+- `/login` → clicking `Sign up` now updates the UI (shows `Confirm Password` + `Create account`).
+- `/login` → clicking `Load Demo` calls `POST /api/demo/start` (200) and navigates to `/app/journal?demo=1`.
 
 
 ----

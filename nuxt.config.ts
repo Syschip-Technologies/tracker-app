@@ -154,7 +154,28 @@ export default defineNuxtConfig({
     }
   },
   vite: {
+    resolve: {
+      alias: {
+        cookie: 'cookie-es',
+      },
+    },
     plugins: [
+      {
+        name: 'fix-cookie-cjs-in-browser',
+        enforce: 'pre',
+        transform(code, id) {
+          const normalizedId = id.replaceAll('\\', '/')
+          const baseId = normalizedId.split('?', 1)[0]
+          if (!baseId.endsWith('/cookie/dist/index.js')) {
+            return
+          }
+          return [
+            "export { parse, serialize } from 'cookie-es'",
+            "export default { parse, serialize }",
+            '',
+          ].join('\n')
+        },
+      },
       commonjs({
         include: [/postgrest-js\/dist\/cjs\/index\.js/, /cookie\/dist\/index\.js/],
         defaultIsModuleExports: true,
