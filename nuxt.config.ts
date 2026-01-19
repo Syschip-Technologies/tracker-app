@@ -156,7 +156,7 @@ export default defineNuxtConfig({
   vite: {
     plugins: [
       commonjs({
-        include: [/postgrest-js\/dist\/cjs\/index\.js$/, /cookie\/dist\/index\.js$/],
+        include: [/postgrest-js\/dist\/cjs\/index\.js/, /cookie\/dist\/index\.js/],
         defaultIsModuleExports: true,
         requireReturnsDefault: 'auto',
         transformMixedEsModules: true,
