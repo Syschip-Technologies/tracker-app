@@ -405,7 +405,10 @@ async function tryDemo() {
   resetDemoStores();
   clearDemoClientCaches();
   try {
-    const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start`, { method: 'POST' });
+    const response = await $fetch<{ redirectTo?: string }>(`/api/demo/start`, {
+      method: 'POST',
+      credentials: 'include'
+    });
     const target = response.redirectTo || '/app/journal?demo=1';
     await navigateTo(target, { replace: true });
   } catch (err) {
