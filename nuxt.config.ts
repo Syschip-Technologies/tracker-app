@@ -1,6 +1,4 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-import commonjs from '@rollup/plugin-commonjs'
-
 export default defineNuxtConfig({
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
@@ -154,11 +152,6 @@ export default defineNuxtConfig({
     }
   },
   vite: {
-    resolve: {
-      alias: {
-        cookie: 'cookie-es',
-      },
-    },
     plugins: [
       {
         name: 'fix-cookie-cjs-in-browser',
@@ -176,22 +169,7 @@ export default defineNuxtConfig({
           ].join('\n')
         },
       },
-      commonjs({
-        include: [/postgrest-js\/dist\/cjs\/index\.js/, /cookie\/dist\/index\.js/],
-        defaultIsModuleExports: true,
-        requireReturnsDefault: 'auto',
-        transformMixedEsModules: true,
-      }),
     ],
-    optimizeDeps: {
-      include: [
-        'cookie',
-        '@supabase/postgrest-js',
-        '@supabase/postgrest-js/dist/esm/wrapper.mjs',
-      ],
-      needsInterop: ['@supabase/postgrest-js'],
-      force: true,
-    },
     ssr: {
       noExternal: ['picomatch'],
     },
