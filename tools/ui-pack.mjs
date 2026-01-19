@@ -11,9 +11,9 @@ if (!BASE_URL) throw new Error('Missing BASE_URL');
 
 let chromium;
 try {
-  ({ chromium } = await import('playwright'));
+  ({ chromium } = await import('@playwright/test'));
 } catch (err) {
-  console.error('Missing Playwright. Install with:');
+  console.error('Missing @playwright/test. Install with:');
   console.error('  pnpm add -D @playwright/test');
   console.error('  pnpm exec playwright install --with-deps');
   process.exit(1);
@@ -53,4 +53,3 @@ for (const vp of viewports) {
 }
 
 await browser.close();
-

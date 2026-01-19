@@ -27,4 +27,11 @@ OUT="${OUT:-$OPS_DIR/auth/storageState.json}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT:-3101}}"
 LOGIN_URL="${LOGIN_URL:-$BASE_URL/login}"
 
+echo "Saving storageState to: $OUT"
 OUT="$OUT" LOGIN_URL="$LOGIN_URL" node tools/pw-auth.mjs
+
+if [[ ! -f "$OUT" ]]; then
+  echo "ERROR: storageState was not created at: $OUT" >&2
+  echo "If the browser could not launch, use a Playwright MCP session (extension mode) and save storageState to that path." >&2
+  exit 1
+fi
