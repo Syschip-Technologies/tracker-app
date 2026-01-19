@@ -46,11 +46,16 @@ base_branch() {
 base_ref() {
   local b
   b="$(base_branch)"
+  # Prefer local base branch to include unpushed changes; fall back to origin/<branch>.
+  if git show-ref --verify --quiet "refs/heads/$b"; then
+    echo "$b"
+    return
+  fi
   if git show-ref --verify --quiet "refs/remotes/origin/$b"; then
     echo "origin/$b"
-  else
-    echo "$b"
+    return
   fi
+  echo "$b"
 }
 
 slugify() {
@@ -156,6 +161,7 @@ EOF
 
 cmd_init() {
   need git
+  need ln
   mkdir -p "$WT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$CODEX_HOME_ROOT"
   mkdir -p "$TICKETS_DIR"
 
@@ -167,10 +173,17 @@ cmd_init() {
     local path="$WT_BASE/$s"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
-      continue
+    else
+      echo "Creating worktree $s at $path (branch slot/$s) from $base"
+      git worktree add -b "slot/$s" "$path" "$base" >/dev/null
     fi
-    echo "Creating worktree $s at $path (branch slot/$s) from $base"
-    git worktree add -b "slot/$s" "$path" "$base" >/dev/null
+
+    # Share node_modules from integration checkout to avoid repeated installs per slot.
+    # This keeps UI tooling (pw-auth/gate-ui) usable immediately in every slot.
+    if [[ -d "$REPO_ROOT/node_modules" && ! -e "$path/node_modules" ]]; then
+      ln -s "$REPO_ROOT/node_modules" "$path/node_modules"
+      echo "Linked node_modules for $s"
+    fi
   done
 
   echo "Done. Next: ./scripts/agent plan ui \"Your ticket title\""
