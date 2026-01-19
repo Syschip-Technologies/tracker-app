@@ -4,13 +4,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
-  echo "Missing Playwright. Install with:" >&2
-  echo "  pnpm add -D @playwright/test" >&2
-  echo "  pnpm exec playwright install --with-deps" >&2
-  exit 1
-fi
-
 WT_BASE="${WT_BASE:-"$(cd "$ROOT/.." && pwd)/_wt"}"
 
 # When running inside a slot worktree (../_wt/wN), ROOT/.. is already ../_wt.
@@ -36,6 +29,5 @@ OUT="$OUT" LOGIN_URL="$LOGIN_URL" node tools/pw-auth.mjs
 
 if [[ ! -f "$OUT" ]]; then
   echo "ERROR: storageState was not created at: $OUT" >&2
-  echo "If the browser could not launch, use a Playwright MCP session (extension mode) and save storageState to that path." >&2
   exit 1
 fi
