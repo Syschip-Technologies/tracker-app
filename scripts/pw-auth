@@ -24,7 +24,11 @@ fi
 OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
 
 OUT="${OUT:-$OPS_DIR/auth/storageState.json}"
-BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT:-3101}}"
+if [[ -z "${BASE_URL:-}" ]]; then
+  # Default to the integration dev server (typically :3000). Slot-specific ports
+  # are still supported by exporting PORT/BASE_URL (scripts/agent prints these).
+  BASE_URL="http://127.0.0.1:3000"
+fi
 LOGIN_URL="${LOGIN_URL:-$BASE_URL/login}"
 
 echo "Saving storageState to: $OUT"
