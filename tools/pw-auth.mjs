@@ -1,0 +1,41 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline/promises';
+import { stdin as input, stdout as output } from 'node:process';
+
+const OUT = process.env.OUT;
+const LOGIN_URL = process.env.LOGIN_URL;
+
+if (!OUT) throw new Error('Missing OUT');
+if (!LOGIN_URL) throw new Error('Missing LOGIN_URL');
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch (err) {
+  console.error('Missing Playwright. Install with:');
+  console.error('  pnpm add -D @playwright/test');
+  console.error('  pnpm exec playwright install --with-deps');
+  process.exit(1);
+}
+
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+
+const rl = readline.createInterface({ input, output });
+const browser = await chromium.launch({ headless: false });
+const context = await browser.newContext();
+const page = await context.newPage();
+
+console.log(`Opening: ${LOGIN_URL}`);
+await page.goto(LOGIN_URL, { waitUntil: 'domcontentloaded' });
+
+console.log('\n1) Log in manually in the opened browser window.');
+console.log('2) Navigate to an authenticated page if needed.');
+await rl.question("\nPress ENTER here once you're fully logged in... ");
+
+await context.storageState({ path: OUT });
+console.log(`\nSaved storageState to: ${OUT}`);
+
+await browser.close();
+rl.close();
+

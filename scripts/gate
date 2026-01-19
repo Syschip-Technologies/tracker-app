@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+echo "== gate: typecheck =="
+pnpm -s typecheck
+
+echo "== gate: build =="
+pnpm -s build
+
+PORT="${PORT:-3101}"
+BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
+
+if pnpm -s exec playwright --version >/dev/null 2>&1; then
+  if [[ -f "playwright.config.mjs" ]]; then
+    echo "== gate: playwright smoke =="
+    BASE_URL="$BASE_URL" PORT="$PORT" pnpm -s exec playwright test --config playwright.config.mjs
+  else
+    echo "(skip) no playwright.config.mjs found"
+  fi
+else
+  if [[ "${GATE_REQUIRE_E2E:-0}" == "1" ]]; then
+    echo "Missing Playwright. Install with:" >&2
+    echo "  pnpm add -D @playwright/test" >&2
+    echo "  pnpm exec playwright install --with-deps" >&2
+    exit 1
+  fi
+  echo "(skip) Playwright not installed (set GATE_REQUIRE_E2E=1 to require)"
+fi
+
+echo "OK: gate passed"
+

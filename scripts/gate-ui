@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+TICKET_ID="${1:-${TICKET_ID:-}}"
+if [[ -z "${TICKET_ID}" ]]; then
+  echo "Usage: scripts/gate-ui <TICKET_ID>" >&2
+  exit 2
+fi
+
+if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
+  echo "Missing Playwright. Install with:" >&2
+  echo "  pnpm add -D @playwright/test" >&2
+  echo "  pnpm exec playwright install --with-deps" >&2
+  exit 1
+fi
+
+PORT="${PORT:-3101}"
+BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
+
+ARTIFACTS_DIR="artifacts/ui/${TICKET_ID}"
+PW_OUTPUT_DIR="${PW_OUTPUT_DIR:-${ARTIFACTS_DIR}/traces}"
+PW_REPORT_DIR="${PW_REPORT_DIR:-${ARTIFACTS_DIR}/report}"
+UI_SCREENS_DIR="${UI_SCREENS_DIR:-${ARTIFACTS_DIR}/screens}"
+
+mkdir -p "$PW_OUTPUT_DIR" "$PW_REPORT_DIR" "$UI_SCREENS_DIR"
+
+echo "== gate-ui: playwright tests =="
+BASE_URL="$BASE_URL" PORT="$PORT" PW_OUTPUT_DIR="$PW_OUTPUT_DIR" PW_REPORT_DIR="$PW_REPORT_DIR" pnpm -s exec playwright test --config playwright.config.mjs
+
+echo "== gate-ui: ui-pack screenshots =="
+ARTIFACTS_DIR="$UI_SCREENS_DIR" BASE_URL="$BASE_URL" UI_ROUTES="${UI_ROUTES:-/login,/app}" PW_STORAGE_STATE="${PW_STORAGE_STATE:-}" node tools/ui-pack.mjs
+
+echo "OK: gate-ui artifacts in $ARTIFACTS_DIR"

@@ -2358,7 +2358,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                     Total Streak
                   </div>
                   <div
-                    class="flex w-12 justify-center items-center mx-1 flex-1 size-7 rounded-full ring-2 ring-primary/50 bg-primary/50 text-sm font-semibold text-default tabular-nums tracking-wider"
+                    class="flex w-12 justify-center items-center mx-1 flex-1 size-7 rounded-full bg-primary/40 dark:bg-primary/70 text-sm font-semibold text-default tabular-nums tracking-wider"
                     aria-label="Total streak"
                   >
                     {{ totalStreakCount }}
@@ -2367,8 +2367,8 @@ const confirmDeleteHabit = async (habit: Habit) => {
               </div>
             </div>
             <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-default/40">
-              <div class="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center">
-                <div class="flex items-center justify-center">
+              <div class="grid grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] items-center">
+                <div class="flex items-center justify-center ml-3">
                   <UButton
                     icon="i-lucide-chevron-left"
                     color="primary"
@@ -2433,7 +2433,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                   </div>
                 </div>
 
-                <div class="flex items-center justify-center">
+                <div class="flex items-center justify-center mr-3">
                   <UButton
                     icon="i-lucide-chevron-right"
                     color="primary"
@@ -2499,7 +2499,7 @@ const confirmDeleteHabit = async (habit: Habit) => {
                     <div class="min-w-[3.5rem] flex items-center justify-start">
                       <div
                         v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-                        class="flex justify-center items-center mr-3 flex-1 size-7 rounded-full ring-2 ring-primary/50 bg-primary/50 text-xs font-semibold tracking-widest"
+                        class="flex justify-center items-center mr-3 flex-1 size-7 rounded-full bg-primary/40 dark:bg-primary/70 text-xs font-semibold tracking-widest"
                         aria-label="Habit streak"
                       >
                         {{ habitStreaksById[habit.id] ?? 0 }}

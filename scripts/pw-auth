@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
+  echo "Missing Playwright. Install with:" >&2
+  echo "  pnpm add -D @playwright/test" >&2
+  echo "  pnpm exec playwright install --with-deps" >&2
+  exit 1
+fi
+
+OUT="${OUT:-playwright/.auth/state.json}"
+BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT:-3101}}"
+LOGIN_URL="${LOGIN_URL:-$BASE_URL/login}"
+
+OUT="$OUT" LOGIN_URL="$LOGIN_URL" node tools/pw-auth.mjs
+
