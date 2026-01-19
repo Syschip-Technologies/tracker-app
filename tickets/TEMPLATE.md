@@ -1,24 +1,34 @@
-# Ticket: T___ — <short title>
+# Ticket T____ — <title>
+Type: ui|api
+Created: YYYY-MM-DD HH:MM:SS
 
-## Goal (1 sentence)
-<what outcome should exist when done>
+## User Summary
+- <1–4 bullets describing intent and expected UX/behavior>
 
-## Scope (allowed changes)
+## Worker Instructions
+### Scope (allowed changes)
 - In-scope files/areas:
   - <paths / modules>
 - Out of scope:
   - <paths / modules>
 
-## Acceptance criteria
+### Acceptance criteria
 - [ ] <objective behavior check>
 - [ ] <objective behavior check>
-- [ ] UI: screenshots/flow checks (if UI)
+- [ ] UI: interactivity checks to perform via Playwright MCP (if UI)
+- [ ] Optional: Playwright tests to run (only if explicitly required)
 
-## Required commands
+### Plan
+- <step 1>
+- <step 2>
+
+### Commands
 - Always: `pnpm -s gate`
-- UI tickets: `pnpm -s gate:ui T___`
+- If Playwright tests are required: `RUN_PW_TESTS=1 pnpm -s gate:ui T____`
 
-## Notes / unknowns
+### UI routes (if UI)
+- `UI_ROUTES=/login,/app,<...>`
+
+### Notes / unknowns
 - Assumptions that must be confirmed (max 3):
   - <…>
-
