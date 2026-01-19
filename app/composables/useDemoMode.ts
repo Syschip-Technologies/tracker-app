@@ -27,7 +27,7 @@ export function useDemoMode() {
     if (exitLoading.value) return
     exitLoading.value = true
     try {
-      await $fetch('/api/demo/exit', { method: 'POST' })
+      await $fetch('/api/demo/exit', { method: 'POST', credentials: 'include' })
       flag.value = null
       resetDemoStores()
       clearDemoClientCaches()
