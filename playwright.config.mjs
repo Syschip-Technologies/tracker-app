@@ -22,9 +22,9 @@ export default {
   use: {
     baseURL: BASE_URL,
     storageState,
-    trace: 'retain-on-failure',
+    trace: process.env.PW_TRACE ? 'retain-on-failure' : 'off',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure'
+    video: 'off'
   },
   webServer: {
     command: `pnpm -s dev --host 127.0.0.1 --port ${PORT}`,
@@ -33,4 +33,3 @@ export default {
     timeout: 120_000
   }
 };
-
