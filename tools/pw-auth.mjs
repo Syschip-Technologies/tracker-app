@@ -6,7 +6,6 @@ import { stdin as input, stdout as output } from 'node:process';
 const OUT = process.env.OUT;
 const LOGIN_URL = process.env.LOGIN_URL;
 const FORCE = process.env.PW_AUTH_FORCE === '1' || process.env.PW_AUTH_FORCE === 'true';
-const MODE = (process.env.PW_AUTH_MODE || 'auto').toLowerCase(); // auto | interactive | demo
 
 if (!OUT) throw new Error('Missing OUT');
 if (!LOGIN_URL) throw new Error('Missing LOGIN_URL');
@@ -51,70 +50,6 @@ async function verifyWhoAmI(state) {
   return { ok: Boolean(user?.id), user };
 }
 
-function parseSetCookie(header) {
-  const parts = header.split(';').map((part) => part.trim()).filter(Boolean);
-  const [nameValue, ...attrs] = parts;
-  const eqIdx = nameValue.indexOf('=');
-  if (eqIdx <= 0) return null;
-
-  const name = nameValue.slice(0, eqIdx);
-  const value = nameValue.slice(eqIdx + 1);
-
-  const cookie = {
-    name,
-    value,
-    domain: baseHost,
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax'
-  };
-
-  for (const attr of attrs) {
-    const [rawKey, rawVal] = attr.split('=');
-    const key = rawKey.toLowerCase();
-    const val = rawVal?.trim();
-
-    if (key === 'domain' && val) cookie.domain = val.startsWith('.') ? val.slice(1) : val;
-    else if (key === 'path' && val) cookie.path = val;
-    else if (key === 'max-age' && val && Number.isFinite(Number(val))) {
-      cookie.expires = Math.floor(Date.now() / 1000) + Number(val);
-    } else if (key === 'expires' && val) {
-      const ms = Date.parse(val);
-      if (!Number.isNaN(ms)) cookie.expires = Math.floor(ms / 1000);
-    } else if (key === 'httponly') cookie.httpOnly = true;
-    else if (key === 'secure') cookie.secure = true;
-    else if (key === 'samesite' && val) {
-      const normalized = val.toLowerCase();
-      cookie.sameSite = normalized === 'strict' ? 'Strict' : normalized === 'none' ? 'None' : 'Lax';
-    }
-  }
-
-  return cookie;
-}
-
-async function createDemoState() {
-  const res = await fetch(`${baseOrigin}/api/demo/start`, { method: 'POST' });
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Demo start failed: ${res.status} ${res.statusText}${body ? `\n${body}` : ''}`);
-  }
-
-  const setCookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
-  const cookies = setCookies.map(parseSetCookie).filter(Boolean);
-  if (cookies.length === 0) {
-    throw new Error('Demo start returned no Set-Cookie headers.');
-  }
-
-  const state = { cookies, origins: [] };
-  const verify = await verifyWhoAmI(state);
-  if (!verify.ok) {
-    throw new Error('Demo cookies did not authenticate (whoami returned null).');
-  }
-  return state;
-}
-
 async function createInteractiveState() {
   let chromium;
   try {
@@ -149,12 +84,6 @@ async function createInteractiveState() {
   return { state: saved, user: verify.user };
 }
 
-function resolveMode() {
-  if (MODE === 'interactive' || MODE === 'demo') return MODE;
-  const interactiveOk = Boolean(process.env.DISPLAY) && Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY);
-  return interactiveOk ? 'interactive' : 'demo';
-}
-
 if (!FORCE && fs.existsSync(OUT) && fileLooksValid(OUT)) {
   const state = JSON.parse(fs.readFileSync(OUT, 'utf8'));
   const verify = await verifyWhoAmI(state);
@@ -170,25 +99,23 @@ if (!FORCE && fs.existsSync(OUT) && fileLooksValid(OUT)) {
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 
+if (!process.env.DISPLAY || !process.stdin.isTTY || !process.stdout.isTTY) {
+  console.error('pw-auth requires an interactive terminal and a GUI (DISPLAY).');
+  console.error(`Run from your terminal: pnpm -s pw-auth`);
+  console.error(`It will open: ${LOGIN_URL}`);
+  console.error(`Then press ENTER to save auth state to: ${OUT}`);
+  process.exit(1);
+}
+
 try {
-  const resolvedMode = resolveMode();
-  if (resolvedMode === 'demo') {
-    console.log(`Creating auth state via demo cookies from: ${baseOrigin}`);
-    const state = await createDemoState();
-    fs.writeFileSync(OUT, JSON.stringify(state, null, 2) + '\n', 'utf8');
-    console.log(`Saved auth state to: ${OUT}`);
-  } else {
-    const { user } = await createInteractiveState();
-    console.log(`Saved auth state to: ${OUT}`);
-    if (user?.id) {
-      console.log(`Authenticated as: ${user.id}${user.provider ? ` (${user.provider})` : ''}`);
-    }
+  const { user } = await createInteractiveState();
+  console.log(`Saved auth state to: ${OUT}`);
+  if (user?.id) {
+    console.log(`Authenticated as: ${user.id}${user.provider ? ` (${user.provider})` : ''}`);
   }
 } catch (err) {
   console.error(String(err instanceof Error ? err.message : err));
   console.error('\nNo auth state written.');
   console.error('Rerun `pnpm -s pw-auth`, log in when the browser opens, then press ENTER to save.');
-  console.error('If you need a non-interactive demo state, run: PW_AUTH_MODE=demo pnpm -s pw-auth');
   process.exit(1);
 }
-
