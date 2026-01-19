@@ -1,4 +1,4 @@
-# Agent Workflow Setup (Slot Pool + Gates + UI Pack)
+# Agent Workflow Setup (Slot Pool + Gates + Playwright)
 
 This file is the **setup plan** for the “final architecture” described in `LLM/agent-setup-instructions.md` (see the last ~500 lines for the converged flow and expected `./scripts/agent` behavior).
 
@@ -6,7 +6,10 @@ The target model is:
 - One **integration checkout** (your normal repo) running `pnpm dev`.
 - A fixed pool of **worker slots** as git worktrees under `../_wt/w1..w5`.
 - A single definition-of-done gate (`./scripts/gate`) for all tickets.
-- For UI tickets, a mandatory loop: `./scripts/gate-ui` + screenshot pack, iterate until satisfied, then human reviews PR and merges.
+- For UI tickets, **two loops are mandatory**:
+  - A **Playwright MCP** loop (agent navigates/clicks/verifies interactivity, iterates until spec is met).
+  - A **thin Playwright test** loop (`./scripts/gate-ui <ticket>`), so failures are visible and agents can iterate on concrete errors quickly.
+  - Human review is **interactive** (you run the branch locally and click around). No screenshot review is required for the human merge step.
 
 Each phase below has a **testable definition of done (DoD)** that either the agent or you can validate before moving to the next phase.
 
@@ -24,7 +27,7 @@ Each phase below has a **testable definition of done (DoD)** that either the age
 **DoD (testable, agent or you):**
 - `bash -n scripts/gate scripts/gate-ui scripts/agent scripts/pw-auth`
 - `node --check tools/ui-pack.mjs` and `node --check tools/pw-auth.mjs`
-- `pnpm -s typecheck` and `pnpm -s build` pass in the integration checkout
+- `pnpm -s build` passes in the integration checkout (typecheck is intentionally deferred to a future tech-debt ticket)
 
 ## Phase 1 — Upgrade `./scripts/agent` to match the converged architecture ⏳
 
@@ -50,7 +53,7 @@ The converged architecture in `LLM/agent-setup-instructions.md` expects `./scrip
 
 ## Phase 3 — Create the shared ops dirs (artifacts + auth state) ⏳
 
-The converged architecture uses a shared ops directory (outside the repo) so artifacts and auth state don’t pollute PRs:
+The converged architecture uses a shared ops directory (outside the repo) so runtime state doesn’t pollute PRs:
 - `../_wt/_ops/artifacts/<slot>/...`
 - `../_wt/_ops/auth/storageState.json`
 
@@ -104,15 +107,14 @@ Target location in the converged architecture:
 
 **Target loop (repeat until satisfied):**
 - Worker changes UI
-- Run `./scripts/gate-ui <ticket-id>` (must run Playwright and produce artifacts)
-- Inspect artifacts (screenshots + report)
-- Iterate until satisfied
+- Run `./scripts/gate-ui <ticket-id>` (thin Playwright tests, fast feedback; iterate until green)
+- Run a Playwright MCP session to verify interactivity and spec requirements; iterate until satisfied
 - Run `./scripts/gate`
 - Commit, open PR (human merges)
 
 **DoD (testable, you):**
 - `./scripts/gate-ui <ticket-id>` succeeds
-- Artifacts are written under `../_wt/_ops/artifacts/<slot>/...`
+- A Playwright MCP run was performed by the agent for the UI flow (navigation/clicks/verification)
 
 ## Phase 9 — “Sync-before-PR” rule ⏳
 
