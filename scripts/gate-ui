@@ -20,7 +20,14 @@ fi
 PORT="${PORT:-3101}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
 
-ARTIFACTS_DIR="artifacts/ui/${TICKET_ID}"
+WT_BASE="${WT_BASE:-"$(cd "$ROOT/.." && pwd)/_wt"}"
+OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+
+# Preferred: workers set ARTIFACTS_DIR via ./scripts/agent start (../_wt/_ops/artifacts/<slot>).
+# We then namespace by ticket id to avoid cross-ticket clobbering in the same slot.
+ARTIFACTS_ROOT="${ARTIFACTS_DIR:-"$OPS_DIR/artifacts/local"}"
+ARTIFACTS_DIR="$ARTIFACTS_ROOT/$TICKET_ID"
+
 PW_OUTPUT_DIR="${PW_OUTPUT_DIR:-${ARTIFACTS_DIR}/traces}"
 PW_REPORT_DIR="${PW_REPORT_DIR:-${ARTIFACTS_DIR}/report}"
 UI_SCREENS_DIR="${UI_SCREENS_DIR:-${ARTIFACTS_DIR}/screens}"
@@ -31,6 +38,6 @@ echo "== gate-ui: playwright tests =="
 BASE_URL="$BASE_URL" PORT="$PORT" PW_OUTPUT_DIR="$PW_OUTPUT_DIR" PW_REPORT_DIR="$PW_REPORT_DIR" pnpm -s exec playwright test --config playwright.config.mjs
 
 echo "== gate-ui: ui-pack screenshots =="
-ARTIFACTS_DIR="$UI_SCREENS_DIR" BASE_URL="$BASE_URL" UI_ROUTES="${UI_ROUTES:-/login,/app}" PW_STORAGE_STATE="${PW_STORAGE_STATE:-}" node tools/ui-pack.mjs
+ARTIFACTS_DIR="$UI_SCREENS_DIR" BASE_URL="$BASE_URL" UI_ROUTES="${UI_ROUTES:-/login,/app}" PW_STORAGE_STATE="${PW_STORAGE_STATE:-$OPS_DIR/auth/storageState.json}" node tools/ui-pack.mjs
 
 echo "OK: gate-ui artifacts in $ARTIFACTS_DIR"
