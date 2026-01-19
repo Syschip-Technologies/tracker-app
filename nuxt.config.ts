@@ -152,6 +152,15 @@ export default defineNuxtConfig({
     }
   },
   vite: {
+    optimizeDeps: {
+      include: [
+        'cookie',
+        '@supabase/postgrest-js',
+        '@supabase/postgrest-js/dist/esm/wrapper.mjs',
+      ],
+      needsInterop: ['@supabase/postgrest-js'],
+      force: true,
+    },
     ssr: {
       noExternal: ['picomatch'],
     },
