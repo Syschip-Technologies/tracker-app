@@ -1,96 +1,129 @@
-# Agent Workflow Setup (Slot + Gates) — Implementation Plan
+# Agent Workflow Setup (Slot Pool + Gates + UI Pack)
 
-This repo uses a **single integration checkout** (where you run `pnpm dev`) plus a **slot-based pool of git worktrees** for parallel agents. “Done” is defined by running gate scripts (and, for UI, generating Playwright artifacts).
+This file is the **setup plan** for the “final architecture” described in `LLM/agent-setup-instructions.md` (see the last ~500 lines for the converged flow and expected `./scripts/agent` behavior).
 
-## Phase 0 — Preconditions
-**Goal:** Ensure the repo can be validated deterministically.
+The target model is:
+- One **integration checkout** (your normal repo) running `pnpm dev`.
+- A fixed pool of **worker slots** as git worktrees under `../_wt/w1..w5`.
+- A single definition-of-done gate (`./scripts/gate`) for all tickets.
+- For UI tickets, a mandatory loop: `./scripts/gate-ui` + screenshot pack, iterate until satisfied, then human reviews PR and merges.
 
-**DoD (testable):**
-- From repo root: `pnpm -s typecheck` passes.
-- From repo root: `pnpm -s build` passes.
+Each phase below has a **testable definition of done (DoD)** that either the agent or you can validate before moving to the next phase.
 
-## Phase 1 — Create worktree slots
-**Goal:** Prevent multi-agent collisions by isolating each worker in a separate worktree.
+## Phase 0 — Verify what’s already implemented ✅
 
-**Commands:**
+**Already implemented in this repo:**
+- Gate scripts: `scripts/gate`, `scripts/gate-ui`
+- Slot tooling (partial): `scripts/agent`
+- Auth seeding helper: `scripts/pw-auth` + `tools/pw-auth.mjs`
+- UI screenshot helper: `tools/ui-pack.mjs`
+- Playwright scaffolding: `playwright.config.mjs`, `tests/e2e/smoke.spec.js`
+- Ticket scaffolding: `tickets/TEMPLATE.md`, `tickets/README.md`
+- `package.json` scripts: `gate`, `gate:ui`, `pw-auth`, `ui-pack`
+
+**DoD (testable, agent or you):**
+- `bash -n scripts/gate scripts/gate-ui scripts/agent scripts/pw-auth`
+- `node --check tools/ui-pack.mjs` and `node --check tools/pw-auth.mjs`
+- `pnpm -s typecheck` and `pnpm -s build` pass in the integration checkout
+
+## Phase 1 — Upgrade `./scripts/agent` to match the converged architecture ⏳
+
+The converged architecture in `LLM/agent-setup-instructions.md` expects `./scripts/agent` to manage:
+- `init` (create slots + shared ops dirs)
+- `plan <ui|api> "Title..."` (create ticket + launch Planner)
+- `start <w1..w5> <T####>` (checkout branch + launch Worker in that slot)
+- `resume <w1..w5>` (reopen Worker in same slot context)
+- `sync <w1..w5>` (merge latest `origin/dev` into slot branch; required before PR)
+- `status` (show each slot’s branch)
+
+**DoD (testable, agent):**
+- `./scripts/agent --help` lists: `init`, `plan`, `start`, `resume`, `sync`, `status`
+
+## Phase 2 — Create the fixed slot pool (w1..w5) ⏳
+
+**Command (you):**
 - `./scripts/agent init`
 
-**DoD (testable):**
-- Directories exist: `../_wt/w1`, `../_wt/w2`, `../_wt/w3`.
-- Each directory is a valid git worktree checkout.
+**DoD (testable, you):**
+- Directories exist: `../_wt/w1`, `../_wt/w2`, `../_wt/w3`, `../_wt/w4`, `../_wt/w5`
+- `git -C ../_wt/w1 status` works (same for all slots)
 
-## Phase 2 — Install Playwright (WSL / Linux)
-**Goal:** Enable the UI “inspect → snapshot → evaluate → iterate” loop.
+## Phase 3 — Create the shared ops dirs (artifacts + auth state) ⏳
 
-**Commands:**
+The converged architecture uses a shared ops directory (outside the repo) so artifacts and auth state don’t pollute PRs:
+- `../_wt/_ops/artifacts/<slot>/...`
+- `../_wt/_ops/auth/storageState.json`
+
+**DoD (testable, you):**
+- `../_wt/_ops/artifacts/` exists
+- `../_wt/_ops/auth/` exists
+
+## Phase 4 — Install Playwright in WSL/Linux ⏳
+
+**Commands (you):**
 - `pnpm add -D @playwright/test`
 - `pnpm exec playwright install --with-deps`
 
-**DoD (testable):**
-- `pnpm -s exec playwright --version` works.
-- `pnpm -s exec playwright test --config playwright.config.mjs --list` works.
+**DoD (testable, you):**
+- `pnpm -s exec playwright --version` works
+- `pnpm -s exec playwright test --config playwright.config.mjs --list` works
 
-## Phase 3 — Seed auth for UI tests (storageState)
-**Goal:** Make UI tests and UI screenshot packs able to hit authenticated routes without re-logging-in.
+## Phase 5 — Seed auth using storageState ⏳
 
-**Commands (interactive):**
-- In a slot, export env and run `pnpm -s pw-auth`:
-  - `./scripts/agent env --slot w1`
-  - `pnpm -s pw-auth`
+Target location in the converged architecture:
+- `../_wt/_ops/auth/storageState.json`
 
-**DoD (testable):**
-- File exists: `playwright/.auth/state.json`
+**Option A (preferred, if headed browser works):**
+- In any slot, set `BASE_URL` and run: `pnpm -s pw-auth`
 
-## Phase 4 — Ticket format (Planner output)
-**Goal:** Prevent “agent fights” by forcing narrow scope and explicit acceptance criteria.
+**Option B (if headed login is painful in WSL):**
+- Use Playwright MCP “extension mode” / existing-session approach to save storageState into `../_wt/_ops/auth/storageState.json`.
 
-**Template:**
-- Create a new file under `tickets/` from `tickets/TEMPLATE.md`.
+**DoD (testable, you):**
+- File exists: `../_wt/_ops/auth/storageState.json`
 
-**DoD (testable):**
-- Ticket includes: goal, in-scope files/areas, out-of-scope, acceptance criteria, and required commands (`pnpm -s gate` and (if UI) `pnpm -s gate:ui <ticket>`).
+## Phase 6 — Ticket format + Planner contract ✅
 
-## Phase 5 — Worker execution loop (backend ticket)
-**Goal:** Implement in isolation and converge on objective checks.
+**Already implemented:** `tickets/TEMPLATE.md` and `tickets/README.md`.
 
-**Commands:**
-- `./scripts/agent start T123 --slot w2`
-- In that slot: `pnpm -s gate`
-- Commit with: `./agent-commit.sh "<message>"` (per `AGENTS.md`)
+**DoD (testable, you):**
+- A new ticket copied from `tickets/TEMPLATE.md` includes: scope/out-of-scope, acceptance criteria, and required commands.
 
-**DoD (testable):**
-- `pnpm -s gate` passes in the slot worktree.
-- Commit exists on branch `agent/T123`.
+## Phase 7 — Worker loop (non-UI ticket) ⏳
 
-## Phase 6 — Worker execution loop (UI ticket)
-**Goal:** Force repeated UI validation and produce reviewable artifacts.
+**Target flow:**
+- `./scripts/agent start <slot> <ticket-id>` (creates branch `agent/<ticket-id>`)
+- Worker implements and iterates until `./scripts/gate` passes
+- Worker commits via `./agent-commit.sh "<msg>"`
+- Worker opens PR (human merges)
 
-**Commands (repeat until satisfied):**
-- `./scripts/agent start T456 --slot w3`
-- In that slot: `pnpm -s gate:ui T456`
-- Inspect artifacts: `artifacts/ui/T456/`
-- Iterate: code changes → rerun `pnpm -s gate:ui T456`
-- Finalize with: `pnpm -s gate`
-- Commit with: `./agent-commit.sh "<message>"`
+**DoD (testable, agent in slot):**
+- `pnpm -s gate` passes in the slot
 
-**DoD (testable):**
-- `pnpm -s gate:ui T456` succeeds.
-- Artifacts exist:
-  - `artifacts/ui/T456/screens/` (screenshot pack)
-  - `artifacts/ui/T456/report/` (Playwright HTML report)
-  - `artifacts/ui/T456/traces/` (Playwright output directory)
-- `pnpm -s gate` passes.
+## Phase 8 — Worker loop (UI ticket) ⏳
 
-## Phase 7 — Human review + merge (always)
-**Goal:** Human is the merge authority for both UI and non-UI changes.
+**Target loop (repeat until satisfied):**
+- Worker changes UI
+- Run `./scripts/gate-ui <ticket-id>` (must run Playwright and produce artifacts)
+- Inspect artifacts (screenshots + report)
+- Iterate until satisfied
+- Run `./scripts/gate`
+- Commit, open PR (human merges)
 
-**DoD (testable):**
-- PR exists, CI (if configured) is green.
-- Human reviews diff + (for UI) artifacts and merges to the base branch.
+**DoD (testable, you):**
+- `./scripts/gate-ui <ticket-id>` succeeds
+- Artifacts are written under `../_wt/_ops/artifacts/<slot>/...`
 
-## Phase 8 (Optional) — CI gate enforcement
-**Goal:** Make “definition of done” machine-enforced on every PR.
+## Phase 9 — “Sync-before-PR” rule ⏳
 
-**DoD (testable):**
-- GitHub Actions runs `pnpm -s gate` on pull requests and blocks merges on failure.
+**Rule:** Before opening PR, worker runs `./scripts/agent sync <slot>` and resolves conflicts, then reruns gates.
 
+**DoD (testable, you):**
+- `./scripts/agent sync <slot>` merges latest `origin/dev` (or surfaces conflicts with instructions)
+
+## Phase 10 — CI gate enforcement (optional) ⏳
+
+**Goal:** CI runs the same definition-of-done gate.
+
+**DoD (testable, you):**
+- A PR triggers CI that runs `pnpm -s gate` and fails the check if the gate fails

@@ -29,7 +29,6 @@ Prerequisites
 
 Setup
 1) Copy `.env` and set secrets (do not commit secrets):
-   - `NUXT_HUB_PROJECT_KEY`
    - `SUPABASE_URL`
    - `SUPABASE_KEY` (Anon)
 2) Install deps: `pnpm install`
@@ -104,7 +103,6 @@ See `lib/domain/appData.ts` and `lib/domain/userPreferences.ts` for Zod schemas.
 ## Environment
 
 Create `.env` with:
-- `NUXT_HUB_PROJECT_KEY` — NuxtHub project key
 - `SUPABASE_URL` — Supabase project URL
 - `SUPABASE_KEY` — Supabase anon key (used client + server)
 
