@@ -177,6 +177,7 @@ cmd_init() {
 }
 
 cmd_plan() {
+  need codex
   local kind="${1:-}"; shift || true
   local title="${*:-}"
   [[ "$kind" == "ui" || "$kind" == "api" ]] || die "Usage: ./scripts/agent plan <ui|api> \"Title...\""
@@ -202,10 +203,9 @@ EOF
 
   write_planner_override
 
-  if command -v codex >/dev/null 2>&1; then
-    local prompt
-    prompt=$(
-      cat <<EOF
+  local prompt
+  prompt=$(
+    cat <<EOF
 You are the Planner.
 Write/overwrite the ticket file at:
 
@@ -220,19 +220,16 @@ Hard format requirements:
  - "## Worker Instructions"
 - Worker Instructions must include: scope/out-of-scope, acceptance criteria, step plan, commands to run, and UI routes to screenshot if UI.
 EOF
-    )
+  )
 
-    echo "Ticket created: $tf"
-    echo "Launching Codex Planner..."
-    CODEX_HOME="$PLANNER_CODEX_HOME" codex --cd "$REPO_ROOT" "$prompt"
-  else
-    echo "Ticket created: $tf"
-    echo "(skip) codex not found; fill in ticket manually."
-  fi
+  echo "Ticket created: $tf"
+  echo "Launching Codex Planner..."
+  CODEX_HOME="$PLANNER_CODEX_HOME" codex --cd "$REPO_ROOT" "$prompt"
 }
 
 cmd_start() {
   need git
+  need codex
   local slot="${1:-}"; local tid="${2:-}"
   [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w5> <T0001>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
@@ -265,27 +262,18 @@ cmd_start() {
   echo "  pnpm -s gate"
   echo "  pnpm -s gate:ui $tid    # UI tickets"
   echo ""
-
-  if command -v codex >/dev/null 2>&1; then
-    echo "Launching Codex Worker..."
-    CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path"
-  else
-    echo "(skip) codex not found; open your agent in the slot directory."
-  fi
+  echo "Launching Codex Worker..."
+  CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path"
 }
 
 cmd_resume() {
+  need codex
   local slot="${1:-}"
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <w1..w5>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
-
-  if command -v codex >/dev/null 2>&1; then
-    CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path"
-  else
-    echo "(skip) codex not found; cd into $wt_path"
-  fi
+  CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path"
 }
 
 cmd_sync() {
