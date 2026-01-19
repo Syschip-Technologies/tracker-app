@@ -61,6 +61,9 @@ The converged architecture uses a shared ops directory (outside the repo) so run
 - `../_wt/_ops/artifacts/` exists
 - `../_wt/_ops/auth/` exists
 
+**Agent confirmation (already true in your current workspace):**
+- `/home/myuser/projects/_wt/_ops/{auth,artifacts,codex-home}` exist
+
 ## Phase 4 — Install Playwright in WSL/Linux ⏳
 
 **Commands (you):**
@@ -70,6 +73,10 @@ The converged architecture uses a shared ops directory (outside the repo) so run
 **DoD (testable, you):**
 - `pnpm -s exec playwright --version` works
 - `pnpm -s exec playwright test --config playwright.config.mjs --list` works
+
+**Performance notes (agent-enforced):**
+- Smoke suite stays tiny (keep `tests/e2e/` to a few fast checks).
+- Video is disabled; traces are off by default (enable with `PW_TRACE=1`).
 
 ## Phase 5 — Seed auth using storageState ⏳
 
