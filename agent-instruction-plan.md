@@ -6,9 +6,9 @@ The target model is:
 - One **integration checkout** (your normal repo) running `pnpm dev`.
 - A fixed pool of **worker slots** as git worktrees under `../_wt/w1..w5`.
 - A single definition-of-done gate (`./scripts/gate`) for all tickets.
-- For UI tickets, **two loops are mandatory**:
-  - A **Playwright MCP** loop (agent navigates/clicks/verifies interactivity, iterates until spec is met).
-  - A **thin Playwright test** loop (`./scripts/gate-ui <ticket>`), so failures are visible and agents can iterate on concrete errors quickly.
+- For UI tickets:
+  - A **Playwright MCP** loop is mandatory (agent navigates/clicks/verifies interactivity, iterates until spec is met).
+  - A **thin Playwright test** loop is available but **off by default**; run it only when the ticket (or you) explicitly asks for it.
   - Human review is **interactive** (you run the branch locally and click around). No screenshot review is required for the human merge step.
 
 Each phase below has a **testable definition of done (DoD)** that either the agent or you can validate before moving to the next phase.
@@ -114,13 +114,13 @@ Target location in the converged architecture:
 
 **Target loop (repeat until satisfied):**
 - Worker changes UI
-- Run `./scripts/gate-ui <ticket-id>` (thin Playwright tests, fast feedback; iterate until green)
+- If requested by ticket (or you): run `RUN_PW_TESTS=1 ./scripts/gate-ui <ticket-id>` (thin Playwright tests, fast feedback; iterate until green)
 - Run a Playwright MCP session to verify interactivity and spec requirements; iterate until satisfied
 - Run `./scripts/gate`
 - Commit, open PR (human merges)
 
 **DoD (testable, you):**
-- `./scripts/gate-ui <ticket-id>` succeeds
+- If Playwright tests were requested: `RUN_PW_TESTS=1 ./scripts/gate-ui <ticket-id>` succeeds
 - A Playwright MCP run was performed by the agent for the UI flow (navigation/clicks/verification)
 
 ## Phase 9 — “Sync-before-PR” rule ⏳

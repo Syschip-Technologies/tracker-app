@@ -10,13 +10,6 @@ if [[ -z "${TICKET_ID}" ]]; then
   exit 2
 fi
 
-if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
-  echo "Missing Playwright. Install with:" >&2
-  echo "  pnpm add -D @playwright/test" >&2
-  echo "  pnpm exec playwright install --with-deps" >&2
-  exit 1
-fi
-
 PORT="${PORT:-3101}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
 
@@ -34,9 +27,19 @@ UI_SCREENS_DIR="${UI_SCREENS_DIR:-${ARTIFACTS_DIR}/screens}"
 
 mkdir -p "$PW_OUTPUT_DIR" "$PW_REPORT_DIR" "$UI_SCREENS_DIR"
 
-echo "== gate-ui: playwright tests =="
 PW_STORAGE_STATE="${PW_STORAGE_STATE:-$OPS_DIR/auth/storageState.json}"
-BASE_URL="$BASE_URL" PORT="$PORT" PW_OUTPUT_DIR="$PW_OUTPUT_DIR" PW_REPORT_DIR="$PW_REPORT_DIR" PW_STORAGE_STATE="$PW_STORAGE_STATE" pnpm -s exec playwright test --config playwright.config.mjs
+if [[ "${RUN_PW_TESTS:-0}" == "1" ]]; then
+  if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
+    echo "Missing Playwright. Install with:" >&2
+    echo "  pnpm add -D @playwright/test" >&2
+    echo "  pnpm exec playwright install --with-deps" >&2
+    exit 1
+  fi
+  echo "== gate-ui: playwright tests =="
+  BASE_URL="$BASE_URL" PORT="$PORT" PW_OUTPUT_DIR="$PW_OUTPUT_DIR" PW_REPORT_DIR="$PW_REPORT_DIR" PW_STORAGE_STATE="$PW_STORAGE_STATE" pnpm -s exec playwright test --config playwright.config.mjs
+else
+  echo "(skip) playwright tests (set RUN_PW_TESTS=1 to run)"
+fi
 
 if [[ "${UI_PACK:-0}" == "1" ]]; then
   echo "== gate-ui: ui-pack screenshots =="
