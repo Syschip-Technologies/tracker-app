@@ -10,6 +10,10 @@ dist
 # Node dependencies
 node_modules
 
+# pnpm local store/cache (can appear in sandboxed environments)
+.pnpm-store
+.npm-cache
+
 # Logs
 logs
 *.log
