@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  ./scripts/agent init
+  ./scripts/agent start <TICKET_ID> --slot w1|w2|w3
+  ./scripts/agent reset --slot w1|w2|w3
+  ./scripts/agent env --slot w1|w2|w3
+
+Notes:
+  - Worktree slots live at ../_wt/w1 (etc) relative to this repo.
+  - Set BASE_BRANCH=dev|main to control the base branch (auto-detects if unset).
+EOF
+}
+
+slot_port() {
+  case "$1" in
+    w1) echo "3101" ;;
+    w2) echo "3102" ;;
+    w3) echo "3103" ;;
+    *) echo "" ;;
+  esac
+}
+
+detect_base_branch() {
+  if [[ -n "${BASE_BRANCH:-}" ]]; then
+    echo "$BASE_BRANCH"
+    return
+  fi
+  if git show-ref --verify --quiet "refs/heads/dev" || git show-ref --verify --quiet "refs/remotes/origin/dev"; then
+    echo "dev"
+    return
+  fi
+  if git show-ref --verify --quiet "refs/heads/main" || git show-ref --verify --quiet "refs/remotes/origin/main"; then
+    echo "main"
+    return
+  fi
+  git branch --show-current
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  ""|-h|--help)
+    usage
+    exit 0
+    ;;
+  init)
+    WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
+    mkdir -p "$WT_BASE"
+    echo "Worktree base: $WT_BASE"
+    for slot in w1 w2 w3; do
+      if [[ -d "$WT_BASE/$slot" ]]; then
+        echo "(skip) $slot exists: $WT_BASE/$slot"
+        continue
+      fi
+      git worktree add "$WT_BASE/$slot" -b "slot/$slot"
+      echo "Created $slot at $WT_BASE/$slot"
+    done
+    ;;
+  env)
+    slot=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --slot) slot="${2:-}"; shift 2 ;;
+        *) echo "Unknown arg: $1" >&2; exit 2 ;;
+      esac
+    done
+    port="$(slot_port "$slot")"
+    if [[ -z "$slot" || -z "$port" ]]; then
+      echo "Missing/invalid --slot (w1|w2|w3)" >&2
+      exit 2
+    fi
+    echo "export PORT=$port"
+    echo "export BASE_URL=http://127.0.0.1:$port"
+    ;;
+  start)
+    ticket="${1:-}"
+    shift || true
+    if [[ -z "$ticket" ]]; then
+      echo "Missing ticket id" >&2
+      exit 2
+    fi
+    slot=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --slot) slot="${2:-}"; shift 2 ;;
+        *) echo "Unknown arg: $1" >&2; exit 2 ;;
+      esac
+    done
+    port="$(slot_port "$slot")"
+    if [[ -z "$slot" || -z "$port" ]]; then
+      echo "Missing/invalid --slot (w1|w2|w3)" >&2
+      exit 2
+    fi
+
+    WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
+    WT_PATH="$WT_BASE/$slot"
+    if [[ ! -d "$WT_PATH" ]]; then
+      echo "Missing worktree slot: $WT_PATH" >&2
+      echo "Run: ./scripts/agent init" >&2
+      exit 1
+    fi
+
+    base_branch="$(detect_base_branch)"
+    echo "Base branch: $base_branch"
+
+    git fetch origin --prune >/dev/null 2>&1 || true
+    base_ref="origin/$base_branch"
+    if ! git show-ref --verify --quiet "refs/remotes/$base_ref"; then
+      base_ref="$base_branch"
+    fi
+
+    (
+      cd "$WT_PATH"
+      git fetch origin --prune >/dev/null 2>&1 || true
+      git switch -C "agent/$ticket" "$base_ref"
+    )
+
+    echo ""
+    echo "Slot ready:"
+    echo "  cd \"$WT_PATH\""
+    echo "  export PORT=$port"
+    echo "  export BASE_URL=http://127.0.0.1:$port"
+    echo ""
+    echo "Run gates:"
+    echo "  pnpm -s gate"
+    echo "  pnpm -s gate:ui $ticket    # for UI tickets"
+    ;;
+  reset)
+    slot=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --slot) slot="${2:-}"; shift 2 ;;
+        *) echo "Unknown arg: $1" >&2; exit 2 ;;
+      esac
+    done
+    port="$(slot_port "$slot")"
+    if [[ -z "$slot" || -z "$port" ]]; then
+      echo "Missing/invalid --slot (w1|w2|w3)" >&2
+      exit 2
+    fi
+
+    WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
+    WT_PATH="$WT_BASE/$slot"
+    if [[ ! -d "$WT_PATH" ]]; then
+      echo "Missing worktree slot: $WT_PATH" >&2
+      echo "Run: ./scripts/agent init" >&2
+      exit 1
+    fi
+
+    base_branch="$(detect_base_branch)"
+    git fetch origin --prune >/dev/null 2>&1 || true
+    base_ref="origin/$base_branch"
+    if ! git show-ref --verify --quiet "refs/remotes/$base_ref"; then
+      base_ref="$base_branch"
+    fi
+
+    (
+      cd "$WT_PATH"
+      git fetch origin --prune >/dev/null 2>&1 || true
+      git switch "$base_branch" 2>/dev/null || git switch -c "$base_branch" "$base_ref"
+      git reset --hard "$base_ref"
+    )
+
+    echo "Reset $slot to $base_ref"
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+

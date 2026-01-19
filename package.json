@@ -9,7 +9,11 @@
     "deploy": "npx nuxthub deploy",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "gate": "bash scripts/gate",
+    "gate:ui": "bash scripts/gate-ui",
+    "pw-auth": "bash scripts/pw-auth",
+    "ui-pack": "node tools/ui-pack.mjs"
   },
   "dependencies": {
     "@nuxt/eslint": "^1.9.0",
