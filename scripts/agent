@@ -1,180 +1,346 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
 
-usage() {
-  cat <<'EOF'
-Usage:
-  ./scripts/agent init
-  ./scripts/agent start <TICKET_ID> --slot w1|w2|w3
-  ./scripts/agent reset --slot w1|w2|w3
-  ./scripts/agent env --slot w1|w2|w3
+SLOTS=(w1 w2 w3 w4 w5)
 
-Notes:
-  - Worktree slots live at ../_wt/w1 (etc) relative to this repo.
-  - Set BASE_BRANCH=dev|main to control the base branch (auto-detects if unset).
-EOF
-}
+WT_BASE="${WT_BASE:-"$(cd "$REPO_ROOT/.." && pwd)/_wt"}"
+OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
+
+CODEX_HOME_ROOT="${CODEX_HOME_ROOT:-"$OPS_DIR/codex-home"}"
+PLANNER_CODEX_HOME="${PLANNER_CODEX_HOME:-"$CODEX_HOME_ROOT/planner"}"
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
 
 slot_port() {
   case "$1" in
     w1) echo "3101" ;;
     w2) echo "3102" ;;
     w3) echo "3103" ;;
+    w4) echo "3104" ;;
+    w5) echo "3105" ;;
     *) echo "" ;;
   esac
 }
 
-detect_base_branch() {
+base_branch() {
   if [[ -n "${BASE_BRANCH:-}" ]]; then
     echo "$BASE_BRANCH"
     return
   fi
-  if git show-ref --verify --quiet "refs/heads/dev" || git show-ref --verify --quiet "refs/remotes/origin/dev"; then
+  if git show-ref --verify --quiet "refs/remotes/origin/dev" || git show-ref --verify --quiet "refs/heads/dev"; then
     echo "dev"
     return
   fi
-  if git show-ref --verify --quiet "refs/heads/main" || git show-ref --verify --quiet "refs/remotes/origin/main"; then
+  if git show-ref --verify --quiet "refs/remotes/origin/main" || git show-ref --verify --quiet "refs/heads/main"; then
     echo "main"
     return
   fi
   git branch --show-current
 }
 
-cmd="${1:-}"
-shift || true
+base_ref() {
+  local b
+  b="$(base_branch)"
+  if git show-ref --verify --quiet "refs/remotes/origin/$b"; then
+    echo "origin/$b"
+  else
+    echo "$b"
+  fi
+}
 
+slugify() {
+  echo "$*" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g'
+}
+
+alloc_ticket() {
+  mkdir -p "$TICKETS_DIR"
+  local last n
+  last="$(ls "$TICKETS_DIR" 2>/dev/null | grep -Eo '^T[0-9]{4}' | sort | tail -n 1 || true)"
+  if [[ -z "$last" ]]; then
+    echo "T0001"
+    return
+  fi
+  n="${last#T}"
+  printf "T%04d" "$((10#$n + 1))"
+}
+
+resolve_ticket_file() {
+  local tid="$1"
+  local matches=()
+  while IFS= read -r f; do matches+=("$f"); done < <(ls -1 "$TICKETS_DIR"/"${tid}"* 2>/dev/null || true)
+  if [[ ${#matches[@]} -eq 0 ]]; then
+    die "Ticket file not found for $tid in $TICKETS_DIR"
+  fi
+  if [[ ${#matches[@]} -gt 1 ]]; then
+    echo "Multiple matches for $tid:" >&2
+    printf ' - %s\n' "${matches[@]}" >&2
+    die "Make ticket filenames unique."
+  fi
+  echo "${matches[0]}"
+}
+
+write_planner_override() {
+  mkdir -p "$PLANNER_CODEX_HOME"
+  cat > "$PLANNER_CODEX_HOME/AGENTS.override.md" <<'EOF'
+# PLANNER OVERRIDE (AUTO-GENERATED)
+
+You are the Planner.
+
+You only write or update ticket files under `tickets/`.
+
+Hard rules:
+- Do not implement code.
+- Do not edit app source files.
+- Ask up to 3 clarifying questions if needed.
+EOF
+}
+
+write_slot_override() {
+  local slot="$1"
+  local ticket_file="$2"
+  local slot_home="$CODEX_HOME_ROOT/$slot"
+  local port base_url artifacts_dir
+  port="$(slot_port "$slot")"
+  [[ -n "$port" ]] || die "Invalid slot: $slot"
+  base_url="http://127.0.0.1:$port"
+  artifacts_dir="$OPS_DIR/artifacts/$slot"
+
+  mkdir -p "$slot_home" "$artifacts_dir"
+
+  cat > "$slot_home/AGENTS.override.md" <<EOF
+# WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
+
+You are a Worker agent running inside worktree slot: $slot
+
+## Your ticket
+- Ticket file (MUST read first): $ticket_file
+
+## Runtime
+- PORT=$port
+- BASE_URL=$base_url
+- ARTIFACTS_DIR=$artifacts_dir
+- Shared auth state (if present): $OPS_DIR/auth/storageState.json
+
+## Definition of done
+- Non-UI tickets: \`./scripts/gate\` passes.
+- UI tickets: \`./scripts/gate-ui <ticket>\` passes AND \`pnpm -s ui-pack\` produced screenshots in ARTIFACTS_DIR.
+
+## Rules
+- Never merge to dev. Stop after opening PR and passing gates.
+- If behind dev: run \`./scripts/agent sync $slot\`, resolve conflicts, then rerun gates.
+- Prefer repo scripts over ad-hoc commands.
+EOF
+}
+
+usage() {
+  cat <<EOF
+Usage:
+  ./scripts/agent init
+  ./scripts/agent plan <ui|api> "Title..."
+  ./scripts/agent start <w1..w5> <T0001>
+  ./scripts/agent resume <w1..w5>
+  ./scripts/agent sync <w1..w5>
+  ./scripts/agent status
+
+Env:
+  WT_BASE=$WT_BASE
+  OPS_DIR=$OPS_DIR
+  BASE_BRANCH=$(base_branch)
+EOF
+}
+
+cmd_init() {
+  need git
+  mkdir -p "$WT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$CODEX_HOME_ROOT"
+  mkdir -p "$TICKETS_DIR"
+
+  local base
+  base="$(base_ref)"
+  git fetch origin --prune >/dev/null 2>&1 || true
+
+  for s in "${SLOTS[@]}"; do
+    local path="$WT_BASE/$s"
+    if [[ -d "$path" ]]; then
+      echo "OK: $s exists at $path"
+      continue
+    fi
+    echo "Creating worktree $s at $path (branch slot/$s) from $base"
+    git worktree add -b "slot/$s" "$path" "$base" >/dev/null
+  done
+
+  echo "Done. Next: ./scripts/agent plan ui \"Your ticket title\""
+}
+
+cmd_plan() {
+  local kind="${1:-}"; shift || true
+  local title="${*:-}"
+  [[ "$kind" == "ui" || "$kind" == "api" ]] || die "Usage: ./scripts/agent plan <ui|api> \"Title...\""
+  [[ -n "$title" ]] || die "Missing title."
+
+  local tid slug tf now
+  tid="$(alloc_ticket)"
+  slug="$(slugify "$title")"
+  tf="$TICKETS_DIR/${tid}__${slug}.md"
+  now="$(date '+%Y-%m-%d %H:%M:%S')"
+
+  cat > "$tf" <<EOF
+# Ticket $tid — $title
+Type: $kind
+Created: $now
+
+## User Summary
+(TODO: Planner writes this)
+
+## Worker Instructions
+(TODO: Planner writes this)
+EOF
+
+  write_planner_override
+
+  if command -v codex >/dev/null 2>&1; then
+    local prompt
+    prompt=$(
+      cat <<EOF
+You are the Planner.
+Write/overwrite the ticket file at:
+
+$tf
+
+Ticket type: $kind
+Ticket title: $title
+
+Hard format requirements:
+- Exactly two top-level sections:
+ - "## User Summary"
+ - "## Worker Instructions"
+- Worker Instructions must include: scope/out-of-scope, acceptance criteria, step plan, commands to run, and UI routes to screenshot if UI.
+EOF
+    )
+
+    echo "Ticket created: $tf"
+    echo "Launching Codex Planner..."
+    CODEX_HOME="$PLANNER_CODEX_HOME" codex --cd "$REPO_ROOT" "$prompt"
+  else
+    echo "Ticket created: $tf"
+    echo "(skip) codex not found; fill in ticket manually."
+  fi
+}
+
+cmd_start() {
+  need git
+  local slot="${1:-}"; local tid="${2:-}"
+  [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w5> <T0001>"
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+
+  local ticket_file wt_path base branch
+  ticket_file="$(resolve_ticket_file "$tid")"
+  wt_path="$WT_BASE/$slot"
+  [[ -d "$wt_path" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+
+  base="$(base_ref)"
+  git fetch origin --prune >/dev/null 2>&1 || true
+  branch="agent/$tid"
+
+  echo "Switching $slot to branch $branch (from $base)"
+  git -C "$wt_path" fetch origin --prune >/dev/null 2>&1 || true
+  git -C "$wt_path" checkout -B "$branch" "$base" >/dev/null
+
+  write_slot_override "$slot" "$ticket_file"
+
+  local port
+  port="$(slot_port "$slot")"
+  echo ""
+  echo "Slot ready:"
+  echo "  cd \"$wt_path\""
+  echo "  export PORT=$port"
+  echo "  export BASE_URL=http://127.0.0.1:$port"
+  echo "  export ARTIFACTS_DIR=\"$OPS_DIR/artifacts/$slot\""
+  echo ""
+  echo "Run gates:"
+  echo "  pnpm -s gate"
+  echo "  pnpm -s gate:ui $tid    # UI tickets"
+  echo ""
+
+  if command -v codex >/dev/null 2>&1; then
+    echo "Launching Codex Worker..."
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path"
+  else
+    echo "(skip) codex not found; open your agent in the slot directory."
+  fi
+}
+
+cmd_resume() {
+  local slot="${1:-}"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <w1..w5>"
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+  local wt_path="$WT_BASE/$slot"
+  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+
+  if command -v codex >/dev/null 2>&1; then
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path"
+  else
+    echo "(skip) codex not found; cd into $wt_path"
+  fi
+}
+
+cmd_sync() {
+  need git
+  local slot="${1:-}"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent sync <w1..w5>"
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+  local wt_path="$WT_BASE/$slot"
+  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+
+  local base
+  base="$(base_ref)"
+  git fetch origin --prune >/dev/null 2>&1 || true
+
+  echo "Merging $base into current branch in $slot..."
+  set +e
+  git -C "$wt_path" merge --no-edit "$base"
+  local rc=$?
+  set -e
+
+  if [[ $rc -ne 0 ]]; then
+    echo ""
+    echo "MERGE CONFLICTS detected."
+    echo "Resolve markers (<<<<<<< ======= >>>>>>>), then:"
+    echo "  git -C \"$wt_path\" add <files>"
+    echo "  git -C \"$wt_path\" commit"
+    echo "Then rerun: pnpm -s gate (or pnpm -s gate:ui <ticket>)"
+    exit $rc
+  fi
+
+  echo "Sync complete. Now rerun gates."
+}
+
+cmd_status() {
+  need git
+  for s in "${SLOTS[@]}"; do
+    local wt_path="$WT_BASE/$s"
+    if [[ ! -d "$wt_path" ]]; then
+      echo "$s: (missing)"
+      continue
+    fi
+    local br
+    br="$(git -C "$wt_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")"
+    echo "$s: $br @ $wt_path"
+  done
+}
+
+cmd="${1:-}"; shift || true
 case "$cmd" in
-  ""|-h|--help)
-    usage
-    exit 0
-    ;;
-  init)
-    WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
-    mkdir -p "$WT_BASE"
-    echo "Worktree base: $WT_BASE"
-    for slot in w1 w2 w3; do
-      if [[ -d "$WT_BASE/$slot" ]]; then
-        echo "(skip) $slot exists: $WT_BASE/$slot"
-        continue
-      fi
-      git worktree add "$WT_BASE/$slot" -b "slot/$slot"
-      echo "Created $slot at $WT_BASE/$slot"
-    done
-    ;;
-  env)
-    slot=""
-    while [[ $# -gt 0 ]]; do
-      case "$1" in
-        --slot) slot="${2:-}"; shift 2 ;;
-        *) echo "Unknown arg: $1" >&2; exit 2 ;;
-      esac
-    done
-    port="$(slot_port "$slot")"
-    if [[ -z "$slot" || -z "$port" ]]; then
-      echo "Missing/invalid --slot (w1|w2|w3)" >&2
-      exit 2
-    fi
-    echo "export PORT=$port"
-    echo "export BASE_URL=http://127.0.0.1:$port"
-    ;;
-  start)
-    ticket="${1:-}"
-    shift || true
-    if [[ -z "$ticket" ]]; then
-      echo "Missing ticket id" >&2
-      exit 2
-    fi
-    slot=""
-    while [[ $# -gt 0 ]]; do
-      case "$1" in
-        --slot) slot="${2:-}"; shift 2 ;;
-        *) echo "Unknown arg: $1" >&2; exit 2 ;;
-      esac
-    done
-    port="$(slot_port "$slot")"
-    if [[ -z "$slot" || -z "$port" ]]; then
-      echo "Missing/invalid --slot (w1|w2|w3)" >&2
-      exit 2
-    fi
-
-    WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
-    WT_PATH="$WT_BASE/$slot"
-    if [[ ! -d "$WT_PATH" ]]; then
-      echo "Missing worktree slot: $WT_PATH" >&2
-      echo "Run: ./scripts/agent init" >&2
-      exit 1
-    fi
-
-    base_branch="$(detect_base_branch)"
-    echo "Base branch: $base_branch"
-
-    git fetch origin --prune >/dev/null 2>&1 || true
-    base_ref="origin/$base_branch"
-    if ! git show-ref --verify --quiet "refs/remotes/$base_ref"; then
-      base_ref="$base_branch"
-    fi
-
-    (
-      cd "$WT_PATH"
-      git fetch origin --prune >/dev/null 2>&1 || true
-      git switch -C "agent/$ticket" "$base_ref"
-    )
-
-    echo ""
-    echo "Slot ready:"
-    echo "  cd \"$WT_PATH\""
-    echo "  export PORT=$port"
-    echo "  export BASE_URL=http://127.0.0.1:$port"
-    echo ""
-    echo "Run gates:"
-    echo "  pnpm -s gate"
-    echo "  pnpm -s gate:ui $ticket    # for UI tickets"
-    ;;
-  reset)
-    slot=""
-    while [[ $# -gt 0 ]]; do
-      case "$1" in
-        --slot) slot="${2:-}"; shift 2 ;;
-        *) echo "Unknown arg: $1" >&2; exit 2 ;;
-      esac
-    done
-    port="$(slot_port "$slot")"
-    if [[ -z "$slot" || -z "$port" ]]; then
-      echo "Missing/invalid --slot (w1|w2|w3)" >&2
-      exit 2
-    fi
-
-    WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
-    WT_PATH="$WT_BASE/$slot"
-    if [[ ! -d "$WT_PATH" ]]; then
-      echo "Missing worktree slot: $WT_PATH" >&2
-      echo "Run: ./scripts/agent init" >&2
-      exit 1
-    fi
-
-    base_branch="$(detect_base_branch)"
-    git fetch origin --prune >/dev/null 2>&1 || true
-    base_ref="origin/$base_branch"
-    if ! git show-ref --verify --quiet "refs/remotes/$base_ref"; then
-      base_ref="$base_branch"
-    fi
-
-    (
-      cd "$WT_PATH"
-      git fetch origin --prune >/dev/null 2>&1 || true
-      git switch "$base_branch" 2>/dev/null || git switch -c "$base_branch" "$base_ref"
-      git reset --hard "$base_ref"
-    )
-
-    echo "Reset $slot to $base_ref"
-    ;;
-  *)
-    echo "Unknown command: $cmd" >&2
-    usage >&2
-    exit 2
-    ;;
+  ""|-h|--help) usage ;;
+  init) cmd_init "$@" ;;
+  plan) cmd_plan "$@" ;;
+  start) cmd_start "$@" ;;
+  resume) cmd_resume "$@" ;;
+  sync) cmd_sync "$@" ;;
+  status) cmd_status "$@" ;;
+  *) die "Unknown command: $cmd (run ./scripts/agent --help)" ;;
 esac
-
