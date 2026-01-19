@@ -22,6 +22,7 @@ playwright/.auth
 .DS_Store
 .fleet
 .idea
+.home
 
 # Local env files
 .env
