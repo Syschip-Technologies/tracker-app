@@ -1,7 +1,7 @@
 # Ticket T____ — <title>
 
-Type: ui|api
-Created: YYYY-MM-DD HH:MM:SS
+Type: ui|api|ui+api
+Created: YYYY-MM-DD HH:MM
 
 ## User Summary
 
@@ -13,12 +13,11 @@ Created: YYYY-MM-DD HH:MM:SS
 
 - Read `STRUCTURE.md` once to find the right files quickly (don’t reread every turn).
 
-### Scope (allowed changes)
+### Scope
 
-- In-scope files/areas:
-  - <paths / modules>
-- Out of scope:
-  - <paths / modules>
+- Things that need to be done:
+  - <concrete task>
+  - <concrete task>
 
 ### Acceptance criteria
 
@@ -36,10 +35,6 @@ Created: YYYY-MM-DD HH:MM:SS
 
 - Always: `pnpm -s gate`
 - If Playwright tests are required: `RUN_PW_TESTS=1 pnpm -s gate:ui T____`
-
-### UI routes (if UI)
-
-- `UI_ROUTES=/login,/app,<...>`
 
 ### Notes / unknowns
 
