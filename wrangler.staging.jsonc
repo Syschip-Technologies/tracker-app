@@ -1,9 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
 
-  // Staging Worker (deploy from dev)
+  // Preview Worker (deploy from dev)
   // Uses the existing "*-preview" resources for isolation from production.
-  "name": "tracker-app-staging",
+  "name": "tracker-app-preview",
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": "dist/server/index.mjs",
