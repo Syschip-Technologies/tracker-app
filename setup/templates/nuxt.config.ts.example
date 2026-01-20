@@ -1,0 +1,82 @@
+// Template: Nuxt 4 + Nuxt UI + NuxtHub (D1/KV/R2) + Supabase Auth + Cloudflare Workers
+// Copy to: ./nuxt.config.ts
+// Then:
+// - Update compatibilityDate if you choose a different date
+// - (Optional) adjust hub bindings/features
+// - (Optional) add fonts/ui defaults
+
+export default defineNuxtConfig({
+  compatibilityDate: '2025-04-25',
+  future: { compatibilityVersion: 4 },
+
+  modules: [
+    '@nuxthub/core',
+    '@nuxt/ui',
+    '@nuxt/fonts',
+    '@nuxtjs/supabase',
+    '@nuxtjs/color-mode',
+  ],
+
+  // Nuxt 4 app/ directory auto-imports
+  imports: {
+    dirs: ['app/composables', 'app/utils'],
+  },
+
+  // Nuxt UI global css (adjust if you use a different path)
+  css: ['~/assets/css/main.css'],
+
+  hub: {
+    database: true,
+    kv: true,
+    blob: true,
+    cache: true,
+  },
+
+  // Local dev should talk to your preview backend (remote D1/KV/R2), not local storage.
+  $development: {
+    hub: {
+      remote: true,
+    },
+  },
+
+  supabase: {
+    // We manage routing ourselves.
+    redirect: false,
+    redirectOptions: {
+      login: '/login',
+      callback: '/confirm',
+      exclude: [],
+    },
+    // IMPORTANT: enable SSR cookies so server routes can read auth state.
+    useSsrCookies: true,
+    cookieOptions: {
+      maxAge: 60 * 60 * 24 * 7, // 1 week
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    },
+    clientOptions: {
+      auth: {
+        flowType: 'pkce',
+        detectSessionInUrl: true,
+        persistSession: true,
+        // Optional: start disabled and enable after confirming session (see supabase-session plugin)
+        autoRefreshToken: false,
+      },
+    },
+  },
+
+  nitro: {
+    preset: 'cloudflare-module',
+    // For Cloudflare, this enables Node.js compat APIs in Workerd.
+    compatibilityDate: '2025-04-25',
+  },
+
+  colorMode: {
+    preference: 'system',
+    fallback: 'light',
+    classSuffix: '',
+    storage: 'cookie',
+    storageKey: 'nuxt-color-mode',
+  },
+})
+

@@ -1,6 +1,6 @@
 # Supabase Auth (Nuxt 4)
 
-This repo uses `@nuxtjs/supabase` with SSR cookies and a `/confirm` callback page.
+This setup uses `@nuxtjs/supabase` with SSR cookies and a `/confirm` callback page.
 
 ## 1) Create a Supabase project
 
@@ -30,16 +30,16 @@ Supabase → Auth → Providers → Google:
 - Enable Google
 - Add a redirect URL that lands in `/confirm`
 
-This app triggers OAuth from `app/pages/login.vue` and expects `/confirm` to finalize the session.
+If you copy the optional auth UI templates, OAuth is initiated from `app/pages/login.vue` and `/confirm` finalizes the session.
 
-## 4) SSR cookie sync (how this repo works)
+## 4) SSR cookie sync (recommended)
 
 The important pieces:
 
-- Client plugin syncs auth session → server cookies:
-  - `app/plugins/supabase-session.client.ts`
-- Server endpoint stores/clears cookies:
-  - `server/api/_supabase/session.post.ts`
+- Client plugin syncs auth session → server cookies (template provided):
+  - `setup/templates/app/plugins/supabase-session.client.ts`
+- Server endpoint stores/clears cookies (template provided):
+  - `setup/templates/server/api/_supabase/session.post.ts`
 
 Done when:
 - Logging in sets cookies for the app origin
@@ -54,3 +54,6 @@ Make sure Cloudflare Workers has these set as **runtime** variables/secrets:
 
 And if builds show warnings, also set them as **build-time** variables for Workers Builds.
 
+If you’re using the Cloudflare env mapping middleware template:
+- `setup/templates/server/middleware/00.cloudflare-env.ts`
+…it will copy runtime values from `event.context.cloudflare.env` into `process.env` on each request.

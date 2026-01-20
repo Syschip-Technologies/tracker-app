@@ -1,6 +1,6 @@
 # From scratch: “empty repo” → deployed app
 
-This is the minimal, repeatable path to recreate the current stack:
+This is the minimal, repeatable path to recreate the target stack:
 
 - Nuxt 4 + Nuxt UI
 - NuxtHub runtime (D1/KV/R2)
@@ -23,23 +23,18 @@ pnpm add -D wrangler drizzle-kit eslint @nuxt/eslint @nuxt/eslint-config
 
 ## 3) Configure Nuxt
 
-In `nuxt.config.ts`, add:
+Copy:
 
-- `modules`: `@nuxthub/core`, `@nuxt/ui`, `@nuxt/fonts`, `@nuxtjs/supabase`, `@nuxtjs/color-mode`
-- `hub`: enable `database`, `kv`, `blob`, `cache`
-- `nitro.preset`: `cloudflare-module`
-- `supabase`: `redirect: false`, `useSsrCookies: true`, cookie options
+- `setup/templates/nuxt.config.ts.example` → `nuxt.config.ts`
 
-Tip: Use the current repo’s `nuxt.config.ts` as a reference baseline.
+Then adjust as needed (fonts/UI/etc).
 
 ## 4) Add Supabase cookie sync
 
-Add:
+Copy:
 
-- `app/plugins/supabase-session.client.ts`
-- `server/api/_supabase/session.post.ts`
-
-Use the current repo versions as your baseline (they intentionally serialize only POJO session data).
+- `setup/templates/app/plugins/supabase-session.client.ts` → `app/plugins/supabase-session.client.ts`
+- `setup/templates/server/api/_supabase/session.post.ts` → `server/api/_supabase/session.post.ts`
 
 ## 5) Add Cloudflare resources
 
@@ -56,7 +51,9 @@ Fill in your Worker/resource identifiers.
 
 ## 7) Add package scripts
 
-Add scripts similar to this repo:
+Easiest: copy `setup/templates/package.json.example` into your repo and then merge its `scripts`/deps into your real `package.json`.
+
+If doing it manually, add scripts like:
 
 - `preview`: `pnpm build && npx wrangler dev --remote --config wrangler.staging.jsonc`
 - `deploy:staging`: `pnpm build && npx wrangler deploy --config wrangler.staging.jsonc`
@@ -69,4 +66,3 @@ Create two projects (dev/main) and set env vars as described in `setup/cloudflar
 Done when:
 - `dev` auto-deploys preview
 - `main` auto-deploys prod
-
