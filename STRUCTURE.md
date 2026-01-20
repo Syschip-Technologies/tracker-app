@@ -1,0 +1,107 @@
+# Tracker App — Project Map (read once)
+
+This is a **small, high‑leverage map** of where things live. Read it **once at the start of a new slot session** (or when you feel lost). Don’t reread every turn.
+
+## Views (routes → entry files → key components)
+
+### Auth / public
+- `/login` → `app/pages/login.vue`
+  - Demo flow: `POST /api/demo/start` sets cookies; `/api/demo/session` introspects demo session.
+- `/confirm` → `app/pages/confirm.vue` (email verification / callback)
+
+### App shell
+- `/app` layout shell → `app/pages/app.vue`
+  - Header: `app/components/app/AppHeader.vue`
+  - Sidebar: `app/components/app/SidebarShell.vue`
+  - Options: `app/components/app/OptionsModal.vue`
+
+### Journal
+- `/app/journal` → `app/pages/app/journal.vue`
+  - Day card: `app/components/journal/JournalCard.vue`
+  - Day modal: `app/components/journal/JournalModal.vue`
+  - Search: `app/components/journal/JournalSearchModal.vue`
+  - Layout renderers:
+    - Month flow: `app/components/journal/MonthFlowRows.vue`
+    - Week flow: `app/components/journal/WeekFlowRow.vue`
+    - Month accordion header: `app/components/journal/MonthAccordionHeader.vue`
+
+### Habits
+- `/app/habits` → `app/pages/app/habits.vue`
+  - Add/edit habit: `app/components/habits/AddHabitModal.vue`
+  - Manage habits: `app/components/habits/HabitsManagerModal.vue`
+  - Day edit: `app/components/habits/HabitDayModal.vue`
+  - Charts: `app/components/habits/HabitChartModal.vue`
+  - Delete confirm: `app/components/habits/DeleteHabitConfirmModal.vue`
+
+### Milestones
+- `/app/milestones` → `app/pages/app/milestones.vue`
+  - Canvas: `app/components/milestones/MilestonesCanvas.vue`
+  - Right panel: `app/components/milestones/MilestonesRightPanel.vue`
+  - Modals: `app/components/milestones/{PhaseModal,EventModal,PlanModal}.vue`
+
+## Preferences / UI state (client)
+
+- User preferences store: `app/composables/useUserPreferences.ts`
+  - Most UI toggles (theme, journal layout, habits tile style, etc.) flow through here.
+- “Sticky” UI state typically uses `useState('<namespace>.<key>')`:
+  - Milestones panel open/width: `useState('milestones.rightPanelOpen')`, `useState('milestones.rightPanelWidthPx')`
+  - Journal edit input: `useState('journal.editDayInput')`
+
+## Server API (feature → endpoints)
+
+- Journal/day data
+  - `PUT /api/day/[date]` → `server/api/day/[date].put.ts`
+  - Search → `server/api/search/journal.get.ts`
+- Habits
+  - List/create → `server/api/habits/index.{get,post}.ts`
+  - Update/delete → `server/api/habits/[id]/index.{get,put,delete}.ts`
+  - Entries → `server/api/habits/[id]/entries/*` + `server/api/habits/entries.post.ts`
+  - Order → `server/api/habits/order.put.ts`
+  - Chart metadata → `server/api/habits/[id]/chart-meta.get.ts`
+- Milestones
+  - Load → `server/api/milestones/index.get.ts`
+  - Create/update → `server/api/milestones/*/*`
+- Preferences
+  - `GET/PUT /api/preferences` → `server/api/preferences/index.{get,put}.ts`
+- Debug/dev
+  - Current user/session → `GET /api/dev/whoami` → `server/api/dev/whoami.get.ts`
+  - SQL execution (dev) → `POST /api/dev/sql` → `server/api/dev/sql.post.ts`
+
+## Database (schema + repositories)
+
+- Drizzle schema: `server/database/schema.ts`
+- DB client: `server/database/client.ts`
+- Repositories:
+  - Habits: `server/database/repositories/habits.ts`
+  - Milestones: `server/database/repositories/milestones.ts`
+  - Preferences: `server/database/repositories/userPreferences.ts`
+- Migrations: `server/database/migrations/*.sql`
+
+## Domain logic (rules live here)
+
+- Habit definitions/types: `lib/domain/habits.ts`
+- Habit progress + streak computations: `lib/domain/habitProgress.ts`
+- Date/time formatting helpers: `lib/domain/timeDisplay.ts`, `app/utils/dates.ts`
+- Demo session cookies + seeding: `server/utils/demo.ts`, `lib/constants/demo.ts`
+
+## Common UI utilities
+
+- Date picker popover: `app/components/ui/DatePopoverPicker.vue`
+- “Widest trigger” select sizing: `app/components/ui/SelectWidestTrigger.vue`, `app/composables/useSelectWidestTrigger.ts`
+
+## Tooling (agent workflow)
+
+- Slot workflow: `scripts/agent` (init/plan/start/resume/sync/status)
+- Gates:
+  - `pnpm -s gate` → `scripts/gate`
+  - `RUN_PW_TESTS=1 pnpm -s gate:ui T####` → `scripts/gate-ui`
+- Auth state generation:
+  - `pnpm -s pw-auth` → `scripts/pw-auth` + `tools/pw-auth.mjs`
+  - Shared storageState location: `../_wt/_ops/auth/storageState.json`
+
+## Styling rules (high-level)
+
+- Design tokens: `app/assets/css/main.css` (`@theme` block only).
+- Global component defaults: `app.config.ts` (`ui` key).
+- Prefer Nuxt UI `ui` props / slot classes; add CSS only when necessary.
+
