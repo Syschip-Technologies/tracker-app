@@ -22,6 +22,3 @@ Branch mapping:
 - `pnpm preview` — temporary remote Cloudflare dev session (preview bindings).
 - `pnpm deploy:staging` — deploy the preview Worker (updates preview backend).
 - `pnpm deploy:prod` — deploy the production Worker (updates prod backend).
-
-Notes:
-- Do not commit `.env` secrets.
