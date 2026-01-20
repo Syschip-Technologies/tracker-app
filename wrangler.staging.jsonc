@@ -1,9 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
 
-  // Staging Worker (deploy from dev)
+  // Preview Worker (deploy from dev)
   // Uses the existing "*-preview" resources for isolation from production.
-  "name": "offline-review-34",
+  "name": "offline-review-32",
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": "dist/server/index.mjs",

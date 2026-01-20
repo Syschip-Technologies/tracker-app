@@ -13,14 +13,14 @@ pnpm dev
 ```
 
 Branch mapping:
-- `dev` → staging backend (preview resources)
+- `dev` → preview backend (preview resources)
 - `main` → production backend (prod resources)
 
 ## Commands
 
 - `pnpm dev` — local dev server with HMR (fastest for UI work).
-- `pnpm preview` — temporary remote Cloudflare dev session (staging bindings).
-- `pnpm deploy:staging` — deploy the staging Worker (updates staging backend).
+- `pnpm preview` — temporary remote Cloudflare dev session (preview bindings).
+- `pnpm deploy:staging` — deploy the preview Worker (updates preview backend).
 - `pnpm deploy:prod` — deploy the production Worker (updates prod backend).
 
 Notes:
