@@ -5,7 +5,7 @@ A fast daily tracker built with Nuxt 4 + Nuxt UI, backed by NuxtHub storage on C
 ## Setup
 
 Prereqs: Node + pnpm, a Supabase project (`SUPABASE_URL`, `SUPABASE_KEY`).
-For remote dev storage, set `NUXT_HUB_PROJECT_URL` to the staging/preview Worker URL.
+For remote dev storage, set `NUXT_HUB_PROJECT_URL` to the preview Worker URL.
 
 ```bash
 pnpm install
@@ -13,8 +13,8 @@ pnpm dev
 ```
 
 Branch mapping:
-- `dev` → preview backend (preview resources)
-- `main` → production backend (prod resources)
+- `dev` → preview backend (Worker: `tracker-app-preview`)
+- `main` → production backend (Worker: `tracker-app-prod`)
 
 ## Commands
 

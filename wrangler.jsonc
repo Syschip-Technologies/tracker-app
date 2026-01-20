@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
 
   // Production Worker (deploy from main)
-  "name": "tracker-app",
+  "name": "tracker-app-prod",
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": "dist/server/index.mjs",
