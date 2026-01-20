@@ -6,6 +6,7 @@
 .cache
 dist
 .wrangler
+.xdg-config
 
 # Node dependencies
 node_modules

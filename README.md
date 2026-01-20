@@ -37,15 +37,19 @@ Setup
 
 Build & Deploy
 - Build: `pnpm build`
-- Local preview (Cloudflare worker env): `pnpm preview`
+- Remote preview (dev backend / staging worker): `pnpm preview`
 - Deploy (prod): `pnpm deploy:prod`
 - Deploy (staging): `pnpm deploy:staging`
+
+Branch mapping (recommended)
+- `dev` branch → staging Worker (`tracker-app-staging`) bound to preview resources
+- `main` branch → production Worker (`tracker-app`) bound to prod resources
 
 ## Scripts
 
 - `pnpm dev` — run dev server
 - `pnpm build` — production build
-- `pnpm preview` — local Cloudflare Worker preview (wrangler)
+- `pnpm preview` — remote Cloudflare Worker preview (wrangler, staging config)
 - `pnpm deploy:prod` — deploy production Worker (wrangler)
 - `pnpm deploy:staging` — deploy staging Worker (wrangler)
 - `pnpm lint` — ESLint
