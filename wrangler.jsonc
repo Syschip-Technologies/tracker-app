@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
 
   // Production Worker (deploy from main)
-  "name": "offline-review-30",
+  "name": "offline-review-31",
 
   // Nuxt/Nitro (cloudflare-module) output
   "main": "dist/server/index.mjs",
