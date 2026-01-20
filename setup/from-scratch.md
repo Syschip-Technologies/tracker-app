@@ -51,7 +51,7 @@ Fill in your Worker/resource identifiers.
 
 ## 7) Add package scripts
 
-Easiest: copy `setup/templates/package.json.example` into your repo and then merge its `scripts`/deps into your real `package.json`.
+Copy `setup/templates/package.scripts.md` into your generated `package.json` (scripts section), then ensure you have `wrangler` installed as a dev dependency.
 
 If doing it manually, add scripts like:
 
