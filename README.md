@@ -25,7 +25,8 @@ A fast, joyful daily tracker to log mood, check off habits, and jot a one‑line
 
 Prerequisites
 - Node 18+ and pnpm (see `package.json` → `packageManager`)
-- A Supabase project (URL + Anon key) and NuxtHub account
+- A Supabase project (URL + Anon key)
+- A Cloudflare account with access to D1 + KV + R2 (for NuxtHub storage)
 
 Setup
 1) Copy `.env` and set secrets (do not commit secrets):
@@ -37,14 +38,16 @@ Setup
 Build & Deploy
 - Build: `pnpm build`
 - Local preview (Cloudflare worker env): `pnpm preview`
-- Deploy with NuxtHub: `pnpm deploy` (requires `npx nuxthub login` once)
+- Deploy (prod): `pnpm deploy:prod`
+- Deploy (staging): `pnpm deploy:staging`
 
 ## Scripts
 
 - `pnpm dev` — run dev server
 - `pnpm build` — production build
-- `pnpm preview` — preview on NuxtHub (Cloudflare module)
-- `pnpm deploy` — deploy via NuxtHub
+- `pnpm preview` — local Cloudflare Worker preview (wrangler)
+- `pnpm deploy:prod` — deploy production Worker (wrangler)
+- `pnpm deploy:staging` — deploy staging Worker (wrangler)
 - `pnpm lint` — ESLint
 - `pnpm typecheck` — Vue/TS type check
 
