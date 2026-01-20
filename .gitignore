@@ -33,3 +33,11 @@ CLAUDE.md
 .claude
 .vscode
 build-state-diff.patch
+
+# Local agent/tooling caches (never commit)
+.agent-commit.lock
+.home
+.serena
+artifacts/playwright
+markdowner/ui_snapshot_*.md
+markdowner/snapshot_full_*.md
