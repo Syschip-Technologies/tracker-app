@@ -17,6 +17,10 @@ Optional auth UI:
 - `setup/templates/app/pages/login.vue` → `app/pages/login.vue`
 - `setup/templates/app/pages/confirm.vue` → `app/pages/confirm.vue`
 
+Package scripts:
+
+- `setup/templates/package.scripts.md` → copy the `scripts` block into your generated `package.json`
+
 ## Values you must fill
 
 - Supabase:
@@ -31,4 +35,3 @@ Optional auth UI:
 
 - The Cloudflare env mapping middleware exists because some code paths read configuration from `process.env.*` at runtime.
 - If Workers Builds shows warnings about missing Supabase values, set them as **build-time** variables as well as **runtime** Worker variables.
-

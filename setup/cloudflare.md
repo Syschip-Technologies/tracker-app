@@ -38,8 +38,8 @@ If you are bootstrapping a new repo, start from:
 - `setup/wrangler.jsonc.example`
 - `setup/wrangler.staging.jsonc.example`
 
-If you also want a ready `package.json` script setup for wrangler, see:
-- `setup/templates/package.json.example`
+If you also want a ready `package.json` scripts snippet for wrangler, see:
+- `setup/templates/package.scripts.md`
 
 Then copy them into the project root as `wrangler.jsonc` / `wrangler.staging.jsonc` and fill in:
 - Worker name
