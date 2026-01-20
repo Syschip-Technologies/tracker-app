@@ -1,0 +1,111 @@
+# Cloudflare (D1/KV/R2) + Workers Builds
+
+This repo is designed to run on Cloudflare Workers with Nuxt/Nitro preset `cloudflare-module`, using NuxtHub’s bindings:
+
+- `DB` (D1)
+- `KV` (KV namespace)
+- `CACHE` (KV namespace)
+- `BLOB` (R2 bucket)
+
+If you want a smaller footprint (e.g., D1 only), you must:
+- Disable unused Hub features in `nuxt.config.ts` (`hub: { kv/blob/cache: false }`)
+- Remove the corresponding bindings from the wrangler config
+
+## 1) Create or reuse resources
+
+Recommended: **reuse existing resources** if you’re migrating an existing app, so you keep data.
+
+```bash
+npx wrangler d1 list
+npx wrangler kv namespace list
+npx wrangler r2 bucket list
+```
+
+Record the IDs/names for **both environments**:
+
+- Prod resources used by Worker `tracker-app`
+- Preview resources used by Worker `tracker-app-preview`
+
+## 2) Wrangler configs (repo)
+
+This repo uses **two wrangler config files**:
+
+- `wrangler.jsonc` → prod Worker `tracker-app`
+- `wrangler.staging.jsonc` → preview Worker `tracker-app-preview`
+
+If you are bootstrapping a new repo, start from:
+
+- `setup/wrangler.jsonc.example`
+- `setup/wrangler.staging.jsonc.example`
+
+Then copy them into the project root as `wrangler.jsonc` / `wrangler.staging.jsonc` and fill in:
+- Worker name
+- D1 database id
+- KV namespace ids
+- R2 bucket name
+
+Done when:
+- `wrangler.jsonc` and `wrangler.staging.jsonc` are **committed**
+- Each file binds **its own** resources (no prod/preview sharing)
+
+## 3) Workers Builds (CI/CD)
+
+Create **two Workers Builds projects** in Cloudflare dashboard (Workers & Pages → Workers → Builds):
+
+### 3.1 Preview (dev branch)
+
+- Branch: `dev`
+- Build command: `pnpm install --frozen-lockfile && pnpm build`
+- Deploy command: `npx wrangler deploy --config wrangler.staging.jsonc`
+
+### 3.2 Production (main branch)
+
+- Branch: `main`
+- Build command: `pnpm install --frozen-lockfile && pnpm build`
+- Deploy command: `npx wrangler deploy --config wrangler.jsonc`
+
+Done when:
+- Pushing to `dev` updates `tracker-app-preview`
+- Pushing to `main` updates `tracker-app`
+
+## 4) Environment variables & secrets (IMPORTANT)
+
+Workers Builds has **two different places** to set variables:
+
+1) **Build variables & secrets** (build-time only)
+2) **Runtime variables & secrets** (Worker Settings → Variables & Secrets)
+
+This app needs Supabase values at **runtime**, and some build tooling warns if they are missing at **build time**.
+
+Set these in **both** places (for both preview + prod Workers Builds):
+
+- `SUPABASE_URL`
+- `SUPABASE_KEY` (anon key)
+
+Optional:
+- `NUXT_HUB_PROJECT_URL` (usually only needed for local dev; in this repo dev defaults to preview)
+
+Done when:
+- Workers logs do **not** show: “Missing supabase url / publishable key”
+
+Note:
+- At runtime on Cloudflare, this repo also maps Cloudflare env → `process.env` in `server/middleware/00.cloudflare-env.ts` (so Nitro/server code and modules can read the values normally).
+
+## 5) Quick D1 sanity checks (optional)
+
+If the dev server is running, you can run ad-hoc SQL against the connected D1 binding via:
+
+```bash
+node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
+```
+
+Done when:
+- The command prints tables for your current environment (preview/prod depending on what the server is using).
+
+## 6) Local Wrangler auth (only for local `preview` / manual deploy)
+
+Local commands use:
+- `XDG_CONFIG_HOME=$PWD/.xdg-config`
+- `HOME=$PWD/.home`
+
+This keeps wrangler auth inside the repo folder (avoids writing to your real home directory).

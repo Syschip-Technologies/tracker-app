@@ -22,6 +22,7 @@ logs
 # Agent artifacts
 artifacts
 playwright/.auth
+.agent-commit.lock
 
 # Misc
 .DS_Store
@@ -45,6 +46,5 @@ CLAUDE.md
 build-state-diff.patch
 database.sql
 /markdowner
-agent-commit.sh
 /.serena
 /*.png
