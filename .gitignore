@@ -48,3 +48,6 @@ database.sql
 /markdowner
 /.serena
 /*.png
+
+# Slot reservations (local state)
+/tickets/.reservations

@@ -9,16 +9,6 @@ Created: YYYY-MM-DD HH:MM
 
 ## Worker Instructions
 
-### First read (once)
-
-- Read `STRUCTURE.md` once to find the right files quickly (don’t reread every turn).
-
-### Scope
-
-- Things that need to be done:
-  - <concrete task>
-  - <concrete task>
-
 ### Acceptance criteria
 
 - [ ] <objective behavior check>
@@ -26,17 +16,16 @@ Created: YYYY-MM-DD HH:MM
 - [ ] UI: interactivity checks to perform via Playwright MCP (if UI)
 - [ ] Optional: Playwright tests to run (only if explicitly required)
 
-### Plan
+### Development Plan
 
 - <step 1>
 - <step 2>
 
-### Commands
+### Critical Notes
 
-- Always: `pnpm -s gate`
+- Add any information here that can save time and guide the worker agent. You can be detailed here. 
+
+### Commands and Recursive Development
+
+- Always: `pnpm -s gate`. If failed, ENSURE that you work on the solution till the command passes. ONLY give up if you've failed after 3 loops and share a detailed bug report.
 - If Playwright tests are required: `RUN_PW_TESTS=1 pnpm -s gate:ui T____`
-
-### Notes / unknowns
-
-- Assumptions that must be confirmed (max 3):
-  - <…>

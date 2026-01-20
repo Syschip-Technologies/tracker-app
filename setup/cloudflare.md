@@ -1,6 +1,6 @@
 # Cloudflare (D1/KV/R2) + Workers Builds
 
-This repo is designed to run on Cloudflare Workers with Nuxt/Nitro preset `cloudflare-module`, using NuxtHub’s bindings:
+This setup is designed to run on Cloudflare Workers with Nuxt/Nitro preset `cloudflare-module`, using NuxtHub’s bindings:
 
 - `DB` (D1)
 - `KV` (KV namespace)
@@ -28,7 +28,7 @@ Record the IDs/names for **both environments**:
 
 ## 2) Wrangler configs (repo)
 
-This repo uses **two wrangler config files**:
+Use **two wrangler config files**:
 
 - `wrangler.jsonc` → prod Worker `tracker-app`
 - `wrangler.staging.jsonc` → preview Worker `tracker-app-preview`
@@ -37,6 +37,9 @@ If you are bootstrapping a new repo, start from:
 
 - `setup/wrangler.jsonc.example`
 - `setup/wrangler.staging.jsonc.example`
+
+If you also want a ready `package.json` script setup for wrangler, see:
+- `setup/templates/package.json.example`
 
 Then copy them into the project root as `wrangler.jsonc` / `wrangler.staging.jsonc` and fill in:
 - Worker name
@@ -83,13 +86,13 @@ Set these in **both** places (for both preview + prod Workers Builds):
 - `SUPABASE_KEY` (anon key)
 
 Optional:
-- `NUXT_HUB_PROJECT_URL` (usually only needed for local dev; in this repo dev defaults to preview)
+- `NUXT_HUB_PROJECT_URL` (usually only needed for local dev)
 
 Done when:
 - Workers logs do **not** show: “Missing supabase url / publishable key”
 
 Note:
-- At runtime on Cloudflare, this repo also maps Cloudflare env → `process.env` in `server/middleware/00.cloudflare-env.ts` (so Nitro/server code and modules can read the values normally).
+- At runtime on Cloudflare, map Cloudflare env → `process.env` (template provided in `setup/templates/server/middleware/00.cloudflare-env.ts`).
 
 ## 5) Quick D1 sanity checks (optional)
 
