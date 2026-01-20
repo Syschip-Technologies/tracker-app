@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "nuxt dev",
     "build": "nuxt build",
-    "preview": "npx nuxthub preview",
-    "deploy": "npx nuxthub deploy",
+    "preview": "pnpm build && npx wrangler dev --local",
+    "deploy:prod": "pnpm build && npx wrangler deploy",
+    "deploy:staging": "pnpm build && npx wrangler deploy --config wrangler.staging.jsonc",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
