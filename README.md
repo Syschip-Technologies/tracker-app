@@ -14,7 +14,7 @@ pnpm dev
 
 Branch mapping:
 - `dev` → preview backend (Worker: `tracker-app-preview`)
-- `main` → production backend (Worker: `tracker-app-prod`)
+- `main` → production backend (Worker: `tracker-app`)
 
 ## Commands
 
