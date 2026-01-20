@@ -1,5 +1,11 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
+// Local dev should always use the staging/preview backend unless explicitly overridden.
+const DEFAULT_DEV_HUB_PROJECT_URL = 'https://81570b06-tracker-app-preview.rohitsathish.workers.dev'
+if (process.env.NODE_ENV !== 'production' && !process.env.NUXT_HUB_PROJECT_URL) {
+  process.env.NUXT_HUB_PROJECT_URL = DEFAULT_DEV_HUB_PROJECT_URL
+}
+
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
   'FunctionRegion',
