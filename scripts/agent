@@ -146,7 +146,7 @@ usage() {
   cat <<EOF
 Usage:
   ./scripts/agent init
-  ./scripts/agent plan <ui|api> "Title..."
+  ./scripts/agent plan <ui|api|ui+api> "Title..."
   ./scripts/agent start <w1..w5> <T0001>
   ./scripts/agent resume <w1..w5>
   ./scripts/agent sync <w1..w5>
@@ -193,14 +193,14 @@ cmd_plan() {
   need codex
   local kind="${1:-}"; shift || true
   local title="${*:-}"
-  [[ "$kind" == "ui" || "$kind" == "api" ]] || die "Usage: ./scripts/agent plan <ui|api> \"Title...\""
+  [[ "$kind" == "ui" || "$kind" == "api" || "$kind" == "ui+api" ]] || die "Usage: ./scripts/agent plan <ui|api|ui+api> \"Title...\""
   [[ -n "$title" ]] || die "Missing title."
 
   local tid slug tf now
   tid="$(alloc_ticket)"
   slug="$(slugify "$title")"
   tf="$TICKETS_DIR/${tid}__${slug}.md"
-  now="$(date '+%Y-%m-%d %H:%M:%S')"
+  now="$(date '+%Y-%m-%d %H:%M')"
 
   cat > "$tf" <<EOF
 # Ticket $tid — $title
@@ -231,7 +231,10 @@ Hard format requirements:
 - Exactly two top-level sections:
  - "## User Summary"
  - "## Worker Instructions"
-- Worker Instructions must include: scope/out-of-scope, acceptance criteria, step plan, commands to run, and UI routes to screenshot if UI.
+- Worker Instructions must include: scope (things to do), acceptance criteria, a step plan, and commands to run.
+- If this is a UI (or ui+api) ticket:
+  - Include a Playwright MCP verification checklist (navigation/clicks/expected behaviors).
+  - Mention Playwright tests only if explicitly required (they are off by default).
 EOF
   )
 
