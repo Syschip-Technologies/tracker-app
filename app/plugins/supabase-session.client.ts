@@ -2,6 +2,7 @@ export default defineNuxtPlugin(async () => {
   if (import.meta.client && (window as any).__supabaseBootOnce) return
   if (import.meta.client) (window as any).__supabaseBootOnce = true
   const supabase = useSupabaseClient()
+  const enableAutoRefresh = import.meta.env.PROD
 
   const toPOJOSession = (session: any | null) => {
     if (!session) return null
@@ -36,7 +37,9 @@ export default defineNuxtPlugin(async () => {
     } else {
       await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'INITIAL_SESSION', session: toPOJOSession(session) } })
       // Valid session present -> re-enable auto refresh
-      try { (supabase.auth as any).startAutoRefresh?.() } catch {}
+      if (enableAutoRefresh) {
+        try { (supabase.auth as any).startAutoRefresh?.() } catch {}
+      }
     }
   } catch (e: any) {
     const msg = String(e?.message || '')
@@ -57,9 +60,13 @@ export default defineNuxtPlugin(async () => {
 
     // When user signs in or token refreshes, (re)enable auto refresh. When signed out, stop it.
     if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-      try { (supabase.auth as any).startAutoRefresh?.() } catch {}
+      if (enableAutoRefresh) {
+        try { (supabase.auth as any).startAutoRefresh?.() } catch {}
+      }
     } else if (event === 'SIGNED_OUT') {
-      try { (supabase.auth as any).stopAutoRefresh?.() } catch {}
+      if (enableAutoRefresh) {
+        try { (supabase.auth as any).stopAutoRefresh?.() } catch {}
+      }
     }
   })
 })
