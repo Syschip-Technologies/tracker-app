@@ -12,9 +12,48 @@ TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
 
 CODEX_HOME_ROOT="${CODEX_HOME_ROOT:-"$OPS_DIR/codex-home"}"
 PLANNER_CODEX_HOME="${PLANNER_CODEX_HOME:-"$CODEX_HOME_ROOT/planner"}"
+GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
+
+bootstrap_codex_home() {
+  local target="$1"
+  mkdir -p "$target"
+  if [[ ! -d "$GLOBAL_CODEX_HOME" ]]; then
+    echo "WARN: GLOBAL_CODEX_HOME not found: $GLOBAL_CODEX_HOME" >&2
+    return
+  fi
+
+  safe_link_file() {
+    local src="$1"
+    local dst="$2"
+    [[ -f "$src" ]] || return 0
+    if [[ -e "$dst" && -d "$dst" && ! -L "$dst" ]]; then
+      echo "WARN: Not overwriting directory: $dst" >&2
+      return 0
+    fi
+    ln -sf "$src" "$dst" || echo "WARN: Failed to link $dst -> $src" >&2
+  }
+
+  safe_link_dir() {
+    local src="$1"
+    local dst="$2"
+    [[ -d "$src" ]] || return 0
+    # If a real directory already exists, keep it (avoid destroying per-slot state).
+    if [[ -e "$dst" && ! -L "$dst" ]]; then
+      return 0
+    fi
+    ln -snf "$src" "$dst" || echo "WARN: Failed to link $dst -> $src" >&2
+  }
+
+  # Share auth/config/skills/prompts so each slot doesn't require re-login.
+  # Keep sessions/history/logs per-slot (do not link those).
+  safe_link_file "$GLOBAL_CODEX_HOME/auth.json" "$target/auth.json"
+  safe_link_file "$GLOBAL_CODEX_HOME/config.toml" "$target/config.toml"
+  safe_link_dir "$GLOBAL_CODEX_HOME/skills" "$target/skills"
+  safe_link_dir "$GLOBAL_CODEX_HOME/prompts" "$target/prompts"
+}
 
 slot_port() {
   case "$1" in
@@ -91,6 +130,7 @@ resolve_ticket_file() {
 
 write_planner_override() {
   mkdir -p "$PLANNER_CODEX_HOME"
+  bootstrap_codex_home "$PLANNER_CODEX_HOME"
   cat > "$PLANNER_CODEX_HOME/AGENTS.override.md" <<'EOF'
 # PLANNER OVERRIDE (AUTO-GENERATED)
 
@@ -116,6 +156,7 @@ write_slot_override() {
   artifacts_dir="$OPS_DIR/artifacts/$slot"
 
   mkdir -p "$slot_home" "$artifacts_dir"
+  bootstrap_codex_home "$slot_home"
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
@@ -164,6 +205,7 @@ cmd_init() {
   need ln
   mkdir -p "$WT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$CODEX_HOME_ROOT"
   mkdir -p "$TICKETS_DIR"
+  bootstrap_codex_home "$PLANNER_CODEX_HOME"
 
   local base
   base="$(base_ref)"
@@ -171,6 +213,7 @@ cmd_init() {
 
   for s in "${SLOTS[@]}"; do
     local path="$WT_BASE/$s"
+    bootstrap_codex_home "$CODEX_HOME_ROOT/$s"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
     else
