@@ -6,6 +6,9 @@ Created: YYYY-MM-DD HH:MM:SS
 - <1–4 bullets describing intent and expected UX/behavior>
 
 ## Worker Instructions
+### First read (once)
+- Read `STRUCTURE.md` once to find the right files quickly (don’t reread every turn).
+
 ### Scope (allowed changes)
 - In-scope files/areas:
   - <paths / modules>
