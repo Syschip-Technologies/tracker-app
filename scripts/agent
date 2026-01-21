@@ -365,7 +365,13 @@ cmd_start_worker() {
 
   local title="Worker $slot — $tid"
   local run_cmd
-  run_cmd="cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
+  local wt_path cache_root cache_xdg
+  wt_path="$WT_BASE/$slot"
+  cache_root="$wt_path/.cache"
+  cache_xdg="$cache_root/xdg"
+
+  # Ensure worktree-local caches and disable jiti FS cache to avoid EACCES when node_modules is shared/symlinked.
+  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
 
   # Keep the window open even if the worker process exits immediately (so failures are visible).
   local window_cmd
