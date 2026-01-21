@@ -7,6 +7,7 @@
 dist
 .wrangler
 .xdg-config
+--host
 
 # Node dependencies
 node_modules
@@ -25,11 +26,17 @@ _wt
 playwright/.auth
 .agent-commit.lock
 
+# Playwright output
+playwright-report
+test-results
+
 # Misc
 .DS_Store
 .fleet
 .idea
 .home
+*.tsbuildinfo
+coverage
 
 # Local env files
 .env

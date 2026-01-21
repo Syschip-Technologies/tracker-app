@@ -13,7 +13,7 @@ Created: YYYY-MM-DD HH:MM
 
 - [ ] <objective behavior check>
 - [ ] <objective behavior check>
-- [ ] UI: interactivity checks to perform via Playwright MCP (if UI)
+- [ ] UI: interactivity checks to perform via Playwright MCP (if UI; launch headed at 1536×768)
 - [ ] Optional: Playwright tests to run (only if explicitly required)
 
 ### Development Plan
