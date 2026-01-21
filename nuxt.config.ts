@@ -6,6 +6,12 @@ if (process.env.NODE_ENV !== 'production' && !process.env.NUXT_HUB_PROJECT_URL) 
   process.env.NUXT_HUB_PROJECT_URL = DEFAULT_DEV_HUB_PROJECT_URL
 }
 
+const stripTrailingSlash = (value: string) => value.replace(/\/+$/g, '')
+const DEV_REMOTE_PROJECT_URL =
+  process.env.NODE_ENV === 'development' && process.env.NUXT_HUB_PROJECT_URL
+    ? stripTrailingSlash(process.env.NUXT_HUB_PROJECT_URL)
+    : null
+
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
   'FunctionRegion',
@@ -184,6 +190,21 @@ export default defineNuxtConfig({
     experimental: {
       openAPI: false,
     },
+    // When running `pnpm dev` (node-server), use the preview Worker as the
+    // data backend so existing D1/KV/R2 content shows up (and writes persist).
+    // Keep auth routes local.
+    routeRules: DEV_REMOTE_PROJECT_URL
+      ? {
+        '/api/app-data': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/app-data` } },
+        '/api/day/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/day/**` } },
+        '/api/journal/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/journal/**` } },
+        '/api/search/journal': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/search/journal` } },
+        '/api/habits/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/habits/**` } },
+        '/api/preferences': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/preferences` } },
+        '/api/milestones/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/milestones/**` } },
+        '/api/demo/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/demo/**` } },
+      }
+      : {},
     hooks: {
       'rollup:before': (_nitro, config) => {
         const previousOnWarn = config.onwarn
