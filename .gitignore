@@ -36,7 +36,6 @@ playwright/.auth
 !.env.example
 
 # Custom
-AGENTS.md
 CLAUDE.md
 /extras
 /LLM

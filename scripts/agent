@@ -500,6 +500,15 @@ cmd_start() {
     git -C "$wt_path" checkout -B "$branch" "$base" >/dev/null
   fi
 
+  # Worktree slots do not include untracked/ignored files from the integration checkout.
+  # Ensure agent instruction files exist in the slot checkout.
+  if [[ -f "$REPO_ROOT/AGENTS.md" && ! -f "$wt_path/AGENTS.md" ]]; then
+    cp "$REPO_ROOT/AGENTS.md" "$wt_path/AGENTS.md" 2>/dev/null || true
+  fi
+  if [[ -f "$REPO_ROOT/STRUCTURE.md" && ! -f "$wt_path/STRUCTURE.md" ]]; then
+    cp "$REPO_ROOT/STRUCTURE.md" "$wt_path/STRUCTURE.md" 2>/dev/null || true
+  fi
+
   write_slot_override "$slot" "$ticket_file"
 
   local port
