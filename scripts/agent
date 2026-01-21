@@ -519,25 +519,21 @@ cmd_start() {
 
   # Keep ticket branches up to date with the integration base.
   # This prevents "stale slot" issues where new infra fixes (e.g. gate env/caching)
-  # don't reach an existing ticket branch.
-  if [[ -z "$(git -C "$wt_path" status --porcelain)" ]]; then
-    echo "Syncing $base into $branch in $slot..."
-    set +e
-    git -C "$wt_path" merge --no-edit --autostash "$base"
-    local rc=$?
-    set -e
-    if [[ $rc -ne 0 ]]; then
-      echo ""
-      echo "MERGE CONFLICTS detected during auto-sync."
-      echo "Resolve markers (<<<<<<< ======= >>>>>>>), then:"
-      echo "  git -C \"$wt_path\" add <files>"
-      echo "  git -C \"$wt_path\" commit"
-      echo "Then rerun: pnpm -s gate (or pnpm -s gate:ui <ticket>)"
-      exit $rc
-    fi
-  else
-    echo "NOTE: $slot has uncommitted changes; skipping auto-sync from $base."
-    echo "When ready, run: ./scripts/agent sync $slot"
+  # don't reach an existing ticket branch. We use --autostash so local WIP changes
+  # don't block the sync.
+  echo "Syncing $base into $branch in $slot (autostash)..."
+  set +e
+  git -C "$wt_path" merge --no-edit --autostash "$base"
+  local rc=$?
+  set -e
+  if [[ $rc -ne 0 ]]; then
+    echo ""
+    echo "MERGE CONFLICTS detected during auto-sync."
+    echo "Resolve markers (<<<<<<< ======= >>>>>>>), then:"
+    echo "  git -C \"$wt_path\" add <files>"
+    echo "  git -C \"$wt_path\" commit"
+    echo "Then rerun: pnpm -s gate (or pnpm -s gate:ui <ticket>)"
+    exit $rc
   fi
 
   # Worktree slots do not include untracked/ignored files from the integration checkout.
