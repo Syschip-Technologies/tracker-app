@@ -7,7 +7,7 @@ These files are intended to be **copied into a new Nuxt 4 repo**. They are “al
 From your repo root, copy templates into the same paths (examples):
 
 - `setup/templates/nuxt.config.ts.example` → `nuxt.config.ts`
-- `setup/templates/.env.example` → `.env.example`
+- `setup/templates/.env.example` → `.env`
 - `setup/templates/server/middleware/00.cloudflare-env.ts` → `server/middleware/00.cloudflare-env.ts`
 - `setup/templates/app/plugins/supabase-session.client.ts` → `app/plugins/supabase-session.client.ts`
 - `setup/templates/server/api/_supabase/session.post.ts` → `server/api/_supabase/session.post.ts`
