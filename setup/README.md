@@ -29,7 +29,7 @@ Copy these files (keeping the same paths):
   - `setup/templates/server/middleware/00.cloudflare-env.ts` → `server/middleware/00.cloudflare-env.ts`
   - `setup/templates/app/plugins/supabase-session.client.ts` → `app/plugins/supabase-session.client.ts`
   - `setup/templates/server/api/_supabase/session.post.ts` → `server/api/_supabase/session.post.ts`
-  - `setup/templates/.env.example` → `.env.example`
+  - `setup/templates/.env.example` → `.env`
 - Optional (minimal auth UI)
   - `setup/templates/app/pages/login.vue` → `app/pages/login.vue`
   - `setup/templates/app/pages/confirm.vue` → `app/pages/confirm.vue`
@@ -54,7 +54,7 @@ Done when:
 pnpm install
 ```
 
-2) Create `.env` from `.env.example`
+2) Create `.env` from `setup/templates/.env.example`
 
 - Required:
   - `SUPABASE_URL`
