@@ -389,7 +389,7 @@ cmd_start_worker() {
   cache_xdg="$cache_root/xdg"
 
   # Ensure worktree-local caches and disable jiti FS cache to avoid EACCES when node_modules is shared/symlinked.
-  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
+  run_cmd="mkdir -p \"$cache_xdg\" >/dev/null 2>&1 || true; export XDG_CACHE_HOME=\"$cache_xdg\"; export JITI_FS_CACHE=0; export JITI_CACHE=0; echo \"== slot: sanity ==\"; echo \"slot=$slot ticket=$tid\"; echo \"path=$wt_path\"; git -C \"$wt_path\" --no-pager log -1 --oneline 2>/dev/null || true; echo \"tsconfig: vueCompilerOptions\"; grep -nE \"vueCompilerOptions|globalTypesPath\" \"$wt_path/tsconfig.json\" 2>/dev/null || true; echo; cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
 
   # Keep the window open even if the worker process exits immediately (so failures are visible).
   local window_cmd

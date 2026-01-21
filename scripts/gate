@@ -20,6 +20,14 @@ export JITI_CACHE=0
 export NUXT_WORKSPACE_DIR="${NUXT_WORKSPACE_DIR:-"$CACHE_ROOT/nuxt-workspace"}"
 mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 
+echo "== gate: env =="
+echo "ROOT=$ROOT"
+echo "CACHE_ROOT=$CACHE_ROOT"
+echo "XDG_CACHE_HOME=${XDG_CACHE_HOME:-}"
+echo "NUXT_WORKSPACE_DIR=${NUXT_WORKSPACE_DIR:-}"
+echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
+echo "JITI_CACHE=${JITI_CACHE:-}"
+
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
   echo "OK: typecheck passed"
