@@ -2,19 +2,33 @@ import type { AppData, DayEntry } from '../../lib/domain/appData';
 
 const STORAGE_KEY = 'tracker.journal.v1';
 const STORAGE_LAST_KEY = 'tracker.journal.last.v1';
+const STORAGE_RANGE_KEY = 'tracker.journal.range.v1';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+
+type JournalMeta = {
+  earliestDate: string | null;
+  yearsWithEntries: number[];
+};
+
+type DateRange = { from: string; to: string };
+
+const isDateKey = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 export function useJournalData() {
   const supabase = useSupabaseClient();
   const { isDemoMode } = useDemoMode();
 
   const createEmptyState = (): AppData => ({ version: 1, days: [], habits: [] });
+  const createEmptyMeta = (): JournalMeta => ({ earliestDate: null, yearsWithEntries: [] });
 
   const data = useState<AppData>('journal:data', createEmptyState);
+  const meta = useState<JournalMeta>('journal:meta', createEmptyMeta);
   const loading = useState<boolean>('journal:loading', () => false);
   const initialLoaded = useState<boolean>('journal:ready', () => false);
   const error = useState<string | null>('journal:error', () => null);
   const lastFetchedAt = useState<number | null>('journal:lastFetched', () => null);
+  const loadedRange = useState<DateRange | null>('journal:range', () => null);
   const hydrated = useState<boolean>('journal:hydrated', () => false);
   const inFlightState = useState<Promise<void> | null>('journal:inflight', () => null);
 
@@ -48,12 +62,30 @@ export function useJournalData() {
     return null;
   };
 
+  const readPersistedRange = (): DateRange | null => {
+    if (!isClient || isDemoMode.value) return null;
+    try {
+      const raw = localStorage.getItem(STORAGE_RANGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<DateRange>;
+      if (parsed && isDateKey(parsed.from) && isDateKey(parsed.to)) {
+        return parsed.from <= parsed.to ? { from: parsed.from, to: parsed.to } : { from: parsed.to, to: parsed.from };
+      }
+    } catch (err) {
+      console.warn('[useJournalData] Failed to read journal cache range', err);
+    }
+    return null;
+  };
+
   const persist = () => {
     if (!isClient || isDemoMode.value) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data.value));
       if (lastFetchedAt.value != null) {
         localStorage.setItem(STORAGE_LAST_KEY, String(lastFetchedAt.value));
+      }
+      if (loadedRange.value) {
+        localStorage.setItem(STORAGE_RANGE_KEY, JSON.stringify(loadedRange.value));
       }
     } catch (err) {
       console.warn('[useJournalData] Failed to persist journal cache', err);
@@ -62,12 +94,15 @@ export function useJournalData() {
 
   const resetLocal = () => {
     data.value = createEmptyState();
+    meta.value = createEmptyMeta();
     initialLoaded.value = false;
     lastFetchedAt.value = null;
+    loadedRange.value = null;
     if (isClient && !isDemoMode.value) {
       try {
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(STORAGE_LAST_KEY);
+        localStorage.removeItem(STORAGE_RANGE_KEY);
       } catch (err) {
         console.warn('[useJournalData] Failed to clear journal cache', err);
       }
@@ -88,6 +123,10 @@ export function useJournalData() {
     const ts = readLastFetched();
     if (ts) {
       lastFetchedAt.value = ts;
+    }
+    const range = readPersistedRange();
+    if (range) {
+      loadedRange.value = range;
     }
     hydrated.value = true;
   } else if (!hydrated.value) {
@@ -125,10 +164,55 @@ export function useJournalData() {
     throw lastError;
   }
 
-  const loadData = async (opts: { silent?: boolean; force?: boolean } = {}) => {
+  const loadMeta = async (opts: { force?: boolean } = {}) => {
+    if (isDemoMode.value) {
+      // Demo-mode writes are overlayed client-side; we derive year options from loaded data.
+      const years = new Set<number>();
+      for (const day of data.value.days) {
+        const [yStr] = day.date.split('-');
+        const y = Number.parseInt(yStr, 10);
+        if (!Number.isNaN(y)) years.add(y);
+      }
+      meta.value = { earliestDate: null, yearsWithEntries: Array.from(years).sort((a, b) => a - b) };
+      return;
+    }
+
+    if (!opts.force && meta.value.yearsWithEntries.length > 0) {
+      return;
+    }
+
+    try {
+      const payload = await $fetch<JournalMeta>('/api/journal/meta', { query: { ts: Date.now() } });
+      if (payload && Array.isArray(payload.yearsWithEntries)) {
+        meta.value = {
+          earliestDate: typeof payload.earliestDate === 'string' ? payload.earliestDate : null,
+          yearsWithEntries: payload.yearsWithEntries.filter((n) => Number.isFinite(n)).sort((a, b) => a - b)
+        };
+      }
+    } catch (err) {
+      console.warn('[useJournalData] Failed to load journal meta', err);
+    }
+  };
+
+  const loadData = async (opts: { silent?: boolean; force?: boolean; range?: Partial<DateRange> | null } = {}) => {
     if (inFlightState.value) return inFlightState.value;
 
-    const mustFetch = !!opts.force || !initialLoaded.value || isStale();
+    const nextRange: DateRange | null = (() => {
+      const from = isDateKey(opts.range?.from) ? opts.range?.from : loadedRange.value?.from;
+      const to = isDateKey(opts.range?.to) ? opts.range?.to : loadedRange.value?.to;
+      if (isDateKey(from) && isDateKey(to)) {
+        return from <= to ? { from, to } : { from: to, to: from };
+      }
+      return null;
+    })();
+
+    const rangeChanged =
+      !!nextRange &&
+      (!!loadedRange.value === false ||
+        loadedRange.value?.from !== nextRange.from ||
+        loadedRange.value?.to !== nextRange.to);
+
+    const mustFetch = !!opts.force || !initialLoaded.value || isStale() || rangeChanged;
     if (!mustFetch) {
       return Promise.resolve();
     }
@@ -139,8 +223,15 @@ export function useJournalData() {
 
     const p = (async () => {
       try {
+        await loadMeta();
         const response = await retryWithBackoff(
-          () => $fetch('/api/app-data', { query: { ts: Date.now() } }),
+          () => $fetch('/api/app-data', {
+            query: {
+              ts: Date.now(),
+              from: nextRange?.from,
+              to: nextRange?.to
+            }
+          }),
           {
             maxRetries: 3,
             initialDelay: 300,
@@ -153,6 +244,7 @@ export function useJournalData() {
         data.value = response as AppData;
         initialLoaded.value = true;
         lastFetchedAt.value = Date.now();
+        loadedRange.value = nextRange;
         persist();
       } catch (e) {
         const message = e instanceof Error ? e.message : 'Failed to load data';
@@ -296,10 +388,12 @@ export function useJournalData() {
 
   return {
     data: computed(() => data.value),
+    meta: computed(() => meta.value),
     loading: computed(() => loading.value),
     error: computed(() => error.value),
     dataReady,
     loadData,
+    loadMeta,
     getDay,
     upsertDay
   };

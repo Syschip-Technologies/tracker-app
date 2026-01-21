@@ -20,7 +20,7 @@ const {
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
 const isWeekFlowLayout = computed(() => journalLayout.value === 'week-flow');
-const { data, loading, dataReady, loadData, getDay, upsertDay } = useJournalData();
+const { data, meta, loading, dataReady, loadData, getDay, upsertDay } = useJournalData();
 
 const { year, month, showMonths, setAvailableYears } = useJournalScope();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
@@ -100,10 +100,48 @@ const handleCardClick = (dateKey: string) => {
   modalOpen.value = true;
 };
 
-const openDayFromSidebar = (dateKey: string) => {
+const openDayFromSidebar = async (dateKey: string) => {
   const normalized = dateKey.trim();
   if (!normalized) {
     return;
+  }
+
+  const match = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const y = Number.parseInt(match[1], 10);
+    const m = Number.parseInt(match[2], 10);
+    if (!Number.isNaN(y) && !Number.isNaN(m)) {
+      year.value = y;
+      month.value = m;
+      // Force-load the relevant data window before opening the modal so the
+      // user sees existing entries immediately when navigating via sidebar.
+      const from = showMonths.value
+        ? `${y}-${String(m).padStart(2, '0')}-01`
+        : `${y}-01-01`;
+      const to = showMonths.value
+        ? (() => {
+            const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+            const end = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+            return end <= today ? end : today;
+          })()
+        : (`${y}-12-31` <= today ? `${y}-12-31` : today);
+
+      if (!dataReady.value) {
+        pendingGoToDay.value = normalized;
+        try {
+          await loadData({ silent: true, force: true, range: { from, to } });
+        } catch {
+          // ignore; we'll still open a blank day modal
+        }
+        return;
+      }
+
+      try {
+        await loadData({ silent: true, force: true, range: { from, to } });
+      } catch {
+        // ignore
+      }
+    }
   }
 
   if (!dataReady.value) {
@@ -117,7 +155,7 @@ const openDayFromSidebar = (dateKey: string) => {
 const handleGoToDayEvent = (event: Event) => {
   const detail = (event as CustomEvent<string>).detail;
   if (typeof detail === 'string') {
-    openDayFromSidebar(detail);
+    void openDayFromSidebar(detail);
   }
 };
 
@@ -145,41 +183,11 @@ type MonthSummary = {
 };
 
 const months = computed<MonthSummary[]>(() => {
-  // Build a list of year-month pairs to render based on entries
-  const hasEntries = data.value.days.length > 0;
-  const sorted = [...(data.value.days || [])].sort((a, b) => a.date.localeCompare(b.date));
-  const earliest = sorted[0]?.date || null;
-  const earliestY = earliest ? Number(earliest.split('-')[0]) : null;
-  const earliestM = earliest ? Number(earliest.split('-')[1]) : null;
-
-  const buildRange = (y1: number, m1: number, y2: number, m2: number) => {
-    const out: Array<{ year: number; month: number }> = [];
-    let y = y1, m = m1;
-    while (y < y2 || (y === y2 && m <= m2)) {
-      out.push({ year: y, month: m });
-      m += 1; if (m > 12) { m = 1; y += 1; }
-    }
-    return out;
-  };
-
-  let ymList: Array<{ year: number; month: number }> = [];
-  if (!hasEntries) {
-    const prevM = todayMonth === 1 ? 12 : todayMonth - 1;
-    const prevY = todayMonth === 1 ? todayYear - 1 : todayYear;
-    ymList = [
-      { year: prevY, month: prevM },
-      { year: todayYear, month: todayMonth }
-    ];
-  } else if (earliestY === todayYear && earliestM === todayMonth) {
-    const prevM = todayMonth === 1 ? 12 : todayMonth - 1;
-    const prevY = todayMonth === 1 ? todayYear - 1 : todayYear;
-    ymList = [
-      { year: prevY, month: prevM },
-      { year: todayYear, month: todayMonth }
-    ];
-  } else {
-    ymList = buildRange(earliestY!, earliestM!, todayYear, todayMonth);
-  }
+  const targetYear = year.value;
+  const maxMonth = targetYear === todayYear ? todayMonth : 12;
+  const ymList = showMonths.value
+    ? [{ year: targetYear, month: month.value }]
+    : Array.from({ length: maxMonth }, (_, idx) => ({ year: targetYear, month: idx + 1 }));
 
   return ymList.map(({ year: ymYear, month: ymMonth }) => {
     const days = getMonthDays(ymYear, ymMonth);
@@ -246,19 +254,36 @@ const monthsByYear = computed(() => {
 });
 
 const availableYearsFromData = computed(() => {
-  const years = new Set<number>();
-  for (const day of data.value.days) {
-    const [yStr] = day.date.split('-');
-    const y = Number.parseInt(yStr, 10);
-    if (!Number.isNaN(y)) {
-      years.add(y);
-    }
-  }
-  return Array.from(years).sort((a, b) => a - b);
+  const years = (meta.value?.yearsWithEntries ?? []).filter((n) => Number.isFinite(n));
+  return Array.from(new Set(years)).sort((a, b) => a - b);
 });
 
 watch(availableYearsFromData, (years) => {
   setAvailableYears(years);
+}, { immediate: true });
+
+const startOfMonthKey = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-01`;
+const endOfMonthKey = (y: number, m: number) => {
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+};
+const minDateKey = (a: string, b: string) => (a <= b ? a : b);
+
+const desiredRange = computed(() => {
+  const y = year.value;
+  const m = month.value;
+  if (showMonths.value) {
+    const from = startOfMonthKey(y, m);
+    const to = minDateKey(endOfMonthKey(y, m), today);
+    return { from, to };
+  }
+  const from = `${y}-01-01`;
+  const to = minDateKey(`${y}-12-31`, today);
+  return { from, to };
+});
+
+watch(desiredRange, (range) => {
+  loadData({ silent: dataReady.value, range });
 }, { immediate: true });
 
 function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSummary {
@@ -444,18 +469,6 @@ const weeksByMonth = computed(() => {
 onMounted(async () => {
   if (import.meta.client) {
     window.addEventListener('journal:go-to-day', handleGoToDayEvent as EventListener);
-  }
-
-  // Non-blocking: always load silently if we already have cache
-  loadData({ silent: dataReady.value });
-  
-  // Scroll to bottom (current month) if mode is 'recent'
-  if (mode.value === 'recent') {
-    await nextTick();
-    window.scrollTo({
-      top: document.documentElement.scrollHeight,
-      behavior: 'smooth'
-    });
   }
 });
 

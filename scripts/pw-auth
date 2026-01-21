@@ -4,13 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-WT_BASE="${WT_BASE:-"$(cd "$ROOT/.." && pwd)/_wt"}"
-
-# When running inside a slot worktree (../_wt/wN), ROOT/.. is already ../_wt.
-# When running from integration checkout, ROOT/.. is the parent and we want ../_wt.
-if [[ "$(basename "$WT_BASE")" != "_wt" && -d "$(cd "$ROOT/.." && pwd)/_wt" ]]; then
-  WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
-elif [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_wt" ]]; then
+# Default to repo-local worktrees (ROOT/_wt). If we're already inside a slot
+# worktree (ROOT = .../_wt/wN), then ROOT/.. is the actual _wt base.
+WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
+if [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_wt" ]]; then
   WT_BASE="$(cd "$ROOT/.." && pwd)"
 fi
 

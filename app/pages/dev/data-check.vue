@@ -92,7 +92,7 @@ async function fetchData() {
   dataError.value = null;
   dataLoading.value = true;
   try {
-    dataPreview.value = await $fetch<AppData>('/api/app-data', { query: { ts: Date.now() } });
+    dataPreview.value = await $fetch<AppData>('/api/app-data', { query: { ts: Date.now(), all: '1' } });
   }
   catch (err: any) {
     dataError.value = err?.message ?? 'Failed to fetch app data';

@@ -20,18 +20,15 @@ fi
 PORT="${PORT:-3101}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
 
-WT_BASE="${WT_BASE:-"$(cd "$ROOT/.." && pwd)/_wt"}"
-
-# When running inside a slot worktree (../_wt/wN), ROOT/.. is already ../_wt.
-# When running from integration checkout, ROOT/.. is the parent and we want ../_wt.
-if [[ "$(basename "$WT_BASE")" != "_wt" && -d "$(cd "$ROOT/.." && pwd)/_wt" ]]; then
-  WT_BASE="$(cd "$ROOT/.." && pwd)/_wt"
-elif [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_wt" ]]; then
+# Default to repo-local worktrees (ROOT/_wt). If we're already inside a slot
+# worktree (ROOT = .../_wt/wN), then ROOT/.. is the actual _wt base.
+WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
+if [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_wt" ]]; then
   WT_BASE="$(cd "$ROOT/.." && pwd)"
 fi
 OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
 
-# Preferred: workers set ARTIFACTS_DIR via ./scripts/agent start (../_wt/_ops/artifacts/<slot>).
+# Preferred: workers set ARTIFACTS_DIR via ./scripts/agent start (_wt/_ops/artifacts/<slot>).
 # We then namespace by ticket id to avoid cross-ticket clobbering in the same slot.
 ARTIFACTS_ROOT="${ARTIFACTS_DIR:-"$OPS_DIR/artifacts/local"}"
 ARTIFACTS_DIR="$ARTIFACTS_ROOT/$TICKET_ID"

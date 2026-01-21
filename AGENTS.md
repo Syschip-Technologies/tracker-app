@@ -37,7 +37,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
 
 - For parallel agent work, use **worktree slots** and **gates**:
-  - `./scripts/agent init` (one-time): creates `../_wt/w1..w5`
+  - `./scripts/agent init` (one-time): creates `_wt/w1..w5`
   - `./scripts/agent start w2 T0123` then `pnpm -s gate` (and for UI: `pnpm -s gate:ui T0123`)
   - Resume later: `./scripts/agent resume w2`
 
