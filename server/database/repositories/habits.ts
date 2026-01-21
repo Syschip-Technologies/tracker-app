@@ -4,6 +4,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
+import { invalidateAppDataCache } from './appData';
 import {
   habitCreateSchema,
   habitUpdateSchema,
@@ -295,6 +296,7 @@ export async function createHabit(userId: string, payload: HabitCreateInput) {
   const configRow = buildConfigInsert(userId, habitId, configId, effectiveFrom, parsed.config, now);
   await db.insert(habitConfigVersions).values(configRow).run();
 
+  invalidateAppDataCache(userId);
   return await getHabit(userId, habitId);
 }
 
@@ -335,6 +337,7 @@ export async function reorderHabits(userId: string, orderedIds: string[]) {
       .run();
   }
 
+  invalidateAppDataCache(userId);
   return finalOrder;
 }
 
@@ -358,6 +361,7 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
     .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
     .run();
 
+  invalidateAppDataCache(userId);
   return await getHabit(userId, habitId);
 }
 
@@ -619,4 +623,6 @@ export async function deleteHabit(userId: string, habitId: string) {
   await db.delete(habits)
     .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
     .run();
+
+  invalidateAppDataCache(userId);
 }

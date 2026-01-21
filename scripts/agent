@@ -6,7 +6,9 @@ cd "$REPO_ROOT"
 
 SLOTS=(w1 w2 w3 w4 w5)
 
-WT_BASE="${WT_BASE:-"$(cd "$REPO_ROOT/.." && pwd)/_wt"}"
+# IMPORTANT: Codex command execution is sandboxed to this repo workspace.
+# Worktrees must live *inside* the repo to remain writable for Nuxt caches (.nuxt/.cache/etc).
+WT_BASE="${WT_BASE:-"$REPO_ROOT/_wt"}"
 OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
 
@@ -506,6 +508,29 @@ cmd_start() {
     git -C "$wt_path" checkout -B "$branch" "$base" >/dev/null
   fi
 
+  # Keep ticket branches up to date with the integration base.
+  # This prevents "stale slot" issues where new infra fixes (e.g. gate env/caching)
+  # don't reach an existing ticket branch.
+  if [[ -z "$(git -C "$wt_path" status --porcelain)" ]]; then
+    echo "Syncing $base into $branch in $slot..."
+    set +e
+    git -C "$wt_path" merge --no-edit "$base"
+    local rc=$?
+    set -e
+    if [[ $rc -ne 0 ]]; then
+      echo ""
+      echo "MERGE CONFLICTS detected during auto-sync."
+      echo "Resolve markers (<<<<<<< ======= >>>>>>>), then:"
+      echo "  git -C \"$wt_path\" add <files>"
+      echo "  git -C \"$wt_path\" commit"
+      echo "Then rerun: pnpm -s gate (or pnpm -s gate:ui <ticket>)"
+      exit $rc
+    fi
+  else
+    echo "NOTE: $slot has uncommitted changes; skipping auto-sync from $base."
+    echo "When ready, run: ./scripts/agent sync $slot"
+  fi
+
   # Worktree slots do not include untracked/ignored files from the integration checkout.
   # Ensure agent instruction files exist in the slot checkout.
   if [[ -f "$REPO_ROOT/AGENTS.md" && ! -f "$wt_path/AGENTS.md" ]]; then
@@ -531,6 +556,13 @@ cmd_start() {
   echo "  pnpm -s gate:ui $tid    # UI tickets"
   echo ""
   echo "Launching Codex Worker..."
+
+  # Ensure Codex (and any commands it runs) inherit worktree-safe cache settings.
+  # This avoids jiti trying to write into shared/symlinked node_modules caches (EACCES).
+  local cache_xdg
+  cache_xdg="$wt_path/.cache/xdg"
+  mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
+
   local worker_prompt
   worker_prompt=$(
     cat <<EOF
@@ -548,7 +580,7 @@ Then run the necessary commands to verify the ticket is done (e.g. \`./scripts/g
 
 EOF
   )
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path" "$worker_prompt"
+  CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 codex --cd "$wt_path" "$worker_prompt"
 }
 
 cmd_resume() {
@@ -558,8 +590,11 @@ cmd_resume() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  local cache_xdg
+  cache_xdg="$wt_path/.cache/xdg"
+  mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
   # Resume the most recent interactive session for this slot to preserve context.
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex resume --last --cd "$wt_path"
+  CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 codex resume --last --cd "$wt_path"
 }
 
 cmd_sync() {

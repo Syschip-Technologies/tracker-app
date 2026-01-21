@@ -1,11 +1,23 @@
 import { getDb } from '../client';
 import { dayHabits, days, habits } from '../schema';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
+import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
+import type { D1Database } from '@cloudflare/workers-types';
 
 const nowIso = () => new Date().toISOString();
+const isDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+export type AppDataRange = { from: string; to: string };
+
+const APP_DATA_CACHE_PREFIX = 'app-data:v1:';
+const appDataUserCachePrefix = (userId: string) => `${APP_DATA_CACHE_PREFIX}${userId}:`;
+
+export function invalidateAppDataCache(userId: string) {
+  invalidateInternalCachePrefix(appDataUserCachePrefix(userId));
+}
 
 function parseAppData(payload: unknown) {
   const parsed = appDataUpsertSchema.parse(payload);
@@ -16,13 +28,47 @@ type HabitRow = InferSelectModel<typeof habits>;
 type DayRow = InferSelectModel<typeof days>;
 type DayHabitRow = InferSelectModel<typeof dayHabits>;
 
-export async function fetchAppData(userId: string): Promise<AppData> {
+function defaultRange(): AppDataRange {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const from = `${year}-01-01`;
+  const to = now.toISOString().slice(0, 10);
+  return { from, to };
+}
+
+function normalizeRange(range?: Partial<AppDataRange> | null): AppDataRange {
+  const fallback = defaultRange();
+  if (!range) return fallback;
+  const from = isDateKey(range.from) ? range.from : fallback.from;
+  const to = isDateKey(range.to) ? range.to : fallback.to;
+  return from <= to ? { from, to } : { from: to, to: from };
+}
+
+function cacheKeyForRange(userId: string, range: AppDataRange) {
+  return `${appDataUserCachePrefix(userId)}${range.from}:${range.to}`;
+}
+
+const APP_DATA_CACHE_TTL_MS = 20_000;
+
+export async function fetchAppData(userId: string, range?: Partial<AppDataRange> | null): Promise<AppData> {
+  const resolvedRange = normalizeRange(range);
+  const cacheKey = cacheKeyForRange(userId, resolvedRange);
+  const cached = getInternalCache<AppData>(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   try {
     const db = getDb();
     const [dayRows, habitRows, dayHabitRows] = await Promise.all([
-      db.select().from(days).where(eq(days.userId, userId)),
-      db.select().from(habits).where(eq(habits.userId, userId)),
-      db.select().from(dayHabits).where(eq(dayHabits.userId, userId))
+      db.select()
+        .from(days)
+        .where(and(eq(days.userId, userId), gte(days.date, resolvedRange.from), lte(days.date, resolvedRange.to)))
+        .orderBy(asc(days.date)),
+      db.select().from(habits).where(eq(habits.userId, userId)).orderBy(asc(habits.createdAt)),
+      db.select()
+        .from(dayHabits)
+        .where(and(eq(dayHabits.userId, userId), gte(dayHabits.dayDate, resolvedRange.from), lte(dayHabits.dayDate, resolvedRange.to)))
     ]) as [DayRow[], HabitRow[], DayHabitRow[]];
 
     const completedMap = new Map<string, string[]>();
@@ -69,13 +115,56 @@ export async function fetchAppData(userId: string): Promise<AppData> {
       }
     }
 
-    return { version: 1, days: dayEntries, habits: habitEntries };
+    const payload: AppData = { version: 1, days: dayEntries, habits: habitEntries };
+    setInternalCache(cacheKey, payload, APP_DATA_CACHE_TTL_MS);
+    return payload;
   }
   catch (error) {
     // If the schema is missing entirely, return empty data so the UI can prompt a reset.
     console.error('[appData] fetchAppData failed, returning empty payload', error);
     return { version: 1, days: [], habits: [] };
   }
+}
+
+export type JournalMeta = {
+  earliestDate: string | null;
+  yearsWithEntries: number[];
+};
+
+const JOURNAL_META_CACHE_TTL_MS = 60_000;
+
+export async function fetchJournalMeta(userId: string): Promise<JournalMeta> {
+  const cacheKey = `journal-meta:v1:${userId}`;
+  const cached = getInternalCache<JournalMeta>(cacheKey);
+  if (cached) return cached;
+
+  const database = hubDatabase() as unknown as D1Database;
+  const earliest = await database
+    .prepare('select min(date) as earliestDate from days where user_id = ?')
+    .bind(userId)
+    .first<{ earliestDate: string | null }>();
+
+  const yearsResult = await database
+    .prepare("select distinct substr(date, 1, 4) as year from days where user_id = ? order by year asc")
+    .bind(userId)
+    .all<{ year: string }>();
+  const yearRows = yearsResult?.results ?? [];
+
+  const yearsWithEntries = Array.from(
+    new Set(
+      (yearRows ?? [])
+        .map((row) => Number.parseInt(row.year, 10))
+        .filter((n) => Number.isFinite(n))
+    )
+  ).sort((a, b) => a - b);
+
+  const payload: JournalMeta = {
+    earliestDate: earliest?.earliestDate ?? null,
+    yearsWithEntries
+  };
+
+  setInternalCache(cacheKey, payload, JOURNAL_META_CACHE_TTL_MS);
+  return payload;
 }
 
 export async function saveAppData(userId: string, payload: unknown) {
@@ -110,6 +199,7 @@ export async function saveAppData(userId: string, payload: unknown) {
         })
         .run();
     }
+    invalidateAppDataCache(userId);
     return;
   }
 
@@ -175,6 +265,8 @@ export async function saveAppData(userId: string, payload: unknown) {
         .run();
     }
   }
+
+  invalidateAppDataCache(userId);
 }
 
 export async function upsertDayEntry(userId: string, dateKey: string, patch: Partial<any>) {
@@ -216,6 +308,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   if (!hasContent) {
     await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
     await db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).run();
+    invalidateAppDataCache(userId);
     return null;
   }
 
@@ -253,6 +346,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
       .run();
   }
 
+  invalidateAppDataCache(userId);
   return dayEntrySchema.parse({
     date: dateKey,
     text: textValue,

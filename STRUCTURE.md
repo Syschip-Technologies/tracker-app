@@ -97,11 +97,10 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
   - `RUN_PW_TESTS=1 pnpm -s gate:ui T####` → `scripts/gate-ui`
 - Auth state generation:
   - `pnpm -s pw-auth` → `scripts/pw-auth` + `tools/pw-auth.mjs`
-  - Shared storageState location: `../_wt/_ops/auth/storageState.json`
+  - Shared storageState location: `_wt/_ops/auth/storageState.json`
 
 ## Styling rules (high-level)
 
 - Design tokens: `app/assets/css/main.css` (`@theme` block only).
 - Global component defaults: `app.config.ts` (`ui` key).
 - Prefer Nuxt UI `ui` props / slot classes; add CSS only when necessary.
-

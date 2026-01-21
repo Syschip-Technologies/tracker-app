@@ -21,6 +21,7 @@ logs
 
 # Agent artifacts
 artifacts
+_wt
 playwright/.auth
 .agent-commit.lock
 
