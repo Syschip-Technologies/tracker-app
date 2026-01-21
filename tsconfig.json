@@ -1,4 +1,9 @@
 {
   // https://nuxt.com/docs/guide/concepts/typescript
-  "extends": "./.nuxt/tsconfig.json"
+  "extends": "./.nuxt/tsconfig.json",
+  "vueCompilerOptions": {
+    // Avoid writing generated global types into node_modules/.vue-global-types (can fail in sandboxed slots).
+    // Gate scripts ensure .cache exists in each worktree.
+    "globalTypesPath": ".cache/vue-global-types.d.ts"
+  }
 }

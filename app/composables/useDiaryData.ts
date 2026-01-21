@@ -16,7 +16,9 @@ const isDateKey = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 export function useJournalData() {
+  const nuxtApp = useNuxtApp();
   const supabase = useSupabaseClient();
+  const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
 
   const createEmptyState = (): AppData => ({ version: 1, days: [], habits: [] });
@@ -30,7 +32,13 @@ export function useJournalData() {
   const lastFetchedAt = useState<number | null>('journal:lastFetched', () => null);
   const loadedRange = useState<DateRange | null>('journal:range', () => null);
   const hydrated = useState<boolean>('journal:hydrated', () => false);
-  const inFlightState = useState<Promise<void> | null>('journal:inflight', () => null);
+  // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
+  // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
+  const inflightKey = '__trackerJournalInFlight';
+  const getInFlight = (): Promise<void> | null => ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<void> | null) ?? null;
+  const setInFlight = (p: Promise<void> | null) => {
+    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = p;
+  };
 
   const isClient = import.meta.client;
 
@@ -177,6 +185,12 @@ export function useJournalData() {
       return;
     }
 
+    // Avoid 401 spam (and wasted work) when rendering unauthenticated pages.
+    // Auth middleware will redirect; we should not fetch app-data/meta meanwhile.
+    if (!user.value) {
+      return;
+    }
+
     if (!opts.force && meta.value.yearsWithEntries.length > 0) {
       return;
     }
@@ -189,13 +203,23 @@ export function useJournalData() {
           yearsWithEntries: payload.yearsWithEntries.filter((n) => Number.isFinite(n)).sort((a, b) => a - b)
         };
       }
-    } catch (err) {
+    } catch (err: any) {
+      const status = (err as { response?: { status?: number }; statusCode?: number })?.response?.status ?? err?.statusCode;
+      if (status === 401) {
+        // Ignore unauthenticated fetch errors; auth middleware will redirect.
+        return;
+      }
       console.warn('[useJournalData] Failed to load journal meta', err);
     }
   };
 
   const loadData = async (opts: { silent?: boolean; force?: boolean; range?: Partial<DateRange> | null } = {}) => {
-    if (inFlightState.value) return inFlightState.value;
+    if (!isDemoMode.value && !user.value) {
+      return Promise.resolve();
+    }
+
+    const existing = getInFlight();
+    if (existing) return existing;
 
     const nextRange: DateRange | null = (() => {
       const from = isDateKey(opts.range?.from) ? opts.range?.from : loadedRange.value?.from;
@@ -241,7 +265,24 @@ export function useJournalData() {
             }
           }
         );
-        data.value = response as AppData;
+        const incoming = response as AppData;
+        const from = nextRange?.from;
+        const to = nextRange?.to;
+        const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
+        const keepOutsideRange =
+          from && to
+            ? existingDays.filter((d) => d.date < from || d.date > to)
+            : [];
+        const mergedDays = [...keepOutsideRange, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
+        // Soft cap to avoid unbounded growth if user scrolls years endlessly.
+        const MAX_CACHED_DAYS = 1800;
+        const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
+
+        data.value = {
+          version: incoming.version ?? data.value.version ?? 1,
+          habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
+          days: prunedDays
+        };
         initialLoaded.value = true;
         lastFetchedAt.value = Date.now();
         loadedRange.value = nextRange;
@@ -252,10 +293,10 @@ export function useJournalData() {
         console.error('[useJournalData] Load failed after all retries:', e);
       } finally {
         if (!silent) loading.value = false;
-        inFlightState.value = null;
+        setInFlight(null);
       }
     })();
-    inFlightState.value = p;
+    setInFlight(p);
     await p;
   };
 

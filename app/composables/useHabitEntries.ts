@@ -18,13 +18,21 @@ const mergeEntries = (existing: HabitEntry[] | undefined, incoming: HabitEntry[]
 };
 
 export function useHabitEntries() {
+  const nuxtApp = useNuxtApp();
   // Persist entries in Nuxt app state so they survive view switches.
   const map = useState<Record<string, HabitEntry[]>>('habits.entries.map', () => ({})); // habitId -> entries
   const loading = useState<boolean>('habits.entries.loading', () => false);
   const error = useState<string | null>('habits.entries.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.entries.lastFetched', () => null);
   const lastRequestKey = useState<string | null>('habits.entries.lastKey', () => null);
-  const inFlight = useState<Promise<void> | null>('habits.entries.inflight', () => null);
+  // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
+  // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
+  const inflightKey = '__trackerHabitEntriesInFlight';
+  const getInFlight = (): Promise<void> | null =>
+    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<void> | null) ?? null;
+  const setInFlight = (p: Promise<void> | null) => {
+    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = p;
+  };
 
   const byDate = computed(() => {
     const out: Record<string, Record<string, HabitEntry>> = {};
@@ -56,7 +64,7 @@ export function useHabitEntries() {
     lastRequestKey.value = null;
     error.value = null;
     loading.value = false;
-    inFlight.value = null;
+    setInFlight(null);
   };
 
   const fetchEntries = async (
@@ -69,9 +77,8 @@ export function useHabitEntries() {
     const requestKey = buildRequestKey(habitIds, params);
 
     // Collapse concurrent fetches.
-    if (inFlight.value) {
-      return inFlight.value;
-    }
+    const existingInFlight = getInFlight();
+    if (existingInFlight) return existingInFlight;
 
     const mustFetch =
       !!opts.force ||
@@ -115,11 +122,11 @@ export function useHabitEntries() {
         map.value = next;
       } finally {
         loading.value = false;
-        inFlight.value = null;
+        setInFlight(null);
       }
     })();
 
-    inFlight.value = p;
+    setInFlight(p);
     await p;
   };
 

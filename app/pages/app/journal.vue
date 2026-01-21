@@ -282,9 +282,61 @@ const desiredRange = computed(() => {
   return { from, to };
 });
 
-watch(desiredRange, (range) => {
-  loadData({ silent: dataReady.value, range });
-}, { immediate: true });
+const prefetchedRanges = useState<Record<string, boolean>>('journal.prefetchedRanges', () => ({}));
+const prefetchKey = (range: { from: string; to: string }) => `${range.from}:${range.to}`;
+
+const mergeFetchedRange = (incoming: AppData, range: { from: string; to: string }) => {
+  const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
+  const keepOutside = existingDays.filter((d) => d.date < range.from || d.date > range.to);
+  const mergedDays = [...keepOutside, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const MAX_CACHED_DAYS = 1800;
+  const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
+  data.value = {
+    version: incoming.version ?? data.value.version ?? 1,
+    habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
+    days: prunedDays
+  };
+};
+
+const prevMonthRange = (y: number, m: number) => {
+  let yy = y;
+  let mm = m - 1;
+  if (mm < 1) {
+    mm = 12;
+    yy -= 1;
+  }
+  const from = startOfMonthKey(yy, mm);
+  const to = minDateKey(endOfMonthKey(yy, mm), today);
+  return { from, to };
+};
+
+watch(
+  desiredRange,
+  async (range) => {
+    await loadData({ silent: dataReady.value, range });
+
+    // Prefetch the previous month to reduce perceived lag when paging back.
+    if (!import.meta.client || !showMonths.value) return;
+
+    const prev = prevMonthRange(year.value, month.value);
+    const key = prefetchKey(prev);
+    if (prefetchedRanges.value[key]) return;
+    prefetchedRanges.value[key] = true;
+
+    try {
+      const payload = await $fetch<AppData>('/api/app-data', {
+        query: { ts: Date.now(), from: prev.from, to: prev.to }
+      });
+      mergeFetchedRange(payload, prev);
+    } catch (err: any) {
+      const status = (err as { response?: { status?: number }; statusCode?: number })?.response?.status ?? err?.statusCode;
+      if (status !== 401) {
+        console.warn('[journal] prefetch previous month failed', err);
+      }
+    }
+  },
+  { immediate: true }
+);
 
 function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSummary {
   const existing = months.value.find((m) => m.year === targetYear && m.month === targetMonth);

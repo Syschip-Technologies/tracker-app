@@ -53,6 +53,7 @@ export type ModalHabit = {
 }
 
 export function useHabitsApi() {
+  const nuxtApp = useNuxtApp();
   const items = useState<Habit[]>('habits.api.items', () => []);
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
@@ -61,7 +62,13 @@ export function useHabitsApi() {
   const lastLocalMutationAt = useState<number>('habits.api.lastLocalMutationAt', () => 0);
   const mutationsInFlight = useState<number>('habits.api.mutationsInFlight', () => 0);
   const hydrated = useState<boolean>('habits.api.hydrated', () => false);
-  const inFlight = useState<Promise<void> | null>('habits.api.inflight', () => null);
+  // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
+  // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
+  const inflightKey = '__trackerHabitsRefreshInFlight';
+  const getInFlight = (): Promise<void> | null => ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<void> | null) ?? null;
+  const setInFlight = (p: Promise<void> | null) => {
+    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = p;
+  };
 
   const { isDemoMode } = useDemoMode();
   const isClient = import.meta.client;
@@ -151,7 +158,8 @@ export function useHabitsApi() {
   }
 
   const refresh = async (opts: { silent?: boolean; force?: boolean } = {}) => {
-    if (inFlight.value) return inFlight.value;
+    const existingInFlight = getInFlight();
+    if (existingInFlight) return existingInFlight;
 
     const mustFetch = !!opts.force || items.value.length === 0 || isStale();
     if (!mustFetch) {
@@ -192,11 +200,11 @@ export function useHabitsApi() {
         console.error('[useHabitsApi] refresh failed after all retries:', e);
       } finally {
         if (!silent) loading.value = false;
-        inFlight.value = null;
+        setInFlight(null);
       }
     })();
 
-    inFlight.value = p;
+    setInFlight(p);
     await p;
   };
 
