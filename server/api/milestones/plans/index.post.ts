@@ -1,5 +1,5 @@
 import { readBody } from 'h3';
-import { createPlan } from '~~/server/database/repositories/milestones';
+import { createPlan } from '~~/server/db/repositories/milestones';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { milestonePlanCreateSchema } from '~~/lib/domain/milestones';
 

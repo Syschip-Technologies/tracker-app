@@ -1,5 +1,5 @@
 import { readBody } from 'h3';
-import { createEvent } from '~~/server/database/repositories/milestones';
+import { createEvent } from '~~/server/db/repositories/milestones';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { milestoneEventCreateSchema } from '~~/lib/domain/milestones';
 

@@ -1,4 +1,4 @@
-import { getDb } from '~~/server/database/client';
+import { getDb } from '~~/server/db/client';
 import { sql } from 'drizzle-orm';
 
 export default defineEventHandler(async (event) => {

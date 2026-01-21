@@ -1,4 +1,6 @@
 import { expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
+import { sql } from 'drizzle-orm';
+import { getDb } from '~~/server/db/client';
 
 type TableStatus = {
   name: string;
@@ -15,11 +17,11 @@ type SchemaStatus = {
 };
 
 export default defineEventHandler(async (): Promise<SchemaStatus> => {
-  const db = hubDatabase();
+  const db = getDb();
 
-  const tableRows = await db.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-  ).all();
+  const tableRows = await db.run(
+    sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`
+  );
 
   const existingNames = new Set<string>(
     (tableRows.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? []
@@ -30,7 +32,7 @@ export default defineEventHandler(async (): Promise<SchemaStatus> => {
   for (const tableName of expectedTables) {
     const tableKey = tableName as string;
     const expectedColumns: string[] = [...expectedSchema[tableName].columns];
-    const pragma = await db.prepare(`PRAGMA table_info(${tableKey})`).all();
+    const pragma = await db.run(sql.raw(`PRAGMA table_info(${tableKey})`));
     const columns = (pragma.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? [];
 
     const missingColumns = expectedColumns.filter((col) => !columns.includes(col));

@@ -1,5 +1,5 @@
 import { readBody } from 'h3';
-import { createPhase } from '~~/server/database/repositories/milestones';
+import { createPhase } from '~~/server/db/repositories/milestones';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { milestonePhaseCreateSchema } from '~~/lib/domain/milestones';
 

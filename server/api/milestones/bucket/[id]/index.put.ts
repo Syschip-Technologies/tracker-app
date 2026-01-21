@@ -1,5 +1,5 @@
 import { createError, readBody } from 'h3';
-import { updateBucketItem } from '~~/server/database/repositories/milestones';
+import { updateBucketItem } from '~~/server/db/repositories/milestones';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { milestoneBucketItemUpdateSchema } from '~~/lib/domain/milestones';
 

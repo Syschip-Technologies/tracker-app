@@ -1,6 +1,6 @@
 import { createError, getQuery } from 'h3';
 import { z } from 'zod';
-import { listHabitEntries } from '~~/server/database/repositories/habits';
+import { listHabitEntries } from '~~/server/db/repositories/habits';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { dateKeySchema } from '~~/lib/domain/appData';
 

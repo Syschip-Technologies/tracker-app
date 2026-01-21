@@ -1,4 +1,6 @@
 import { expectedTables } from '~~/lib/database/schemaDefinition';
+import { sql } from 'drizzle-orm';
+import { getDb } from '~~/server/db/client';
 
 type ForeignKey = {
   id: number;
@@ -29,14 +31,12 @@ export default defineEventHandler(async () => {
     return { error: 'Not found' };
   }
 
-  const db = hubDatabase();
+  const db = getDb();
 
   // Fetch all non-internal tables, but skip CF/Hub internals
-  const tableRows = await db
-    .prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
-    )
-    .all();
+  const tableRows = await db.run(
+    sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`
+  );
 
   const existingNames = new Set<string>(
     (tableRows.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? []
@@ -49,7 +49,7 @@ export default defineEventHandler(async () => {
 
   for (const name of tableNames) {
     // Primary key info
-    const pragmaPk = await db.prepare(`PRAGMA table_info(${name})`).all();
+    const pragmaPk = await db.run(sql.raw(`PRAGMA table_info(${name})`));
     const pkRows =
       (pragmaPk.results as Array<{ name: string; pk: number }> | null | undefined) ?? [];
     const primaryKey = pkRows
@@ -58,7 +58,7 @@ export default defineEventHandler(async () => {
       .map((row) => row.name);
 
     // Foreign key info
-    const pragmaFk = await db.prepare(`PRAGMA foreign_key_list(${name})`).all();
+    const pragmaFk = await db.run(sql.raw(`PRAGMA foreign_key_list(${name})`));
     const fkRows = (pragmaFk.results as ForeignKey[] | null | undefined) ?? [];
 
     const grouped: Record<number, ForeignKey[]> = {};

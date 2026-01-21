@@ -1,4 +1,5 @@
 import { parseURL } from 'ufo'
+import { kv } from 'hub:kv'
 
 export default eventHandler(async (event) => {
   // Skip during prerendering
@@ -7,7 +8,7 @@ export default eventHandler(async (event) => {
   const { pathname } = parseURL(event.path)
   let redirects: { [key: string]: string } | null = null
   try {
-    redirects = await hubKV().get<{ [key: string]: string }>('redirects')
+    redirects = await kv.get<{ [key: string]: string }>('redirects')
   } catch {
     return
   }

@@ -1,6 +1,5 @@
 import { and, eq, gte, lte, desc, asc, sql, inArray } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
-import type { D1Database } from '@cloudflare/workers-types';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
@@ -33,20 +32,17 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 let habitsSortOrderEnsured = false;
 async function ensureHabitsSortOrderColumn() {
   if (habitsSortOrderEnsured) return;
-  const database = hubDatabase() as unknown as D1Database;
+  const database = getDb();
 
-  const info = await database.prepare(`PRAGMA table_info('habits')`).all();
+  const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
   const columns = (info as unknown as { results?: Array<{ name?: string }> }).results ?? [];
   const hasSortOrder = columns.some((col) => col?.name === 'sort_order');
 
   if (!hasSortOrder) {
     // Runtime safeguard: ensure schema is usable even if migrations haven't run yet.
-    await database
-      .prepare(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`)
-      .run();
+    await database.run(sql.raw(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`));
 
-    await database
-      .prepare(`
+    await database.run(sql.raw(`
         UPDATE habits
         SET sort_order = (
           SELECT COUNT(*)
@@ -57,12 +53,9 @@ async function ensureHabitsSortOrderColumn() {
               OR (h2.created_at = habits.created_at AND h2.id <= habits.id)
             )
         ) - 1
-      `)
-      .run();
+      `));
 
-    await database
-      .prepare(`CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)`)
-      .run();
+    await database.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_habits_user_sort_order ON habits(user_id, sort_order)`));
   }
 
   habitsSortOrderEnsured = true;

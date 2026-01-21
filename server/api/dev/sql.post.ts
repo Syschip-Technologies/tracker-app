@@ -1,4 +1,6 @@
 import { createError, readBody } from 'h3';
+import { sql as sqlTag } from 'drizzle-orm';
+import { getDb } from '~~/server/db/client';
 
 type SqlBody = {
   sql?: string;
@@ -63,18 +65,13 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Write queries require allowWrite=true' });
   }
 
-  const db = hubDatabase();
-  const stmt = db.prepare(sql);
-  const bound = params.length ? stmt.bind(...params) : stmt;
+  if (params.length) {
+    throw createError({ statusCode: 400, statusMessage: 'params are not supported; embed values directly in the SQL string' });
+  }
 
   // Heuristic: treat these as result-returning.
   const shouldAll = ['select', 'pragma', 'with', 'explain'].includes(kw);
-  if (shouldAll) {
-    const res = await bound.all();
-    return { ok: true, kind: 'all' as const, ...res };
-  }
-
-  const res = await bound.run();
-  return { ok: true, kind: 'run' as const, ...res };
+  const db = getDb();
+  const res = await db.run(sqlTag.raw(sql));
+  return { ok: true, kind: (shouldAll ? 'all' : 'run') as const, ...res };
 });
-

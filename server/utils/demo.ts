@@ -1,10 +1,10 @@
 import { createHmac } from 'node:crypto';
 import { getCookie, getQuery, setCookie, type H3Event } from 'h3';
 import { desc, eq } from 'drizzle-orm';
-import { getDb } from '~~/server/database/client';
-import { dayHabits, days, habitConfigVersions, habitEntries, habits } from '~~/server/database/schema';
+import { getDb } from '~~/server/db/client';
+import { dayHabits, days, habitConfigVersions, habitEntries, habits } from '~~/server/db/schema';
 import { DEMO_AUTH_COOKIE, DEMO_MODE_COOKIE, DEMO_SESSION_TTL_SECONDS } from '~~/lib/constants/demo';
-import { createHabit } from '~~/server/database/repositories/habits';
+import { createHabit } from '~~/server/db/repositories/habits';
 import type { HabitCreateInput } from '~~/lib/domain/habits';
 
 const DEMO_SECRET = process.env.DEMO_SESSION_SECRET || 'dev-demo-secret';

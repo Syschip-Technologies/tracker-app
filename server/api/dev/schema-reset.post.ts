@@ -1,21 +1,23 @@
 import { dropStatements, expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
+import { sql } from 'drizzle-orm';
+import { getDb } from '~~/server/db/client';
 
 export default defineEventHandler(async () => {
-  const db = hubDatabase();
+  const db = getDb();
 
-  await db.prepare('PRAGMA foreign_keys = OFF').run();
+  await db.run(sql`PRAGMA foreign_keys = OFF`);
 
   try {
     for (const statement of dropStatements) {
-      await db.prepare(statement).run();
+      await db.run(sql.raw(statement));
     }
 
     for (const tableName of expectedTables) {
-      await db.prepare(expectedSchema[tableName].createSql).run();
+      await db.run(sql.raw(expectedSchema[tableName].createSql));
     }
   }
   finally {
-    await db.prepare('PRAGMA foreign_keys = ON').run();
+    await db.run(sql`PRAGMA foreign_keys = ON`);
   }
 
   return { ok: true };

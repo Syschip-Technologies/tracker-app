@@ -1,4 +1,4 @@
-import { fetchJournalMeta } from '~~/server/database/repositories/appData';
+import { fetchJournalMeta } from '~~/server/db/repositories/appData';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 
 export default defineEventHandler(async (event) => {

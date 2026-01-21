@@ -1,4 +1,4 @@
-import { upsertUserPreferences } from '~~/server/database/repositories/userPreferences';
+import { upsertUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { requireUserId } from '~~/server/utils/auth';
 // readBody is auto-imported
 

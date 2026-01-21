@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { getDb } from '~~/server/database/client'
-import { days, userPreferences as userPreferencesTable } from '~~/server/database/schema'
+import { getDb } from '~~/server/db/client'
+import { days, userPreferences as userPreferencesTable } from '~~/server/db/schema'
 import { and, eq } from 'drizzle-orm'
 
 function parseSqlValues(row: string): (string | null)[] {
