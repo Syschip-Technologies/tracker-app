@@ -79,6 +79,20 @@ Done when:
 - `pnpm deploy:staging` — build + deploy **preview** Worker (`wrangler.staging.jsonc`).
 - `pnpm deploy:prod` — build + deploy **production** Worker (`wrangler.jsonc`).
 
+## Agent workflow (worktree slots + gates)
+
+These commands support parallel agent work using git worktrees (“slots”) under `./_wt/`.
+
+- `./scripts/agent init` — create/update slots `./_wt/w1..w5` + shared ops dirs `./_wt/_ops/...`.
+- `./scripts/agent plan ui "Title"` — open the Planner (reserves a ticket id; ticket is written only after you confirm).
+- `./scripts/agent start-worker T0005 [w1..w5]` — open a new terminal titled `{slot}-{ticket}` and launch the Worker for that ticket.
+- `./scripts/agent resume w1` — reopen the Worker in the same slot.
+- `./scripts/agent sync w1` — merge latest `dev` into the slot (run before opening a PR).
+- `./scripts/agent status` — show slot→branch mapping.
+- `pnpm -s gate` — definition-of-done gate (must exit `0`; typecheck may be “allowed to fail” temporarily, build must pass).
+- `pnpm -s gate:ui T0005` — UI gate helpers (Playwright tests are **off by default**; run with `RUN_PW_TESTS=1 pnpm -s gate:ui T0005` only when asked).
+- `pnpm -s pw-auth` — save Playwright `storageState` for authenticated routes (used by UI gates / Playwright MCP flows).
+
 ## Template file inventory
 
 Everything you need to copy into a new repo lives under `setup/templates/`:
