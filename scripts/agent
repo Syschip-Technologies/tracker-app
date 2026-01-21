@@ -86,7 +86,6 @@ bootstrap_codex_home() {
 ensure_playwright_mcp_config() {
   local config_path="$1"
   local user_data_dir="$2"
-  local init_page_path="$3"
 
   [[ -f "$config_path" ]] || return 0
 
@@ -106,7 +105,7 @@ ensure_playwright_mcp_config() {
 
 [mcp_servers.playwright]
 command = "npx"
-args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--user-data-dir=$user_data_dir", "--init-page=$init_page_path"]
+args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--viewport-size=1536x768", "--user-data-dir=$user_data_dir"]
 startup_timeout_sec = 180
 
 [mcp_servers.playwright.env]
@@ -235,7 +234,7 @@ write_slot_override() {
   # Ensure Playwright MCP is configured for headed runs with persistent auth per slot pool.
   # We use Playwright's official MCP server for robust auth persistence via a shared user-data-dir.
   mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-  ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile" "$REPO_ROOT/tools/pw-mcp-init-page.ts"
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile"
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
