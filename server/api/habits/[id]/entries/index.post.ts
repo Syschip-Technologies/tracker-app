@@ -1,7 +1,6 @@
 import { createError, readBody } from 'h3';
 import { createHabitEntry } from '~~/server/database/repositories/habits';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
-import { clearUserHabitsEntriesCache } from '~~/server/utils/cache';
 import { habitEntryInputSchema } from '~~/lib/domain/habits';
 
 export default defineEventHandler(async (event) => {
@@ -14,7 +13,6 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const payload = habitEntryInputSchema.parse(body ?? {});
   const entry = await createHabitEntry(userId, habitId, payload);
-  await clearUserHabitsEntriesCache(userId);
   event.node.res.statusCode = 201;
   return entry;
 });
