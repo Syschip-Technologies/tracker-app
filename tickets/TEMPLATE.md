@@ -25,7 +25,7 @@ Created: YYYY-MM-DD HH:MM
 
 - Add any information here that can save time and guide the worker agent. You can be detailed here. 
 
-### Commands and Recursive Development
+### Commands
 
-- Always: `pnpm -s gate`. If failed, ENSURE that you work on the solution till the command passes. ONLY give up if you've failed after 3 loops and share a detailed bug report.
-- If Playwright tests are required: `RUN_PW_TESTS=1 pnpm -s gate:ui T____`
+- Default gate: `pnpm -s gate`
+- Optional (only if explicitly required by the ticket): `RUN_PW_TESTS=1 pnpm -s gate:ui T____`

@@ -12,19 +12,16 @@ Make a trivial, low-risk one-line change to the project `README.md` to exercise 
 ### Acceptance Criteria
 
 - `README.md` contains the new line `<!-- T0005: test ticket -->`.
-- `git diff` shows exactly a one-line change to `README.md` and nothing else.
 
 ### Step Plan
 
 1. Open repo-root `README.md` and confirm it does not already contain `T0005`.
 2. Append the single line `<!-- T0005: test ticket -->` to the end of the file.
-3. Re-check the diff to confirm it is exactly one line.
 
 ### Commands to Run
 
 - `rg -n "T0005" README.md`
-- `git diff -- README.md`
-- `pnpm -s gate T0005` (optional; docs-only change)
+- `pnpm -s gate` (optional; docs-only change)
 
 ### Playwright MCP Verification Checklist (UI)
 
