@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { upsertDayEntry } from '~~/server/database/repositories/appData';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { clearUserAppDataCache } from '~~/server/utils/cache';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
 const PatchSchema = z.object({
@@ -24,6 +25,7 @@ export default defineEventHandler(async (event) => {
 
   const patch = PatchSchema.parse(body);
   const saved = await upsertDayEntry(userId, date, patch);
+  await clearUserAppDataCache(userId);
 
   disableCache(event);
 

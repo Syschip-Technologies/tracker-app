@@ -1,6 +1,7 @@
 import { createError, readBody } from 'h3';
 import { updateHabitEntry } from '~~/server/database/repositories/habits';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
+import { clearUserHabitsEntriesCache } from '~~/server/utils/cache';
 import { habitEntryUpdateSchema } from '~~/lib/domain/habits';
 
 export default defineEventHandler(async (event) => {
@@ -14,6 +15,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const payload = habitEntryUpdateSchema.parse(body ?? {});
   const entry = await updateHabitEntry(userId, habitId, entryId, payload);
+  await clearUserHabitsEntriesCache(userId);
   if (!entry) {
     throw createError({ statusCode: 404, statusMessage: 'Entry not found' });
   }

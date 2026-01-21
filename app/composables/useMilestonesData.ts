@@ -11,37 +11,166 @@ import type {
 } from '~~/lib/domain/milestones';
 import { milestonesPayloadSchema } from '~~/lib/domain/milestones';
 
-type LoadOptions = { silent?: boolean };
+const STORAGE_KEY = 'tracker.milestones.v1';
+const STORAGE_LAST_KEY = 'tracker.milestones.last.v1';
+const CACHE_TTL_MS = 2 * 60 * 1000;
+
+type CachedPayload = {
+  phases: MilestonePhase[];
+  events: MilestoneEvent[];
+  plans: MilestonePlan[];
+};
+
+type LoadOptions = { silent?: boolean; force?: boolean };
 
 export function useMilestonesData() {
+  const { isDemoMode } = useDemoMode();
+  const isClient = import.meta.client;
+
   const phases = useState<MilestonePhase[]>('milestones.phases', () => []);
   const events = useState<MilestoneEvent[]>('milestones.events', () => []);
   const plans = useState<MilestonePlan[]>('milestones.plans', () => []);
   const isLoading = useState<boolean>('milestones.loading', () => false);
   const isReady = useState<boolean>('milestones.ready', () => false);
   const error = useState<string | null>('milestones.error', () => null);
+  const lastFetchedAt = useState<number | null>('milestones.lastFetched', () => null);
+  const hydrated = useState<boolean>('milestones.hydrated', () => false);
+  const inFlightState = useState<Promise<void> | null>('milestones.inflight', () => null);
+
+  const readPersisted = (): CachedPayload | null => {
+    if (!isClient || isDemoMode.value) return null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as CachedPayload;
+      if (parsed && Array.isArray(parsed.phases) && Array.isArray(parsed.events) && Array.isArray(parsed.plans)) {
+        return parsed;
+      }
+    } catch (err) {
+      console.warn('[useMilestonesData] Failed to read cached milestones data', err);
+    }
+    return null;
+  };
+
+  const readLastFetched = () => {
+    if (!isClient || isDemoMode.value) return null;
+    try {
+      const raw = localStorage.getItem(STORAGE_LAST_KEY);
+      if (!raw) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    } catch (err) {
+      console.warn('[useMilestonesData] Failed to read milestones cache timestamp', err);
+    }
+    return null;
+  };
+
+  const persist = () => {
+    if (!isClient || isDemoMode.value) return;
+    try {
+      const payload: CachedPayload = { phases: phases.value, events: events.value, plans: plans.value };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      if (lastFetchedAt.value != null) {
+        localStorage.setItem(STORAGE_LAST_KEY, String(lastFetchedAt.value));
+      }
+    } catch (err) {
+      console.warn('[useMilestonesData] Failed to persist milestones cache', err);
+    }
+  };
+
+  const resetLocal = () => {
+    phases.value = [];
+    events.value = [];
+    plans.value = [];
+    isReady.value = false;
+    lastFetchedAt.value = null;
+    if (isClient && !isDemoMode.value) {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_LAST_KEY);
+      } catch (err) {
+        console.warn('[useMilestonesData] Failed to clear milestones cache', err);
+      }
+    }
+  };
+
+  const isStale = (now = Date.now()) => {
+    const ts = lastFetchedAt.value ?? 0;
+    return now - ts > CACHE_TTL_MS;
+  };
+
+  if (isClient && !hydrated.value && !isDemoMode.value) {
+    const cached = readPersisted();
+    if (cached) {
+      phases.value = cached.phases;
+      events.value = cached.events;
+      plans.value = cached.plans;
+      isReady.value = true;
+    }
+    const ts = readLastFetched();
+    if (ts) {
+      lastFetchedAt.value = ts;
+    }
+    hydrated.value = true;
+  } else if (!hydrated.value) {
+    hydrated.value = true;
+  }
 
   const load = async (options: LoadOptions = {}) => {
+    if (inFlightState.value) return inFlightState.value;
+
+    const mustFetch = !!options.force || !isReady.value || isStale();
+    if (!mustFetch) {
+      return Promise.resolve();
+    }
+
     const silent = !!options.silent;
     if (!silent) {
       isLoading.value = true;
     }
     error.value = null;
 
-    try {
-      const payload = await $fetch('/api/milestones');
-      const parsed = milestonesPayloadSchema.parse(payload ?? {});
-      phases.value = parsed.phases;
-      events.value = parsed.events;
-      plans.value = parsed.plans;
-      isReady.value = true;
-    } catch (err: any) {
-      error.value = err?.message ? String(err.message) : 'Failed to load milestones';
-      throw err;
-    } finally {
-      isLoading.value = false;
-    }
+    const p = (async () => {
+      try {
+        const payload = await $fetch('/api/milestones');
+        const parsed = milestonesPayloadSchema.parse(payload ?? {});
+        phases.value = parsed.phases;
+        events.value = parsed.events;
+        plans.value = parsed.plans;
+        isReady.value = true;
+        lastFetchedAt.value = Date.now();
+        persist();
+      } catch (err: any) {
+        error.value = err?.message ? String(err.message) : 'Failed to load milestones';
+        throw err;
+      } finally {
+        isLoading.value = false;
+        inFlightState.value = null;
+      }
+    })();
+
+    inFlightState.value = p;
+    return p;
   };
+
+  if (isClient) {
+    const supabase = useSupabaseClient();
+    supabase.auth.onAuthStateChange(async (event) => {
+      if (event === 'SIGNED_OUT') {
+        resetLocal();
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        resetLocal();
+        try {
+          await load({ silent: true, force: true });
+        } catch (err) {
+          console.warn('[useMilestonesData] Auth-triggered refresh failed', err);
+        }
+      }
+    });
+  }
 
   const createPhase = async (payload: MilestonePhaseCreateInput) => {
     const nowIso = new Date().toISOString();

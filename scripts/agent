@@ -238,8 +238,9 @@ persist_ticket_slot() {
   local slot="$2"
   local map_dir="$OPS_DIR/slots"
   mkdir -p "$map_dir" 2>/dev/null || return 0
-  printf '%s\n' "$slot" > "$map_dir/ticket-$tid" 2>/dev/null || true
-  printf '%s\n' "$tid" > "$map_dir/$slot" 2>/dev/null || true
+  # Avoid shell redirection errors when OPS_DIR is not writable (e.g. sandboxed runs).
+  printf '%s\n' "$slot" | tee "$map_dir/ticket-$tid" >/dev/null 2>&1 || true
+  printf '%s\n' "$tid" | tee "$map_dir/$slot" >/dev/null 2>&1 || true
 }
 
 open_in_new_terminal() {
@@ -253,29 +254,78 @@ open_in_new_terminal() {
     return 0
   fi
 
-  if command -v x-terminal-emulator >/dev/null 2>&1; then
-    x-terminal-emulator -T "$title" -e bash -lc "$cmd" >/dev/null 2>&1 &
+  try_spawn() {
+    local log_file="/tmp/agent-terminal-launch.$$.$RANDOM.log"
+    "$@" >"$log_file" 2>&1 &
+    local pid=$!
+    sleep 0.25 || true
+    if kill -0 "$pid" >/dev/null 2>&1; then
+      # Give the launcher a moment to fail fast (common for display/pty/font issues).
+      sleep 0.75 || true
+      if kill -0 "$pid" >/dev/null 2>&1; then
+        return 0
+      fi
+
+      if [[ -s "$log_file" ]]; then
+        cat "$log_file" >&2
+        if grep -q "No suitable files for '9x18' found" "$log_file" 2>/dev/null; then
+          echo "HINT: zutty needs X11 bitmap fonts. On Ubuntu/Debian: sudo apt-get install -y xfonts-base" >&2
+        fi
+        return 1
+      fi
+      return 0
+    fi
+
+    # If the launcher exited immediately, surface any error output.
+    if [[ -s "$log_file" ]]; then
+      cat "$log_file" >&2
+      if grep -q "No suitable files for '9x18' found" "$log_file" 2>/dev/null; then
+        echo "HINT: zutty needs X11 bitmap fonts. On Ubuntu/Debian: sudo apt-get install -y xfonts-base" >&2
+      fi
+      return 1
+    fi
     return 0
-  fi
-  if command -v gnome-terminal >/dev/null 2>&1; then
-    gnome-terminal --title="$title" -- bash -lc "$cmd" >/dev/null 2>&1 &
-    return 0
-  fi
-  if command -v konsole >/dev/null 2>&1; then
-    konsole --new-tab -p tabtitle="$title" -e bash -lc "$cmd" >/dev/null 2>&1 &
-    return 0
-  fi
-  if command -v wezterm >/dev/null 2>&1; then
-    wezterm start -- bash -lc "$cmd" >/dev/null 2>&1 &
-    return 0
-  fi
-  if command -v kitty >/dev/null 2>&1; then
-    kitty bash -lc "$cmd" >/dev/null 2>&1 &
-    return 0
+  }
+
+  is_wsl() {
+    grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null || grep -qi microsoft /proc/version 2>/dev/null
+  }
+
+  # In WSL, prefer Windows Terminal (most reliable and visible).
+  if is_wsl && command -v wt.exe >/dev/null 2>&1; then
+    local tmp="/tmp/agent-start.$$.sh"
+    cat >"$tmp" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+$cmd
+EOF
+    chmod +x "$tmp" || true
+    # Use an interactive login shell so user env (e.g. nvm/node/codex) is available.
+    try_spawn wt.exe new-tab wsl.exe -e bash -lic "bash \"$tmp\"" && return 0
   fi
 
-  echo "No supported terminal emulator found; run manually in a new terminal:"
-  echo "  $cmd"
+  local zutty_path term_alt_path
+  zutty_path="$(command -v zutty 2>/dev/null || true)"
+  term_alt_path="$(command -v x-terminal-emulator 2>/dev/null || true)"
+  if [[ -n "$term_alt_path" ]]; then
+    term_alt_path="$(readlink -f "$term_alt_path" 2>/dev/null || echo "$term_alt_path")"
+  fi
+
+  # Prefer zutty explicitly if present (common default for x-terminal-emulator here).
+  if [[ -n "$zutty_path" ]]; then
+    try_spawn zutty -title "$title" -geometry 140x40 -e bash -lc "$cmd" && return 0
+  fi
+
+  # Fallback to Debian's terminal emulator alternative (skip if it points to zutty).
+  if command -v x-terminal-emulator >/dev/null 2>&1; then
+    if [[ -z "$zutty_path" || "$term_alt_path" != "$zutty_path" ]]; then
+      try_spawn x-terminal-emulator -e bash -lc "$cmd" && return 0
+    fi
+  fi
+
+  echo "Could not launch a terminal window; run manually in a new terminal:" >&2
+  echo "  $cmd" >&2
+  return 1
 }
 
 cmd_start_worker() {
@@ -315,9 +365,22 @@ cmd_start_worker() {
 
   local title="Worker $slot — $tid"
   local run_cmd
-  run_cmd="cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\"; exec bash"
+  run_cmd="cd \"$REPO_ROOT\" && ./scripts/agent start \"$slot\" \"$tid\""
+
+  # Keep the window open even if the worker process exits immediately (so failures are visible).
+  local window_cmd
+  window_cmd="$run_cmd; rc=\$?; echo; echo \"Worker exited (code=\$rc).\"; read -r -p \"Press Enter to close...\" _"
+
   echo "Launching worker in new terminal: $slot ($tid)"
-  open_in_new_terminal "$title" "$run_cmd"
+  if ! open_in_new_terminal "$title" "$window_cmd"; then
+    echo ""
+    echo "Could not auto-open a terminal window."
+    echo "Run this in another terminal:"
+    echo "  $run_cmd"
+    echo ""
+    echo "To continue later (resume last session):"
+    echo "  cd \"$REPO_ROOT\" && ./scripts/agent resume \"$slot\""
+  fi
 }
 
 cmd_init() {
@@ -463,7 +526,11 @@ Then open and follow the ticket file:
 
 $ticket_file
 
-Start by stating a short step plan. Then implement.
+You must complete all the tasks and requirements of the ticket (including any intermediary necessities) with one comprehensive plan. Make that plan then implement to completion.
+
+Then run the necessary commands to verify the ticket is done (e.g. \`./scripts/gate\`, Playwright MCP loops, etc). If errors or unexpected results occur, debug and fix them until the ticket is fully done.
+
+
 EOF
   )
   CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path" "$worker_prompt"
@@ -476,7 +543,8 @@ cmd_resume() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex --cd "$wt_path"
+  # Resume the most recent interactive session for this slot to preserve context.
+  CODEX_HOME="$CODEX_HOME_ROOT/$slot" codex resume --last --cd "$wt_path"
 }
 
 cmd_sync() {
