@@ -37,6 +37,13 @@ detect_agent() {
     return
   fi
 
+  # Prefer a stable, human-meaningful id inside worktree slots (e.g. "w1").
+  # In worktrees, REPO_ROOT is the worktree root, so we can derive the slot name.
+  if [[ "$REPO_ROOT" =~ /_wt/(w[0-9]+)$ ]]; then
+    echo "${BASH_REMATCH[1]}"
+    return
+  fi
+
   # Identify the terminal. Typical: /dev/pts/N -> key "pts-N"
   local tty_path key cache_file
   tty_path="$(tty 2>/dev/null || true)"
