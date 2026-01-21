@@ -1,5 +1,6 @@
 import { getDb } from '../client';
 import { dayHabits, days, habits } from '../schema';
+import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
@@ -281,13 +282,13 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   const db = getDb();
 
   const existingDayResult = await db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all();
-  const existingDay = (existingDayResult as { results?: DayRow[] | null })?.results?.[0];
+  const existingDay = unwrapRows<DayRow>(existingDayResult)[0];
   const habitLinkResult = await db
     .select({ habitId: dayHabits.habitId })
     .from(dayHabits)
     .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
     .all();
-  const existingHabitLinks = (habitLinkResult as { results?: Array<{ habitId: string }> | null })?.results ?? [];
+  const existingHabitLinks = unwrapRows<{ habitId: string }>(habitLinkResult);
 
   // Resolve final values combining existing entry with patch
   const textValue = (patch.text ?? existingDay?.text ?? '').trim();
@@ -298,7 +299,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   let completedHabitsFinal: string[];
   if (Array.isArray(patch.completedHabits)) {
     const habitResult = await db.select({ id: habits.id }).from(habits).where(eq(habits.userId, userId)).all();
-    const validHabitIds = new Set((habitResult as { results?: Array<{ id: string }> | null })?.results?.map((habit) => habit.id) ?? []);
+    const validHabitIds = new Set(unwrapRows<{ id: string }>(habitResult).map((habit) => habit.id));
     completedHabitsFinal = Array.from(
       new Set(patch.completedHabits.filter((id): id is string => typeof id === 'string' && validHabitIds.has(id)))
     );

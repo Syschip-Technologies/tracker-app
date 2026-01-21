@@ -3,6 +3,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
+import { unwrapRows } from '../utils';
 import { invalidateAppDataCache } from './appData';
 import {
   habitCreateSchema,
@@ -35,7 +36,7 @@ async function ensureHabitsSortOrderColumn() {
   const database = getDb();
 
   const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
-  const columns = (info as unknown as { results?: Array<{ name?: string }> }).results ?? [];
+  const columns = unwrapRows<{ name?: string }>(info);
   const hasSortOrder = columns.some((col) => col?.name === 'sort_order');
 
   if (!hasSortOrder) {
