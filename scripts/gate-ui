@@ -4,6 +4,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Worktree-safe caches (see scripts/gate).
+CACHE_ROOT="${GATE_CACHE_ROOT:-"$ROOT/.cache"}"
+mkdir -p "$CACHE_ROOT/jiti" "$CACHE_ROOT/xdg"
+export JITI_CACHE_DIR="$CACHE_ROOT/jiti"
+export XDG_CACHE_HOME="$CACHE_ROOT/xdg"
+
 TICKET_ID="${1:-${TICKET_ID:-}}"
 if [[ -z "${TICKET_ID}" ]]; then
   echo "Usage: scripts/gate-ui <TICKET_ID>" >&2

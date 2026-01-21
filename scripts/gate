@@ -4,6 +4,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Worktree-safe caches:
+# Nuxt uses jiti which defaults to writing under node_modules/.cache/jiti.
+# In slot worktrees we symlink node_modules to the integration checkout, which can cause EACCES.
+# Force caches into the current checkout instead.
+CACHE_ROOT="${GATE_CACHE_ROOT:-"$ROOT/.cache"}"
+mkdir -p "$CACHE_ROOT/jiti" "$CACHE_ROOT/xdg"
+export JITI_CACHE_DIR="$CACHE_ROOT/jiti"
+export XDG_CACHE_HOME="$CACHE_ROOT/xdg"
+
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
   echo "OK: typecheck passed"
