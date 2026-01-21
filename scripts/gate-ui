@@ -6,9 +6,10 @@ cd "$ROOT"
 
 # Worktree-safe caches (see scripts/gate).
 CACHE_ROOT="${GATE_CACHE_ROOT:-"$ROOT/.cache"}"
-mkdir -p "$CACHE_ROOT/jiti" "$CACHE_ROOT/xdg"
-export JITI_CACHE_DIR="$CACHE_ROOT/jiti"
+mkdir -p "$CACHE_ROOT/xdg"
 export XDG_CACHE_HOME="$CACHE_ROOT/xdg"
+export JITI_FS_CACHE=0
+export JITI_CACHE=0
 
 TICKET_ID="${1:-${TICKET_ID:-}}"
 if [[ -z "${TICKET_ID}" ]]; then
