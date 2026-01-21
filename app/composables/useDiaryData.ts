@@ -17,6 +17,7 @@ const isDateKey = (value: unknown): value is string =>
 
 export function useJournalData() {
   const nuxtApp = useNuxtApp();
+  const requestFetch = useRequestFetch();
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
@@ -198,7 +199,7 @@ export function useJournalData() {
     }
 
     try {
-      const payload = await $fetch<JournalMeta>('/api/journal/meta', { query: { ts: Date.now() } });
+      const payload = await requestFetch<JournalMeta>('/api/journal/meta', { query: { ts: Date.now() } });
       if (payload && Array.isArray(payload.yearsWithEntries)) {
         meta.value = {
           earliestDate: typeof payload.earliestDate === 'string' ? payload.earliestDate : null,
@@ -257,7 +258,7 @@ export function useJournalData() {
       try {
         await loadMeta();
         const response = await retryWithBackoff(
-          () => $fetch('/api/app-data', {
+          () => requestFetch('/api/app-data', {
             query: {
               ts: Date.now(),
               from: nextRange?.from,

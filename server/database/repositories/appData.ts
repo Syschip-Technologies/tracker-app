@@ -19,6 +19,10 @@ export function invalidateAppDataCache(userId: string) {
   invalidateInternalCachePrefix(appDataUserCachePrefix(userId));
 }
 
+export function invalidateJournalMetaCache(userId: string) {
+  invalidateInternalCachePrefix(`journal-meta:v1:${userId}`);
+}
+
 function parseAppData(payload: unknown) {
   const parsed = appDataUpsertSchema.parse(payload);
   return parsed;
@@ -267,6 +271,7 @@ export async function saveAppData(userId: string, payload: unknown) {
   }
 
   invalidateAppDataCache(userId);
+  invalidateJournalMetaCache(userId);
 }
 
 export async function upsertDayEntry(userId: string, dateKey: string, patch: Partial<any>) {
@@ -309,6 +314,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();
     await db.delete(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).run();
     invalidateAppDataCache(userId);
+    invalidateJournalMetaCache(userId);
     return null;
   }
 
@@ -347,6 +353,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   }
 
   invalidateAppDataCache(userId);
+  invalidateJournalMetaCache(userId);
   return dayEntrySchema.parse({
     date: dateKey,
     text: textValue,
