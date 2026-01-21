@@ -31,6 +31,7 @@ export function useJournalData() {
   const error = useState<string | null>('journal:error', () => null);
   const lastFetchedAt = useState<number | null>('journal:lastFetched', () => null);
   const loadedRange = useState<DateRange | null>('journal:range', () => null);
+  const lastUnauthorizedAt = useState<number | null>('journal:lastUnauthorizedAt', () => null);
   const hydrated = useState<boolean>('journal:hydrated', () => false);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
@@ -106,6 +107,7 @@ export function useJournalData() {
     initialLoaded.value = false;
     lastFetchedAt.value = null;
     loadedRange.value = null;
+    lastUnauthorizedAt.value = null;
     if (isClient && !isDemoMode.value) {
       try {
         localStorage.removeItem(STORAGE_KEY);
@@ -221,6 +223,12 @@ export function useJournalData() {
     const existing = getInFlight();
     if (existing) return existing;
 
+    // Avoid noisy retry loops if we recently received a 401 (e.g. stale user
+    // state while auth middleware is redirecting).
+    if (!opts.force && lastUnauthorizedAt.value && Date.now() - lastUnauthorizedAt.value < 10_000) {
+      return Promise.resolve();
+    }
+
     const nextRange: DateRange | null = (() => {
       const from = isDateKey(opts.range?.from) ? opts.range?.from : loadedRange.value?.from;
       const to = isDateKey(opts.range?.to) ? opts.range?.to : loadedRange.value?.to;
@@ -288,7 +296,17 @@ export function useJournalData() {
         loadedRange.value = nextRange;
         persist();
       } catch (e) {
-        const message = e instanceof Error ? e.message : 'Failed to load data';
+        const err = e as { response?: { status?: number }; statusCode?: number; message?: string } | null | undefined;
+        const status = err?.response?.status ?? err?.statusCode;
+        if (status === 401) {
+          // Treat unauthenticated reads as a no-op. Auth middleware will redirect
+          // away from protected pages, and we should not spam errors/retries.
+          lastUnauthorizedAt.value = Date.now();
+          resetLocal();
+          return;
+        }
+
+        const message = err?.message ? String(err.message) : 'Failed to load data';
         error.value = `${message} (after retries)`;
         console.error('[useJournalData] Load failed after all retries:', e);
       } finally {
