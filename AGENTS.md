@@ -36,7 +36,8 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Playwright MCP (UI verification):
   - Always launch **headed** (`headless: false`) at **1536×768**.
   - Prefer keeping one browser session open while iterating, and use the Playwright MCP loop for UI changes.
-  - Note: the current Playwright MCP setup is **isolated** (auth does not persist after closing the browser). For persistent auth across runs, use `pnpm -s pw-auth` + the shared storageState at `_wt/_ops/auth/storageState.json` (used by `gate:ui` / Playwright tests).
+  - Auth persistence: Playwright MCP uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` so logins persist across runs (delete that folder to reset).
+  - For Playwright **tests** (not MCP), use `pnpm -s pw-auth` to save storageState to `_wt/_ops/auth/storageState.json` (used by `gate:ui`).
 
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
