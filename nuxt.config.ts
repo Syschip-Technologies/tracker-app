@@ -45,6 +45,7 @@ function shouldIgnoreSupabaseUnusedImportWarning(warning: any) {
   return Array.from(SUPABASE_UNUSED_IMPORT_NAMES).some((name) => warningMessage.includes(name))
 }
 export default defineNuxtConfig({
+  ...(process.env.NUXT_WORKSPACE_DIR ? { workspaceDir: process.env.NUXT_WORKSPACE_DIR } : {}),
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4

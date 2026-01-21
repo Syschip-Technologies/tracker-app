@@ -14,6 +14,12 @@ export XDG_CACHE_HOME="$CACHE_ROOT/xdg"
 export JITI_FS_CACHE=0
 export JITI_CACHE=0
 
+# Nuxt writes build caches under "<workspaceDir>/node_modules/.cache/nuxt/...".
+# In slot workers, node_modules is symlinked and may be non-writable under sandboxing.
+# Force Nuxt to use a worktree-local workspaceDir for caches.
+export NUXT_WORKSPACE_DIR="${NUXT_WORKSPACE_DIR:-"$CACHE_ROOT/nuxt-workspace"}"
+mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
+
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
   echo "OK: typecheck passed"

@@ -11,6 +11,10 @@ export XDG_CACHE_HOME="$CACHE_ROOT/xdg"
 export JITI_FS_CACHE=0
 export JITI_CACHE=0
 
+# See scripts/gate: keep Nuxt caches inside the current worktree.
+export NUXT_WORKSPACE_DIR="${NUXT_WORKSPACE_DIR:-"$CACHE_ROOT/nuxt-workspace"}"
+mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
+
 TICKET_ID="${1:-${TICKET_ID:-}}"
 if [[ -z "${TICKET_ID}" ]]; then
   echo "Usage: scripts/gate-ui <TICKET_ID>" >&2
