@@ -38,6 +38,21 @@ bootstrap_codex_home() {
     return
   fi
 
+  # For worker automation we sometimes need to patch config.toml (e.g. Playwright MCP settings).
+  # So we COPY config.toml into the slot home (instead of symlinking) to avoid mutating ~/.codex/config.toml.
+  copy_codex_config() {
+    local src="$1"
+    local dst="$2"
+    [[ -f "$src" ]] || return 0
+    if [[ -L "$dst" ]]; then
+      rm -f "$dst" 2>/dev/null || true
+    fi
+    if [[ -f "$dst" ]]; then
+      return 0
+    fi
+    cp "$src" "$dst" 2>/dev/null || echo "WARN: Failed to copy $dst <- $src" >&2
+  }
+
   safe_link_file() {
     local src="$1"
     local dst="$2"
@@ -63,9 +78,44 @@ bootstrap_codex_home() {
   # Share auth/config/skills/prompts so each slot doesn't require re-login.
   # Keep sessions/history/logs per-slot (do not link those).
   safe_link_file "$GLOBAL_CODEX_HOME/auth.json" "$target/auth.json"
-  safe_link_file "$GLOBAL_CODEX_HOME/config.toml" "$target/config.toml"
+  copy_codex_config "$GLOBAL_CODEX_HOME/config.toml" "$target/config.toml"
   safe_link_dir "$GLOBAL_CODEX_HOME/skills" "$target/skills"
   safe_link_dir "$GLOBAL_CODEX_HOME/prompts" "$target/prompts"
+}
+
+ensure_playwright_mcp_config() {
+  local config_path="$1"
+  local user_data_dir="$2"
+  local init_page_path="$3"
+
+  [[ -f "$config_path" ]] || return 0
+
+  # Remove any existing [mcp_servers.playwright] / [mcp_servers.playwright.env] blocks.
+  local tmp_out="/tmp/codex-config.$$.toml"
+  awk '
+    BEGIN { skip=0 }
+    /^\[mcp_servers\.playwright(\.env)?\]$/ { skip=1; next }
+    /^\[/ {
+      if (skip==1) { skip=0 }
+      print; next
+    }
+    { if (skip==0) print }
+  ' "$config_path" > "$tmp_out"
+
+  cat >> "$tmp_out" <<EOF
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--user-data-dir=$user_data_dir", "--init-page=$init_page_path"]
+startup_timeout_sec = 180
+
+[mcp_servers.playwright.env]
+DISPLAY = "127.0.0.1:0.0"
+LIBGL_ALWAYS_SOFTWARE = "1"
+NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
+EOF
+
+  mv "$tmp_out" "$config_path"
 }
 
 slot_port() {
@@ -182,6 +232,11 @@ write_slot_override() {
   mkdir -p "$slot_home" "$artifacts_dir"
   bootstrap_codex_home "$slot_home"
 
+  # Ensure Playwright MCP is configured for headed runs with persistent auth per slot pool.
+  # We use Playwright's official MCP server for robust auth persistence via a shared user-data-dir.
+  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile" "$REPO_ROOT/tools/pw-mcp-init-page.ts"
+
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
 
@@ -199,6 +254,7 @@ You are a Worker agent running inside worktree slot: $slot
 - BASE_URL=$base_url
 - ARTIFACTS_DIR=$artifacts_dir
 - Shared auth state (if present): $OPS_DIR/auth/storageState.json
+- Playwright MCP profile (persistent): $OPS_DIR/auth/pw-mcp-profile
 
 ## Definition of done
 - Non-UI tickets: \`./scripts/gate\` passes.
