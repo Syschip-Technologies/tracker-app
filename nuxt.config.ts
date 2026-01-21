@@ -176,6 +176,7 @@ export default defineNuxtConfig({
   experimental: {
     buildCache: false,
     payloadExtraction: false,
+    typescriptPlugin: true,
     defaults: {
       nuxtLink: {
         prefetchOn: { interaction: true },

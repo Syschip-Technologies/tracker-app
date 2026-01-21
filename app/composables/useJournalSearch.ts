@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import {
   JOURNAL_SEARCH_DEFAULT_LIMIT,
   JOURNAL_SEARCH_MIN_CHARS
@@ -20,17 +20,65 @@ export function useJournalSearch() {
   const loading = ref(false);
   const error = ref<string | null>(null);
   const lastQuery = ref('');
-  let controller: AbortController | null = null;
+  const params = ref<{ q: string; limit: number } | null>(null);
   let lastSearchId = 0;
   let activeSearchId = 0;
+
+  const isAbortError = (err: any) => {
+    return (
+      err?.name === 'AbortError' ||
+      err?.code === 'ABORT_ERR' ||
+      err?.cause?.name === 'AbortError' ||
+      err?.cause?.code === 'ABORT_ERR' ||
+      err?.statusCode === 499 ||
+      (typeof err?.message === 'string' && err.message.toLowerCase().includes('aborted'))
+    );
+  };
+
+  const { data, pending, refresh } = useAsyncData<SearchResponse>(
+    'journal.search',
+    async ({ signal }) => {
+      const p = params.value;
+      if (!p?.q) {
+        return { query: '', results: [] };
+      }
+      return await $fetch<SearchResponse>('/api/search/journal', {
+        query: { q: p.q, limit: p.limit },
+        signal
+      });
+    },
+    {
+      immediate: false,
+      default: () => ({ query: '', results: [] })
+    }
+  );
+
+  watch(pending, (value) => {
+    loading.value = value;
+  });
+
+  watch(
+    data,
+    (value) => {
+      if (!value) return;
+      // Only update UI if this corresponds to the most recent search call.
+      if (!params.value?.q || value.query !== params.value.q) return;
+      results.value = Array.isArray(value.results) ? value.results : [];
+      lastQuery.value = params.value.q;
+    },
+    { deep: false }
+  );
 
   const reset = () => {
     results.value = [];
     error.value = null;
     lastQuery.value = '';
-    if (controller) {
-      controller.abort();
-      controller = null;
+    params.value = null;
+    // Cancel any in-flight request and replace with an empty response.
+    try {
+      void refresh({ dedupe: 'cancel' });
+    } catch {
+      // ignore
     }
   };
 
@@ -41,43 +89,24 @@ export function useJournalSearch() {
       return [] as JournalSearchResult[];
     }
 
-    if (controller) {
-      controller.abort();
-    }
-
     const currentSearchId = ++lastSearchId;
     activeSearchId = currentSearchId;
-
-    const localController = new AbortController();
-    controller = localController;
-    loading.value = true;
     error.value = null;
+    params.value = { q: trimmed, limit };
 
     try {
-      const response = await $fetch<SearchResponse>('/api/search/journal', {
-        query: { q: trimmed, limit },
-        signal: localController.signal
-      });
+      await refresh({ dedupe: 'cancel' });
       if (activeSearchId !== currentSearchId) {
         // A newer search has started; ignore this result.
         return [] as JournalSearchResult[];
       }
-      results.value = response.results;
+      const response = data.value;
+      const list = response?.results ?? [];
+      results.value = list;
       lastQuery.value = trimmed;
-      return response.results;
+      return list;
     } catch (err: any) {
-      const isAbort =
-        localController.signal.aborted ||
-        err?.name === 'AbortError' ||
-        err?.code === 'ABORT_ERR' ||
-        err?.statusCode === 499 ||
-        (typeof err?.message === 'string' &&
-          err.message.toLowerCase().includes('aborted'));
-
-      if (isAbort) {
-        // Treat aborted/cancelled searches as a no-op.
-        return [] as JournalSearchResult[];
-      }
+      if (isAbortError(err)) return [] as JournalSearchResult[];
 
       if (activeSearchId !== currentSearchId) {
         // An error from an outdated search should not surface in the UI.
@@ -89,10 +118,6 @@ export function useJournalSearch() {
       console.error('[useJournalSearch] search failed for query:', trimmed, err);
       error.value = 'Search failed. Please try again.';
       return [] as JournalSearchResult[];
-    } finally {
-      if (activeSearchId === currentSearchId) {
-        loading.value = false;
-      }
     }
   };
 
