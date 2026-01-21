@@ -696,11 +696,23 @@ const recomputeVisibleCount = (containerWidth: number, options: { force?: boolea
   }
 };
 
-const syncEntriesForRange = async () => {
+const syncEntriesForWindow = async () => {
   const ids = (habits.value || []).map((h) => h.id);
   const days = allDays.value;
-  if (!ids.length || !days.length) return;
-  await fetchEntries(ids, { from: days[0], to: days[days.length - 1] });
+  const total = days.length;
+  const count = clampedVisibleCount.value;
+  if (!ids.length || !total || !count) return;
+
+  // Fetch a buffer around the current window so paging feels instant.
+  const BUFFER_WINDOWS = 2;
+  const startIdx = Math.max(0, windowStart.value - BUFFER_WINDOWS * count);
+  const endIdx = Math.min(total - 1, windowStart.value + (BUFFER_WINDOWS + 1) * count - 1);
+
+  const from = days[startIdx];
+  const to = days[endIdx];
+  if (!from || !to) return;
+
+  await fetchEntries(ids, { from, to });
 };
 
 onMounted(async () => {
@@ -736,8 +748,21 @@ onMounted(async () => {
 
   // Kick off entries fetch; on first load this is what should keep the
   // skeleton visible, but on view switches we want instant rendering.
-  void syncEntriesForRange();
+  void syncEntriesForWindow();
 });
+
+let entriesSyncTimer: ReturnType<typeof setTimeout> | null = null;
+watch(
+  () => [windowStart.value, clampedVisibleCount.value, habits.value.length] as const,
+  () => {
+    if (entriesSyncTimer) clearTimeout(entriesSyncTimer);
+    // Slight debounce so rapid left/right paging doesn't spam the API.
+    entriesSyncTimer = setTimeout(() => {
+      void syncEntriesForWindow();
+    }, 60);
+  },
+  { flush: 'post' }
+);
 
 watch(loading, async (isLoading, wasLoading) => {
   if (isLoading || !wasLoading) return;
