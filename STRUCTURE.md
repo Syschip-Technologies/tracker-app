@@ -69,13 +69,13 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 
 ## Database (schema + repositories)
 
-- Drizzle schema: `server/database/schema.ts`
-- DB client: `server/database/client.ts`
+- Drizzle schema: `server/db/schema.ts`
+- DB client: `server/db/client.ts`
 - Repositories:
-  - Habits: `server/database/repositories/habits.ts`
-  - Milestones: `server/database/repositories/milestones.ts`
-  - Preferences: `server/database/repositories/userPreferences.ts`
-- Migrations: `server/database/migrations/*.sql`
+  - Habits: `server/db/repositories/habits.ts`
+  - Milestones: `server/db/repositories/milestones.ts`
+  - Preferences: `server/db/repositories/userPreferences.ts`
+- Migrations: `server/db/migrations/*.sql`
 
 ## Domain logic (rules live here)
 

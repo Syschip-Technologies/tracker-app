@@ -1,11 +1,10 @@
 import { getDb } from '../client';
 import { dayHabits, days, habits } from '../schema';
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
-import type { D1Database } from '@cloudflare/workers-types';
 
 const nowIso = () => new Date().toISOString();
 const isDateKey = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -142,17 +141,20 @@ export async function fetchJournalMeta(userId: string): Promise<JournalMeta> {
   const cached = getInternalCache<JournalMeta>(cacheKey);
   if (cached) return cached;
 
-  const database = hubDatabase() as unknown as D1Database;
-  const earliest = await database
-    .prepare('select min(date) as earliestDate from days where user_id = ?')
-    .bind(userId)
-    .first<{ earliestDate: string | null }>();
+  const db = getDb();
+  const yearExpr = sql<string>`substr(${days.date}, 1, 4)`;
 
-  const yearsResult = await database
-    .prepare("select distinct substr(date, 1, 4) as year from days where user_id = ? order by year asc")
-    .bind(userId)
-    .all<{ year: string }>();
-  const yearRows = yearsResult?.results ?? [];
+  const [earliestRow] = await db
+    .select({ earliestDate: sql<string | null>`min(${days.date})` })
+    .from(days)
+    .where(eq(days.userId, userId));
+
+  const yearRows = await db
+    .select({ year: yearExpr })
+    .from(days)
+    .where(eq(days.userId, userId))
+    .groupBy(yearExpr)
+    .orderBy(asc(yearExpr));
 
   const yearsWithEntries = Array.from(
     new Set(
@@ -163,7 +165,7 @@ export async function fetchJournalMeta(userId: string): Promise<JournalMeta> {
   ).sort((a, b) => a - b);
 
   const payload: JournalMeta = {
-    earliestDate: earliest?.earliestDate ?? null,
+    earliestDate: earliestRow?.earliestDate ?? null,
     yearsWithEntries
   };
 

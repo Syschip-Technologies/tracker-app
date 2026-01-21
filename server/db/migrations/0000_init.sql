@@ -1,5 +1,5 @@
 -- Initial schema for preview/empty databases
--- Creates tables with composite primary keys matching server/database/schema.ts
+-- Creates tables with composite primary keys matching server/db/schema.ts
 
 PRAGMA foreign_keys=ON;
 

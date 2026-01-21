@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { reorderHabits } from '~~/server/database/repositories/habits';
+import { reorderHabits } from '~~/server/db/repositories/habits';
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event);

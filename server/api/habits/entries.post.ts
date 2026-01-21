@@ -1,6 +1,6 @@
 import { readBody, createError } from 'h3'
 import { requireUserId, disableCache } from '~~/server/utils/auth'
-import { listHabitEntriesBulk } from '~~/server/database/repositories/habits'
+import { listHabitEntriesBulk } from '~~/server/db/repositories/habits'
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)

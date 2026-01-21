@@ -1,5 +1,5 @@
 import { createError } from 'h3';
-import { deleteEvent } from '~~/server/database/repositories/milestones';
+import { deleteEvent } from '~~/server/db/repositories/milestones';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 
 export default defineEventHandler(async (event) => {

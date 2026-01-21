@@ -1,4 +1,4 @@
-import { listEvents, listPhases, listPlans } from '~~/server/database/repositories/milestones';
+import { listEvents, listPhases, listPlans } from '~~/server/db/repositories/milestones';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { milestonesPayloadSchema } from '~~/lib/domain/milestones';
 

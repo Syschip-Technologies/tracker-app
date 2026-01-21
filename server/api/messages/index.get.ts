@@ -1,10 +1,13 @@
+import { sql } from 'drizzle-orm'
+import { getDb } from '~~/server/db/client'
+
 export default eventHandler(async () => {
-  const db = hubDatabase()
+  const db = getDb()
 
   // TODO: move it a a Server Task
-  await db.exec('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, text TEXT, created_at INTEGER)')
+  await db.run(sql`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, text TEXT, created_at INTEGER)`)
 
-  const { results } = await db.prepare('SELECT * FROM messages ORDER BY created_at DESC').all()
+  const { results } = await db.run(sql`SELECT * FROM messages ORDER BY created_at DESC`)
 
   return results
 })

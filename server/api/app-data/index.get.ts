@@ -1,4 +1,4 @@
-import { fetchAppData } from '~~/server/database/repositories/appData';
+import { fetchAppData } from '~~/server/db/repositories/appData';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { getQuery } from 'h3';
 

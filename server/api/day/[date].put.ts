@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { upsertDayEntry } from '~~/server/database/repositories/appData';
+import { upsertDayEntry } from '~~/server/db/repositories/appData';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 

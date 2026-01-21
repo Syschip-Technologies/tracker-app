@@ -1,5 +1,5 @@
 import { disableCache, requireUserId } from '~~/server/utils/auth';
-import { getDb } from '~~/server/database/client';
+import { getDb } from '~~/server/db/client';
 import { sql } from 'drizzle-orm';
 import {
   JOURNAL_SEARCH_MIN_CHARS,

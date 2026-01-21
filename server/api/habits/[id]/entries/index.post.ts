@@ -1,5 +1,5 @@
 import { createError, readBody } from 'h3';
-import { createHabitEntry } from '~~/server/database/repositories/habits';
+import { createHabitEntry } from '~~/server/db/repositories/habits';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { habitEntryInputSchema } from '~~/lib/domain/habits';
 

@@ -1,5 +1,5 @@
 import { createError, readBody } from 'h3';
-import { updatePlan } from '~~/server/database/repositories/milestones';
+import { updatePlan } from '~~/server/db/repositories/milestones';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { milestonePlanUpdateSchema } from '~~/lib/domain/milestones';
 
