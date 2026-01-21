@@ -145,11 +145,6 @@ export default defineNuxtConfig({
     blob: true,
     cache: true
   },
-  $development: {
-    hub: {
-      remote: true
-    }
-  },
   supabase: {
     redirect: false,
     redirectOptions: {
@@ -206,7 +201,9 @@ export default defineNuxtConfig({
         }
       },
     },
-    preset: 'cloudflare-module',
+    // In local `pnpm dev`, we run on Node (no Cloudflare bindings available).
+    // Use `cloudflare-module` only for build/deploy.
+    preset: process.env.NODE_ENV === 'development' ? 'node-server' : 'cloudflare-module',
     alias: {
       'node:path': 'pathe',
       path: 'pathe'
