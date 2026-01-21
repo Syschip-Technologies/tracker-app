@@ -16,7 +16,17 @@ if [[ -z "${REPO_ROOT}" ]]; then
 fi
 cd "$REPO_ROOT"
 
-CACHE_DIR="$REPO_ROOT/.git/.agent-cache"
+# In worktrees, .git is a file, not a directory. Use the common git dir.
+GIT_COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+if [[ -z "${GIT_COMMON_DIR}" ]]; then
+  echo "Error: failed to locate git common dir." >&2
+  exit 1
+fi
+if [[ "${GIT_COMMON_DIR}" != /* ]]; then
+  GIT_COMMON_DIR="$REPO_ROOT/$GIT_COMMON_DIR"
+fi
+
+CACHE_DIR="$GIT_COMMON_DIR/.agent-cache"
 mkdir -p "$CACHE_DIR"
 
 # --- agent detection: env > per-TTY stable id > fallback ---
@@ -87,4 +97,3 @@ git commit -m "agent:${AGENT_NAME} run:${RUN_ID} ${SUMMARY}"
 git notes add -m "agent=${AGENT_NAME}; run=${RUN_ID}" HEAD || true
 
 echo "Committed atomic run for ${AGENT_NAME} (run ${RUN_ID})."
-
