@@ -9,14 +9,39 @@ type ChartMeta = {
 const CHART_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export function useHabitChartCache() {
+  const nuxtApp = useNuxtApp();
+  const requestFetch = useRequestFetch();
   const metaByHabitId = useState<Record<string, ChartMeta>>('habits.chart.meta', () => ({}));
   const configsByHabitId = useState<Record<string, HabitConfigVersion[]>>('habits.chart.configs', () => ({}));
 
   const metaFetchedAt = useState<Record<string, number>>('habits.chart.metaFetchedAt', () => ({}));
   const configsFetchedAt = useState<Record<string, number>>('habits.chart.configsFetchedAt', () => ({}));
 
-  const inFlight = useState<Record<string, Promise<void> | null>>('habits.chart.inFlight', () => ({}));
   const errorByHabitId = useState<Record<string, string | null>>('habits.chart.error', () => ({}));
+
+  // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
+  // Keep in-flight requests on the Nuxt app instance (per-request on SSR, persistent on client).
+  const inflightKey = '__trackerHabitChartInFlight';
+  const getInFlightMap = (): Record<string, Promise<void>> => {
+    const holder = nuxtApp as unknown as Record<string, unknown>;
+    const existing = holder[inflightKey];
+    if (existing && typeof existing === 'object') {
+      return existing as Record<string, Promise<void>>;
+    }
+    const map: Record<string, Promise<void>> = {};
+    holder[inflightKey] = map;
+    return map;
+  };
+  const getInFlight = (habitId: string): Promise<void> | null => {
+    if (!habitId) return null;
+    return getInFlightMap()[habitId] ?? null;
+  };
+  const setInFlight = (habitId: string, p: Promise<void> | null) => {
+    if (!habitId) return;
+    const map = getInFlightMap();
+    if (p) map[habitId] = p;
+    else delete map[habitId];
+  };
 
   const isFresh = (ts: number | undefined) => {
     if (!ts) return false;
@@ -26,7 +51,7 @@ export function useHabitChartCache() {
   const ensureLoaded = async (habitId: string, opts: { force?: boolean } = {}) => {
     if (!habitId) return;
 
-    const inflight = inFlight.value[habitId];
+    const inflight = getInFlight(habitId);
     if (inflight) return inflight;
 
     const hasMeta = !!metaByHabitId.value[habitId];
@@ -43,8 +68,8 @@ export function useHabitChartCache() {
     const p = (async () => {
       try {
         const [metaRes, cfgRes] = await Promise.all([
-          $fetch<ChartMeta>(`/api/habits/${habitId}/chart-meta`),
-          $fetch<HabitConfigVersion[]>(`/api/habits/${habitId}/configs`)
+          requestFetch<ChartMeta>(`/api/habits/${habitId}/chart-meta`),
+          requestFetch<HabitConfigVersion[]>(`/api/habits/${habitId}/configs`)
         ]);
 
         metaByHabitId.value = { ...metaByHabitId.value, [habitId]: metaRes };
@@ -57,11 +82,11 @@ export function useHabitChartCache() {
         const msg = (e?.data as any)?.message || e?.message || 'Failed to load chart data';
         errorByHabitId.value = { ...errorByHabitId.value, [habitId]: msg };
       } finally {
-        inFlight.value = { ...inFlight.value, [habitId]: null };
+        setInFlight(habitId, null);
       }
     })();
 
-    inFlight.value = { ...inFlight.value, [habitId]: p };
+    setInFlight(habitId, p);
     await p;
   };
 
@@ -73,4 +98,3 @@ export function useHabitChartCache() {
 
   return { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded, invalidate };
 }
-
