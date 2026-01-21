@@ -312,14 +312,18 @@ open_in_new_terminal() {
   # In WSL, prefer Windows Terminal (most reliable and visible).
   if is_wsl && command -v wt.exe >/dev/null 2>&1; then
     local tmp="/tmp/agent-start.$$.sh"
+    local title_q
+    title_q="$(printf '%q' "$title")"
     cat >"$tmp" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
+TITLE=$title_q
+printf '\033]0;%s\007' "\$TITLE"
 $cmd
 EOF
     chmod +x "$tmp" || true
     # Use an interactive login shell so user env (e.g. nvm/node/codex) is available.
-    try_spawn wt.exe new-tab --title "$title" wsl.exe -e bash -lic "printf '\033]0;%s\007' '$title'; bash \"$tmp\"" && return 0
+    try_spawn wt.exe new-tab --title "$title" wsl.exe -e bash -lic "$tmp" && return 0
   fi
 
   local zutty_path term_alt_path
