@@ -25,6 +25,7 @@ artifacts
 _wt
 playwright/.auth
 .agent-commit.lock
+/.serena/
 
 # Playwright output
 playwright-report
@@ -53,7 +54,6 @@ CLAUDE.md
 build-state-diff.patch
 database.sql
 /markdowner
-/.serena
 /*.png
 
 # Slot reservations (local state)
