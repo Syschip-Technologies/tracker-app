@@ -319,7 +319,7 @@ $cmd
 EOF
     chmod +x "$tmp" || true
     # Use an interactive login shell so user env (e.g. nvm/node/codex) is available.
-    try_spawn wt.exe new-tab wsl.exe -e bash -lic "bash \"$tmp\"" && return 0
+    try_spawn wt.exe new-tab --title "$title" wsl.exe -e bash -lic "printf '\033]0;%s\007' '$title'; bash \"$tmp\"" && return 0
   fi
 
   local zutty_path term_alt_path
@@ -381,7 +381,7 @@ cmd_start_worker() {
 
   persist_ticket_slot "$tid" "$slot"
 
-  local title="Worker $slot — $tid"
+  local title="${slot}-${tid}"
   local run_cmd
   local wt_path cache_root cache_xdg
   wt_path="$WT_BASE/$slot"
