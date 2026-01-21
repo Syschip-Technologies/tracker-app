@@ -32,6 +32,12 @@ const CF_DATABASE_ID =
 
 const DEV_D1_HTTP_ENABLED = isDev && Boolean(CF_ACCOUNT_ID && CF_API_TOKEN && CF_DATABASE_ID)
 
+if (isDev && !DEV_D1_HTTP_ENABLED) {
+  throw new Error(
+    'Missing Cloudflare D1 HTTP env vars for local dev. Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, and CLOUDFLARE_DATABASE_ID (or NUXT_HUB_CLOUDFLARE_* equivalents).'
+  )
+}
+
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
   'FunctionRegion',
@@ -168,7 +174,7 @@ export default defineNuxtConfig({
   hub: {
     // In dev (node-server) we can connect to the preview D1 over HTTP.
     // In prod builds (cloudflare-module) NuxtHub uses the `DB` binding automatically.
-    db: DEV_D1_HTTP_ENABLED
+    db: isDev
       ? {
         dialect: 'sqlite',
         driver: 'd1-http',
