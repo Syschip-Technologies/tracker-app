@@ -523,7 +523,7 @@ cmd_start() {
   if [[ -z "$(git -C "$wt_path" status --porcelain)" ]]; then
     echo "Syncing $base into $branch in $slot..."
     set +e
-    git -C "$wt_path" merge --no-edit "$base"
+    git -C "$wt_path" merge --no-edit --autostash "$base"
     local rc=$?
     set -e
     if [[ $rc -ne 0 ]]; then
@@ -620,7 +620,7 @@ cmd_sync() {
 
   echo "Merging $base into current branch in $slot..."
   set +e
-  git -C "$wt_path" merge --no-edit "$base"
+  git -C "$wt_path" merge --no-edit --autostash "$base"
   local rc=$?
   set -e
 
