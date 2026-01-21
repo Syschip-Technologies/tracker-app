@@ -1,16 +1,36 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
-// Local dev should always use the staging/preview backend unless explicitly overridden.
-const DEFAULT_DEV_HUB_PROJECT_URL = 'https://81570b06-tracker-app-preview.rohitsathish.workers.dev'
-if (process.env.NODE_ENV !== 'production' && !process.env.NUXT_HUB_PROJECT_URL) {
-  process.env.NUXT_HUB_PROJECT_URL = DEFAULT_DEV_HUB_PROJECT_URL
+import { readFileSync } from 'node:fs'
+
+const isDev = process.env.NODE_ENV === 'development'
+
+const readDatabaseIdFromWrangler = (path: string) => {
+  try {
+    // JSONC-safe: parse via regex instead of JSON.parse.
+    const raw = readFileSync(path, 'utf8')
+    const m = raw.match(/"database_id"\s*:\s*"([^"]+)"/)
+    return m?.[1] ?? null
+  } catch {
+    return null
+  }
 }
 
-const stripTrailingSlash = (value: string) => value.replace(/\/+$/g, '')
-const DEV_REMOTE_PROJECT_URL =
-  process.env.NODE_ENV === 'development' && process.env.NUXT_HUB_PROJECT_URL
-    ? stripTrailingSlash(process.env.NUXT_HUB_PROJECT_URL)
-    : null
+const CF_ACCOUNT_ID =
+  process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID ||
+  process.env.CLOUDFLARE_ACCOUNT_ID ||
+  null
+
+const CF_API_TOKEN =
+  process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN ||
+  process.env.CLOUDFLARE_API_TOKEN ||
+  null
+
+const CF_DATABASE_ID =
+  process.env.NUXT_HUB_CLOUDFLARE_DATABASE_ID ||
+  process.env.CLOUDFLARE_DATABASE_ID ||
+  (isDev ? readDatabaseIdFromWrangler('wrangler.staging.jsonc') : null)
+
+const DEV_D1_HTTP_ENABLED = isDev && Boolean(CF_ACCOUNT_ID && CF_API_TOKEN && CF_DATABASE_ID)
 
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
@@ -146,7 +166,19 @@ export default defineNuxtConfig({
     ],
   },
   hub: {
-    db: 'sqlite',
+    // In dev (node-server) we can connect to the preview D1 over HTTP.
+    // In prod builds (cloudflare-module) NuxtHub uses the `DB` binding automatically.
+    db: DEV_D1_HTTP_ENABLED
+      ? {
+        dialect: 'sqlite',
+        driver: 'd1-http',
+        connection: {
+          accountId: CF_ACCOUNT_ID!,
+          apiToken: CF_API_TOKEN!,
+          databaseId: CF_DATABASE_ID!,
+        },
+      }
+      : 'sqlite',
     kv: true,
     blob: true,
     cache: true
@@ -190,21 +222,6 @@ export default defineNuxtConfig({
     experimental: {
       openAPI: false,
     },
-    // When running `pnpm dev` (node-server), use the preview Worker as the
-    // data backend so existing D1/KV/R2 content shows up (and writes persist).
-    // Keep auth routes local.
-    routeRules: DEV_REMOTE_PROJECT_URL
-      ? {
-        '/api/app-data': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/app-data` } },
-        '/api/day/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/day/**` } },
-        '/api/journal/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/journal/**` } },
-        '/api/search/journal': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/search/journal` } },
-        '/api/habits/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/habits/**` } },
-        '/api/preferences': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/preferences` } },
-        '/api/milestones/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/milestones/**` } },
-        '/api/demo/**': { proxy: { to: `${DEV_REMOTE_PROJECT_URL}/api/demo/**` } },
-      }
-      : {},
     hooks: {
       'rollup:before': (_nitro, config) => {
         const previousOnWarn = config.onwarn
