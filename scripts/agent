@@ -12,6 +12,8 @@ WT_BASE="${WT_BASE:-"$REPO_ROOT/_wt"}"
 OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
 
+SLOT_BASE_BRANCH_PREFIX="${SLOT_BASE_BRANCH_PREFIX:-slot-ws}"
+
 CODEX_HOME_ROOT="${CODEX_HOME_ROOT:-"$OPS_DIR/codex-home"}"
 PLANNER_CODEX_HOME="${PLANNER_CODEX_HOME:-"$CODEX_HOME_ROOT/planner"}"
 GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
@@ -66,6 +68,11 @@ slot_port() {
     w5) echo "3105" ;;
     *) echo "" ;;
   esac
+}
+
+slot_base_branch() {
+  local slot="$1"
+  echo "$SLOT_BASE_BRANCH_PREFIX/$slot"
 }
 
 base_branch() {
@@ -219,7 +226,7 @@ is_slot_clean_and_free() {
   [[ -d "$wt_path" ]] || return 1
   local br
   br="$(git -C "$wt_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
-  [[ "$br" == "slot/$slot" ]] || return 1
+  [[ "$br" == "$(slot_base_branch "$slot")" ]] || return 1
   [[ -z "$(git -C "$wt_path" status --porcelain 2>/dev/null || true)" ]] || return 1
   return 0
 }
@@ -354,7 +361,7 @@ cmd_start_worker() {
   fi
 
   if [[ -z "$slot" ]]; then
-    echo "No clean free slot found (expected branch slot/<wN> with clean working tree)."
+    echo "No clean free slot found (expected branch $(slot_base_branch w1 | sed 's|/w1$|/<wN>|') with clean working tree)."
     echo "Pick one explicitly:"
     echo "  ./scripts/agent start-worker $tid w1"
     return 1
@@ -404,12 +411,14 @@ cmd_init() {
 
   for s in "${SLOTS[@]}"; do
     local path="$WT_BASE/$s"
+    local slot_branch
+    slot_branch="$(slot_base_branch "$s")"
     bootstrap_codex_home "$CODEX_HOME_ROOT/$s"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
     else
-      echo "Creating worktree $s at $path (branch slot/$s) from $base"
-      git worktree add -b "slot/$s" "$path" "$base" >/dev/null
+      echo "Creating worktree $s at $path (branch $slot_branch) from $base"
+      git worktree add -b "$slot_branch" "$path" "$base" >/dev/null
     fi
 
     # Share node_modules from integration checkout to avoid repeated installs per slot.
