@@ -5,18 +5,21 @@ import { resolve } from 'pathe'
 const isDev = process.env.NODE_ENV === 'development'
 
 // Local dev runs on Node, so Cloudflare bindings are unavailable.
-// We connect to the remote preview D1 over HTTP to avoid any local sqlite DB.
+// To avoid local sqlite/KV in dev, we use Cloudflare HTTP drivers.
 const CF_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || null
 const CF_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || null
 const CF_DATABASE_ID = process.env.CLOUDFLARE_DATABASE_ID || null
-
-const DEV_HUB_DB_ALIAS = isDev ? resolve(process.cwd(), 'server/db/d1-http') : null
 
 if (isDev && (!CF_ACCOUNT_ID || !CF_API_TOKEN || !CF_DATABASE_ID)) {
   throw new Error(
     'Missing Cloudflare D1 HTTP env vars for local dev. Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, and CLOUDFLARE_DATABASE_ID.'
   )
 }
+
+// Local dev runs on Node, so Cloudflare bindings are unavailable.
+// We override `hub:db` to use a D1 HTTP implementation to avoid any local sqlite.
+const DEV_HUB_DB_ALIAS = isDev ? resolve(process.cwd(), 'server/db/d1-http') : null
+const DEV_HUB_KV_ALIAS = isDev ? resolve(process.cwd(), 'server/hub/kv-http') : null
 
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
@@ -157,6 +160,16 @@ export default defineNuxtConfig({
     blob: true,
     cache: true,
   },
+  $development: {
+    hub: {
+      // Disable NuxtHub's local dev sqlite DB so we don't create/maintain a local database.
+      // We provide `hub:db` via Nitro alias (D1 HTTP) instead.
+      db: false,
+      // Disable NuxtHub's local KV/Cache so local dev uses Cloudflare KV over HTTP.
+      kv: false,
+      cache: false,
+    },
+  },
 
   supabase: {
     redirect: false,
@@ -221,7 +234,8 @@ export default defineNuxtConfig({
     alias: {
       'node:path': 'pathe',
       path: 'pathe',
-      ...(DEV_HUB_DB_ALIAS ? { 'hub:db': DEV_HUB_DB_ALIAS } : {})
+      ...(DEV_HUB_DB_ALIAS ? { 'hub:db': DEV_HUB_DB_ALIAS } : {}),
+      ...(DEV_HUB_KV_ALIAS ? { 'hub:kv': DEV_HUB_KV_ALIAS } : {}),
     },
     externals: {
       inline: ['picomatch']
