@@ -1,6 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
 import { readFileSync } from 'node:fs'
+import { resolve } from 'pathe'
 
 const isDev = process.env.NODE_ENV === 'development'
 
@@ -31,6 +32,7 @@ const CF_DATABASE_ID =
   (isDev ? readDatabaseIdFromWrangler('wrangler.staging.jsonc') : null)
 
 const DEV_D1_HTTP_ENABLED = isDev && Boolean(CF_ACCOUNT_ID && CF_API_TOKEN && CF_DATABASE_ID)
+const DEV_HUB_DB_ALIAS = isDev ? resolve(process.cwd(), 'server/db/d1-http') : null
 
 if (isDev && !DEV_D1_HTTP_ENABLED) {
   throw new Error(
@@ -223,6 +225,7 @@ export default defineNuxtConfig({
       },
     },
   },
+
   nitro: {
     compressPublicAssets: true,
     experimental: {
@@ -250,7 +253,8 @@ export default defineNuxtConfig({
     preset: process.env.NODE_ENV === 'development' ? 'node-server' : 'cloudflare-module',
     alias: {
       'node:path': 'pathe',
-      path: 'pathe'
+      path: 'pathe',
+      ...(DEV_HUB_DB_ALIAS ? { 'hub:db': DEV_HUB_DB_ALIAS } : {})
     },
     externals: {
       inline: ['picomatch']
