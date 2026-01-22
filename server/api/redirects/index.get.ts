@@ -1,3 +1,4 @@
 export default eventHandler(async () => {
-  return (await hubKV().get('redirects') || {})
+  const { kv } = await import('hub:kv')
+  return (await kv.get('redirects') || {})
 })

@@ -1,5 +1,6 @@
 export default eventHandler(async (event) => {
-  return hubBlob().handleUpload(event, {
+  const { blob } = await import('hub:blob')
+  return blob.handleUpload(event, {
     multiple: false,
     ensure: {
       maxSize: '8MB',

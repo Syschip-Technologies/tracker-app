@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Preview Worker (deploy from dev)
+  // Uses the existing "*-preview" resources for isolation from production.
+  "name": "offline-review-32",
+
+  // Nuxt/Nitro (cloudflare-module) output
+  "main": ".output/server/index.mjs",
+  "assets": { "directory": ".output/public" },
+
+  "compatibility_date": "2025-04-25",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "offline-review-23",
+      "database_id": "00000000-0000-4000-8000-000000000020"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "00000000000000000000000000000026"
+    },
+    {
+      "binding": "CACHE",
+      "id": "00000000000000000000000000000028"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BLOB",
+      "bucket_name": "offline-review-17"
+    }
+  ]
+}
+
