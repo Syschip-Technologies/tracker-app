@@ -43,3 +43,4 @@ _wt
 artifacts/playwright
 markdowner/ui_snapshot_*.md
 markdowner/snapshot_full_*.md
+tickets/.reservations
