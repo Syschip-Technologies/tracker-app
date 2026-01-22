@@ -12,17 +12,6 @@ if (isDev && (!HUB_PROJECT_URL_PROD || !HUB_PROJECT_URL_PREVIEW || !HUB_PROJECT_
   )
 }
 
-if (isDev && !process.env.NUXT_HUB_REMOTE) {
-  // Default to preview so local dev never mutates prod data.
-  process.env.NUXT_HUB_REMOTE = 'preview'
-}
-
-const hubProjectUrl = ({ env }: { env?: 'production' | 'preview'; branch?: string }) => {
-  if (env === 'preview') {
-    return HUB_PROJECT_URL_PREVIEW!
-  }
-  return HUB_PROJECT_URL_PROD!
-}
 
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
@@ -163,11 +152,11 @@ export default defineNuxtConfig({
     blob: true,
     cache: true,
   },
-  // Remote storage is opt-in via `--remote` (or by setting `NUXT_HUB_REMOTE`).
-  // We provide `projectUrl` mapping so NuxtHub can route to preview/prod.
+  // Use NuxtHub remote storage in local dev (preview backend by default).
   $development: {
     hub: {
-      projectUrl: hubProjectUrl,
+      remote: 'preview',
+      projectUrl: HUB_PROJECT_URL_PREVIEW,
     },
   },
   supabase: {
