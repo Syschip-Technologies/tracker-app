@@ -88,6 +88,7 @@ Set these in **both** places (for both preview + prod Workers Builds):
 Optional:
 - `NUXT_HUB_CLOUDFLARE_ACCOUNT_ID` (only needed for Node local dev against remote D1/KV)
 - `NUXT_HUB_CLOUDFLARE_API_TOKEN` (same; keep local-only)
+- `NUXT_HUB_R2_ACCESS_KEY_ID` / `NUXT_HUB_R2_SECRET_ACCESS_KEY` (only needed for Node local dev against remote R2)
 
 Done when:
 - Workers logs do **not** show: “Missing supabase url / publishable key”
