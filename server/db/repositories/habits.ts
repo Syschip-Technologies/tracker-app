@@ -36,8 +36,14 @@ async function ensureHabitsSortOrderColumn() {
   const database = getDb();
 
   const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
-  const columns = unwrapRows<{ name?: string }>(info);
-  const hasSortOrder = columns.some((col) => col?.name === 'sort_order');
+  const columns = unwrapRows<unknown>(info);
+  const hasSortOrder = columns.some((col) => {
+    if (!col) return false;
+    if (Array.isArray(col)) {
+      return col[1] === 'sort_order';
+    }
+    return (col as { name?: string }).name === 'sort_order';
+  });
 
   if (!hasSortOrder) {
     // Runtime safeguard: ensure schema is usable even if migrations haven't run yet.
