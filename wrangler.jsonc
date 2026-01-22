@@ -5,8 +5,8 @@
   "name": "tracker-app",
 
   // Nuxt/Nitro (cloudflare-module) output
-  "main": "dist/server/index.mjs",
-  "assets": { "directory": "dist/public" },
+  "main": ".output/server/index.mjs",
+  "assets": { "directory": ".output/public" },
 
   "compatibility_date": "2025-04-25",
   "compatibility_flags": ["nodejs_compat"],

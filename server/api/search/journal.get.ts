@@ -1,5 +1,6 @@
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 import { getDb } from '~~/server/db/client';
+import { unwrapRows } from '~~/server/db/utils';
 import { sql } from 'drizzle-orm';
 import {
   JOURNAL_SEARCH_MIN_CHARS,
@@ -86,7 +87,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Search temporarily unavailable. Please try again.' });
   }
 
-  const rows: SearchRow[] = (result as { results?: SearchRow[] } | null)?.results ?? [];
+  const rows: SearchRow[] = unwrapRows<SearchRow>(result);
 
   const payload = rows.map((row) => ({
     date: row.date,

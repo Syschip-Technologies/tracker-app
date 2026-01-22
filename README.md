@@ -5,7 +5,7 @@ A fast daily tracker built with Nuxt 4 + Nuxt UI, backed by NuxtHub storage on C
 ## Setup
 
 Prereqs: Node + pnpm, a Supabase project (`SUPABASE_URL`, `SUPABASE_KEY`).
-For remote dev storage, set `NUXT_HUB_PROJECT_URL` to the preview Worker URL.
+For local dev against the remote preview D1/KV, set `NUXT_HUB_CLOUDFLARE_ACCOUNT_ID` and `NUXT_HUB_CLOUDFLARE_API_TOKEN` (see `.env.example`).
 For Cloudflare deploys, set Supabase values as Worker secrets (they are read at runtime).
 
 ```bash

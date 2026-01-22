@@ -1,7 +1,89 @@
-import { db } from 'hub:db';
+import { drizzle as drizzleD1 } from 'drizzle-orm/d1';
+import { drizzle as drizzleSqliteProxy } from 'drizzle-orm/sqlite-proxy';
+import { useRuntimeConfig } from '#imports';
+import * as schema from './schema';
 
-export function getDb() {
-  return db;
+type D1Binding = {
+  prepare: (...args: any[]) => any;
+};
+
+let cachedDb: any;
+
+function resolveD1Binding(): D1Binding | null {
+  const binding =
+    (process.env as any).DB ||
+    (globalThis as any).__env__?.DB ||
+    (globalThis as any).DB;
+
+  if (binding && typeof binding.prepare === 'function') {
+    return binding as D1Binding;
+  }
+
+  return null;
 }
 
-export type DbClient = typeof db;
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`[db] Missing required env var ${name}`);
+  }
+  return value;
+}
+
+export function getDb() {
+  if (cachedDb) {
+    return cachedDb;
+  }
+
+  const d1 = resolveD1Binding();
+  if (d1) {
+    cachedDb = drizzleD1(d1 as any, { schema });
+    return cachedDb;
+  }
+
+  const config = useRuntimeConfig();
+  const databaseId = String(config.hubRemoteDev?.previewD1DatabaseId || '').trim();
+  if (!databaseId) {
+    throw new Error('[db] Missing runtimeConfig.hubRemoteDev.previewD1DatabaseId');
+  }
+
+  const accountId = requireEnv('NUXT_HUB_CLOUDFLARE_ACCOUNT_ID');
+  const apiToken = requireEnv('NUXT_HUB_CLOUDFLARE_API_TOKEN');
+
+  cachedDb = drizzleSqliteProxy(async (sql, params, method) => {
+    if (method === 'values') method = 'all';
+
+    const response: any = await $fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/raw`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: { sql, params },
+      },
+    );
+
+    const { errors, success, result } = response ?? {};
+    if (errors?.length > 0 || !success) {
+      throw new Error(`[db] D1 HTTP error: ${JSON.stringify({ errors, success })}`);
+    }
+
+    const queryResult = Array.isArray(result) ? result[0] : null;
+    if (!queryResult?.success) {
+      throw new Error('[db] D1 HTTP error: query failed');
+    }
+
+    const rows = queryResult.results?.rows || [];
+    if (method === 'get') {
+      return { rows: rows.length ? rows[0] : [] };
+    }
+
+    return { rows };
+  }, { schema });
+
+  return cachedDb;
+}
+
+export type DbClient = ReturnType<typeof getDb>;

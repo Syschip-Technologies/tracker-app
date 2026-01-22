@@ -1,25 +1,50 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
-import { resolve } from 'pathe'
+import { readFileSync } from 'node:fs'
 
-const isDev = process.env.NODE_ENV === 'development'
+const isLocalDev =
+  process.env.npm_lifecycle_event === 'dev' ||
+  process.env.NUXT_COMMAND === 'dev' ||
+  process.argv.includes('dev')
 
-// Local dev runs on Node, so Cloudflare bindings are unavailable.
-// To avoid local sqlite/KV in dev, we use Cloudflare HTTP drivers.
-const CF_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || null
-const CF_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || null
-const CF_DATABASE_ID = process.env.CLOUDFLARE_DATABASE_ID || null
+const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
+const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
 
-if (isDev && (!CF_ACCOUNT_ID || !CF_API_TOKEN || !CF_DATABASE_ID)) {
+const readWranglerJsonc = (url: URL) => readFileSync(url, 'utf-8')
+const stripJsonc = (value: string) =>
+  value
+    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+    .replaceAll(/(^|\s)\/\/.*$/gm, '')
+
+const extractWranglerBindingValue = (
+  jsonc: string,
+  binding: string,
+  key: 'database_id' | 'id' | 'bucket_name'
+) => {
+  const cleaned = stripJsonc(jsonc)
+  const re = new RegExp(
+    `"binding"\\s*:\\s*"${binding}"[\\s\\S]*?"${key}"\\s*:\\s*"([^"]+)"`,
+    'm'
+  )
+  return re.exec(cleaned)?.[1] ?? null
+}
+
+const previewWranglerJsonc = readWranglerJsonc(new URL('./wrangler.staging.jsonc', import.meta.url))
+const previewD1DatabaseId = extractWranglerBindingValue(previewWranglerJsonc, 'DB', 'database_id')
+const previewKvNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'KV', 'id')
+const previewCacheNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'CACHE', 'id')
+
+if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
   throw new Error(
-    'Missing Cloudflare D1 HTTP env vars for local dev. Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, and CLOUDFLARE_DATABASE_ID.'
+    'Missing Cloudflare credentials for local remote dev. Set NUXT_HUB_CLOUDFLARE_ACCOUNT_ID and NUXT_HUB_CLOUDFLARE_API_TOKEN.'
   )
 }
 
-// Local dev runs on Node, so Cloudflare bindings are unavailable.
-// We override `hub:db` to use a D1 HTTP implementation to avoid any local sqlite.
-const DEV_HUB_DB_ALIAS = isDev ? resolve(process.cwd(), 'server/db/d1-http') : null
-const DEV_HUB_KV_ALIAS = isDev ? resolve(process.cwd(), 'server/hub/kv-http') : null
+if (isLocalDev && (!previewD1DatabaseId || !previewKvNamespaceId || !previewCacheNamespaceId)) {
+  throw new Error(
+    'Missing preview Cloudflare binding IDs in wrangler.staging.jsonc. Expected D1 binding DB, KV binding KV and CACHE.'
+  )
+}
 
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
@@ -155,19 +180,18 @@ export default defineNuxtConfig({
     ],
   },
   hub: {
-    db: 'sqlite',
-    kv: true,
+    // In local `pnpm dev`, we must never use local sqlite/KV/cache.
+    // DB + KV/CACHE are wired separately (see `runtimeConfig.hubRemoteDev` and `nitro.storage`).
+    db: isLocalDev ? false : 'sqlite',
+    kv: isLocalDev ? false : true,
     blob: true,
-    cache: true,
+    cache: isLocalDev ? false : true,
   },
-  $development: {
-    hub: {
-      // Disable NuxtHub's local dev sqlite DB so we don't create/maintain a local database.
-      // We provide `hub:db` via Nitro alias (D1 HTTP) instead.
-      db: false,
-      // Disable NuxtHub's local KV/Cache so local dev uses Cloudflare KV over HTTP.
-      kv: false,
-      cache: false,
+  runtimeConfig: {
+    hubRemoteDev: {
+      previewD1DatabaseId: previewD1DatabaseId ?? '',
+      previewKvNamespaceId: previewKvNamespaceId ?? '',
+      previewCacheNamespaceId: previewCacheNamespaceId ?? '',
     },
   },
 
@@ -211,6 +235,24 @@ export default defineNuxtConfig({
     experimental: {
       openAPI: false,
     },
+    ...(isLocalDev
+      ? {
+          storage: {
+            kv: {
+              driver: 'cloudflare-kv-http',
+              accountId: CLOUDFLARE_ACCOUNT_ID!,
+              apiToken: CLOUDFLARE_API_TOKEN!,
+              namespaceId: previewKvNamespaceId!,
+            },
+            cache: {
+              driver: 'cloudflare-kv-http',
+              accountId: CLOUDFLARE_ACCOUNT_ID!,
+              apiToken: CLOUDFLARE_API_TOKEN!,
+              namespaceId: previewCacheNamespaceId!,
+            },
+          },
+        }
+      : {}),
     hooks: {
       'rollup:before': (_nitro, config) => {
         const previousOnWarn = config.onwarn
@@ -230,12 +272,10 @@ export default defineNuxtConfig({
     },
     // In local `pnpm dev`, we run on Node (no Cloudflare bindings available).
     // Use `cloudflare-module` only for build/deploy.
-    preset: process.env.NODE_ENV === 'development' ? 'node-server' : 'cloudflare-module',
+    preset: isLocalDev ? 'node-server' : 'cloudflare-module',
     alias: {
       'node:path': 'pathe',
       path: 'pathe',
-      ...(DEV_HUB_DB_ALIAS ? { 'hub:db': DEV_HUB_DB_ALIAS } : {}),
-      ...(DEV_HUB_KV_ALIAS ? { 'hub:kv': DEV_HUB_KV_ALIAS } : {}),
     },
     externals: {
       inline: ['picomatch']
