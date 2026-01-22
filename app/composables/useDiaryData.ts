@@ -326,7 +326,7 @@ export function useJournalData() {
         return;
       }
 
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      if (event === 'SIGNED_IN') {
         resetLocal();
         try {
           await loadData({ silent: true, force: true });

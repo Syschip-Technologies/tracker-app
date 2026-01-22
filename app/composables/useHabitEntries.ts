@@ -152,7 +152,7 @@ export function useHabitEntries() {
         return;
       }
 
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      if (event === 'SIGNED_IN') {
         resetLocal();
       }
     });

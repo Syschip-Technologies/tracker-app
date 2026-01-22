@@ -565,7 +565,7 @@ export function useHabitsApi() {
         return;
       }
 
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      if (event === 'SIGNED_IN') {
         resetLocal();
         try {
           await refresh({ silent: true, force: true });
