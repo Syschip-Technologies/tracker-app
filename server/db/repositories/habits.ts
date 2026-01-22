@@ -35,19 +35,35 @@ async function ensureHabitsSortOrderColumn() {
   if (habitsSortOrderEnsured) return;
   const database = getDb();
 
-  const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
-  const columns = unwrapRows<unknown>(info);
-  const hasSortOrder = columns.some((col) => {
-    if (!col) return false;
-    if (Array.isArray(col)) {
-      return col[1] === 'sort_order';
-    }
-    return (col as { name?: string }).name === 'sort_order';
-  });
+  let hasSortOrder = false;
+  try {
+    const info = await database.run(sql.raw(`PRAGMA table_info('habits')`));
+    const columns = unwrapRows<unknown>(info);
+    hasSortOrder = columns.some((col) => {
+      if (!col) return false;
+      if (Array.isArray(col)) {
+        return col[1] === 'sort_order';
+      }
+      return (col as { name?: string }).name === 'sort_order';
+    });
+  } catch {
+    // If PRAGMA fails (proxy quirks), continue with an ALTER attempt below.
+    hasSortOrder = false;
+  }
 
   if (!hasSortOrder) {
     // Runtime safeguard: ensure schema is usable even if migrations haven't run yet.
-    await database.run(sql.raw(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`));
+    try {
+      await database.run(sql.raw(`ALTER TABLE habits ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`));
+    } catch (err: any) {
+      // If the column already exists (race/mis-detection), treat as success.
+      const msg = String(err?.message ?? err ?? '');
+      if (/duplicate column name:\\s*sort_order/i.test(msg)) {
+        hasSortOrder = true;
+      } else {
+        throw err;
+      }
+    }
 
     await database.run(sql.raw(`
         UPDATE habits
