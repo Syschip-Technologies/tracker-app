@@ -1,6 +1,7 @@
 import { expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
+import { unwrapRows } from '~~/server/db/utils';
 
 type TableStatus = {
   name: string;
@@ -24,7 +25,7 @@ export default defineEventHandler(async (): Promise<SchemaStatus> => {
   );
 
   const existingNames = new Set<string>(
-    (tableRows.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? []
+    unwrapRows<{ name: string }>(tableRows).map((row) => row.name)
   );
 
   const tables: TableStatus[] = [];
@@ -33,7 +34,7 @@ export default defineEventHandler(async (): Promise<SchemaStatus> => {
     const tableKey = tableName as string;
     const expectedColumns: string[] = [...expectedSchema[tableName].columns];
     const pragma = await db.run(sql.raw(`PRAGMA table_info(${tableKey})`));
-    const columns = (pragma.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? [];
+    const columns = unwrapRows<{ name: string }>(pragma).map((row) => row.name);
 
     const missingColumns = expectedColumns.filter((col) => !columns.includes(col));
     const extraColumns = columns.filter((col) => !expectedColumns.includes(col));

@@ -1,5 +1,6 @@
 import { getDb } from '~~/server/db/client';
 import { sql } from 'drizzle-orm';
+import { unwrapRows } from '~~/server/db/utils';
 
 export default defineEventHandler(async (event) => {
   // Soft guard
@@ -15,8 +16,8 @@ export default defineEventHandler(async (event) => {
 
   return {
     ok: true,
-    days: (daysBy as any)?.results ?? (daysBy as any) ?? [],
-    habits: (habitsBy as any)?.results ?? (habitsBy as any) ?? [],
-    day_habits: (linksBy as any)?.results ?? (linksBy as any) ?? []
+    days: unwrapRows(daysBy),
+    habits: unwrapRows(habitsBy),
+    day_habits: unwrapRows(linksBy)
   };
 });

@@ -1,6 +1,7 @@
 import { expectedTables } from '~~/lib/database/schemaDefinition';
 import { sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
+import { unwrapRows } from '~~/server/db/utils';
 
 type ForeignKey = {
   id: number;
@@ -39,7 +40,7 @@ export default defineEventHandler(async () => {
   );
 
   const existingNames = new Set<string>(
-    (tableRows.results as Array<{ name: string }> | null | undefined)?.map((row) => row.name) ?? []
+    unwrapRows<{ name: string }>(tableRows).map((row) => row.name)
   );
 
   // Only inspect application tables we care about
@@ -50,8 +51,7 @@ export default defineEventHandler(async () => {
   for (const name of tableNames) {
     // Primary key info
     const pragmaPk = await db.run(sql.raw(`PRAGMA table_info(${name})`));
-    const pkRows =
-      (pragmaPk.results as Array<{ name: string; pk: number }> | null | undefined) ?? [];
+    const pkRows = unwrapRows<{ name: string; pk: number }>(pragmaPk);
     const primaryKey = pkRows
       .filter((row) => row.pk && row.pk > 0)
       .sort((a, b) => a.pk - b.pk)
@@ -59,7 +59,7 @@ export default defineEventHandler(async () => {
 
     // Foreign key info
     const pragmaFk = await db.run(sql.raw(`PRAGMA foreign_key_list(${name})`));
-    const fkRows = (pragmaFk.results as ForeignKey[] | null | undefined) ?? [];
+    const fkRows = unwrapRows<ForeignKey>(pragmaFk);
 
     const grouped: Record<number, ForeignKey[]> = {};
     for (const fk of fkRows) {

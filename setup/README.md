@@ -59,8 +59,9 @@ pnpm install
 - Required:
   - `SUPABASE_URL`
   - `SUPABASE_KEY` (Supabase **anon** key)
-- Optional (local dev uses preview backend by default):
-  - `NUXT_HUB_PROJECT_URL` (preview Worker URL)
+- For local dev against remote Cloudflare (Option A):
+  - `NUXT_HUB_CLOUDFLARE_ACCOUNT_ID`
+  - `NUXT_HUB_CLOUDFLARE_API_TOKEN` (keep this local-only; never commit)
 
 3) Run dev server
 

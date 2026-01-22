@@ -2,17 +2,13 @@ export default defineEventHandler(async (event) => {
   // Diagnostics only: surface Hub-related envs to validate remote binding.
   // Do not include secrets verbatim.
   const remote = process.env.NUXT_HUB_REMOTE || (getQuery(event).remote as string) || 'unknown';
-  const projectUrl = process.env.NUXT_HUB_PROJECT_URL || 'unset';
-  const projectUrlPreview = process.env.NUXT_HUB_PROJECT_URL_PREVIEW || 'unset';
-  const projectUrlProd = process.env.NUXT_HUB_PROJECT_URL_PROD || 'unset';
-  const hasSecret = Boolean(process.env.NUXT_HUB_PROJECT_SECRET_KEY);
+  const hasCfAccountId = Boolean(process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID);
+  const hasCfApiToken = Boolean(process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN);
 
   return {
     remote,
-    projectUrl,
-    projectUrlPreview,
-    projectUrlProd,
-    hasSecret,
+    hasCfAccountId,
+    hasCfApiToken,
     runtime: process.env.NODE_ENV,
   };
 });
