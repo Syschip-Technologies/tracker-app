@@ -2,30 +2,26 @@
 
 const isDev = process.env.NODE_ENV === 'development'
 
-const HUB_PROJECT_URL_FALLBACK = process.env.NUXT_HUB_PROJECT_URL || null
-const HUB_PROJECT_URL_PROD = process.env.NUXT_HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_FALLBACK
-const HUB_PROJECT_URL_PREVIEW = process.env.NUXT_HUB_PROJECT_URL_PREVIEW || HUB_PROJECT_URL_FALLBACK
+const HUB_PROJECT_URL_PROD = process.env.NUXT_HUB_PROJECT_URL_PROD || null
+const HUB_PROJECT_URL_PREVIEW = process.env.NUXT_HUB_PROJECT_URL_PREVIEW || null
 const HUB_PROJECT_SECRET = process.env.NUXT_HUB_PROJECT_SECRET_KEY || null
 
-const hasHubProjectUrl = Boolean(HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_PREVIEW)
-
-const setEnvIfMissing = (key: string, value: string | null) => {
-  if (!process.env[key] && value) {
-    process.env[key] = value
-  }
-}
-
-setEnvIfMissing('NUXT_HUB_PROJECT_SECRET_KEY', HUB_PROJECT_SECRET)
-setEnvIfMissing('NUXT_HUB_PROJECT_URL_PROD', HUB_PROJECT_URL_PROD)
-setEnvIfMissing('NUXT_HUB_PROJECT_URL_PREVIEW', HUB_PROJECT_URL_PREVIEW)
-setEnvIfMissing('NUXT_HUB_PROJECT_URL', HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_PREVIEW)
-
-const HUB_PROJECT_URL_DEV = HUB_PROJECT_URL_PREVIEW || HUB_PROJECT_URL_PROD
-
-if (isDev && (!HUB_PROJECT_SECRET || !hasHubProjectUrl)) {
+if (isDev && (!HUB_PROJECT_URL_PROD || !HUB_PROJECT_URL_PREVIEW || !HUB_PROJECT_SECRET)) {
   throw new Error(
     'Missing NuxtHub remote storage env vars. Set NUXT_HUB_PROJECT_SECRET_KEY and NUXT_HUB_PROJECT_URL_PROD/NUXT_HUB_PROJECT_URL_PREVIEW.'
   )
+}
+
+if (isDev && !process.env.NUXT_HUB_REMOTE) {
+  // Default to preview so local dev never mutates prod data.
+  process.env.NUXT_HUB_REMOTE = 'preview'
+}
+
+const hubProjectUrl = ({ env }: { env?: 'production' | 'preview'; branch?: string }) => {
+  if (env === 'preview') {
+    return HUB_PROJECT_URL_PREVIEW!
+  }
+  return HUB_PROJECT_URL_PROD!
 }
 
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
@@ -167,10 +163,11 @@ export default defineNuxtConfig({
     blob: true,
     cache: true,
   },
+  // Remote storage is opt-in via `--remote` (or by setting `NUXT_HUB_REMOTE`).
+  // We provide `projectUrl` mapping so NuxtHub can route to preview/prod.
   $development: {
     hub: {
-      remote: 'preview',
-      projectUrl: HUB_PROJECT_URL_DEV,
+      projectUrl: hubProjectUrl,
     },
   },
   supabase: {
