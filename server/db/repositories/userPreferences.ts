@@ -71,27 +71,21 @@ export async function upsertUserPreferences(
   const payload = JSON.stringify(merged);
 
   const db = getDb();
-  // D1 can be finicky about UPSERT syntax across versions; do a simple
-  // insert-then-update fallback for maximum compatibility.
-  try {
-    await db
-      .insert(userPreferencesTable)
-      .values({
-        userId,
+  await db
+    .insert(userPreferencesTable)
+    .values({
+      userId,
+      prefs: payload,
+      updatedAt
+    })
+    .onConflictDoUpdate({
+      target: userPreferencesTable.userId,
+      set: {
         prefs: payload,
         updatedAt
-      })
-      .run();
-  } catch (_err) {
-    await db
-      .update(userPreferencesTable)
-      .set({
-        prefs: payload,
-        updatedAt
-      })
-      .where(eq(userPreferencesTable.userId, userId))
-      .run();
-  }
+      }
+    })
+    .run();
 
   return {
     prefs: merged,
