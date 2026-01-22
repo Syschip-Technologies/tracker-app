@@ -1,42 +1,30 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'pathe'
-
 const isDev = process.env.NODE_ENV === 'development'
 
-const readDatabaseIdFromWrangler = (path: string) => {
-  try {
-    // JSONC-safe: parse via regex instead of JSON.parse.
-    const raw = readFileSync(path, 'utf8')
-    const m = raw.match(/"database_id"\s*:\s*"([^"]+)"/)
-    return m?.[1] ?? null
-  } catch {
-    return null
+const HUB_PROJECT_URL_FALLBACK = process.env.NUXT_HUB_PROJECT_URL || process.env.NUXT_HUB_URL || null
+const HUB_PROJECT_URL_PROD =
+  process.env.NUXT_HUB_URL_PROD ||
+  process.env.NUXT_HUB_PROJECT_URL_PROD ||
+  HUB_PROJECT_URL_FALLBACK
+const HUB_PROJECT_URL_PREVIEW =
+  process.env.NUXT_HUB_URL_PREVIEW ||
+  process.env.NUXT_HUB_PROJECT_URL_PREVIEW ||
+  HUB_PROJECT_URL_FALLBACK
+const HUB_PROJECT_SECRET = process.env.NUXT_HUB_SECRET_KEY || process.env.NUXT_HUB_PROJECT_SECRET_KEY || null
+
+const hasHubProjectUrl = Boolean(HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_PREVIEW)
+
+const getHubProjectUrl = (env?: 'production' | 'preview') => {
+  if (env === 'preview') {
+    return HUB_PROJECT_URL_PREVIEW || HUB_PROJECT_URL_PROD
   }
+  return HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_PREVIEW
 }
 
-const CF_ACCOUNT_ID =
-  process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID ||
-  process.env.CLOUDFLARE_ACCOUNT_ID ||
-  null
-
-const CF_API_TOKEN =
-  process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN ||
-  process.env.CLOUDFLARE_API_TOKEN ||
-  null
-
-const CF_DATABASE_ID =
-  process.env.NUXT_HUB_CLOUDFLARE_DATABASE_ID ||
-  process.env.CLOUDFLARE_DATABASE_ID ||
-  (isDev ? readDatabaseIdFromWrangler('wrangler.staging.jsonc') : null)
-
-const DEV_D1_HTTP_ENABLED = isDev && Boolean(CF_ACCOUNT_ID && CF_API_TOKEN && CF_DATABASE_ID)
-const DEV_HUB_DB_ALIAS = isDev ? resolve(process.cwd(), 'server/db/d1-http') : null
-
-if (isDev && !DEV_D1_HTTP_ENABLED) {
+if (isDev && (!HUB_PROJECT_SECRET || !hasHubProjectUrl)) {
   throw new Error(
-    'Missing Cloudflare D1 HTTP env vars for local dev. Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, and CLOUDFLARE_DATABASE_ID (or NUXT_HUB_CLOUDFLARE_* equivalents).'
+    'Missing NuxtHub remote storage env vars. Set NUXT_HUB_SECRET_KEY and NUXT_HUB_URL_PROD/NUXT_HUB_URL_PREVIEW (or NUXT_HUB_PROJECT_SECRET_KEY + NUXT_HUB_PROJECT_URL[_PROD/_PREVIEW]).'
   )
 }
 
@@ -174,22 +162,16 @@ export default defineNuxtConfig({
     ],
   },
   hub: {
-    // In dev (node-server) we can connect to the preview D1 over HTTP.
-    // In prod builds (cloudflare-module) NuxtHub uses the `DB` binding automatically.
-    db: isDev
-      ? {
-        dialect: 'sqlite',
-        driver: 'd1-http',
-        connection: {
-          accountId: CF_ACCOUNT_ID!,
-          apiToken: CF_API_TOKEN!,
-          databaseId: CF_DATABASE_ID!,
-        },
-      }
-      : 'sqlite',
+    db: 'sqlite',
     kv: true,
     blob: true,
-    cache: true
+    cache: true,
+    ...(isDev
+      ? {
+        remote: true,
+        projectUrl: ({ env }: { env?: 'production' | 'preview' }) => getHubProjectUrl(env),
+      }
+      : {}),
   },
   supabase: {
     redirect: false,
@@ -253,8 +235,7 @@ export default defineNuxtConfig({
     preset: process.env.NODE_ENV === 'development' ? 'node-server' : 'cloudflare-module',
     alias: {
       'node:path': 'pathe',
-      path: 'pathe',
-      ...(DEV_HUB_DB_ALIAS ? { 'hub:db': DEV_HUB_DB_ALIAS } : {})
+      path: 'pathe'
     },
     externals: {
       inline: ['picomatch']
