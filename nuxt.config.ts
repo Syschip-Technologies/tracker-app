@@ -1,17 +1,22 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
+import { resolve } from 'pathe'
+
 const isDev = process.env.NODE_ENV === 'development'
 
-const HUB_PROJECT_URL_PROD = process.env.NUXT_HUB_PROJECT_URL_PROD || null
-const HUB_PROJECT_URL_PREVIEW = process.env.NUXT_HUB_PROJECT_URL_PREVIEW || null
-const HUB_PROJECT_SECRET = process.env.NUXT_HUB_PROJECT_SECRET_KEY || null
+// Local dev runs on Node, so Cloudflare bindings are unavailable.
+// We connect to the remote preview D1 over HTTP to avoid any local sqlite DB.
+const CF_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || null
+const CF_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || null
+const CF_DATABASE_ID = process.env.CLOUDFLARE_DATABASE_ID || null
 
-if (isDev && (!HUB_PROJECT_URL_PROD || !HUB_PROJECT_URL_PREVIEW || !HUB_PROJECT_SECRET)) {
+const DEV_HUB_DB_ALIAS = isDev ? resolve(process.cwd(), 'server/db/d1-http') : null
+
+if (isDev && (!CF_ACCOUNT_ID || !CF_API_TOKEN || !CF_DATABASE_ID)) {
   throw new Error(
-    'Missing NuxtHub remote storage env vars. Set NUXT_HUB_PROJECT_SECRET_KEY and NUXT_HUB_PROJECT_URL_PROD/NUXT_HUB_PROJECT_URL_PREVIEW.'
+    'Missing Cloudflare D1 HTTP env vars for local dev. Set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, and CLOUDFLARE_DATABASE_ID.'
   )
 }
-
 
 const SUPABASE_UNUSED_IMPORT_NAMES = new Set([
   'PostgrestError',
@@ -152,13 +157,7 @@ export default defineNuxtConfig({
     blob: true,
     cache: true,
   },
-  // Use NuxtHub remote storage in local dev (preview backend by default).
-  $development: {
-    hub: {
-      remote: 'preview',
-      projectUrl: HUB_PROJECT_URL_PREVIEW,
-    },
-  },
+
   supabase: {
     redirect: false,
     redirectOptions: {
@@ -221,7 +220,8 @@ export default defineNuxtConfig({
     preset: process.env.NODE_ENV === 'development' ? 'node-server' : 'cloudflare-module',
     alias: {
       'node:path': 'pathe',
-      path: 'pathe'
+      path: 'pathe',
+      ...(DEV_HUB_DB_ALIAS ? { 'hub:db': DEV_HUB_DB_ALIAS } : {})
     },
     externals: {
       inline: ['picomatch']
