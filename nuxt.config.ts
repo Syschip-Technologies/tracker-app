@@ -2,29 +2,29 @@
 
 const isDev = process.env.NODE_ENV === 'development'
 
-const HUB_PROJECT_URL_FALLBACK = process.env.NUXT_HUB_PROJECT_URL || process.env.NUXT_HUB_URL || null
-const HUB_PROJECT_URL_PROD =
-  process.env.NUXT_HUB_URL_PROD ||
-  process.env.NUXT_HUB_PROJECT_URL_PROD ||
-  HUB_PROJECT_URL_FALLBACK
-const HUB_PROJECT_URL_PREVIEW =
-  process.env.NUXT_HUB_URL_PREVIEW ||
-  process.env.NUXT_HUB_PROJECT_URL_PREVIEW ||
-  HUB_PROJECT_URL_FALLBACK
-const HUB_PROJECT_SECRET = process.env.NUXT_HUB_SECRET_KEY || process.env.NUXT_HUB_PROJECT_SECRET_KEY || null
+const HUB_PROJECT_URL_FALLBACK = process.env.NUXT_HUB_PROJECT_URL || null
+const HUB_PROJECT_URL_PROD = process.env.NUXT_HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_FALLBACK
+const HUB_PROJECT_URL_PREVIEW = process.env.NUXT_HUB_PROJECT_URL_PREVIEW || HUB_PROJECT_URL_FALLBACK
+const HUB_PROJECT_SECRET = process.env.NUXT_HUB_PROJECT_SECRET_KEY || null
 
 const hasHubProjectUrl = Boolean(HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_PREVIEW)
 
-const getHubProjectUrl = (env?: 'production' | 'preview') => {
-  if (env === 'preview') {
-    return HUB_PROJECT_URL_PREVIEW || HUB_PROJECT_URL_PROD
+const setEnvIfMissing = (key: string, value: string | null) => {
+  if (!process.env[key] && value) {
+    process.env[key] = value
   }
-  return HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_PREVIEW
 }
+
+setEnvIfMissing('NUXT_HUB_PROJECT_SECRET_KEY', HUB_PROJECT_SECRET)
+setEnvIfMissing('NUXT_HUB_PROJECT_URL_PROD', HUB_PROJECT_URL_PROD)
+setEnvIfMissing('NUXT_HUB_PROJECT_URL_PREVIEW', HUB_PROJECT_URL_PREVIEW)
+setEnvIfMissing('NUXT_HUB_PROJECT_URL', HUB_PROJECT_URL_PROD || HUB_PROJECT_URL_PREVIEW)
+
+const HUB_PROJECT_URL_DEV = HUB_PROJECT_URL_PREVIEW || HUB_PROJECT_URL_PROD
 
 if (isDev && (!HUB_PROJECT_SECRET || !hasHubProjectUrl)) {
   throw new Error(
-    'Missing NuxtHub remote storage env vars. Set NUXT_HUB_SECRET_KEY and NUXT_HUB_URL_PROD/NUXT_HUB_URL_PREVIEW (or NUXT_HUB_PROJECT_SECRET_KEY + NUXT_HUB_PROJECT_URL[_PROD/_PREVIEW]).'
+    'Missing NuxtHub remote storage env vars. Set NUXT_HUB_PROJECT_SECRET_KEY and NUXT_HUB_PROJECT_URL_PROD/NUXT_HUB_PROJECT_URL_PREVIEW.'
   )
 }
 
@@ -166,12 +166,12 @@ export default defineNuxtConfig({
     kv: true,
     blob: true,
     cache: true,
-    ...(isDev
-      ? {
-        remote: true,
-        projectUrl: ({ env }: { env?: 'production' | 'preview' }) => getHubProjectUrl(env),
-      }
-      : {}),
+  },
+  $development: {
+    hub: {
+      remote: 'preview',
+      projectUrl: HUB_PROJECT_URL_DEV,
+    },
   },
   supabase: {
     redirect: false,
