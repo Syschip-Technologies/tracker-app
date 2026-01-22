@@ -1,5 +1,6 @@
 export default eventHandler(async () => {
-  const db = hubDatabase()
+  const { getRawDb } = await import('~~/server/database/client')
+  const db = getRawDb()
 
   // TODO: move it a a Server Task
   await db.exec('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, text TEXT, created_at INTEGER)')

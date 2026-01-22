@@ -1,7 +1,8 @@
 import { dropStatements, expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
+import { getRawDb } from '~~/server/database/client';
 
 export default defineEventHandler(async () => {
-  const db = hubDatabase();
+  const db = getRawDb();
 
   await db.prepare('PRAGMA foreign_keys = OFF').run();
 

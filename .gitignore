@@ -37,7 +37,9 @@ build-state-diff.patch
 # Local agent/tooling caches (never commit)
 .agent-commit.lock
 .home
+.pnpm-store
 .serena
+_wt
 artifacts/playwright
 markdowner/ui_snapshot_*.md
 markdowner/snapshot_full_*.md

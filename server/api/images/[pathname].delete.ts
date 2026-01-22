@@ -1,5 +1,7 @@
 export default eventHandler(async (event) => {
   const { pathname } = event.context.params || {}
 
-  return hubBlob().delete(pathname)
+  const { blob } = await import('hub:blob')
+  await blob.del(pathname)
+  return {}
 })

@@ -1,4 +1,5 @@
 import { expectedSchema, expectedTables } from '~~/lib/database/schemaDefinition';
+import { getRawDb } from '~~/server/database/client';
 
 type TableStatus = {
   name: string;
@@ -15,7 +16,7 @@ type SchemaStatus = {
 };
 
 export default defineEventHandler(async (): Promise<SchemaStatus> => {
-  const db = hubDatabase();
+  const db = getRawDb();
 
   const tableRows = await db.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
