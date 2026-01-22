@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nuxt dev",
+    "dev": "nuxt dev --remote", 
     "build": "nuxt build",
     "preview": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc",
     "deploy:prod": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler deploy --config wrangler.jsonc",
