@@ -2,11 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
 
   // Worker name in Cloudflare dashboard (prod / main branch)
-  "name": "tracker-app",
+  "name": "my-app",
 
   // Nuxt/Nitro output for preset: "cloudflare-module"
-  "main": "dist/server/index.mjs",
-  "assets": { "directory": "dist/public" },
+  "main": ".output/server/index.mjs",
+  "assets": { "directory": ".output/public" },
 
   // Keep in sync with nuxt.config.ts compatibilityDate
   "compatibility_date": "2025-04-25",
@@ -37,4 +37,3 @@
     }
   ]
 }
-

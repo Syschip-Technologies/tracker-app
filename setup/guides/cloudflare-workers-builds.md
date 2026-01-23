@@ -96,18 +96,42 @@ Done when:
 Note:
 - At runtime on Cloudflare, map Cloudflare env → `process.env` (template provided in `setup/templates/server/middleware/00.cloudflare-env.ts`).
 
-## 5) Quick D1 sanity checks (optional)
+## 5) Local dev against preview resources (remote-only)
 
-If the dev server is running, you can run ad-hoc SQL against the connected D1 binding via:
+Two reasonable options:
+
+### Option A (fast iteration / HMR): `pnpm dev` (Node)
+
+- Local dev runs on Node and talks to preview Cloudflare resources using:
+  - D1 HTTP API (raw endpoint)
+  - KV HTTP driver (`cloudflare-kv-http`)
+  - R2 via S3-compatible driver (requires access keys)
+
+DoD:
+- App loads in local dev and reads/writes data in the *preview* resources (not local).
+
+### Option B (closest-to-production runtime): `wrangler dev --remote`
+
+This runs a remote Cloudflare worker locally (no Node HTTP drivers).
+
+- Build: `pnpm build`
+- Run: `XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc`
+
+DoD:
+- Worker boots locally and reads/writes data in the *preview* resources.
+
+## 6) Quick D1 sanity checks (optional)
+
+You can run ad-hoc SQL via Wrangler:
 
 ```bash
-node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
+npx wrangler d1 execute <database_name_or_id> --command "select name from sqlite_master where type='table'" --json
 ```
 
 Done when:
 - The command prints tables for your current environment (preview/prod depending on what the server is using).
 
-## 6) Local Wrangler auth (only for local `preview` / manual deploy)
+## 7) Local Wrangler auth (only for local `preview` / manual deploy)
 
 Local commands use:
 - `XDG_CONFIG_HOME=$PWD/.xdg-config`

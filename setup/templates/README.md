@@ -11,6 +11,8 @@ From your repo root, copy templates into the same paths (examples):
 - `setup/templates/server/middleware/00.cloudflare-env.ts` → `server/middleware/00.cloudflare-env.ts`
 - `setup/templates/app/plugins/supabase-session.client.ts` → `app/plugins/supabase-session.client.ts`
 - `setup/templates/server/api/_supabase/session.post.ts` → `server/api/_supabase/session.post.ts`
+- (Optional) D1 over HTTP for Node local dev:
+  - `setup/templates/server/database/client.ts` → `server/database/client.ts`
 
 Optional auth UI:
 
@@ -35,3 +37,7 @@ Package scripts:
 
 - The Cloudflare env mapping middleware exists because some code paths read configuration from `process.env.*` at runtime.
 - If Workers Builds shows warnings about missing Supabase values, set them as **build-time** variables as well as **runtime** Worker variables.
+
+See also:
+- `setup/guides/cloudflare-workers-builds.md`
+- `setup/guides/supabase-auth.md`
