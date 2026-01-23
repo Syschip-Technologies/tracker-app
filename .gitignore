@@ -8,6 +8,8 @@ dist
 .wrangler
 .xdg-config
 --host
+--port
+--remote=preview
 
 # Node dependencies
 node_modules

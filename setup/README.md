@@ -1,23 +1,48 @@
-# Setup Notes (Infra)
+# Setup (Copy/Paste Kit + CI/CD)
 
-## Wrangler config alignment (prod + preview)
+If you’re starting a new Nuxt 4 app and want the same infra as Tracker App (NuxtHub v0.10 + Cloudflare Workers + Supabase auth), start here.
+
+## Quick start (existing repo)
+
+1) **Wrangler configs**
+- Copy `setup/wrangler.jsonc.example` → `wrangler.jsonc` (prod)
+- Copy `setup/wrangler.staging.jsonc.example` → `wrangler.staging.jsonc` (preview)
+- Fill: Worker names + D1/KV/CACHE IDs + R2 bucket names
+
+2) **Nuxt config + auth glue**
+- Copy `setup/templates/nuxt.config.ts.example` → `nuxt.config.ts`
+- Copy Supabase cookie sync templates (see `setup/templates/README.md`)
+
+3) **Cloudflare resources + Workers Builds**
+- Follow `setup/guides/cloudflare-workers-builds.md`
+
+4) **Supabase auth**
+- Follow `setup/guides/supabase-auth.md`
+
+## Start from scratch (empty repo)
+
+Follow `setup/guides/from-scratch.md`.
+
+## “Almost done” templates
+
+Start at `setup/templates/README.md`.
+
+## Infra drift checks (recommended)
 
 This repo keeps two Wrangler configs:
+- `wrangler.jsonc` → prod Worker (main branch)
+- `wrangler.staging.jsonc` → preview Worker (dev branch)
 
-- `wrangler.jsonc` → production worker (`tracker-app`)
-- `wrangler.staging.jsonc` → preview worker (`tracker-app-preview`)
-
-To avoid accidental drift (wrong entrypoint paths, missing bindings, etc.), run:
+Verify they stay structurally aligned (ignoring env-specific IDs/names):
 
 ```bash
 node tools/check-wrangler-alignment.mjs
 ```
 
-To confirm both branches keep the same structure before you merge/release:
+Before release, also compare `dev` vs `main`:
 
 ```bash
 node tools/check-wrangler-alignment.mjs --compare-branches dev main
 ```
 
-**DoD (green signal):** the script prints `OK:` lines and exits `0`.
-
+**DoD (green):** prints `OK:` and exits `0`.

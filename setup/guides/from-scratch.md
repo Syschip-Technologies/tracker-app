@@ -17,7 +17,8 @@ cd tracker-app
 ## 2) Install modules
 
 ```bash
-pnpm add @nuxt/ui @nuxt/fonts @nuxtjs/supabase @nuxthub/core @nuxtjs/color-mode drizzle-orm zod
+pnpm add @nuxt/ui @nuxt/fonts @nuxtjs/supabase @nuxthub/core @nuxtjs/color-mode drizzle-orm zod unstorage aws4fetch
+pnpm add -D @cloudflare/workers-types
 pnpm add -D wrangler drizzle-kit eslint @nuxt/eslint @nuxt/eslint-config
 ```
 
@@ -38,7 +39,7 @@ Copy:
 
 ## 5) Add Cloudflare resources
 
-Follow: `setup/cloudflare.md` → “Create or reuse resources”.
+Follow: `setup/guides/cloudflare-workers-builds.md` → “Create or reuse resources”.
 
 ## 6) Add Wrangler config
 
@@ -61,7 +62,7 @@ If doing it manually, add scripts like:
 
 ## 8) Configure Workers Builds CI/CD
 
-Create two projects (dev/main) and set env vars as described in `setup/cloudflare.md`.
+Create two projects (dev/main) and set env vars as described in `setup/guides/cloudflare-workers-builds.md`.
 
 Done when:
 - `dev` auto-deploys preview
