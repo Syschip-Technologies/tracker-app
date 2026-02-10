@@ -354,7 +354,9 @@ async function seedJournalData(userId: string, habitLookup: Record<string, strin
   }
 
   if (dayHabitRows.length) {
-    const BATCH = 24;
+    // Keep this small for Node local dev (D1 HTTP raw endpoint has practical limits
+    // on query size / number of bound params; large multi-row inserts can 400).
+    const BATCH = 5;
     for (let i = 0; i < dayHabitRows.length; i += BATCH) {
       const batch = dayHabitRows.slice(i, i + BATCH);
       await db.insert(dayHabits).values(batch).run();
