@@ -359,7 +359,7 @@ async function seedJournalData(userId: string, habitLookup: Record<string, strin
     const BATCH = 5;
     for (let i = 0; i < dayHabitRows.length; i += BATCH) {
       const batch = dayHabitRows.slice(i, i + BATCH);
-      await db.insert(dayHabits).values(batch).run();
+      await db.insert(dayHabits).values(batch).onConflictDoNothing().run();
     }
   }
 }
