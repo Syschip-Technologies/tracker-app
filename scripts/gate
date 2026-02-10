@@ -20,6 +20,25 @@ export JITI_CACHE=0
 export NUXT_WORKSPACE_DIR="${NUXT_WORKSPACE_DIR:-"$CACHE_ROOT/nuxt-workspace"}"
 mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 
+usage() {
+  cat <<'EOF'
+Usage:
+  pnpm -s gate [--skip-typecheck]
+
+Options:
+  --skip-typecheck   Run build without enforcing typecheck (prints warnings).
+EOF
+}
+
+SKIP_TYPECHECK=0
+for arg in "$@"; do
+  case "$arg" in
+    --skip-typecheck) SKIP_TYPECHECK=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown arg: $arg"; usage; exit 2 ;;
+  esac
+done
+
 echo "== gate: env =="
 echo "ROOT=$ROOT"
 echo "CACHE_ROOT=$CACHE_ROOT"
@@ -32,11 +51,12 @@ echo "== gate: typecheck =="
 if pnpm -s typecheck; then
   echo "OK: typecheck passed"
 else
-  if [[ "${GATE_REQUIRE_TYPECHECK:-0}" == "1" ]]; then
-    echo "Typecheck failed (required). Fix or rerun without GATE_REQUIRE_TYPECHECK=1." >&2
+  if [[ "$SKIP_TYPECHECK" == "1" ]]; then
+    echo "WARN: typecheck failed (skipped)." >&2
+  else
+    echo "Typecheck failed (required). Re-run with --skip-typecheck to bypass temporarily." >&2
     exit 1
   fi
-  echo "WARN: typecheck failed (allowed for now). Set GATE_REQUIRE_TYPECHECK=1 to enforce." >&2
 fi
 
 echo "== gate: build =="
