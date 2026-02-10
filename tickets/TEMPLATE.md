@@ -28,4 +28,12 @@ Created: YYYY-MM-DD HH:MM
 ### Commands and Recursive Development
 
 - Default gate: `pnpm -s gate`. If failed, ENSURE that you work on the solution till the command passes. ONLY give up if you've failed after 2 loops and share a detailed bug report.
-- Optional (only if explicitly required by the ticket): `pnpm -s gate:ui T____ -- --ui-check`
+- Optional (only if explicitly required by the ticket): `pnpm -s gate:ui T____ --ui-check`
+
+### Landing process (PR-only)
+
+- When the user says the ticket is ready to land:
+  - `./scripts/agent sync <slot>`
+  - Rerun gates until green
+  - `./scripts/agent pr <slot>`
+  - Stop and ask the user to review/merge the PR

@@ -257,12 +257,20 @@ You are a Worker agent running inside worktree slot: $slot
 ## Definition of done
 - Non-UI tickets: \`./scripts/gate\` passes.
 - UI tickets: you ran a Playwright MCP loop to verify UI interactivity against the ticket acceptance criteria (launch headed, viewport 1536×768).
-- Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> -- --ui-check\` passes.
+- Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check\` passes.
 
 ## Rules
-- Never merge to dev. Stop after opening PR and passing gates.
-- If behind dev: run \`./scripts/agent sync $slot\`, resolve conflicts, then rerun gates.
+- Never merge to dev directly. Always open a PR.
 - Prefer repo scripts over ad-hoc commands.
+
+## End process (run only when the user says the ticket is ready to land)
+1) Sync: \`./scripts/agent sync $slot\`
+   - If there are conflicts: resolve the simple ones, but if the correct resolution is ambiguous, stop and ask the user.
+2) Gates: run the required gates for the ticket and iterate until they pass.
+   - Always: \`pnpm -s gate\`
+   - Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check\`
+3) Open PR: \`./scripts/agent pr $slot\`
+4) Report back: post a concise summary + the PR link, and ask the user to review/merge.
 EOF
 }
 
@@ -275,6 +283,7 @@ Usage:
   ./scripts/agent start <w1..w5> <T0001>
   ./scripts/agent resume <w1..w5>
   ./scripts/agent sync <w1..w5>
+  ./scripts/agent pr <w1..w5>
   ./scripts/agent status
 
 Env:
@@ -546,7 +555,7 @@ Hard format requirements for the ticket:
 
 If this is a UI (or ui+api) ticket:
   - Include a Playwright MCP verification checklist (navigation/clicks/expected behaviors).
-  - Mention Playwright tests only if explicitly required (they are off by default).
+  - Mention the optional automated UI check only if explicitly required (it is off by default): `pnpm -s gate:ui <ticket> --ui-check`.
 
 After you write the ticket file, immediately launch a Worker in a new terminal by running:
 - \`./scripts/agent start-worker $tid\`
@@ -585,24 +594,8 @@ cmd_start() {
     git -C "$wt_path" checkout -B "$branch" "$base" >/dev/null
   fi
 
-  # Keep ticket branches up to date with the integration base.
-  # This prevents "stale slot" issues where new infra fixes (e.g. gate env/caching)
-  # don't reach an existing ticket branch. We use --autostash so local WIP changes
-  # don't block the sync.
-  echo "Syncing $base into $branch in $slot (autostash)..."
-  set +e
-  git -C "$wt_path" merge --no-edit --autostash "$base"
-  local rc=$?
-  set -e
-  if [[ $rc -ne 0 ]]; then
-    echo ""
-    echo "MERGE CONFLICTS detected during auto-sync."
-    echo "Resolve markers (<<<<<<< ======= >>>>>>>), then:"
-    echo "  git -C \"$wt_path\" add <files>"
-    echo "  git -C \"$wt_path\" commit"
-    echo "Then rerun: pnpm -s gate (or pnpm -s gate:ui <ticket>)"
-    exit $rc
-  fi
+  # Note: we DO NOT auto-sync the base branch on worker start.
+  # Keep the start path fast; do sync at the end-process (or if the worker detects it is behind).
 
   # Worktree slots do not include untracked/ignored files from the integration checkout.
   # Ensure agent instruction files exist in the slot checkout.
@@ -648,8 +641,12 @@ $ticket_file
 
 You must complete all the tasks and requirements of the ticket (including any intermediary necessities) with one comprehensive plan. Make that plan then implement to completion.
 
-Then run the necessary commands to verify the ticket is done (e.g. \`./scripts/gate\`, Playwright MCP loops, etc). If errors or unexpected results occur, debug and fix them until the ticket is fully done.
+Then run the necessary commands to verify the ticket is done (e.g. \`pnpm -s gate\`, Playwright MCP loops, etc). If errors or unexpected results occur, debug and fix them until the ticket is fully done.
 
+Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
+- \`./scripts/agent sync <slot>\`
+- \`pnpm -s gate\` (and optionally \`pnpm -s gate:ui <ticket> --ui-check\`)
+- \`./scripts/agent pr <slot>\`
 
 EOF
   )
@@ -701,6 +698,56 @@ cmd_sync() {
   echo "Sync complete. Now rerun gates."
 }
 
+cmd_pr() {
+  need git
+  local slot="${1:-}"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent pr <w1..w5>"
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+
+  local wt_path="$WT_BASE/$slot"
+  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+
+  local branch base
+  branch="$(git -C "$wt_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+  [[ -n "$branch" ]] || die "Could not determine branch for $slot"
+
+  base="$(base_branch)"
+  if [[ "$branch" == "$base" ]]; then
+    die "Refusing to open PR from base branch '$base'. Check out a ticket branch (e.g. agent/T0001)."
+  fi
+
+  echo "Pushing $branch from $slot..."
+  git -C "$wt_path" push -u origin "$branch"
+
+  # Build a GitHub compare URL.
+  local origin_url repo_slug compare_url
+  origin_url="$(git -C "$wt_path" remote get-url origin 2>/dev/null || echo "")"
+  if [[ "$origin_url" =~ ^git@github\\.com:([^/]+/[^.]+)(\\.git)?$ ]]; then
+    repo_slug="${BASH_REMATCH[1]}"
+  elif [[ "$origin_url" =~ ^https://github\\.com/([^/]+/[^.]+)(\\.git)?$ ]]; then
+    repo_slug="${BASH_REMATCH[1]}"
+  else
+    repo_slug=""
+  fi
+
+  if [[ -n "$repo_slug" ]]; then
+    compare_url="https://github.com/$repo_slug/compare/$base...$branch?expand=1"
+    echo "Open PR:"
+    echo "  $compare_url"
+
+    # Best-effort: open browser.
+    if command -v wslview >/dev/null 2>&1; then
+      wslview "$compare_url" >/dev/null 2>&1 || true
+    elif command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$compare_url" >/dev/null 2>&1 || true
+    elif command -v python3 >/dev/null 2>&1; then
+      python3 -m webbrowser "$compare_url" >/dev/null 2>&1 || true
+    fi
+  else
+    echo "Pushed. Create a PR to '$base' for branch '$branch' using your git host UI." >&2
+  fi
+}
+
 cmd_status() {
   need git
   for s in "${SLOTS[@]}"; do
@@ -724,6 +771,7 @@ case "$cmd" in
   start) cmd_start "$@" ;;
   resume) cmd_resume "$@" ;;
   sync) cmd_sync "$@" ;;
+  pr) cmd_pr "$@" ;;
   status) cmd_status "$@" ;;
   *) die "Unknown command: $cmd (run ./scripts/agent --help)" ;;
 esac

@@ -25,20 +25,29 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 
 - `./scripts/agent resume w2` — reopen the last Worker session in an existing slot.
 - `./scripts/agent status` — show slot → current branch.
-- `./scripts/agent sync w2` — merge latest base branch (usually `dev`) into the slot (run before PR / if the worker says it is behind).
+- `./scripts/agent sync w2` — merge latest base branch (usually `dev`) into the slot (run before opening the PR / if the worker says it is behind).
+- `./scripts/agent pr w2` — push the slot branch to origin and open a GitHub PR compare URL in your browser.
 
 ## Usually run by the Worker (agent)
 
 - `pnpm -s gate` — core definition-of-done gate (must exit `0`).
 - `pnpm -s gate:ui T0005` — same as `gate` by default.
-- `pnpm -s gate:ui T0005 -- --ui-check` — optional fast UI quick-check (off by default; uses shared Playwright profile).
+- `pnpm -s gate:ui T0005 --ui-check` — optional fast UI quick-check (off by default; uses shared Playwright profile).
+
+## Default landing flow (PR-only)
+
+- When the user says the ticket is ready to land:
+  - `./scripts/agent sync w2`
+  - `pnpm -s gate` (and optional `pnpm -s gate:ui T0005 --ui-check`)
+  - `./scripts/agent pr w2`
+  - User reviews/merges the PR
 - `./agent-commit.sh "message"` — atomic commit helper (preferred over manual git commands).
 
 ## Gates explained (current behavior)
 
 - `pnpm -s gate`
   - Runs: typecheck → build.
-  - Typecheck: **required by default**. To temporarily bypass (still runs build), use: `pnpm -s gate -- --skip-typecheck`.
+  - Typecheck: **required by default**. To temporarily bypass (still runs build), use: `pnpm -s gate --skip-typecheck`.
   - Build: required (gate exits non-zero if build fails).
 
 - `pnpm -s gate:ui T0005`
@@ -54,5 +63,5 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 
 - Playwright MCP: interactive UI verification (always headed `1536×768`, see `AGENTS.md`).
   - Auth persistence: uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` (delete that folder to reset).
-- `pnpm -s gate:ui T0005 -- --ui-check`: optional automated UI quick-check (headless by default; add `--headed` to watch it).
+- `pnpm -s gate:ui T0005 --ui-check`: optional automated UI quick-check (headless by default; add `--headed` to watch it).
   - Uses the same shared profile dir, so auth persists across runs.
