@@ -103,7 +103,7 @@ bootstrap_codex_home() {
     grep -vE '^[[:space:]]*web_search[[:space:]]*=' "$tmp_cfg" > "$tmp_cfg.2"
     awk '
       BEGIN { printed=0 }
-      /^[[:space:]]*\\[/ && printed==0 { print "web_search = \"cached\""; print ""; printed=1 }
+      /^[[:space:]]*\[/ && printed==0 { print "web_search = \"cached\""; print ""; printed=1 }
       { print }
       END { if (printed==0) { print ""; print "web_search = \"cached\"" } }
     ' "$tmp_cfg.2" > "$tmp_cfg"
