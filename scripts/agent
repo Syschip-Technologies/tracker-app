@@ -111,6 +111,8 @@ startup_timeout_sec = 180
 [mcp_servers.playwright.env]
 DISPLAY = "127.0.0.1:0.0"
 LIBGL_ALWAYS_SOFTWARE = "1"
+# Share Playwright browsers across all slots (download once).
+PLAYWRIGHT_BROWSERS_PATH = "$OPS_DIR/playwright-browsers"
 NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
 EOF
 
