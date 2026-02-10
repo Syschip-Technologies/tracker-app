@@ -1,87 +1,73 @@
-# Setup (Nuxt 4 → Supabase Auth → Cloudflare Workers + NuxtHub)
+# Setup (Nuxt 4 + Supabase Auth + Cloudflare Workers + NuxtHub)
 
-Goal: starting from a fresh **Nuxt 4 init**, end with a deployed app using:
+Goal: from a fresh **Nuxt 4 init**, end with:
 - Nuxt 4 + Nuxt UI
 - Supabase Auth (`@nuxtjs/supabase`)
 - NuxtHub runtime (`@nuxthub/core`) backed by Cloudflare D1/KV/R2/Cache
-- Cloudflare Workers Builds CI/CD (dev → preview, main → prod)
+- Cloudflare Workers Builds CI/CD:
+  - `dev` → preview Worker `tracker-app-preview`
+  - `main` → prod Worker `tracker-app`
 
-This folder is a **copy/paste setup kit**. You typically copy `setup/` into your new repo, then follow the steps below.
+This folder is a **copy/paste kit**. Copy `setup/` into your new repo, then follow the steps below in order.
 
 ## Prereqs (one-time)
-
 - Node.js + `pnpm`
-- A Cloudflare account + `wrangler` access
-- A Supabase project (URL + anon key)
+- Cloudflare account + `wrangler` access
+- Supabase project (URL + anon/public key)
 
-## Start from scratch (recommended: empty repo → deployed)
+## New repo: Nuxt init → working dev+prod (chronological)
 
-1) Create a Nuxt 4 app
-
+### 1) Create the Nuxt app
 ```bash
 pnpm dlx nuxi@latest init tracker-app
 cd tracker-app
 ```
 
-2) Copy this repo’s `setup/` folder into your new repo root (same path: `./setup`).
+### 2) Copy `setup/` into the new repo
+- Copy this repo’s `setup/` folder into your new repo root (same path: `./setup`).
 
-3) Install required modules
-
+### 3) Install deps
 ```bash
 pnpm add @nuxt/ui @nuxt/fonts @nuxtjs/supabase @nuxthub/core @nuxtjs/color-mode drizzle-orm zod unstorage aws4fetch
 pnpm add -D @cloudflare/workers-types wrangler drizzle-kit eslint @nuxt/eslint @nuxt/eslint-config
 ```
 
-4) Copy templates into place (keep the same paths)
-
+### 4) Copy templates into place
 Follow: `setup/templates/README.md`
 
-Minimum set to copy:
+Minimum set:
 - `setup/templates/nuxt.config.ts.example` → `nuxt.config.ts`
 - `setup/templates/server/middleware/00.cloudflare-env.ts` → `server/middleware/00.cloudflare-env.ts`
 - `setup/templates/app/plugins/supabase-session.client.ts` → `app/plugins/supabase-session.client.ts`
 - `setup/templates/server/api/_supabase/session.post.ts` → `server/api/_supabase/session.post.ts`
 - `setup/templates/.env.example` → `.env`
 
-5) Add Wrangler configs
+### 5) Create Cloudflare resources + Wrangler configs
+Follow: `setup/guides/cloudflare-workers-builds.md` (Sections 1–2)
 
-- `setup/wrangler.jsonc.example` → `wrangler.jsonc` (prod)
-- `setup/wrangler.staging.jsonc.example` → `wrangler.staging.jsonc` (preview)
-- Fill Worker names + D1/KV/R2/Cache bindings (ids/names)
-
-6) Create or reuse Cloudflare resources + set up Workers Builds CI/CD
-
-Follow: `setup/guides/cloudflare-workers-builds.md`
-
-7) Configure Supabase Auth
-
+### 6) Configure Supabase Auth
 Follow: `setup/guides/supabase-auth.md`
 
-8) Add package scripts
+### 7) Add package scripts (optional but recommended)
+- Copy the `scripts` block from `setup/templates/package.scripts.md` into your `package.json`.
 
-- Copy the `scripts` block from: `setup/templates/package.scripts.md` into your `package.json`.
+### 8) Configure Workers Builds CI/CD (preview + prod)
+Follow: `setup/guides/cloudflare-workers-builds.md` (Sections 3–4)
 
-9) Run local dev
-
+### 9) Run locally
 ```bash
 pnpm dev
 ```
 
 Done when:
 - `/login` loads locally and you can sign in
-- `dev` branch deploys preview Worker
-- `main` branch deploys prod Worker
+- Pushing to `dev` updates preview Worker
+- Pushing to `main` updates prod Worker
 
-## Quick start (existing repo)
-
-1) Install deps: `pnpm install`
-2) Create `.env` from `.env.example` (set `SUPABASE_URL`, `SUPABASE_KEY`)
-3) Run dev: `pnpm dev`
-
-## Agent workflow (optional)
-
-If you’re using the worktree-slot agent workflow from this repo, start at:
-- `setup/guides/agent-commands.md`
+## Existing repo: quick start
+1) `pnpm install`
+2) `.env` from `.env.example` (at least `SUPABASE_URL`, `SUPABASE_KEY`)
+3) `pnpm dev`
 
 ## Infra drift checks (recommended)
 
