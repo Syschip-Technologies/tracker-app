@@ -63,5 +63,7 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 
 - Playwright MCP: interactive UI verification (always headed `1536×768`, see `AGENTS.md`).
   - Auth persistence: uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` (delete that folder to reset).
+  - If Chromium is missing: install once for all slots:
+    - `PLAYWRIGHT_BROWSERS_PATH=$PWD/_wt/_ops/playwright-browsers pnpm exec playwright install chromium`
 - `pnpm -s gate:ui T0005 --ui-check`: optional automated UI quick-check (headless by default; add `--headed` to watch it).
   - Uses the same shared profile dir, so auth persists across runs.

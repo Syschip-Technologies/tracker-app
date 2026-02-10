@@ -37,6 +37,8 @@ You are expected to use these MCP tools liberally and as an when needed to get t
   - Always launch **headed** (`headless: false`) at **1536×768**.
   - Prefer keeping one browser session open while iterating, and use the Playwright MCP loop for UI changes.
   - Auth persistence: Playwright MCP uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` so logins persist across runs (delete that folder to reset).
+  - Browser install: if the Worker says Chromium is missing, install once (shared for all slots):
+    - `PLAYWRIGHT_BROWSERS_PATH=$PWD/_wt/_ops/playwright-browsers pnpm exec playwright install chromium`
   - Optional automated UI quick check (off by default): `pnpm -s gate:ui T0123 --ui-check` (uses the same shared profile; add `--headed` to watch it).
 
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
