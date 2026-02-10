@@ -14,9 +14,8 @@ From your repo root, copy templates into the same paths (examples):
 - (Optional) D1 over HTTP for Node local dev:
   - `setup/templates/server/database/client.ts` → `server/database/client.ts`
 
-Package scripts:
-
-- `setup/templates/package.scripts.md` → copy the `scripts` block into your generated `package.json`
+Package scripts (recommended):
+- `setup/templates/package.scripts.md` → copy the `scripts` block into your generated `package.json` (then adjust names as desired)
 
 ## Values you must fill
 
@@ -31,7 +30,8 @@ Package scripts:
 ## Notes
 
 - The Cloudflare env mapping middleware exists because some code paths read configuration from `process.env.*` at runtime.
-- If Workers Builds shows warnings about missing Supabase values, set them as both **build-time** variables and **runtime** Worker variables.
+- Workers Builds: set `SUPABASE_URL` + `SUPABASE_KEY` in both **build-time** and **runtime**.
+- Local dev (remote-only): you also need Cloudflare HTTP credentials + R2 S3 keys (see `.env.example`).
 
 See also:
 - `setup/guides/cloudflare-workers-builds.md`
