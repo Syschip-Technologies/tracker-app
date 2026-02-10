@@ -81,6 +81,36 @@ bootstrap_codex_home() {
   copy_codex_config "$GLOBAL_CODEX_HOME/config.toml" "$target/config.toml"
   safe_link_dir "$GLOBAL_CODEX_HOME/skills" "$target/skills"
   safe_link_dir "$GLOBAL_CODEX_HOME/prompts" "$target/prompts"
+
+  # Ensure project-wide Codex defaults in the per-slot config (do not mutate ~/.codex/config.toml).
+  local cfg="$target/config.toml"
+  if [[ -f "$cfg" ]]; then
+    # Remove legacy/unsupported table if present.
+    local tmp_cfg="/tmp/codex-config-web.$$.toml"
+    awk '
+      BEGIN { skip=0 }
+      /^\[features\.web_search_request\]$/ { skip=1; next }
+      /^\[/ {
+        if (skip==1) { skip=0 }
+        print; next
+      }
+      { if (skip==0) print }
+    ' "$cfg" > "$tmp_cfg"
+
+    # Force a top-level `web_search = "cached"` line (outside any [features] table):
+    # - remove any existing `web_search = ...` lines anywhere
+    # - inject before the first table header
+    grep -vE '^[[:space:]]*web_search[[:space:]]*=' "$tmp_cfg" > "$tmp_cfg.2"
+    awk '
+      BEGIN { printed=0 }
+      /^[[:space:]]*\\[/ && printed==0 { print "web_search = \"cached\""; print ""; printed=1 }
+      { print }
+      END { if (printed==0) { print ""; print "web_search = \"cached\"" } }
+    ' "$tmp_cfg.2" > "$tmp_cfg"
+    rm -f "$tmp_cfg.2"
+
+    mv "$tmp_cfg" "$cfg"
+  fi
 }
 
 ensure_playwright_mcp_config() {
@@ -88,6 +118,17 @@ ensure_playwright_mcp_config() {
   local user_data_dir="$2"
 
   [[ -f "$config_path" ]] || return 0
+
+  # @playwright/mcp may bundle a Playwright version that expects a different browser revision
+  # than this repo's Playwright. To avoid "Browser chromium is not installed" despite a shared
+  # install, we point MCP at the already-installed Chromium binary explicitly.
+  local chromium_exe=""
+  if [[ -d "$OPS_DIR/playwright-browsers" ]]; then
+    chromium_exe="$(
+      find "$OPS_DIR/playwright-browsers" -maxdepth 3 -type f -path '*/chrome-linux*/chrome' 2>/dev/null \
+        | sort -V | tail -n 1
+    )"
+  fi
 
   # Remove any existing [mcp_servers.playwright] / [mcp_servers.playwright.env] blocks.
   local tmp_out="/tmp/codex-config.$$.toml"
@@ -101,11 +142,16 @@ ensure_playwright_mcp_config() {
     { if (skip==0) print }
   ' "$config_path" > "$tmp_out"
 
+  local exe_arg=""
+  if [[ -n "$chromium_exe" ]]; then
+    exe_arg=", \"--executable-path=$chromium_exe\""
+  fi
+
   cat >> "$tmp_out" <<EOF
 
 [mcp_servers.playwright]
 command = "npx"
-args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--viewport-size=1536x768", "--user-data-dir=$user_data_dir"]
+args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--viewport-size=1536x768", "--user-data-dir=$user_data_dir"$exe_arg]
 startup_timeout_sec = 180
 
 [mcp_servers.playwright.env]
@@ -494,7 +540,11 @@ cmd_init() {
     local path="$WT_BASE/$s"
     local slot_branch
     slot_branch="$(slot_base_branch "$s")"
-    bootstrap_codex_home "$CODEX_HOME_ROOT/$s"
+    local slot_home="$CODEX_HOME_ROOT/$s"
+    bootstrap_codex_home "$slot_home"
+    # Ensure Playwright MCP is ready in every slot home (headed + shared profile/cache).
+    mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+    ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
     else

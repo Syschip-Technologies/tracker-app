@@ -13,7 +13,7 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 
 ## Usually run by you (human)
 
-- `./scripts/agent init` — create/update slots `./_wt/w1..w5` + `_wt/_ops/...` (one-time per machine).
+- `./scripts/agent init` — create/update slots `./_wt/w1..w5` + `_wt/_ops/...` (one-time per machine); also patches per-slot Codex config (Playwright MCP + `web_search="cached"`).
 
 - `./scripts/agent plan ui "Title"` — launch the Planner for a UI ticket (reserves `T####`; ticket file is written only after you confirm, then the Planner runs `./scripts/agent start-worker`).
     - `./scripts/agent plan api "Title"` — same, API-only ticket.
