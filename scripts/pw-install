@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+# Worktree-safe location for Playwright browser binaries.
+WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
+OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-"$OPS_DIR/playwright-browsers"}"
+
+BROWSER="${1:-chromium}"
+WITH_DEPS=0
+if [[ "$BROWSER" == "--with-deps" ]]; then
+  WITH_DEPS=1
+  BROWSER="${2:-chromium}"
+fi
+
+mkdir -p "$BROWSERS_DIR" >/dev/null 2>&1 || true
+
+if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
+  echo "ERROR: Playwright CLI not found via pnpm." >&2
+  echo "Run from repo root: pnpm install" >&2
+  exit 1
+fi
+
+# Skip download if it looks already installed.
+if ls "$BROWSERS_DIR" 2>/dev/null | grep -qiE "^${BROWSER}-"; then
+  echo "OK: $BROWSER already installed at $BROWSERS_DIR"
+  exit 0
+fi
+
+echo "Installing Playwright browser: $BROWSER"
+echo "PLAYWRIGHT_BROWSERS_PATH=$BROWSERS_DIR"
+
+export PLAYWRIGHT_BROWSERS_PATH="$BROWSERS_DIR"
+
+if [[ "$WITH_DEPS" == "1" ]]; then
+  pnpm -s exec playwright install --with-deps "$BROWSER"
+else
+  pnpm -s exec playwright install "$BROWSER"
+fi
+
+echo "OK: installed $BROWSER"
