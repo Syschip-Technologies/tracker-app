@@ -286,6 +286,7 @@ Usage:
   ./scripts/agent resume <w1..w5>
   ./scripts/agent sync <w1..w5>
   ./scripts/agent pr <w1..w5>
+  ./scripts/agent pw-install [chromium|firefox|webkit]
   ./scripts/agent status
 
 Env:
@@ -509,6 +510,10 @@ cmd_init() {
     fi
   done
 
+  if ! ls "$OPS_DIR/playwright-browsers" 2>/dev/null | grep -qiE '^chromium-'; then
+    echo "NOTE: Playwright Chromium not installed yet. Install once for all slots with:"
+    echo "  ./scripts/agent pw-install chromium"
+  fi
   echo "Done. Next: ./scripts/agent plan ui \"Your ticket title\""
 }
 
@@ -760,6 +765,16 @@ cmd_pr() {
   fi
 }
 
+cmd_pw_install() {
+  need pnpm
+  local browser="${1:-chromium}"
+  case "$browser" in
+    chromium|firefox|webkit) ;;
+    *) die "Usage: ./scripts/agent pw-install [chromium|firefox|webkit]" ;;
+  esac
+  bash "$REPO_ROOT/scripts/pw-install" "$browser"
+}
+
 cmd_status() {
   need git
   for s in "${SLOTS[@]}"; do
@@ -784,6 +799,7 @@ case "$cmd" in
   resume) cmd_resume "$@" ;;
   sync) cmd_sync "$@" ;;
   pr) cmd_pr "$@" ;;
+  pw-install) cmd_pw_install "$@" ;;
   status) cmd_status "$@" ;;
   *) die "Unknown command: $cmd (run ./scripts/agent --help)" ;;
 esac
