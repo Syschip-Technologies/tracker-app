@@ -4,70 +4,86 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Worktree-safe caches (see scripts/gate).
-CACHE_ROOT="${GATE_CACHE_ROOT:-"$ROOT/.cache"}"
-mkdir -p "$CACHE_ROOT/xdg"
-export XDG_CACHE_HOME="$CACHE_ROOT/xdg"
-export JITI_FS_CACHE=0
-export JITI_CACHE=0
+usage() {
+  cat <<'EOF'
+Usage:
+  pnpm -s gate:ui [T0001] [--ui-check] [--headed] [--base-url <url>] [--skip-typecheck]
 
-# See scripts/gate: keep Nuxt caches inside the current worktree.
-export NUXT_WORKSPACE_DIR="${NUXT_WORKSPACE_DIR:-"$CACHE_ROOT/nuxt-workspace"}"
-mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
+Notes:
+  - By default this is identical to `pnpm -s gate` (typecheck + build).
+  - `--ui-check` runs a fast, high-signal UI check using Playwright with the shared profile.
+EOF
+}
 
-TICKET_ID="${1:-${TICKET_ID:-}}"
-if [[ -z "${TICKET_ID}" ]]; then
-  echo "Usage: scripts/gate-ui <TICKET_ID>" >&2
-  exit 2
+TICKET_ID=""
+UI_CHECK=0
+HEADED=0
+BASE_URL_ARG=""
+GATE_ARGS=()
+
+args=("$@")
+idx=0
+
+# Optional first positional ticket id.
+if [[ ${#args[@]} -gt 0 && "${args[0]}" =~ ^T[0-9]{4}$ ]]; then
+  TICKET_ID="${args[0]}"
+  idx=1
 fi
 
-PORT="${PORT:-3101}"
-BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
+while [[ $idx -lt ${#args[@]} ]]; do
+  arg="${args[$idx]}"
+  case "$arg" in
+    --ui-check) UI_CHECK=1 ;;
+    --headed) HEADED=1 ;;
+    --base-url)
+      idx=$((idx + 1))
+      BASE_URL_ARG="${args[$idx]:-}"
+      [[ -n "$BASE_URL_ARG" ]] || { echo "Missing value for --base-url" >&2; usage; exit 2; }
+      ;;
+    --skip-typecheck) GATE_ARGS+=("--skip-typecheck") ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown arg: $arg" >&2; usage; exit 2 ;;
+  esac
+  idx=$((idx + 1))
+done
 
-# Default to repo-local worktrees (ROOT/_wt). If we're already inside a slot
-# worktree (ROOT = .../_wt/wN), then ROOT/.. is the actual _wt base.
+# Base gate (required).
+bash scripts/gate "${GATE_ARGS[@]}"
+
+if [[ "$UI_CHECK" != "1" ]]; then
+  echo "OK: gate-ui passed (ui-check skipped)"
+  exit 0
+fi
+
+PORT="${PORT:-3000}"
+BASE_URL="${BASE_URL_ARG:-${BASE_URL:-http://127.0.0.1:${PORT}}}"
+
+# Resolve shared ops dir (works both from repo root and from inside a slot).
 WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
 if [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_wt" ]]; then
   WT_BASE="$(cd "$ROOT/.." && pwd)"
 fi
 OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
 
-# Preferred: workers set ARTIFACTS_DIR via ./scripts/agent start (_wt/_ops/artifacts/<slot>).
-# We then namespace by ticket id to avoid cross-ticket clobbering in the same slot.
+PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile"
+
 ARTIFACTS_ROOT="${ARTIFACTS_DIR:-"$OPS_DIR/artifacts/local"}"
-ARTIFACTS_DIR="$ARTIFACTS_ROOT/$TICKET_ID"
-
-PW_OUTPUT_DIR="${PW_OUTPUT_DIR:-${ARTIFACTS_DIR}/traces}"
-PW_REPORT_DIR="${PW_REPORT_DIR:-${ARTIFACTS_DIR}/report}"
-UI_SCREENS_DIR="${UI_SCREENS_DIR:-${ARTIFACTS_DIR}/screens}"
-
-mkdir -p "$PW_OUTPUT_DIR" "$PW_REPORT_DIR" "$UI_SCREENS_DIR"
-
-PW_STORAGE_STATE="${PW_STORAGE_STATE:-$OPS_DIR/auth/storageState.json}"
-if [[ "${RUN_PW_TESTS:-0}" == "1" || "${UI_PACK:-0}" == "1" ]]; then
-  if [[ ! -f "$PW_STORAGE_STATE" ]]; then
-    echo "WARN: missing auth state at $PW_STORAGE_STATE" >&2
-    echo "If authenticated routes are required, run: pnpm -s pw-auth" >&2
-  fi
-fi
-if [[ "${RUN_PW_TESTS:-0}" == "1" ]]; then
-  if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
-    echo "Missing Playwright. Install with:" >&2
-    echo "  pnpm add -D @playwright/test" >&2
-    echo "  pnpm exec playwright install --with-deps" >&2
-    exit 1
-  fi
-  echo "== gate-ui: playwright tests =="
-  BASE_URL="$BASE_URL" PORT="$PORT" PW_OUTPUT_DIR="$PW_OUTPUT_DIR" PW_REPORT_DIR="$PW_REPORT_DIR" PW_STORAGE_STATE="$PW_STORAGE_STATE" pnpm -s exec playwright test --config playwright.config.mjs
+if [[ -n "$TICKET_ID" ]]; then
+  OUT_DIR="$ARTIFACTS_ROOT/$TICKET_ID/ui-check"
 else
-  echo "(skip) playwright tests (set RUN_PW_TESTS=1 to run)"
+  OUT_DIR="$ARTIFACTS_ROOT/ui-check"
 fi
 
-if [[ "${UI_PACK:-0}" == "1" ]]; then
-  echo "== gate-ui: ui-pack screenshots =="
-  ARTIFACTS_DIR="$UI_SCREENS_DIR" BASE_URL="$BASE_URL" UI_ROUTES="${UI_ROUTES:-/login,/app}" PW_STORAGE_STATE="$PW_STORAGE_STATE" node tools/ui-pack.mjs
-else
-  echo "(skip) ui-pack (set UI_PACK=1 to generate screenshot pack)"
+HEADED_ARG=""
+if [[ "$HEADED" == "1" ]]; then
+  HEADED_ARG="--headed"
 fi
 
-echo "OK: gate-ui artifacts in $ARTIFACTS_DIR"
+echo "== gate-ui: ui-check =="
+echo "BASE_URL=$BASE_URL"
+echo "PROFILE_DIR=$PROFILE_DIR"
+echo "OUT_DIR=$OUT_DIR"
+
+node tools/ui-check.mjs --base-url "$BASE_URL" --profile-dir "$PROFILE_DIR" --out-dir "$OUT_DIR" $HEADED_ARG
+
+echo "OK: gate-ui passed"

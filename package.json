@@ -12,9 +12,7 @@
     "lint": "eslint .",
     "typecheck": "nuxt typecheck",
     "gate": "bash scripts/gate",
-    "gate:ui": "bash scripts/gate-ui",
-    "pw-auth": "bash scripts/pw-auth",
-    "ui-pack": "node tools/ui-pack.mjs"
+    "gate:ui": "bash scripts/gate-ui"
   },
   "dependencies": {
     "@nuxt/eslint": "^1.9.0",

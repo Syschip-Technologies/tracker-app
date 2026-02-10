@@ -30,8 +30,8 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 ## Usually run by the Worker (agent)
 
 - `pnpm -s gate` — core definition-of-done gate (must exit `0`).
-- `pnpm -s gate:ui T0005` — UI-only gate helpers (tests are off by default; generates artifacts under `_wt/_ops/artifacts/...`).
-- `pnpm -s pw-auth` — opens a login browser; saves Playwright **test** auth to `_wt/_ops/auth/storageState.json`.
+- `pnpm -s gate:ui T0005` — same as `gate` by default.
+- `pnpm -s gate:ui T0005 -- --ui-check` — optional fast UI quick-check (off by default; uses shared Playwright profile).
 - `./agent-commit.sh "message"` — atomic commit helper (preferred over manual git commands).
 
 ## Gates explained (current behavior)
@@ -40,20 +40,19 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
   - Runs: typecheck → build.
   - Typecheck: **required by default**. To temporarily bypass (still runs build), use: `pnpm -s gate -- --skip-typecheck`.
   - Build: required (gate exits non-zero if build fails).
-  - Playwright smoke: off by default; set `GATE_RUN_E2E=1` to run (or `GATE_REQUIRE_E2E=1` to require).
 
 - `pnpm -s gate:ui T0005`
-  - Playwright tests: off by default; set `RUN_PW_TESTS=1` to run.
-  - UI screenshot pack: off by default; set `UI_PACK=1` to generate.
+  - Runs: the same checks as `gate`.
+  - Optional: `--ui-check` runs a fast Playwright-based UI check (reuses the shared profile so it is authenticated by default).
 
 ### Lint status
 
 - Lint exists (`pnpm -s lint`) but is **not** run by `gate` right now.
-- To enforce lint in gate: add a `pnpm -s lint` step to `scripts/gate` (optionally behind `GATE_REQUIRE_LINT=1`).
+- To enforce lint in gate: add a `pnpm -s lint` step to `scripts/gate` (ideally behind a CLI flag like `--lint`).
 
-## Playwright integration (MCP vs tests)
+## Playwright integration
 
 - Playwright MCP: interactive UI verification (always headed `1536×768`, see `AGENTS.md`).
   - Auth persistence: uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` (delete that folder to reset).
-- Playwright tests: used by `gate:ui` when `RUN_PW_TESTS=1`.
-  - Auth for tests: `pnpm -s pw-auth` writes `_wt/_ops/auth/storageState.json`, which tests load via `PW_STORAGE_STATE`.
+- `pnpm -s gate:ui T0005 -- --ui-check`: optional automated UI quick-check (headless by default; add `--headed` to watch it).
+  - Uses the same shared profile dir, so auth persists across runs.

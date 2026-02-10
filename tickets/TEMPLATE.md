@@ -14,7 +14,7 @@ Created: YYYY-MM-DD HH:MM
 - [ ] <objective behavior check>
 - [ ] <objective behavior check>
 - [ ] UI: interactivity checks to perform via Playwright MCP (if UI; launch headed at 1536×768)
-- [ ] Optional: Playwright tests to run (only if explicitly required)
+- [ ] Optional: automated UI quick-check to run (only if explicitly required)
 
 ### Development Plan
 
@@ -28,4 +28,4 @@ Created: YYYY-MM-DD HH:MM
 ### Commands and Recursive Development
 
 - Default gate: `pnpm -s gate`. If failed, ENSURE that you work on the solution till the command passes. ONLY give up if you've failed after 2 loops and share a detailed bug report.
-- Optional (only if explicitly required by the ticket): `RUN_PW_TESTS=1 pnpm -s gate:ui T____`
+- Optional (only if explicitly required by the ticket): `pnpm -s gate:ui T____ -- --ui-check`
