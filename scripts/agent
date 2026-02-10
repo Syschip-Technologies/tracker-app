@@ -329,12 +329,7 @@ open_in_new_terminal() {
   local title="$1"; shift
   local cmd="$*"
 
-  # Best-effort: prefer a real terminal window; fall back to printing the command.
-  if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
-    echo "No DISPLAY/WAYLAND; run manually in a new terminal:"
-    echo "  $cmd"
-    return 0
-  fi
+
 
   try_spawn() {
     local log_file="/tmp/agent-terminal-launch.$$.$RANDOM.log"
@@ -388,6 +383,12 @@ EOF
     chmod +x "$tmp" || true
     # Use an interactive login shell so user env (e.g. nvm/node/codex) is available.
     try_spawn wt.exe new-tab --title "$title" wsl.exe -e bash -lic "$tmp" && return 0
+  fi
+
+  if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+    echo "No DISPLAY/WAYLAND; run manually in a new terminal:" >&2
+    echo "  $cmd" >&2
+    return 1
   fi
 
   local zutty_path term_alt_path
@@ -555,7 +556,7 @@ Hard format requirements for the ticket:
 
 If this is a UI (or ui+api) ticket:
   - Include a Playwright MCP verification checklist (navigation/clicks/expected behaviors).
-  - Mention the optional automated UI check only if explicitly required (it is off by default): `pnpm -s gate:ui <ticket> --ui-check`.
+  - Mention the optional automated UI check only if explicitly required (it is off by default): \`pnpm -s gate:ui $tid --ui-check\`.
 
 After you write the ticket file, immediately launch a Worker in a new terminal by running:
 - \`./scripts/agent start-worker $tid\`
@@ -565,7 +566,16 @@ EOF
 
   echo "Planned ticket path (will be created by Planner on confirmation): $tf"
   echo "Launching Codex Planner..."
-  CODEX_HOME="$PLANNER_CODEX_HOME" codex --cd "$REPO_ROOT" "$prompt"
+
+  if [[ -t 0 ]]; then
+    CODEX_HOME="$PLANNER_CODEX_HOME" codex --cd "$REPO_ROOT" "$prompt"
+    return
+  fi
+
+  local title="planner-$tid"
+  local prompt_q
+  prompt_q="$(printf '%q' "$prompt")"
+  open_in_new_terminal "$title" "cd \"$REPO_ROOT\"; CODEX_HOME=\"$PLANNER_CODEX_HOME\" codex --cd \"$REPO_ROOT\" $prompt_q"
 }
 
 cmd_start() {
