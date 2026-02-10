@@ -805,7 +805,7 @@ onBeforeMount(() => {
 watch(
   () => allDays.value.slice(),
   async () => {
-    await syncEntriesForRange();
+    await syncEntriesForWindow();
     if (timelineRef.value) {
       recomputeVisibleCount(
         timelineRef.value.getBoundingClientRect().width,
