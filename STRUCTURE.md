@@ -94,7 +94,7 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 - Slot workflow: `scripts/agent` (init/plan/start/resume/sync/status)
 - Gates:
   - `pnpm -s gate` → `scripts/gate`
-  - `pnpm -s gate:ui T#### -- --ui-check` → `scripts/gate-ui` + `tools/ui-check.mjs`
+  - `pnpm -s gate:ui T#### --ui-check` → `scripts/gate-ui` + `tools/ui-check.mjs`
 - Playwright MCP auth persistence:
   - Shared profile dir: `_wt/_ops/auth/pw-mcp-profile`
 
