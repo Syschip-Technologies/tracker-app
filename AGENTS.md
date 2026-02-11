@@ -68,6 +68,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
    Example:
    ./agent-commit.sh "fix breadcrumbs not resetting on Home"
 3. Never merge to `dev` directly. When the user asks to land the ticket: sync the slot, rerun gates until green, and open a PR.
+   - Follow the Worker override “End process” exactly (it includes slot dev server + log review + gates + PR).
 
 -----
 
