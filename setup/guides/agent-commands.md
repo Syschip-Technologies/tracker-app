@@ -32,13 +32,13 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 
 - `pnpm -s gate` — core definition-of-done gate (must exit `0`).
 - `pnpm -s gate:ui T0005` — same as `gate` by default.
-- `pnpm -s gate:ui T0005 --ui-check` — optional fast UI quick-check (off by default; uses shared Playwright profile).
+- `pnpm -s gate:ui T0005 --ui-check --base-url http://127.0.0.1:31XX` — optional fast UI quick-check (off by default; requires explicit `--base-url`; uses shared Playwright profile).
 
 ## Default landing flow (PR-only)
 
 - When the user says the ticket is ready to land:
   - `./scripts/agent sync w2`
-  - `pnpm -s gate` (and optional `pnpm -s gate:ui T0005 --ui-check`)
+  - `pnpm -s gate` (and optional `pnpm -s gate:ui T0005 --ui-check --base-url http://127.0.0.1:31XX`)
   - `./scripts/agent pr w2`
   - User reviews/merges the PR
 - `./agent-commit.sh "message"` — atomic commit helper (preferred over manual git commands).
@@ -67,5 +67,5 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
   - Auth persistence: uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` (delete that folder to reset).
   - If Chromium is missing: install once for all slots:
     - `./scripts/agent pw-install chromium`
-- `pnpm -s gate:ui T0005 --ui-check`: optional automated UI quick-check (headless by default; add `--headed` to watch it).
+- `pnpm -s gate:ui T0005 --ui-check --base-url http://127.0.0.1:31XX`: optional automated UI quick-check (headless by default; add `--headed` to watch it).
   - Uses the same shared profile dir, so auth persists across runs.
