@@ -47,18 +47,18 @@ while [[ $idx -lt ${#args[@]} ]]; do
   idx=$((idx + 1))
 done
 
+if [[ "$UI_CHECK" == "1" && -z "$BASE_URL_ARG" ]]; then
+  echo "ERROR: --ui-check requires an explicit --base-url <url> (no implicit fallback)." >&2
+  echo "Example: pnpm -s gate:ui $TICKET_ID --ui-check --base-url http://127.0.0.1:3102" >&2
+  exit 2
+fi
+
 # Base gate (required).
 bash scripts/gate "${GATE_ARGS[@]}"
 
 if [[ "$UI_CHECK" != "1" ]]; then
   echo "OK: gate-ui passed (ui-check skipped)"
   exit 0
-fi
-
-if [[ -z "$BASE_URL_ARG" ]]; then
-  echo "ERROR: --ui-check requires an explicit --base-url <url> (no implicit fallback)." >&2
-  echo "Example: pnpm -s gate:ui $TICKET_ID --ui-check --base-url http://127.0.0.1:3102" >&2
-  exit 2
 fi
 
 BASE_URL="$BASE_URL_ARG"
@@ -72,7 +72,7 @@ OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
 
 PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile"
 
-ARTIFACTS_ROOT="${ARTIFACTS_DIR:-"$OPS_DIR/artifacts/local"}"
+ARTIFACTS_ROOT="$OPS_DIR/artifacts/local"
 if [[ -n "$TICKET_ID" ]]; then
   OUT_DIR="$ARTIFACTS_ROOT/$TICKET_ID/ui-check"
 else
