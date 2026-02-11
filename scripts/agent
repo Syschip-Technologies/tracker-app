@@ -709,7 +709,7 @@ cmd_start() {
   echo "  pnpm -s gate:ui $tid --ui-check --base-url $base_url    # optional automated UI quick-check"
   echo ""
   echo "Optional: run slot dev server (for manual UI review):"
-  echo "  cd \"$wt_path\" && PORT=$port pnpm dev --port $port 2>&1 | ts | tee -a \"$dev_log_file\""
+  echo "  ./scripts/agent dev $slot    # uses repo-root .env for Cloudflare creds; logs to $dev_log_file"
   echo ""
   echo "Launching Codex Worker..."
 
@@ -768,7 +768,17 @@ cmd_dev() {
   fi
 
   local cmd
-  cmd="cd \"$wt_path\"; echo \"== dev ($slot) ==\"; echo \"URL: $base_url\"; echo \"LOG: $dev_log_file\"; echo; pnpm dev --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
+  cmd="cd \"$wt_path\"; \
+if [[ -f \"$REPO_ROOT/.env\" ]]; then set -a; source \"$REPO_ROOT/.env\"; set +a; fi; \
+if [[ -f \"$REPO_ROOT/.env.local\" ]]; then set -a; source \"$REPO_ROOT/.env.local\"; set +a; fi; \
+if [[ -z \"${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"${NUXT_HUB_CLOUDFLARE_API_TOKEN:-}\" || -z \"${NUXT_HUB_R2_ACCESS_KEY_ID:-}\" || -z \"${NUXT_HUB_R2_SECRET_ACCESS_KEY:-}\" ]]; then \
+  echo \"ERROR: Missing Cloudflare dev credentials in env.\"; \
+  echo \"Expected: NUXT_HUB_CLOUDFLARE_ACCOUNT_ID, NUXT_HUB_CLOUDFLARE_API_TOKEN, NUXT_HUB_R2_ACCESS_KEY_ID, NUXT_HUB_R2_SECRET_ACCESS_KEY\"; \
+  echo \"Fix: copy .env.example -> .env at repo root and fill values.\"; \
+  exit 1; \
+fi; \
+echo \"== dev ($slot) ==\"; echo \"URL: $base_url\"; echo \"LOG: $dev_log_file\"; echo; \
+pnpm dev --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
 
   echo "Launching dev server in new terminal: $slot ($base_url)"
   if ! open_in_new_terminal "$title" "$cmd"; then
