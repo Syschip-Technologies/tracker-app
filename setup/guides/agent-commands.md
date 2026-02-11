@@ -24,6 +24,7 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
     - `./scripts/agent start w2 T0005` — start the Worker in the current terminal (useful if popup terminals don’t work).
 
 - `./scripts/agent dev w2` — start the slot’s dev server in a new terminal on its port (`w2` → `:3102`) and append logs to `_wt/_ops/dev_logs/w2.log`.
+  - It sources repo-root `.env` / `.env.local` first so Cloudflare dev credentials work even though worktrees don’t contain untracked `.env` files.
 
 - `./scripts/agent resume w2` — reopen the last Worker session in an existing slot.
 - `./scripts/agent status` — show slot → current branch.

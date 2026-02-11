@@ -60,3 +60,5 @@ database.sql
 
 # Slot reservations (local state)
 /tickets/.reservations
+
+_wt/w2/.data
