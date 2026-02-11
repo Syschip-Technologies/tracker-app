@@ -41,6 +41,7 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 
 - When the user says the ticket is ready to land:
   - `./scripts/agent sync w2`
+  - Start slot dev server (keep it running for user review): `./scripts/agent dev w2`
   - `pnpm -s gate` (and optional `pnpm -s gate:ui T0005 --ui-check --base-url http://127.0.0.1:31XX`)
   - `./scripts/agent pr w2`
   - User reviews/merges the PR

@@ -328,6 +328,7 @@ You are a Worker agent running inside worktree slot: $slot
         - Collect console errors (and warnings if needed) via Playwright MCP console logs.
      c) Inspect the dev log for NEW errors since starting this end-process (ignore unrelated persistent warnings):
         - \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\`
+        - Focus on stack traces / ERROR lines / 5xx responses introduced by your change. Do NOT try to “clean up” unrelated baseline warnings (missing envs, module notices) unless they block the ticket.
      d) If any of the three sources show new errors or gate failures: make a plan, implement fixes, then repeat the loop.
    - Only exit the loop if either: (1) errors are resolved, or (2) two fix-loops have been tried and errors persist (then surface the remaining issues to the user).
 
