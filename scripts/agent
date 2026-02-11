@@ -313,11 +313,27 @@ You are a Worker agent running inside worktree slot: $slot
 ## End process (run only when the user says the ticket is ready to land)
 1) Sync: \`./scripts/agent sync $slot\`
    - If there are conflicts: resolve the simple ones, but if the correct resolution is ambiguous, stop and ask the user.
-2) Gates: run the required gates for the ticket and iterate until they pass.
-   - Always: \`pnpm -s gate\`
-   - Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check --base-url "$base_url"\`
-3) Open PR: \`./scripts/agent pr $slot\`
-4) Report back: post a concise summary + the PR link, and ask the user to review/merge.
+
+2) Start runtime (keep it running for user visual review; DO NOT close the dev terminal)
+   - Start slot dev server in a new terminal: \`./scripts/agent dev $slot\`
+   - Dev URL: \`$base_url\`
+   - Dev log file: \`$OPS_DIR/dev_logs/$slot.log\`
+   - Wait ~60s before checking logs, then poll as needed (every ~15s) until the server is ready.
+
+3) Verify + iterate (max 2 fix-loops)
+   - In a loop (up to 2 times):
+     a) Run: \`pnpm -s gate\`
+     b) Browser console check (Playwright MCP, headed 1536×768):
+        - Navigate: \`$base_url/app\`
+        - Collect console errors (and warnings if needed) via Playwright MCP console logs.
+     c) Inspect the dev log for NEW errors since starting this end-process (ignore unrelated persistent warnings):
+        - \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\`
+     d) If any of the three sources show new errors or gate failures: make a plan, implement fixes, then repeat the loop.
+   - Only exit the loop if either: (1) errors are resolved, or (2) two fix-loops have been tried and errors persist (then surface the remaining issues to the user).
+
+4) Open PR: \`./scripts/agent pr $slot\`
+
+5) Report back: post a concise summary + the PR link, mention the dev URL + dev log file path, and ask the user to review/merge.
 EOF
 }
 
@@ -328,6 +344,7 @@ Usage:
   ./scripts/agent plan <ui|api|ui+api> "Title..."
   ./scripts/agent start-worker <T0001> [w1..w5]
   ./scripts/agent start <w1..w5> <T0001>
+  ./scripts/agent dev <w1..w5>
   ./scripts/agent resume <w1..w5>
   ./scripts/agent sync <w1..w5>
   ./scripts/agent pr <w1..w5>
@@ -727,6 +744,42 @@ EOF
     codex --cd "$wt_path" "$worker_prompt"
 }
 
+cmd_dev() {
+  need pnpm
+  local slot="${1:-}"
+  [[ -n "$slot" ]] || die "Usage: ./scripts/agent dev <w1..w5>"
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+  local wt_path="$WT_BASE/$slot"
+  [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+
+  local port base_url dev_log_file
+  port="$(slot_port "$slot")"
+  [[ -n "$port" ]] || die "Invalid slot: $slot"
+  base_url="http://127.0.0.1:$port"
+  dev_log_file="$OPS_DIR/dev_logs/$slot.log"
+  mkdir -p "$(dirname "$dev_log_file")" >/dev/null 2>&1 || true
+
+  local title="${slot}-dev"
+
+  # Prefer `ts` (timestamps) if installed; otherwise run without it.
+  local pipe_ts=""
+  if command -v ts >/dev/null 2>&1; then
+    pipe_ts="| ts"
+  fi
+
+  local cmd
+  cmd="cd \"$wt_path\"; echo \"== dev ($slot) ==\"; echo \"URL: $base_url\"; echo \"LOG: $dev_log_file\"; echo; pnpm dev --port $port 2>&1 $pipe_ts | tee -a \"$dev_log_file\""
+
+  echo "Launching dev server in new terminal: $slot ($base_url)"
+  if ! open_in_new_terminal "$title" "$cmd"; then
+    echo ""
+    echo "Could not auto-open a terminal window."
+    echo "Run this in another terminal:"
+    echo "  $cmd"
+    return 1
+  fi
+}
+
 cmd_resume() {
   need codex
   local slot="${1:-}"
@@ -859,6 +912,7 @@ case "$cmd" in
   plan) cmd_plan "$@" ;;
   start-worker) cmd_start_worker "$@" ;;
   start) cmd_start "$@" ;;
+  dev) cmd_dev "$@" ;;
   resume) cmd_resume "$@" ;;
   sync) cmd_sync "$@" ;;
   pr) cmd_pr "$@" ;;
