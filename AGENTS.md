@@ -39,7 +39,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
   - Auth persistence: Playwright MCP uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` so logins persist across runs (delete that folder to reset).
   - Browser install: if the Worker says Chromium is missing, install once (shared for all slots):
     - `./scripts/agent pw-install chromium`
-  - Optional automated UI quick check (off by default): `pnpm -s gate:ui T0123 --ui-check` (uses the same shared profile; add `--headed` to watch it).
+  - Optional automated UI quick check (off by default): `pnpm -s gate:ui T0123 --ui-check --base-url http://127.0.0.1:31XX` (requires explicit `--base-url`; add `--headed` to watch it).
 
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json

@@ -53,7 +53,8 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 - `pnpm -s gate:ui T0005`
   - Runs: the same checks as `gate`.
   - Optional: `--ui-check` runs a fast Playwright-based UI check (reuses the shared profile so it is authenticated by default).
-  - If you are running a slot dev server on a non-default port, pass `--base-url "$BASE_URL"` (the worker process sets this per slot).
+  - `--ui-check` requires an explicit `--base-url <url>` (no implicit fallback). Example:
+    - `pnpm -s gate:ui T0005 --ui-check --base-url http://127.0.0.1:3102`
 
 ### Lint status
 

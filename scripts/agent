@@ -305,7 +305,7 @@ You are a Worker agent running inside worktree slot: $slot
 ## Definition of done
 - Non-UI tickets: \`./scripts/gate\` passes.
 - UI tickets: you ran a Playwright MCP loop to verify UI interactivity against the ticket acceptance criteria (launch headed, viewport 1536×768).
-- Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check\` passes.
+- Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check --base-url "<slot base url>"\` passes.
 
 ## Rules
 - Never merge to dev directly. Always open a PR.
@@ -316,7 +316,7 @@ You are a Worker agent running inside worktree slot: $slot
    - If there are conflicts: resolve the simple ones, but if the correct resolution is ambiguous, stop and ask the user.
 2) Gates: run the required gates for the ticket and iterate until they pass.
    - Always: \`pnpm -s gate\`
-   - Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check --base-url "\$BASE_URL"\`
+   - Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check --base-url "$base_url"\`
 3) Open PR: \`./scripts/agent pr $slot\`
 4) Report back: post a concise summary + the PR link, and ask the user to review/merge.
 EOF
@@ -692,6 +692,7 @@ cmd_start() {
   echo "Run gates:"
   echo "  pnpm -s gate"
   echo "  pnpm -s gate:ui $tid    # UI tickets"
+  echo "  pnpm -s gate:ui $tid --ui-check --base-url $base_url    # optional automated UI quick-check"
   echo ""
   echo "Optional: run slot dev server (for manual UI review):"
   echo "  cd \"$wt_path\" && PORT=$port pnpm dev --port $port 2>&1 | ts | tee -a \"$dev_log_file\""
@@ -720,7 +721,7 @@ Then run the necessary commands to verify the ticket is done (e.g. \`pnpm -s gat
 
   Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
   - \`./scripts/agent sync <slot>\`
-  - \`pnpm -s gate\` (and optionally \`pnpm -s gate:ui <ticket> --ui-check --base-url "\$BASE_URL"\`)
+  - \`pnpm -s gate\` (and optionally \`pnpm -s gate:ui <ticket> --ui-check --base-url "$base_url"\`)
   - \`./scripts/agent pr <slot>\`
 
 EOF

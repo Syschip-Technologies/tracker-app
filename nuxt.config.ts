@@ -304,33 +304,6 @@ export default defineNuxtConfig({
     }
   },
   vite: {
-    server: isLocalDev
-      ? {
-          // Prevent brief websocket blips (sleep/alt-tab/network transitions) from forcing a full reload.
-          hmr: {
-            timeout: 120_000,
-          },
-          // Some local-only runtime directories can be written to during dev (NuxtHub, Wrangler, caches).
-          // If the watcher sees these changes it may trigger rebuilds/restarts, which look like "refresh on focus".
-          watch: {
-            ignored: [
-              '**/.git/**',
-              '**/node_modules/**',
-              '**/.nuxt/**',
-              '**/.output/**',
-              '**/dist/**',
-              '**/_wt/**',
-              '**/.wrangler/**',
-              '**/.data/**',
-              '**/.cache/**',
-              '**/.xdg-config/**',
-              '**/.home/**',
-              '**/.serena/**',
-              '**/dev_logs.log',
-            ],
-          },
-        }
-      : undefined,
     plugins: [
       {
         name: 'fix-cookie-cjs-in-browser',
