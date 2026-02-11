@@ -23,17 +23,18 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [--skip-typecheck]
+  pnpm -s gate [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
-  --skip-typecheck   Run build without enforcing typecheck (prints warnings).
+  --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
+  --skip-typecheck        Alias for --allow-typecheck-fail.
 EOF
 }
 
 SKIP_TYPECHECK=0
 for arg in "$@"; do
   case "$arg" in
-    --skip-typecheck) SKIP_TYPECHECK=1 ;;
+    --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown arg: $arg"; usage; exit 2 ;;
   esac
