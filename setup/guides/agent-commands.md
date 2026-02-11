@@ -47,12 +47,13 @@ This repo supports parallel work using git worktrees (“slots”) under `./_wt/
 
 - `pnpm -s gate`
   - Runs: typecheck → build.
-  - Typecheck: **required by default**. To temporarily bypass (still runs build), use: `pnpm -s gate --skip-typecheck`.
+  - Typecheck: **required by default**. To temporarily allow typecheck failures (still runs build), use: `pnpm -s gate --allow-typecheck-fail` (alias: `--skip-typecheck`).
   - Build: required (gate exits non-zero if build fails).
 
 - `pnpm -s gate:ui T0005`
   - Runs: the same checks as `gate`.
   - Optional: `--ui-check` runs a fast Playwright-based UI check (reuses the shared profile so it is authenticated by default).
+  - If you are running a slot dev server on a non-default port, pass `--base-url "$BASE_URL"` (the worker process sets this per slot).
 
 ### Lint status
 

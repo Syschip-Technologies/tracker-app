@@ -7,7 +7,7 @@ cd "$ROOT"
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate:ui [T0001] [--ui-check] [--headed] [--base-url <url>] [--skip-typecheck]
+  pnpm -s gate:ui [T0001] [--ui-check] [--headed] [--base-url <url>] [--allow-typecheck-fail|--skip-typecheck]
 
 Notes:
   - By default this is identical to `pnpm -s gate` (typecheck + build).
@@ -40,7 +40,7 @@ while [[ $idx -lt ${#args[@]} ]]; do
       BASE_URL_ARG="${args[$idx]:-}"
       [[ -n "$BASE_URL_ARG" ]] || { echo "Missing value for --base-url" >&2; usage; exit 2; }
       ;;
-    --skip-typecheck) GATE_ARGS+=("--skip-typecheck") ;;
+    --allow-typecheck-fail|--skip-typecheck) GATE_ARGS+=("--allow-typecheck-fail") ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown arg: $arg" >&2; usage; exit 2 ;;
   esac

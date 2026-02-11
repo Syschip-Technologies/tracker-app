@@ -316,7 +316,7 @@ You are a Worker agent running inside worktree slot: $slot
    - If there are conflicts: resolve the simple ones, but if the correct resolution is ambiguous, stop and ask the user.
 2) Gates: run the required gates for the ticket and iterate until they pass.
    - Always: \`pnpm -s gate\`
-   - Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check\`
+   - Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check --base-url "\$BASE_URL"\`
 3) Open PR: \`./scripts/agent pr $slot\`
 4) Report back: post a concise summary + the PR link, and ask the user to review/merge.
 EOF
@@ -528,7 +528,7 @@ cmd_start_worker() {
 cmd_init() {
   need git
   need ln
-  mkdir -p "$WT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$CODEX_HOME_ROOT"
+  mkdir -p "$WT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$OPS_DIR/dev_logs" "$CODEX_HOME_ROOT"
   mkdir -p "$TICKETS_DIR"
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
 
@@ -677,16 +677,24 @@ cmd_start() {
 
   local port
   port="$(slot_port "$slot")"
+  local base_url artifacts_dir dev_log_file
+  base_url="http://127.0.0.1:$port"
+  artifacts_dir="$OPS_DIR/artifacts/$slot"
+  dev_log_file="$OPS_DIR/dev_logs/$slot.log"
   echo ""
   echo "Slot ready:"
   echo "  cd \"$wt_path\""
   echo "  export PORT=$port"
-  echo "  export BASE_URL=http://127.0.0.1:$port"
-  echo "  export ARTIFACTS_DIR=\"$OPS_DIR/artifacts/$slot\""
+  echo "  export BASE_URL=$base_url"
+  echo "  export ARTIFACTS_DIR=\"$artifacts_dir\""
+  echo "  export DEV_LOG_FILE=\"$dev_log_file\""
   echo ""
   echo "Run gates:"
   echo "  pnpm -s gate"
   echo "  pnpm -s gate:ui $tid    # UI tickets"
+  echo ""
+  echo "Optional: run slot dev server (for manual UI review):"
+  echo "  cd \"$wt_path\" && PORT=$port pnpm dev --port $port 2>&1 | ts | tee -a \"$dev_log_file\""
   echo ""
   echo "Launching Codex Worker..."
 
@@ -710,14 +718,16 @@ You must complete all the tasks and requirements of the ticket (including any in
 
 Then run the necessary commands to verify the ticket is done (e.g. \`pnpm -s gate\`, Playwright MCP loops, etc). If errors or unexpected results occur, debug and fix them until the ticket is fully done.
 
-Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
-- \`./scripts/agent sync <slot>\`
-- \`pnpm -s gate\` (and optionally \`pnpm -s gate:ui <ticket> --ui-check\`)
-- \`./scripts/agent pr <slot>\`
+  Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
+  - \`./scripts/agent sync <slot>\`
+  - \`pnpm -s gate\` (and optionally \`pnpm -s gate:ui <ticket> --ui-check --base-url "\$BASE_URL"\`)
+  - \`./scripts/agent pr <slot>\`
 
 EOF
   )
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 codex --cd "$wt_path" "$worker_prompt"
+  PORT="$port" BASE_URL="$base_url" ARTIFACTS_DIR="$artifacts_dir" DEV_LOG_FILE="$dev_log_file" \
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+    codex --cd "$wt_path" "$worker_prompt"
 }
 
 cmd_resume() {
@@ -727,11 +737,18 @@ cmd_resume() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  local port base_url artifacts_dir dev_log_file
+  port="$(slot_port "$slot")"
+  base_url="http://127.0.0.1:$port"
+  artifacts_dir="$OPS_DIR/artifacts/$slot"
+  dev_log_file="$OPS_DIR/dev_logs/$slot.log"
   local cache_xdg
   cache_xdg="$wt_path/.cache/xdg"
   mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
   # Resume the most recent interactive session for this slot to preserve context.
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 codex resume --last --cd "$wt_path"
+  PORT="$port" BASE_URL="$base_url" ARTIFACTS_DIR="$artifacts_dir" DEV_LOG_FILE="$dev_log_file" \
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+    codex resume --last --cd "$wt_path"
 }
 
 cmd_sync() {
