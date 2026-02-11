@@ -55,8 +55,13 @@ if [[ "$UI_CHECK" != "1" ]]; then
   exit 0
 fi
 
-PORT="${PORT:-3000}"
-BASE_URL="${BASE_URL_ARG:-${BASE_URL:-http://127.0.0.1:${PORT}}}"
+if [[ -z "$BASE_URL_ARG" ]]; then
+  echo "ERROR: --ui-check requires an explicit --base-url <url> (no implicit fallback)." >&2
+  echo "Example: pnpm -s gate:ui $TICKET_ID --ui-check --base-url http://127.0.0.1:3102" >&2
+  exit 2
+fi
+
+BASE_URL="$BASE_URL_ARG"
 
 # Resolve shared ops dir (works both from repo root and from inside a slot).
 WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
