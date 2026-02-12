@@ -7,6 +7,8 @@ const isLocalDev =
   process.env.NUXT_COMMAND === 'dev' ||
   process.argv.includes('dev')
 
+const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
+
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
 
@@ -304,6 +306,7 @@ export default defineNuxtConfig({
     }
   },
   vite: {
+    server: disableHmr ? { hmr: false } : undefined,
     plugins: [
       {
         name: 'fix-cookie-cjs-in-browser',
