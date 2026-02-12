@@ -25,6 +25,7 @@ export function useHabitEntries() {
   const error = useState<string | null>('habits.entries.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.entries.lastFetched', () => null);
   const lastRequestKey = useState<string | null>('habits.entries.lastKey', () => null);
+  const lastAuthUid = useState<string | null>('habits.entries.lastAuthUid', () => null);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
   const inflightKey = '__trackerHabitEntriesInFlight';
@@ -145,17 +146,38 @@ export function useHabitEntries() {
   };
 
   if (import.meta.client) {
+    const authListenerKey = '__trackerHabitEntriesAuthListenerAttached';
     const supabase = useSupabaseClient();
-    supabase.auth.onAuthStateChange(async (event) => {
-      if (event === 'SIGNED_OUT') {
-        resetLocal();
-        return;
-      }
+    const user = useSupabaseUser();
 
-      if (event === 'SIGNED_IN') {
-        resetLocal();
-      }
-    });
+    if (!(nuxtApp as any)[authListenerKey]) {
+      (nuxtApp as any)[authListenerKey] = true;
+
+      supabase.auth.onAuthStateChange(async (event, session) => {
+        const evt = String(event || '').toUpperCase();
+        const uid =
+          (session as any)?.user?.id ??
+          (session as any)?.user?.sub ??
+          (user.value as any)?.id ??
+          (user.value as any)?.sub ??
+          null;
+        const nextUid = typeof uid === 'string' && uid.length > 0 ? uid : null;
+
+        if (evt === 'SIGNED_OUT') {
+          lastAuthUid.value = null;
+          resetLocal();
+          return;
+        }
+
+        if (evt === 'SIGNED_IN') {
+          const prevUid = lastAuthUid.value;
+          lastAuthUid.value = nextUid;
+          if (!prevUid || !nextUid || prevUid !== nextUid) {
+            resetLocal();
+          }
+        }
+      });
+    }
   }
 
   return { map, byDate, loading, error, fetchEntries, upsertLocal, removeLocal };

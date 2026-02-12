@@ -136,6 +136,7 @@ const writeMilestonesSetupCache = (userId: string | null | undefined, prefs: Use
 };
 
 export function useUserPreferences() {
+  const nuxtApp = useNuxtApp();
   const colorMode = import.meta.client ? useColorMode() : { preference: 'system' as const };
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
@@ -531,7 +532,13 @@ export function useUserPreferences() {
     return fetchPromise;
   };
 
-  if (import.meta.client) {
+  const sideEffectsKey = '__trackerUserPreferencesSideEffectsAttached';
+  const shouldAttachSideEffects = import.meta.client && !(nuxtApp as any)[sideEffectsKey];
+  if (shouldAttachSideEffects) {
+    (nuxtApp as any)[sideEffectsKey] = true;
+  }
+
+  if (shouldAttachSideEffects) {
     watch(
       () => authUserId.value,
       async (uid, prevUid) => {
@@ -600,19 +607,21 @@ export function useUserPreferences() {
     pushPreferences(state.value);
   }, 600);
 
-  watch(
-    state,
-    () => {
-      if (isApplying.value) return;
-      const stamp = new Date().toISOString();
-      manualUpdatedAt.value = stamp;
-      isDirty.value = true;
-      schedulePersist();
-    },
-    { deep: true, flush: 'sync' }
-  );
+  if (shouldAttachSideEffects) {
+    watch(
+      state,
+      () => {
+        if (isApplying.value) return;
+        const stamp = new Date().toISOString();
+        manualUpdatedAt.value = stamp;
+        isDirty.value = true;
+        schedulePersist();
+      },
+      { deep: true, flush: 'sync' }
+    );
+  }
 
-  if (import.meta.client && typeof colorMode === 'object' && 'preference' in colorMode) {
+  if (shouldAttachSideEffects && typeof colorMode === 'object' && 'preference' in colorMode) {
     watch(
       () => (colorMode as any).value,
       (mode) => {
@@ -843,7 +852,7 @@ export function useUserPreferences() {
     await pushPreferences(state.value);
   };
 
-  if (import.meta.client) {
+  if (shouldAttachSideEffects) {
     const preDemoSnapshot = useState<UserPreferences | null>('user.preferences.preDemoSnapshot', () => null);
     const preDemoUpdatedAt = useState<string | null>('user.preferences.preDemoUpdatedAt', () => null);
 

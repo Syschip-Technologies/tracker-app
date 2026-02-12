@@ -325,7 +325,7 @@ watch(
 
     try {
       const payload = await $fetch<AppData>('/api/app-data', {
-        query: { ts: Date.now(), from: prev.from, to: prev.to }
+        query: { from: prev.from, to: prev.to }
       });
       mergeFetchedRange(payload, prev);
     } catch (err: any) {

@@ -58,6 +58,7 @@ export function useHabitsApi() {
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.api.lastFetched', () => null);
+  const lastAuthUid = useState<string | null>('habits.api.lastAuthUid', () => null);
   // Guards against in-flight refreshes overwriting newer optimistic/local changes.
   const lastLocalMutationAt = useState<number>('habits.api.lastLocalMutationAt', () => 0);
   const mutationsInFlight = useState<number>('habits.api.mutationsInFlight', () => 0);
@@ -558,22 +559,43 @@ export function useHabitsApi() {
 
   // Auth integration: mirror journal behavior so caches reset per session
   if (isClient) {
+    const authListenerKey = '__trackerHabitsAuthListenerAttached';
     const supabase = useSupabaseClient();
-    supabase.auth.onAuthStateChange(async (event) => {
-      if (event === 'SIGNED_OUT') {
-        resetLocal();
-        return;
-      }
+    const user = useSupabaseUser();
 
-      if (event === 'SIGNED_IN') {
-        resetLocal();
-        try {
-          await refresh({ silent: true, force: true });
-        } catch (err) {
-          console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+    if (!(nuxtApp as any)[authListenerKey]) {
+      (nuxtApp as any)[authListenerKey] = true;
+
+      supabase.auth.onAuthStateChange(async (event, session) => {
+        const evt = String(event || '').toUpperCase();
+        const uid =
+          (session as any)?.user?.id ??
+          (session as any)?.user?.sub ??
+          (user.value as any)?.id ??
+          (user.value as any)?.sub ??
+          null;
+        const nextUid = typeof uid === 'string' && uid.length > 0 ? uid : null;
+
+        if (evt === 'SIGNED_OUT') {
+          lastAuthUid.value = null;
+          resetLocal();
+          return;
         }
-      }
-    });
+
+        if (evt === 'SIGNED_IN') {
+          const prevUid = lastAuthUid.value;
+          lastAuthUid.value = nextUid;
+          if (prevUid && nextUid && prevUid !== nextUid) {
+            resetLocal();
+          }
+          try {
+            await refresh({ silent: true });
+          } catch (err) {
+            console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+          }
+        }
+      });
+    }
   }
 
   return {
