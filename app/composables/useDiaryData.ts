@@ -199,7 +199,7 @@ export function useJournalData() {
     }
 
     try {
-      const payload = await requestFetch<JournalMeta>('/api/journal/meta', { query: { ts: Date.now() } });
+      const payload = await requestFetch<JournalMeta>('/api/journal/meta');
       if (payload && Array.isArray(payload.yearsWithEntries)) {
         meta.value = {
           earliestDate: typeof payload.earliestDate === 'string' ? payload.earliestDate : null,
@@ -260,7 +260,6 @@ export function useJournalData() {
         const response = await retryWithBackoff(
           () => requestFetch('/api/app-data', {
             query: {
-              ts: Date.now(),
               from: nextRange?.from,
               to: nextRange?.to
             }
@@ -320,21 +319,46 @@ export function useJournalData() {
   };
 
   if (isClient) {
-    supabase.auth.onAuthStateChange(async (event) => {
-      if (event === 'SIGNED_OUT') {
-        resetLocal();
-        return;
-      }
+    const authListenerKey = '__trackerJournalAuthListenerAttached';
+    const lastAuthUid = useState<string | null>('journal:lastAuthUid', () => null);
 
-      if (event === 'SIGNED_IN') {
-        resetLocal();
-        try {
-          await loadData({ silent: true, force: true });
-        } catch (err) {
-          console.warn('[useJournalData] Auth-triggered refresh failed', err);
+    if (!(nuxtApp as any)[authListenerKey]) {
+      (nuxtApp as any)[authListenerKey] = true;
+
+      supabase.auth.onAuthStateChange(async (event, session) => {
+        const evt = String(event || '').toUpperCase();
+        const uid =
+          (session as any)?.user?.id ??
+          (session as any)?.user?.sub ??
+          (user.value as any)?.id ??
+          (user.value as any)?.sub ??
+          null;
+
+        if (evt === 'SIGNED_OUT') {
+          lastAuthUid.value = null;
+          resetLocal();
+          return;
         }
-      }
-    });
+
+        if (evt === 'SIGNED_IN') {
+          const nextUid = typeof uid === 'string' && uid.length > 0 ? uid : null;
+          const prevUid = lastAuthUid.value;
+          lastAuthUid.value = nextUid;
+
+          // Only treat SIGNED_IN as a cache boundary when the user actually changed.
+          if (prevUid && nextUid && prevUid !== nextUid) {
+            resetLocal();
+          }
+
+          try {
+            // Do not force-refresh on auth events; loadData will fetch only if stale/range-changed.
+            await loadData({ silent: true });
+          } catch (err) {
+            console.warn('[useJournalData] Auth-triggered refresh failed', err);
+          }
+        }
+      });
+    }
   }
 
   const getDay = (dateKey: string): DayEntry | undefined => {
