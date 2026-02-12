@@ -1,8 +1,8 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
 
-const STORAGE_KEY = 'tracker.journal.v1';
-const STORAGE_LAST_KEY = 'tracker.journal.last.v1';
-const STORAGE_RANGE_KEY = 'tracker.journal.range.v1';
+const STORAGE_KEY_PREFIX = 'tracker.journal.v2';
+const STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v2';
+const STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v2';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 type JournalMeta = {
@@ -22,6 +22,12 @@ export function useJournalData() {
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
 
+  const authUserId = computed<string | null>(() => {
+    const u = user.value as any;
+    const id = (u?.sub ?? u?.id ?? null) as string | null;
+    return typeof id === 'string' && id.length > 0 ? id : null;
+  });
+
   const createEmptyState = (): AppData => ({ version: 1, days: [], habits: [] });
   const createEmptyMeta = (): JournalMeta => ({ earliestDate: null, yearsWithEntries: [] });
 
@@ -33,7 +39,8 @@ export function useJournalData() {
   const lastFetchedAt = useState<number | null>('journal:lastFetched', () => null);
   const loadedRange = useState<DateRange | null>('journal:range', () => null);
   const lastUnauthorizedAt = useState<number | null>('journal:lastUnauthorizedAt', () => null);
-  const hydrated = useState<boolean>('journal:hydrated', () => false);
+  const hydratedForUid = useState<string | null>('journal:hydratedForUid', () => null);
+  const lastAuthUid = useState<string | null>('journal:lastAuthUid', () => null);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
   const inflightKey = '__trackerJournalInFlight';
@@ -44,10 +51,17 @@ export function useJournalData() {
 
   const isClient = import.meta.client;
 
-  const readPersisted = () => {
+  const storageKeys = (uid: string) => ({
+    data: `${STORAGE_KEY_PREFIX}.${uid}`,
+    last: `${STORAGE_LAST_KEY_PREFIX}.${uid}`,
+    range: `${STORAGE_RANGE_KEY_PREFIX}.${uid}`
+  });
+
+  const readPersisted = (uid: string | null) => {
     if (!isClient || isDemoMode.value) return null;
+    if (!uid) return null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(storageKeys(uid).data);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as AppData;
       if (parsed && Array.isArray(parsed.days) && Array.isArray(parsed.habits)) {
@@ -59,10 +73,11 @@ export function useJournalData() {
     return null;
   };
 
-  const readLastFetched = () => {
+  const readLastFetched = (uid: string | null) => {
     if (!isClient || isDemoMode.value) return null;
+    if (!uid) return null;
     try {
-      const raw = localStorage.getItem(STORAGE_LAST_KEY);
+      const raw = localStorage.getItem(storageKeys(uid).last);
       if (!raw) return null;
       const n = Number(raw);
       return Number.isFinite(n) ? n : null;
@@ -72,10 +87,11 @@ export function useJournalData() {
     return null;
   };
 
-  const readPersistedRange = (): DateRange | null => {
+  const readPersistedRange = (uid: string | null): DateRange | null => {
     if (!isClient || isDemoMode.value) return null;
+    if (!uid) return null;
     try {
-      const raw = localStorage.getItem(STORAGE_RANGE_KEY);
+      const raw = localStorage.getItem(storageKeys(uid).range);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<DateRange>;
       if (parsed && isDateKey(parsed.from) && isDateKey(parsed.to)) {
@@ -89,20 +105,23 @@ export function useJournalData() {
 
   const persist = () => {
     if (!isClient || isDemoMode.value) return;
+    const uid = authUserId.value ?? lastAuthUid.value;
+    if (!uid) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.value));
+      const keys = storageKeys(uid);
+      localStorage.setItem(keys.data, JSON.stringify(data.value));
       if (lastFetchedAt.value != null) {
-        localStorage.setItem(STORAGE_LAST_KEY, String(lastFetchedAt.value));
+        localStorage.setItem(keys.last, String(lastFetchedAt.value));
       }
       if (loadedRange.value) {
-        localStorage.setItem(STORAGE_RANGE_KEY, JSON.stringify(loadedRange.value));
+        localStorage.setItem(keys.range, JSON.stringify(loadedRange.value));
       }
     } catch (err) {
       console.warn('[useJournalData] Failed to persist journal cache', err);
     }
   };
 
-  const resetLocal = () => {
+  const resetLocal = (uidOverride?: string | null) => {
     data.value = createEmptyState();
     meta.value = createEmptyMeta();
     initialLoaded.value = false;
@@ -110,10 +129,18 @@ export function useJournalData() {
     loadedRange.value = null;
     lastUnauthorizedAt.value = null;
     if (isClient && !isDemoMode.value) {
+      const uid = uidOverride ?? authUserId.value;
       try {
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(STORAGE_LAST_KEY);
-        localStorage.removeItem(STORAGE_RANGE_KEY);
+        if (uid) {
+          const keys = storageKeys(uid);
+          localStorage.removeItem(keys.data);
+          localStorage.removeItem(keys.last);
+          localStorage.removeItem(keys.range);
+        }
+        // Back-compat cleanup (old unscoped keys).
+        localStorage.removeItem('tracker.journal.v1');
+        localStorage.removeItem('tracker.journal.last.v1');
+        localStorage.removeItem('tracker.journal.range.v1');
       } catch (err) {
         console.warn('[useJournalData] Failed to clear journal cache', err);
       }
@@ -125,23 +152,35 @@ export function useJournalData() {
     return now - ts > CACHE_TTL_MS;
   };
 
-  if (isClient && !hydrated.value && !isDemoMode.value) {
-    const cached = readPersisted();
+  const hydrateFromStorage = (uid: string) => {
+    if (!isClient || isDemoMode.value) return;
+    if (hydratedForUid.value === uid) return;
+
+    hydratedForUid.value = uid;
+    const cached = readPersisted(uid);
     if (cached) {
       data.value = cached;
       initialLoaded.value = true;
     }
-    const ts = readLastFetched();
+    const ts = readLastFetched(uid);
     if (ts) {
       lastFetchedAt.value = ts;
     }
-    const range = readPersistedRange();
+    const range = readPersistedRange(uid);
     if (range) {
       loadedRange.value = range;
     }
-    hydrated.value = true;
-  } else if (!hydrated.value) {
-    hydrated.value = true;
+  };
+
+  if (isClient) {
+    watch(
+      () => authUserId.value,
+      (uid) => {
+        if (!uid) return;
+        hydrateFromStorage(uid);
+      },
+      { immediate: true }
+    );
   }
 
   type RetryError = { response?: { status?: number }; statusCode?: number };
@@ -190,7 +229,7 @@ export function useJournalData() {
 
     // Avoid 401 spam (and wasted work) when rendering unauthenticated pages.
     // Auth middleware will redirect; we should not fetch app-data/meta meanwhile.
-    if (!user.value) {
+    if (!user.value && !lastAuthUid.value) {
       return;
     }
 
@@ -217,7 +256,7 @@ export function useJournalData() {
   };
 
   const loadData = async (opts: { silent?: boolean; force?: boolean; range?: Partial<DateRange> | null } = {}) => {
-    if (!isDemoMode.value && !user.value) {
+    if (!isDemoMode.value && !user.value && !lastAuthUid.value) {
       return Promise.resolve();
     }
 
@@ -302,7 +341,6 @@ export function useJournalData() {
           // Treat unauthenticated reads as a no-op. Auth middleware will redirect
           // away from protected pages, and we should not spam errors/retries.
           lastUnauthorizedAt.value = Date.now();
-          resetLocal();
           return;
         }
 
@@ -320,7 +358,6 @@ export function useJournalData() {
 
   if (isClient) {
     const authListenerKey = '__trackerJournalAuthListenerAttached';
-    const lastAuthUid = useState<string | null>('journal:lastAuthUid', () => null);
 
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
@@ -335,8 +372,9 @@ export function useJournalData() {
           null;
 
         if (evt === 'SIGNED_OUT') {
+          const prevUid = lastAuthUid.value ?? authUserId.value;
           lastAuthUid.value = null;
-          resetLocal();
+          resetLocal(prevUid ?? null);
           return;
         }
 
@@ -351,8 +389,8 @@ export function useJournalData() {
           }
 
           try {
-            // Do not force-refresh on auth events; loadData will fetch only if stale/range-changed.
-            await loadData({ silent: true });
+            // On sign-in, always ensure we have a fresh snapshot for this user.
+            await loadData({ silent: true, force: true });
           } catch (err) {
             console.warn('[useJournalData] Auth-triggered refresh failed', err);
           }

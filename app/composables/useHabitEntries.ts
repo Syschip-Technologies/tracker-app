@@ -111,6 +111,14 @@ export function useHabitEntries() {
         lastFetchedAt.value = Date.now();
         lastRequestKey.value = requestKey;
       } catch (e: any) {
+        const status = (e as { response?: { status?: number }; statusCode?: number })?.response?.status ?? e?.statusCode;
+        if (status === 401) {
+          // Treat transient unauthenticated reads as a no-op (auth middleware will redirect).
+          // Avoid clobbering existing entries with empty state during auth transitions.
+          lastFetchedAt.value = Date.now();
+          lastRequestKey.value = requestKey;
+          return;
+        }
         const msg = (e?.data as any)?.message || e?.message || 'Failed to load entries';
         error.value = msg;
         // Even on failure, mark the requested habits as present so UI can
