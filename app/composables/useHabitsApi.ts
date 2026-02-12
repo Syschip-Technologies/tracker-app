@@ -1,8 +1,8 @@
 import type { HabitCreateInput, HabitConfigInput, Habit } from '~/lib/domain/habits'
 import { todayKey as localTodayKey } from '~/utils/dates'
 
-const HABITS_STORAGE_KEY = 'tracker.habits';
-const HABITS_LAST_KEY = 'tracker.habits.last';
+const HABITS_STORAGE_KEY_PREFIX = 'tracker.habits.v2';
+const HABITS_LAST_KEY_PREFIX = 'tracker.habits.last.v2';
 const HABITS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 type RetryError = { response?: { status?: number }; statusCode?: number };
@@ -62,7 +62,7 @@ export function useHabitsApi() {
   // Guards against in-flight refreshes overwriting newer optimistic/local changes.
   const lastLocalMutationAt = useState<number>('habits.api.lastLocalMutationAt', () => 0);
   const mutationsInFlight = useState<number>('habits.api.mutationsInFlight', () => 0);
-  const hydrated = useState<boolean>('habits.api.hydrated', () => false);
+  const hydratedForUid = useState<string | null>('habits.api.hydratedForUid', () => null);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
   const inflightKey = '__trackerHabitsRefreshInFlight';
@@ -72,12 +72,25 @@ export function useHabitsApi() {
   };
 
   const { isDemoMode } = useDemoMode();
+  const user = useSupabaseUser();
   const isClient = import.meta.client;
 
-  const readPersisted = () => {
+  const authUserId = computed<string | null>(() => {
+    const u = user.value as any;
+    const id = (u?.sub ?? u?.id ?? null) as string | null;
+    return typeof id === 'string' && id.length > 0 ? id : null;
+  });
+
+  const storageKeys = (uid: string) => ({
+    data: `${HABITS_STORAGE_KEY_PREFIX}.${uid}`,
+    last: `${HABITS_LAST_KEY_PREFIX}.${uid}`
+  });
+
+  const readPersisted = (uid: string | null) => {
     if (!isClient || isDemoMode.value) return null;
+    if (!uid) return null;
     try {
-      const raw = localStorage.getItem(HABITS_STORAGE_KEY);
+      const raw = localStorage.getItem(storageKeys(uid).data);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Habit[];
       return Array.isArray(parsed) ? parsed : null;
@@ -87,10 +100,11 @@ export function useHabitsApi() {
     }
   };
 
-  const readLastFetched = () => {
+  const readLastFetched = (uid: string | null) => {
     if (!isClient || isDemoMode.value) return null;
+    if (!uid) return null;
     try {
-      const raw = localStorage.getItem(HABITS_LAST_KEY);
+      const raw = localStorage.getItem(storageKeys(uid).last);
       if (!raw) return null;
       const n = Number(raw);
       return Number.isFinite(n) ? n : null;
@@ -102,10 +116,13 @@ export function useHabitsApi() {
 
   const persist = () => {
     if (!isClient || isDemoMode.value) return;
+    const uid = authUserId.value ?? lastAuthUid.value;
+    if (!uid) return;
     try {
-      localStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(items.value));
+      const keys = storageKeys(uid);
+      localStorage.setItem(keys.data, JSON.stringify(items.value));
       if (lastFetchedAt.value != null) {
-        localStorage.setItem(HABITS_LAST_KEY, String(lastFetchedAt.value));
+        localStorage.setItem(keys.last, String(lastFetchedAt.value));
       }
     } catch (err) {
       console.warn('[useHabitsApi] Failed to persist habits cache', err);
@@ -125,13 +142,20 @@ export function useHabitsApi() {
     mutationsInFlight.value = Math.max(0, mutationsInFlight.value - 1);
   };
 
-  const resetLocal = () => {
+  const resetLocal = (uidOverride?: string | null) => {
     items.value = [];
     lastFetchedAt.value = null;
     if (isClient && !isDemoMode.value) {
+      const uid = uidOverride ?? authUserId.value;
       try {
-        localStorage.removeItem(HABITS_STORAGE_KEY);
-        localStorage.removeItem(HABITS_LAST_KEY);
+        if (uid) {
+          const keys = storageKeys(uid);
+          localStorage.removeItem(keys.data);
+          localStorage.removeItem(keys.last);
+        }
+        // Back-compat cleanup (old unscoped keys).
+        localStorage.removeItem('tracker.habits');
+        localStorage.removeItem('tracker.habits.last');
       } catch (err) {
         console.warn('[useHabitsApi] Failed to clear habits cache', err);
       }
@@ -143,19 +167,29 @@ export function useHabitsApi() {
     return now - ts > HABITS_CACHE_TTL_MS;
   };
 
-  // Hydrate from localStorage on first client use
-  if (isClient && !hydrated.value && !isDemoMode.value) {
-    const cached = readPersisted();
+  const hydrateFromStorage = (uid: string) => {
+    if (!isClient || isDemoMode.value) return;
+    if (hydratedForUid.value === uid) return;
+    hydratedForUid.value = uid;
+    const cached = readPersisted(uid);
     if (cached) {
       items.value = cached;
     }
-    const ts = readLastFetched();
+    const ts = readLastFetched(uid);
     if (ts) {
       lastFetchedAt.value = ts;
     }
-    hydrated.value = true;
-  } else if (!hydrated.value) {
-    hydrated.value = true;
+  };
+
+  if (isClient) {
+    watch(
+      () => authUserId.value,
+      (uid) => {
+        if (!uid) return;
+        hydrateFromStorage(uid);
+      },
+      { immediate: true }
+    );
   }
 
   const refresh = async (opts: { silent?: boolean; force?: boolean } = {}) => {
@@ -195,6 +229,12 @@ export function useHabitsApi() {
         lastFetchedAt.value = Date.now();
         persist();
       } catch (e) {
+        const status = (e as { response?: { status?: number }; statusCode?: number })?.response?.status ?? (e as any)?.statusCode;
+        if (status === 401) {
+          // During auth transitions in local dev, we can momentarily hit 401s.
+          // Keep existing state instead of blanking the UI.
+          return;
+        }
         const dataMessage = (e as { data?: string })?.data;
         const message = e instanceof Error ? e.message : undefined;
         error.value = dataMessage ?? message ?? 'Failed to load habits (after retries)';
@@ -577,8 +617,9 @@ export function useHabitsApi() {
         const nextUid = typeof uid === 'string' && uid.length > 0 ? uid : null;
 
         if (evt === 'SIGNED_OUT') {
+          const prevUid = lastAuthUid.value ?? authUserId.value;
           lastAuthUid.value = null;
-          resetLocal();
+          resetLocal(prevUid ?? null);
           return;
         }
 
@@ -586,10 +627,13 @@ export function useHabitsApi() {
           const prevUid = lastAuthUid.value;
           lastAuthUid.value = nextUid;
           if (prevUid && nextUid && prevUid !== nextUid) {
-            resetLocal();
+            resetLocal(prevUid);
+          }
+          if (nextUid) {
+            hydrateFromStorage(nextUid);
           }
           try {
-            await refresh({ silent: true });
+            await refresh({ silent: true, force: true });
           } catch (err) {
             console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
           }

@@ -2,7 +2,10 @@ export default defineNuxtPlugin(async () => {
   if (import.meta.client && (window as any).__supabaseBootOnce) return
   if (import.meta.client) (window as any).__supabaseBootOnce = true
   const supabase = useSupabaseClient()
-  const enableAutoRefresh = import.meta.env.PROD
+  const { isDemoMode } = useDemoMode()
+  // In local dev, disabling auto-refresh causes infrequent 401s once the access token expires
+  // (often observed after tab switches / focus changes). Keep refresh enabled outside demo mode.
+  const enableAutoRefresh = !isDemoMode.value
 
   const toPOJOSession = (session: any | null) => {
     if (!session) return null
