@@ -12,22 +12,22 @@
 4. When ready to land: tell the worker to run the Worker override end process (sync → runtime → gates → PR)
 
 ## Commands (human)
-- `./scripts/agent init` (create/update `_wt/w1..w5`, patch per-slot Codex config)
-- `./scripts/agent plan ui|api|ui+api "Title"`
-- `./scripts/agent start-worker T#### [wN]`
-- `./scripts/agent start wN T####`
-- `./scripts/agent resume wN`
-- `./scripts/agent dev wN` (starts slot dev server on `:310X`, logs to `_wt/_ops/dev_logs/wN.log`, sources repo `.env/.env.local`)
-- `./scripts/agent sync wN`
-- `./scripts/agent pr wN`
-- `./scripts/agent status`
+- `./scripts/agent init` — set up/update slots + shared ops dirs
+- `./scripts/agent plan ui|api|ui+api "Title"` — open Planner (writes ticket only after you confirm)
+- `./scripts/agent start-worker T#### [wN]` — start Worker in a new terminal (auto-picks slot unless specified)
+- `./scripts/agent start wN T####` — start Worker in the current terminal (fallback if popups fail)
+- `./scripts/agent resume wN` — resume the last Worker session for that slot
+- `./scripts/agent dev wN` — run slot dev server on `:310X` and append logs to `_wt/_ops/dev_logs/wN.log`
+- `./scripts/agent sync wN` — merge latest base (`dev`) into the slot branch
+- `./scripts/agent pr wN` — push slot branch and open a PR compare URL
+- `./scripts/agent status` — show slot → current branch
 
 ## Commands (worker / DoD)
-- `pnpm -s gate` (typecheck + build; required)
+- `pnpm -s gate` — required: typecheck + build
   - If you must allow typecheck failures temporarily: `pnpm -s gate --allow-typecheck-fail`
-- `pnpm -s gate:ui T####` (same as `gate`)
+- `pnpm -s gate:ui T####` — same as `gate` (UI wrapper; supports optional ui-check)
 - Optional UI quick-check (off by default):
-  - `pnpm -s gate:ui T#### --ui-check --base-url http://127.0.0.1:31XX` (explicit `--base-url` required)
+  - `pnpm -s gate:ui T#### --ui-check --base-url http://127.0.0.1:31XX` — runs a short Playwright smoke against the running dev server
 
 ## Notes
 - Landing is PR-only. Never merge to `dev` directly.
