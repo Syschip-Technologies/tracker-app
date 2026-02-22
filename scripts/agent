@@ -27,6 +27,15 @@ CODEX_HOME_ROOT="${CODEX_HOME_ROOT:-"$OPS_DIR/codex-home"}"
 PLANNER_CODEX_HOME="${PLANNER_CODEX_HOME:-"$CODEX_HOME_ROOT/planner"}"
 GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 
+# Optional repo-local defaults (leave empty to use the per-slot config.toml defaults).
+# These are NOT exported; they only affect this script.
+# Example model values: "gpt-5.3-codex", "gpt-5.2"
+# Example reasoning effort values: "low", "medium", "high"
+AGENT_PLANNER_MODEL_DEFAULT="${AGENT_PLANNER_MODEL_DEFAULT:-}"
+AGENT_WORKER_MODEL_DEFAULT="${AGENT_WORKER_MODEL_DEFAULT:-}"
+AGENT_PLANNER_REASONING_EFFORT_DEFAULT="${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-}"
+AGENT_WORKER_REASONING_EFFORT_DEFAULT="${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-}"
+
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
 
@@ -35,6 +44,20 @@ codex_model_from_global_config() {
   [[ -f "$cfg" ]] || return 0
   # Expect: model = "..."
   awk -F'"' '/^[[:space:]]*model[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true
+}
+
+codex_reasoning_effort_from_global_config() {
+  local cfg="$GLOBAL_CODEX_HOME/config.toml"
+  [[ -f "$cfg" ]] || return 0
+  # Expect: model_reasoning_effort = "high"
+  awk -F'"' '/^[[:space:]]*model_reasoning_effort[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true
+}
+
+is_valid_reasoning_effort() {
+  case "${1:-}" in
+    low|medium|high) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 bootstrap_codex_home() {
@@ -599,8 +622,16 @@ cmd_plan() {
   [[ -n "$title" ]] || die "Missing title."
 
   local model
-  model="${CODEX_PLANNER_MODEL:-$(codex_model_from_global_config)}"
+  model="${CODEX_PLANNER_MODEL:-${AGENT_PLANNER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
+
+  local effort effort_cfg effort_cmd_part
+  effort="${CODEX_PLANNER_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
+  effort_cmd_part=""
+  if is_valid_reasoning_effort "$effort"; then
+    effort_cfg="model_reasoning_effort=\"$effort\""
+    effort_cmd_part="-c $(printf '%q' "$effort_cfg")"
+  fi
 
   local tid slug tf now
   tid="$(alloc_ticket)"
@@ -653,7 +684,11 @@ EOF
   echo "Launching Codex Planner..."
 
   if [[ -t 0 ]]; then
-    CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" --cd "$REPO_ROOT" "$prompt"
+    if is_valid_reasoning_effort "$effort"; then
+      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$REPO_ROOT" "$prompt"
+    else
+      CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" --cd "$REPO_ROOT" "$prompt"
+    fi
     return
   fi
 
@@ -662,7 +697,7 @@ EOF
   model_q="$(printf '%q' "$model")"
   local prompt_q
   prompt_q="$(printf '%q' "$prompt")"
-  open_in_new_terminal "$title" "cd \"$REPO_ROOT\"; CODEX_HOME=\"$PLANNER_CODEX_HOME\" codex -m $model_q --cd \"$REPO_ROOT\" $prompt_q"
+  open_in_new_terminal "$title" "cd \"$REPO_ROOT\"; CODEX_HOME=\"$PLANNER_CODEX_HOME\" codex -m $model_q $effort_cmd_part --cd \"$REPO_ROOT\" $prompt_q"
 }
 
 cmd_start() {
@@ -673,8 +708,11 @@ cmd_start() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
 
   local model
-  model="${CODEX_WORKER_MODEL:-$(codex_model_from_global_config)}"
+  model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
   [[ -n "$model" ]] || model="gpt-5.2"
+
+  local effort
+  effort="${CODEX_WORKER_REASONING_EFFORT:-${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
 
   local ticket_file wt_path base branch
   ticket_file="$(resolve_ticket_file "$tid")"
@@ -758,8 +796,13 @@ Then run the necessary commands to verify the ticket is done (e.g. \`pnpm -s gat
 
 EOF
   )
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-    codex -m "$model" --cd "$wt_path" "$worker_prompt"
+  if is_valid_reasoning_effort "$effort"; then
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path" "$worker_prompt"
+  else
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex -m "$model" --cd "$wt_path" "$worker_prompt"
+  fi
 }
 
 cmd_dev() {
