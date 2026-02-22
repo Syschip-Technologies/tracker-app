@@ -30,6 +30,13 @@ GLOBAL_CODEX_HOME="${GLOBAL_CODEX_HOME:-"$HOME/.codex"}"
 die() { echo "ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
 
+codex_model_from_global_config() {
+  local cfg="$GLOBAL_CODEX_HOME/config.toml"
+  [[ -f "$cfg" ]] || return 0
+  # Expect: model = "..."
+  awk -F'"' '/^[[:space:]]*model[[:space:]]*=/{print $2; exit}' "$cfg" 2>/dev/null || true
+}
+
 bootstrap_codex_home() {
   local target="$1"
   mkdir -p "$target"
@@ -591,6 +598,10 @@ cmd_plan() {
   [[ "$kind" == "ui" || "$kind" == "api" || "$kind" == "ui+api" ]] || die "Usage: ./scripts/agent plan <ui|api|ui+api> \"Title...\""
   [[ -n "$title" ]] || die "Missing title."
 
+  local model
+  model="${CODEX_PLANNER_MODEL:-$(codex_model_from_global_config)}"
+  [[ -n "$model" ]] || model="gpt-5.2"
+
   local tid slug tf now
   tid="$(alloc_ticket)"
   slug="$(slugify "$title")"
@@ -642,14 +653,16 @@ EOF
   echo "Launching Codex Planner..."
 
   if [[ -t 0 ]]; then
-    CODEX_HOME="$PLANNER_CODEX_HOME" codex --cd "$REPO_ROOT" "$prompt"
+    CODEX_HOME="$PLANNER_CODEX_HOME" codex -m "$model" --cd "$REPO_ROOT" "$prompt"
     return
   fi
 
   local title="planner-$tid"
+  local model_q
+  model_q="$(printf '%q' "$model")"
   local prompt_q
   prompt_q="$(printf '%q' "$prompt")"
-  open_in_new_terminal "$title" "cd \"$REPO_ROOT\"; CODEX_HOME=\"$PLANNER_CODEX_HOME\" codex --cd \"$REPO_ROOT\" $prompt_q"
+  open_in_new_terminal "$title" "cd \"$REPO_ROOT\"; CODEX_HOME=\"$PLANNER_CODEX_HOME\" codex -m $model_q --cd \"$REPO_ROOT\" $prompt_q"
 }
 
 cmd_start() {
@@ -658,6 +671,10 @@ cmd_start() {
   local slot="${1:-}"; local tid="${2:-}"
   [[ -n "$slot" && -n "$tid" ]] || die "Usage: ./scripts/agent start <w1..w5> <T0001>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
+
+  local model
+  model="${CODEX_WORKER_MODEL:-$(codex_model_from_global_config)}"
+  [[ -n "$model" ]] || model="gpt-5.2"
 
   local ticket_file wt_path base branch
   ticket_file="$(resolve_ticket_file "$tid")"
@@ -742,7 +759,7 @@ Then run the necessary commands to verify the ticket is done (e.g. \`pnpm -s gat
 EOF
   )
   CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-    codex --cd "$wt_path" "$worker_prompt"
+    codex -m "$model" --cd "$wt_path" "$worker_prompt"
 }
 
 cmd_dev() {
