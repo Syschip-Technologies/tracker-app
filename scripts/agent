@@ -146,6 +146,7 @@ bootstrap_codex_home() {
 ensure_playwright_mcp_config() {
   local config_path="$1"
   local user_data_dir="$2"
+  local output_dir="${3:-}"
 
   [[ -f "$config_path" ]] || return 0
 
@@ -158,6 +159,10 @@ ensure_playwright_mcp_config() {
       find "$OPS_DIR/playwright-browsers" -maxdepth 3 -type f -path '*/chrome-linux*/chrome' 2>/dev/null \
         | sort -V | tail -n 1
     )"
+  fi
+
+  if [[ -n "$output_dir" ]]; then
+    mkdir -p "$output_dir" >/dev/null 2>&1 || true
   fi
 
   # Remove any existing [mcp_servers.playwright] / [mcp_servers.playwright.env] blocks.
@@ -177,11 +182,18 @@ ensure_playwright_mcp_config() {
     exe_arg=", \"--executable-path=$chromium_exe\""
   fi
 
+  local trace_args=""
+  if [[ -n "$output_dir" ]]; then
+    # Save a replayable trace + tool-call session log for Playwright MCP runs (no per-step screenshots needed).
+    # Artifacts are written into a ticket/slot-specific directory so they can be reviewed later via Trace Viewer.
+    trace_args=", \"--save-trace\", \"--save-session\", \"--output-dir=$output_dir\""
+  fi
+
   cat >> "$tmp_out" <<EOF
 
 [mcp_servers.playwright]
 command = "npx"
-args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--viewport-size=1536x768", "--user-data-dir=$user_data_dir"$exe_arg]
+args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--viewport-size=1536x768", "--user-data-dir=$user_data_dir"$exe_arg$trace_args]
 startup_timeout_sec = 180
 
 [mcp_servers.playwright.env]
@@ -312,7 +324,10 @@ write_slot_override() {
   # Ensure Playwright MCP is configured for headed runs with persistent auth per slot pool.
   # We use Playwright's official MCP server for robust auth persistence via a shared user-data-dir.
   mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-  ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile"
+  local tid
+  tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
+  local pw_out_dir="$OPS_DIR/artifacts/$slot/pw-mcp/${tid:-unknown}"
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile" "$pw_out_dir"
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
@@ -330,6 +345,7 @@ You are a Worker agent running inside worktree slot: $slot
 - PORT=$port
 - BASE_URL=$base_url
 - Playwright MCP profile (persistent): $OPS_DIR/auth/pw-mcp-profile
+- Playwright MCP trace/session artifacts: $pw_out_dir
 
 ## Definition of done
 - Non-UI tickets: \`./scripts/gate\` passes.
@@ -592,7 +608,7 @@ cmd_init() {
     bootstrap_codex_home "$slot_home"
     # Ensure Playwright MCP is ready in every slot home (headed + shared profile/cache).
     mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-    ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile"
+    ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/artifacts/pw-mcp"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
     else
