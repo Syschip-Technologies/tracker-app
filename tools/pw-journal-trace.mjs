@@ -90,6 +90,7 @@ async function main() {
   const tracePath = path.join(outDir, `journal-trace-${stamp}.zip`);
   const statePath = path.join(outDir, `journal-storageState-${stamp}.json`);
   const screenshotPath = path.join(outDir, `journal-modal-${stamp}.png`);
+  let screenshotOk = false;
 
   const context = await chromium.launchPersistentContext(profileDir, {
     headless: !headed,
@@ -132,10 +133,12 @@ async function main() {
       const dialog = page.locator('[role="dialog"]').first();
       await dialog.waitFor({ timeout: 15000 });
       await dialog.screenshot({ path: screenshotPath, timeout: 60000, animations: 'disabled' });
+      screenshotOk = true;
     } catch {
       // Best-effort fallback: still attempt a viewport screenshot (but don't fail the whole run).
       try {
         await page.screenshot({ path: screenshotPath, fullPage: false, timeout: 60000, animations: 'disabled' });
+        screenshotOk = true;
       } catch {
         console.warn('WARN: screenshot failed (continuing without screenshot)');
       }
@@ -146,7 +149,11 @@ async function main() {
     console.log('OK: journal trace flow complete');
     console.log(`TRACE: ${tracePath}`);
     console.log(`STATE: ${statePath}`);
-    console.log(`SHOT:  ${screenshotPath}`);
+    if (screenshotOk) {
+      console.log(`SHOT:  ${screenshotPath}`);
+    } else {
+      console.log('SHOT:  (skipped)');
+    }
   } catch (error) {
     // Still try to save a trace on failure.
     try {
