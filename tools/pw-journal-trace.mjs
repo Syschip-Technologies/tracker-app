@@ -127,7 +127,8 @@ async function main() {
     await page.getByPlaceholder('How was your day in a few words...').first().waitFor({ timeout: 15000 });
     await page.getByPlaceholder('Write your full journal entry here... You can use **markdown** for formatting.').first().waitFor({ timeout: 15000 });
 
-    await page.screenshot({ path: screenshotPath, fullPage: true });
+    // Keep this quick and robust (fullPage screenshots can be slow on long Journal pages).
+    await page.screenshot({ path: screenshotPath, fullPage: false, timeout: 60000 });
     await context.storageState({ path: statePath });
     await context.tracing.stop({ path: tracePath });
 
