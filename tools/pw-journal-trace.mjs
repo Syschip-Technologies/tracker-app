@@ -127,8 +127,19 @@ async function main() {
     await page.getByPlaceholder('How was your day in a few words...').first().waitFor({ timeout: 15000 });
     await page.getByPlaceholder('Write your full journal entry here... You can use **markdown** for formatting.').first().waitFor({ timeout: 15000 });
 
-    // Keep this quick and robust (fullPage screenshots can be slow on long Journal pages).
-    await page.screenshot({ path: screenshotPath, fullPage: false, timeout: 60000 });
+    // Prefer capturing the modal only (faster + avoids very long pages).
+    try {
+      const dialog = page.locator('[role="dialog"]').first();
+      await dialog.waitFor({ timeout: 15000 });
+      await dialog.screenshot({ path: screenshotPath, timeout: 60000, animations: 'disabled' });
+    } catch {
+      // Best-effort fallback: still attempt a viewport screenshot (but don't fail the whole run).
+      try {
+        await page.screenshot({ path: screenshotPath, fullPage: false, timeout: 60000, animations: 'disabled' });
+      } catch {
+        console.warn('WARN: screenshot failed (continuing without screenshot)');
+      }
+    }
     await context.storageState({ path: statePath });
     await context.tracing.stop({ path: tracePath });
 
