@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DayEntry } from '~/lib/domain/appData';
+import type { AppData, DayEntry } from '~~/lib/domain/appData';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -13,14 +13,12 @@ definePageMeta({
 const { setStatus } = useSaveStatus();
 const {
   mode,
-  showMonthFlowWeekSeparator,
   journalLayout,
   expandMonthsWithData
 } = useUserPreferences();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
-const isWeekFlowLayout = computed(() => journalLayout.value === 'week-flow');
-const { data, meta, loading, dataReady, loadData, getDay, upsertDay } = useJournalData();
+const { data, meta, dataReady, loadData, getDay, upsertDay, setData } = useJournalData();
 
 const { year, month, showMonths, setAvailableYears } = useJournalScope();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
@@ -108,8 +106,9 @@ const openDayFromSidebar = async (dateKey: string) => {
 
   const match = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (match) {
-    const y = Number.parseInt(match[1], 10);
-    const m = Number.parseInt(match[2], 10);
+    const [, yStr = '0', mStr = '0'] = match;
+    const y = Number.parseInt(yStr, 10);
+    const m = Number.parseInt(mStr, 10);
     if (!Number.isNaN(y) && !Number.isNaN(m)) {
       year.value = y;
       month.value = m;
@@ -242,17 +241,6 @@ const months = computed<MonthSummary[]>(() => {
   });
 });
 
-const monthsByYear = computed(() => {
-  const map = new Map<number, MonthSummary[]>();
-  for (const summary of months.value) {
-    const list = map.get(summary.year) ?? [];
-    list.push(summary);
-    map.set(summary.year, list);
-  }
-  map.forEach((list) => list.sort((a, b) => a.month - b.month));
-  return map;
-});
-
 const availableYearsFromData = computed(() => {
   const years = (meta.value?.yearsWithEntries ?? []).filter((n) => Number.isFinite(n));
   return Array.from(new Set(years)).sort((a, b) => a - b);
@@ -291,11 +279,11 @@ const mergeFetchedRange = (incoming: AppData, range: { from: string; to: string 
   const mergedDays = [...keepOutside, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
   const MAX_CACHED_DAYS = 1800;
   const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
-  data.value = {
+  setData({
     version: incoming.version ?? data.value.version ?? 1,
     habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
     days: prunedDays
-  };
+  });
 };
 
 const prevMonthRange = (y: number, m: number) => {
@@ -569,7 +557,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 
   const dateKey = selectedEntry.value;
-  setStatus('Saving');
+  setStatus('Saving…');
 
   try {
     await upsertDay(dateKey, patch);
@@ -688,7 +676,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
 
             <template v-if="isMonthExpanded(monthSummary.year, monthSummary.month)">
               <div class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-center gap-x-2 px-1 text-[11px] font-medium uppercase tracking-wide text-muted">
-                <div></div>
+                <div/>
                 <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
                   {{ weekday }}
                 </span>

@@ -8,6 +8,11 @@ From your repo root, copy templates into the same paths (examples):
 
 - `setup/templates/nuxt.config.ts.example` → `nuxt.config.ts`
 - `setup/templates/.env.example` → `.env`
+- (Recommended) Quality gates:
+  - `setup/templates/eslint.config.mjs.example` → `eslint.config.mjs`
+  - `setup/templates/tsconfig.json.example` → `tsconfig.json`
+  - `setup/templates/scripts/lint` → `scripts/lint`
+  - `setup/templates/scripts/gate` → `scripts/gate`
 - `setup/templates/server/middleware/00.cloudflare-env.ts` → `server/middleware/00.cloudflare-env.ts`
 - `setup/templates/app/plugins/supabase-session.client.ts` → `app/plugins/supabase-session.client.ts`
 - `setup/templates/server/api/_supabase/session.post.ts` → `server/api/_supabase/session.post.ts`
@@ -36,3 +41,4 @@ Package scripts (recommended):
 See also:
 - `setup/guides/cloudflare-workers-builds.md`
 - `setup/guides/supabase-auth.md`
+- `setup/guides/quality-gates.md`

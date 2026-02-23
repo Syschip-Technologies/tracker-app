@@ -185,7 +185,7 @@ const hasJournalEntry = computed(() => {
         v-if="hasJournalEntry"
         name="i-lucide-notebook-text"
         aria-hidden="true"
-      ></UIcon>
+      />
     </div>
 
     <!-- Entry text -->

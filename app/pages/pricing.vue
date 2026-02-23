@@ -24,7 +24,7 @@ const faqs = [
         <h1 class="font-display text-3xl sm:text-4xl font-semibold tracking-tight">Simple, fair pricing</h1>
         <p class="text-muted mt-3">Start free. Upgrade when you’re ready.</p>
         <div class="mt-5 flex justify-center">
-          <UTabs :items="[{ label: 'Monthly', value: 'Monthly' }, { label: 'Yearly', value: 'Yearly' }]" v-model="billing" />
+          <UTabs v-model="billing" :items="[{ label: 'Monthly', value: 'Monthly' }, { label: 'Yearly', value: 'Yearly' }]" />
         </div>
       </div>
 

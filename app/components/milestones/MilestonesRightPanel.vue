@@ -11,14 +11,14 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'hover-phase', id: string | null): void;
-  (e: 'hover-month', key: string | null): void;
-  (e: 'create-phase'): void;
-  (e: 'edit-phase', id: string): void;
-  (e: 'create-event', dateKey?: string): void;
-  (e: 'edit-event', id: string): void;
-  (e: 'create-plan'): void;
-  (e: 'edit-plan', id: string): void;
+  'hover-phase': [id: string | null];
+  'hover-month': [key: string | null];
+  'create-phase': [];
+  'edit-phase': [id: string];
+  'create-event': [dateKey?: string];
+  'edit-event': [id: string];
+  'create-plan': [];
+  'edit-plan': [id: string];
 }>();
 
 const currentYear = new Date().getFullYear();

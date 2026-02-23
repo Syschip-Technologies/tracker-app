@@ -72,6 +72,6 @@ export default defineEventHandler(async (event) => {
   // Heuristic: treat these as result-returning.
   const shouldAll = ['select', 'pragma', 'with', 'explain'].includes(kw);
   const db = getDb();
-  const res = await db.run(sqlTag.raw(sql));
-  return { ok: true, kind: (shouldAll ? 'all' : 'run') as const, ...res };
+  const res = (await db.run(sqlTag.raw(sql))) as Record<string, unknown>;
+  return { ok: true, kind: shouldAll ? 'all' : 'run', ...res };
 });

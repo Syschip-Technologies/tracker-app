@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick } from 'vue';
 import { z } from 'zod';
 
-const emit = defineEmits<{ save: [habit: any] }>();
+defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
 
@@ -151,7 +151,9 @@ const earliestEntryDate = computed<string | null>(() => {
   if (!id) return null;
   const list = habitEntriesMap.value[id] || [];
   if (!list.length) return null;
-  return list.reduce((min, e) => (e.entryDate < min ? e.entryDate : min), list[0].entryDate);
+  const first = list[0];
+  if (!first) return null;
+  return list.reduce((min, e) => (e.entryDate < min ? e.entryDate : min), first.entryDate);
 });
 
 const maxEntryCount = computed<number>(() => {
@@ -244,9 +246,8 @@ const showInvalidHighlight = (key: string, isInvalid: boolean) =>
 // Dropdown content defaults; per-select can override via composable
 const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: 'var(--reka-select-trigger-width)', maxWidth: 'min(90vw, 28rem)' } };
 
-	// Options
-	const countOptions = Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
-	const intervalOptions = Array.from({ length: 7 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
+		// Options
+		const intervalOptions = Array.from({ length: 7 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
 
 	const unitOptions = computed(() => {
 	  const interval = toOptionalInt(frequencyInterval.value) ?? 1;
@@ -264,7 +265,6 @@ const measurementPeriodOptions = computed(() => [
 ]);
 
 // Boolean (Log Completion) bounds
-const booleanIntervalOptions = computed(() => Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), value: i + 1 })));
 const booleanIntervalMax = computed(() => frequencyUnit.value === 'day' ? 365 : (frequencyUnit.value === 'week' ? 52 : 24));
 
 const isDailyOncePerDay = computed(() => {

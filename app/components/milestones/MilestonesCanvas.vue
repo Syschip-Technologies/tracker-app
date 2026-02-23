@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import type { MilestoneEvent, MilestonePhase, MilestonePlan } from '~~/lib/domain/milestones';
 import {
   parseDateKeyToUTC,
@@ -17,15 +18,15 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'hover-phase', id: string | null): void;
-  (e: 'hover-month', key: string | null): void;
-  (e: 'select-month', payload: { monthKey: string; year: number; month: number; defaultEventDate: string }): void;
-  (e: 'create-phase', defaultStartDate: string): void;
-  (e: 'create-event', defaultDate: string): void;
-  (e: 'create-plan', defaultTargetDate: string | null): void;
-  (e: 'edit-phase', id: string): void;
-  (e: 'edit-event', id: string): void;
-  (e: 'edit-plan', id: string): void;
+  'hover-phase': [id: string | null];
+  'hover-month': [key: string | null];
+  'select-month': [payload: { monthKey: string; year: number; month: number; defaultEventDate: string }];
+  'create-phase': [defaultStartDate: string];
+  'create-event': [defaultDate: string];
+  'create-plan': [defaultTargetDate: string | null];
+  'edit-phase': [id: string];
+  'edit-event': [id: string];
+  'edit-plan': [id: string];
 }>();
 
 const PIPE_H_PX = 12;
@@ -55,18 +56,6 @@ const addYearsUTC = (dateKey: string, years: number) => {
 const formatMonthDay = (dateKey: string) => {
   const dt = parseDateKeyToUTC(dateKey);
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dt);
-};
-
-const formatWeekRange = (startKey: string, endKey: string) => {
-  const start = parseDateKeyToUTC(startKey);
-  const end = parseDateKeyToUTC(endKey);
-  const sameMonth = start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth();
-  if (sameMonth) {
-    const startLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(start);
-    const endDay = new Intl.DateTimeFormat(undefined, { day: 'numeric' }).format(end);
-    return `${startLabel}–${endDay}`;
-  }
-  return `${formatMonthDay(startKey)}–${formatMonthDay(endKey)}`;
 };
 
 const monthLabel = (year: number, month1: number) => {
@@ -377,14 +366,14 @@ const pipeToneSegments = computed<PipeToneSegment[]>(() => {
     const y = yForRow(row.rowIndex);
     if (row.endMonth < row.startMonth) continue;
 
-    let groupTone: PipeTone | null = null;
+    let groupTone: PipeToneSegment['tone'] | null = null;
     let groupStart = row.startMonth;
     for (let month1 = row.startMonth; month1 <= row.endMonth; month1++) {
       const key = `${row.year}-${String(month1).padStart(2, '0')}`;
       const tone = toneForMonthKey(key);
       if (tone === 'future') {
         // Future is drawn by the base pipe; only overlay past/current.
-        if (groupTone && groupTone !== 'future') {
+        if (groupTone) {
           const x1 = xStartEdgeForMonthInRow(row, groupStart);
           const x2 = xEndEdgeForMonthInRow(row, month1 - 1);
           out.push({ id: `${row.id}-${groupStart}-${month1 - 1}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
@@ -408,7 +397,7 @@ const pipeToneSegments = computed<PipeToneSegment[]>(() => {
       }
     }
 
-    if (groupTone && groupTone !== 'future') {
+    if (groupTone) {
       const x1 = xStartEdgeForMonthInRow(row, groupStart);
       const x2 = xEndEdgeForMonthInRow(row, row.endMonth);
       out.push({ id: `${row.id}-${groupStart}-${row.endMonth}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
@@ -621,9 +610,9 @@ const rowForCurrentMonth = computed(() => {
   return row;
 });
 
-const setRowEl = (row: YearRow, el: Element | null) => {
+const setRowEl = (row: YearRow, el: Element | ComponentPublicInstance | null) => {
   if (!import.meta.client) return;
-  if (!el) return;
+  if (!el || !(el instanceof Element)) return;
   if (rowForCurrentMonth.value?.id === row.id) {
     currentRowEl.value = el as HTMLElement;
   }
@@ -922,7 +911,6 @@ const monthForColUnsafe = (row: YearRow, col1: number) => {
   return monthForCol(row, col1) ?? row.startMonth;
 };
 const monthKey = (year: number, month1: number) => `${year}-${String(month1).padStart(2, '0')}`;
-const isCurrentMonth = (year: number, month1: number) => monthKey(year, month1) === currentMonthKey.value;
 
 const hasMonthDividerLeft = (row: YearRow, col1: number) => {
   if (col1 <= 1) return false;
@@ -936,6 +924,7 @@ type HoverPanelRowItem =
   | { kind: 'phase'; id: string; title: string; subtitle: string }
   | { kind: 'memory'; id: string; title: string; subtitle: string; dateKey: string }
   | { kind: 'plan'; id: string; title: string; subtitle: string; dateKey: string };
+type HoverEventRowItem = Extract<HoverPanelRowItem, { kind: 'memory' | 'plan' }>;
 
 const hoverToneForMonthKey = (key: string): HoverPanelTone => {
   if (key < currentMonthKey.value) return 'past';
@@ -988,7 +977,7 @@ const hoverPanelModel = computed(() => {
     .filter((p) => !!p.targetDate && (p.targetDate! >= win.startKey && p.targetDate! <= win.endKey))
     .sort((a, b) => (a.targetDate ?? '').localeCompare(b.targetDate ?? '') || a.title.localeCompare(b.title));
 
-  const eventRows: HoverPanelRowItem[] = [
+  const eventRows: HoverEventRowItem[] = [
     ...memoriesInMonth.map((e) => ({
       kind: 'memory' as const,
       id: e.id,
@@ -1003,12 +992,7 @@ const hoverPanelModel = computed(() => {
       subtitle: formatMonthDay(p.targetDate!),
       dateKey: p.targetDate!
     }))
-  ].sort((a, b) => {
-    if (a.kind === 'phase' || b.kind === 'phase') return 0;
-    const ak = (a as any).dateKey as string;
-    const bk = (b as any).dateKey as string;
-    return ak.localeCompare(bk) || a.title.localeCompare(b.title);
-  });
+  ].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.title.localeCompare(b.title));
 
   const visibleEventRows = eventRows.slice(0, 10);
   const moreEvents = Math.max(0, eventRows.length - visibleEventRows.length);
@@ -1327,7 +1311,7 @@ const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
                   }"
                   @mouseenter="emit('hover-phase', seg.phaseId)"
                   @mouseleave="emit('hover-phase', null)"
-                ></div>
+                />
               </div>
 
               <!-- month tiles -->
@@ -1400,7 +1384,7 @@ const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
                       </template>
                     </button>
                   </template>
-                  <div v-else class="h-full w-full" aria-hidden="true"></div>
+                  <div v-else class="h-full w-full" aria-hidden="true"/>
                 </template>
               </div>
             </div>
@@ -1444,7 +1428,7 @@ const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
         class="milestones-scrollbar__inner h-4 w-full overflow-x-auto overflow-y-hidden"
         aria-hidden="true"
       >
-        <div :style="{ width: frameWidthPx + 'px', height: '1px' }"></div>
+        <div :style="{ width: frameWidthPx + 'px', height: '1px' }"/>
       </div>
     </div>
   </div>

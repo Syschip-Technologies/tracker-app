@@ -1,13 +1,16 @@
 import { drizzle as drizzleD1 } from 'drizzle-orm/d1';
 import { drizzle as drizzleSqliteProxy } from 'drizzle-orm/sqlite-proxy';
+import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core/db';
 import { useRuntimeConfig } from '#imports';
 import * as schema from './schema';
 
 type D1Binding = {
-  prepare: (...args: any[]) => any;
+  prepare: (...args: unknown[]) => unknown;
 };
 
-let cachedDb: any;
+export type DbClient = BaseSQLiteDatabase<'async', unknown, typeof schema>;
+
+let cachedDb: DbClient | null = null;
 
 function resolveD1Binding(): D1Binding | null {
   const binding =
@@ -37,7 +40,7 @@ export function getDb() {
 
   const d1 = resolveD1Binding();
   if (d1) {
-    cachedDb = drizzleD1(d1 as any, { schema });
+    cachedDb = drizzleD1(d1 as any, { schema }) as unknown as DbClient;
     return cachedDb;
   }
 
@@ -81,9 +84,7 @@ export function getDb() {
     }
 
     return { rows };
-  }, { schema });
+  }, { schema }) as unknown as DbClient;
 
   return cachedDb;
 }
-
-export type DbClient = ReturnType<typeof getDb>;

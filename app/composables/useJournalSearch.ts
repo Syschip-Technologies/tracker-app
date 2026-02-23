@@ -44,7 +44,7 @@ export function useJournalSearch() {
       }
       return await $fetch<SearchResponse>('/api/search/journal', {
         query: { q: p.q, limit: p.limit },
-        signal
+        signal: signal as AbortSignal | undefined
       });
     },
     {
@@ -114,7 +114,7 @@ export function useJournalSearch() {
       }
 
       // Log the real error for debugging, but only show a generic message in the UI.
-      // eslint-disable-next-line no-console
+       
       console.error('[useJournalSearch] search failed for query:', trimmed, err);
       error.value = 'Search failed. Please try again.';
       return [] as JournalSearchResult[];

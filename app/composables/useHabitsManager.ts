@@ -31,7 +31,8 @@ export function useHabitsManager() {
       return
     }
 
-    const [removed] = active.splice(fromIndex, 1)
+    const removed = active.splice(fromIndex, 1)[0]
+    if (!removed) return
     active.splice(toIndex, 0, removed)
 
     const next = [...active, ...archived]

@@ -16,6 +16,9 @@ const isLocalDev =
   process.env.NUXT_COMMAND === 'dev' ||
   process.argv.includes('dev')
 
+// Optional: set in CI/worktrees to keep Nuxt build output/caches repo-local (avoids EACCES with symlinked node_modules).
+const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
+
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
 
@@ -69,6 +72,9 @@ if (
 }
 
 export default defineNuxtConfig({
+  ...(NUXT_WORKSPACE_DIR
+    ? { workspaceDir: NUXT_WORKSPACE_DIR, buildDir: `${NUXT_WORKSPACE_DIR}/.nuxt` }
+    : {}),
   compatibilityDate: '2025-04-25',
   future: { compatibilityVersion: 4 },
 

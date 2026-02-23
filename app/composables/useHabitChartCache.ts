@@ -1,4 +1,4 @@
-import type { HabitConfigVersion } from '~/lib/domain/habits';
+import type { HabitConfigVersion } from '~~/lib/domain/habits';
 
 type ChartMeta = {
   minEntryDate: string | null;
@@ -22,13 +22,13 @@ export function useHabitChartCache() {
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep in-flight requests on the Nuxt app instance (per-request on SSR, persistent on client).
   const inflightKey = '__trackerHabitChartInFlight';
-  const getInFlightMap = (): Record<string, Promise<void>> => {
+  const getInFlightMap = (): Record<string, Promise<void> | undefined> => {
     const holder = nuxtApp as unknown as Record<string, unknown>;
     const existing = holder[inflightKey];
     if (existing && typeof existing === 'object') {
-      return existing as Record<string, Promise<void>>;
+      return existing as Record<string, Promise<void> | undefined>;
     }
-    const map: Record<string, Promise<void>> = {};
+    const map: Record<string, Promise<void> | undefined> = {};
     holder[inflightKey] = map;
     return map;
   };
@@ -40,7 +40,7 @@ export function useHabitChartCache() {
     if (!habitId) return;
     const map = getInFlightMap();
     if (p) map[habitId] = p;
-    else delete map[habitId];
+    else map[habitId] = undefined;
   };
 
   const isFresh = (ts: number | undefined) => {

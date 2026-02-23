@@ -48,6 +48,9 @@ echo "NUXT_WORKSPACE_DIR=${NUXT_WORKSPACE_DIR:-}"
 echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
+echo "== gate: lint =="
+pnpm -s lint
+
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
   echo "OK: typecheck passed"

@@ -53,7 +53,10 @@ const inputModel = computed<string>({
 
 const parseIsoToCalendarDate = (s: string | null | undefined) => {
   if (!s) return null
-  const [y, m, d] = s.split('-').map((n) => Number.parseInt(n, 10))
+  const [yStr = '0', mStr = '0', dStr = '0'] = s.split('-')
+  const y = Number.parseInt(yStr, 10)
+  const m = Number.parseInt(mStr, 10)
+  const d = Number.parseInt(dStr, 10)
   if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return null
   if (y <= 0 || m <= 0 || d <= 0) return null
   return new CalendarDate(y, m, d)
@@ -66,7 +69,7 @@ const nowCalendarDate = computed(() => {
   return new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate())
 })
 
-const calendarValue = computed<CalendarDate | null>({
+const calendarValue = computed<any>({
   get: () => parseIsoToCalendarDate(props.modelValue),
   set: (v) => {
     if (!v) {
@@ -150,7 +153,14 @@ const defaultPlaceholderDate = (): CalendarDate =>
   ?? calendarMin.value
   ?? nowCalendarDate.value
 
-const calendarPlaceholder = ref<CalendarDate>(defaultPlaceholderDate())
+const calendarPlaceholder = ref<any>(defaultPlaceholderDate())
+
+const calendarWeekStartsOn = computed<0 | 1 | 2 | 3 | 4 | 5 | 6>(() => {
+  const n = Number(props.weekStartsOn)
+  if (!Number.isFinite(n)) return 1
+  const clamped = Math.min(6, Math.max(0, Math.trunc(n)))
+  return clamped as 0 | 1 | 2 | 3 | 4 | 5 | 6
+})
 
 watch(open, (isOpen) => {
   if (!isOpen) return
@@ -249,10 +259,12 @@ const focusInput = async () => {
         :readonly="!isEditing"
         :class="[props.fitContent ? 'w-fit tabular-nums font-normal' : 'w-full tabular-nums font-normal', props.inputClass]"
         :ui="{
-          base: effectiveInvalid ? 'ring-2 ring-error' : undefined,
-          input: isEditing
-            ? 'text-center placeholder:text-center'
-            : '!text-transparent !caret-transparent selection:bg-transparent text-center'
+          base: [
+            effectiveInvalid ? 'ring-2 ring-error' : undefined,
+            isEditing
+              ? 'text-center placeholder:text-center'
+              : '!text-transparent !caret-transparent selection:bg-transparent text-center'
+          ].filter(Boolean).join(' ')
         }"
         @focus="
           () => {
@@ -415,7 +427,7 @@ const focusInput = async () => {
                 :month-controls="false"
                 :year-controls="false"
                 :fixed-weeks="false"
-                :week-starts-on="weekStartsOn"
+                :week-starts-on="calendarWeekStartsOn"
                 :ui="{
                   header: 'hidden',
                   cellTrigger: 'data-[outside-view]:opacity-15'

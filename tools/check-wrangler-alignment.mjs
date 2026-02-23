@@ -184,19 +184,19 @@ function assertAligned(labelA, jsoncA, labelB, jsoncB) {
 
   const diffs = diff(normA, normB)
   if (diffs.length === 0) {
-    // eslint-disable-next-line no-console
+     
     console.log(`OK: ${labelA} and ${labelB} are aligned (env-specific fields ignored).`)
     return true
   }
 
-  // eslint-disable-next-line no-console
+   
   console.error(`FAIL: ${labelA} and ${labelB} differ (env-specific fields ignored).`)
   for (const d of diffs.slice(0, 50)) {
-    // eslint-disable-next-line no-console
+     
     console.error(`- ${d.path}: ${JSON.stringify(d.a)} != ${JSON.stringify(d.b)}`)
   }
   if (diffs.length > 50) {
-    // eslint-disable-next-line no-console
+     
     console.error(`…and ${diffs.length - 50} more`)
   }
   return false
@@ -204,7 +204,7 @@ function assertAligned(labelA, jsoncA, labelB, jsoncB) {
 
 if (compareBranches) {
   if (!compareBranches.a || !compareBranches.b) {
-    // eslint-disable-next-line no-console
+     
     console.error('Usage: node tools/check-wrangler-alignment.mjs --compare-branches <refA> <refB>')
     process.exit(2)
   }

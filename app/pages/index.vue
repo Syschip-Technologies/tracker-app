@@ -4,7 +4,7 @@ definePageMeta({ layout: 'landing', ssr: true });
 // Use global color mode so theme-aware accents work with the main toggle
 const colorMode = useColorMode()
 
-const slides = ['Journal', 'Habits', 'Timeline'] as const
+const slides = ['Journal', 'Habits', 'Timeline']
 const carouselIndex = ref<number>(0)
 
 // Rotating word in headline
@@ -46,72 +46,74 @@ const features = [
 </script>
 
 <template>
-  <!-- Hero -->
-  <section class="min-h-[calc(100vh-3.5rem)] flex items-center pt-8 pb-12 lg:pt-10 lg:pb-16">
-    <div class="mx-auto w-full max-w-screen-xl grid gap-8 lg:grid-cols-2 items-center px-4 sm:px-6 lg:px-8">
-      <div class="max-w-xl">
-        <h1 class="font-display text-4xl sm:text-5xl font-semibold tracking-tight">
-          A Visual Canvas for your
-          <span class="inline-block relative h-[1em] align-baseline" aria-live="polite" aria-atomic="true">
-            <Transition name="flip-vert" mode="out-in">
-              <span :key="currentWord" class="block origin-bottom will-change-transform" :class="wordColor">{{ currentWord }}</span>
-            </Transition>
-          </span>
-        </h1>
-        <p class="text-muted mt-4 max-w-prose">A beautifully crafted tracker for what matters - habits, milestones, journal entries and more.</p>
-        <div class="mt-6 flex gap-3">
-          <UButton color="primary" variant="solid" size="md" to="/login">Start Free</UButton>
-          <UButton color="primary" variant="soft" size="md" to="/pricing">Browse Plans</UButton>
+  <div>
+    <!-- Hero -->
+    <section class="min-h-[calc(100vh-3.5rem)] flex items-center pt-8 pb-12 lg:pt-10 lg:pb-16">
+      <div class="mx-auto w-full max-w-screen-xl grid gap-8 lg:grid-cols-2 items-center px-4 sm:px-6 lg:px-8">
+        <div class="max-w-xl">
+          <h1 class="font-display text-4xl sm:text-5xl font-semibold tracking-tight">
+            A Visual Canvas for your
+            <span class="inline-block relative h-[1em] align-baseline" aria-live="polite" aria-atomic="true">
+              <Transition name="flip-vert" mode="out-in">
+                <span :key="currentWord" class="block origin-bottom will-change-transform" :class="wordColor">{{ currentWord }}</span>
+              </Transition>
+            </span>
+          </h1>
+          <p class="text-muted mt-4 max-w-prose">A beautifully crafted tracker for what matters - habits, milestones, journal entries and more.</p>
+          <div class="mt-6 flex gap-3">
+            <UButton color="primary" variant="solid" size="md" to="/login">Start Free</UButton>
+            <UButton color="primary" variant="soft" size="md" to="/pricing">Browse Plans</UButton>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-center">
+            <UTabs
+              v-model="carouselIndex"
+              :items="slides.map((s, i) => ({ label: s, value: i }))"
+              size="md"
+              variant="link"
+              color="primary"
+            />
+          </div>
+          <UCard class="mt-3 overflow-hidden">
+            <UCarousel
+              :key="'carousel-'+carouselIndex"
+              :items="slides"
+              :start-index="carouselIndex"
+              :arrows="false"
+              :dots="false"
+              :loop="true"
+              class="w-full"
+            >
+              <template #default="{ item }">
+                <div class="aspect-[16/10] bg-default/40 grid place-items-center text-muted">
+                  <div class="text-center">
+                    <UIcon :name="item === 'Journal' ? 'i-lucide-notebook-pen' : item === 'Habits' ? 'i-lucide-check-square' : 'i-lucide-timer'" class="h-8 w-8 mb-3" />
+                    <p class="text-sm">Screenshot placeholder — {{ item }}</p>
+                  </div>
+                </div>
+              </template>
+            </UCarousel>
+          </UCard>
         </div>
       </div>
-      <div>
-        <div class="flex justify-center">
-          <UTabs
-            :items="slides.map((s, i) => ({ label: s, value: i }))"
-            v-model="carouselIndex"
-            size="md"
-            variant="link"
-            color="primary"
-          />
-        </div>
-        <UCard class="mt-3 overflow-hidden">
-          <UCarousel
-            :items="slides"
-            :start-index="carouselIndex"
-            :key="'carousel-'+carouselIndex"
-            :arrows="false"
-            :dots="false"
-            :loop="true"
-            class="w-full"
-          >
-            <template #default="{ item }">
-              <div class="aspect-[16/10] bg-default/40 grid place-items-center text-muted">
-                <div class="text-center">
-                  <UIcon :name="item === 'Journal' ? 'i-lucide-notebook-pen' : item === 'Habits' ? 'i-lucide-check-square' : 'i-lucide-timer'" class="h-8 w-8 mb-3" />
-                  <p class="text-sm">Screenshot placeholder — {{ item }}</p>
-                </div>
+    </section>
+
+    <!-- Features 2×3 -->
+    <section class="py-8 lg:py-12">
+      <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <UCard v-for="f in features" :key="f.title">
+            <template #header>
+              <div class="flex items-center gap-2">
+                <UIcon :name="f.icon" class="h-5 w-5" />
+                <h3 class="font-semibold">{{ f.title }}</h3>
               </div>
             </template>
-          </UCarousel>
-        </UCard>
+            <p class="text-sm text-muted">{{ f.body }}</p>
+          </UCard>
+        </div>
       </div>
-    </div>
-  </section>
-
-  <!-- Features 2×3 -->
-  <section class="py-8 lg:py-12">
-    <div class="mx-auto w-full max-w-screen-xl px-4 sm:px-6 lg:px-8">
-      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <UCard v-for="f in features" :key="f.title">
-          <template #header>
-            <div class="flex items-center gap-2">
-              <UIcon :name="f.icon" class="h-5 w-5" />
-              <h3 class="font-semibold">{{ f.title }}</h3>
-            </div>
-          </template>
-          <p class="text-sm text-muted">{{ f.body }}</p>
-        </UCard>
-      </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </template>

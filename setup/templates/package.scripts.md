@@ -16,13 +16,17 @@ Notes:
     "deploy:staging": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler deploy --config wrangler.staging.jsonc",
     "deploy:prod": "pnpm build && XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler deploy --config wrangler.jsonc",
     "postinstall": "nuxt prepare",
-    "typecheck": "nuxt typecheck"
+    "lint": "bash scripts/lint",
+    "typecheck": "nuxt typecheck",
+    "gate": "bash scripts/gate"
   }
 }
 ```
+
+Quality gate notes:
+- `lint` / `gate` assume you copied in `eslint.config.mjs`, `scripts/lint`, and `scripts/gate` (see `setup/guides/quality-gates.md`).
 
 Dependencies you typically need (install however you prefer):
 
 - runtime: `@nuxthub/core`, `@nuxt/ui`, `@nuxt/fonts`, `@nuxtjs/supabase`, `@nuxtjs/color-mode`
 - dev: `nuxt`, `wrangler`, `pnpm`
-
