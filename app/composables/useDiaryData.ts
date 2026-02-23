@@ -219,7 +219,7 @@ export function useJournalData() {
       // Demo-mode writes are overlayed client-side; we derive year options from loaded data.
       const years = new Set<number>();
       for (const day of data.value.days) {
-        const [yStr] = day.date.split('-');
+        const [yStr = '0'] = day.date.split('-');
         const y = Number.parseInt(yStr, 10);
         if (!Number.isNaN(y)) years.add(y);
       }
@@ -508,6 +508,13 @@ export function useJournalData() {
 
   const dataReady = computed(() => initialLoaded.value);
 
+  // Internal escape hatch for rare cases where the caller needs to replace the
+  // cached app-data payload (e.g. client-side prefetch merge). Prefer `upsertDay`
+  // for normal writes.
+  const setData = (next: AppData) => {
+    data.value = next;
+  };
+
   return {
     data: computed(() => data.value),
     meta: computed(() => meta.value),
@@ -517,6 +524,7 @@ export function useJournalData() {
     loadData,
     loadMeta,
     getDay,
-    upsertDay
+    upsertDay,
+    setData
   };
 }

@@ -57,7 +57,7 @@ const readLocalCache = (
     try {
       localStorage.setItem(localCacheKeyForUser(userId), JSON.stringify({ prefs, updatedAt }));
       localStorage.removeItem(LEGACY_LOCAL_CACHE_KEY);
-    } catch {}
+    } catch { /* ignore */ }
     return { prefs, updatedAt };
   } catch (error) {
     console.warn('[useUserPreferences] Failed to read legacy local cache', error);
@@ -132,7 +132,7 @@ const writeMilestonesSetupCache = (userId: string | null | undefined, prefs: Use
         }
       })
     );
-  } catch {}
+  } catch { /* ignore */ }
 };
 
 export function useUserPreferences() {
@@ -188,7 +188,7 @@ export function useUserPreferences() {
           return decodeURIComponent(trimmed.slice(name.length + 1));
         }
       }
-    } catch {}
+    } catch { /* ignore */ }
     return null;
   };
 
@@ -199,7 +199,8 @@ export function useUserPreferences() {
       const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const match = source.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
       if (!match) return null;
-      try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+      const value = match[1] ?? '';
+      try { return decodeURIComponent(value); } catch { return value; }
     } catch {
       return null;
     }
@@ -277,11 +278,11 @@ export function useUserPreferences() {
     // Persist as cookies for SSR pre-paint (skip in demo mode to keep demo preferences ephemeral)
     if (!isDemoMode.value) {
       try {
-        document.cookie = `tracker-font-body=${encodeURIComponent(String(bodyFont))};path=/;max-age=31536000`;
-        document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
-      } catch {}
-    }
-  };
+      document.cookie = `tracker-font-body=${encodeURIComponent(String(bodyFont))};path=/;max-age=31536000`;
+      document.cookie = `tracker-font-title=${encodeURIComponent(String(titleFont))};path=/;max-age=31536000`;
+    } catch { /* ignore */ }
+  }
+};
 
   const ensureFontsLoaded = (bodyFont: BodyFont, titleFont: TitleFont) => {
     if (!import.meta.client) return;
@@ -295,7 +296,7 @@ export function useUserPreferences() {
         void fontSet.load(`${w} 1em "${bodyFamily}"`);
         void fontSet.load(`${w} 1em "${titleFamily}"`);
       }
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const applyNeutralPalette = (palette: NeutralPalette) => {
@@ -311,7 +312,7 @@ export function useUserPreferences() {
       if (!isDemoMode.value) {
         document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
       }
-    } catch {}
+    } catch { /* ignore */ }
   };
 
   const applyPreferences = (prefs: Partial<UserPreferences>, options: { updatedAt?: string | null } = {}) => {
@@ -395,7 +396,7 @@ export function useUserPreferences() {
       } else {
         ensureFontsLoaded(state.value.bodyFont, state.value.titleFont);
       }
-    } catch {}
+    } catch { /* ignore */ }
     isHydrated.value = true;
   }
 
@@ -679,7 +680,7 @@ export function useUserPreferences() {
     state.value = { ...state.value, sidebarPinned: value };
     if (import.meta.client) {
       if (!isDemoMode.value) {
-        try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+        try { document.cookie = `tracker-sidebar-pinned=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
       }
     }
   };
@@ -794,7 +795,7 @@ export function useUserPreferences() {
         try {
           document.cookie = `tracker-journal-year=${encodeURIComponent(String(nextYear))};path=/;max-age=31536000`;
           document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`;
-        } catch {}
+        } catch { /* ignore */ }
       }
     }
   };
@@ -813,7 +814,7 @@ export function useUserPreferences() {
     }
     if (import.meta.client) {
       if (!isDemoMode.value) {
-        try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch {}
+        try { document.cookie = `tracker-journal-month=${encodeURIComponent(String(nextMonth))};path=/;max-age=31536000`; } catch { /* ignore */ }
       }
     }
   };
@@ -831,7 +832,7 @@ export function useUserPreferences() {
     }
     if (import.meta.client) {
       if (!isDemoMode.value) {
-        try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch {}
+        try { document.cookie = `tracker-journal-show-months=${value ? '1' : '0'};path=/;max-age=31536000`; } catch { /* ignore */ }
       }
     }
   };

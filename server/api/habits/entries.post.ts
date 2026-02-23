@@ -15,8 +15,9 @@ export default defineEventHandler(async (event) => {
   const entries = await listHabitEntriesBulk(userId, habitIds, { from, to })
   const grouped: Record<string, any[]> = {}
   entries.forEach((e) => {
-    grouped[e.habitId] ||= []
-    grouped[e.habitId].push(e)
+    const key = e.habitId
+    const bucket = grouped[key] ?? (grouped[key] = [])
+    bucket.push(e)
   })
   return grouped
 })

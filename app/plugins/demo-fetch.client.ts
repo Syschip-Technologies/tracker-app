@@ -1,12 +1,12 @@
 import type { FetchOptions } from 'ofetch'
-import type { AppData, DayEntry } from '~/lib/domain/appData'
-import type { HabitCreateInput, Habit } from '~/lib/domain/habits'
+import type { AppData, DayEntry } from '~~/lib/domain/appData'
+import type { HabitCreateInput, Habit } from '~~/lib/domain/habits'
 
 export default defineNuxtPlugin(() => {
   if (import.meta.server) return;
   const nuxtApp = useNuxtApp()
   const { isDemoMode } = useDemoMode()
-  const originalFetch = nuxtApp.$fetch
+  const originalFetch = nuxtApp.$fetch as typeof $fetch
 
   const journalBase = useState<AppData | null>('demo:journal-base', () => null)
   const journalOverlay = useState<Record<string, DayEntry | null>>('demo:journal-overlay', () => ({}))
@@ -49,15 +49,17 @@ export default defineNuxtPlugin(() => {
       startDate: payload.startDate ?? now.slice(0, 10),
       endDate: payload.endDate ?? null,
       missedEntryMode: payload.missedEntryMode ?? 'neutral',
+      sortOrder: 0,
       createdAt: now,
       updatedAt: now,
       archivedAt: null,
+      hasEntries: false,
       currentConfig: {
         id: `${habitId}-config`,
         habitId,
         effectiveFrom,
         trackingMode: payload.config.trackingMode,
-        direction: payload.config.direction,
+        direction: payload.config.direction ?? 'at-least',
         boolean: payload.config.boolean ?? null,
         measured: payload.config.measured ?? null,
         createdAt: now,
@@ -162,24 +164,24 @@ export default defineNuxtPlugin(() => {
     return { ok: true }
   }
 
-  nuxtApp.$fetch = (async (request: RequestInfo | URL, options: FetchOptions = {}) => {
+  nuxtApp.$fetch = (async (request: Parameters<typeof $fetch>[0], options: FetchOptions = {}) => {
     const method = (options.method || 'GET').toUpperCase()
     const url = typeof request === 'string' ? request : request.toString()
 
     if (!isDemoMode.value) {
-      return originalFetch(request, options)
+      return originalFetch(request, options as any)
     }
 
     if (method === 'GET') {
       if (url.startsWith('/api/app-data')) {
-        const base = await originalFetch<AppData>(request, options)
+        const base = await originalFetch<AppData>(request, options as any)
         return mergeJournal(base)
       }
       if (url.startsWith('/api/habits')) {
-        const base = await originalFetch<Habit[]>(request, options)
+        const base = await originalFetch<Habit[]>(request, options as any)
         return mergeHabits(base)
       }
-      return originalFetch(request, options)
+      return originalFetch(request, options as any)
     }
 
     if (url.startsWith('/api/day/')) {

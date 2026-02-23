@@ -13,7 +13,7 @@ export default defineNuxtPlugin(() => {
   if (!enabled) return
 
   const log = (...args: any[]) => {
-    // eslint-disable-next-line no-console
+     
     console.info('[debug:reload-trace]', ...args)
   }
 
@@ -36,11 +36,11 @@ export default defineNuxtPlugin(() => {
       if ((original as any).__debugWrapped) return
 
       const wrapped = function (this: any, ...args: any[]) {
-        // eslint-disable-next-line no-console
+         
         console.groupCollapsed(`[debug:reload-trace] ${method}(${args.map((a) => JSON.stringify(a)).join(', ')})`)
-        // eslint-disable-next-line no-console
+         
         console.trace()
-        // eslint-disable-next-line no-console
+         
         console.groupEnd()
         return original.apply(this, args)
       }
@@ -84,11 +84,11 @@ export default defineNuxtPlugin(() => {
   window.addEventListener(
     'beforeunload',
     () => {
-      // eslint-disable-next-line no-console
+       
       console.groupCollapsed('[debug:reload-trace] beforeunload')
-      // eslint-disable-next-line no-console
+       
       console.trace()
-      // eslint-disable-next-line no-console
+       
       console.groupEnd()
     },
     { capture: true }

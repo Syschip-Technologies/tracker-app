@@ -3,6 +3,7 @@
 // Copy to: ./app/pages/login.vue
 
 definePageMeta({ layout: false })
+defineOptions({ name: 'AuthLoginPage' })
 
 const supabase = useSupabaseClient()
 const router = useRouter()
@@ -74,4 +75,3 @@ const submit = async () => {
     </UCard>
   </div>
 </template>
-

@@ -8,6 +8,7 @@ definePageMeta({
 
 const supabase = useSupabaseClient();
 const toast = useToast();
+const goToLogin = () => { void navigateTo('/login'); };
 
 // Use unified auth flow composable
 const {
@@ -15,8 +16,7 @@ const {
   linkState,
   checkUrlErrors,
   setError,
-  clearError,
-  toastSuccess
+  clearError
 } = useAuthFlow();
 
 const loading = ref(false);
@@ -81,19 +81,19 @@ const startLinkTimeout = () => {
 const fields = [
   {
     name: 'password',
-    type: 'password',
+    type: 'password' as const,
     label: 'New Password',
     placeholder: 'Enter your new password',
   },
   {
     name: 'confirmPassword', 
-    type: 'password',
+    type: 'password' as const,
     label: 'Confirm New Password',
     placeholder: 'Confirm your new password',
   },
 ];
 
-const handleUpdatePassword = async (event: any) => {
+const handleUpdatePassword = async (event?: any) => {
   if (!formReady.value) {
     setError('This password reset link is no longer valid. Request a new reset email to continue.', 'link');
     return;
@@ -104,7 +104,7 @@ const handleUpdatePassword = async (event: any) => {
   clearError();
 
   try {
-    const { password } = event.data;
+    const password = String(event?.data?.password ?? '')
     console.log('Attempting to update password...');
 
     const { data, error: updateError } = await supabase.auth.updateUser({
@@ -254,7 +254,7 @@ onUnmounted(() => {
             <p class="text-sm text-muted">
               Request a fresh reset email from the login screen to try again.
             </p>
-            <UButton color="primary" block @click="navigateTo('/login')">
+            <UButton color="primary" block @click="goToLogin">
               Back to login
             </UButton>
           </div>

@@ -39,8 +39,11 @@ const categoryOptions = [
 ];
 
 const dateKeyToUTC = (key: string) => {
-  const [y, m, d] = key.split('-').map((n) => Number.parseInt(n, 10));
-  return new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1));
+  const [yStr = '0', mStr = '1', dStr = '1'] = key.split('-');
+  const y = Number.parseInt(yStr, 10);
+  const m = Number.parseInt(mStr, 10);
+  const d = Number.parseInt(dStr, 10);
+  return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 };
 const utcDateToKey = (dt: Date) => {
   const y = String(dt.getUTCFullYear()).padStart(4, '0');

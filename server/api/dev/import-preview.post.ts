@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getDb } from '~~/server/db/client'
 import { days, userPreferences as userPreferencesTable } from '~~/server/db/schema'
-import { and, eq } from 'drizzle-orm'
 
 function parseSqlValues(row: string): (string | null)[] {
   // Expect: INSERT INTO "table" VALUES(...);
@@ -61,7 +60,7 @@ export default defineEventHandler(async (event) => {
   let sql: string
   try {
     sql = await readFile(filePath, 'utf8')
-  } catch (e) {
+  } catch {
     throw createError({ statusCode: 400, statusMessage: `Unable to read ${filePath}` })
   }
 
@@ -114,7 +113,7 @@ export default defineEventHandler(async (event) => {
             if (parsed?.bodyFont === 'source-sans-pro') parsed.bodyFont = 'source-sans-3'
             if (parsed?.titleFont === 'source-sans-pro') parsed.titleFont = 'source-sans-3'
             payload = JSON.stringify(parsed)
-          } catch {}
+          } catch { /* ignore */ }
 
           await db.insert(userPreferencesTable)
             .values({ userId: String(uid), prefs: payload, updatedAt: String(updatedAt ?? new Date().toISOString()) })

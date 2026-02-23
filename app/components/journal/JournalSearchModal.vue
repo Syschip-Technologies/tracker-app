@@ -13,7 +13,7 @@ const emit = defineEmits<{ select: [date: string] }>();
 
 const searchField = ref('');
 const searchInputRef = useTemplateRef<any>('journal-search-input');
-const { results, search, loading, error, reset, lastQuery } = useJournalSearch();
+const { results, search, loading, error, reset } = useJournalSearch();
 
 const minChars = JOURNAL_SEARCH_MIN_CHARS;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -61,7 +61,7 @@ const formatDate = (date: string) => {
 };
 
 const escapeHtml = (value: string) =>
-  value.replace(/[&<>\"]/g, (char) => {
+  value.replace(/[&<>"]/g, (char) => {
     switch (char) {
       case '&':
         return '&amp;';
@@ -132,12 +132,7 @@ const decoratedResults = computed(() =>
       matchCount: meta.matchCount
     };
   })
-);
-
-const matchLabel = (count: number) => {
-  if (count <= 0) return '';
-  return count === 1 ? '1 match' : `${count} matches`;
-};
+	);
 
 const hitsCapReached = computed(() => decoratedResults.value.length >= JOURNAL_SEARCH_DEFAULT_LIMIT);
 

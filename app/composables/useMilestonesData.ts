@@ -80,6 +80,7 @@ export function useMilestonesData() {
     if (idx === -1) return null;
 
     const existing = phases.value[idx];
+    if (!existing) return null;
     const optimistic: MilestonePhase = {
       ...existing,
       ...patch,
@@ -153,6 +154,7 @@ export function useMilestonesData() {
     if (idx === -1) return null;
 
     const existing = events.value[idx];
+    if (!existing) return null;
     const optimistic: MilestoneEvent = {
       ...existing,
       ...patch,
@@ -227,6 +229,7 @@ export function useMilestonesData() {
     if (idx === -1) return null;
 
     const existing = plans.value[idx];
+    if (!existing) return null;
     const optimistic: MilestonePlan = {
       ...existing,
       ...patch,

@@ -29,7 +29,7 @@ cd tracker-app
 ### 3) Install deps
 ```bash
 pnpm add @nuxt/ui @nuxt/fonts @nuxtjs/supabase @nuxthub/core @nuxtjs/color-mode drizzle-orm zod unstorage aws4fetch
-pnpm add -D @cloudflare/workers-types wrangler drizzle-kit eslint @nuxt/eslint @nuxt/eslint-config
+pnpm add -D @cloudflare/workers-types wrangler drizzle-kit eslint @nuxt/eslint-config
 ```
 
 ### 4) Copy templates into place
@@ -50,6 +50,17 @@ Follow: `setup/guides/supabase-auth.md`
 
 ### 7) Add package scripts (optional but recommended)
 - Copy the `scripts` block from `setup/templates/package.scripts.md` into your `package.json`.
+
+### 7.1) Add quality gates (recommended)
+Follow: `setup/guides/quality-gates.md`
+
+Minimum set to copy into your repo root:
+- `eslint.config.mjs`
+- `tsconfig.json` (or at least the `vueCompilerOptions.globalTypesPath` snippet)
+- `scripts/gate`
+- `scripts/lint`
+
+**DoD (green):** `pnpm -s gate` exits `0`.
 
 ### 8) Configure Workers Builds CI/CD (preview + prod)
 Follow: `setup/guides/cloudflare-workers-builds.md` (Sections 3–4)

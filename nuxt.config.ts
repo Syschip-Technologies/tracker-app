@@ -8,6 +8,7 @@ const isLocalDev =
   process.argv.includes('dev')
 
 const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
+const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
@@ -100,7 +101,9 @@ function shouldIgnoreSupabaseUnusedImportWarning(warning: any) {
   return Array.from(SUPABASE_UNUSED_IMPORT_NAMES).some((name) => warningMessage.includes(name))
 }
 export default defineNuxtConfig({
-  ...(process.env.NUXT_WORKSPACE_DIR ? { workspaceDir: process.env.NUXT_WORKSPACE_DIR } : {}),
+  ...(NUXT_WORKSPACE_DIR
+    ? { workspaceDir: NUXT_WORKSPACE_DIR, buildDir: `${NUXT_WORKSPACE_DIR}/.nuxt` }
+    : {}),
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
@@ -117,7 +120,6 @@ export default defineNuxtConfig({
     '@nuxthub/core',
     '@nuxt/fonts',
     '@nuxt/ui',
-    '@nuxt/eslint',
     '@nuxtjs/supabase',
     '@nuxtjs/color-mode'
   ],
@@ -313,7 +315,7 @@ export default defineNuxtConfig({
         enforce: 'pre',
         transform(code, id) {
           const normalizedId = id.replaceAll('\\', '/')
-          const baseId = normalizedId.split('?', 1)[0]
+          const baseId = normalizedId.split('?', 1)[0] ?? ''
           if (!baseId.endsWith('/cookie/dist/index.js')) {
             return
           }

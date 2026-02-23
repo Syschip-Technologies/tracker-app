@@ -1,4 +1,5 @@
-import { AuthApiError, AuthError, AuthSessionMissingError } from '@supabase/supabase-js'
+import type { AuthError} from '@supabase/supabase-js';
+import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js'
 
 type SignOutOutcome = 'success' | 'noop' | 'error'
 
@@ -32,7 +33,7 @@ export const useSignOut = () => {
   const signingOut = ref(false)
 
   const redirectToLogin = async () => {
-    if (process.client) {
+    if (import.meta.client) {
       try {
         await router.replace('/login')
       } catch {
@@ -77,7 +78,7 @@ export const useSignOut = () => {
       // Fast local sign-out to avoid network hangs
       try {
         await supabase.auth.signOut({ scope: 'local' as any })
-      } catch {}
+      } catch { /* ignore */ }
 
       // Best-effort global revoke with a short timeout
       try {
@@ -95,7 +96,7 @@ export const useSignOut = () => {
       // Clear server cookies as well
       try {
         await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'SIGNED_OUT' } })
-      } catch {}
+      } catch { /* ignore */ }
 
       toast.add({
         title: 'Signed out successfully',

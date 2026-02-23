@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import type { HabitEntry } from '~/lib/domain/habits';
+import type { HabitEntry } from '~~/lib/domain/habits';
 
 const HABIT_ENTRIES_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
@@ -140,7 +140,8 @@ export function useHabitEntries() {
   };
 
   const upsertLocal = (entry: HabitEntry) => {
-    const list = map.value[entry.habitId] ? [...map.value[entry.habitId]] : [];
+    const existing = map.value[entry.habitId] ?? [];
+    const list = [...existing];
     const idx = list.findIndex((e) => e.entryDate === entry.entryDate);
     if (idx === -1) list.push(entry);
     else list.splice(idx, 1, entry);
@@ -148,7 +149,8 @@ export function useHabitEntries() {
   };
 
   const removeLocal = (habitId: string, entryDate: string) => {
-    const list = map.value[habitId] ? [...map.value[habitId]] : [];
+    const existing = map.value[habitId] ?? [];
+    const list = [...existing];
     const next = list.filter((e) => e.entryDate !== entryDate);
     map.value = { ...map.value, [habitId]: next };
   };

@@ -4,7 +4,7 @@ export default defineAppConfig({
     select: {
       slots: {
         // Shrink trigger to current selection
-        trigger: 'w-fit min-w-0',
+        base: 'w-fit min-w-0',
         // Menu fits content but never smaller than trigger
         content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw] z-[100]'
       }
@@ -16,7 +16,7 @@ export default defineAppConfig({
     },
     selectMenu: {
       slots: {
-        trigger: 'w-fit min-w-0',
+        base: 'w-fit min-w-0',
         content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw] z-[100]'
       }
     },
@@ -47,7 +47,9 @@ export default defineAppConfig({
       }
     },
     card: {
-      base: 'rounded-md border border-default/70 bg-elevated'
+      slots: {
+        root: 'rounded-md border border-default/70 bg-elevated'
+      }
     }
   }
 });

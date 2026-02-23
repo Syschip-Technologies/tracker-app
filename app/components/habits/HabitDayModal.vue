@@ -24,23 +24,6 @@ const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
 const showAnimation = ref(false);
 const today = computed(() => todayKey());
-const dateInfo = computed(() => {
-  if (!props.date) {
-    return { weekday: '', monthName: '', dayNum: '', year: '' };
-  }
-  try {
-    const [y, m, d] = props.date.split('-').map(n => Number.parseInt(n, 10));
-    const dt = new Date(y || 1970, (m || 1) - 1, d || 1);
-    return {
-      weekday: dt.toLocaleDateString(undefined, { weekday: 'long' }),
-      monthName: dt.toLocaleDateString(undefined, { month: 'long' }),
-      dayNum: d ? String(d) : '',
-      year: y ? String(y) : ''
-    };
-  } catch {
-    return { weekday: '', monthName: '', dayNum: '', year: '' };
-  }
-});
 
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
 
@@ -90,18 +73,15 @@ const dayMonthPillLabel = computed(() => {
 
 const goalDirection = computed(() => props.habit?.currentConfig?.direction ?? 'at-least');
 const trackingMode = computed(() => props.habit?.currentConfig?.trackingMode ?? 'boolean');
-const isMeasured = computed(() => trackingMode.value === 'measured');
 const isOncePerDay = computed(() => {
   const cfg = props.habit?.currentConfig;
   return cfg?.trackingMode === 'boolean' && Boolean(cfg.boolean?.oncePerDay);
 });
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
-const measuredGoal = computed(() => props.habit?.currentConfig?.measured?.goalValue ?? 0);
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
 const measuredFormatLower = computed(() => (measuredFormat.value || '').toLowerCase());
 const measuredCategory = computed(() => props.habit?.currentConfig?.measured?.category || null);
-const isTimeCategory = computed(() => measuredCategory.value === 'time');
 const isCountCategory = computed(() => measuredCategory.value === 'count');
 const isTimePartsFormat = computed(() => {
   if (measuredCategory.value !== 'time') return false;
@@ -109,7 +89,7 @@ const isTimePartsFormat = computed(() => {
   return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
 });
 
-const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
+const { map: entriesMap, upsertLocal } = useHabitEntries();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
 const oncePerDayDone = computed<boolean>({
@@ -171,34 +151,10 @@ function secondsToParts(totalSeconds: number, fmt?: string | null) {
   return { hh, mm, ss };
 }
 
-const formattedTotalForDisplay = computed(() => {
-	  if (!isTimePartsFormat.value) {
-	    if (!measuredUnit.value) return `${total.value}`;
-	    // Only compact time units; keep other measured categories as "value unit".
-	    if (isTimeCategory.value && (measuredFormatLower.value === 'minutes' || measuredFormatLower.value === 'hours')) {
-	      return formatTimeValueShort(total.value, measuredUnit.value);
-	    }
-	    return `${total.value} ${measuredUnit.value}`;
-	  }
-	  return formatTimeSecondsSmart(total.value, measuredFormat.value || 'hh:mm:ss');
-});
-
 const entryCount = computed(() => isTimePartsFormat.value ? entriesParts.value.length : entries.value.length);
 const entryIndices = computed(() => {
   const n = entryCount.value;
   return Array.from({ length: n }, (_, i) => n - 1 - i);
-});
-
-const isSingleDayCadence = computed(() => {
-  const cfg = props.habit?.currentConfig;
-  if (!cfg) return true;
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    return cfg.boolean.interval === 1 && cfg.boolean.unit === 'day';
-  }
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    return cfg.measured.cadenceInterval === 1 && cfg.measured.cadenceUnit === 'day';
-  }
-  return true;
 });
 
 const recordedDidText = computed(() => {
@@ -589,8 +545,8 @@ async function confirm() {
   <UModal
     :open="props.open"
     :dismissible="true"
-    @update:open="emit('update:open', $event)"
     :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
+    @update:open="emit('update:open', $event)"
   >
 	    <template #content>
 	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">

@@ -6,8 +6,8 @@ const emit = defineEmits<{
   'add-habit': []
 }>();
 
-const { isOpen, close, open, activeHabits, archivedHabits, addHabit, updateHabit, reorderHabits, removeHabit } = useHabitsManager();
-const { isOpen: addHabitOpen, openCreate: openAddHabitModal, openEdit: openEditHabitModal } = useAddHabit();
+const { isOpen, close, open, activeHabits, archivedHabits, reorderHabits, removeHabit } = useHabitsManager();
+const { openEdit: openEditHabitModal } = useAddHabit();
 
 const draggedIndex = ref<number | null>(null);
 const dropIndex = ref<number | null>(null);
@@ -138,9 +138,9 @@ const handleAddHabit = () => {
 };
 
 
-const handleEditHabit = (habit: any, index: number) => {
+const handleEditHabit = (habit: any) => {
   if (!habit) return;
-  openEditHabitModal(habit, { hasEntries: !!habit.hasEntries });
+  openEditHabitModal(habit);
 };
 
 const deletingId = ref<string | null>(null);
@@ -346,15 +346,15 @@ function displayMeasurement(habit: any) {
 	                      </div>
 	                    </div>
 	                    <div class="flex items-center gap-2 shrink-0">
-	                      <UDropdownMenu
-	                        :items="[[
-	                          { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === habit.id, onSelect: () => handleEditHabit(habit, idx) },
-	                          { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
-	                        ]]"
-	                        :content="{ side: 'bottom', align: 'start', sideOffset: 6, class: 'z-[70]' }"
-	                      >
-	                        <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === habit.id" :disabled="deletingId === habit.id" />
-	                      </UDropdownMenu>
+		                      <UDropdownMenu
+		                        :items="[[
+		                          { label: 'Edit', icon: 'i-lucide-pencil', disabled: deletingId === habit.id, onSelect: () => handleEditHabit(habit) },
+		                          { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
+		                        ]]"
+		                        :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
+		                      >
+		                        <UButton icon="i-lucide-more-vertical" color="neutral" variant="ghost" size="sm" :loading="deletingId === habit.id" :disabled="deletingId === habit.id" />
+		                      </UDropdownMenu>
 	                    </div>
 	                  </li>
 	                </template>

@@ -16,7 +16,7 @@ export function useTextWidth(options: {
     text,
     fontSize = '14px',
     fontFamily = 'Outfit, sans-serif',
-    lineHeight = 1.5,
+    lineHeight: _lineHeight = 1.5,
     padding = 32,
     emptyWidth = 80,
     baseWidth = 160,

@@ -66,8 +66,8 @@ const handleClick = () => {
     ]"
     :aria-expanded="expanded"
     :aria-disabled="props.disabled"
-    @click="handleClick"
     :tabindex="props.disabled ? -1 : 0"
+    @click="handleClick"
   >
     <span
       class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"

@@ -2,7 +2,7 @@
 const count = ref(0)
 const probe = useAutoImportProbe()
 
-const inc = () => count.value++
+const inc = () => { count.value += 1 }
 </script>
 
 <template>
