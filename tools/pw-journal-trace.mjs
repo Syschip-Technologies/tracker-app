@@ -119,7 +119,9 @@ async function main() {
     // Open a journal day (non-destructive). Prefer a robust selector over "today" heuristics.
     const firstCard = page.locator('.journal-card').first();
     await firstCard.waitFor({ timeout: 25000 });
-    await firstCard.click({ timeout: 15000 });
+    // Cards animate on hover (translate/transition), which can trip Playwright's "stable" check.
+    // Use force to keep this flow robust.
+    await firstCard.click({ timeout: 15000, force: true });
 
     // Confirm the modal is open by waiting for stable placeholders.
     await page.getByPlaceholder('How was your day in a few words...').first().waitFor({ timeout: 15000 });
