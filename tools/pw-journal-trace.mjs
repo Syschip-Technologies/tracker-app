@@ -113,9 +113,13 @@ async function main() {
       throw err;
     }
 
-    // Open today's entry (non-destructive).
-    // Today's card is always highlighted with a ring (`ring-2 ring-primary/50`).
-    await page.locator('.journal-card.ring-2').first().click({ timeout: 15000 });
+    // Wait for the Journal view to become interactive.
+    await page.getByRole('button', { name: /^Search$/i }).first().waitFor({ timeout: 25000 });
+
+    // Open a journal day (non-destructive). Prefer a robust selector over "today" heuristics.
+    const firstCard = page.locator('.journal-card').first();
+    await firstCard.waitFor({ timeout: 25000 });
+    await firstCard.click({ timeout: 15000 });
 
     // Confirm the modal is open by waiting for stable placeholders.
     await page.getByPlaceholder('How was your day in a few words...').first().waitFor({ timeout: 15000 });
