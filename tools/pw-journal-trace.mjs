@@ -89,7 +89,7 @@ async function main() {
 
   const tracePath = path.join(outDir, `journal-trace-${stamp}.zip`);
   const statePath = path.join(outDir, `journal-storageState-${stamp}.json`);
-  const screenshotPath = path.join(outDir, `journal-after-${stamp}.png`);
+  const screenshotPath = path.join(outDir, `journal-modal-${stamp}.png`);
 
   const context = await chromium.launchPersistentContext(profileDir, {
     headless: !headed,
@@ -113,19 +113,13 @@ async function main() {
       throw err;
     }
 
-    // Open today's entry (stable selector: the prompt text exists only on today's empty card).
-    await page.getByText("Today's entry", { exact: true }).first().click({ timeout: 15000 });
+    // Open today's entry (non-destructive).
+    // Today's card is always highlighted with a ring (`ring-2 ring-primary/50`).
+    await page.locator('.journal-card.ring-2').first().click({ timeout: 15000 });
 
-    // Fill the Day Summary (single small write to validate save flows).
-    const summary = page.getByPlaceholder('How was your day in a few words...').first();
-    await summary.waitFor({ timeout: 15000 });
-    await summary.fill(`trace check ${stamp}`);
-
-    // Close modal (which triggers save if changed).
-    await page.getByRole('button', { name: /^Done$/i }).first().click({ timeout: 15000 });
-
-    // Confirm the new summary text shows on the card (basic visual check).
-    await page.getByText(`trace check ${stamp}`, { exact: false }).first().waitFor({ timeout: 20000 });
+    // Confirm the modal is open by waiting for stable placeholders.
+    await page.getByPlaceholder('How was your day in a few words...').first().waitFor({ timeout: 15000 });
+    await page.getByPlaceholder('Write your full journal entry here... You can use **markdown** for formatting.').first().waitFor({ timeout: 15000 });
 
     await page.screenshot({ path: screenshotPath, fullPage: true });
     await context.storageState({ path: statePath });
@@ -153,4 +147,3 @@ main().catch((err) => {
   console.error(String(err?.stack || err));
   process.exitCode = 1;
 });
-
