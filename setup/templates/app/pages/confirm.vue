@@ -3,6 +3,7 @@
 // Copy to: ./app/pages/confirm.vue
 
 definePageMeta({ layout: false })
+defineOptions({ name: 'AuthConfirmPage' })
 
 const user = useSupabaseUser()
 const router = useRouter()
@@ -27,4 +28,3 @@ watch(
     </UCard>
   </div>
 </template>
-

@@ -1,4 +1,10 @@
 export default defineNuxtPlugin(() => {
+  if (import.meta.client) {
+    // In dev, the client runtime (HMR/reconnect) can sometimes re-evaluate plugins.
+    // Ensure preloading is strictly once per page lifetime to avoid refetch bursts.
+    if ((window as any).__trackerAppPreloadOnce) return
+    ;(window as any).__trackerAppPreloadOnce = true
+  }
   // Preload journal data from aggregated app-data endpoint
   const { loadData } = useJournalData();
   try {

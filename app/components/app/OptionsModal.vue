@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ViewMode, JournalLayout, ThemePreference, BodyFont, TitleFont } from '~~/lib/domain/userPreferences';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 
 const props = defineProps<{
@@ -212,7 +212,7 @@ const open = computed({
           <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
             <UButton
-              color="gray"
+              color="neutral"
               variant="ghost"
               icon="i-lucide-x"
               size="sm"

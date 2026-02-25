@@ -94,10 +94,9 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 - Slot workflow: `scripts/agent` (init/plan/start/resume/sync/status)
 - Gates:
   - `pnpm -s gate` → `scripts/gate`
-  - `RUN_PW_TESTS=1 pnpm -s gate:ui T####` → `scripts/gate-ui`
-- Auth state generation:
-  - `pnpm -s pw-auth` → `scripts/pw-auth` + `tools/pw-auth.mjs`
-  - Shared storageState location: `_wt/_ops/auth/storageState.json`
+  - `pnpm -s gate:ui T#### --ui-check` → `scripts/gate-ui` + `tools/ui-check.mjs`
+- Playwright MCP auth persistence:
+  - Shared profile dir: `_wt/_ops/auth/pw-mcp-profile`
 
 ## Styling rules (high-level)
 

@@ -13,7 +13,7 @@ If you want a smaller footprint (e.g., D1 only), you must:
 
 ## 1) Create or reuse resources
 
-Recommended: **reuse existing resources** if you’re migrating an existing app, so you keep data.
+Recommended: **reuse existing resources** if you’re migrating an existing app (keeps data).
 
 ```bash
 npx wrangler d1 list
@@ -23,12 +23,12 @@ npx wrangler r2 bucket list
 
 Record the IDs/names for **both environments**:
 
-- Prod resources used by Worker `tracker-app`
-- Preview resources used by Worker `tracker-app-preview`
+- Prod → Worker `tracker-app` (deployed from `main`)
+- Preview → Worker `tracker-app-preview` (deployed from `dev`)
 
 ## 2) Wrangler configs (repo)
 
-Use **two wrangler config files**:
+Use **two wrangler config files** (two Workers):
 
 - `wrangler.jsonc` → prod Worker `tracker-app`
 - `wrangler.staging.jsonc` → preview Worker `tracker-app-preview`
@@ -42,10 +42,9 @@ If you also want a ready `package.json` scripts snippet for wrangler, see:
 - `setup/templates/package.scripts.md`
 
 Then copy them into the project root as `wrangler.jsonc` / `wrangler.staging.jsonc` and fill in:
-- Worker name
 - D1 database id
-- KV namespace ids
-- R2 bucket name
+- KV namespace ids (`KV`, `CACHE`)
+- R2 bucket name (`BLOB`)
 
 Done when:
 - `wrangler.jsonc` and `wrangler.staging.jsonc` are **committed**
@@ -85,28 +84,49 @@ Set these in **both** places (for both preview + prod Workers Builds):
 - `SUPABASE_URL`
 - `SUPABASE_KEY` (anon key)
 
-Optional:
-- `NUXT_HUB_CLOUDFLARE_ACCOUNT_ID` (only needed for Node local dev against remote D1/KV)
-- `NUXT_HUB_CLOUDFLARE_API_TOKEN` (same; keep local-only)
+Local-only (do **not** put these in Workers Builds unless you intentionally want them available at runtime):
+- `NUXT_HUB_CLOUDFLARE_ACCOUNT_ID`, `NUXT_HUB_CLOUDFLARE_API_TOKEN` (Node dev → Cloudflare D1/KV HTTP)
+- `NUXT_HUB_R2_ACCESS_KEY_ID`, `NUXT_HUB_R2_SECRET_ACCESS_KEY` (Node dev → R2 S3 API)
 
 Done when:
 - Workers logs do **not** show: “Missing supabase url / publishable key”
 
-Note:
-- At runtime on Cloudflare, map Cloudflare env → `process.env` (template provided in `setup/templates/server/middleware/00.cloudflare-env.ts`).
+## 5) Local dev against preview resources (remote-only)
 
-## 5) Quick D1 sanity checks (optional)
+Two reasonable options:
 
-If the dev server is running, you can run ad-hoc SQL against the connected D1 binding via:
+### Option A (fast iteration / HMR): `pnpm dev` (Node)
+
+- Local dev runs on Node and talks to preview Cloudflare resources using:
+  - D1 HTTP API (raw endpoint)
+  - KV HTTP driver (`cloudflare-kv-http`)
+  - R2 via S3-compatible driver (requires access keys)
+
+DoD:
+- App loads in local dev and reads/writes data in the *preview* resources (not local).
+
+### Option B (closest-to-production runtime): `wrangler dev --remote`
+
+This runs a remote Cloudflare worker locally (no Node HTTP drivers).
+
+- Build: `pnpm build`
+- Run: `XDG_CONFIG_HOME=$PWD/.xdg-config HOME=$PWD/.home npx wrangler dev --remote --config wrangler.staging.jsonc`
+
+DoD:
+- Worker boots locally and reads/writes data in the *preview* resources.
+
+## 6) Quick D1 sanity checks (optional)
+
+You can run ad-hoc SQL via Wrangler:
 
 ```bash
-node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
+npx wrangler d1 execute <database_name_or_id> --command "select name from sqlite_master where type='table'" --json
 ```
 
 Done when:
 - The command prints tables for your current environment (preview/prod depending on what the server is using).
 
-## 6) Local Wrangler auth (only for local `preview` / manual deploy)
+## 7) Local Wrangler auth (only for local `preview` / manual deploy)
 
 Local commands use:
 - `XDG_CONFIG_HOME=$PWD/.xdg-config`

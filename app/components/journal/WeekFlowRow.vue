@@ -71,13 +71,16 @@ const getHeaderFontSpec = () => {
     if (css && css.length > 0) {
       return `12px ${css}`;
     }
-  } catch {}
+  } catch { /* ignore */ }
   return '12px Outfit, sans-serif';
 };
 
 const headerMinWidthForDate = (dateKey: string): number => {
   // Build label: "D | Wed" to match JournalCard header
-  const [y, m, d] = dateKey.split('-').map(n => parseInt(n, 10));
+  const [yStr = '1970', mStr = '1', dStr = '1'] = dateKey.split('-');
+  const y = Number.parseInt(yStr, 10);
+  const m = Number.parseInt(mStr, 10);
+  const d = Number.parseInt(dStr, 10);
   const date = new Date(y || 1970, (m || 1) - 1, d || 1);
   const weekdayShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][date.getDay()] ?? 'Sun';
   const label = `${d ?? 1} | ${weekdayShort}`;
@@ -114,15 +117,19 @@ const slotKeys = computed<string[]>(() => {
 const isFirstWeekOfMonth = computed(() => {
   const days = props.week.days || [];
   return days.some((dk) => {
-    const parts = dk.split('-').map(n => parseInt(n, 10));
-    return (parts[2] || 0) === 1;
+    const [, , dStr = '0'] = dk.split('-');
+    return Number.parseInt(dStr, 10) === 1;
   });
 });
 
 const isLastWeekOfMonth = computed(() => {
   const days = props.week.days || [];
   if (days.length === 0) return false;
-  const [y, m] = days[0].split('-').map(n => parseInt(n, 10));
+  const first = days[0];
+  if (!first) return false;
+  const [yStr = '1970', mStr = '1'] = first.split('-');
+  const y = Number.parseInt(yStr, 10);
+  const m = Number.parseInt(mStr, 10);
   const lastDay = new Date(y || 1970, (m || 1), 0).getDate();
   return days.some((dk) => {
     const d = parseInt(dk.split('-')[2] || '0', 10);
@@ -143,7 +150,6 @@ const emptyWidth = ref<number>(EMPTY_CARD_TARGET);
 const maxWidth = ref<number>(MAX_CARD_WIDTH);
 const calculatedWidths = ref<Record<string, number>>({});
 let resizeObserver: ResizeObserver | null = null;
-let logicalOverflow = false;
 
 let measuring = false;
 let queuedMeasurement = false;
@@ -156,8 +162,6 @@ const isEntryEmpty = (entry?: DayEntry | null) => {
   const habits = entry.completedHabits?.length ?? 0;
   return text.length === 0 && journal.length === 0 && habits === 0;
 };
-
-const fitsWithinRow = () => !logicalOverflow;
 
 let measureCanvas: HTMLCanvasElement | null = null;
 let measureContext: CanvasRenderingContext2D | null = null;
@@ -388,7 +392,7 @@ const scaleWidthsToFill = (
     }
 
     // Now shrink empties equally until total equals canonicalAvailable
-    let sum = slots.reduce((s, s0) => s + s0.width, 0);
+    const sum = slots.reduce((s, s0) => s + s0.width, 0);
     let need = sum - canonicalAvailable;
     let guard = 0;
     while (need > 0 && guard < 50000) {
@@ -421,13 +425,13 @@ const scaleWidthsToFill = (
   // Proportional fill across visible cards to fill availableForCards exactly
   const minMap: Record<string, number> = {};
   for (const k of keys) minMap[k] = Math.max(meta[k]?.min ?? MIN_CARD_WIDTH, tightWidths[k] ?? MIN_CARD_WIDTH);
-  const sumMin = keys.reduce((s, k) => s + minMap[k], 0);
+  const sumMin = keys.reduce((s, k) => s + (minMap[k] ?? 0), 0);
   if (sumMin >= availableForCards) {
     return minMap;
   }
   const desired: { k: string; want: number; max: number }[] = keys.map(k => ({
     k,
-    want: (minMap[k] * availableForCards) / sumMin,
+    want: ((minMap[k] ?? 0) * availableForCards) / sumMin,
     max: meta[k]?.max ?? MAX_CARD_WIDTH
   }));
   const out: Record<string, number> = {};
@@ -444,9 +448,12 @@ const scaleWidthsToFill = (
   residuals.sort((a, b) => b.frac - a.frac);
   let idx = 0;
   while (remainder > 0 && idx < residuals.length) {
-    const k = residuals[idx].k;
-    if (out[k] < (meta[k]?.max ?? MAX_CARD_WIDTH)) {
-      out[k] += 1;
+    const entry = residuals[idx];
+    if (!entry) break;
+    const k = entry.k;
+    const current = out[k] ?? 0;
+    if (current < (meta[k]?.max ?? MAX_CARD_WIDTH)) {
+      out[k] = current + 1;
       remainder -= 1;
     }
     idx++;
@@ -471,7 +478,6 @@ const ensureRowFits = async (reset: boolean) => {
     const row = rowRef.value ?? containerRef.value;
     if (!row) {
       calculatedWidths.value = {};
-      logicalOverflow = false;
       return;
     }
 
@@ -490,7 +496,6 @@ const ensureRowFits = async (reset: boolean) => {
       emptyWidth.value = MIN_CARD_WIDTH;
       baseWidth.value = MIN_CARD_WIDTH;
       maxWidth.value = MAX_CARD_WIDTH;
-      logicalOverflow = true;
       return;
     }
 
@@ -503,18 +508,14 @@ const ensureRowFits = async (reset: boolean) => {
     }
 
     lineCount.value = lines;
-    const fitsTightly = tight.totalWidth <= availableForCards + WIDTH_TOLERANCE;
 
     // Always scale to fit/fill exactly the available width.
-    let finalWidths = scaleWidthsToFill(tight.widthMap, tight.meta, availableForCards, containerWidth);
-
-    const finalSum = Object.values(finalWidths).reduce((acc, value) => acc + value, 0);
+    const finalWidths = scaleWidthsToFill(tight.widthMap, tight.meta, availableForCards, containerWidth);
 
     calculatedWidths.value = finalWidths;
     emptyWidth.value = tight.emptyWidth;
     baseWidth.value = Math.max(MIN_CARD_WIDTH, Math.floor(availableForCards / DAYS_IN_WEEK));
     maxWidth.value = MAX_CARD_WIDTH;
-    logicalOverflow = !fitsTightly || finalSum > availableForCards + WIDTH_TOLERANCE;
 
     lastKnownWidth = row.getBoundingClientRect().width;
   } finally {
@@ -591,12 +592,12 @@ onMounted(() => {
       fonts.ready.then(() => {
         // Update measure context font and re-run layout
         if (measureContext) {
-          try { measureContext.font = getMeasureFontSpec(); } catch {}
+          try { measureContext.font = getMeasureFontSpec(); } catch { /* ignore */ }
         }
         scheduleMeasurement(true);
       });
     }
-  } catch {}
+  } catch { /* ignore */ }
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -670,7 +671,7 @@ const handleClick = (dateKey: string) => {
       ref="rowRef"
       class="flex w-full min-w-0 flex-nowrap items-stretch space-x-2"
     >
-      <template v-for="(key, idx) in slotKeys" :key="key">
+      <template v-for="key in slotKeys" :key="key">
         <JournalCard
           v-if="!String(key).startsWith('__ghost_')"
           class="flex-shrink-0"

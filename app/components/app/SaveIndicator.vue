@@ -23,10 +23,7 @@ const indicator = computed(() => {
       variant="soft"
       size="md"
       :ui="{
-        base: 'inline-flex items-center gap-1.5',
-        rounded: 'rounded-full',
-        font: 'font-medium',
-        padding: 'px-3 py-1'
+        base: 'inline-flex items-center gap-1.5 rounded-full font-medium px-3 py-1'
       }"
     >
       <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: indicator.colorVar }" />

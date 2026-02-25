@@ -45,7 +45,7 @@ const resetSchema = async () => {
   }
 };
 
-const runStep = async <T>(label: string, fn: () => Promise<T>) => {
+const runStep = async <T,>(label: string, fn: () => Promise<T>) => {
   if (runningStep.value) {
     errorMessage.value = `Currently running ${runningStep.value}. Please wait.`;
     return null;

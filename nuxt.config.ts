@@ -7,6 +7,9 @@ const isLocalDev =
   process.env.NUXT_COMMAND === 'dev' ||
   process.argv.includes('dev')
 
+const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
+const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
+
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
 
@@ -33,6 +36,7 @@ const previewWranglerJsonc = readWranglerJsonc(new URL('./wrangler.staging.jsonc
 const previewD1DatabaseId = extractWranglerBindingValue(previewWranglerJsonc, 'DB', 'database_id')
 const previewKvNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'KV', 'id')
 const previewCacheNamespaceId = extractWranglerBindingValue(previewWranglerJsonc, 'CACHE', 'id')
+const previewR2BucketName = extractWranglerBindingValue(previewWranglerJsonc, 'BLOB', 'bucket_name')
 
 if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
   throw new Error(
@@ -40,9 +44,21 @@ if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
   )
 }
 
-if (isLocalDev && (!previewD1DatabaseId || !previewKvNamespaceId || !previewCacheNamespaceId)) {
+const R2_ACCESS_KEY_ID = process.env.NUXT_HUB_R2_ACCESS_KEY_ID || null
+const R2_SECRET_ACCESS_KEY = process.env.NUXT_HUB_R2_SECRET_ACCESS_KEY || null
+
+if (
+  isLocalDev &&
+  (!previewD1DatabaseId || !previewKvNamespaceId || !previewCacheNamespaceId || !previewR2BucketName)
+) {
   throw new Error(
-    'Missing preview Cloudflare binding IDs in wrangler.staging.jsonc. Expected D1 binding DB, KV binding KV and CACHE.'
+    'Missing preview Cloudflare binding IDs in wrangler.staging.jsonc. Expected D1 binding DB, KV binding KV, CACHE binding CACHE and R2 binding BLOB.'
+  )
+}
+
+if (isLocalDev && (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY)) {
+  throw new Error(
+    'Missing Cloudflare R2 credentials for local remote dev. Set NUXT_HUB_R2_ACCESS_KEY_ID and NUXT_HUB_R2_SECRET_ACCESS_KEY.'
   )
 }
 
@@ -85,7 +101,9 @@ function shouldIgnoreSupabaseUnusedImportWarning(warning: any) {
   return Array.from(SUPABASE_UNUSED_IMPORT_NAMES).some((name) => warningMessage.includes(name))
 }
 export default defineNuxtConfig({
-  ...(process.env.NUXT_WORKSPACE_DIR ? { workspaceDir: process.env.NUXT_WORKSPACE_DIR } : {}),
+  ...(NUXT_WORKSPACE_DIR
+    ? { workspaceDir: NUXT_WORKSPACE_DIR, buildDir: `${NUXT_WORKSPACE_DIR}/.nuxt` }
+    : {}),
   compatibilityDate: '2025-04-25',
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
@@ -102,7 +120,6 @@ export default defineNuxtConfig({
     '@nuxthub/core',
     '@nuxt/fonts',
     '@nuxt/ui',
-    '@nuxt/eslint',
     '@nuxtjs/supabase',
     '@nuxtjs/color-mode'
   ],
@@ -184,7 +201,16 @@ export default defineNuxtConfig({
     // DB + KV/CACHE are wired separately (see `runtimeConfig.hubRemoteDev` and `nitro.storage`).
     db: isLocalDev ? false : 'sqlite',
     kv: isLocalDev ? false : true,
-    blob: true,
+    blob: isLocalDev
+      ? {
+          driver: 's3',
+          accessKeyId: R2_ACCESS_KEY_ID!,
+          secretAccessKey: R2_SECRET_ACCESS_KEY!,
+          bucket: previewR2BucketName!,
+          region: 'auto',
+          endpoint: `https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        }
+      : true,
     cache: isLocalDev ? false : true,
   },
   runtimeConfig: {
@@ -282,13 +308,14 @@ export default defineNuxtConfig({
     }
   },
   vite: {
+    server: disableHmr ? { hmr: false } : undefined,
     plugins: [
       {
         name: 'fix-cookie-cjs-in-browser',
         enforce: 'pre',
         transform(code, id) {
           const normalizedId = id.replaceAll('\\', '/')
-          const baseId = normalizedId.split('?', 1)[0]
+          const baseId = normalizedId.split('?', 1)[0] ?? ''
           if (!baseId.endsWith('/cookie/dist/index.js')) {
             return
           }

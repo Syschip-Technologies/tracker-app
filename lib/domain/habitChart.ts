@@ -3,7 +3,10 @@ import type { DateKey } from './appData';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export function dateKeyToUtcDate(key: DateKey): Date {
-  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
+  const [yStr = '0', mStr = '1', dStr = '1'] = key.split('-');
+  const y = Number.parseInt(yStr, 10);
+  const m = Number.parseInt(mStr, 10);
+  const d = Number.parseInt(dStr, 10);
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 }
 
@@ -53,4 +56,3 @@ export function endOfYearKey(year: number): DateKey {
 export function yearFromDateKey(key: DateKey): number {
   return Number(key.slice(0, 4));
 }
-

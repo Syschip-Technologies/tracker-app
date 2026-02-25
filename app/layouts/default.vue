@@ -1,16 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount } from 'vue';
-const route = useRoute();
- const isSidebarOpen = ref(false);
  const isOptionsModalOpen = ref(false);
-
-const toggleOptions = () => {
-  isSidebarOpen.value = !isSidebarOpen.value;
-};
-
-const openSettingsModal = () => {
-  isOptionsModalOpen.value = true;
-};
 
 // Fallback: listen for global CustomEvent in case the popover blocks emit
 if (import.meta.client) {
@@ -23,12 +13,10 @@ const { status } = useSaveStatus();
 const { pinned, width } = useSidebarState();
 
 // Habits modals: centralize sequencing
-const habitsManager = useHabitsManager();
-const { addHabit } = habitsManager;
+useHabitsManager();
 const { openCreate: openAddHabit } = useAddHabit();
 
-
-const launchAddHabitModal = async (keepOpen?: boolean | Event) => {
+const launchAddHabitModal = async (_keepOpen?: boolean | Event) => {
   if (import.meta.client) console.debug('[Habits] Launching AddHabit modal');
   // Preserve Habits Manager open state to allow nested modals
   await nextTick();
@@ -37,14 +25,19 @@ const launchAddHabitModal = async (keepOpen?: boolean | Event) => {
   openAddHabit();
 };
 
+const onHabitsAddHabit = (e: Event) => {
+  void e;
+  void launchAddHabitModal(e);
+};
+
 onMounted(() => {
   if (!import.meta.client) return;
-  window.addEventListener('habits:add-habit', (e) => launchAddHabitModal(e));
+  window.addEventListener('habits:add-habit', onHabitsAddHabit);
 });
 
 onBeforeUnmount(() => {
   if (!import.meta.client) return;
-  window.removeEventListener('habits:add-habit', launchAddHabitModal);
+  window.removeEventListener('habits:add-habit', onHabitsAddHabit);
 });
 
 </script>

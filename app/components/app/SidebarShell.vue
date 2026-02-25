@@ -1,12 +1,11 @@
 <script setup lang="ts">
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
   // start expanded as per spec
   defaultAutoCollapse?: boolean
 }>(), {
   defaultAutoCollapse: false
 });
 
-const router = useRouter();
 const route = useRoute();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 const todayIso = todayKey();
@@ -318,14 +317,14 @@ watch(sidebarWidth, () => {
     <!-- subtle visible handle -->
     <div
       class="absolute top-1/2 -translate-y-1/2 h-40 w-3 bg-elevated/80 border border-inverted/30 shadow cursor-pointer rounded-r-sm"
-      @mouseenter="onEnterEdge"
       aria-label="Open sidebar"
+      @mouseenter="onEnterEdge"
     />
     <!-- wider invisible hover strip covering ~2/3 viewport height -->
     <div
       class="absolute top-[16.666%] h-[66vh] w-6 bg-transparent cursor-pointer"
-      @mouseenter="onEnterEdge"
       aria-hidden="true"
+      @mouseenter="onEnterEdge"
     />
   </div>
 
@@ -429,13 +428,13 @@ watch(sidebarWidth, () => {
               </div>
               <div class="flex justify-center">
                 <div class="grid grid-cols-[auto_1.8rem] w-full gap-2 items-stretch">
-	                  <DatePopoverPicker
-	                    v-model="editDayInput"
-	                    size="xs"
-	                    trigger-size="sm"
-	                    trigger-class="w-full justify-center rounded-md"
-	                    overlay-gap-class="gap-1"
-	                    overlay-text-class="text-xs"
+		                  <DatePopoverPicker
+		                    v-model="editDayInput"
+		                    size="sm"
+		                    trigger-size="sm"
+		                    trigger-class="w-full justify-center rounded-md"
+		                    overlay-gap-class="gap-1"
+		                    overlay-text-class="text-xs"
 	                    :max="todayIso"
 	                    aria-label="Select day to edit"
 	                  />
@@ -617,28 +616,28 @@ watch(sidebarWidth, () => {
               </span>
               <span class="text-sm font-medium text-default leading-none">Theme</span>
             </div>
-              <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
-                <UButton
-                  variant="ghost"
-                  color="neutral"
-                  size="xs"
-                  icon="i-lucide-sun"
-                  :class="sidebarLightThemeButtonClasses"
-                  :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
-                  aria-label="Light theme"
-                  @click="setTheme('light')"
-                />
-                <UButton
-                  variant="ghost"
-                  color="neutral"
-                  size="xs"
-                  icon="i-lucide-moon-star"
-                  :class="sidebarDarkThemeButtonClasses"
-                  :ui="{ base: 'h-full min-h-0', rounded: 'rounded-none' }"
-                  aria-label="Dark theme"
-                  @click="setTheme('dark')"
-                />
-              </UFieldGroup>
+	              <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
+	                <UButton
+	                  variant="ghost"
+	                  color="neutral"
+	                  size="xs"
+	                  icon="i-lucide-sun"
+	                  :class="sidebarLightThemeButtonClasses"
+	                  :ui="{ base: 'h-full min-h-0 rounded-none' }"
+	                  aria-label="Light theme"
+	                  @click="setTheme('light')"
+	                />
+	                <UButton
+	                  variant="ghost"
+	                  color="neutral"
+	                  size="xs"
+	                  icon="i-lucide-moon-star"
+	                  :class="sidebarDarkThemeButtonClasses"
+	                  :ui="{ base: 'h-full min-h-0 rounded-none' }"
+	                  aria-label="Dark theme"
+	                  @click="setTheme('dark')"
+	                />
+	              </UFieldGroup>
           </div>
 
           <UButton

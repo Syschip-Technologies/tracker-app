@@ -78,7 +78,6 @@ export function useJournalScope() {
   };
 
   const setYear = (value: number) => {
-    const currentYear = now.getFullYear();
     setJournalYear(value);
   };
   const setMonth = (value: number) => {

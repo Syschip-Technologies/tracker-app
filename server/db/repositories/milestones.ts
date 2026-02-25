@@ -78,12 +78,12 @@ function mapBucketItem(row: MilestoneBucketItemRow): MilestoneBucketItem {
 
 export async function listPhases(userId: string): Promise<MilestonePhase[]> {
   const db = getDb();
-  const rows = await db
+  const rows = (await db
     .select()
     .from(milestonePhases)
     .where(eq(milestonePhases.userId, userId))
     .orderBy(asc(milestonePhases.sortOrder), asc(milestonePhases.startDate), asc(milestonePhases.title))
-    .all<MilestonePhaseRow>();
+    .all()) as MilestonePhaseRow[];
 
   return rows.map(mapPhase);
 }
@@ -97,11 +97,11 @@ export async function createPhase(userId: string, input: MilestonePhaseCreateInp
 
   let sortOrder = typeof payload.sortOrder === 'number' ? payload.sortOrder : null;
   if (sortOrder === null) {
-    const row = await db
+    const row = (await db
       .select({ max: sql<number>`max(${milestonePhases.sortOrder})` })
       .from(milestonePhases)
       .where(eq(milestonePhases.userId, userId))
-      .get<{ max: number | null } | undefined>();
+      .get()) as { max: number | null } | undefined;
     sortOrder = (row?.max ?? -1) + 1;
   }
 
@@ -150,11 +150,11 @@ export async function updatePhase(userId: string, phaseId: string, patch: Milest
     .where(and(eq(milestonePhases.userId, userId), eq(milestonePhases.id, phaseId)))
     .run();
 
-  const row = await db
+  const row = (await db
     .select()
     .from(milestonePhases)
     .where(and(eq(milestonePhases.userId, userId), eq(milestonePhases.id, phaseId)))
-    .get<MilestonePhaseRow | undefined>();
+    .get()) as MilestonePhaseRow | undefined;
 
   if (!row) {
     throw createError({ statusCode: 404, statusMessage: 'Phase not found' });
@@ -173,12 +173,12 @@ export async function deletePhase(userId: string, phaseId: string): Promise<void
 
 export async function listEvents(userId: string): Promise<MilestoneEvent[]> {
   const db = getDb();
-  const rows = await db
+  const rows = (await db
     .select()
     .from(milestoneEvents)
     .where(eq(milestoneEvents.userId, userId))
     .orderBy(asc(milestoneEvents.eventDate), asc(milestoneEvents.title))
-    .all<MilestoneEventRow>();
+    .all()) as MilestoneEventRow[];
 
   return rows.map(mapEvent);
 }
@@ -232,11 +232,11 @@ export async function updateEvent(userId: string, eventId: string, patch: Milest
     .where(and(eq(milestoneEvents.userId, userId), eq(milestoneEvents.id, eventId)))
     .run();
 
-  const row = await db
+  const row = (await db
     .select()
     .from(milestoneEvents)
     .where(and(eq(milestoneEvents.userId, userId), eq(milestoneEvents.id, eventId)))
-    .get<MilestoneEventRow | undefined>();
+    .get()) as MilestoneEventRow | undefined;
 
   if (!row) {
     throw createError({ statusCode: 404, statusMessage: 'Event not found' });
@@ -255,12 +255,12 @@ export async function deleteEvent(userId: string, eventId: string): Promise<void
 
 export async function listBucketItems(userId: string): Promise<MilestoneBucketItem[]> {
   const db = getDb();
-  const rows = await db
+  const rows = (await db
     .select()
     .from(milestoneBucketItems)
     .where(eq(milestoneBucketItems.userId, userId))
     .orderBy(asc(milestoneBucketItems.targetDate), asc(milestoneBucketItems.title))
-    .all<MilestoneBucketItemRow>();
+    .all()) as MilestoneBucketItemRow[];
 
   return rows.map(mapBucketItem);
 }
@@ -313,11 +313,11 @@ export async function updateBucketItem(userId: string, itemId: string, patch: Mi
     .where(and(eq(milestoneBucketItems.userId, userId), eq(milestoneBucketItems.id, itemId)))
     .run();
 
-  const row = await db
+  const row = (await db
     .select()
     .from(milestoneBucketItems)
     .where(and(eq(milestoneBucketItems.userId, userId), eq(milestoneBucketItems.id, itemId)))
-    .get<MilestoneBucketItemRow | undefined>();
+    .get()) as MilestoneBucketItemRow | undefined;
 
   if (!row) {
     throw createError({ statusCode: 404, statusMessage: 'Bucket item not found' });

@@ -13,7 +13,6 @@ export interface AuthFlowError {
 export function useAuthFlow() {
   const route = useRoute();
   const toast = useToast();
-  const router = useRouter();
 
   // State management
   const linkState = ref<LinkState>('unknown');
@@ -101,7 +100,7 @@ export function useAuthFlow() {
    * Check if we have a valid recovery token in URL
    */
   const hasRecoveryToken = computed(() => {
-    if (!process.client) return false;
+    if (!import.meta.client) return false;
 
     const hashParams = parseHashParams(route.hash);
     return route.query.type === 'recovery' || hashParams.get('type') === 'recovery';

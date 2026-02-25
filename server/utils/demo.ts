@@ -113,13 +113,14 @@ function futureExpiry() {
 async function getLatestDemoDay() {
   const db = getDb();
   const latest = await db
-    .select({ date: days.date })
+    .select()
     .from(days)
     .where(eq(days.userId, DEMO_BASE_USER_ID))
     .orderBy(desc(days.date))
     .limit(1)
-    .get<{ date: string } | undefined>();
-  return latest?.date ?? null;
+    .get();
+  const row = latest as { date: string } | undefined;
+  return row?.date ?? null;
 }
 
 export async function ensureDemoBaseFresh(force = false) {
@@ -295,8 +296,11 @@ async function seedJournalData(userId: string, habitLookup: Record<string, strin
     }
     usedDates.add(dateKey);
 
-    const [yy, mm, dd] = dateKey.split('-').map((s) => parseInt(s, 10));
-    const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
+    const [yyStr = '0', mmStr = '1', ddStr = '1'] = dateKey.split('-');
+    const yy = Number.parseInt(yyStr, 10);
+    const mm = Number.parseInt(mmStr, 10);
+    const dd = Number.parseInt(ddStr, 10);
+    const timestamp = new Date(Date.UTC(yy, (mm || 1) - 1, dd || 1, 12, 0, 0)).toISOString();
 
     dayRows.push({
       date: dateKey,
@@ -324,8 +328,11 @@ async function seedJournalData(userId: string, habitLookup: Record<string, strin
   }
 
   if (!usedDates.has(todayKey)) {
-    const [yy, mm, dd] = todayKey.split('-').map((s) => parseInt(s, 10));
-    const timestamp = new Date(Date.UTC(yy, (mm ?? 1) - 1, dd ?? 1, 12, 0, 0)).toISOString();
+    const [yyStr = '0', mmStr = '1', ddStr = '1'] = todayKey.split('-');
+    const yy = Number.parseInt(yyStr, 10);
+    const mm = Number.parseInt(mmStr, 10);
+    const dd = Number.parseInt(ddStr, 10);
+    const timestamp = new Date(Date.UTC(yy, (mm || 1) - 1, dd || 1, 12, 0, 0)).toISOString();
     dayRows.push({
       date: todayKey,
       text: '',
@@ -354,10 +361,12 @@ async function seedJournalData(userId: string, habitLookup: Record<string, strin
   }
 
   if (dayHabitRows.length) {
-    const BATCH = 24;
+    // Keep this small for Node local dev (D1 HTTP raw endpoint has practical limits
+    // on query size / number of bound params; large multi-row inserts can 400).
+    const BATCH = 5;
     for (let i = 0; i < dayHabitRows.length; i += BATCH) {
       const batch = dayHabitRows.slice(i, i + BATCH);
-      await db.insert(dayHabits).values(batch).run();
+      await db.insert(dayHabits).values(batch).onConflictDoNothing().run();
     }
   }
 }
@@ -380,7 +389,7 @@ export async function seedDemoData(userId: string) {
       config: {
         trackingMode: 'boolean',
         direction: 'at-least',
-        boolean: { count: 1, interval: 1, unit: 'day' },
+        boolean: { count: 1, interval: 1, unit: 'day', oncePerDay: false },
         effectiveFrom: startDateKey,
         applyScope: 'future'
       }
@@ -392,7 +401,7 @@ export async function seedDemoData(userId: string) {
       config: {
         trackingMode: 'boolean',
         direction: 'at-most',
-        boolean: { count: 1, interval: 1, unit: 'day' },
+        boolean: { count: 1, interval: 1, unit: 'day', oncePerDay: false },
         effectiveFrom: startDateKey,
         applyScope: 'future'
       }

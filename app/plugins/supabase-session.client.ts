@@ -2,7 +2,10 @@ export default defineNuxtPlugin(async () => {
   if (import.meta.client && (window as any).__supabaseBootOnce) return
   if (import.meta.client) (window as any).__supabaseBootOnce = true
   const supabase = useSupabaseClient()
-  const enableAutoRefresh = import.meta.env.PROD
+  const { isDemoMode } = useDemoMode()
+  // In local dev, disabling auto-refresh causes infrequent 401s once the access token expires
+  // (often observed after tab switches / focus changes). Keep refresh enabled outside demo mode.
+  const enableAutoRefresh = !isDemoMode.value
 
   const toPOJOSession = (session: any | null) => {
     if (!session) return null
@@ -17,12 +20,12 @@ export default defineNuxtPlugin(async () => {
   }
 
   const clearInvalidLocalSession = async () => {
-    try { await supabase.auth.signOut({ scope: 'local' as any }) } catch {}
-    try { await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'SIGNED_OUT' } }) } catch {}
+    try { await supabase.auth.signOut({ scope: 'local' as any }) } catch { /* ignore */ }
+    try { await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'SIGNED_OUT' } }) } catch { /* ignore */ }
   }
 
   // Ensure auto refresh is off initially (we enable only after a valid session is confirmed)
-  try { (supabase.auth as any).stopAutoRefresh?.() } catch {}
+  try { (supabase.auth as any).stopAutoRefresh?.() } catch { /* ignore */ }
 
   // Initial sync at app boot with graceful handling of invalid/expired refresh tokens
   try {
@@ -38,7 +41,7 @@ export default defineNuxtPlugin(async () => {
       await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'INITIAL_SESSION', session: toPOJOSession(session) } })
       // Valid session present -> re-enable auto refresh
       if (enableAutoRefresh) {
-        try { (supabase.auth as any).startAutoRefresh?.() } catch {}
+        try { (supabase.auth as any).startAutoRefresh?.() } catch { /* ignore */ }
       }
     }
   } catch (e: any) {
@@ -56,16 +59,16 @@ export default defineNuxtPlugin(async () => {
         method: 'POST',
         body: { event, session: toPOJOSession(session) }
       })
-    } catch {}
+    } catch { /* ignore */ }
 
     // When user signs in or token refreshes, (re)enable auto refresh. When signed out, stop it.
     if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
       if (enableAutoRefresh) {
-        try { (supabase.auth as any).startAutoRefresh?.() } catch {}
+        try { (supabase.auth as any).startAutoRefresh?.() } catch { /* ignore */ }
       }
     } else if (event === 'SIGNED_OUT') {
       if (enableAutoRefresh) {
-        try { (supabase.auth as any).stopAutoRefresh?.() } catch {}
+        try { (supabase.auth as any).stopAutoRefresh?.() } catch { /* ignore */ }
       }
     }
   })
