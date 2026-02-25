@@ -14,9 +14,10 @@ function getCookieValue(source: string, name: string): string | null {
     const match = source.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
     if (!match) return null;
     try {
-      return decodeURIComponent(match[1]);
+      const value = match[1] ?? '';
+      return decodeURIComponent(value);
     } catch {
-      return match[1];
+      return match[1] ?? '';
     }
   } catch {
     return null;
@@ -34,7 +35,6 @@ export default defineNuxtRouteMiddleware(() => {
   const titleKey = getCookieValue(cookieHeader, 'tracker-font-title');
   const neutral = getCookieValue(cookieHeader, 'tracker-neutral');
   const radius = getCookieValue(cookieHeader, 'tracker-ui-radius');
-  const colorMode = getCookieValue(cookieHeader, 'nuxt-color-mode');
 
   const htmlAttrs: Record<string, any> = {};
 

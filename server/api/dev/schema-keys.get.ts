@@ -63,12 +63,14 @@ export default defineEventHandler(async () => {
 
     const grouped: Record<number, ForeignKey[]> = {};
     for (const fk of fkRows) {
-      if (!grouped[fk.id]) grouped[fk.id] = [];
-      grouped[fk.id].push(fk);
+      const bucket = grouped[fk.id] ?? (grouped[fk.id] = []);
+      bucket.push(fk);
     }
 
-    const foreignKeys = Object.values(grouped).map((group) => {
-      const first = group[0];
+    const foreignKeys = Object.values(grouped)
+      .map((group) => {
+        const first = group[0];
+        if (!first) return null;
       const fromColumns = group.map((g) => g.from);
       const toColumns = group.map((g) => g.to);
       return {
@@ -78,7 +80,8 @@ export default defineEventHandler(async () => {
         onUpdate: first.onUpdate,
         onDelete: first.onDelete
       };
-    });
+      })
+      .filter((fk): fk is NonNullable<typeof fk> => fk !== null);
 
     payload.push({ name, primaryKey, foreignKeys });
   }

@@ -1,8 +1,8 @@
-import type { HabitCreateInput, HabitConfigInput, Habit } from '~/lib/domain/habits'
+import type { HabitCreateInput, HabitConfigInput, Habit } from '~~/lib/domain/habits'
 import { todayKey as localTodayKey } from '~/utils/dates'
 
-const HABITS_STORAGE_KEY = 'tracker.habits';
-const HABITS_LAST_KEY = 'tracker.habits.last';
+const HABITS_STORAGE_KEY_PREFIX = 'tracker.habits.v2';
+const HABITS_LAST_KEY_PREFIX = 'tracker.habits.last.v2';
 const HABITS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 type RetryError = { response?: { status?: number }; statusCode?: number };
@@ -48,7 +48,7 @@ export type ModalHabit = {
     mode: 'boolean' | 'measured'
     direction?: 'at-least'|'at-most'
     oncePerDay?: boolean
-    measurement?: Record<string, unknown>
+    measurement?: Record<string, any>
   }
 }
 
@@ -58,10 +58,11 @@ export function useHabitsApi() {
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.api.lastFetched', () => null);
+  const lastAuthUid = useState<string | null>('habits.api.lastAuthUid', () => null);
   // Guards against in-flight refreshes overwriting newer optimistic/local changes.
   const lastLocalMutationAt = useState<number>('habits.api.lastLocalMutationAt', () => 0);
   const mutationsInFlight = useState<number>('habits.api.mutationsInFlight', () => 0);
-  const hydrated = useState<boolean>('habits.api.hydrated', () => false);
+  const hydratedForUid = useState<string | null>('habits.api.hydratedForUid', () => null);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
   const inflightKey = '__trackerHabitsRefreshInFlight';
@@ -71,12 +72,25 @@ export function useHabitsApi() {
   };
 
   const { isDemoMode } = useDemoMode();
+  const user = useSupabaseUser();
   const isClient = import.meta.client;
 
-  const readPersisted = () => {
+  const authUserId = computed<string | null>(() => {
+    const u = user.value as any;
+    const id = (u?.sub ?? u?.id ?? null) as string | null;
+    return typeof id === 'string' && id.length > 0 ? id : null;
+  });
+
+  const storageKeys = (uid: string) => ({
+    data: `${HABITS_STORAGE_KEY_PREFIX}.${uid}`,
+    last: `${HABITS_LAST_KEY_PREFIX}.${uid}`
+  });
+
+  const readPersisted = (uid: string | null) => {
     if (!isClient || isDemoMode.value) return null;
+    if (!uid) return null;
     try {
-      const raw = localStorage.getItem(HABITS_STORAGE_KEY);
+      const raw = localStorage.getItem(storageKeys(uid).data);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Habit[];
       return Array.isArray(parsed) ? parsed : null;
@@ -86,10 +100,11 @@ export function useHabitsApi() {
     }
   };
 
-  const readLastFetched = () => {
+  const readLastFetched = (uid: string | null) => {
     if (!isClient || isDemoMode.value) return null;
+    if (!uid) return null;
     try {
-      const raw = localStorage.getItem(HABITS_LAST_KEY);
+      const raw = localStorage.getItem(storageKeys(uid).last);
       if (!raw) return null;
       const n = Number(raw);
       return Number.isFinite(n) ? n : null;
@@ -101,10 +116,13 @@ export function useHabitsApi() {
 
   const persist = () => {
     if (!isClient || isDemoMode.value) return;
+    const uid = authUserId.value ?? lastAuthUid.value;
+    if (!uid) return;
     try {
-      localStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(items.value));
+      const keys = storageKeys(uid);
+      localStorage.setItem(keys.data, JSON.stringify(items.value));
       if (lastFetchedAt.value != null) {
-        localStorage.setItem(HABITS_LAST_KEY, String(lastFetchedAt.value));
+        localStorage.setItem(keys.last, String(lastFetchedAt.value));
       }
     } catch (err) {
       console.warn('[useHabitsApi] Failed to persist habits cache', err);
@@ -124,13 +142,20 @@ export function useHabitsApi() {
     mutationsInFlight.value = Math.max(0, mutationsInFlight.value - 1);
   };
 
-  const resetLocal = () => {
+  const resetLocal = (uidOverride?: string | null) => {
     items.value = [];
     lastFetchedAt.value = null;
     if (isClient && !isDemoMode.value) {
+      const uid = uidOverride ?? authUserId.value;
       try {
-        localStorage.removeItem(HABITS_STORAGE_KEY);
-        localStorage.removeItem(HABITS_LAST_KEY);
+        if (uid) {
+          const keys = storageKeys(uid);
+          localStorage.removeItem(keys.data);
+          localStorage.removeItem(keys.last);
+        }
+        // Back-compat cleanup (old unscoped keys).
+        localStorage.removeItem('tracker.habits');
+        localStorage.removeItem('tracker.habits.last');
       } catch (err) {
         console.warn('[useHabitsApi] Failed to clear habits cache', err);
       }
@@ -142,19 +167,29 @@ export function useHabitsApi() {
     return now - ts > HABITS_CACHE_TTL_MS;
   };
 
-  // Hydrate from localStorage on first client use
-  if (isClient && !hydrated.value && !isDemoMode.value) {
-    const cached = readPersisted();
+  const hydrateFromStorage = (uid: string) => {
+    if (!isClient || isDemoMode.value) return;
+    if (hydratedForUid.value === uid) return;
+    hydratedForUid.value = uid;
+    const cached = readPersisted(uid);
     if (cached) {
       items.value = cached;
     }
-    const ts = readLastFetched();
+    const ts = readLastFetched(uid);
     if (ts) {
       lastFetchedAt.value = ts;
     }
-    hydrated.value = true;
-  } else if (!hydrated.value) {
-    hydrated.value = true;
+  };
+
+  if (isClient) {
+    watch(
+      () => authUserId.value,
+      (uid) => {
+        if (!uid) return;
+        hydrateFromStorage(uid);
+      },
+      { immediate: true }
+    );
   }
 
   const refresh = async (opts: { silent?: boolean; force?: boolean } = {}) => {
@@ -194,6 +229,12 @@ export function useHabitsApi() {
         lastFetchedAt.value = Date.now();
         persist();
       } catch (e) {
+        const status = (e as { response?: { status?: number }; statusCode?: number })?.response?.status ?? (e as any)?.statusCode;
+        if (status === 401) {
+          // During auth transitions in local dev, we can momentarily hit 401s.
+          // Keep existing state instead of blanking the UI.
+          return;
+        }
         const dataMessage = (e as { data?: string })?.data;
         const message = e instanceof Error ? e.message : undefined;
         error.value = dataMessage ?? message ?? 'Failed to load habits (after retries)';
@@ -208,9 +249,9 @@ export function useHabitsApi() {
     await p;
   };
 
-	  const mapModalToCreate = (habit: ModalHabit): HabitCreateInput => {
-	    const mode = habit.tracking.mode
-	    const base: HabitCreateInput = {
+  const mapModalToCreate = (habit: ModalHabit): HabitCreateInput => {
+    const mode = habit.tracking.mode
+    const base: HabitCreateInput = {
       title: habit.title,
       description: habit.description ?? null,
       startDate: habit.startDate,
@@ -220,69 +261,75 @@ export function useHabitsApi() {
         trackingMode: mode,
         direction: 'at-least',
         applyScope: 'future',
-	      } as HabitConfigInput
-	    }
-
-	    if (mode === 'boolean') {
-	      const dir = (habit.tracking.direction ?? 'at-least') as 'at-least'|'at-most'
-	      const freq = habit.frequency ?? { count: 1, interval: 1, unit: 'day' as const }
-	      base.config.direction = dir
-	      base.config.boolean = {
-	        count: Number(freq.count) || 1,
-	        interval: Number(freq.interval) || 1,
-	        unit: freq.unit,
-          oncePerDay: Boolean(habit.tracking.oncePerDay)
-	      }
-	      base.config.effectiveFrom = habit.startDate
-	    } else {
-	      const m = habit.tracking.measurement || {}
-	      const cat = m.category as string
-      const cadence = m.cadence || { interval: 1, unit: 'day' }
-      // For measured habits, prefer the explicit tracking.direction
-      // (set by the modal) and fall back to any embedded goal.direction.
-      const direction = (habit.tracking.direction ?? m.goal?.direction ?? 'at-least') as 'at-least'|'at-most'
-      base.config.direction = direction
-      const out: {
-        category: string
-        unit?: string
-        cadenceInterval: number
-        cadenceUnit: 'day'|'week'|'month'
-        timeFormat?: string
-        goalValue?: number
-        goalUnit?: string
-        goalParts?: Record<string, unknown>
-        everyCount?: number
-        countLabelSingular?: string
-        countLabelPlural?: string
-        customCountLabel?: boolean
-      } = {
-        category: cat,
-        unit: m.unit || m.goal?.unit,
-        cadenceInterval: cadence.interval,
-        cadenceUnit: cadence.unit
       }
-      if (cat === 'time') {
-        if (m.format === 'minutes' || m.format === 'hours' || m.timeFormat === 'minutes' || m.timeFormat === 'hours') {
-          out.timeFormat = (m.timeFormat || m.format)
-          out.goalValue = Number(m.goal?.value ?? m.goalValue ?? 0)
-          out.goalUnit = (m.goal?.unit || out.unit)
-        } else {
-          out.timeFormat = (m.timeFormat || m.format)
-          if (m.parts) out.goalParts = m.parts
-          else if (m.goal?.parts) out.goalParts = m.goal.parts
-        }
-      } else if (cat === 'count') {
-        out.everyCount = m.count?.amount ?? m.count?.everyCount
-        out.countLabelSingular = m.count?.labels?.singular
-        out.countLabelPlural = m.count?.labels?.plural
-        out.customCountLabel = Boolean(m.count?.labels && (m.count.labels.singular || m.count.labels.plural))
-      } else {
-        if (m.goal?.value != null) out.goalValue = Number(m.goal.value)
-        if (m.goal?.unit) out.goalUnit = m.goal.unit
-      }
-      base.config.measured = out
-      base.config.effectiveFrom = habit.startDate
     }
+
+    if (mode === 'boolean') {
+      const dir = (habit.tracking.direction ?? 'at-least') as 'at-least' | 'at-most'
+      const freq = habit.frequency ?? { count: 1, interval: 1, unit: 'day' as const }
+      base.config.direction = dir
+      base.config.boolean = {
+        count: Number(freq.count) || 1,
+        interval: Number(freq.interval) || 1,
+        unit: freq.unit,
+        oncePerDay: Boolean(habit.tracking.oncePerDay)
+      }
+      base.config.effectiveFrom = habit.startDate
+      return base
+    }
+
+    const m = (habit.tracking.measurement ?? {}) as Record<string, any>
+    const goal = (m.goal ?? {}) as Record<string, any>
+    const cadence = (m.cadence ?? { interval: 1, unit: 'day' }) as Record<string, any>
+
+    const isCategory = (value: string): value is NonNullable<HabitConfigInput['measured']>['category'] =>
+      (['time', 'distance', 'volume', 'weight', 'energy', 'money', 'count'] as const).includes(value as any)
+    const isCadenceUnit = (value: string): value is 'day' | 'week' | 'month' =>
+      (['day', 'week', 'month'] as const).includes(value as any)
+
+    const catRaw = String(m.category ?? 'count')
+    const category = isCategory(catRaw) ? catRaw : 'count'
+
+    const cadenceUnitRaw = String(cadence.unit ?? 'day')
+    const cadenceUnit = isCadenceUnit(cadenceUnitRaw) ? cadenceUnitRaw : 'day'
+
+    const direction = (habit.tracking.direction ?? goal.direction ?? 'at-least') as 'at-least' | 'at-most'
+    base.config.direction = direction
+
+    const out: NonNullable<HabitConfigInput['measured']> = {
+      category,
+      unit: typeof m.unit === 'string' ? m.unit : (typeof goal.unit === 'string' ? goal.unit : undefined),
+      cadenceInterval: Number(cadence.interval) || 1,
+      cadenceUnit
+    }
+
+    if (category === 'time') {
+      const fmt = typeof m.timeFormat === 'string' ? m.timeFormat : (typeof m.format === 'string' ? m.format : undefined)
+      if (fmt) out.timeFormat = fmt as any
+      if (fmt === 'minutes' || fmt === 'hours') {
+        out.goalValue = Number(goal.value ?? m.goalValue ?? 0)
+        out.goalUnit = typeof goal.unit === 'string' ? goal.unit : out.unit
+      } else {
+        const parts = m.parts ?? goal.parts
+        if (parts && typeof parts === 'object') out.goalParts = parts as any
+      }
+    } else if (category === 'count') {
+      const count = (m.count ?? {}) as Record<string, any>
+      const labels = (count.labels ?? {}) as Record<string, any>
+      if (count.amount != null || count.everyCount != null) {
+        const every = Number(count.amount ?? count.everyCount)
+        if (Number.isFinite(every)) out.everyCount = every
+      }
+      if (typeof labels.singular === 'string') out.countLabelSingular = labels.singular
+      if (typeof labels.plural === 'string') out.countLabelPlural = labels.plural
+      out.customCountLabel = Boolean(labels.singular || labels.plural)
+    } else {
+      if (goal.value != null) out.goalValue = Number(goal.value)
+      if (typeof goal.unit === 'string') out.goalUnit = goal.unit
+    }
+
+    base.config.measured = out
+    base.config.effectiveFrom = habit.startDate
     return base
   }
 
@@ -378,6 +425,35 @@ export function useHabitsApi() {
     const idx = items.value.findIndex((h) => h.id === habitId);
     if (idx !== -1) {
       const existing = items.value[idx];
+      if (!existing) {
+        return null;
+      }
+      const nowIso = new Date().toISOString();
+      const optimisticConfig: Habit['currentConfig'] | null = shouldCreateConfig
+        ? (() => {
+            const seed: NonNullable<Habit['currentConfig']> =
+              existing.currentConfig ?? {
+                id: `temp-config-${Date.now()}`,
+                habitId: existing.id,
+                effectiveFrom: nextConfig.effectiveFrom ?? existing.startDate,
+                trackingMode: nextConfig.trackingMode,
+                direction: nextConfig.direction ?? currentDir,
+                boolean: nextConfig.boolean ?? null,
+                measured: nextConfig.measured ?? null,
+                createdAt: nowIso,
+                updatedAt: nowIso
+              };
+            return {
+              ...seed,
+              trackingMode: nextConfig.trackingMode,
+              direction: nextConfig.direction ?? currentDir,
+              boolean: nextConfig.boolean ?? null,
+              measured: nextConfig.measured ?? null,
+              effectiveFrom: nextConfig.effectiveFrom ?? seed.effectiveFrom,
+              updatedAt: nowIso
+            };
+          })()
+        : existing.currentConfig;
       const optimistic: Habit = {
         ...existing,
         title: patch.title ?? existing.title,
@@ -385,15 +461,7 @@ export function useHabitsApi() {
         startDate: patch.startDate ?? existing.startDate,
         endDate: patch.endDate ?? existing.endDate,
         missedEntryMode: patch.missedEntryMode ?? existing.missedEntryMode,
-        currentConfig: shouldCreateConfig
-          ? {
-              ...(existing.currentConfig ?? nextConfig),
-              trackingMode: nextConfig.trackingMode,
-              direction: nextConfig.direction ?? currentDir,
-              boolean: nextConfig.boolean ?? null,
-              measured: nextConfig.measured ?? null
-            }
-          : existing.currentConfig
+        currentConfig: optimisticConfig
       };
       const nextItems = [...items.value];
       nextItems.splice(idx, 1, optimistic);
@@ -419,11 +487,13 @@ export function useHabitsApi() {
         const idx2 = items.value.findIndex((h) => h.id === habitId);
         if (idx2 !== -1 && createdConfig) {
           const existing = items.value[idx2];
-          const nextItems = [...items.value];
-          nextItems.splice(idx2, 1, { ...existing, currentConfig: createdConfig });
-          items.value = nextItems;
-          lastFetchedAt.value = Date.now();
-          persist();
+          if (existing) {
+            const nextItems = [...items.value];
+            nextItems.splice(idx2, 1, { ...existing, currentConfig: createdConfig });
+            items.value = nextItems;
+            lastFetchedAt.value = Date.now();
+            persist();
+          }
         }
 
         // Config changes affect chart meta + goal interpretation; invalidate so
@@ -434,17 +504,19 @@ export function useHabitsApi() {
       // Reconcile local store with server canonical habit fields (missedEntryMode, dates, etc).
       // Keep the currentConfig from local state unless the server returns one (it usually won't
       // reflect a newly created config in the same request flow).
-      if (updatedHabit) {
-        const idx2 = items.value.findIndex((h) => h.id === habitId);
-        if (idx2 !== -1) {
-          const existing = items.value[idx2];
-          const nextItems = [...items.value];
-          nextItems.splice(idx2, 1, { ...existing, ...updatedHabit, currentConfig: existing.currentConfig });
-          items.value = nextItems;
-          lastFetchedAt.value = Date.now();
-          persist();
+        if (updatedHabit) {
+          const idx2 = items.value.findIndex((h) => h.id === habitId);
+          if (idx2 !== -1) {
+            const existing = items.value[idx2];
+            if (existing) {
+              const nextItems = [...items.value];
+              nextItems.splice(idx2, 1, { ...existing, ...updatedHabit, currentConfig: existing.currentConfig });
+              items.value = nextItems;
+              lastFetchedAt.value = Date.now();
+              persist();
+            }
+          }
         }
-      }
       } catch (err) {
         // Roll back optimistic update
         console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
@@ -558,22 +630,47 @@ export function useHabitsApi() {
 
   // Auth integration: mirror journal behavior so caches reset per session
   if (isClient) {
+    const authListenerKey = '__trackerHabitsAuthListenerAttached';
     const supabase = useSupabaseClient();
-    supabase.auth.onAuthStateChange(async (event) => {
-      if (event === 'SIGNED_OUT') {
-        resetLocal();
-        return;
-      }
+    const user = useSupabaseUser();
 
-      if (event === 'SIGNED_IN') {
-        resetLocal();
-        try {
-          await refresh({ silent: true, force: true });
-        } catch (err) {
-          console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+    if (!(nuxtApp as any)[authListenerKey]) {
+      (nuxtApp as any)[authListenerKey] = true;
+
+      supabase.auth.onAuthStateChange(async (event, session) => {
+        const evt = String(event || '').toUpperCase();
+        const uid =
+          (session as any)?.user?.id ??
+          (session as any)?.user?.sub ??
+          (user.value as any)?.id ??
+          (user.value as any)?.sub ??
+          null;
+        const nextUid = typeof uid === 'string' && uid.length > 0 ? uid : null;
+
+        if (evt === 'SIGNED_OUT') {
+          const prevUid = lastAuthUid.value ?? authUserId.value;
+          lastAuthUid.value = null;
+          resetLocal(prevUid ?? null);
+          return;
         }
-      }
-    });
+
+        if (evt === 'SIGNED_IN') {
+          const prevUid = lastAuthUid.value;
+          lastAuthUid.value = nextUid;
+          if (prevUid && nextUid && prevUid !== nextUid) {
+            resetLocal(prevUid);
+          }
+          if (nextUid) {
+            hydrateFromStorage(nextUid);
+          }
+          try {
+            await refresh({ silent: true, force: true });
+          } catch (err) {
+            console.warn('[useHabitsApi] Auth-triggered refresh failed', err);
+          }
+        }
+      });
+    }
   }
 
   return {

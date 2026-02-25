@@ -125,35 +125,26 @@ const showEntireYearModel = computed({
   get: () => !showMonths.value,
   set: (val: boolean) => setShowMonths(!val)
 });
-	const monthItemsForYear = computed(() => {
-	  const items = monthOptions.slice();
-	  const now = new Date();
-	  const currentYear = now.getFullYear();
-	  const currentMonth = now.getMonth() + 1;
-	  if (year.value === currentYear) {
-	    return items.filter((m) => (m.value as number) <= currentMonth);
+		const monthItemsForYear = computed(() => {
+		  const items = monthOptions.slice();
+		  const now = new Date();
+		  const currentYear = now.getFullYear();
+		  const currentMonth = now.getMonth() + 1;
+		  if (year.value === currentYear) {
+		    return items.filter((m) => (m.value as number) <= currentMonth);
+		  }
+		  return items;
+		});
+		const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItemsForYear, { placeholder: 'Month' });
+	const yearModel = computed({
+	  get: () => year.value,
+	  set: (value: number | string) => {
+	    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+	    if (!Number.isNaN(numeric)) {
+	      setYear(numeric);
+	    }
 	  }
-	  return items;
 	});
-	const { sizerText: monthSelectSizerText, labelForModelValue: monthLabelForModelValue } = useSelectWidestTrigger(monthItemsForYear, { placeholder: 'Month' });
-	const monthSelectRef = ref<any>(null);
-	const monthSelectEl = computed<HTMLElement | null>(() => {
-	  if (!import.meta.client) return null;
-	  const root = monthSelectRef.value?.$el as HTMLElement | undefined;
-	  if (!(root instanceof HTMLElement)) return null;
-	  const button = root.querySelector?.('button');
-	  return (button instanceof HTMLElement ? button : root);
-	});
-// const { width: monthSelectWidth } = useSelectAutoWidth(monthItemsForYear, { element: monthSelectEl });
-const yearModel = computed({
-  get: () => year.value,
-  set: (value: number | string) => {
-    const numeric = typeof value === 'string' ? Number.parseInt(value, 10) : value;
-    if (!Number.isNaN(numeric)) {
-      setYear(numeric);
-    }
-  }
-});
 const monthModel = computed({
   get: () => month.value,
   set: (value: number | string) => {
@@ -363,7 +354,7 @@ const darkThemeButtonClasses = computed(() => [
           @click="toggleMilestonesPanel"
         />
 
-        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8, class: 'bg-var(ui-color-neutral-50) dark:bg-neutral-800' }">
+        <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">
           <UButton variant="ghost" color="neutral" icon="i-lucide-more-vertical" size="sm" />
           <template #content>
             <div class="grid grid-rows-3 w-48 p-2">

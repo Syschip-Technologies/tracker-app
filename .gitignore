@@ -8,6 +8,8 @@ dist
 .wrangler
 .xdg-config
 --host
+--port
+--remote=preview
 
 # Node dependencies
 node_modules
@@ -58,3 +60,6 @@ database.sql
 
 # Slot reservations (local state)
 /tickets/.reservations
+
+_wt/w2/.data
+_wt/w3/.data

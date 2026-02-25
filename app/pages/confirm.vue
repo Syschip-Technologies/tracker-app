@@ -8,6 +8,7 @@ definePageMeta({
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const route = useRoute();
+const goToLogin = () => { void navigateTo('/login'); };
 
 // Use unified auth flow composable
 const { authError, checkUrlErrors, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
@@ -43,12 +44,6 @@ const loading = ref(false);
 
 // Display error - use authError from composable
 const displayError = computed(() => authError.value?.message || '');
-// Single status line to avoid layout shifts during OAuth verify.
-const statusMessage = computed(() => {
-  if (displayError.value) return displayError.value
-  if (isVerified.value) return 'Email verified successfully! Redirecting…'
-  return 'Verifying your account. This may take a few seconds…'
-})
 
 // OTP validation schema
 const otpSchema = z.string().regex(/^\d{6}$/, 'OTP must be 6 digits');
@@ -82,7 +77,7 @@ const verifyOtp = async () => {
             refresh_token: data.session.refresh_token
           });
         }
-      } catch {}
+      } catch { /* ignore */ }
       isVerified.value = true;
 
       if (isRecoveryFlow.value) {
@@ -113,7 +108,7 @@ const notifyPopupAndClose = async (status: 'success' | 'error', message?: string
       window.close();
       return true;
     }
-  } catch {}
+  } catch { /* ignore */ }
   return false;
 };
 
@@ -137,12 +132,12 @@ const handleLinkVerification = async () => {
           if (data.session.refresh_token) {
             await supabase.auth.setSession({
               access_token: data.session.access_token,
-              refresh_token: data.session.refresh_token
-            });
-          }
-        } catch {}
-        isVerified.value = true;
-        isProcessing.value = false;
+            refresh_token: data.session.refresh_token
+          });
+        }
+      } catch { /* ignore */ }
+      isVerified.value = true;
+      isProcessing.value = false;
 
         if (isPopup.value) {
           // In popup, do not navigate anywhere—just notify and close quickly
@@ -203,7 +198,7 @@ const handleLinkVerification = async () => {
               refresh_token: session.refresh_token
             });
           }
-        } catch {}
+        } catch { /* ignore */ }
         isVerified.value = true;
         isProcessing.value = false;
 
@@ -366,13 +361,13 @@ onUnmounted(() => {
           </p>
 
           <!-- Show sign in button -->
-          <UButton
-            @click="navigateTo('/login')"
-            block
-            color="primary"
-          >
-            Go to Sign In
-          </UButton>
+            <UButton
+              block
+              color="primary"
+              @click="goToLogin"
+            >
+              Go to Sign In
+            </UButton>
         </div>
       </UCard>
 
@@ -425,16 +420,16 @@ onUnmounted(() => {
 
           <!-- Center: OR divider -->
           <div class="hidden md:flex flex-col items-center justify-between py-4">
-            <div class="w-px flex-1 bg-[var(--ui-border)]"></div>
+            <div class="w-px flex-1 bg-[var(--ui-border)]"/>
             <span class="py-1 text-xs font-medium tracking-wide text-muted">OR</span>
-            <div class="w-px flex-1 bg-[var(--ui-border)]"></div>
+            <div class="w-px flex-1 bg-[var(--ui-border)]"/>
           </div>
 
           <!-- Mobile OR divider -->
           <div class="md:hidden flex items-center gap-4 -my-2">
-            <div class="flex-1 h-px bg-[var(--ui-border)]"></div>
+            <div class="flex-1 h-px bg-[var(--ui-border)]"/>
             <span class="text-xs font-semibold uppercase tracking-[0.3em] text-muted">or</span>
-            <div class="flex-1 h-px bg-[var(--ui-border)]"></div>
+            <div class="flex-1 h-px bg-[var(--ui-border)]"/>
           </div>
 
           <!-- Right: OTP entry -->
@@ -463,9 +458,9 @@ onUnmounted(() => {
             <UButton
               :loading="loading"
               :disabled="otpCode.length !== 6 || loading || isVerified"
-              @click="verifyOtp"
               size="lg"
               block
+              @click="verifyOtp"
             >
               <UIcon name="i-lucide-check-circle" class="mr-2" />
               Verify Code
@@ -482,7 +477,7 @@ onUnmounted(() => {
         <p class="text-sm text-muted mb-4">
           This page is for email verification. Please sign up or check your email for a verification link.
         </p>
-        <UButton @click="navigateTo('/login')" block>
+        <UButton block @click="goToLogin">
           Go to Login
         </UButton>
       </UCard>

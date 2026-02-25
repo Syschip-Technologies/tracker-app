@@ -5,11 +5,11 @@
         <div class="flex items-center justify-between">
           <h1 class="text-xl font-semibold">Authentication Test</h1>
           <UButton
-            @click="refreshUserData"
             :loading="isRefreshing"
             variant="outline"
             size="sm"
             icon="i-heroicons-arrow-path"
+            @click="refreshUserData"
           >
             Refresh
           </UButton>
@@ -36,9 +36,9 @@
             <strong>Not authenticated.</strong> Please sign in to test authentication.
           </p>
           <UButton
-            @click="$router.push('/login')"
             color="primary"
             size="sm"
+            @click="goToLogin"
           >
             Go to Login
           </UButton>
@@ -62,9 +62,9 @@
           <!-- Raw Data Toggle -->
           <div v-if="currentUser" class="mt-4">
             <UButton
-              @click="showRawData = !showRawData"
               size="xs"
               variant="outline"
+              @click="showRawData = !showRawData"
             >
               {{ showRawData ? 'Hide' : 'Show' }} Raw User Data
             </UButton>
@@ -81,6 +81,7 @@
 
 <script setup lang="ts">
 const supabase = useSupabaseClient()
+const router = useRouter()
 
 // Use reactive ref instead of composable to have full control
 const currentUser = ref<any>(null)
@@ -88,6 +89,8 @@ const isRefreshing = ref(false)
 const sessionStatus = ref('checking...')
 const showRawData = ref(false)
 const lastUpdated = ref<string>('')
+
+const goToLogin = () => { void router.push('/login') }
 
 // Update timestamp helper
 const updateTimestamp = () => {

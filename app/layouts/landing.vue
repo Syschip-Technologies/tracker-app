@@ -29,7 +29,7 @@ const footerLinks = {
             <span class="font-medium text-xl sm:text-2xl" style="font-family: var(--font-display)">Tracker</span>
           </div>
           <!-- Center: (removed App/Pricing nav) -->
-          <div></div>
+          <div/>
           <!-- Right: Auth -->
           <div class="flex items-center justify-end gap-2 text-base">
             <UButton to="/login" color="primary" variant="soft" size="md" class="font-display">Log in</UButton>

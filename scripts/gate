@@ -20,6 +20,26 @@ export JITI_CACHE=0
 export NUXT_WORKSPACE_DIR="${NUXT_WORKSPACE_DIR:-"$CACHE_ROOT/nuxt-workspace"}"
 mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 
+usage() {
+  cat <<'EOF'
+Usage:
+  pnpm -s gate [--allow-typecheck-fail|--skip-typecheck]
+
+Options:
+  --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
+  --skip-typecheck        Alias for --allow-typecheck-fail.
+EOF
+}
+
+SKIP_TYPECHECK=0
+for arg in "$@"; do
+  case "$arg" in
+    --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown arg: $arg"; usage; exit 2 ;;
+  esac
+done
+
 echo "== gate: env =="
 echo "ROOT=$ROOT"
 echo "CACHE_ROOT=$CACHE_ROOT"
@@ -28,43 +48,22 @@ echo "NUXT_WORKSPACE_DIR=${NUXT_WORKSPACE_DIR:-}"
 echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
+echo "== gate: lint =="
+pnpm -s lint
+
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
   echo "OK: typecheck passed"
 else
-  if [[ "${GATE_REQUIRE_TYPECHECK:-0}" == "1" ]]; then
-    echo "Typecheck failed (required). Fix or rerun without GATE_REQUIRE_TYPECHECK=1." >&2
+  if [[ "$SKIP_TYPECHECK" == "1" ]]; then
+    echo "WARN: typecheck failed (skipped)." >&2
+  else
+    echo "Typecheck failed (required). Re-run with --skip-typecheck to bypass temporarily." >&2
     exit 1
   fi
-  echo "WARN: typecheck failed (allowed for now). Set GATE_REQUIRE_TYPECHECK=1 to enforce." >&2
 fi
 
 echo "== gate: build =="
 pnpm -s build
-
-PORT="${PORT:-3101}"
-BASE_URL="${BASE_URL:-http://127.0.0.1:${PORT}}"
-
-if [[ "${GATE_RUN_E2E:-0}" == "1" || "${GATE_REQUIRE_E2E:-0}" == "1" ]]; then
-  if ! pnpm -s exec playwright --version >/dev/null 2>&1; then
-    echo "Missing Playwright. Install with:" >&2
-    echo "  pnpm add -D @playwright/test" >&2
-    echo "  pnpm exec playwright install --with-deps" >&2
-    exit 1
-  fi
-
-  if [[ -f "playwright.config.mjs" ]]; then
-    echo "== gate: playwright smoke =="
-    BASE_URL="$BASE_URL" PORT="$PORT" pnpm -s exec playwright test --config playwright.config.mjs
-  else
-    if [[ "${GATE_REQUIRE_E2E:-0}" == "1" ]]; then
-      echo "Missing playwright.config.mjs (required)." >&2
-      exit 1
-    fi
-    echo "(skip) no playwright.config.mjs found"
-  fi
-else
-  echo "(skip) Playwright smoke (set GATE_RUN_E2E=1 to run)"
-fi
 
 echo "OK: gate passed"

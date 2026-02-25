@@ -346,6 +346,7 @@ export async function reorderHabits(userId: string, orderedIds: string[]) {
   // recoverable by retrying the reorder request.
   for (let i = 0; i < finalOrder.length; i++) {
     const id = finalOrder[i];
+    if (!id) continue;
     await db
       .update(habits)
       .set({ sortOrder: i, updatedAt: now })
@@ -384,7 +385,11 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
 export async function createHabitConfigVersion(userId: string, habitId: string, payload: HabitConfigInput) {
   const parsed = habitConfigInputSchema.parse(payload);
   const db = getDb();
-  const habitRow = await db.select().from(habits).where(and(eq(habits.userId, userId), eq(habits.id, habitId))).get<HabitRow | undefined>();
+  const habitRow = (await db
+    .select()
+    .from(habits)
+    .where(and(eq(habits.userId, userId), eq(habits.id, habitId)))
+    .get()) as HabitRow | undefined;
   if (!habitRow) {
     throw createError({ statusCode: 404, statusMessage: 'Habit not found' });
   }
@@ -399,8 +404,9 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
         .select({ booleanOncePerDay: habitConfigVersions.booleanOncePerDay })
         .from(habitConfigVersions)
         .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.id, currentConfigId)))
-        .get<{ booleanOncePerDay: number | null } | undefined>();
-      alreadyOncePerDay = (currentCfg?.booleanOncePerDay ?? 0) === 1;
+        .get();
+      const currentCfgRow = currentCfg as { booleanOncePerDay: number | null } | undefined;
+      alreadyOncePerDay = (currentCfgRow?.booleanOncePerDay ?? 0) === 1;
     }
 
     if (!alreadyOncePerDay) {
@@ -408,8 +414,9 @@ export async function createHabitConfigVersion(userId: string, habitId: string, 
         .select({ maxCount: sql<number>`max(coalesce(${habitEntries.valueCount}, 0))` })
         .from(habitEntries)
         .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId)))
-        .get<{ maxCount: number | null } | undefined>();
-      const maxCount = Number(maxRow?.maxCount ?? 0);
+        .get();
+      const maxRowTyped = maxRow as { maxCount: number | null } | undefined;
+      const maxCount = Number(maxRowTyped?.maxCount ?? 0);
       if (maxCount > 1) {
         throw createError({
           statusCode: 400,
@@ -489,7 +496,7 @@ export async function listHabitConfigVersions(userId: string, habitId: string) {
     .from(habitConfigVersions)
     .where(and(eq(habitConfigVersions.userId, userId), eq(habitConfigVersions.habitId, habitId)))
     .orderBy(desc(habitConfigVersions.effectiveFrom), desc(habitConfigVersions.createdAt))
-    .all<HabitConfigRow[]>();
+    .all() as HabitConfigRow[];
 
   return rows.map((row) => mapConfig(row));
 }
@@ -510,7 +517,7 @@ export async function listHabitEntries(userId: string, habitId: string, opts?: {
     .where(and(...conditions))
     // Ensure newest entry wins if duplicates exist for the same day.
     .orderBy(desc(habitEntries.entryDate), desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
-    .all<HabitEntryRow[]>();
+    .all() as HabitEntryRow[];
 
   const seenDates = new Set<string>();
   const deduped: HabitEntryRow[] = [];
@@ -560,9 +567,10 @@ async function getHabitEntry(userId: string, habitId: string, entryId: string) {
     .select()
     .from(habitEntries)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
-    .get<HabitEntryRow | undefined>();
-  if (!row) return null;
-  return mapEntry(row);
+    .get();
+  const typedRow = row as HabitEntryRow | undefined;
+  if (!typedRow) return null;
+  return mapEntry(typedRow);
 }
 
 export async function createHabitEntry(userId: string, habitId: string, payload: HabitEntryInput) {
@@ -579,10 +587,11 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
     .from(habitEntries)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.entryDate, parsed.entryDate)))
     .orderBy(desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
-    .get<{ id: string } | undefined>();
+    .get();
+  const existingRow = existing as { id: string } | undefined;
 
-  if (existing?.id) {
-    return await updateHabitEntry(userId, habitId, existing.id, parsed);
+  if (existingRow?.id) {
+    return await updateHabitEntry(userId, habitId, existingRow.id, parsed);
   }
 
   const insertRow: HabitEntryInsert = {

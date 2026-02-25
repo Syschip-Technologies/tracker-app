@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
-import type { Habit, HabitConfigVersion } from '~~/lib/domain/habits';
+import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
@@ -126,18 +126,6 @@ const yearListDesc = computed(() => {
   return years;
 });
 
-const rangeLabel = (r: ChartRange): string => {
-  if (r.kind === 'recent') {
-    if (r.preset === '1w') return '1W';
-    if (r.preset === '1m') return '1M';
-    if (r.preset === '3m') return '3M';
-    if (r.preset === '6m') return '6M';
-    if (r.preset === '1y') return '1Y';
-    return 'All';
-  }
-  return String(r.year);
-};
-
 const userTouchedRange = ref(false);
 
 const rangeMode = computed<'recent' | 'calendar'>({
@@ -168,7 +156,7 @@ const recentPresetOrder: Record<Exclude<RecentPreset, 'all'>, number> = {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const parseDateKeyUTC = (key: DateKey): Date => {
-  const [y, m, d] = key.split('-').map((p) => Number.parseInt(p, 10));
+  const [y = 1970, m = 1, d = 1] = key.split('-').map((p) => Number.parseInt(p, 10));
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 };
 const isMondayKey = (key: DateKey): boolean => parseDateKeyUTC(key).getUTCDay() === 1;
@@ -542,8 +530,6 @@ const bars = computed<ChartBar[]>(() => {
     const status = getHabitPeriodStatus(effective, entryList, cursor);
     const start = stack.start as DateKey;
     const end = stack.end as DateKey;
-    const dirRaw = (effective.currentConfig?.direction ?? 'at-least').toString().toLowerCase().replace(/_/g, '-').trim();
-    const direction = (dirRaw === 'at-most' || dirRaw === 'most' || dirRaw === 'max' || dirRaw === '<=') ? 'at-most' : 'at-least';
     const isStrictPast = end < t;
     const resolutionKey = (isStrictPast ? end : t);
     // For the "current" period, treat `habit.currentConfig` as the source of truth.
@@ -695,7 +681,7 @@ const recomputeChartHeight = () => {
 const robustMax = (values: number[]) => {
   const v = values.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
   if (!v.length) return 1;
-  const p95 = v[Math.min(v.length - 1, Math.floor(v.length * 0.95))];
+  const p95 = v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] ?? 0;
   return Math.max(1, p95);
 };
 
@@ -909,40 +895,6 @@ const recomputeLayout = () => {
   recomputeBarLayout();
 };
 
-const goalPath = computed(() => {
-  const b = bars.value;
-  const max = yMax.value || 1;
-  if (!b.length) return '';
-
-  const yFor = (g: number) => (1 - Math.max(0, Math.min(max, g)) / max) * 100; // % in viewBox
-
-  let d = '';
-  let lastX: number | null = null;
-  let lastY: number | null = null;
-
-  for (let i = 0; i < b.length; i++) {
-    const g = b[i].required;
-    if (g == null || !Number.isFinite(g)) {
-      lastX = null;
-      lastY = null;
-      continue;
-    }
-    const x = i + 0.5;
-    const y = yFor(g);
-    if (lastX == null || lastY == null) {
-      d += `M ${x} ${y}`;
-      lastX = x;
-      lastY = y;
-      continue;
-    }
-    // Step: horizontal then vertical jump.
-    d += ` L ${x} ${lastY} L ${x} ${y}`;
-    lastX = x;
-    lastY = y;
-  }
-  return d;
-});
-
 type XLabelParts = { day: string; month: string };
 
 const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
@@ -1044,7 +996,6 @@ const axisTitles = computed(() => {
   if (!habit) return { y: 'Value', x: 'Periods' };
   const cfg = habit.currentConfig;
   const mode = cfg?.trackingMode ?? 'boolean';
-  const dir = cfg?.direction ?? 'at-least';
 
   if (mode === 'boolean') {
     const once = Boolean(cfg?.boolean?.oncePerDay);
@@ -1198,38 +1149,6 @@ const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
   if (axisLabel.day || axisLabel.month) return null;
   if (bar.start === bar.end) return String(parseInt(bar.start.slice(8, 10), 10));
   return `${formatDateCompact(bar.start)} – ${formatDateCompact(bar.end)}`;
-};
-
-const tooltipForBar = (bar: ChartBar): { title: string; lines: string[] } => {
-  const habit = activeHabit.value;
-  const start = formatDateLong(bar.start);
-  const end = formatDateLong(bar.end);
-  const title = bar.start === bar.end ? start : `${start} – ${end}`;
-
-  const cfg = habit ? effectiveConfigFor(bar.start) : null;
-  const dir = cfg?.direction ?? habit?.currentConfig?.direction ?? 'at-least';
-  const inProgress = bar.end >= today.value;
-
-  const goalText = formatGoal(bar);
-  const actualText = formatActual(bar);
-
-  const status = (() => {
-    if (bar.required == null) return null;
-    if (dir === 'at-most') {
-      if (bar.actual > (bar.required ?? 0)) return 'Over limit';
-      return 'Within limit';
-    }
-    if (bar.actual >= (bar.required ?? 0)) return 'Met goal';
-    if (bar.actual > 0) return 'Partial';
-    return 'Not met';
-  })();
-
-  const lines: string[] = [];
-  lines.push(`Actual: ${actualText}`);
-  if (goalText) lines.push(`${dir === 'at-most' ? 'Cap' : 'Goal'}: ${goalText}`);
-  if (status) lines.push(status);
-  if (inProgress) lines.push('In progress');
-  return { title, lines };
 };
 
 const barClass = (color: HabitTileColor) => {
@@ -1551,11 +1470,12 @@ const chartStats = computed(() => {
   // If the most recent cadence period is still unresolved (e.g. current week
   // not finished / not yet reported), do not let it reset the streak.
   let cursorIdx = withGoalOutcomes.length - 1;
-  while (cursorIdx >= 0 && withGoalOutcomes[cursorIdx].outcome === 'unresolved') {
+  while (cursorIdx >= 0 && withGoalOutcomes[cursorIdx]?.outcome === 'unresolved') {
     cursorIdx -= 1;
   }
   for (let i = cursorIdx; i >= 0; i--) {
-    if (withGoalOutcomes[i].outcome !== 'success') break;
+    const row = withGoalOutcomes[i];
+    if (!row || row.outcome !== 'success') break;
     currentPeriodStreak += 1;
   }
   let bestPeriodStreak = 0;
@@ -1815,27 +1735,12 @@ function cadenceTitle(cfg: HabitConfigVersion | null, habit: Habit): string {
 }
 
 function formatDateCompact(key: DateKey): string {
-  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
+  const [y = 1970, m = 1, d = 1] = key.split('-').map((p) => parseInt(p, 10));
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
-function formatMonthDayShort(key: DateKey): string {
-  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
-  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
-function formatMD(key: DateKey): string {
-  const [, m = '1', d = '1'] = key.split('-');
-  return `${String(parseInt(m, 10)).padStart(2, '0')}/${String(parseInt(d, 10)).padStart(2, '0')}`;
-}
-
-function formatDateLong(key: DateKey): string {
-  const [y, m, d] = key.split('-').map((p) => parseInt(p, 10));
-  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function formatMonthShort(key: DateKey): string {
-  const [y, m] = key.split('-').map((p) => parseInt(p, 10));
+  const [y = 1970, m = 1] = key.split('-').map((p) => parseInt(p, 10));
   return new Date(y, (m || 1) - 1, 1).toLocaleDateString(undefined, { month: 'short' });
 }
 
@@ -1918,47 +1823,47 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                     :variant="range.kind === 'recent' && range.preset === '1w' && !isRecentPresetDisabled('1w') ? 'subtle' : 'outline'"
                     label="1W"
                     :disabled="isRecentPresetDisabled('1w')"
-                    @click="selectRecentPreset('1w')"
                     class="disabled:text-muted/20"
+                    @click="selectRecentPreset('1w')"
                   />
                   <UButton
                     :color="range.kind === 'recent' && range.preset === '1m' && !isRecentPresetDisabled('1m') ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '1m' && !isRecentPresetDisabled('1m') ? 'subtle' : 'outline'"
                     label="1M"
                     :disabled="isRecentPresetDisabled('1m')"
-                    @click="selectRecentPreset('1m')"
                     class="disabled:text-muted/20"
+                    @click="selectRecentPreset('1m')"
                   />
                   <UButton
                     :color="range.kind === 'recent' && range.preset === '3m' && !isRecentPresetDisabled('3m') ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '3m' && !isRecentPresetDisabled('3m') ? 'subtle' : 'outline'"
                     label="3M"
                     :disabled="isRecentPresetDisabled('3m')"
-                    @click="selectRecentPreset('3m')"
                     class="disabled:text-muted/20"
+                    @click="selectRecentPreset('3m')"
                   />
                   <UButton
                     :color="range.kind === 'recent' && range.preset === '6m' && !isRecentPresetDisabled('6m') ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '6m' && !isRecentPresetDisabled('6m') ? 'subtle' : 'outline'"
                     label="6M"
                     :disabled="isRecentPresetDisabled('6m')"
-                    @click="selectRecentPreset('6m')"
                     class="disabled:text-muted/20"
+                    @click="selectRecentPreset('6m')"
                   />
                   <UButton
                     :color="range.kind === 'recent' && range.preset === '1y' && !isRecentPresetDisabled('1y') ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === '1y' && !isRecentPresetDisabled('1y') ? 'subtle' : 'outline'"
                     label="1Y"
                     :disabled="isRecentPresetDisabled('1y')"
-                    @click="selectRecentPreset('1y')"
                     class="disabled:text-muted/20"
+                    @click="selectRecentPreset('1y')"
                   />
                   <UButton
                     :color="range.kind === 'recent' && range.preset === 'all' ? 'primary' : 'neutral'"
                     :variant="range.kind === 'recent' && range.preset === 'all' ? 'subtle' : 'outline'"
                     label="All"
-                    @click="selectRecentPreset('all')"
                     class="disabled:text-muted/20"
+                    @click="selectRecentPreset('all')"
                   />
                 </UFieldGroup>
               </div>
@@ -2056,7 +1961,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
           {{ error }}
         </div>
 
-		<div v-else class="mt-3 flex flex-col gap-2 min-h-0 flex-1" ref="chartWrapEl">
+		<div v-else ref="chartWrapEl" class="mt-3 flex flex-col gap-2 min-h-0 flex-1">
 	          <div
 	            class="grid gap-2 flex-1 min-h-0"
 	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"

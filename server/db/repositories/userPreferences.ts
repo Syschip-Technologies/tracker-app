@@ -37,7 +37,7 @@ export async function fetchUserPreferences(userId: string): Promise<{
     .select()
     .from(userPreferencesTable)
     .where(eq(userPreferencesTable.userId, userId))
-    .get<PreferencesRow | undefined>();
+    .get() as PreferencesRow | undefined;
 
   if (!row) {
     return {

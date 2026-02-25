@@ -35,7 +35,7 @@ function requestFontLoads(bodyFont: string, titleFont: string) {
       void fontSet.load(`${w} 1em "${bodyFamily}"`)
       void fontSet.load(`${w} 1em "${titleFamily}"`)
     }
-  } catch {}
+  } catch { /* ignore */ }
 }
 
 export default defineNuxtPlugin(() => {

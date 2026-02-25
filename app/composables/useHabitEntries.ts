@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import type { HabitEntry } from '~/lib/domain/habits';
+import type { HabitEntry } from '~~/lib/domain/habits';
 
 const HABIT_ENTRIES_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
@@ -25,6 +25,7 @@ export function useHabitEntries() {
   const error = useState<string | null>('habits.entries.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.entries.lastFetched', () => null);
   const lastRequestKey = useState<string | null>('habits.entries.lastKey', () => null);
+  const lastAuthUid = useState<string | null>('habits.entries.lastAuthUid', () => null);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
   const inflightKey = '__trackerHabitEntriesInFlight';
@@ -110,6 +111,14 @@ export function useHabitEntries() {
         lastFetchedAt.value = Date.now();
         lastRequestKey.value = requestKey;
       } catch (e: any) {
+        const status = (e as { response?: { status?: number }; statusCode?: number })?.response?.status ?? e?.statusCode;
+        if (status === 401) {
+          // Treat transient unauthenticated reads as a no-op (auth middleware will redirect).
+          // Avoid clobbering existing entries with empty state during auth transitions.
+          lastFetchedAt.value = Date.now();
+          lastRequestKey.value = requestKey;
+          return;
+        }
         const msg = (e?.data as any)?.message || e?.message || 'Failed to load entries';
         error.value = msg;
         // Even on failure, mark the requested habits as present so UI can
@@ -131,7 +140,8 @@ export function useHabitEntries() {
   };
 
   const upsertLocal = (entry: HabitEntry) => {
-    const list = map.value[entry.habitId] ? [...map.value[entry.habitId]] : [];
+    const existing = map.value[entry.habitId] ?? [];
+    const list = [...existing];
     const idx = list.findIndex((e) => e.entryDate === entry.entryDate);
     if (idx === -1) list.push(entry);
     else list.splice(idx, 1, entry);
@@ -139,23 +149,45 @@ export function useHabitEntries() {
   };
 
   const removeLocal = (habitId: string, entryDate: string) => {
-    const list = map.value[habitId] ? [...map.value[habitId]] : [];
+    const existing = map.value[habitId] ?? [];
+    const list = [...existing];
     const next = list.filter((e) => e.entryDate !== entryDate);
     map.value = { ...map.value, [habitId]: next };
   };
 
   if (import.meta.client) {
+    const authListenerKey = '__trackerHabitEntriesAuthListenerAttached';
     const supabase = useSupabaseClient();
-    supabase.auth.onAuthStateChange(async (event) => {
-      if (event === 'SIGNED_OUT') {
-        resetLocal();
-        return;
-      }
+    const user = useSupabaseUser();
 
-      if (event === 'SIGNED_IN') {
-        resetLocal();
-      }
-    });
+    if (!(nuxtApp as any)[authListenerKey]) {
+      (nuxtApp as any)[authListenerKey] = true;
+
+      supabase.auth.onAuthStateChange(async (event, session) => {
+        const evt = String(event || '').toUpperCase();
+        const uid =
+          (session as any)?.user?.id ??
+          (session as any)?.user?.sub ??
+          (user.value as any)?.id ??
+          (user.value as any)?.sub ??
+          null;
+        const nextUid = typeof uid === 'string' && uid.length > 0 ? uid : null;
+
+        if (evt === 'SIGNED_OUT') {
+          lastAuthUid.value = null;
+          resetLocal();
+          return;
+        }
+
+        if (evt === 'SIGNED_IN') {
+          const prevUid = lastAuthUid.value;
+          lastAuthUid.value = nextUid;
+          if (!prevUid || !nextUid || prevUid !== nextUid) {
+            resetLocal();
+          }
+        }
+      });
+    }
   }
 
   return { map, byDate, loading, error, fetchEntries, upsertLocal, removeLocal };
