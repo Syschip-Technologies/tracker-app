@@ -2,6 +2,13 @@
 import type { DayEntry, DayColor } from '../../../lib/domain/appData';
 import { extForType, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
+const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
+const MAX_FILES_PER_BATCH = 12;
+const MAX_UPLOAD_ATTEMPTS = 3;
+const UPLOAD_RETRY_BASE_DELAY_MS = 450;
+const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
+const MEDIA_STORAGE_KEY_PREFIX = 'tracker.media.v1';
+
 const props = defineProps<{
   isOpen: boolean;
   dateKey: string;
@@ -14,7 +21,6 @@ const emit = defineEmits<{
   save: [patch: Partial<DayEntry>];
 }>();
 
-// Local state for entry data
 const summary = ref('');
 const journalEntry = ref('');
 const color = ref<DayColor>('neutral');
@@ -30,7 +36,12 @@ type DayMediaItem = {
   thumbUrl: string;
 };
 
-type UploadStatus = 'queued' | 'preparing' | 'uploading' | 'attaching' | 'done' | 'failed';
+type CachedDayMedia = {
+  items: DayMediaItem[];
+  fetchedAt: number;
+};
+
+type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'attaching' | 'done' | 'failed';
 
 type UploadItem = {
   localId: string;
@@ -43,6 +54,10 @@ type UploadItem = {
   progressThumb: number;
   originalPathname: string | null;
   thumbPathname: string | null;
+  preparedOriginal: File | null;
+  preparedThumb: File | null;
+  attemptCount: number;
+  maxAttempts: number;
 };
 
 type PhoneSession = {
@@ -64,52 +79,68 @@ const mediaItems = ref<DayMediaItem[]>([]);
 const mediaLoading = ref(false);
 const mediaError = ref<string | null>(null);
 
+const mediaCache = useState<Record<string, CachedDayMedia>>('journal.media.byDay', () => ({}));
+const mediaCacheHydratedUid = useState<string | null>('journal.media.byDay.uid', () => null);
+
 const uploadItems = ref<UploadItem[]>([]);
 const uploadQueueRunning = ref(false);
 const clearUploadTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const removingMediaIds = ref<Set<string>>(new Set());
 
 const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
+const phoneDialogOpen = ref(false);
+const phoneSessionCreating = ref(false);
+const phoneNowTick = ref(Date.now());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
 
-function normalizePhoneBaseUrl(base: string) {
-  try {
-    const url = new URL(base);
-    if (url.hostname === '0.0.0.0') {
-      url.hostname = '127.0.0.1';
-    }
-    return url.toString();
-  } catch {
-    return base;
-  }
-}
-
 const desktopPicker = ref<HTMLInputElement | null>(null);
 
-function scheduleUploadItemClear(localId: string, delayMs = 900) {
-  const existing = clearUploadTimers.get(localId);
-  if (existing) {
-    clearTimeout(existing);
+const hasPhotos = computed(() => mediaItems.value.length > 0);
+
+const modalContentClass = computed(() => {
+  if (hasPhotos.value) return 'p-0 overflow-hidden sm:max-w-6xl';
+  return 'p-0 overflow-hidden sm:max-w-2xl';
+});
+
+const uploadCounters = computed(() => {
+  let queued = 0;
+  let active = 0;
+  let done = 0;
+  let failed = 0;
+  for (const item of uploadItems.value) {
+    if (item.status === 'queued') queued += 1;
+    if (item.status === 'preparing' || item.status === 'ready' || item.status === 'uploading' || item.status === 'attaching') active += 1;
+    if (item.status === 'done') done += 1;
+    if (item.status === 'failed') failed += 1;
   }
+  return { queued, active, done, failed, total: uploadItems.value.length };
+});
 
-  const timer = setTimeout(() => {
-    clearUploadTimers.delete(localId);
-    const idx = uploadItems.value.findIndex((u) => u.localId === localId);
-    if (idx === -1) return;
-    if (uploadItems.value[idx]?.status !== 'done') return;
-    uploadItems.value.splice(idx, 1);
-  }, delayMs);
+const uploadOverallProgress = computed(() => {
+  const total = uploadItems.value.length;
+  if (!total) return 0;
+  const sum = uploadItems.value.reduce((acc, item) => {
+    if (item.status === 'done') return acc + 100;
+    if (item.status === 'attaching') return acc + 95;
+    if (item.status === 'failed') return acc + Math.max(0, Math.round((item.progressOriginal + item.progressThumb) / 2));
+    return acc + Math.max(0, Math.round((item.progressOriginal + item.progressThumb) / 2));
+  }, 0);
+  return Math.min(100, Math.round(sum / total));
+});
 
-  clearUploadTimers.set(localId, timer);
-}
+const uploadSummaryText = computed(() => {
+  const c = uploadCounters.value;
+  return `${c.done}/${c.total} done${c.failed ? `, ${c.failed} failed` : ''}${c.active ? `, ${c.active} active` : ''}`;
+});
 
-function clearAllUploadItemTimers() {
-  for (const timer of clearUploadTimers.values()) {
-    clearTimeout(timer);
-  }
-  clearUploadTimers.clear();
-}
+const phoneSessionExpired = computed(() => {
+  const now = phoneNowTick.value;
+  const s = phoneSession.value;
+  if (!s) return false;
+  return now >= s.expiresAt;
+});
 
 const hasChanges = () => {
   const entry = props.entry;
@@ -117,16 +148,11 @@ const hasChanges = () => {
   const baseJournal = entry?.journalEntry ?? '';
   const baseColor = entry?.color ?? 'neutral';
 
-  return (
-    summary.value !== baseText ||
-    journalEntry.value !== baseJournal ||
-    color.value !== baseColor
-  );
+  return summary.value !== baseText || journalEntry.value !== baseJournal || color.value !== baseColor;
 };
 
 const emitSaveIfChanged = () => {
   if (!hasChanges()) return;
-
   emit('save', {
     text: summary.value,
     journalEntry: journalEntry.value,
@@ -135,20 +161,16 @@ const emitSaveIfChanged = () => {
 };
 
 const selectColor = (value: DayColor) => {
-  color.value = (color.value === value ? 'neutral' : value);
+  color.value = color.value === value ? 'neutral' : value;
 };
 
-// Local state for modal open/close
 const open = computed({
   get: () => props.isOpen,
-  set: (value) => {
-    emit('update:isOpen', value);
-  }
+  set: (value) => emit('update:isOpen', value)
 });
 
-// Parse date for display
 const dateInfo = computed(() => {
-  const [year, month, day] = props.dateKey.split('-').map(v => parseInt(v, 10));
+  const [year, month, day] = props.dateKey.split('-').map((v) => parseInt(v, 10));
   const dateObj = new Date(year ?? 2024, (month ?? 1) - 1, day ?? 1);
   return {
     weekday: dateObj.toLocaleDateString('en-US', { weekday: 'long' }),
@@ -158,17 +180,13 @@ const dateInfo = computed(() => {
   };
 });
 
-// Mood options mapped to journal design tokens (see main.css: --journal-*-bg/fg and --journal-*-badge)
 const moodOptions: Array<{ value: DayColor; label: string }> = [
   { value: 'red', label: 'Challenging' },
   { value: 'yellow', label: 'Okay' },
   { value: 'green', label: 'Great' }
 ];
 
-// Build class strings using Tailwind arbitrary values so Nuxt UI forwards them
 const selectedClass = (v: DayColor) => {
-  // Keep the same background on hover/focus/active to avoid Nuxt UI default white/neutral hover overlay in dark mode.
-  // Use !important Tailwind utilities to ensure our bg overrides internal variant styles.
   if (v === 'neutral') {
     return [
       'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]',
@@ -201,81 +219,196 @@ const selectedClass = (v: DayColor) => {
 };
 
 const outlineClass = (v: DayColor) => {
-  if (v === 'neutral') {
-    return 'text-[var(--journal-neutral-fg)] ring-1 ring-inset ring-[var(--journal-neutral-bg)] bg-transparent';
-  }
+  if (v === 'neutral') return 'text-[var(--journal-neutral-fg)] ring-1 ring-inset ring-[var(--journal-neutral-bg)] bg-transparent';
   if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
   if (v === 'yellow') return 'text-[var(--journal-yellow-fg)] ring-1 ring-inset ring-[var(--journal-yellow-badge)] bg-transparent';
   if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
   return '';
 };
 
-// Sync local state whenever entry, date, or open state changes
-watch(
-  [() => props.entry, () => props.dateKey, () => props.isOpen],
-  ([entry, _dateKey, openNow]) => {
-    if (!openNow) return;
+function mediaStorageKey(uid: string) {
+  return `${MEDIA_STORAGE_KEY_PREFIX}.${uid}`;
+}
 
-    const entryText = entry?.text ?? '';
-    if (entryText !== summary.value) {
-      summary.value = entryText;
+function readPersistedMedia(uid: string): Record<string, CachedDayMedia> {
+  if (!import.meta.client) return {};
+  try {
+    const raw = localStorage.getItem(mediaStorageKey(uid));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, CachedDayMedia>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, CachedDayMedia> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+      const items = Array.isArray(v?.items) ? v.items : [];
+      const fetchedAt = Number(v?.fetchedAt);
+      if (!Number.isFinite(fetchedAt)) continue;
+      out[k] = { items: items as DayMediaItem[], fetchedAt };
     }
+    return out;
+  } catch (err) {
+    console.warn('[JournalModal] Failed to read media cache', err);
+    return {};
+  }
+}
 
-    const entryJournal = entry?.journalEntry ?? '';
-    if (entryJournal !== journalEntry.value) {
-      journalEntry.value = entryJournal;
-    }
+function persistMediaCache() {
+  if (!import.meta.client) return;
+  const uid = mediaCacheHydratedUid.value;
+  if (!uid) return;
+  try {
+    localStorage.setItem(mediaStorageKey(uid), JSON.stringify(mediaCache.value));
+  } catch (err) {
+    console.warn('[JournalModal] Failed to persist media cache', err);
+  }
+}
 
-    const entryColor = entry?.color ?? 'neutral';
-    if (entryColor !== color.value) {
-      color.value = entryColor;
-    }
-  },
-  { immediate: true }
-);
+function hydrateMediaCache(uid: string | null) {
+  if (!uid) {
+    mediaCacheHydratedUid.value = null;
+    mediaCache.value = {};
+    return;
+  }
+  if (mediaCacheHydratedUid.value === uid) return;
+  mediaCacheHydratedUid.value = uid;
+  mediaCache.value = readPersistedMedia(uid);
+}
 
-async function refreshMedia(opts: { silent?: boolean } = {}) {
+function upsertMediaCache(date: string, items: DayMediaItem[], fetchedAt = Date.now()) {
+  mediaCache.value = {
+    ...mediaCache.value,
+    [date]: { items, fetchedAt }
+  };
+  persistMediaCache();
+}
+
+function mediaCacheEntry(date: string): CachedDayMedia | null {
+  return mediaCache.value[date] ?? null;
+}
+
+function mediaCacheFresh(entry: CachedDayMedia | null) {
+  if (!entry) return false;
+  return Date.now() - entry.fetchedAt <= MEDIA_CACHE_TTL_MS;
+}
+
+function scheduleUploadItemClear(localId: string, delayMs = UPLOAD_DONE_AUTO_CLEAR_DELAY_MS) {
+  const existing = clearUploadTimers.get(localId);
+  if (existing) clearTimeout(existing);
+
+  const timer = setTimeout(() => {
+    clearUploadTimers.delete(localId);
+    const idx = uploadItems.value.findIndex((u) => u.localId === localId);
+    if (idx === -1) return;
+    if (uploadItems.value[idx]?.status !== 'done') return;
+    uploadItems.value.splice(idx, 1);
+  }, delayMs);
+
+  clearUploadTimers.set(localId, timer);
+}
+
+function clearAllUploadItemTimers() {
+  for (const timer of clearUploadTimers.values()) clearTimeout(timer);
+  clearUploadTimers.clear();
+}
+
+function normalizePhoneBaseUrl(base: string) {
+  try {
+    const url = new URL(base);
+    if (url.hostname === '0.0.0.0') url.hostname = '127.0.0.1';
+    return url.toString();
+  } catch {
+    return base;
+  }
+}
+
+function withCacheVersion(url: string, version: string) {
+  if (!version) return url;
+  const tag = encodeURIComponent(version);
+  return url.includes('?') ? `${url}&v=${tag}` : `${url}?v=${tag}`;
+}
+
+function uploadStatusLabel(item: UploadItem) {
+  if (item.status === 'queued') return 'Queued';
+  if (item.status === 'preparing') return 'Preparing';
+  if (item.status === 'ready') return 'Ready';
+  if (item.status === 'uploading') return `Uploading (attempt ${item.attemptCount}/${item.maxAttempts})`;
+  if (item.status === 'attaching') return 'Saving';
+  if (item.status === 'done') return 'Done';
+  return `Failed (${item.attemptCount}/${item.maxAttempts})`;
+}
+
+function uploadStatusColor(item: UploadItem) {
+  if (item.status === 'done') return 'success';
+  if (item.status === 'failed') return 'error';
+  if (item.status === 'uploading' || item.status === 'attaching') return 'primary';
+  return 'neutral';
+}
+
+function setRemovingMedia(id: string, removing: boolean) {
+  const next = new Set(removingMediaIds.value);
+  if (removing) next.add(id);
+  else next.delete(id);
+  removingMediaIds.value = next;
+}
+
+function isRemovingMedia(id: string) {
+  return removingMediaIds.value.has(id);
+}
+
+async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
   if (!props.isOpen) return;
   const silent = !!opts.silent;
+  const force = !!opts.force;
+  const cached = mediaCacheEntry(props.dateKey);
+
+  if (cached) {
+    mediaItems.value = cached.items;
+    if (!force && mediaCacheFresh(cached)) return;
+  }
+
   if (!silent) {
     mediaLoading.value = true;
     mediaError.value = null;
   }
+
   try {
     const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`);
-    mediaItems.value = res.items ?? [];
+    const items = res.items ?? [];
+    mediaItems.value = items;
+    upsertMediaCache(props.dateKey, items);
   } catch (err: any) {
     if (!silent) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load photos';
     }
   } finally {
-    if (!silent) {
-      mediaLoading.value = false;
-    }
+    if (!silent) mediaLoading.value = false;
   }
 }
-
-watch(
-  [() => props.isOpen, () => props.dateKey],
-  async ([openNow]) => {
-    if (!openNow) return;
-    await refreshMedia();
-  }
-);
 
 function openDesktopPicker() {
   if (!canUpload.value) return;
-  desktopPicker.value?.click();
+  const picker = desktopPicker.value;
+  if (!picker) return;
+
+  const maybeShowPicker = (picker as HTMLInputElement & { showPicker?: () => void }).showPicker;
+  if (typeof maybeShowPicker === 'function') {
+    try {
+      maybeShowPicker.call(picker);
+      return;
+    } catch {
+      // Fall back to click for browsers where showPicker throws.
+    }
+  }
+  picker.click();
 }
 
 function enqueueDesktopFiles(files: File[]) {
-  const MAX_FILES = 12;
-  const slice = files.slice(0, MAX_FILES);
-  if (files.length > slice.length) {
-    toast.add({ title: `Only the first ${MAX_FILES} photos were queued` });
+  const picked = files.slice(0, MAX_FILES_PER_BATCH);
+  if (files.length > picked.length) {
+    toast.add({ title: `Only the first ${MAX_FILES_PER_BATCH} photos were queued` });
   }
 
-  for (const file of slice) {
+  for (const file of picked) {
     uploadItems.value.push({
       localId: crypto.randomUUID(),
       mediaId: crypto.randomUUID(),
@@ -286,7 +419,11 @@ function enqueueDesktopFiles(files: File[]) {
       progressOriginal: 0,
       progressThumb: 0,
       originalPathname: null,
-      thumbPathname: null
+      thumbPathname: null,
+      preparedOriginal: null,
+      preparedThumb: null,
+      attemptCount: 0,
+      maxAttempts: MAX_UPLOAD_ATTEMPTS
     });
   }
 
@@ -302,12 +439,42 @@ function onDesktopFilesPicked(e: Event) {
   enqueueDesktopFiles(files);
 }
 
-async function uploadOne(item: UploadItem) {
-  const userId = authUserId.value;
-  if (!userId) {
-    item.status = 'failed';
-    item.error = 'Uploads are unavailable';
-    return;
+function wait(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+function uploadRetryDelay(attempt: number) {
+  const exponential = UPLOAD_RETRY_BASE_DELAY_MS * Math.pow(2, Math.max(0, attempt - 1));
+  const jitter = Math.round(Math.random() * 180);
+  return Math.min(2800, exponential + jitter);
+}
+
+function encodePathForApi(pathname: string) {
+  return pathname
+    .split('/')
+    .filter((seg) => seg.length > 0)
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
+async function cleanupUploadedPaths(pathnames: Array<string | null | undefined>) {
+  const unique = Array.from(new Set(pathnames.filter((p): p is string => !!p)));
+  if (!unique.length) return;
+
+  await Promise.all(unique.map(async (pathname) => {
+    const encoded = encodePathForApi(pathname);
+    try {
+      await $fetch(`/api/media/blob/remove/${encoded}`, { method: 'DELETE' });
+    } catch {
+      // Best-effort cleanup only.
+    }
+  }));
+}
+
+async function prepareUploadItem(item: UploadItem): Promise<boolean> {
+  if (item.preparedOriginal && item.preparedThumb) {
+    item.status = 'ready';
+    return true;
   }
 
   item.status = 'preparing';
@@ -323,62 +490,123 @@ async function uploadOne(item: UploadItem) {
 
     const thumbFile = await makeJpegThumbnail(originalNormalized);
 
-    const prefix = `users/${userId}/media/${item.mediaId}`;
-    const uploader = useMultipartUpload('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
-
     const originalExt = extForType(originalNormalized.type || 'image/jpeg');
-    const originalForUpload = new File([originalNormalized], `original.${originalExt}`, {
+    item.preparedOriginal = new File([originalNormalized], `original.${originalExt}`, {
       type: originalNormalized.type || 'image/jpeg',
       lastModified: originalNormalized.lastModified
     });
+    item.preparedThumb = new File([thumbFile], 'thumb.jpg', {
+      type: 'image/jpeg',
+      lastModified: Date.now()
+    });
+    item.status = 'ready';
+    return true;
+  } catch (err: any) {
+    item.status = 'failed';
+    item.error = err?.statusMessage ?? err?.message ?? 'Failed to prepare photo';
+    return false;
+  }
+}
 
-    const thumbForUpload = new File([thumbFile], 'thumb.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+async function uploadPreparedOnce(item: UploadItem) {
+  const userId = authUserId.value;
+  if (!userId) {
+    throw new Error('Uploads are unavailable');
+  }
+  if (!item.preparedOriginal || !item.preparedThumb) {
+    throw new Error('Upload item is not prepared');
+  }
 
-    item.status = 'uploading';
-    const originalUpload = uploader(originalForUpload);
-    const thumbUpload = uploader(thumbForUpload);
+  const prefix = `users/${userId}/media/${item.mediaId}`;
+  const uploader = useMultipartUpload('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
 
-    const stopOriginal = watch(originalUpload.progress, (p) => (item.progressOriginal = Math.round(p)));
-    const stopThumb = watch(thumbUpload.progress, (p) => (item.progressThumb = Math.round(p)));
+  item.status = 'uploading';
+  const originalUpload = uploader(item.preparedOriginal);
+  const thumbUpload = uploader(item.preparedThumb);
 
+  const stopOriginal = watch(originalUpload.progress, (p) => (item.progressOriginal = Math.round(p)));
+  const stopThumb = watch(thumbUpload.progress, (p) => (item.progressThumb = Math.round(p)));
+
+  let originalPathname: string | null = null;
+  let thumbPathname: string | null = null;
+
+  try {
     const [originalRes, thumbRes] = await Promise.all([originalUpload.completed, thumbUpload.completed]);
-    stopOriginal();
-    stopThumb();
-
     if (!originalRes?.pathname || !thumbRes?.pathname) {
       throw new Error('Upload failed');
     }
 
-    item.originalPathname = originalRes.pathname;
-    item.thumbPathname = thumbRes.pathname;
+    originalPathname = originalRes.pathname;
+    thumbPathname = thumbRes.pathname;
+    item.originalPathname = originalPathname;
+    item.thumbPathname = thumbPathname;
 
     item.status = 'attaching';
     const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`, {
       method: 'POST',
       body: {
         mediaId: item.mediaId,
-        originalPathname: item.originalPathname,
-        thumbPathname: item.thumbPathname
+        originalPathname,
+        thumbPathname
       }
     });
 
-    mediaItems.value = res.items ?? [];
+    const nextItems = res.items ?? [];
+    mediaItems.value = nextItems;
+    upsertMediaCache(props.dateKey, nextItems);
+    item.progressOriginal = 100;
+    item.progressThumb = 100;
     item.status = 'done';
+    item.error = null;
     scheduleUploadItemClear(item.localId);
-    toast.add({ title: 'Photo uploaded' });
-  } catch (err: any) {
-    item.status = 'failed';
-    item.error = err?.statusMessage ?? err?.message ?? 'Upload failed';
+    return true;
+  } catch (err) {
+    await cleanupUploadedPaths([originalPathname, thumbPathname, item.originalPathname, item.thumbPathname]);
+    item.originalPathname = null;
+    item.thumbPathname = null;
+    throw err;
+  } finally {
+    stopOriginal();
+    stopThumb();
   }
+}
+
+async function uploadWithRetry(item: UploadItem) {
+  for (let attempt = item.attemptCount + 1; attempt <= item.maxAttempts; attempt += 1) {
+    item.attemptCount = attempt;
+    try {
+      await uploadPreparedOnce(item);
+      return true;
+    } catch (err: any) {
+      item.error = err?.statusMessage ?? err?.message ?? 'Upload failed';
+      if (attempt >= item.maxAttempts) {
+        item.status = 'failed';
+        return false;
+      }
+      await wait(uploadRetryDelay(attempt));
+    }
+  }
+  item.status = 'failed';
+  return false;
 }
 
 async function runUploadQueue() {
   if (uploadQueueRunning.value) return;
   uploadQueueRunning.value = true;
+
   try {
     for (const item of uploadItems.value) {
       if (item.status !== 'queued') continue;
-      await uploadOne(item);
+      await prepareUploadItem(item);
+    }
+
+    for (const item of uploadItems.value) {
+      if (item.status !== 'ready') continue;
+      await uploadWithRetry(item);
+    }
+
+    if (uploadCounters.value.done > 0) {
+      toast.add({ title: `Uploaded ${uploadCounters.value.done} photo${uploadCounters.value.done === 1 ? '' : 's'}` });
     }
   } finally {
     uploadQueueRunning.value = false;
@@ -387,28 +615,82 @@ async function runUploadQueue() {
 
 function retryUpload(item: UploadItem) {
   if (item.status !== 'failed') return;
-  item.status = 'queued';
   item.error = null;
+  if (!item.preparedOriginal || !item.preparedThumb) {
+    item.status = 'queued';
+    item.attemptCount = 0;
+  } else {
+    item.status = 'ready';
+    item.attemptCount = 0;
+  }
   void runUploadQueue();
 }
 
+function retryFailedUploads() {
+  let any = false;
+  for (const item of uploadItems.value) {
+    if (item.status !== 'failed') continue;
+    any = true;
+    item.error = null;
+    item.attemptCount = 0;
+    item.status = item.preparedOriginal && item.preparedThumb ? 'ready' : 'queued';
+  }
+  if (any) void runUploadQueue();
+}
+
+function dismissCompletedUploads() {
+  uploadItems.value = uploadItems.value.filter((item) => item.status !== 'done');
+}
+
 async function removeMedia(id: string) {
+  if (isRemovingMedia(id)) return;
+  setRemovingMedia(id, true);
   try {
     await $fetch(`/api/day/${props.dateKey}/media/${id}`, { method: 'DELETE' });
-    await refreshMedia();
+    const nextItems = mediaItems.value.filter((item) => item.id !== id);
+    mediaItems.value = nextItems;
+    upsertMediaCache(props.dateKey, nextItems);
     toast.add({ title: 'Photo removed' });
   } catch (err: any) {
     toast.add({ title: 'Failed to remove photo', description: err?.statusMessage ?? err?.message ?? '' });
+    await refreshMedia({ silent: true, force: true });
+  } finally {
+    setRemovingMedia(id, false);
   }
 }
 
-async function startPhoneUpload() {
+function startPhonePolling() {
+  if (phonePollTimer) clearInterval(phonePollTimer);
+  phonePollTimer = setInterval(() => {
+    phoneNowTick.value = Date.now();
+    const s = phoneSession.value;
+    if (!s || !props.isOpen || !phoneDialogOpen.value) return;
+    if (Date.now() >= s.expiresAt) return;
+    void refreshMedia({ silent: true, force: true });
+  }, 6000);
+}
+
+function stopPhonePolling() {
+  if (phonePollTimer) {
+    clearInterval(phonePollTimer);
+    phonePollTimer = null;
+  }
+}
+
+async function startPhoneUpload(opts: { force?: boolean } = {}) {
   if (!canUpload.value) return;
+  const force = !!opts.force;
+  if (!force && phoneSession.value && Date.now() < phoneSession.value.expiresAt - 10_000) {
+    return;
+  }
+
+  phoneSessionCreating.value = true;
   try {
     const res = await $fetch<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
       body: { dayDate: props.dateKey }
     });
+
     const cfg = useRuntimeConfig();
     const configuredBase =
       (typeof cfg.public?.phoneUploadBaseUrl === 'string' && cfg.public.phoneUploadBaseUrl.trim())
@@ -420,33 +702,39 @@ async function startPhoneUpload() {
       if (host === 'localhost' || host === '127.0.0.1') {
         phoneLocalhostHintShown = true;
         toast.add({
-          title: 'Tip: localhost won’t work on your phone',
-          description: 'Open the app via your LAN IP (same port) or set NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL.'
+          title: 'Tip: localhost will not open on your phone',
+          description: 'Use your LAN IP with the same port, or set NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL.'
         });
       }
     }
 
     const base = normalizePhoneBaseUrl(configuredBase || window.location.origin);
-
     const abs = new URL(res.uploadUrl, base).toString();
     phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs };
     phoneQr.value = null;
+    phoneNowTick.value = Date.now();
+
     try {
       phoneQr.value = await qrDataUrl(abs, { width: 256 });
     } catch (err: any) {
       toast.add({ title: 'QR code unavailable', description: err?.message ?? '' });
     }
 
-    if (phonePollTimer) clearInterval(phonePollTimer);
-    phonePollTimer = setInterval(() => {
-      const s = phoneSession.value;
-      if (!s || !props.isOpen) return;
-      if (Date.now() >= s.expiresAt) return;
-      void refreshMedia({ silent: true });
-    }, 3000);
+    startPhonePolling();
   } catch (err: any) {
     toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+  } finally {
+    phoneSessionCreating.value = false;
   }
+}
+
+function openPhoneUploadDialog() {
+  phoneDialogOpen.value = true;
+  void startPhoneUpload();
+}
+
+async function regeneratePhoneUploadLink() {
+  await startPhoneUpload({ force: true });
 }
 
 async function copyPhoneLink() {
@@ -460,16 +748,62 @@ async function copyPhoneLink() {
   }
 }
 
+function openOriginal(url: string) {
+  if (!import.meta.client) return;
+  window.open(url, '_blank');
+}
+
 const handleClose = () => {
   emitSaveIfChanged();
   emit('update:isOpen', false);
   emit('close');
 };
 
-function openOriginal(url: string) {
-  if (!import.meta.client) return;
-  window.open(url, '_blank');
-}
+watch(
+  () => authUserId.value,
+  (uid) => {
+    hydrateMediaCache(uid);
+  },
+  { immediate: true }
+);
+
+watch(
+  [() => props.entry, () => props.dateKey, () => props.isOpen],
+  ([entry, _dateKey, openNow]) => {
+    if (!openNow) return;
+
+    const entryText = entry?.text ?? '';
+    if (entryText !== summary.value) summary.value = entryText;
+
+    const entryJournal = entry?.journalEntry ?? '';
+    if (entryJournal !== journalEntry.value) journalEntry.value = entryJournal;
+
+    const entryColor = entry?.color ?? 'neutral';
+    if (entryColor !== color.value) color.value = entryColor;
+  },
+  { immediate: true }
+);
+
+watch(
+  [() => props.isOpen, () => props.dateKey],
+  async ([openNow]) => {
+    if (!openNow) return;
+    await refreshMedia();
+  }
+);
+
+watch(
+  () => phoneDialogOpen.value,
+  (isOpen) => {
+    if (!isOpen) {
+      stopPhonePolling();
+      return;
+    }
+    if (phoneSession.value && !phoneSessionExpired.value) {
+      startPhonePolling();
+    }
+  }
+);
 
 watch(
   () => props.isOpen,
@@ -479,17 +813,11 @@ watch(
       return;
     }
 
-    if (wasOpen && !suppressCloseSave.value) {
-      emitSaveIfChanged();
-    }
+    if (wasOpen && !suppressCloseSave.value) emitSaveIfChanged();
 
     suppressCloseSave.value = false;
-
-    if (phonePollTimer) {
-      clearInterval(phonePollTimer);
-      phonePollTimer = null;
-    }
-
+    phoneDialogOpen.value = false;
+    stopPhonePolling();
     clearAllUploadItemTimers();
   }
 );
@@ -501,167 +829,256 @@ watch(
     title="Journal entry"
     description="Edit the day's summary, mood, and photos."
     :close="false"
-    :ui="{ header: 'sr-only', content: 'p-0 overflow-hidden', body: 'p-0' }"
+    :ui="{ header: 'sr-only', content: modalContentClass, body: 'p-0' }"
   >
     <template #body>
-      <div
-        class="w-full max-h-[85vh] overflow-y-auto pr-2 rounded-[calc(var(--ui-radius)-1px)] bg-default"
-        style="scrollbar-gutter: stable"
-      >
-        <!-- Date Preview Section -->
-        <div class="pb-4 border-b border-default">
-          <div class="flex items-center gap-4">
-            <div class="flex items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
-              {{ dateInfo.dayNum }}
+      <div class="w-full max-h-[85vh] overflow-y-auto rounded-[calc(var(--ui-radius)-1px)] bg-default" style="scrollbar-gutter: stable">
+        <div
+          class="p-4 sm:p-5"
+          :class="hasPhotos ? 'md:grid md:grid-cols-[minmax(0,1fr)_340px] md:gap-5' : 'mx-auto max-w-2xl'"
+        >
+          <div class="min-w-0 space-y-4">
+            <div class="pb-4 border-b border-default">
+              <div class="flex items-center gap-4">
+                <div class="flex items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
+                  {{ dateInfo.dayNum }}
+                </div>
+                <div>
+                  <h3 class="text-xl font-semibold text-default">{{ dateInfo.weekday }}</h3>
+                  <p class="text-sm text-muted">{{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}</p>
+                </div>
+              </div>
             </div>
-            <div>
-              <h3 class="text-xl font-semibold text-default">{{ dateInfo.weekday }}</h3>
-              <p class="text-sm text-muted">{{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}</p>
+
+            <div class="py-4 border-b border-default">
+              <label class="block text-sm font-medium text-default mb-2">Day Mood</label>
+              <div class="flex gap-2">
+                <UButton
+                  v-for="option in moodOptions"
+                  :key="option.value"
+                  :variant="color === option.value ? 'solid' : 'ghost'"
+                  color="neutral"
+                  size="sm"
+                  class="rounded-full transition-colors"
+                  :class="color === option.value ? selectedClass(option.value) : outlineClass(option.value)"
+                  @click="selectColor(option.value)"
+                >
+                  {{ option.label }}
+                </UButton>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Mood Selector -->
-        <div class="py-4 border-b border-default">
-          <label class="block text-sm font-medium text-default mb-2">Day Mood</label>
-          <div class="flex gap-2">
-            <UButton
-              v-for="option in moodOptions"
-              :key="option.value"
-              :variant="color === option.value ? 'solid' : 'ghost'"
-              color="neutral"
-              size="sm"
-              class="rounded-full transition-colors"
-              :class="color === option.value ? selectedClass(option.value) : outlineClass(option.value)"
-              @click="selectColor(option.value)"
-            >
-              {{ option.label }}
-            </UButton>
-          </div>
-        </div>
+            <div class="rounded-xl border border-dashed border-default/70 bg-muted/15 p-4 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="text-sm font-medium text-default">Add photos</div>
+                  <p class="text-xs text-muted mt-1">
+                    {{ hasPhotos ? 'Add more photos from desktop or phone.' : 'Attach photos to this day from desktop or phone.' }}
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-computer" :disabled="!canUpload" @click="openDesktopPicker">
+                    From computer
+                  </UButton>
+                  <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-smartphone" :disabled="!canUpload" @click="openPhoneUploadDialog">
+                    From phone
+                  </UButton>
+                </div>
+              </div>
 
-        <!-- Photos -->
-        <div class="py-4 border-b border-default space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="block text-sm font-medium text-default">Photos</label>
-            <div class="flex gap-2">
-              <UButton size="xs" color="neutral" variant="soft" :disabled="!canUpload" @click="openDesktopPicker">
-                Upload from computer
-              </UButton>
-              <UButton size="xs" color="neutral" variant="soft" :disabled="!canUpload" @click="startPhoneUpload">
-                Upload from phone
-              </UButton>
-            </div>
-          </div>
-
-          <input ref="desktopPicker" type="file" class="hidden" accept="image/*" multiple @change="onDesktopFilesPicked">
-
-          <div v-if="!canUpload" class="text-xs text-muted">
-            Uploads are disabled in demo mode.
-          </div>
-
-          <div v-if="mediaLoading" class="text-sm text-muted">Loading photos…</div>
-          <div v-else-if="mediaError" class="text-sm text-red-500">{{ mediaError }}</div>
-          <div v-else-if="mediaItems.length === 0" class="text-sm text-muted">No photos yet.</div>
-          <div v-else class="grid grid-cols-3 gap-2">
-            <div v-for="m in mediaItems" :key="m.id" class="group relative">
-              <button
-                type="button"
-                class="w-full aspect-square overflow-hidden rounded-lg border border-default bg-muted/20"
-                @click="openOriginal(m.originalUrl)"
+              <input
+                ref="desktopPicker"
+                type="file"
+                accept="image/*"
+                multiple
+                class="absolute pointer-events-none w-px h-px opacity-0 -z-10"
+                @change="onDesktopFilesPicked"
               >
-                <img :src="m.thumbUrl" alt="" class="w-full h-full object-cover" loading="lazy">
-              </button>
-              <button
-                type="button"
-                class="absolute top-1 right-1 hidden group-hover:block text-xs px-2 py-1 rounded bg-black/70 text-white"
-                @click.stop="removeMedia(m.id)"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
 
-          <div v-if="uploadItems.length > 0" class="space-y-2">
-            <div v-for="u in uploadItems" :key="u.localId" class="p-2 rounded-lg border border-default">
+              <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
+              <div v-else-if="!hasPhotos && mediaLoading" class="text-xs text-muted">Loading photos…</div>
+              <div v-else-if="!hasPhotos && mediaError" class="text-xs text-red-500">{{ mediaError }}</div>
+              <div v-else-if="!hasPhotos" class="text-xs text-muted">No photos yet for this day.</div>
+            </div>
+
+            <div v-if="uploadItems.length > 0" class="rounded-xl border border-default p-3 space-y-3">
               <div class="flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="text-sm text-default truncate">{{ u.originalName }}</div>
-                  <div class="text-xs text-muted">
-                    <span v-if="u.status === 'queued'">Queued</span>
-                    <span v-else-if="u.status === 'preparing'">Preparing…</span>
-                    <span v-else-if="u.status === 'uploading'">Uploading…</span>
-                    <span v-else-if="u.status === 'attaching'">Saving…</span>
-                    <span v-else-if="u.status === 'done'">Done</span>
-                    <span v-else>Failed</span>
-                  </div>
+                <div>
+                  <div class="text-sm font-medium text-default">Upload queue</div>
+                  <div class="text-xs text-muted">{{ uploadSummaryText }}</div>
                 </div>
                 <div class="flex items-center gap-2">
-                  <UButton v-if="u.status === 'failed'" size="xs" color="neutral" variant="soft" @click="retryUpload(u)">
-                    Retry
+                  <UButton
+                    v-if="uploadCounters.failed > 0"
+                    size="xs"
+                    color="neutral"
+                    variant="soft"
+                    icon="i-lucide-rotate-cw"
+                    @click="retryFailedUploads"
+                  >
+                    Retry failed
+                  </UButton>
+                  <UButton
+                    v-if="uploadCounters.done > 0"
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-lucide-check-check"
+                    @click="dismissCompletedUploads"
+                  >
+                    Clear done
                   </UButton>
                 </div>
               </div>
 
-              <div v-if="u.status === 'uploading' || u.status === 'attaching' || u.status === 'done'" class="mt-2 space-y-1">
-                <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
-              </div>
-              <div v-if="u.error" class="mt-2 text-xs text-red-500">{{ u.error }}</div>
-            </div>
-          </div>
+              <UProgress :value="uploadOverallProgress" />
 
-          <div v-if="phoneSession" class="p-3 rounded-lg border border-default bg-muted/10">
-            <div class="text-sm font-medium text-default">Phone upload link</div>
-            <div class="text-xs text-muted">
-              Expires at {{ new Date(phoneSession.expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) }}
-            </div>
-            <div class="mt-3 flex gap-3 items-start">
-              <img v-if="phoneQr" :src="phoneQr" alt="QR code" class="w-28 h-28 rounded bg-white p-1">
-              <div class="flex-1 space-y-2">
-                <UInput :model-value="phoneSession.absoluteUrl" readonly size="sm" />
-                <div class="flex gap-2">
-                  <UButton size="xs" color="neutral" variant="soft" @click="copyPhoneLink">Copy link</UButton>
-                  <UButton size="xs" color="neutral" variant="soft" :to="phoneSession.absoluteUrl" target="_blank">
-                    Open
-                  </UButton>
+              <div class="space-y-2 max-h-52 overflow-auto pr-1">
+                <div v-for="u in uploadItems" :key="u.localId" class="rounded-lg border border-default p-2.5 bg-muted/10">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-sm text-default truncate">{{ u.originalName }}</div>
+                      <div class="text-xs text-muted">{{ uploadStatusLabel(u) }}</div>
+                    </div>
+                    <UBadge :color="uploadStatusColor(u)" variant="soft">{{ u.status }}</UBadge>
+                  </div>
+
+                  <div v-if="u.status !== 'queued' && u.status !== 'preparing'" class="mt-2">
+                    <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
+                  </div>
+
+                  <div v-if="u.error" class="mt-2 text-xs text-red-500">{{ u.error }}</div>
+                  <div v-if="u.status === 'failed'" class="mt-2">
+                    <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" @click="retryUpload(u)">
+                      Retry
+                    </UButton>
+                  </div>
                 </div>
-                <div class="text-xs text-muted">Desktop updates automatically while this modal stays open.</div>
+              </div>
+            </div>
+
+            <div class="space-y-4 pt-1">
+              <div>
+                <label class="block text-sm font-medium text-default mb-2">Day Summary</label>
+                <UTextarea
+                  v-model="summary"
+                  placeholder="How was your day in a few words..."
+                  :rows="3"
+                  autoresize
+                  autofocus
+                  class="w-full"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium text-default mb-2">Journal Entry</label>
+                <UTextarea
+                  v-model="journalEntry"
+                  placeholder="Write your full journal entry here... You can use **markdown** for formatting."
+                  :rows="10"
+                  autoresize
+                  class="w-full"
+                />
               </div>
             </div>
           </div>
+
+          <aside v-if="hasPhotos" class="pt-2 md:pt-0 md:pl-1">
+            <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
+              <div class="flex items-center justify-between">
+                <div class="text-sm font-medium text-default">Photos</div>
+                <div class="text-xs text-muted">{{ mediaItems.length }}</div>
+              </div>
+
+              <div v-if="mediaLoading && mediaItems.length === 0" class="text-xs text-muted">Loading photos…</div>
+              <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
+
+              <div v-if="mediaItems.length > 0" class="grid grid-cols-2 gap-2">
+                <div v-for="(m, index) in mediaItems" :key="m.id" class="relative group">
+                  <button
+                    type="button"
+                    class="w-full aspect-square overflow-hidden rounded-lg border border-default bg-muted/20"
+                    @click="openOriginal(withCacheVersion(m.originalUrl, m.createdAt))"
+                  >
+                    <img
+                      :src="withCacheVersion(m.thumbUrl, m.createdAt)"
+                      alt=""
+                      class="w-full h-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                      :fetchpriority="index < 4 ? 'high' : 'auto'"
+                    >
+                  </button>
+
+                  <button
+                    type="button"
+                    class="absolute top-1.5 right-1.5 flex items-center justify-center w-6 h-6 rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
+                    :disabled="isRemovingMedia(m.id)"
+                    :aria-label="`Remove photo ${index + 1}`"
+                    @click.stop="removeMedia(m.id)"
+                  >
+                    <UIcon v-if="!isRemovingMedia(m.id)" name="i-lucide-x" class="w-3.5 h-3.5" />
+                    <UIcon v-else name="i-lucide-loader-2" class="w-3.5 h-3.5 animate-spin" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
         </div>
 
-        <!-- Content Section -->
-        <div class="pt-4 space-y-4">
-          <!-- Day Summary -->
-          <div>
-            <label class="block text-sm font-medium text-default mb-2">Day Summary</label>
-            <UTextarea
-              v-model="summary"
-              placeholder="How was your day in a few words..."
-              :rows="3"
-              autoresize
-              autofocus
-              class="w-full"
-            />
-          </div>
-
-          <!-- Journal Entry -->
-          <div>
-            <label class="block text-sm font-medium text-default mb-2">Journal Entry</label>
-            <UTextarea
-              v-model="journalEntry"
-              placeholder="Write your full journal entry here... You can use **markdown** for formatting."
-              :rows="10"
-              autoresize
-              class="w-full"
-            />
-          </div>
-        </div>
-
-        <div class="flex justify-end px-4 py-3 border-t border-default bg-default">
+        <div class="flex justify-end px-4 sm:px-5 py-3 border-t border-default bg-default">
           <UButton color="primary" @click="handleClose">
             Done
+          </UButton>
+        </div>
+      </div>
+    </template>
+  </UModal>
+
+  <UModal
+    v-model:open="phoneDialogOpen"
+    title="Upload from phone"
+    description="Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates."
+    :ui="{ content: 'sm:max-w-lg' }"
+  >
+    <template #body>
+      <div class="space-y-4">
+        <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
+          <UIcon name="i-lucide-loader-2" class="w-4 h-4 animate-spin" />
+          Creating secure upload link…
+        </div>
+
+        <template v-else-if="phoneSession">
+          <div class="text-xs text-muted">
+            <span v-if="phoneSessionExpired">This link has expired.</span>
+            <span v-else>
+              Expires at
+              {{ new Date(phoneSession.expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) }}
+            </span>
+          </div>
+
+          <div class="flex items-start gap-3">
+            <img v-if="phoneQr" :src="phoneQr" alt="QR code" class="w-28 h-28 rounded bg-white p-1 border border-default">
+            <div class="flex-1 space-y-2">
+              <UInput :model-value="phoneSession.absoluteUrl" readonly size="sm" />
+              <div class="flex flex-wrap gap-2">
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-copy" @click="copyPhoneLink">
+                  Copy
+                </UButton>
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-external-link" :to="phoneSession.absoluteUrl" target="_blank">
+                  Open
+                </UButton>
+                <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+                  Regenerate
+                </UButton>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <div class="flex justify-end">
+          <UButton color="neutral" variant="soft" @click="phoneDialogOpen = false">
+            Close
           </UButton>
         </div>
       </div>
