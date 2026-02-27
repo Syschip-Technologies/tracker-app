@@ -162,6 +162,10 @@ const hasJournalEntry = computed(() => {
   const journal = props.entry?.journalEntry?.trim() ?? '';
   return journal.length > 0;
 });
+
+const hasPhotos = computed(() => {
+  return (props.entry?.mediaCount ?? 0) > 0;
+});
 </script>
 
 <template>
@@ -181,11 +185,20 @@ const hasJournalEntry = computed(() => {
     <!-- Card header -->
     <div class="flex items-center justify-between gap-2 pb-2">
       <span class="text-xs font-medium">{{ headerLabel }}</span>
-      <UIcon
-        v-if="hasJournalEntry"
-        name="i-lucide-notebook-text"
-        aria-hidden="true"
-      />
+      <div class="flex items-center gap-1.5">
+        <UIcon
+          v-if="hasPhotos"
+          name="i-lucide-image"
+          class="text-[13px] text-muted"
+          aria-hidden="true"
+        />
+        <UIcon
+          v-if="hasJournalEntry"
+          name="i-lucide-notebook-pen"
+          class="text-[13px] text-muted"
+          aria-hidden="true"
+        />
+      </div>
     </div>
 
     <!-- Entry text -->
