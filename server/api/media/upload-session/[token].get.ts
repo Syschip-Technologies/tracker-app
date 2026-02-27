@@ -1,0 +1,14 @@
+import { disableCache } from '~~/server/utils/auth';
+import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
+
+export default defineEventHandler(async (event) => {
+  const token = getRouterParam(event, 'token');
+  const session = requireValidMediaUploadToken(token);
+
+  disableCache(event);
+  return {
+    dayDate: session.dayDate,
+    expiresAt: session.expiresAt
+  };
+});
+

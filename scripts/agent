@@ -3,11 +3,14 @@ set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# If this script is run from within a slot worktree (e.g. tracker-app/_wt/w1),
-# treat the integration checkout as the repo root and the parent _wt as WT_BASE.
+# If this script is run from within a slot checkout (e.g. tracker-app/_slots/w1
+# or legacy tracker-app/_wt/w1), treat the integration checkout as the repo root.
 INTEGRATION_ROOT="$SCRIPT_ROOT"
-if [[ "$(basename "$SCRIPT_ROOT")" =~ ^w[0-9]+$ && "$(basename "$(dirname "$SCRIPT_ROOT")")" == "_wt" ]]; then
-  INTEGRATION_ROOT="$(cd "$SCRIPT_ROOT/../.." && pwd)"
+if [[ "$(basename "$SCRIPT_ROOT")" =~ ^w[0-9]+$ ]]; then
+  parent_dir="$(basename "$(dirname "$SCRIPT_ROOT")")"
+  if [[ "$parent_dir" == "_slots" || "$parent_dir" == "_wt" ]]; then
+    INTEGRATION_ROOT="$(cd "$SCRIPT_ROOT/../.." && pwd)"
+  fi
 fi
 
 REPO_ROOT="$INTEGRATION_ROOT"
@@ -15,10 +18,10 @@ cd "$REPO_ROOT"
 
 SLOTS=(w1 w2 w3 w4 w5)
 
-# IMPORTANT: Codex command execution is sandboxed to the current workspace.
-# Worktrees must live *inside* the integration repo to remain writable for Nuxt caches (.nuxt/.cache/etc).
-WT_BASE="${WT_BASE:-"$REPO_ROOT/_wt"}"
-OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+SLOT_BASE="${SLOT_BASE:-${WT_BASE:-"$REPO_ROOT/_slots"}}"
+# Backward-compatible alias for older env wiring.
+WT_BASE="$SLOT_BASE"
+OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
 
 SLOT_BASE_BRANCH_PREFIX="${SLOT_BASE_BRANCH_PREFIX:-slot-ws}"
@@ -207,6 +210,40 @@ EOF
   mv "$tmp_out" "$config_path"
 }
 
+ensure_slot_env_files() {
+  local slot_path="$1"
+  local slot_name
+  slot_name="$(basename "$slot_path")"
+
+  link_if_present() {
+    local name="$1"
+    local src="$REPO_ROOT/$name"
+    local dst="$slot_path/$name"
+
+    [[ -f "$src" ]] || return 0
+
+    if [[ -L "$dst" ]]; then
+      ln -snf "$src" "$dst" >/dev/null 2>&1 || echo "WARN: Failed to relink $dst -> $src" >&2
+      return 0
+    fi
+
+    if [[ -e "$dst" ]]; then
+      if cmp -s "$src" "$dst"; then
+        rm -f "$dst" >/dev/null 2>&1 || true
+      else
+        echo "WARN: Keeping existing $dst (differs from repo root $name)." >&2
+        return 0
+      fi
+    fi
+
+    ln -s "$src" "$dst" >/dev/null 2>&1 || echo "WARN: Failed to link $dst -> $src" >&2
+    echo "Linked $name for $slot_name"
+  }
+
+  link_if_present ".env"
+  link_if_present ".env.local"
+}
+
 slot_port() {
   case "$1" in
     w1) echo "3101" ;;
@@ -367,16 +404,11 @@ You are a Worker agent running inside worktree slot: $slot
    - Wait ~60s before checking logs, then poll as needed (every ~15s) until the server is ready.
 
 3) Verify + iterate (max 2 fix-loops)
-   - In a loop (up to 2 times):
-     a) Run: \`pnpm -s gate\`
-     b) Browser console check (Playwright MCP, headed 1536×768):
-        - Navigate: \`$base_url/app\`
-        - Collect console errors (and warnings if needed) via Playwright MCP console logs.
-     c) Inspect the dev log for NEW errors since starting this end-process (ignore unrelated persistent warnings):
-        - \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\`
-        - Focus on stack traces / ERROR lines / 5xx responses introduced by your change. Do NOT try to “clean up” unrelated baseline warnings (missing envs, module notices) unless they block the ticket.
-     d) If any of the three sources show new errors or gate failures: make a plan, implement fixes, then repeat the loop.
-   - Only exit the loop if either: (1) errors are resolved, or (2) two fix-loops have been tried and errors persist (then surface the remaining issues to the user).
+   - Run verification streams in parallel (do not wait for \`pnpm -s gate\` build to finish before starting UI checks):
+     a) Start \`pnpm -s gate\`.
+     b) In parallel, run Playwright MCP (headed 1536×768) at \`$base_url/app\` and collect console errors/warnings.
+     c) In parallel, inspect dev logs: \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\` (focus on NEW stack traces / ERROR lines / 5xx responses introduced by your change).
+   - If any stream reports failures, fix and rerun all three in parallel (up to 2 loops). Ignore unrelated baseline warnings unless they block the ticket.
 
 4) Open PR: \`./scripts/agent pr $slot\`
 
@@ -618,6 +650,8 @@ cmd_init() {
 
     # Share node_modules from integration checkout to avoid repeated installs per slot.
     # This keeps UI tooling (gate-ui / Playwright MCP) usable immediately in every slot.
+    ensure_slot_env_files "$path"
+
     if [[ -d "$REPO_ROOT/node_modules" && ! -e "$path/node_modules" ]]; then
       ln -s "$REPO_ROOT/node_modules" "$path/node_modules"
       echo "Linked node_modules for $s"
@@ -761,6 +795,7 @@ cmd_start() {
   if [[ -f "$REPO_ROOT/STRUCTURE.md" && ! -f "$wt_path/STRUCTURE.md" ]]; then
     cp "$REPO_ROOT/STRUCTURE.md" "$wt_path/STRUCTURE.md" 2>/dev/null || true
   fi
+  ensure_slot_env_files "$wt_path"
 
   write_slot_override "$slot" "$ticket_file"
 
@@ -829,6 +864,7 @@ cmd_dev() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  ensure_slot_env_files "$wt_path"
 
   local port base_url dev_log_file
   port="$(slot_port "$slot")"
@@ -875,6 +911,10 @@ cmd_resume() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  local model effort
+  model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
+  [[ -n "$model" ]] || model="gpt-5.2"
+  effort="${CODEX_WORKER_REASONING_EFFORT:-${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
   local port base_url artifacts_dir dev_log_file
   port="$(slot_port "$slot")"
   base_url="http://127.0.0.1:$port"
@@ -884,16 +924,29 @@ cmd_resume() {
   cache_xdg="$wt_path/.cache/xdg"
   mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
   # Resume the most recent interactive session for this slot to preserve context.
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-    codex resume --last --cd "$wt_path"
+  if is_valid_reasoning_effort "$effort"; then
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex resume --last -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path"
+  else
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex resume --last -m "$model" --cd "$wt_path"
+  fi
 }
 
 cmd_resume_planner() {
   need codex
   write_planner_override
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
+  local model effort
+  model="${CODEX_PLANNER_MODEL:-${AGENT_PLANNER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
+  [[ -n "$model" ]] || model="gpt-5.2"
+  effort="${CODEX_PLANNER_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
   # Resume the most recent Planner interactive session (keeps planning context).
-  CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last --cd "$REPO_ROOT"
+  if is_valid_reasoning_effort "$effort"; then
+    CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$REPO_ROOT"
+  else
+    CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last -m "$model" --cd "$REPO_ROOT"
+  fi
 }
 
 cmd_sync() {

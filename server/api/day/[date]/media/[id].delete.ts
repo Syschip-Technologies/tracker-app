@@ -1,0 +1,42 @@
+import { createError } from 'h3';
+import { blob } from 'hub:blob';
+import { and, eq } from 'drizzle-orm';
+import { getDb } from '~~/server/db/client';
+import { dayMedia } from '~~/server/db/schema';
+import { detachMediaFromDay } from '~~/server/db/repositories/media';
+import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
+import { disableCache, requireUserId } from '~~/server/utils/auth';
+
+export default defineEventHandler(async (event) => {
+  const userId = await requireUserId(event);
+  const date = getRouterParam(event, 'date');
+  const id = getRouterParam(event, 'id');
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid date' });
+  }
+  if (!id) {
+    throw createError({ statusCode: 400, statusMessage: 'Missing media id' });
+  }
+
+  const db = getDb();
+  const existing = await db
+    .select({ mediaId: dayMedia.mediaId })
+    .from(dayMedia)
+    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, date), eq(dayMedia.mediaId, id)))
+    .limit(1)
+    .get();
+  const typedExisting = existing as { mediaId: string } | undefined;
+  if (!typedExisting?.mediaId) {
+    throw createError({ statusCode: 404, statusMessage: 'Not found' });
+  }
+
+  const { deleted } = await detachMediaFromDay(userId, date, id);
+  if (deleted) {
+    await blob.delete([deleted.originalPathname, deleted.thumbPathname]).catch(() => {});
+  }
+
+  invalidateAppDataCache(userId);
+  invalidateJournalMetaCache(userId);
+  disableCache(event);
+  return { ok: true };
+});
