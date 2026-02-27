@@ -22,7 +22,6 @@ export default createConfigForNuxt(
 
       // Worktrees / agent ops
       '_slots/**',
-      '_wt/**',
       '_ops/**',
       '--host/**',
       '--port/**',
@@ -58,4 +57,3 @@ export default createConfigForNuxt(
     },
   },
 )
-
