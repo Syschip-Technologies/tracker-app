@@ -375,12 +375,12 @@ function displayMeasurement(habit: any) {
 
           <section class="space-y-2">
             <UCollapsible class="flex flex-col gap-2">
-              <template #default="{ open }">
+              <template #default="{ open: archivedOpen }">
                 <UButton
                   color="neutral"
                   variant="ghost"
                   class="justify-start px-0 hover:bg-transparent"
-                  :trailing-icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                  :trailing-icon="archivedOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
                 >
                   <h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Archived Habits</h3>
                 </UButton>
