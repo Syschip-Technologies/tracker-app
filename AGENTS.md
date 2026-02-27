@@ -61,6 +61,8 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 ### CRITICAL LAST STEPS
 
+0. During verification, run checks in parallel where feasible: keep dev server/log tail active, run Playwright MCP console/UI checks, and run `pnpm -s gate` concurrently (don’t block UI checks on full build completion).
+
 1. Check dev_logs.log (which is the written output of pnpm dev) at the end of every turn. If you see new errors/warning or unexpected output - patiently iterate it on it by 1. Making a plan using to-do list to identifying the root cause of the problem 2. fixing it based on the principles outlined below 3. Checking dev_logs.log again to check if it has been resolved. 
    Keep iterating on the errors observed in dev_logs.log until all errors are resolved, while being patient to understand the root cause of the problem and building a better understanding with each subsequent error. Keep attempting to resolve unless all viable approaches have been attempted, or out-of-codebase/user changes are needed.
 2. After completing edits, as a last step, create an atomic commit:

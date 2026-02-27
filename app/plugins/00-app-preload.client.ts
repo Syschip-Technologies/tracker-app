@@ -1,5 +1,13 @@
 export default defineNuxtPlugin(() => {
   if (import.meta.client) {
+    // Public phone-upload page should stay minimal and must not trigger app-shell preloads.
+    // It intentionally runs without auth and will otherwise spam 401s (and slow down the page).
+    try {
+      if (window.location.pathname.startsWith('/u/')) return
+    } catch {
+      // ignore
+    }
+
     // In dev, the client runtime (HMR/reconnect) can sometimes re-evaluate plugins.
     // Ensure preloading is strictly once per page lifetime to avoid refetch bursts.
     if ((window as any).__trackerAppPreloadOnce) return

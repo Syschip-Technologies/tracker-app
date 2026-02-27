@@ -1,0 +1,389 @@
+<script setup lang="ts">
+import { makeJpegThumbnail, normalizeOriginalImage } from '~~/app/utils/mediaClient';
+
+definePageMeta({
+  layout: false
+});
+
+type SessionInfo = {
+  dayDate: string;
+  expiresAt: number;
+};
+
+type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'done' | 'failed';
+
+type UploadItem = {
+  id: string;
+  file: File;
+  name: string;
+  status: UploadStatus;
+  progress: number;
+  error: string | null;
+  attempts: number;
+  preparedOriginal: File | null;
+  preparedThumb: File | null;
+};
+
+const route = useRoute();
+const token = computed(() => String(route.params.token || ''));
+
+const { data: session, pending: sessionPending, error: sessionError, refresh: refreshSession } = await useAsyncData(
+  () => `media-upload-session:${token.value}`,
+  async () => {
+    return await $fetch<SessionInfo>(`/api/media/upload-session/${encodeURIComponent(token.value)}`);
+  },
+  { watch: [token] }
+);
+
+const picker = ref<HTMLInputElement | null>(null);
+const uploads = ref<UploadItem[]>([]);
+const queueRunning = ref(false);
+const banner = ref<string | null>(null);
+const uploadsAnchor = ref<HTMLElement | null>(null);
+
+function makeId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForOnline() {
+  if (!import.meta.client) return;
+  if (navigator.onLine) return;
+  banner.value = 'You appear to be offline. Waiting to resume uploads…';
+  await new Promise<void>((resolve) => {
+    const onOnline = () => {
+      window.removeEventListener('online', onOnline);
+      resolve();
+    };
+    window.addEventListener('online', onOnline, { once: true });
+  });
+  banner.value = null;
+}
+
+function openPicker() {
+  const el = picker.value;
+  if (!el) return;
+  // Some mobile browsers behave better with showPicker.
+  const maybeShowPicker = (el as HTMLInputElement & { showPicker?: () => void }).showPicker;
+  if (typeof maybeShowPicker === 'function') {
+    maybeShowPicker.call(el);
+    return;
+  }
+  el.click();
+}
+
+function retrySessionLink() {
+  void refreshSession();
+}
+
+function onPicked(e: Event) {
+  try {
+    banner.value = null;
+    const input = e.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length) return;
+
+    const MAX_FILES = 12;
+    const slice = files.slice(0, MAX_FILES);
+    if (files.length > slice.length) {
+      banner.value = `Only the first ${MAX_FILES} photos were queued.`;
+    }
+
+    for (const file of slice) {
+      uploads.value.push({
+        id: makeId(),
+        file,
+        name: file.name || 'photo',
+        status: 'queued',
+        progress: 0,
+        error: null,
+        attempts: 0,
+        preparedOriginal: null,
+        preparedThumb: null
+      });
+    }
+
+    void nextTick(() => {
+      uploadsAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    void runQueue();
+  } catch (err: any) {
+    banner.value = err?.message ?? 'Could not queue files.';
+  }
+}
+
+function postFormDataWithProgress<T>(url: string, formData: FormData, onProgress: (pct: number) => void) {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    // responseType=json is flaky across some older WebViews; parse manually.
+    xhr.responseType = 'text';
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const text = xhr.responseText || '';
+          resolve((text ? JSON.parse(text) : null) as T);
+        } catch {
+          // Fall back to empty object so callers can produce a useful error.
+          resolve({} as T);
+        }
+        return;
+      }
+      const raw = xhr.responseText || '';
+      try {
+        const parsed = raw ? JSON.parse(raw) : null;
+        const msg =
+          (parsed && (parsed.statusMessage || parsed.message || parsed.error)) ||
+          xhr.statusText ||
+          'Upload failed';
+        const err = new Error(String(msg)) as Error & { status?: number };
+        err.status = xhr.status;
+        reject(err);
+      } catch {
+        const err = new Error(raw || xhr.statusText || 'Upload failed') as Error & { status?: number };
+        err.status = xhr.status;
+        reject(err);
+      }
+    };
+    xhr.onerror = () => reject(new Error('Network error'));
+    xhr.ontimeout = () => reject(new Error('Timed out'));
+    xhr.timeout = 120_000;
+    xhr.send(formData);
+  });
+}
+
+async function prepareOne(item: UploadItem) {
+  item.status = 'preparing';
+  item.error = null;
+  item.progress = 0;
+  item.attempts = 0;
+
+  try {
+    const original = await normalizeOriginalImage(item.file);
+    if (original.size > 8 * 1024 * 1024) {
+      throw new Error('Original is larger than 8MB');
+    }
+    const thumb = await makeJpegThumbnail(original);
+
+    item.preparedOriginal = original;
+    item.preparedThumb = thumb;
+    item.status = 'ready';
+  } catch (err: any) {
+    item.status = 'failed';
+    item.error = err?.message ?? 'Prepare failed';
+  }
+}
+
+async function uploadOne(item: UploadItem) {
+  const MAX_ATTEMPTS = 3;
+  const url = `/api/media/upload-session/${encodeURIComponent(token.value)}/upload`;
+
+  const original = item.preparedOriginal;
+  const thumb = item.preparedThumb;
+  if (!original || !thumb) {
+    item.status = 'failed';
+    item.error = 'Not prepared';
+    return;
+  }
+
+  item.status = 'uploading';
+  item.error = null;
+  item.progress = 0;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    item.attempts = attempt;
+
+    if (import.meta.client && navigator.onLine === false) {
+      await waitForOnline();
+    }
+
+    try {
+      const form = new FormData();
+      form.append('original', original, original.name);
+      form.append('thumb', thumb, thumb.name);
+
+      const res = await postFormDataWithProgress<{ ok: boolean; error?: string }>(url, form, (p) => (item.progress = p));
+
+      if (!res?.ok) {
+        throw new Error(res?.error || 'Upload failed');
+      }
+
+      item.status = 'done';
+      item.progress = 100;
+      item.error = null;
+      return;
+    } catch (err: any) {
+      const status = err?.status as number | undefined;
+      const message = err?.message ?? 'Upload failed';
+
+      // Token invalid/expired should stop the batch immediately.
+      if (status === 410 || String(message).toLowerCase().includes('expired')) {
+        banner.value = 'This upload link expired. Go back to your desktop to generate a new link.';
+        item.status = 'failed';
+        item.error = message;
+        return;
+      }
+
+      if (attempt >= MAX_ATTEMPTS) {
+        item.status = 'failed';
+        item.error = message;
+        return;
+      }
+
+      // Retry with exponential backoff + jitter for intermittent connections.
+      item.error = `Retrying (${attempt + 1}/${MAX_ATTEMPTS})…`;
+      const baseDelay = 600 * Math.pow(2, attempt - 1);
+      const jitter = Math.random() * 250;
+      await sleep(Math.min(8000, baseDelay + jitter));
+      item.progress = 0;
+    }
+  }
+}
+
+async function runQueue() {
+  if (queueRunning.value) return;
+  queueRunning.value = true;
+  try {
+    banner.value = null;
+
+    while (true) {
+      const queued = uploads.value.filter((u) => u.status === 'queued');
+      if (queued.length > 0) {
+        // Preflight all selected photos first (convert + thumbnail) before uploading anything.
+        for (const item of queued) {
+          await prepareOne(item);
+        }
+
+        const anyPrepFailed = queued.some((u) => u.status === 'failed');
+        if (anyPrepFailed) {
+          banner.value = 'Some photos could not be prepared. Fix failed items and retry; nothing was uploaded yet.';
+          return;
+        }
+      }
+
+      const nextReady = uploads.value.find((u) => u.status === 'ready');
+      if (!nextReady) break;
+      await uploadOne(nextReady);
+    }
+  } finally {
+    queueRunning.value = false;
+  }
+}
+
+function retry(item: UploadItem) {
+  if (item.status !== 'failed') return;
+  item.error = null;
+  item.progress = 0;
+  item.attempts = 0;
+  if (item.preparedOriginal && item.preparedThumb) {
+    item.status = 'ready';
+  } else {
+    item.status = 'queued';
+  }
+  void runQueue();
+}
+
+const expiresLabel = computed(() => {
+  const s = session.value;
+  if (!s) return '';
+  return new Date(s.expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+});
+</script>
+
+<template>
+  <div class="min-h-screen bg-default text-default">
+    <div class="max-w-xl mx-auto px-4 py-6">
+      <div class="space-y-1">
+        <div class="text-xl font-semibold">Upload photos</div>
+        <div v-if="session?.dayDate" class="text-sm text-muted">
+          For {{ session.dayDate }} • Link expires at {{ expiresLabel }}
+        </div>
+      </div>
+
+      <div class="mt-5">
+        <div v-if="sessionPending" class="text-sm text-muted">Validating link…</div>
+
+        <div v-else-if="sessionError" class="space-y-3">
+          <div class="text-sm text-red-500">This upload link is expired or invalid.</div>
+          <button class="px-3 py-2 rounded-md border border-default text-sm" type="button" @click="retrySessionLink">
+            Retry
+          </button>
+        </div>
+
+        <div v-else class="space-y-4">
+          <p class="text-sm text-muted">
+            Choose photos and keep this tab open until uploads finish.
+          </p>
+
+          <p v-if="banner" class="text-sm text-amber-700 dark:text-amber-300">{{ banner }}</p>
+
+          <div class="flex items-center gap-3">
+            <input
+              ref="picker"
+              type="file"
+              class="sr-only"
+              accept="image/*"
+              multiple
+              @change="onPicked"
+            >
+            <button
+              class="px-4 py-2 rounded-lg bg-primary text-inverted text-sm font-medium disabled:opacity-60"
+              type="button"
+              :disabled="!!sessionError || sessionPending"
+              @click="openPicker"
+            >
+              Choose photos
+            </button>
+            <div v-if="queueRunning" class="text-xs text-muted">Uploading…</div>
+          </div>
+
+          <div ref="uploadsAnchor" />
+
+          <div v-if="uploads.length > 0" class="space-y-3">
+            <div v-for="u in uploads" :key="u.id" class="p-3 rounded-lg border border-default">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+            <div class="text-sm truncate">{{ u.name }}</div>
+            <div class="text-xs text-muted mt-0.5">
+              <span v-if="u.status === 'queued'">Queued</span>
+              <span v-else-if="u.status === 'preparing'">Preparing…</span>
+              <span v-else-if="u.status === 'ready'">Ready</span>
+              <span v-else-if="u.status === 'uploading'">Uploading…</span>
+              <span v-else-if="u.status === 'done'">Done</span>
+              <span v-else>Failed</span>
+            </div>
+          </div>
+                <button
+                  v-if="u.status === 'failed'"
+                  class="px-2 py-1 rounded-md border border-default text-xs"
+                  type="button"
+                  @click="retry(u)"
+                >
+                  Retry
+                </button>
+              </div>
+
+              <div class="mt-2">
+                <div class="h-2 w-full rounded bg-muted/40 overflow-hidden">
+                  <div class="h-full bg-primary" :style="{ width: `${u.progress}%` }" />
+                </div>
+                <div class="mt-1 text-[11px] text-muted">{{ u.progress }}%</div>
+              </div>
+
+              <div v-if="u.error" class="mt-2 text-xs text-red-500 whitespace-pre-wrap">{{ u.error }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
