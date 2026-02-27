@@ -21,17 +21,21 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [--allow-typecheck-fail|--skip-typecheck]
+  pnpm -s gate [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
+  --allow-lint-fail       Run lint but do not fail the gate if it fails (prints warnings).
+  --skip-lint             Alias for --allow-lint-fail.
   --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
   --skip-typecheck        Alias for --allow-typecheck-fail.
 EOF
 }
 
+SKIP_LINT=0
 SKIP_TYPECHECK=0
 for arg in "$@"; do
   case "$arg" in
+    --allow-lint-fail|--skip-lint) SKIP_LINT=1 ;;
     --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown arg: $arg"; usage; exit 2 ;;
@@ -47,7 +51,16 @@ echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
 echo "== gate: lint =="
-pnpm -s lint
+if pnpm -s lint; then
+  echo "OK: lint passed"
+else
+  if [[ "$SKIP_LINT" == "1" ]]; then
+    echo "WARN: lint failed (skipped)." >&2
+  else
+    echo "Lint failed (required). Re-run with --skip-lint to bypass temporarily." >&2
+    exit 1
+  fi
+fi
 
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
@@ -65,4 +78,3 @@ echo "== gate: build =="
 pnpm -s build
 
 echo "OK: gate passed"
-

@@ -25,11 +25,11 @@
 - `./scripts/agent status` — show slot → current branch
 
 ## Commands (worker / DoD)
-- `pnpm -s gate` — required gate: typecheck + build
+- `pnpm -s gate` — required gate: lint + typecheck + build
   - If you must allow typecheck failures temporarily: `pnpm -s gate --allow-typecheck-fail`
 - Optional UI quick-check (off by default):
   - `pnpm -s gate T#### --ui-check --base-url http://127.0.0.1:31XX` — runs a short Playwright smoke (fast, critical clicks only) against the running dev server
 
 ## Notes
 - Landing is PR-only. Never merge to `dev` directly.
-- Lint exists (`pnpm -s lint`) but is not part of `gate` right now.
+- Beginner quickstart: `setup/guides/quality-basics.md`

@@ -23,9 +23,11 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [T0001] [--ui-check] [--headed] [--base-url <url>] [--allow-typecheck-fail|--skip-typecheck]
+  pnpm -s gate [T0001] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
+  --allow-lint-fail       Run lint but do not fail the gate if it fails (prints warnings).
+  --skip-lint             Alias for --allow-lint-fail.
   --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
   --skip-typecheck        Alias for --allow-typecheck-fail.
   --ui-check              Run optional Playwright UI smoke after build (default: off).
@@ -34,6 +36,7 @@ Options:
 EOF
 }
 
+SKIP_LINT=0
 SKIP_TYPECHECK=0
 TICKET_ID=""
 UI_CHECK=0
@@ -52,6 +55,7 @@ fi
 while [[ $idx -lt ${#args[@]} ]]; do
   arg="${args[$idx]}"
   case "$arg" in
+    --allow-lint-fail|--skip-lint) SKIP_LINT=1 ;;
     --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
     --ui-check) UI_CHECK=1 ;;
     --headed) HEADED=1 ;;
@@ -81,7 +85,16 @@ echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
 echo "== gate: lint =="
-pnpm -s lint
+if pnpm -s lint; then
+  echo "OK: lint passed"
+else
+  if [[ "$SKIP_LINT" == "1" ]]; then
+    echo "WARN: lint failed (skipped)." >&2
+  else
+    echo "Lint failed (required). Re-run with --skip-lint to bypass temporarily." >&2
+    exit 1
+  fi
+fi
 
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
@@ -109,7 +122,7 @@ BASE_URL="$BASE_URL_ARG"
 INTEGRATION_ROOT="$ROOT"
 if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
   parent_dir="$(basename "$(dirname "$ROOT")")"
-  if [[ "$parent_dir" == "_slots" ]]; then
+  if [[ "$parent_dir" == "_slots" || "$parent_dir" == "_wt" ]]; then
     INTEGRATION_ROOT="$(cd "$ROOT/../.." && pwd)"
   fi
 fi
@@ -118,7 +131,7 @@ OPS_DIR="${OPS_DIR:-"$INTEGRATION_ROOT/_ops"}"
 SLOT_NAME=""
 if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
   parent_dir="$(basename "$(dirname "$ROOT")")"
-  if [[ "$parent_dir" == "_slots" ]]; then
+  if [[ "$parent_dir" == "_slots" || "$parent_dir" == "_wt" ]]; then
     SLOT_NAME="$(basename "$ROOT")"
   fi
 fi

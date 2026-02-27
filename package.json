@@ -13,7 +13,7 @@
     "lint": "bash scripts/lint",
     "typecheck": "nuxt typecheck",
     "gate": "bash scripts/gate",
-    "gate:ui": "bash scripts/gate"
+    "gate:ui": "bash scripts/gate-ui"
   },
   "dependencies": {
     "@libsql/client": "^0.10.0",
