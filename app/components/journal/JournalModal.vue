@@ -881,15 +881,22 @@ watch(
                   </div>
                 </div>
 
-                <div class="shrink-0 rounded-lg border border-default bg-muted/35 dark:bg-muted/55 px-2.5 py-2 text-center">
-                  <div class="text-[11px] font-medium text-default mb-1.5">Add Photos</div>
-                  <div class="flex flex-col items-center justify-center gap-1.5">
-                    <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-computer" :disabled="!canUpload" @click="openDesktopPicker">
-                      From Computer
-                    </UButton>
-                    <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-smartphone" :disabled="!canUpload" @click="openPhoneUploadDialog">
-                      From Phone
-                    </UButton>
+                <div class="shrink-0 rounded-lg border border-default bg-muted/35 dark:bg-muted/55 px-2.5 py-2 w-[19rem] max-w-full">
+                  <div class="grid grid-cols-2 items-stretch gap-2">
+                    <div class="flex items-center justify-center border-r border-default/60 pr-2">
+                      <div class="text-[11px] font-medium leading-tight text-default text-center">
+                        <div>Add</div>
+                        <div>Photos</div>
+                      </div>
+                    </div>
+                    <div class="flex flex-col items-start justify-center gap-1.5 pl-1">
+                      <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-computer" class="w-full justify-start" :disabled="!canUpload" @click="openDesktopPicker">
+                        From Computer
+                      </UButton>
+                      <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-smartphone" class="w-full justify-start" :disabled="!canUpload" @click="openPhoneUploadDialog">
+                        From Phone
+                      </UButton>
+                    </div>
                   </div>
                 </div>
               </div>
