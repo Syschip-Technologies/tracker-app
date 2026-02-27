@@ -1,11 +1,11 @@
 // @ts-check
+
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 
 export default createConfigForNuxt(
   {
-    // "Production-grade, minimal scaffolding" defaults:
-    // - correctness > style
-    // - no auto-formatting via ESLint (use your editor/formatter if desired)
+    // Keep lint focused on correctness and low-churn maintainability.
+    // Formatting is handled by editors/formatters, not ESLint rules.
     features: {
       stylistic: false,
       formatters: false,
@@ -15,24 +15,36 @@ export default createConfigForNuxt(
   {
     name: 'local/ignores',
     ignores: [
-      // Generated output / caches
+      // Nuxt outputs / build artifacts
       '.nuxt/**',
       '.output/**',
       'dist/**',
 
-      // Worktree/agent artifacts
+      // Worktrees / agent ops
       '_slots/**',
-      'LLM/**',
+      '_wt/**',
+      '_ops/**',
+      '--host/**',
+      '--port/**',
+      '--remote=preview/**',
+
+      // Repo-local caches/state
+      '.cache/**',
+      '.data/**',
+      '.home/**',
+      '.xdg-config/**',
+      '.pnpm-store/**',
+      '.wrangler/**',
+      'node_modules/**',
     ],
   },
   {
     name: 'local/overrides',
     rules: {
-      // This repo currently uses `any` in many places; the strict rule creates massive churn
-      // and doesn't improve safety on its own. Keep lint focused on actionable issues.
+      // Allow `any` as an escape hatch at boundaries.
       '@typescript-eslint/no-explicit-any': 'off',
 
-      // Keep unused checks high-signal but low-friction.
+      // High-signal, low-friction unused checks.
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -46,3 +58,4 @@ export default createConfigForNuxt(
     },
   },
 )
+

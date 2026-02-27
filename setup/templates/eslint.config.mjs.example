@@ -17,7 +17,17 @@ export default createConfigForNuxt(
   },
   {
     name: 'local/ignores',
-    ignores: ['.nuxt/**', '.output/**', 'dist/**'],
+    ignores: [
+      // Nuxt outputs / build artifacts
+      '.nuxt/**',
+      '.output/**',
+      'dist/**',
+
+      // Worktrees / agent ops (optional, but safe defaults)
+      '_slots/**',
+      '_wt/**',
+      '_ops/**',
+    ],
   },
   {
     name: 'local/overrides',
