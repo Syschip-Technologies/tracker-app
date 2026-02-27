@@ -27,13 +27,21 @@ export default defineNuxtPlugin(async () => {
   // Ensure auto refresh is off initially (we enable only after a valid session is confirmed)
   try { (supabase.auth as any).stopAutoRefresh?.() } catch { /* ignore */ }
 
+  const isInvalidSessionError = (value: unknown) => {
+    const msg = String((value as any)?.message || value || '')
+    return (
+      /invalid refresh token|refresh token not found|refresh token/i.test(msg) ||
+      /not valid JSON|Unexpected token </i.test(msg)
+    )
+  }
+
   // Initial sync at app boot with graceful handling of invalid/expired refresh tokens
   try {
     const { data, error } = await supabase.auth.getSession()
     const session = data?.session ?? null
 
-    // If Supabase reports a refresh error or we don't have a refresh token, clear local state quietly
-    if (error && /refresh token/i.test(String(error.message))) {
+    // If Supabase reports refresh/session parse errors or we don't have a refresh token, clear local state quietly.
+    if (error && isInvalidSessionError(error)) {
       await clearInvalidLocalSession()
     } else if (session && !session.refresh_token) {
       await clearInvalidLocalSession()
@@ -45,8 +53,7 @@ export default defineNuxtPlugin(async () => {
       }
     }
   } catch (e: any) {
-    const msg = String(e?.message || '')
-    if (/invalid refresh token|refresh token not found/i.test(msg)) {
+    if (isInvalidSessionError(e)) {
       await clearInvalidLocalSession()
     }
     // Otherwise ignore silently on first boot
