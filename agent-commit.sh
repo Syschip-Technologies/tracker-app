@@ -39,7 +39,7 @@ detect_agent() {
 
   # Prefer a stable, human-meaningful id inside worktree slots (e.g. "w1").
   # In worktrees, REPO_ROOT is the worktree root, so we can derive the slot name.
-  if [[ "$REPO_ROOT" =~ /_wt/(w[0-9]+)$ ]]; then
+  if [[ "$REPO_ROOT" =~ /_slots/(w[0-9]+)$ ]]; then
     echo "${BASH_REMATCH[1]}"
     return
   fi

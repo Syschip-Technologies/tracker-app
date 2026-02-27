@@ -4,9 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Worktree-safe location for Playwright browser binaries.
-WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
-OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+# Slot-safe location for Playwright browser binaries.
+SLOT_BASE="${SLOT_BASE:-"$ROOT/_slots"}"
+OPS_DIR="${OPS_DIR:-"$SLOT_BASE/_ops"}"
 BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-"$OPS_DIR/playwright-browsers"}"
 
 BROWSER="${1:-chromium}"

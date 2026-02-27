@@ -18,7 +18,7 @@
 - `./scripts/agent start wN T####` — fallback: start Worker in the current terminal (same behavior, no popup)
 - `./scripts/agent resume wN` — resume the last Worker session for that slot
 - `./scripts/agent resume-planner` — resume the last Planner session (keeps the planning conversation)
-- `./scripts/agent dev wN` — run slot dev server on `:310X` and append logs to `_wt/_ops/dev_logs/wN.log`
+- `./scripts/agent dev wN` — run slot dev server on `:310X` and append logs to `_ops/dev_logs/wN.log`
 - `./scripts/agent sync wN` — merge latest base (`dev`) into the slot branch
 - `./scripts/agent pr wN` — push slot branch and open a PR compare URL
 - `./scripts/agent status` — show slot → current branch
