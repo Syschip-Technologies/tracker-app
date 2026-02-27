@@ -122,7 +122,7 @@ BASE_URL="$BASE_URL_ARG"
 INTEGRATION_ROOT="$ROOT"
 if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
   parent_dir="$(basename "$(dirname "$ROOT")")"
-  if [[ "$parent_dir" == "_slots" || "$parent_dir" == "_wt" ]]; then
+  if [[ "$parent_dir" == "_slots" ]]; then
     INTEGRATION_ROOT="$(cd "$ROOT/../.." && pwd)"
   fi
 fi
@@ -131,7 +131,7 @@ OPS_DIR="${OPS_DIR:-"$INTEGRATION_ROOT/_ops"}"
 SLOT_NAME=""
 if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
   parent_dir="$(basename "$(dirname "$ROOT")")"
-  if [[ "$parent_dir" == "_slots" || "$parent_dir" == "_wt" ]]; then
+  if [[ "$parent_dir" == "_slots" ]]; then
     SLOT_NAME="$(basename "$ROOT")"
   fi
 fi

@@ -63,3 +63,5 @@ database.sql
 /tickets/.reservations
 
 _slots/w1/.data
+
+_slots/w2/.data
