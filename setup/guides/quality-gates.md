@@ -2,6 +2,16 @@
 
 Goal: keep quality checks **high-signal**, **low-churn**, and easy to reuse across projects.
 
+## Need-to-know (beginners)
+
+- Run `pnpm -s gate` before you consider a change “done”.
+- `gate` runs: `lint` → `typecheck` → `build`.
+- If `lint` fails: it’s usually a small, localized fix (unused vars, obvious mistakes).
+- If `typecheck` fails: fix the types (don’t “paper over” with `any` unless it’s a real boundary).
+
+If you’re new to this, start here:
+- `setup/guides/quality-basics.md`
+
 ## Policy (recommended default)
 
 - Lint is for **correctness and maintainability**, not formatting wars.
@@ -13,6 +23,9 @@ Goal: keep quality checks **high-signal**, **low-churn**, and easy to reuse acro
   - Avoid high-friction flags (like `noUncheckedIndexedAccess`) by default unless the team explicitly opts in.
 - Gate is the single command that CI/devs run:
   - `pnpm -s gate` = `lint` → `typecheck` → `build`
+  - Escape hatches (use sparingly):
+    - `pnpm -s gate --skip-lint`
+    - `pnpm -s gate --skip-typecheck`
 
 ## What to copy into a new repo
 

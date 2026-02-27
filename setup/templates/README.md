@@ -41,4 +41,5 @@ Package scripts (recommended):
 See also:
 - `setup/guides/cloudflare-workers-builds.md`
 - `setup/guides/supabase-auth.md`
+- `setup/guides/quality-basics.md`
 - `setup/guides/quality-gates.md`

@@ -23,22 +23,58 @@ mkdir -p "$NUXT_WORKSPACE_DIR/node_modules" >/dev/null 2>&1 || true
 usage() {
   cat <<'EOF'
 Usage:
-  pnpm -s gate [--allow-typecheck-fail|--skip-typecheck]
+  pnpm -s gate [T0001] [--ui-check] [--headed] [--base-url <url>] [--allow-lint-fail|--skip-lint] [--allow-typecheck-fail|--skip-typecheck]
 
 Options:
+  --allow-lint-fail       Run lint but do not fail the gate if it fails (prints warnings).
+  --skip-lint             Alias for --allow-lint-fail.
   --allow-typecheck-fail  Run typecheck but do not fail the gate if it fails (prints warnings).
   --skip-typecheck        Alias for --allow-typecheck-fail.
+  --ui-check              Run optional Playwright UI smoke after build (default: off).
+  --headed                Run UI check headed (only used with --ui-check).
+  --base-url <url>        Base URL for UI check (required with --ui-check).
 EOF
 }
 
+SKIP_LINT=0
 SKIP_TYPECHECK=0
-for arg in "$@"; do
+TICKET_ID=""
+UI_CHECK=0
+HEADED=0
+BASE_URL_ARG=""
+
+args=("$@")
+idx=0
+
+# Optional first positional ticket id.
+if [[ ${#args[@]} -gt 0 && "${args[0]}" =~ ^T[0-9]{4}$ ]]; then
+  TICKET_ID="${args[0]}"
+  idx=1
+fi
+
+while [[ $idx -lt ${#args[@]} ]]; do
+  arg="${args[$idx]}"
   case "$arg" in
+    --allow-lint-fail|--skip-lint) SKIP_LINT=1 ;;
     --allow-typecheck-fail|--skip-typecheck) SKIP_TYPECHECK=1 ;;
+    --ui-check) UI_CHECK=1 ;;
+    --headed) HEADED=1 ;;
+    --base-url)
+      idx=$((idx + 1))
+      BASE_URL_ARG="${args[$idx]:-}"
+      [[ -n "$BASE_URL_ARG" ]] || { echo "Missing value for --base-url" >&2; usage; exit 2; }
+      ;;
     -h|--help) usage; exit 0 ;;
-    *) echo "Unknown arg: $arg"; usage; exit 2 ;;
+    *) echo "Unknown arg: $arg" >&2; usage; exit 2 ;;
   esac
+  idx=$((idx + 1))
 done
+
+if [[ "$UI_CHECK" == "1" && -z "$BASE_URL_ARG" ]]; then
+  echo "ERROR: --ui-check requires an explicit --base-url <url> (no implicit fallback)." >&2
+  echo "Example: pnpm -s gate ${TICKET_ID:-T0001} --ui-check --base-url http://127.0.0.1:3102" >&2
+  exit 2
+fi
 
 echo "== gate: env =="
 echo "ROOT=$ROOT"
@@ -49,7 +85,16 @@ echo "JITI_FS_CACHE=${JITI_FS_CACHE:-}"
 echo "JITI_CACHE=${JITI_CACHE:-}"
 
 echo "== gate: lint =="
-pnpm -s lint
+if pnpm -s lint; then
+  echo "OK: lint passed"
+else
+  if [[ "$SKIP_LINT" == "1" ]]; then
+    echo "WARN: lint failed (skipped)." >&2
+  else
+    echo "Lint failed (required). Re-run with --skip-lint to bypass temporarily." >&2
+    exit 1
+  fi
+fi
 
 echo "== gate: typecheck =="
 if pnpm -s typecheck; then
@@ -66,4 +111,56 @@ fi
 echo "== gate: build =="
 pnpm -s build
 
-echo "OK: gate passed"
+if [[ "$UI_CHECK" != "1" ]]; then
+  echo "OK: gate passed"
+  exit 0
+fi
+
+BASE_URL="$BASE_URL_ARG"
+
+# Resolve shared ops dir (works from integration root and inside slot clone paths).
+INTEGRATION_ROOT="$ROOT"
+if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
+  parent_dir="$(basename "$(dirname "$ROOT")")"
+  if [[ "$parent_dir" == "_slots" ]]; then
+    INTEGRATION_ROOT="$(cd "$ROOT/../.." && pwd)"
+  fi
+fi
+OPS_DIR="${OPS_DIR:-"$INTEGRATION_ROOT/_ops"}"
+
+SLOT_NAME=""
+if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
+  parent_dir="$(basename "$(dirname "$ROOT")")"
+  if [[ "$parent_dir" == "_slots" ]]; then
+    SLOT_NAME="$(basename "$ROOT")"
+  fi
+fi
+
+if [[ -n "$SLOT_NAME" && -d "$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME" ]]; then
+  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME"
+elif [[ -d "$OPS_DIR/auth/pw-mcp-profile/root" ]]; then
+  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile/root"
+else
+  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile"
+fi
+
+ARTIFACTS_ROOT="$OPS_DIR/artifacts/local"
+if [[ -n "$TICKET_ID" ]]; then
+  OUT_DIR="$ARTIFACTS_ROOT/$TICKET_ID/ui-check"
+else
+  OUT_DIR="$ARTIFACTS_ROOT/ui-check"
+fi
+
+HEADED_ARG=""
+if [[ "$HEADED" == "1" ]]; then
+  HEADED_ARG="--headed"
+fi
+
+echo "== gate: ui-check =="
+echo "BASE_URL=$BASE_URL"
+echo "PROFILE_DIR=$PROFILE_DIR"
+echo "OUT_DIR=$OUT_DIR"
+
+node tools/ui-check.mjs --base-url "$BASE_URL" --profile-dir "$PROFILE_DIR" --out-dir "$OUT_DIR" $HEADED_ARG
+
+echo "OK: gate passed (with ui-check)"
