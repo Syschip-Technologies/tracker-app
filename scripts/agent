@@ -3,12 +3,12 @@ set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# If this script is run from within a slot checkout (e.g. tracker-app/_slots/w1
-# or legacy tracker-app/_wt/w1), treat the integration checkout as the repo root.
+# If this script is run from within a slot checkout (e.g. tracker-app/_slots/w1),
+# treat the integration checkout as the repo root.
 INTEGRATION_ROOT="$SCRIPT_ROOT"
 if [[ "$(basename "$SCRIPT_ROOT")" =~ ^w[0-9]+$ ]]; then
   parent_dir="$(basename "$(dirname "$SCRIPT_ROOT")")"
-  if [[ "$parent_dir" == "_slots" || "$parent_dir" == "_wt" ]]; then
+  if [[ "$parent_dir" == "_slots" ]]; then
     INTEGRATION_ROOT="$(cd "$SCRIPT_ROOT/../.." && pwd)"
   fi
 fi
@@ -18,9 +18,7 @@ cd "$REPO_ROOT"
 
 SLOTS=(w1 w2 w3 w4 w5)
 
-SLOT_BASE="${SLOT_BASE:-${WT_BASE:-"$REPO_ROOT/_slots"}}"
-# Backward-compatible alias for older env wiring.
-WT_BASE="$SLOT_BASE"
+SLOT_BASE="${SLOT_BASE:-"$REPO_ROOT/_slots"}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
 
@@ -432,7 +430,7 @@ Usage:
   ./scripts/agent status
 
 Env:
-  WT_BASE=$WT_BASE
+  SLOT_BASE=$SLOT_BASE
   OPS_DIR=$OPS_DIR
   BASE_BRANCH=$(base_branch)
 EOF
@@ -440,7 +438,7 @@ EOF
 
 is_slot_clean_and_free() {
   local slot="$1"
-  local wt_path="$WT_BASE/$slot"
+  local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || return 1
   local br
   br="$(git -C "$wt_path" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
@@ -591,14 +589,14 @@ cmd_start_worker() {
   fi
 
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
-  [[ -d "$WT_BASE/$slot" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
+  [[ -d "$SLOT_BASE/$slot" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
 
   persist_ticket_slot "$tid" "$slot"
 
   local title="${slot}-${tid}"
   local run_cmd
   local wt_path cache_root cache_xdg
-  wt_path="$WT_BASE/$slot"
+  wt_path="$SLOT_BASE/$slot"
   cache_root="$wt_path/.cache"
   cache_xdg="$cache_root/xdg"
 
@@ -624,7 +622,7 @@ cmd_start_worker() {
 cmd_init() {
   need git
   need ln
-  mkdir -p "$WT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$OPS_DIR/dev_logs" "$CODEX_HOME_ROOT"
+  mkdir -p "$SLOT_BASE" "$OPS_DIR/auth" "$OPS_DIR/artifacts" "$OPS_DIR/dev_logs" "$CODEX_HOME_ROOT"
   mkdir -p "$TICKETS_DIR"
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
 
@@ -633,7 +631,7 @@ cmd_init() {
   git fetch origin --prune >/dev/null 2>&1 || true
 
   for s in "${SLOTS[@]}"; do
-    local path="$WT_BASE/$s"
+    local path="$SLOT_BASE/$s"
     local slot_branch
     slot_branch="$(slot_base_branch "$s")"
     local slot_home="$CODEX_HOME_ROOT/$s"
@@ -767,7 +765,7 @@ cmd_start() {
 
   local ticket_file wt_path base branch
   ticket_file="$(resolve_ticket_file "$tid")"
-  wt_path="$WT_BASE/$slot"
+  wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
 
   base="$(base_ref)"
@@ -862,7 +860,7 @@ cmd_dev() {
   local slot="${1:-}"
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent dev <w1..w5>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
-  local wt_path="$WT_BASE/$slot"
+  local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
   ensure_slot_env_files "$wt_path"
 
@@ -909,7 +907,7 @@ cmd_resume() {
   local slot="${1:-}"
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent resume <w1..w5>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
-  local wt_path="$WT_BASE/$slot"
+  local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
   local model effort
   model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
@@ -954,7 +952,7 @@ cmd_sync() {
   local slot="${1:-}"
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent sync <w1..w5>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
-  local wt_path="$WT_BASE/$slot"
+  local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
 
   local base
@@ -986,7 +984,7 @@ cmd_pr() {
   [[ -n "$slot" ]] || die "Usage: ./scripts/agent pr <w1..w5>"
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
 
-  local wt_path="$WT_BASE/$slot"
+  local wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
 
   local branch base
@@ -1043,7 +1041,7 @@ cmd_pw_install() {
 cmd_status() {
   need git
   for s in "${SLOTS[@]}"; do
-    local wt_path="$WT_BASE/$s"
+    local wt_path="$SLOT_BASE/$s"
     if [[ ! -d "$wt_path" ]]; then
       echo "$s: (missing)"
       continue

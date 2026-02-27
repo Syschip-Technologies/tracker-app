@@ -2,11 +2,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+INTEGRATION_ROOT="$ROOT"
+if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
+  parent_dir="$(basename "$(dirname "$ROOT")")"
+  if [[ "$parent_dir" == "_slots" ]]; then
+    INTEGRATION_ROOT="$(cd "$ROOT/../.." && pwd)"
+  fi
+fi
+cd "$INTEGRATION_ROOT"
 
-# Worktree-safe location for Playwright browser binaries.
-WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
-OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+OPS_DIR="${OPS_DIR:-"$INTEGRATION_ROOT/_ops"}"
 BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-"$OPS_DIR/playwright-browsers"}"
 
 BROWSER="${1:-chromium}"
