@@ -44,7 +44,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
 
-- For parallel agent work, use **slot clones** and **gates**:
+- For parallel agent work, use **worktree slots** and **gates**:
   - `./scripts/agent init` (one-time): creates `_slots/w1..w5`
   - `./scripts/agent start w2 T0123` then `pnpm -s gate` (optional UI quick-check: `pnpm -s gate T0123 --ui-check --base-url http://127.0.0.1:31XX`)
   - Resume later: `./scripts/agent resume w2`

@@ -35,6 +35,7 @@ export default createConfigForNuxt(
       '.pnpm-store/**',
       '.wrangler/**',
       'node_modules/**',
+      'LLM/**',
     ],
   },
   {
