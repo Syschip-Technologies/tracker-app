@@ -144,7 +144,7 @@ async function main() {
     if (page.url().includes('/login')) {
       const err = new Error(
         `Not authenticated for UI check (redirected to /login).\n` +
-          `Login once via Playwright MCP using the shared profile dir, then rerun gate:ui.\n` +
+          `Login once via Playwright MCP using this profile dir, then rerun: pnpm -s gate --ui-check --base-url <url>.\n` +
           `profileDir=${profileDir}`
       );
       err.code = 'AUTH_REQUIRED';

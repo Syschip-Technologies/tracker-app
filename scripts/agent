@@ -768,7 +768,9 @@ cmd_start() {
   wt_path="$SLOT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Worktree $slot does not exist. Run: ./scripts/agent init"
 
-  base="$(base_ref)"
+  # Slots are isolated clones. Always base ticket branches on the remote base branch
+  # to avoid using a stale local `dev` in the slot clone.
+  base="$(base_branch)"
   git fetch origin --prune >/dev/null 2>&1 || true
   branch="agent/$tid"
 
@@ -777,9 +779,9 @@ cmd_start() {
   if [[ "$current_branch" == "$branch" ]]; then
     echo "Reusing $slot on existing branch $branch"
   else
-    echo "Switching $slot to branch $branch (from $base)"
+    echo "Switching $slot to branch $branch (from origin/$base)"
     git -C "$wt_path" fetch origin --prune >/dev/null 2>&1 || true
-    git -C "$wt_path" checkout -B "$branch" "$base" >/dev/null
+    git -C "$wt_path" checkout -B "$branch" "origin/$base" >/dev/null
   fi
 
   # Note: we DO NOT auto-sync the base branch on worker start.
@@ -956,12 +958,13 @@ cmd_sync() {
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
 
   local base
-  base="$(base_ref)"
+  base="$(base_branch)"
   git fetch origin --prune >/dev/null 2>&1 || true
+  git -C "$wt_path" fetch origin --prune >/dev/null 2>&1 || true
 
-  echo "Merging $base into current branch in $slot..."
+  echo "Merging origin/$base into current branch in $slot..."
   set +e
-  git -C "$wt_path" merge --no-edit --autostash "$base"
+  git -C "$wt_path" merge --no-edit --autostash "origin/$base"
   local rc=$?
   set -e
 

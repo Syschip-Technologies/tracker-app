@@ -2,7 +2,6 @@
   // https://nuxt.com/docs/guide/concepts/typescript
   "extends": "./.nuxt/tsconfig.json",
   "compilerOptions": {
-    // Nuxt defaults `noUncheckedIndexedAccess` to true, which is often high-friction in app code.
     // Keep `strict` enabled, but avoid forcing defensive indexing everywhere by default.
     "noUncheckedIndexedAccess": false
   },

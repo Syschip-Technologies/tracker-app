@@ -37,10 +37,21 @@ detect_agent() {
     return
   fi
 
-  # Prefer a stable, human-meaningful id inside worktree slots (e.g. "w1").
-  # In worktrees, REPO_ROOT is the worktree root, so we can derive the slot name.
+  # Prefer a stable, human-meaningful id inside slot paths (e.g. "w1").
   if [[ "$REPO_ROOT" =~ /_slots/(w[0-9]+)$ ]]; then
     echo "${BASH_REMATCH[1]}"
+    return
+  fi
+
+  # If not in a slot path, prefer a deterministic branch-derived identity.
+  local current_branch
+  current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  if [[ "$current_branch" =~ ^slot-ws/(w[0-9]+)$ ]]; then
+    echo "${BASH_REMATCH[1]}"
+    return
+  fi
+  if [[ "$current_branch" =~ ^agent/(T[0-9]+)$ ]]; then
+    echo "agent-${BASH_REMATCH[1]}"
     return
   fi
 

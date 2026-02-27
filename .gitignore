@@ -25,6 +25,7 @@ logs
 # Agent artifacts
 artifacts
 _slots
+_ops
 playwright/.auth
 .agent-commit.lock
 /.serena/
@@ -60,3 +61,7 @@ database.sql
 
 # Slot reservations (local state)
 /tickets/.reservations
+
+_slots/w1/.data
+
+_slots/w2/.data
