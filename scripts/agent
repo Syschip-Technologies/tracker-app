@@ -367,16 +367,11 @@ You are a Worker agent running inside worktree slot: $slot
    - Wait ~60s before checking logs, then poll as needed (every ~15s) until the server is ready.
 
 3) Verify + iterate (max 2 fix-loops)
-   - In a loop (up to 2 times):
-     a) Run: \`pnpm -s gate\`
-     b) Browser console check (Playwright MCP, headed 1536×768):
-        - Navigate: \`$base_url/app\`
-        - Collect console errors (and warnings if needed) via Playwright MCP console logs.
-     c) Inspect the dev log for NEW errors since starting this end-process (ignore unrelated persistent warnings):
-        - \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\`
-        - Focus on stack traces / ERROR lines / 5xx responses introduced by your change. Do NOT try to “clean up” unrelated baseline warnings (missing envs, module notices) unless they block the ticket.
-     d) If any of the three sources show new errors or gate failures: make a plan, implement fixes, then repeat the loop.
-   - Only exit the loop if either: (1) errors are resolved, or (2) two fix-loops have been tried and errors persist (then surface the remaining issues to the user).
+   - Run verification streams in parallel (do not wait for \`pnpm -s gate\` build to finish before starting UI checks):
+     a) Start \`pnpm -s gate\`.
+     b) In parallel, run Playwright MCP (headed 1536×768) at \`$base_url/app\` and collect console errors/warnings.
+     c) In parallel, inspect dev logs: \`tail -n 200 "$OPS_DIR/dev_logs/$slot.log"\` (focus on NEW stack traces / ERROR lines / 5xx responses introduced by your change).
+   - If any stream reports failures, fix and rerun all three in parallel (up to 2 loops). Ignore unrelated baseline warnings unless they block the ticket.
 
 4) Open PR: \`./scripts/agent pr $slot\`
 
@@ -875,6 +870,10 @@ cmd_resume() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  local model effort
+  model="${CODEX_WORKER_MODEL:-${AGENT_WORKER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
+  [[ -n "$model" ]] || model="gpt-5.2"
+  effort="${CODEX_WORKER_REASONING_EFFORT:-${AGENT_WORKER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
   local port base_url artifacts_dir dev_log_file
   port="$(slot_port "$slot")"
   base_url="http://127.0.0.1:$port"
@@ -884,16 +883,29 @@ cmd_resume() {
   cache_xdg="$wt_path/.cache/xdg"
   mkdir -p "$cache_xdg" >/dev/null 2>&1 || true
   # Resume the most recent interactive session for this slot to preserve context.
-  CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
-    codex resume --last --cd "$wt_path"
+  if is_valid_reasoning_effort "$effort"; then
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex resume --last -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$wt_path"
+  else
+    CODEX_HOME="$CODEX_HOME_ROOT/$slot" XDG_CACHE_HOME="$cache_xdg" JITI_FS_CACHE=0 JITI_CACHE=0 \
+      codex resume --last -m "$model" --cd "$wt_path"
+  fi
 }
 
 cmd_resume_planner() {
   need codex
   write_planner_override
   bootstrap_codex_home "$PLANNER_CODEX_HOME"
+  local model effort
+  model="${CODEX_PLANNER_MODEL:-${AGENT_PLANNER_MODEL_DEFAULT:-$(codex_model_from_global_config)}}"
+  [[ -n "$model" ]] || model="gpt-5.2"
+  effort="${CODEX_PLANNER_REASONING_EFFORT:-${AGENT_PLANNER_REASONING_EFFORT_DEFAULT:-$(codex_reasoning_effort_from_global_config)}}"
   # Resume the most recent Planner interactive session (keeps planning context).
-  CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last --cd "$REPO_ROOT"
+  if is_valid_reasoning_effort "$effort"; then
+    CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last -m "$model" -c "model_reasoning_effort=\"$effort\"" --cd "$REPO_ROOT"
+  else
+    CODEX_HOME="$PLANNER_CODEX_HOME" codex resume --last -m "$model" --cd "$REPO_ROOT"
+  fi
 }
 
 cmd_sync() {

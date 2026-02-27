@@ -23,6 +23,7 @@ export const dayEntrySchema = z.object({
   journalEntry: z.string().optional().nullable(),
   color: dayColorSchema,
   completedHabits: z.array(habitIdSchema).default([]),
+  mediaCount: z.number().int().nonnegative().default(0),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema
 });

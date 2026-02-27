@@ -1,5 +1,5 @@
 import { getDb } from '../client';
-import { dayHabits, days, habits } from '../schema';
+import { dayHabits, dayMedia, days, habits } from '../schema';
 import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
@@ -64,7 +64,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
 
   try {
     const db = getDb();
-    const [dayRows, habitRows, dayHabitRows] = await Promise.all([
+    const [dayRows, habitRows, dayHabitRows, dayMediaCountRows] = await Promise.all([
       db.select()
         .from(days)
         .where(and(eq(days.userId, userId), gte(days.date, resolvedRange.from), lte(days.date, resolvedRange.to)))
@@ -73,7 +73,16 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       db.select()
         .from(dayHabits)
         .where(and(eq(dayHabits.userId, userId), gte(dayHabits.dayDate, resolvedRange.from), lte(dayHabits.dayDate, resolvedRange.to)))
-    ]) as [DayRow[], HabitRow[], DayHabitRow[]];
+      ,
+      db
+        .select({
+          dayDate: dayMedia.dayDate,
+          count: sql<number>`count(*)`
+        })
+        .from(dayMedia)
+        .where(and(eq(dayMedia.userId, userId), gte(dayMedia.dayDate, resolvedRange.from), lte(dayMedia.dayDate, resolvedRange.to)))
+        .groupBy(dayMedia.dayDate)
+    ]) as [DayRow[], HabitRow[], DayHabitRow[], Array<{ dayDate: string; count: number }>];
 
     const completedMap = new Map<string, string[]>();
     for (const row of dayHabitRows) {
@@ -81,6 +90,12 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         completedMap.set(row.dayDate, []);
       }
       completedMap.get(row.dayDate)!.push(row.habitId);
+    }
+
+    const mediaCountByDate = new Map<string, number>();
+    for (const row of dayMediaCountRows ?? []) {
+      const count = typeof row.count === 'number' && Number.isFinite(row.count) ? row.count : 0;
+      mediaCountByDate.set(row.dayDate, Math.max(0, Math.trunc(count)));
     }
 
     const dayEntries: AppData['days'] = [];
@@ -91,6 +106,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         journalEntry: row.journalEntry,
         color: row.color,
         completedHabits: completedMap.get(row.date) ?? [],
+        mediaCount: mediaCountByDate.get(row.date) ?? 0,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt
       });
@@ -289,6 +305,14 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     .where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId)))
     .all();
   const existingHabitLinks = unwrapRows<{ habitId: string }>(habitLinkResult);
+  const existingMediaLink = await db
+    .select({ mediaId: dayMedia.mediaId })
+    .from(dayMedia)
+    .where(and(eq(dayMedia.dayDate, dateKey), eq(dayMedia.userId, userId)))
+    .limit(1)
+    .get();
+  const typedExistingMediaLink = existingMediaLink as { mediaId: string } | undefined;
+  const hasExistingMedia = !!typedExistingMediaLink?.mediaId;
 
   // Resolve final values combining existing entry with patch
   const textValue = (patch.text ?? existingDay?.text ?? '').trim();
@@ -311,7 +335,8 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     textValue.length > 0 ||
     journalValue.length > 0 ||
     completedHabitsFinal.length > 0 ||
-    colorValue !== 'neutral';
+    colorValue !== 'neutral' ||
+    hasExistingMedia;
 
   if (!hasContent) {
     await db.delete(dayHabits).where(and(eq(dayHabits.dayDate, dateKey), eq(dayHabits.userId, userId))).run();

@@ -93,6 +93,45 @@ export const dayHabits = sqliteTable('day_habits', {
   pk: primaryKey({ columns: [table.userId, table.dayDate, table.habitId] })
 }));
 
+export const media = sqliteTable('media', {
+  userId: text('user_id').notNull(),
+  id: text('id').notNull(),
+  originalPathname: text('original_pathname').notNull(),
+  thumbPathname: text('thumb_pathname').notNull(),
+  originalContentType: text('original_content_type').notNull(),
+  thumbContentType: text('thumb_content_type').notNull(),
+  originalBytes: integer('original_bytes'),
+  thumbBytes: integer('thumb_bytes'),
+  source: text('source').notNull(),
+  originalFilename: text('original_filename'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.id] }),
+  userCreatedAtIdx: index('idx_media_user_created_at').on(table.userId, table.createdAt)
+}));
+
+export const dayMedia = sqliteTable('day_media', {
+  userId: text('user_id').notNull(),
+  dayDate: text('day_date').notNull(),
+  mediaId: text('media_id').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.dayDate, table.mediaId] }),
+  fkDay: foreignKey(() => ({
+    columns: [table.userId, table.dayDate],
+    foreignColumns: [days.userId, days.date],
+    name: 'fk_day_media_day'
+  })).onDelete('cascade'),
+  fkMedia: foreignKey(() => ({
+    columns: [table.userId, table.mediaId],
+    foreignColumns: [media.userId, media.id],
+    name: 'fk_day_media_media'
+  })).onDelete('cascade'),
+  daySortIdx: index('idx_day_media_day_sort').on(table.userId, table.dayDate, table.sortOrder, table.createdAt)
+}));
+
 export const milestonePhases = sqliteTable('milestone_phases', {
   id: text('id').notNull(),
   userId: text('user_id').notNull(),
@@ -158,7 +197,8 @@ export const habitsRelations = relations(habits, ({ many }) => ({
 }));
 
 export const daysRelations = relations(days, ({ many }) => ({
-  completedHabits: many(dayHabits)
+  completedHabits: many(dayHabits),
+  media: many(dayMedia)
 }));
 
 export const dayHabitsRelations = relations(dayHabits, ({ one }) => ({
@@ -169,6 +209,21 @@ export const dayHabitsRelations = relations(dayHabits, ({ one }) => ({
   habit: one(habits, {
     fields: [dayHabits.habitId],
     references: [habits.id]
+  })
+}));
+
+export const mediaRelations = relations(media, ({ many }) => ({
+  days: many(dayMedia)
+}));
+
+export const dayMediaRelations = relations(dayMedia, ({ one }) => ({
+  day: one(days, {
+    fields: [dayMedia.userId, dayMedia.dayDate],
+    references: [days.userId, days.date]
+  }),
+  media: one(media, {
+    fields: [dayMedia.userId, dayMedia.mediaId],
+    references: [media.userId, media.id]
   })
 }));
 
