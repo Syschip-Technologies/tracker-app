@@ -36,17 +36,17 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Playwright MCP (UI verification):
   - Always launch **headed** (`headless: false`) at **1536×768**.
   - Prefer keeping one browser session open while iterating, and use the Playwright MCP loop for UI changes.
-  - Auth persistence: Playwright MCP uses a shared profile at `_wt/_ops/auth/pw-mcp-profile` so logins persist across runs (delete that folder to reset).
+  - Auth persistence: Playwright MCP uses per-slot profiles at `_ops/auth/pw-mcp-profile/w1..w5` (seed profile at `_ops/auth/pw-mcp-profile/root`).
+  - Auth sync helper: `./scripts/agent pw-auth` (finds planner/root authenticated profile and syncs it to all slot profiles).
   - Browser install: if the Worker says Chromium is missing, install once (shared for all slots):
     - `./scripts/agent pw-install chromium`
-  - Optional automated UI quick check (off by default): `pnpm -s gate:ui T0123 --ui-check --base-url http://127.0.0.1:31XX` (requires explicit `--base-url`; add `--headed` to watch it).
 
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
 
-- For parallel agent work, use **worktree slots** and **gates**:
-  - `./scripts/agent init` (one-time): creates `_wt/w1..w5`
-  - `./scripts/agent start w2 T0123` then `pnpm -s gate` (and for UI: `pnpm -s gate:ui T0123`)
+- For parallel agent work, use **slot clones** and **gates**:
+  - `./scripts/agent init` (one-time): creates `_slots/w1..w5`
+  - `./scripts/agent start w2 T0123` then `pnpm -s gate` (optional UI quick-check: `pnpm -s gate T0123 --ui-check --base-url http://127.0.0.1:31XX`)
   - Resume later: `./scripts/agent resume w2`
 
 ## Working method

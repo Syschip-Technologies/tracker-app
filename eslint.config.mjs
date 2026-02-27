@@ -21,7 +21,7 @@ export default createConfigForNuxt(
       'dist/**',
 
       // Worktree/agent artifacts
-      '_wt/**',
+      '_slots/**',
       'LLM/**',
     ],
   },
