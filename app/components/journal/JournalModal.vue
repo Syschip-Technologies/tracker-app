@@ -8,6 +8,7 @@ const MAX_UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_BASE_DELAY_MS = 450;
 const UPLOAD_DONE_AUTO_CLEAR_DELAY_MS = 1200;
 const MEDIA_STORAGE_KEY_PREFIX = 'tracker.media.v1';
+const SLIDESHOW_PRELOAD_LIMIT = 48;
 
 const props = defineProps<{
   isOpen: boolean;
@@ -98,14 +99,23 @@ const nextQueueOrder = ref(1);
 
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
+const addPhotosPopoverOpen = ref(false);
+const slideshowPreloadedUrls = new Set<string>();
+const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 
 const hasPhotos = computed(() => mediaItems.value.length > 0);
+const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
+const slideshowActiveUrl = computed(() => {
+  const item = slideshowActiveItem.value;
+  if (!item) return '';
+  return withCacheVersion(item.originalUrl, item.createdAt);
+});
 
 const modalContentClass = computed(() => {
-  if (hasPhotos.value) return 'p-0 overflow-hidden sm:max-w-[64rem]';
-  return 'p-0 overflow-hidden';
+  if (hasPhotos.value) return '!p-0 overflow-hidden sm:max-w-[64rem]';
+  return '!p-0 overflow-hidden';
 });
 
 const uploadCounters = computed(() => {
@@ -746,11 +756,75 @@ async function copyPhoneLink() {
   }
 }
 
+function openAddPhotosFromComputer() {
+  addPhotosPopoverOpen.value = false;
+  queueMicrotask(() => openDesktopPicker());
+}
+
+function openAddPhotosFromPhone() {
+  addPhotosPopoverOpen.value = false;
+  queueMicrotask(() => openPhoneUploadDialog());
+}
+
+function clearSlideshowPreloadCache() {
+  slideshowPreloadedUrls.clear();
+  slideshowPreloadImages.clear();
+}
+
+function slideshowWrapIndex(index: number, total: number) {
+  if (!total) return 0;
+  return (index % total + total) % total;
+}
+
+function slideshowUrlAt(index: number): string | null {
+  const total = mediaItems.value.length;
+  if (!total) return null;
+  const item = mediaItems.value[slideshowWrapIndex(index, total)];
+  if (!item) return null;
+  return withCacheVersion(item.originalUrl, item.createdAt);
+}
+
+function rememberPreloadedImage(url: string, img: HTMLImageElement) {
+  if (slideshowPreloadedUrls.has(url)) return;
+  if (slideshowPreloadedUrls.size >= SLIDESHOW_PRELOAD_LIMIT) {
+    const oldest = slideshowPreloadedUrls.values().next().value;
+    if (oldest) {
+      slideshowPreloadedUrls.delete(oldest);
+      slideshowPreloadImages.delete(oldest);
+    }
+  }
+  slideshowPreloadedUrls.add(url);
+  slideshowPreloadImages.set(url, img);
+}
+
+function preloadSlideshowIndex(index: number) {
+  if (!import.meta.client) return;
+  const url = slideshowUrlAt(index);
+  if (!url || slideshowPreloadedUrls.has(url)) return;
+
+  const img = new Image();
+  img.decoding = 'async';
+  img.loading = 'eager';
+  img.src = url;
+  rememberPreloadedImage(url, img);
+}
+
+function primeSlideshowAround(index: number) {
+  const total = mediaItems.value.length;
+  if (!total) return;
+  preloadSlideshowIndex(index);
+  preloadSlideshowIndex(index - 1);
+  preloadSlideshowIndex(index + 1);
+  preloadSlideshowIndex(index - 2);
+  preloadSlideshowIndex(index + 2);
+}
+
 function openSlideshow(index: number) {
   if (!mediaItems.value.length) return;
   const max = mediaItems.value.length - 1;
   slideshowIndex.value = Math.min(max, Math.max(0, index));
   slideshowOpen.value = true;
+  primeSlideshowAround(slideshowIndex.value);
 }
 
 function closeSlideshow() {
@@ -761,12 +835,14 @@ function slideshowPrev() {
   const total = mediaItems.value.length;
   if (!total) return;
   slideshowIndex.value = (slideshowIndex.value - 1 + total) % total;
+  primeSlideshowAround(slideshowIndex.value);
 }
 
 function slideshowNext() {
   const total = mediaItems.value.length;
   if (!total) return;
   slideshowIndex.value = (slideshowIndex.value + 1) % total;
+  primeSlideshowAround(slideshowIndex.value);
 }
 
 const handleClose = () => {
@@ -827,11 +903,28 @@ watch(
     if (len <= 0) {
       slideshowOpen.value = false;
       slideshowIndex.value = 0;
+      clearSlideshowPreloadCache();
       return;
     }
     if (slideshowIndex.value >= len) {
       slideshowIndex.value = len - 1;
     }
+  }
+);
+
+watch(
+  [() => slideshowOpen.value, () => slideshowIndex.value],
+  ([isOpen]) => {
+    if (!isOpen) return;
+    primeSlideshowAround(slideshowIndex.value);
+  }
+);
+
+watch(
+  () => mediaItems.value.map((item) => item.id).join('|'),
+  () => {
+    clearSlideshowPreloadCache();
+    if (slideshowOpen.value) primeSlideshowAround(slideshowIndex.value);
   }
 );
 
@@ -848,8 +941,10 @@ watch(
     suppressCloseSave.value = false;
     phoneDialogOpen.value = false;
     slideshowOpen.value = false;
+    addPhotosPopoverOpen.value = false;
     stopPhonePolling();
     clearAllUploadItemTimers();
+    clearSlideshowPreloadCache();
   }
 );
 </script>
@@ -860,44 +955,23 @@ watch(
     title="Journal entry"
     description="Edit the day's summary, mood, and photos."
     :close="false"
-    :ui="{ header: 'sr-only', content: modalContentClass, body: 'p-0' }"
+    :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
-      <div class="w-full max-h-[85vh] overflow-y-auto rounded-[calc(var(--ui-radius)-1px)] bg-default" style="scrollbar-gutter: stable">
+      <div class="w-full max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
         <div
-          class="p-1.5 sm:p-2"
+          class="p-0 pb-3"
           :class="hasPhotos ? 'md:grid md:grid-cols-2 md:gap-3' : ''"
         >
-          <div class="min-w-0 space-y-4">
-            <div class="pb-4 border-b border-default">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex min-w-0 flex-1 items-center gap-4">
-                  <div class="flex shrink-0 items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
-                    {{ dateInfo.dayNum }}
-                  </div>
-                  <div>
-                    <h3 class="text-xl font-semibold text-default">{{ dateInfo.weekday }}</h3>
-                    <p class="text-sm text-muted">{{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}</p>
-                  </div>
+          <div class="min-w-0">
+            <div class="pt-3 pb-3 border-b border-default">
+              <div class="flex min-w-0 items-center gap-4">
+                <div class="flex shrink-0 items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
+                  {{ dateInfo.dayNum }}
                 </div>
-
-                <div class="inline-flex max-w-full shrink-0 rounded-lg border border-default bg-muted/35 dark:bg-muted/55 px-2.5 py-2">
-                  <div class="flex items-stretch gap-2">
-                    <div class="shrink-0 flex items-center justify-center border-r border-default/60 pr-2">
-                      <div class="text-[11px] font-medium leading-tight text-default text-center">
-                        <div>Add</div>
-                        <div>Photos</div>
-                      </div>
-                    </div>
-                    <div class="flex flex-col items-start justify-center gap-1.5 pl-1">
-                      <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-computer" class="justify-start whitespace-nowrap" :disabled="!canUpload" @click="openDesktopPicker">
-                        From Computer
-                      </UButton>
-                      <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-smartphone" class="justify-start whitespace-nowrap" :disabled="!canUpload" @click="openPhoneUploadDialog">
-                        From Phone
-                      </UButton>
-                    </div>
-                  </div>
+                <div>
+                  <h3 class="text-xl font-semibold text-default">{{ dateInfo.weekday }}</h3>
+                  <p class="text-sm text-muted">{{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}</p>
                 </div>
               </div>
             </div>
@@ -913,7 +987,7 @@ watch(
               @change="onDesktopFilesPicked"
             >
 
-            <div class="py-4 border-b border-default">
+            <div class="pt-3 pb-3 border-b border-default">
               <label class="block text-sm font-medium text-default mb-2">Day Mood</label>
               <div class="flex gap-2">
                 <UButton
@@ -931,9 +1005,9 @@ watch(
               </div>
             </div>
 
-            <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
+            <div v-if="!canUpload" class="mt-3 text-xs text-muted">Uploads are disabled in demo mode.</div>
 
-            <div v-if="uploadItems.length > 0" class="rounded-xl border border-default p-3 space-y-3">
+            <div v-if="uploadItems.length > 0" class="mt-3 rounded-xl border border-default p-3 space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <div>
                   <div class="text-sm font-medium text-default">Upload queue</div>
@@ -989,7 +1063,7 @@ watch(
               </div>
             </div>
 
-            <div class="space-y-4 pt-1">
+            <div class="mt-3 space-y-4">
               <div>
                 <label class="block text-sm font-medium text-default mb-2">Day Summary</label>
                 <UTextarea
@@ -1015,7 +1089,7 @@ watch(
             </div>
           </div>
 
-          <aside v-if="hasPhotos" class="pt-2 md:pt-0">
+          <aside v-if="hasPhotos" class="pt-0">
             <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
               <div class="flex items-center justify-between">
                 <div class="text-sm font-medium text-default">Photos</div>
@@ -1056,7 +1130,48 @@ watch(
           </aside>
         </div>
 
-        <div class="flex justify-end px-1.5 sm:px-2 py-3 border-t border-default bg-default">
+        <div class="flex items-center justify-end gap-2 px-0 py-3 border-t border-default bg-default">
+          <UPopover
+            v-model:open="addPhotosPopoverOpen"
+            :content="{ side: 'top', align: 'end', sideOffset: 8 }"
+            :ui="{ content: 'p-2 w-44' }"
+          >
+            <UButton
+              color="primary"
+              variant="soft"
+              icon="i-lucide-image-plus"
+              :disabled="!canUpload"
+            >
+              Add Photos
+            </UButton>
+            <template #content>
+              <div class="flex flex-col gap-1">
+                <UButton
+                  size="sm"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-lucide-computer"
+                  class="justify-start"
+                  :disabled="!canUpload"
+                  @click="openAddPhotosFromComputer"
+                >
+                  From Computer
+                </UButton>
+                <UButton
+                  size="sm"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-lucide-smartphone"
+                  class="justify-start"
+                  :disabled="!canUpload"
+                  @click="openAddPhotosFromPhone"
+                >
+                  From Phone
+                </UButton>
+              </div>
+            </template>
+          </UPopover>
+
           <UButton color="primary" @click="handleClose">
             Done
           </UButton>
@@ -1117,44 +1232,57 @@ watch(
 
   <UModal
     v-model:open="slideshowOpen"
-    :close="true"
-    :ui="{ content: 'p-0 bg-black/90 sm:max-w-[92vw] max-w-[96vw]', body: 'p-0', header: 'hidden' }"
+    :close="false"
+    :ui="{ content: 'p-0 overflow-hidden bg-black/90 w-[96vw] max-w-[96vw] sm:w-[92vw] sm:max-w-[92vw]', body: 'p-0 overflow-hidden', header: 'hidden' }"
   >
     <template #body>
-      <div class="relative w-[92vw] h-[88vh] max-h-[88vh] bg-black text-white">
-        <button
-          type="button"
-          class="absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 hover:bg-black/75 focus:outline-none focus:ring-2 focus:ring-white/70"
-          aria-label="Close slideshow"
-          @click="closeSlideshow"
-        >
-          <UIcon name="i-lucide-x" class="h-5 w-5" />
-        </button>
+      <div class="relative w-full h-[88dvh] max-h-[88dvh] overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
+        <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
-        <button
-          v-if="mediaItems.length > 1"
-          type="button"
-          class="absolute left-3 top-1/2 z-20 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/75 focus:outline-none focus:ring-2 focus:ring-white/70"
-          aria-label="Previous photo"
-          @click="slideshowPrev"
-        >
-          <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
-        </button>
+        <div class="absolute inset-[var(--slideshow-inset)] z-20 pointer-events-none flex flex-col">
+          <div class="flex items-start justify-between">
+            <div class="pointer-events-auto h-10 rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm flex items-center">
+              {{ slideshowIndex + 1 }} / {{ mediaItems.length }}
+            </div>
 
-        <button
-          v-if="mediaItems.length > 1"
-          type="button"
-          class="absolute right-3 top-1/2 z-20 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/75 focus:outline-none focus:ring-2 focus:ring-white/70"
-          aria-label="Next photo"
-          @click="slideshowNext"
-        >
-          <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
-        </button>
+            <button
+              type="button"
+              class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+              aria-label="Close slideshow"
+              @click="closeSlideshow"
+            >
+              <UIcon name="i-lucide-x" class="h-5 w-5" />
+            </button>
+          </div>
 
-        <div class="h-full w-full flex items-center justify-center p-5">
+          <div class="flex-1 flex items-center justify-between">
+            <button
+              v-if="mediaItems.length > 1"
+              type="button"
+              class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+              aria-label="Previous photo"
+              @click="slideshowPrev"
+            >
+              <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
+            </button>
+            <span v-else />
+
+            <button
+              v-if="mediaItems.length > 1"
+              type="button"
+              class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+              aria-label="Next photo"
+              @click="slideshowNext"
+            >
+              <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        <div class="h-full w-full overflow-hidden flex items-center justify-center px-5 py-14 sm:px-8 sm:py-16">
           <img
-            v-if="mediaItems[slideshowIndex]"
-            :src="withCacheVersion(mediaItems[slideshowIndex].originalUrl, mediaItems[slideshowIndex].createdAt)"
+            v-if="slideshowActiveItem"
+            :src="slideshowActiveUrl"
             alt=""
             class="max-h-full max-w-full object-contain"
             loading="eager"
