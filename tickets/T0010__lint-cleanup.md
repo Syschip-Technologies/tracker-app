@@ -50,7 +50,7 @@ Make the codebase “lint clean” so `pnpm lint` passes. Use this cleanup to re
    - If lint errors come from generated/build/worktree content, add minimal ignores/overrides via `eslint.config.mjs`.
    - Candidate paths to ignore **only if they’re currently being linted**:
      - `.output/**`, `dist/**`, `.nuxt/**`
-     - `_wt/**` (worktrees)
+    - `_slots/**` (slot checkouts)
      - `LLM/**` (docs)
    - Keep the ignore list as small as possible; prefer default Nuxt ignores if available.
 

@@ -64,11 +64,11 @@ fi
 BASE_URL="$BASE_URL_ARG"
 
 # Resolve shared ops dir (works both from repo root and from inside a slot).
-WT_BASE="${WT_BASE:-"$ROOT/_wt"}"
-if [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_wt" ]]; then
-  WT_BASE="$(cd "$ROOT/.." && pwd)"
+SLOT_BASE="${SLOT_BASE:-"$ROOT/_slots"}"
+if [[ "$(basename "$(cd "$ROOT/.." && pwd)")" == "_slots" ]]; then
+  SLOT_BASE="$(cd "$ROOT/.." && pwd)"
 fi
-OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+OPS_DIR="${OPS_DIR:-"$SLOT_BASE/_ops"}"
 
 PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile"
 
