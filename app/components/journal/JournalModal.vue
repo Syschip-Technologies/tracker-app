@@ -870,8 +870,8 @@ watch(
         >
           <div class="min-w-0 space-y-4">
             <div class="pb-4 border-b border-default">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-4 min-w-0">
+              <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                <div class="flex items-center gap-4 min-w-0 md:flex-1">
                   <div class="flex shrink-0 items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
                     {{ dateInfo.dayNum }}
                   </div>
@@ -881,7 +881,7 @@ watch(
                   </div>
                 </div>
 
-                <div class="shrink-0 rounded-lg border border-default bg-muted/35 dark:bg-muted/55 px-2.5 py-2 w-[19rem] max-w-full">
+                <div class="rounded-lg border border-default bg-muted/35 dark:bg-muted/55 px-2.5 py-2 w-full md:w-[19rem] md:max-w-[19rem]">
                   <div class="grid grid-cols-2 items-stretch gap-2">
                     <div class="flex items-center justify-center border-r border-default/60 pr-2">
                       <div class="text-[11px] font-medium leading-tight text-default text-center">
