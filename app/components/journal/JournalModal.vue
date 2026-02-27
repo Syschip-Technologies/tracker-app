@@ -865,7 +865,7 @@ watch(
     <template #body>
       <div class="w-full max-h-[85vh] overflow-y-auto rounded-[calc(var(--ui-radius)-1px)] bg-default" style="scrollbar-gutter: stable">
         <div
-          class="p-3 sm:p-4"
+          class="p-1.5 sm:p-2"
           :class="hasPhotos ? 'md:grid md:grid-cols-2 md:gap-3' : ''"
         >
           <div class="min-w-0 space-y-4">
@@ -1056,7 +1056,7 @@ watch(
           </aside>
         </div>
 
-        <div class="flex justify-end px-3 sm:px-4 py-3 border-t border-default bg-default">
+        <div class="flex justify-end px-1.5 sm:px-2 py-3 border-t border-default bg-default">
           <UButton color="primary" @click="handleClose">
             Done
           </UButton>
