@@ -885,7 +885,7 @@ cmd_dev() {
   cmd="cd \"$wt_path\"; \
 if [[ -f \"$REPO_ROOT/.env\" ]]; then set -a; source \"$REPO_ROOT/.env\"; set +a; fi; \
 if [[ -f \"$REPO_ROOT/.env.local\" ]]; then set -a; source \"$REPO_ROOT/.env.local\"; set +a; fi; \
-if [[ -z \"${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"${NUXT_HUB_CLOUDFLARE_API_TOKEN:-}\" || -z \"${NUXT_HUB_R2_ACCESS_KEY_ID:-}\" || -z \"${NUXT_HUB_R2_SECRET_ACCESS_KEY:-}\" ]]; then \
+if [[ -z \"\${NUXT_HUB_CLOUDFLARE_ACCOUNT_ID:-}\" || -z \"\${NUXT_HUB_CLOUDFLARE_API_TOKEN:-}\" || -z \"\${NUXT_HUB_R2_ACCESS_KEY_ID:-}\" || -z \"\${NUXT_HUB_R2_SECRET_ACCESS_KEY:-}\" ]]; then \
   echo \"ERROR: Missing Cloudflare dev credentials in env.\"; \
   echo \"Expected: NUXT_HUB_CLOUDFLARE_ACCOUNT_ID, NUXT_HUB_CLOUDFLARE_API_TOKEN, NUXT_HUB_R2_ACCESS_KEY_ID, NUXT_HUB_R2_SECRET_ACCESS_KEY\"; \
   echo \"Fix: copy .env.example -> .env at repo root and fill values.\"; \
