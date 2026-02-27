@@ -28,13 +28,14 @@ Created: YYYY-MM-DD HH:MM
 ### Commands and Recursive Development
 
 - Default gate: `pnpm -s gate`. If failed, ENSURE that you work on the solution till the command passes. ONLY give up if you've failed after 2 loops and share a detailed bug report.
-- Optional (only if explicitly required by the ticket): `pnpm -s gate:ui T____ --ui-check --base-url http://127.0.0.1:31XX`
+- Optional (only if explicitly required by the ticket): `pnpm -s gate T____ --ui-check --base-url http://127.0.0.1:31XX`
 
 ### Landing process (PR-only)
 
 - When the user says the ticket is ready to land:
   - `./scripts/agent sync <slot>`
-  - Run/keep slot dev server running (for user review): `./scripts/agent dev <slot>`
-  - Rerun gates until green (and optional `gate:ui --ui-check --base-url ...` only if required)
-  - `./scripts/agent pr <slot>`
-  - Stop and ask the user to review/merge the PR
+  - Run/keep slot dev server running (for user review): `./scripts/agent dev <slot>` (do not close dev terminal)
+  - Run `pnpm -s gate` (optional quick UI check when needed: `pnpm -s gate T____ --ui-check --base-url http://127.0.0.1:31XX`)
+  - Use Playwright MCP + dev logs/console checks and iterate until resolved/accepted
+  - `./scripts/agent sync <slot>` again, resolve conflicts if any, then `./scripts/agent pr <slot>`
+  - Report concise summary + important updates + PR link, and ask user to review/merge
