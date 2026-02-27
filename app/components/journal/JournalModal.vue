@@ -885,7 +885,7 @@ watch(
                 </div>
 
                 <div class="rounded-lg border border-default bg-muted/35 dark:bg-muted/55 px-2.5 py-2 w-full md:w-[19rem] md:max-w-[19rem]">
-                  <div class="grid grid-cols-2 items-stretch gap-2">
+                  <div class="grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-2">
                     <div class="flex items-center justify-center border-r border-default/60 pr-2">
                       <div class="text-[11px] font-medium leading-tight text-default text-center">
                         <div>Add</div>
