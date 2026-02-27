@@ -3,11 +3,14 @@ set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# If this script is run from within a slot worktree (e.g. tracker-app/_wt/w1),
-# treat the integration checkout as the repo root and the parent _wt as WT_BASE.
+# If this script is run from within a slot checkout (e.g. tracker-app/_slots/w1
+# or legacy tracker-app/_wt/w1), treat the integration checkout as the repo root.
 INTEGRATION_ROOT="$SCRIPT_ROOT"
-if [[ "$(basename "$SCRIPT_ROOT")" =~ ^w[0-9]+$ && "$(basename "$(dirname "$SCRIPT_ROOT")")" == "_wt" ]]; then
-  INTEGRATION_ROOT="$(cd "$SCRIPT_ROOT/../.." && pwd)"
+if [[ "$(basename "$SCRIPT_ROOT")" =~ ^w[0-9]+$ ]]; then
+  parent_dir="$(basename "$(dirname "$SCRIPT_ROOT")")"
+  if [[ "$parent_dir" == "_slots" || "$parent_dir" == "_wt" ]]; then
+    INTEGRATION_ROOT="$(cd "$SCRIPT_ROOT/../.." && pwd)"
+  fi
 fi
 
 REPO_ROOT="$INTEGRATION_ROOT"
@@ -15,10 +18,10 @@ cd "$REPO_ROOT"
 
 SLOTS=(w1 w2 w3 w4 w5)
 
-# IMPORTANT: Codex command execution is sandboxed to the current workspace.
-# Worktrees must live *inside* the integration repo to remain writable for Nuxt caches (.nuxt/.cache/etc).
-WT_BASE="${WT_BASE:-"$REPO_ROOT/_wt"}"
-OPS_DIR="${OPS_DIR:-"$WT_BASE/_ops"}"
+SLOT_BASE="${SLOT_BASE:-${WT_BASE:-"$REPO_ROOT/_slots"}}"
+# Backward-compatible alias for older env wiring.
+WT_BASE="$SLOT_BASE"
+OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
 
 SLOT_BASE_BRANCH_PREFIX="${SLOT_BASE_BRANCH_PREFIX:-slot-ws}"
@@ -205,6 +208,40 @@ NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
 EOF
 
   mv "$tmp_out" "$config_path"
+}
+
+ensure_slot_env_files() {
+  local slot_path="$1"
+  local slot_name
+  slot_name="$(basename "$slot_path")"
+
+  link_if_present() {
+    local name="$1"
+    local src="$REPO_ROOT/$name"
+    local dst="$slot_path/$name"
+
+    [[ -f "$src" ]] || return 0
+
+    if [[ -L "$dst" ]]; then
+      ln -snf "$src" "$dst" >/dev/null 2>&1 || echo "WARN: Failed to relink $dst -> $src" >&2
+      return 0
+    fi
+
+    if [[ -e "$dst" ]]; then
+      if cmp -s "$src" "$dst"; then
+        rm -f "$dst" >/dev/null 2>&1 || true
+      else
+        echo "WARN: Keeping existing $dst (differs from repo root $name)." >&2
+        return 0
+      fi
+    fi
+
+    ln -s "$src" "$dst" >/dev/null 2>&1 || echo "WARN: Failed to link $dst -> $src" >&2
+    echo "Linked $name for $slot_name"
+  }
+
+  link_if_present ".env"
+  link_if_present ".env.local"
 }
 
 slot_port() {
@@ -613,6 +650,8 @@ cmd_init() {
 
     # Share node_modules from integration checkout to avoid repeated installs per slot.
     # This keeps UI tooling (gate-ui / Playwright MCP) usable immediately in every slot.
+    ensure_slot_env_files "$path"
+
     if [[ -d "$REPO_ROOT/node_modules" && ! -e "$path/node_modules" ]]; then
       ln -s "$REPO_ROOT/node_modules" "$path/node_modules"
       echo "Linked node_modules for $s"
@@ -756,6 +795,7 @@ cmd_start() {
   if [[ -f "$REPO_ROOT/STRUCTURE.md" && ! -f "$wt_path/STRUCTURE.md" ]]; then
     cp "$REPO_ROOT/STRUCTURE.md" "$wt_path/STRUCTURE.md" 2>/dev/null || true
   fi
+  ensure_slot_env_files "$wt_path"
 
   write_slot_override "$slot" "$ticket_file"
 
@@ -824,6 +864,7 @@ cmd_dev() {
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid slot. Use: ${SLOTS[*]}"
   local wt_path="$WT_BASE/$slot"
   [[ -d "$wt_path" ]] || die "Missing worktree: $wt_path"
+  ensure_slot_env_files "$wt_path"
 
   local port base_url dev_log_file
   port="$(slot_port "$slot")"
