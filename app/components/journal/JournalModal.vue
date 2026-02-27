@@ -870,11 +870,8 @@ watch(
         >
           <div class="min-w-0 space-y-4">
             <div class="pb-4 border-b border-default">
-              <div
-                class="flex flex-col gap-3"
-                :class="hasPhotos ? 'md:flex-row md:items-start md:justify-between' : ''"
-              >
-                <div class="flex items-center gap-4 min-w-0 md:flex-1">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex min-w-0 flex-1 items-center gap-4">
                   <div class="flex shrink-0 items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
                     {{ dateInfo.dayNum }}
                   </div>
