@@ -46,6 +46,7 @@ type UploadStatus = 'queued' | 'preparing' | 'ready' | 'uploading' | 'attaching'
 type UploadItem = {
   localId: string;
   mediaId: string;
+  queueOrder: number;
   file: File;
   originalName: string;
   status: UploadStatus;
@@ -85,7 +86,6 @@ const mediaCacheHydratedUid = useState<string | null>('journal.media.byDay.uid',
 const uploadItems = ref<UploadItem[]>([]);
 const uploadQueueRunning = ref(false);
 const clearUploadTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const removingMediaIds = ref<Set<string>>(new Set());
 
 const phoneSession = ref<PhoneSession | null>(null);
 const phoneQr = ref<string | null>(null);
@@ -94,14 +94,18 @@ const phoneSessionCreating = ref(false);
 const phoneNowTick = ref(Date.now());
 let phonePollTimer: ReturnType<typeof setInterval> | null = null;
 let phoneLocalhostHintShown = false;
+const nextQueueOrder = ref(1);
+
+const slideshowOpen = ref(false);
+const slideshowIndex = ref(0);
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 
 const hasPhotos = computed(() => mediaItems.value.length > 0);
 
 const modalContentClass = computed(() => {
-  if (hasPhotos.value) return 'p-0 overflow-hidden sm:max-w-6xl';
-  return 'p-0 overflow-hidden sm:max-w-2xl';
+  if (hasPhotos.value) return 'p-0 overflow-hidden sm:max-w-[64rem]';
+  return 'p-0 overflow-hidden';
 });
 
 const uploadCounters = computed(() => {
@@ -344,17 +348,6 @@ function uploadStatusColor(item: UploadItem) {
   return 'neutral';
 }
 
-function setRemovingMedia(id: string, removing: boolean) {
-  const next = new Set(removingMediaIds.value);
-  if (removing) next.add(id);
-  else next.delete(id);
-  removingMediaIds.value = next;
-}
-
-function isRemovingMedia(id: string) {
-  return removingMediaIds.value.has(id);
-}
-
 async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
   if (!props.isOpen) return;
   const silent = !!opts.silent;
@@ -412,6 +405,7 @@ function enqueueDesktopFiles(files: File[]) {
     uploadItems.value.push({
       localId: crypto.randomUUID(),
       mediaId: crypto.randomUUID(),
+      queueOrder: nextQueueOrder.value++,
       file,
       originalName: file.name,
       status: 'queued',
@@ -600,8 +594,11 @@ async function runUploadQueue() {
       await prepareUploadItem(item);
     }
 
-    for (const item of uploadItems.value) {
-      if (item.status !== 'ready') continue;
+    // Preserve user-selected order by uploading one item at a time in queue order.
+    const readyItems = uploadItems.value
+      .filter((item) => item.status === 'ready')
+      .sort((a, b) => a.queueOrder - b.queueOrder);
+    for (const item of readyItems) {
       await uploadWithRetry(item);
     }
 
@@ -643,19 +640,20 @@ function dismissCompletedUploads() {
 }
 
 async function removeMedia(id: string) {
-  if (isRemovingMedia(id)) return;
-  setRemovingMedia(id, true);
+  const previous = mediaItems.value;
+  const existing = previous.find((item) => item.id === id);
+  if (!existing) return;
+  const nextItems = previous.filter((item) => item.id !== id);
+  mediaItems.value = nextItems;
+  upsertMediaCache(props.dateKey, nextItems);
+  mediaError.value = null;
+
   try {
     await $fetch(`/api/day/${props.dateKey}/media/${id}`, { method: 'DELETE' });
-    const nextItems = mediaItems.value.filter((item) => item.id !== id);
-    mediaItems.value = nextItems;
-    upsertMediaCache(props.dateKey, nextItems);
-    toast.add({ title: 'Photo removed' });
   } catch (err: any) {
-    toast.add({ title: 'Failed to remove photo', description: err?.statusMessage ?? err?.message ?? '' });
-    await refreshMedia({ silent: true, force: true });
-  } finally {
-    setRemovingMedia(id, false);
+    mediaItems.value = previous;
+    upsertMediaCache(props.dateKey, previous);
+    mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to remove photo';
   }
 }
 
@@ -748,9 +746,27 @@ async function copyPhoneLink() {
   }
 }
 
-function openOriginal(url: string) {
-  if (!import.meta.client) return;
-  window.open(url, '_blank');
+function openSlideshow(index: number) {
+  if (!mediaItems.value.length) return;
+  const max = mediaItems.value.length - 1;
+  slideshowIndex.value = Math.min(max, Math.max(0, index));
+  slideshowOpen.value = true;
+}
+
+function closeSlideshow() {
+  slideshowOpen.value = false;
+}
+
+function slideshowPrev() {
+  const total = mediaItems.value.length;
+  if (!total) return;
+  slideshowIndex.value = (slideshowIndex.value - 1 + total) % total;
+}
+
+function slideshowNext() {
+  const total = mediaItems.value.length;
+  if (!total) return;
+  slideshowIndex.value = (slideshowIndex.value + 1) % total;
 }
 
 const handleClose = () => {
@@ -806,6 +822,20 @@ watch(
 );
 
 watch(
+  () => mediaItems.value.length,
+  (len) => {
+    if (len <= 0) {
+      slideshowOpen.value = false;
+      slideshowIndex.value = 0;
+      return;
+    }
+    if (slideshowIndex.value >= len) {
+      slideshowIndex.value = len - 1;
+    }
+  }
+);
+
+watch(
   () => props.isOpen,
   (isOpen, wasOpen) => {
     if (isOpen) {
@@ -817,6 +847,7 @@ watch(
 
     suppressCloseSave.value = false;
     phoneDialogOpen.value = false;
+    slideshowOpen.value = false;
     stopPhonePolling();
     clearAllUploadItemTimers();
   }
@@ -834,21 +865,46 @@ watch(
     <template #body>
       <div class="w-full max-h-[85vh] overflow-y-auto rounded-[calc(var(--ui-radius)-1px)] bg-default" style="scrollbar-gutter: stable">
         <div
-          class="p-4 sm:p-5"
-          :class="hasPhotos ? 'md:grid md:grid-cols-[minmax(0,1fr)_340px] md:gap-5' : 'mx-auto max-w-2xl'"
+          class="p-3 sm:p-4"
+          :class="hasPhotos ? 'md:grid md:grid-cols-2 md:gap-3' : ''"
         >
           <div class="min-w-0 space-y-4">
             <div class="pb-4 border-b border-default">
-              <div class="flex items-center gap-4">
-                <div class="flex items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
-                  {{ dateInfo.dayNum }}
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-4 min-w-0">
+                  <div class="flex shrink-0 items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
+                    {{ dateInfo.dayNum }}
+                  </div>
+                  <div>
+                    <h3 class="text-xl font-semibold text-default">{{ dateInfo.weekday }}</h3>
+                    <p class="text-sm text-muted">{{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 class="text-xl font-semibold text-default">{{ dateInfo.weekday }}</h3>
-                  <p class="text-sm text-muted">{{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}</p>
+
+                <div class="shrink-0 rounded-lg border border-default bg-muted/35 dark:bg-muted/55 px-2.5 py-2 text-center">
+                  <div class="text-[11px] font-medium text-default mb-1.5">Add Photos</div>
+                  <div class="flex flex-col items-center justify-center gap-1.5">
+                    <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-computer" :disabled="!canUpload" @click="openDesktopPicker">
+                      From Computer
+                    </UButton>
+                    <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-smartphone" :disabled="!canUpload" @click="openPhoneUploadDialog">
+                      From Phone
+                    </UButton>
+                  </div>
                 </div>
               </div>
             </div>
+
+            <input
+              ref="desktopPicker"
+              type="file"
+              accept="image/*"
+              multiple
+              tabindex="-1"
+              aria-hidden="true"
+              class="absolute pointer-events-none w-px h-px opacity-0 -z-10"
+              @change="onDesktopFilesPicked"
+            >
 
             <div class="py-4 border-b border-default">
               <label class="block text-sm font-medium text-default mb-2">Day Mood</label>
@@ -868,38 +924,7 @@ watch(
               </div>
             </div>
 
-            <div class="rounded-xl border border-dashed border-default/70 bg-muted/15 p-4 space-y-3">
-              <div class="flex items-start justify-between gap-3">
-                <div>
-                  <div class="text-sm font-medium text-default">Add photos</div>
-                  <p class="text-xs text-muted mt-1">
-                    {{ hasPhotos ? 'Add more photos from desktop or phone.' : 'Attach photos to this day from desktop or phone.' }}
-                  </p>
-                </div>
-                <div class="flex flex-wrap items-center justify-end gap-2">
-                  <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-computer" :disabled="!canUpload" @click="openDesktopPicker">
-                    From computer
-                  </UButton>
-                  <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-smartphone" :disabled="!canUpload" @click="openPhoneUploadDialog">
-                    From phone
-                  </UButton>
-                </div>
-              </div>
-
-              <input
-                ref="desktopPicker"
-                type="file"
-                accept="image/*"
-                multiple
-                class="absolute pointer-events-none w-px h-px opacity-0 -z-10"
-                @change="onDesktopFilesPicked"
-              >
-
-              <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
-              <div v-else-if="!hasPhotos && mediaLoading" class="text-xs text-muted">Loading photos…</div>
-              <div v-else-if="!hasPhotos && mediaError" class="text-xs text-red-500">{{ mediaError }}</div>
-              <div v-else-if="!hasPhotos" class="text-xs text-muted">No photos yet for this day.</div>
-            </div>
+            <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
 
             <div v-if="uploadItems.length > 0" class="rounded-xl border border-default p-3 space-y-3">
               <div class="flex items-center justify-between gap-3">
@@ -983,7 +1008,7 @@ watch(
             </div>
           </div>
 
-          <aside v-if="hasPhotos" class="pt-2 md:pt-0 md:pl-1">
+          <aside v-if="hasPhotos" class="pt-2 md:pt-0">
             <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
               <div class="flex items-center justify-between">
                 <div class="text-sm font-medium text-default">Photos</div>
@@ -993,12 +1018,12 @@ watch(
               <div v-if="mediaLoading && mediaItems.length === 0" class="text-xs text-muted">Loading photos…</div>
               <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
-              <div v-if="mediaItems.length > 0" class="grid grid-cols-2 gap-2">
+              <div v-if="mediaItems.length > 0" class="grid grid-cols-3 gap-2">
                 <div v-for="(m, index) in mediaItems" :key="m.id" class="relative group">
                   <button
                     type="button"
                     class="w-full aspect-square overflow-hidden rounded-lg border border-default bg-muted/20"
-                    @click="openOriginal(withCacheVersion(m.originalUrl, m.createdAt))"
+                    @click="openSlideshow(index)"
                   >
                     <img
                       :src="withCacheVersion(m.thumbUrl, m.createdAt)"
@@ -1013,12 +1038,10 @@ watch(
                   <button
                     type="button"
                     class="absolute top-1.5 right-1.5 flex items-center justify-center w-6 h-6 rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
-                    :disabled="isRemovingMedia(m.id)"
                     :aria-label="`Remove photo ${index + 1}`"
                     @click.stop="removeMedia(m.id)"
                   >
-                    <UIcon v-if="!isRemovingMedia(m.id)" name="i-lucide-x" class="w-3.5 h-3.5" />
-                    <UIcon v-else name="i-lucide-loader-2" class="w-3.5 h-3.5 animate-spin" />
+                    <UIcon name="i-lucide-x" class="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -1026,7 +1049,7 @@ watch(
           </aside>
         </div>
 
-        <div class="flex justify-end px-4 sm:px-5 py-3 border-t border-default bg-default">
+        <div class="flex justify-end px-3 sm:px-4 py-3 border-t border-default bg-default">
           <UButton color="primary" @click="handleClose">
             Done
           </UButton>
@@ -1080,6 +1103,56 @@ watch(
           <UButton color="neutral" variant="soft" @click="phoneDialogOpen = false">
             Close
           </UButton>
+        </div>
+      </div>
+    </template>
+  </UModal>
+
+  <UModal
+    v-model:open="slideshowOpen"
+    :close="true"
+    :ui="{ content: 'p-0 bg-black/90 sm:max-w-[92vw] max-w-[96vw]', body: 'p-0', header: 'hidden' }"
+  >
+    <template #body>
+      <div class="relative w-[92vw] h-[88vh] max-h-[88vh] bg-black text-white">
+        <button
+          type="button"
+          class="absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 hover:bg-black/75 focus:outline-none focus:ring-2 focus:ring-white/70"
+          aria-label="Close slideshow"
+          @click="closeSlideshow"
+        >
+          <UIcon name="i-lucide-x" class="h-5 w-5" />
+        </button>
+
+        <button
+          v-if="mediaItems.length > 1"
+          type="button"
+          class="absolute left-3 top-1/2 z-20 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/75 focus:outline-none focus:ring-2 focus:ring-white/70"
+          aria-label="Previous photo"
+          @click="slideshowPrev"
+        >
+          <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
+        </button>
+
+        <button
+          v-if="mediaItems.length > 1"
+          type="button"
+          class="absolute right-3 top-1/2 z-20 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 hover:bg-black/75 focus:outline-none focus:ring-2 focus:ring-white/70"
+          aria-label="Next photo"
+          @click="slideshowNext"
+        >
+          <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
+        </button>
+
+        <div class="h-full w-full flex items-center justify-center p-5">
+          <img
+            v-if="mediaItems[slideshowIndex]"
+            :src="withCacheVersion(mediaItems[slideshowIndex].originalUrl, mediaItems[slideshowIndex].createdAt)"
+            alt=""
+            class="max-h-full max-w-full object-contain"
+            loading="eager"
+            decoding="async"
+          >
         </div>
       </div>
     </template>
