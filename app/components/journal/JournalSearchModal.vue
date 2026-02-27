@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { useJournalSearch, type JournalSearchResult } from '~/composables/useJournalSearch';
+import { useJournalSearch } from '~/composables/useJournalSearch';
+import {
+  countJournalSnippetMatches,
+  parseJournalSnippetSegments
+} from '~/utils/journalSearchSnippet';
 import {
   JOURNAL_SEARCH_MIN_CHARS,
-  JOURNAL_SEARCH_DEFAULT_LIMIT,
-  JOURNAL_SEARCH_SNIPPET_START,
-  JOURNAL_SEARCH_SNIPPET_END
+  JOURNAL_SEARCH_DEFAULT_LIMIT
 } from '~~/lib/constants/search';
 
 const open = defineModel<boolean>('open', { default: false });
@@ -60,76 +62,13 @@ const formatDate = (date: string) => {
   return formatter.format(safeDate);
 };
 
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"]/g, (char) => {
-    switch (char) {
-      case '&':
-        return '&amp;';
-      case '<':
-        return '&lt;';
-      case '>':
-        return '&gt;';
-      case '"':
-        return '&quot;';
-      default:
-        return char;
-    }
-  });
-
-const parseSnippet = (result: JournalSearchResult) => {
-  const source = result.snippet || result.fallback || '';
-  const segments: Array<{ text: string; match: boolean }> = [];
-  let cursor = 0;
-  while (cursor < source.length) {
-    const startIdx = source.indexOf(JOURNAL_SEARCH_SNIPPET_START, cursor);
-    if (startIdx === -1) {
-      const remainder = source.slice(cursor);
-      if (remainder) {
-        segments.push({ text: remainder, match: false });
-      }
-      break;
-    }
-
-    if (startIdx > cursor) {
-      segments.push({ text: source.slice(cursor, startIdx), match: false });
-    }
-
-    const highlightStart = startIdx + JOURNAL_SEARCH_SNIPPET_START.length;
-    const endIdx = source.indexOf(JOURNAL_SEARCH_SNIPPET_END, highlightStart);
-    if (endIdx === -1) {
-      segments.push({ text: source.slice(highlightStart), match: true });
-      cursor = source.length;
-      break;
-    }
-
-    segments.push({ text: source.slice(highlightStart, endIdx), match: true });
-    cursor = endIdx + JOURNAL_SEARCH_SNIPPET_END.length;
-  }
-
-  const matchCount = segments.filter((segment) => segment.match && segment.text.trim().length > 0).length;
-
-  const highlightClass = 'snippet-match bg-primary/15 text-default rounded-sm px-1 py-[1px]';
-
-  const html = segments
-    .map((segment) => {
-      const safe = escapeHtml(segment.text);
-      return segment.match ? `<span class="${highlightClass}">${safe}</span>` : safe;
-    })
-    .join('');
-
-  return {
-    html,
-    matchCount
-  };
-};
-
 const decoratedResults = computed(() =>
   results.value.map((result) => {
-    const meta = parseSnippet(result);
+    const snippetSegments = parseJournalSnippetSegments(result);
     return {
       ...result,
-      snippetHtml: meta.html,
-      matchCount: meta.matchCount
+      snippetSegments,
+      matchCount: countJournalSnippetMatches(snippetSegments)
     };
   })
 	);
@@ -205,7 +144,17 @@ const handleSelect = (date: string) => {
                   <div class="flex items-center justify-between text-xs font-medium text-default">
                     <span>{{ formatDate(result.date) }}</span>
                   </div>
-                  <p class="mt-1 text-sm text-muted leading-snug" v-html="result.snippetHtml" />
+                  <p class="mt-1 text-sm text-muted leading-snug">
+                    <template v-for="(segment, segmentIndex) in result.snippetSegments" :key="`${result.date}-${segmentIndex}`">
+                      <span
+                        v-if="segment.match"
+                        class="snippet-match bg-primary/15 text-default rounded-sm px-1 py-[1px]"
+                      >
+                        {{ segment.text }}
+                      </span>
+                      <template v-else>{{ segment.text }}</template>
+                    </template>
+                  </p>
                 </button>
               </div>
             </div>
