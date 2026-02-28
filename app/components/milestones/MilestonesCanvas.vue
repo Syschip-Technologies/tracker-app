@@ -154,16 +154,16 @@ const RIBBON_GAP_PX = 2;
 const EMPTY_SEGMENT_PX = 96;
 const ITEM_GAP_PX = 10;
 const ROW_EMPTY_PX = 44;
-const ROW_EXPANDED_PX = 118;
+const ROW_EXPANDED_PX = 132;
 const ROW_GAP_PX = 14;
 const EXPANDED_NODE_MIN_PX = 340;
 const EXPANDED_NODE_MAX_PX = 470;
 const MARKER_EDGE_INSET_PX = 18;
-const MONTH_LEAD_PX = 22;
-const MONTH_TRAIL_PX = 16;
+const MONTH_LEAD_PX = 18;
+const MONTH_TRAIL_PX = 18;
 const TURN_RADIUS_PX = 18;
 const LABEL_SPREAD_PX = 60;
-const STATE_C_RAIL_HEIGHT_PX = 42;
+const STATE_C_RAIL_HEIGHT_PX = 62;
 const STATE_C_RAIL_INSET_PX = 5;
 const MAX_LIFESPAN_YEARS = 120;
 
@@ -238,9 +238,7 @@ const withCacheVersion = (url: string, version: string) => {
   return url.includes('?') ? `${url}&v=${tag}` : `${url}?v=${tag}`;
 };
 
-const monthShortFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const monthLongFormatter = new Intl.DateTimeFormat(undefined, { month: 'long' });
-const formatMonthShort = (year: number, month: number) => monthShortFormatter.format(new Date(Date.UTC(year, month - 1, 1)));
 const formatMonthLong = (year: number, month: number) => monthLongFormatter.format(new Date(Date.UTC(year, month - 1, 1)));
 
 const phaseSort = (left: MilestonePhase, right: MilestonePhase) => {
@@ -416,7 +414,7 @@ const packedRows = computed<PackedRow[]>(() => {
             const spread = monthEvents.length <= 1 ? 0 : ((itemIndex - ((monthEvents.length - 1) / 2)) * LABEL_SPREAD_PX);
             const side = denseLayout && itemIndex % 2 === 1 ? 'above' : 'below';
             const pillX = clampNumber(x + spread, contentLeft + 26, xStart + draft.width - 26);
-            const pillY = centerY + (side === 'above' ? -34 - (Math.floor(itemIndex / 2) * 24) : 34 + (Math.floor(itemIndex / 2) * 24));
+            const pillY = centerY + (side === 'above' ? -34 - (Math.floor(itemIndex / 2) * 24) : 26 + (Math.floor(itemIndex / 2) * 24));
             return {
               id: `${event.id}-${month}-${itemIndex}`,
               event,
@@ -441,9 +439,9 @@ const packedRows = computed<PackedRow[]>(() => {
             tickBottom,
             lineTop: tickTop - itemTop,
             lineHeight: RIBBON_PX,
-            dotY: tickTop - 6,
-            dotTop: tickTop - itemTop - 6,
-            pinY: tickTop - 6,
+            dotY: centerY,
+            dotTop: centerY - itemTop - 4,
+            pinY: centerY,
             activePhases: [...(draft.monthPhases.get(month) ?? [])],
             pills
           } satisfies TimelineMonth;
@@ -832,20 +830,10 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
             :aria-label="tooltipText(visual)"
             @click="emit('create-event', monthStartDateKey(visual.yearData.year, visual.yearData.startMonth))"
           >
-            <svg
-              class="absolute top-1/2 h-7 w-4 -translate-x-1/2 -translate-y-1/2 overflow-visible"
-              :style="{ left: `${visual.markerLocalX}px` }"
-              viewBox="0 0 16 28"
-              fill="none"
-            >
-              <path
-                d="M8 3 V21 M8 21 L12.5 16.5"
-                stroke="color-mix(in srgb, var(--ui-color-neutral-700) 85%, white 15%)"
-                stroke-width="1.7"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+            <span
+              class="absolute top-1/2 w-[2.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/75 transition-colors group-hover:bg-primary"
+              :style="{ left: `${visual.markerLocalX}px`, height: `${RIBBON_PX}px` }"
+            />
           </button>
         </UTooltip>
 
@@ -860,8 +848,8 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
               right: `${STATE_C_RAIL_INSET_PX}px`,
               top: `${(visual.height / 2) - (STATE_C_RAIL_HEIGHT_PX / 2)}px`,
               height: `${STATE_C_RAIL_HEIGHT_PX}px`,
-              borderColor: 'color-mix(in srgb, var(--ui-color-neutral-400) 42%, transparent)',
-              background: 'color-mix(in srgb, var(--ui-bg) 82%, var(--ui-color-neutral-300) 18%)',
+              borderColor: 'color-mix(in srgb, var(--ui-color-slate-400, var(--ui-color-neutral-400)) 34%, transparent)',
+              background: 'color-mix(in srgb, var(--ui-color-slate-500, var(--ui-color-neutral-500)) 8%, transparent)',
               boxShadow: '0 8px 16px -28px rgba(15, 23, 42, 0.38)'
             }"
           />
@@ -870,25 +858,15 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
             class="pointer-events-none absolute top-1/2 z-10 -translate-x-1/2"
             :style="{ left: `${visual.markerLocalX}px`, transform: 'translate(-50%, calc(-50% - 22px))' }"
           >
-            <div class="rounded-full border border-default/60 bg-default/94 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted shadow-sm">
+            <div class="rounded-[10px] border border-default/55 bg-default/82 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted shadow-sm">
               {{ visual.yearChipText }}
             </div>
           </div>
 
-          <svg
-            class="pointer-events-none absolute top-1/2 h-7 w-4 -translate-x-1/2 -translate-y-1/2 overflow-visible"
-            :style="{ left: `${visual.markerLocalX}px` }"
-            viewBox="0 0 16 28"
-            fill="none"
-          >
-              <path
-                d="M8 3 V21 M8 21 L12.5 16.5"
-                stroke="color-mix(in srgb, var(--ui-color-neutral-700) 82%, white 18%)"
-                stroke-width="1.7"
-                stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <span
+            class="pointer-events-none absolute top-1/2 w-[2.5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/75"
+            :style="{ left: `${visual.markerLocalX}px`, height: `${RIBBON_PX}px` }"
+          />
 
           <template v-for="month in visual.months" :key="month.key">
             <button
@@ -904,31 +882,17 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
               @mouseenter="emit('hover-month', month.key)"
               @mouseleave="emit('hover-month', null)"
               @click="handleMonthCreate(visual.yearData.year, month.month)"
-            >
-              <span
-                class="pointer-events-none absolute left-1/2 top-[18px] -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.11em] text-muted"
-              >
-                {{ formatMonthShort(visual.yearData.year, month.month) }}
-              </span>
-            </button>
+            />
 
-            <svg
-              class="pointer-events-none absolute h-7 w-4 -translate-x-1/2 overflow-visible"
+            <span
+              class="pointer-events-none absolute w-[2.5px] -translate-x-1/2 rounded-full transition-colors"
               :style="{
                 left: `${month.localX}px`,
-                top: `${month.lineTop - 4}px`
+                top: `${month.lineTop}px`,
+                height: `${month.lineHeight}px`,
+                background: isHoveredMonth(month.key) ? 'var(--ui-color-primary-500)' : 'color-mix(in srgb, var(--ui-color-primary-500) 70%, white 30%)'
               }"
-              viewBox="0 0 16 28"
-              fill="none"
-            >
-              <path
-                d="M8 3 V21 M8 21 L12.5 16.5"
-                :stroke="isHoveredMonth(month.key) ? 'var(--ui-color-primary-500)' : 'color-mix(in srgb, var(--ui-color-neutral-600) 82%, white 18%)'"
-                stroke-width="1.45"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+            />
 
             <span
               v-if="month.pills.length"
@@ -953,18 +917,6 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
                 />
               </g>
 
-              <g v-for="month in visual.months" :key="`${month.key}-events`">
-                <template v-for="pill in month.pills" :key="pill.id">
-                  <line
-                    :x1="pill.localX"
-                    :y1="month.dotTop + 8"
-                    :x2="pill.localX"
-                    :y2="pill.localY + (pill.side === 'above' ? 15 : -7)"
-                    stroke="color-mix(in srgb, var(--ui-color-neutral-500) 56%, white 44%)"
-                    stroke-width="1.15"
-                  />
-                </template>
-              </g>
             </svg>
           </div>
 
@@ -993,7 +945,7 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
               v-for="pill in month.pills"
               :key="pill.id"
               type="button"
-              class="absolute max-w-[132px] -translate-x-1/2 rounded-full border border-default/70 bg-default/96 px-2.5 py-1 text-left text-[13px] font-medium text-default shadow-sm"
+              class="absolute max-w-[132px] -translate-x-1/2 rounded-full border border-default/70 bg-default/96 px-2.5 py-1 text-center text-[13px] font-medium text-default shadow-sm"
               :class="pill.side === 'above' ? '-translate-y-full' : ''"
               :style="{
                 left: `${pill.localX}px`,
