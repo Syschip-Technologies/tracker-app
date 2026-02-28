@@ -106,6 +106,7 @@ type YearVisual = {
   xStart: number;
   xEnd: number;
   centerX: number;
+  markerLocalX: number;
   width: number;
   height: number;
   top: number;
@@ -150,16 +151,20 @@ const COLS = 12;
 const GUTTER_PX = 50;
 const RIBBON_PX = 20;
 const RIBBON_GAP_PX = 2;
-const EMPTY_SEGMENT_PX = 52;
-const ITEM_GAP_PX = 8;
+const EMPTY_SEGMENT_PX = 96;
+const ITEM_GAP_PX = 10;
 const ROW_EMPTY_PX = 44;
-const ROW_EXPANDED_PX = 126;
+const ROW_EXPANDED_PX = 118;
 const ROW_GAP_PX = 14;
-const EXPANDED_NODE_MIN_PX = 320;
-const EXPANDED_NODE_MAX_PX = 430;
-const EXPANDED_INSET_PX = 22;
-const TURN_RADIUS_PX = 22;
-const LABEL_SPREAD_PX = 64;
+const EXPANDED_NODE_MIN_PX = 340;
+const EXPANDED_NODE_MAX_PX = 470;
+const MARKER_EDGE_INSET_PX = 18;
+const MONTH_LEAD_PX = 22;
+const MONTH_TRAIL_PX = 16;
+const TURN_RADIUS_PX = 18;
+const LABEL_SPREAD_PX = 60;
+const STATE_C_RAIL_HEIGHT_PX = 42;
+const STATE_C_RAIL_INSET_PX = 5;
 const MAX_LIFESPAN_YEARS = 120;
 
 const viewportEl = ref<HTMLElement | null>(null);
@@ -318,7 +323,7 @@ const rowPhaseMap = computed(() => {
 const expandedWidthFor = (events: MilestoneEvent[], boundaries: PhaseBoundary[], monthPhases: Map<number, MilestonePhase[]>) => {
   const activeMonths = monthPhases.size;
   const densityScore = (events.length * 22) + (boundaries.length * 16) + (activeMonths * 5);
-  const target = 320 + densityScore;
+  const target = 356 + densityScore;
   const maxWidth = Math.min(EXPANDED_NODE_MAX_PX, trackWidthPx.value - 32);
   return clampNumber(target, EXPANDED_NODE_MIN_PX, Math.max(EXPANDED_NODE_MIN_PX, maxWidth));
 };
@@ -372,17 +377,20 @@ const packedRows = computed<PackedRow[]>(() => {
     const direction: PackedRow['direction'] = rowIndex % 2 === 0 ? 'ltr' : 'rtl';
     const centerY = top + (bucket.height / 2);
     const items: YearVisual[] = [];
+    const extraWidth = Math.max(0, trackWidthPx.value - bucket.usedWidth);
+    const rowGap = bucket.items.length > 1 ? ITEM_GAP_PX + (extraWidth / (bucket.items.length - 1)) : 0;
     let cursor = direction === 'ltr' ? ribbonLeftX.value : ribbonRightX.value;
 
     for (const draft of bucket.items) {
       const xStart = direction === 'ltr' ? cursor : cursor - draft.width;
       const xEnd = direction === 'ltr' ? cursor + draft.width : cursor;
-      cursor = direction === 'ltr' ? xEnd + ITEM_GAP_PX : xStart - ITEM_GAP_PX;
+      cursor = direction === 'ltr' ? xEnd + rowGap : xStart - rowGap;
 
       const itemTop = top + ((bucket.height - draft.height) / 2);
       const centerX = xStart + (draft.width / 2);
-      const contentLeft = xStart + EXPANDED_INSET_PX;
-      const contentWidth = Math.max(0, draft.width - (EXPANDED_INSET_PX * 2));
+      const markerLocalX = direction === 'ltr' ? MARKER_EDGE_INSET_PX : draft.width - MARKER_EDGE_INSET_PX;
+      const contentLeft = xStart + (direction === 'ltr' ? markerLocalX + MONTH_LEAD_PX : MONTH_TRAIL_PX);
+      const contentWidth = Math.max(0, draft.width - MARKER_EDGE_INSET_PX - MONTH_LEAD_PX - MONTH_TRAIL_PX);
       const ribbonTop = centerY - (RIBBON_PX / 2);
       const tickTop = ribbonTop;
       const tickBottom = ribbonTop + RIBBON_PX;
@@ -479,6 +487,7 @@ const packedRows = computed<PackedRow[]>(() => {
         xStart,
         xEnd,
         centerX,
+        markerLocalX,
         width: draft.width,
         height: draft.height,
         top: itemTop,
@@ -612,17 +621,14 @@ const pipePathD = computed(() => {
 
   const parts: string[] = [];
   packedRows.value.forEach((row, index) => {
-    const leftTurnStart = ribbonLeftX.value + TURN_RADIUS_PX;
-    const rightTurnStart = ribbonRightX.value - TURN_RADIUS_PX;
-
     if (index === 0) {
       parts.push(`M ${row.direction === 'ltr' ? ribbonLeftX.value : ribbonRightX.value} ${row.centerY}`);
     }
 
     if (row.direction === 'ltr') {
-      parts.push(`L ${rightTurnStart} ${row.centerY}`);
+      parts.push(`L ${ribbonRightX.value} ${row.centerY}`);
     } else {
-      parts.push(`L ${leftTurnStart} ${row.centerY}`);
+      parts.push(`L ${ribbonLeftX.value} ${row.centerY}`);
     }
 
     const nextRow = packedRows.value[index + 1];
@@ -631,14 +637,11 @@ const pipePathD = computed(() => {
       return;
     }
 
+    const radius = Math.max(TURN_RADIUS_PX, Math.round(Math.abs(nextRow.centerY - row.centerY) / 2));
     if (row.direction === 'ltr') {
-      parts.push(`Q ${ribbonRightX.value} ${row.centerY} ${ribbonRightX.value} ${row.centerY + TURN_RADIUS_PX}`);
-      parts.push(`L ${ribbonRightX.value} ${nextRow.centerY - TURN_RADIUS_PX}`);
-      parts.push(`Q ${ribbonRightX.value} ${nextRow.centerY} ${rightTurnStart} ${nextRow.centerY}`);
+      parts.push(`A ${radius} ${radius} 0 0 1 ${ribbonRightX.value} ${nextRow.centerY}`);
     } else {
-      parts.push(`Q ${ribbonLeftX.value} ${row.centerY} ${ribbonLeftX.value} ${row.centerY + TURN_RADIUS_PX}`);
-      parts.push(`L ${ribbonLeftX.value} ${nextRow.centerY - TURN_RADIUS_PX}`);
-      parts.push(`Q ${ribbonLeftX.value} ${nextRow.centerY} ${leftTurnStart} ${nextRow.centerY}`);
+      parts.push(`A ${radius} ${radius} 0 0 0 ${ribbonLeftX.value} ${nextRow.centerY}`);
     }
   });
 
@@ -774,10 +777,17 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
   <div ref="viewportEl" class="relative w-full overflow-hidden">
     <div ref="innerEl" class="relative mx-auto" :style="{ width: `${frameWidthPx}px`, height: `${canvasHeightPx}px` }">
       <svg class="absolute inset-0" :width="frameWidthPx" :height="canvasHeightPx">
+        <defs>
+          <linearGradient id="milestones-neutral-ribbon" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="color-mix(in srgb, var(--ui-bg) 86%, var(--ui-color-neutral-300) 14%)" />
+            <stop offset="50%" stop-color="color-mix(in srgb, var(--ui-bg) 80%, var(--ui-color-neutral-300) 20%)" />
+            <stop offset="100%" stop-color="color-mix(in srgb, var(--ui-bg) 84%, var(--ui-color-neutral-400) 16%)" />
+          </linearGradient>
+        </defs>
         <path
           :d="pipePathD"
           fill="none"
-          stroke="color-mix(in srgb, var(--ui-color-neutral-400) 70%, white 30%)"
+          stroke="url(#milestones-neutral-ribbon)"
           :stroke-width="RIBBON_PX"
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -818,40 +828,72 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
         <UTooltip v-if="visual.state === 'A'" :text="tooltipText(visual)" :content="{ side: 'top', sideOffset: 6 }">
           <button
             type="button"
-            class="group absolute inset-0 flex items-center justify-center rounded-full transition-colors hover:bg-default/45"
+            class="group absolute inset-0 rounded-full transition-colors hover:bg-default/30"
             :aria-label="tooltipText(visual)"
             @click="emit('create-event', monthStartDateKey(visual.yearData.year, visual.yearData.startMonth))"
           >
-            <span
-              class="w-px rounded-full bg-neutral-700/85 transition-colors group-hover:bg-primary"
-              :style="{ height: `${RIBBON_PX}px` }"
-            />
+            <svg
+              class="absolute top-1/2 h-7 w-4 -translate-x-1/2 -translate-y-1/2 overflow-visible"
+              :style="{ left: `${visual.markerLocalX}px` }"
+              viewBox="0 0 16 28"
+              fill="none"
+            >
+              <path
+                d="M8 3 V21 M8 21 L12.5 16.5"
+                stroke="color-mix(in srgb, var(--ui-color-neutral-700) 85%, white 15%)"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </button>
         </UTooltip>
 
         <div
           v-else
-          class="absolute inset-0 rounded-[26px] border backdrop-blur-sm"
-          :style="{
-            borderColor: 'color-mix(in srgb, var(--ui-color-neutral-400) 78%, transparent)',
-            background: 'color-mix(in srgb, var(--ui-bg) 68%, transparent)',
-            boxShadow: '0 10px 22px -24px rgba(15, 23, 42, 0.34)'
-          }"
+          class="absolute inset-0"
         >
-          <div class="pointer-events-none absolute left-3 top-0 z-10 -translate-y-1/2">
-            <div class="rounded-full border border-default/70 bg-default/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted shadow-sm">
+          <div
+            class="pointer-events-none absolute rounded-full border backdrop-blur-sm"
+            :style="{
+              left: `${STATE_C_RAIL_INSET_PX}px`,
+              right: `${STATE_C_RAIL_INSET_PX}px`,
+              top: `${(visual.height / 2) - (STATE_C_RAIL_HEIGHT_PX / 2)}px`,
+              height: `${STATE_C_RAIL_HEIGHT_PX}px`,
+              borderColor: 'color-mix(in srgb, var(--ui-color-neutral-400) 42%, transparent)',
+              background: 'color-mix(in srgb, var(--ui-bg) 82%, var(--ui-color-neutral-300) 18%)',
+              boxShadow: '0 8px 16px -28px rgba(15, 23, 42, 0.38)'
+            }"
+          />
+
+          <div
+            class="pointer-events-none absolute top-1/2 z-10 -translate-x-1/2"
+            :style="{ left: `${visual.markerLocalX}px`, transform: 'translate(-50%, calc(-50% - 22px))' }"
+          >
+            <div class="rounded-full border border-default/60 bg-default/94 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted shadow-sm">
               {{ visual.yearChipText }}
             </div>
           </div>
 
-          <div class="pointer-events-none absolute inset-x-4" :style="{ top: `${visual.height / 2}px`, transform: 'translateY(-50%)' }">
-            <div class="h-px w-full bg-[color-mix(in_srgb,var(--ui-color-neutral-400)_68%,transparent)]" />
-          </div>
+          <svg
+            class="pointer-events-none absolute top-1/2 h-7 w-4 -translate-x-1/2 -translate-y-1/2 overflow-visible"
+            :style="{ left: `${visual.markerLocalX}px` }"
+            viewBox="0 0 16 28"
+            fill="none"
+          >
+              <path
+                d="M8 3 V21 M8 21 L12.5 16.5"
+                stroke="color-mix(in srgb, var(--ui-color-neutral-700) 82%, white 18%)"
+                stroke-width="1.7"
+                stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
 
           <template v-for="month in visual.months" :key="month.key">
             <button
               type="button"
-              class="absolute bottom-0 rounded-2xl transition-colors hover:bg-default/35"
+              class="absolute bottom-0 rounded-2xl transition-colors hover:bg-default/28"
               :style="{
                 left: `${month.localLeft}px`,
                 top: '0px',
@@ -864,21 +906,29 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
               @click="handleMonthCreate(visual.yearData.year, month.month)"
             >
               <span
-                class="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted"
+                class="pointer-events-none absolute left-1/2 top-[18px] -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.11em] text-muted"
               >
                 {{ formatMonthShort(visual.yearData.year, month.month) }}
               </span>
             </button>
 
-            <span
-              class="pointer-events-none absolute left-1/2 w-px -translate-x-1/2 rounded-full bg-neutral-600/82"
-              :class="isHoveredMonth(month.key) ? 'bg-primary' : ''"
+            <svg
+              class="pointer-events-none absolute h-7 w-4 -translate-x-1/2 overflow-visible"
               :style="{
                 left: `${month.localX}px`,
-                top: `${month.lineTop}px`,
-                height: `${month.lineHeight}px`
+                top: `${month.lineTop - 4}px`
               }"
-            />
+              viewBox="0 0 16 28"
+              fill="none"
+            >
+              <path
+                d="M8 3 V21 M8 21 L12.5 16.5"
+                :stroke="isHoveredMonth(month.key) ? 'var(--ui-color-primary-500)' : 'color-mix(in srgb, var(--ui-color-neutral-600) 82%, white 18%)'"
+                stroke-width="1.45"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
 
             <span
               v-if="month.pills.length"
