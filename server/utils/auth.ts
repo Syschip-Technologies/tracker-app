@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3';
-import { createError, setResponseHeader } from 'h3';
+import { createError, deleteCookie, parseCookies, setResponseHeader } from 'h3';
 import { serverSupabaseUser } from '#supabase/server';
 
 type AuthMeta = {
@@ -28,9 +28,42 @@ function setRequestAuth(event: H3Event, meta: AuthMeta) {
   Reflect.set(event.context, AUTH_CONTEXT_KEY, meta);
 }
 
+function isSupabaseSessionParseError(error: unknown): boolean {
+  const message = String((error as any)?.message ?? '');
+  const stack = String((error as any)?.stack ?? '');
+  const haystack = `${message}\n${stack}`;
+  return (
+    /Unexpected token\s*</i.test(haystack) ||
+    /not valid JSON/i.test(haystack)
+  ) && (
+    /supabase/i.test(haystack) ||
+    /GoTrueClient/i.test(haystack) ||
+    /auth-js/i.test(haystack)
+  );
+}
+
+function clearSupabaseAuthCookies(event: H3Event) {
+  const cookies = parseCookies(event);
+  for (const name of Object.keys(cookies)) {
+    if (name === 'sb-access-token' || name === 'sb-refresh-token' || name.startsWith('sb-')) {
+      deleteCookie(event, name, { path: '/' });
+    }
+  }
+}
+
 export async function requireUserId(event: H3Event, options: { allowDemo?: boolean } = {}) {
   const allowDemo = options.allowDemo !== false;
-  const claims = await serverSupabaseUser(event);
+  let claims: unknown = null;
+  try {
+    claims = await serverSupabaseUser(event);
+  } catch (error) {
+    if (isSupabaseSessionParseError(error)) {
+      clearSupabaseAuthCookies(event);
+      claims = null;
+    } else {
+      throw error;
+    }
+  }
   const supabaseUser = claims as { sub?: string; id?: string } | null;
   const userId = supabaseUser?.sub ?? supabaseUser?.id ?? null;
   if (userId) {

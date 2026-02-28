@@ -29,11 +29,20 @@ export default defineNuxtPlugin(async () => {
 
   const isInvalidSessionError = (value: unknown) => {
     const msg = String((value as any)?.message || value || '')
+    const stack = String((value as any)?.stack || '')
+    const haystack = `${msg}\n${stack}`
     return (
-      /invalid refresh token|refresh token not found|refresh token/i.test(msg) ||
-      /not valid JSON|Unexpected token </i.test(msg)
+      /invalid refresh token|refresh token not found|refresh token/i.test(haystack) ||
+      /not valid JSON|Unexpected token </i.test(haystack)
     )
   }
+
+  const handleSessionParseRejection = async (event: PromiseRejectionEvent) => {
+    if (!isInvalidSessionError(event.reason)) return
+    event.preventDefault()
+    await clearInvalidLocalSession()
+  }
+  window.addEventListener('unhandledrejection', handleSessionParseRejection)
 
   // Initial sync at app boot with graceful handling of invalid/expired refresh tokens
   try {

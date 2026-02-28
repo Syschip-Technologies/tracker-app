@@ -5,6 +5,13 @@ type SignOutOutcome = 'success' | 'noop' | 'error'
 
 const SAFE_API_ERROR_CODES = new Set([401, 403, 404])
 
+const isInvalidSessionError = (value: unknown) => {
+  const message = String((value as any)?.message ?? value ?? '')
+  const stack = String((value as any)?.stack ?? '')
+  const haystack = `${message}\n${stack}`
+  return /Unexpected token\s*</i.test(haystack) || /not valid JSON/i.test(haystack)
+}
+
 const clearClientAuthState = () => {
   if (!import.meta.client) {
     return
@@ -68,7 +75,16 @@ export const useSignOut = () => {
     signingOut.value = true
 
     try {
-      const sessionResult = await supabase.auth.getSession()
+      let sessionResult: Awaited<ReturnType<typeof supabase.auth.getSession>>
+      try {
+        sessionResult = await supabase.auth.getSession()
+      } catch (error) {
+        if (isInvalidSessionError(error)) {
+          sessionResult = { data: { session: null }, error: null } as Awaited<ReturnType<typeof supabase.auth.getSession>>
+        } else {
+          throw error
+        }
+      }
       if (!sessionResult.data.session) {
         clearClientAuthState()
         await redirectToLogin()
