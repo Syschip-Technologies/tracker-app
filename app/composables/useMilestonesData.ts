@@ -128,6 +128,7 @@ export function useMilestonesData() {
       id: tempId,
       title: payload.title,
       eventDate: payload.eventDate,
+      category: payload.category ?? 'none',
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
       phaseId: payload.phaseId ?? null,
@@ -158,6 +159,7 @@ export function useMilestonesData() {
     const optimistic: MilestoneEvent = {
       ...existing,
       ...patch,
+      category: patch.category === undefined ? existing.category : patch.category,
       phaseId: patch.phaseId === undefined ? existing.phaseId : patch.phaseId,
       colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       description: patch.description === undefined ? existing.description : patch.description,

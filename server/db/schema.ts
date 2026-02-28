@@ -154,6 +154,7 @@ export const milestoneEvents = sqliteTable('milestone_events', {
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
   eventDate: text('event_date').notNull(),
+  category: text('category').notNull().default('none'),
   colorKey: text('color_key'),
   description: text('description'),
   phaseId: text('phase_id'),
@@ -168,6 +169,28 @@ export const milestoneEvents = sqliteTable('milestone_events', {
   })).onDelete('set null'),
   userEventDateIdx: index('idx_milestone_events_user_event_date').on(table.userId, table.eventDate),
   userPhaseIdx: index('idx_milestone_events_user_phase_id').on(table.userId, table.phaseId)
+}));
+
+export const milestoneEventMedia = sqliteTable('milestone_event_media', {
+  userId: text('user_id').notNull(),
+  eventId: text('event_id').notNull(),
+  mediaId: text('media_id').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.eventId, table.mediaId] }),
+  fkEvent: foreignKey(() => ({
+    columns: [table.userId, table.eventId],
+    foreignColumns: [milestoneEvents.userId, milestoneEvents.id],
+    name: 'fk_milestone_event_media_event'
+  })).onDelete('cascade'),
+  fkMedia: foreignKey(() => ({
+    columns: [table.userId, table.mediaId],
+    foreignColumns: [media.userId, media.id],
+    name: 'fk_milestone_event_media_media'
+  })).onDelete('cascade'),
+  eventSortIdx: index('idx_milestone_event_media_event_sort').on(table.userId, table.eventId, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_milestone_event_media_media').on(table.userId, table.mediaId)
 }));
 
 export const milestonePlans = sqliteTable('milestone_plans', {
@@ -213,7 +236,8 @@ export const dayHabitsRelations = relations(dayHabits, ({ one }) => ({
 }));
 
 export const mediaRelations = relations(media, ({ many }) => ({
-  days: many(dayMedia)
+  days: many(dayMedia),
+  milestoneEvents: many(milestoneEventMedia)
 }));
 
 export const dayMediaRelations = relations(dayMedia, ({ one }) => ({
@@ -223,6 +247,25 @@ export const dayMediaRelations = relations(dayMedia, ({ one }) => ({
   }),
   media: one(media, {
     fields: [dayMedia.userId, dayMedia.mediaId],
+    references: [media.userId, media.id]
+  })
+}));
+
+export const milestoneEventsRelations = relations(milestoneEvents, ({ one, many }) => ({
+  phase: one(milestonePhases, {
+    fields: [milestoneEvents.userId, milestoneEvents.phaseId],
+    references: [milestonePhases.userId, milestonePhases.id]
+  }),
+  media: many(milestoneEventMedia)
+}));
+
+export const milestoneEventMediaRelations = relations(milestoneEventMedia, ({ one }) => ({
+  event: one(milestoneEvents, {
+    fields: [milestoneEventMedia.userId, milestoneEventMedia.eventId],
+    references: [milestoneEvents.userId, milestoneEvents.id]
+  }),
+  media: one(media, {
+    fields: [milestoneEventMedia.userId, milestoneEventMedia.mediaId],
     references: [media.userId, media.id]
   })
 }));

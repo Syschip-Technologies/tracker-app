@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MilestoneEvent, MilestonePhase, MilestonePlan } from '~~/lib/domain/milestones';
+import { getMilestoneEventLabel, type MilestoneEvent, type MilestonePhase, type MilestonePlan } from '~~/lib/domain/milestones';
 import { parseDateKeyToUTC } from '~~/lib/domain/milestonesLayout';
 
 const props = defineProps<{
@@ -350,7 +350,7 @@ const segmentInactiveClass =
               <div class="flex items-start gap-2">
                 <UIcon name="i-lucide-sparkles" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
                 <div class="min-w-0">
-                  <div class="truncate text-sm font-medium text-default">{{ event.title }}</div>
+                  <div class="truncate text-sm font-medium text-default">{{ getMilestoneEventLabel(event) }}</div>
                   <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
                 </div>
               </div>
@@ -453,7 +453,7 @@ const segmentInactiveClass =
                       :style="{ color: `var(${safeColorVar(event.colorKey)})` }"
                     />
                     <div class="min-w-0">
-                      <div class="truncate text-sm font-medium text-default">{{ event.title }}</div>
+                      <div class="truncate text-sm font-medium text-default">{{ getMilestoneEventLabel(event) }}</div>
                       <div class="truncate text-xs text-muted">{{ event.eventDate }}</div>
                     </div>
                   </div>

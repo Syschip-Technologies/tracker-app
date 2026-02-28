@@ -1,6 +1,6 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '~~/server/db/client';
-import { dayHabits, dayMedia, days, media } from '~~/server/db/schema';
+import { dayHabits, dayMedia, days, media, milestoneEventMedia } from '~~/server/db/schema';
 
 const nowIso = () => new Date().toISOString();
 
@@ -15,6 +15,42 @@ export type DayMediaItem = {
   originalUrl: string;
   thumbUrl: string;
 };
+
+export type UpsertMediaInput = {
+  mediaId: string;
+  originalPathname: string;
+  thumbPathname: string;
+  originalContentType: string;
+  thumbContentType: string;
+  originalBytes?: number | null;
+  thumbBytes?: number | null;
+  source: MediaSource;
+  originalFilename?: string | null;
+};
+
+type MediaRowShape = {
+  id: string;
+  source: MediaSource;
+  createdAt: string;
+  updatedAt: string;
+  originalContentType: string;
+  thumbContentType: string;
+  originalFilename: string | null;
+};
+
+function toMediaItem(row: MediaRowShape) {
+  return {
+    id: row.id,
+    source: row.source,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    originalContentType: row.originalContentType,
+    thumbContentType: row.thumbContentType,
+    originalFilename: row.originalFilename ?? null,
+    originalUrl: `/api/media/${row.id}`,
+    thumbUrl: `/api/media/${row.id}/thumb`
+  };
+}
 
 export async function ensureDayExists(userId: string, dayDate: string) {
   const db = getDb();
@@ -56,41 +92,18 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
     thumbContentType: string;
   }>;
 
-  return rows.map((row) => ({
-    id: row.id,
-    source: row.source,
-    createdAt: row.createdAt,
-    originalContentType: row.originalContentType,
-    thumbContentType: row.thumbContentType,
-    originalUrl: `/api/media/${row.id}`,
-    thumbUrl: `/api/media/${row.id}/thumb`
+  return rows.map((row) => toMediaItem({
+    ...row,
+    updatedAt: row.createdAt,
+    originalFilename: null
   }));
 }
 
-export type AttachDayMediaInput = {
-  mediaId: string;
-  originalPathname: string;
-  thumbPathname: string;
-  originalContentType: string;
-  thumbContentType: string;
-  originalBytes?: number | null;
-  thumbBytes?: number | null;
-  source: MediaSource;
-  originalFilename?: string | null;
-};
+export type AttachDayMediaInput = UpsertMediaInput;
 
-export async function attachMediaToDay(userId: string, dayDate: string, input: AttachDayMediaInput) {
+export async function upsertOwnedMedia(userId: string, input: UpsertMediaInput) {
   const db = getDb();
   const now = nowIso();
-
-  await ensureDayExists(userId, dayDate);
-
-  const [maxRow] = await db
-    .select({ maxOrder: sql<number | null>`max(${dayMedia.sortOrder})` })
-    .from(dayMedia)
-    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate)));
-
-  const nextOrder = (maxRow?.maxOrder ?? -1) + 1;
 
   await db.insert(media)
     .values({
@@ -122,6 +135,22 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
       }
     })
     .run();
+}
+
+export async function attachMediaToDay(userId: string, dayDate: string, input: AttachDayMediaInput) {
+  const db = getDb();
+  const now = nowIso();
+
+  await ensureDayExists(userId, dayDate);
+
+  const [maxRow] = await db
+    .select({ maxOrder: sql<number | null>`max(${dayMedia.sortOrder})` })
+    .from(dayMedia)
+    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate)));
+
+  const nextOrder = (maxRow?.maxOrder ?? -1) + 1;
+
+  await upsertOwnedMedia(userId, input);
 
   await db.insert(dayMedia)
     .values({
@@ -143,6 +172,79 @@ export async function getMediaRow(userId: string, mediaId: string) {
     .where(and(eq(media.userId, userId), eq(media.id, mediaId)))
     .get();
   return (row as any) ?? null;
+}
+
+async function mediaHasAnyDayReference(userId: string, mediaId: string) {
+  const db = getDb();
+  const row = await db
+    .select({ id: dayMedia.mediaId })
+    .from(dayMedia)
+    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.mediaId, mediaId)))
+    .limit(1)
+    .get();
+  return !!(row as { id: string } | undefined)?.id;
+}
+
+async function mediaHasAnyMilestoneReference(userId: string, mediaId: string) {
+  const db = getDb();
+  const row = await db
+    .select({ id: milestoneEventMedia.mediaId })
+    .from(milestoneEventMedia)
+    .where(and(eq(milestoneEventMedia.userId, userId), eq(milestoneEventMedia.mediaId, mediaId)))
+    .limit(1)
+    .get();
+  return !!(row as { id: string } | undefined)?.id;
+}
+
+export async function deleteMediaIfUnreferenced(userId: string, mediaId: string) {
+  if (await mediaHasAnyDayReference(userId, mediaId)) return { deleted: null };
+  if (await mediaHasAnyMilestoneReference(userId, mediaId)) return { deleted: null };
+
+  const existing = await getMediaRow(userId, mediaId);
+  if (!existing) return { deleted: null };
+
+  const db = getDb();
+  await db.delete(media).where(and(eq(media.userId, userId), eq(media.id, mediaId))).run();
+
+  return {
+    deleted: {
+      originalPathname: existing.originalPathname,
+      thumbPathname: existing.thumbPathname
+    }
+  };
+}
+
+export async function listMediaLibrary(userId: string, options: { source?: 'journal'; limit?: number } = {}) {
+  const db = getDb();
+  const limit = Math.max(1, Math.min(120, Math.round(options.limit ?? 48)));
+
+  const rows = await db
+    .select({
+      id: media.id,
+      source: media.source,
+      createdAt: media.createdAt,
+      updatedAt: media.updatedAt,
+      originalContentType: media.originalContentType,
+      thumbContentType: media.thumbContentType,
+      originalFilename: media.originalFilename
+    })
+    .from(dayMedia)
+    .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
+    .where(eq(dayMedia.userId, userId))
+    .groupBy(
+      media.id,
+      media.source,
+      media.createdAt,
+      media.updatedAt,
+      media.originalContentType,
+      media.thumbContentType,
+      media.originalFilename
+    )
+    .orderBy(desc(media.createdAt))
+    .limit(limit)
+    .all() as MediaRowShape[];
+
+  return rows.map(toMediaItem);
 }
 
 async function dayHasAnyMedia(userId: string, dayDate: string) {
@@ -204,22 +306,7 @@ export async function detachMediaFromDay(userId: string, dayDate: string, mediaI
     .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate), eq(dayMedia.mediaId, mediaId)))
     .run();
 
-  const stillReferenced = await db
-    .select({ id: dayMedia.mediaId })
-    .from(dayMedia)
-    .where(and(eq(dayMedia.userId, userId), eq(dayMedia.mediaId, mediaId)))
-    .limit(1)
-    .get();
-  const typedStillReferenced = stillReferenced as { id: string } | undefined;
-
-  let deleted: { originalPathname: string; thumbPathname: string } | null = null;
-  if (!typedStillReferenced?.id) {
-    const existing = await getMediaRow(userId, mediaId);
-    if (existing) {
-      deleted = { originalPathname: existing.originalPathname, thumbPathname: existing.thumbPathname };
-    }
-    await db.delete(media).where(and(eq(media.userId, userId), eq(media.id, mediaId))).run();
-  }
+  const { deleted } = await deleteMediaIfUnreferenced(userId, mediaId);
 
   await maybeDeleteEmptyDay(userId, dayDate);
 

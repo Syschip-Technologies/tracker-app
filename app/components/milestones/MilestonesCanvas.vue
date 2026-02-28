@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue';
-import type { MilestoneEvent, MilestonePhase, MilestonePlan } from '~~/lib/domain/milestones';
 import {
-  parseDateKeyToUTC,
-  utcDateToDateKey
-} from '~~/lib/domain/milestonesLayout';
+  getMilestoneEventLabel,
+  type MilestoneEvent,
+  type MilestoneEventMediaItem,
+  type MilestonePhase,
+  type MilestonePlan
+} from '~~/lib/domain/milestones';
+import { parseDateKeyToUTC, utcDateToDateKey } from '~~/lib/domain/milestonesLayout';
 
 const props = defineProps<{
   birthDate: string;
@@ -29,46 +32,108 @@ const emit = defineEmits<{
   'edit-plan': [id: string];
 }>();
 
-const PIPE_H_PX = 12;
-const CELL_PX = PIPE_H_PX;
-// Phase ribbon area above each week row.
-// Baseline is 3 lanes (always reserved), with 4–5 lanes shrinking to fit.
-const RIBBON_PX = 24;
-const GUTTER_LABEL_OFFSET_PX = Math.floor(RIBBON_PX / 2);
-// Each year row contains two lines of gutter text + phase ribbon + week tiles,
-// all sharing a single consistent coordinate system.
-const ROW_PX = RIBBON_PX + CELL_PX;
-// Calendar months (1..12).
+type TimelineYearState = 'A' | 'B' | 'C';
+type YearRow = {
+  id: string;
+  rowIndex: number;
+  year: number;
+  direction: 'ltr' | 'rtl';
+  labelSide: 'left' | 'right';
+  startMonth: number;
+  endMonth: number;
+};
+type MonthEventPill = {
+  id: string;
+  event: MilestoneEvent;
+  x: number;
+  y: number;
+  side: 'above' | 'below';
+};
+type PhaseSignpost = {
+  id: string;
+  phase: MilestonePhase;
+  month: number;
+  kind: 'start' | 'end';
+  label: string;
+  x: number;
+  y: number;
+  anchorY: number;
+};
+type TimelineMonth = {
+  month: number;
+  key: string;
+  x: number;
+  displayCol: number;
+  tickStartY: number;
+  tickEndY: number;
+  dotY: number;
+  pinY: number;
+  pills: MonthEventPill[];
+};
+type YearVisual = {
+  row: YearRow;
+  state: TimelineYearState;
+  events: MilestoneEvent[];
+  boundaries: Array<{ phase: MilestonePhase; kind: 'start' | 'end'; month: number }>;
+  months: TimelineMonth[];
+  signposts: PhaseSignpost[];
+  singleEvent: MilestoneEvent | null;
+  yearCenterX: number;
+  nodeWidth: number;
+};
+type StripeRect = {
+  id: string;
+  phaseId: string;
+  year: number;
+  month: number;
+  fill: string;
+  left: number;
+  width: number;
+  top: number;
+  height: number;
+};
+type StripeTransition = {
+  id: string;
+  phaseId: string;
+  fill: string;
+  d: string;
+};
+type StripeAnchor = {
+  x: number;
+  y: number;
+};
+
 const COLS = 12;
-const GUTTER_PX = 76;
-const MIN_CELL_W_PX = 28;
-const MIN_FRAME_WIDTH_PX = (COLS * MIN_CELL_W_PX) + (GUTTER_PX * 2);
+const GUTTER_PX = 92;
+const RIBBON_PX = 28;
+const RIBBON_GAP_PX = 2;
+const ROW_PX = 172;
+const ROW_GAP_PX = 24;
+const EXPANDED_NODE_MAX_PX = 560;
+const EXPANDED_NODE_MIN_PX = 420;
+const SINGLE_NODE_PX = 180;
+const EMPTY_NODE_PX = 76;
 const MAX_LIFESPAN_YEARS = 120;
-const ROW_GAP_PX = 4;
 
-const addYearsUTC = (dateKey: string, years: number) => {
-  const base = parseDateKeyToUTC(dateKey);
-  const next = new Date(base.getTime());
-  next.setUTCFullYear(next.getUTCFullYear() + years);
-  return utcDateToDateKey(next);
-};
+const viewportEl = ref<HTMLElement | null>(null);
+const innerEl = ref<HTMLElement | null>(null);
+const currentRowEl = ref<HTMLElement | null>(null);
+const canvasWidthPx = ref(0);
+const didAutoScrollToCurrentRow = ref(false);
 
-const formatMonthDay = (dateKey: string) => {
-  const dt = parseDateKeyToUTC(dateKey);
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dt);
-};
+onMounted(() => {
+  if (!import.meta.client) return;
+  const el = viewportEl.value;
+  if (!el || typeof ResizeObserver === 'undefined') return;
 
-const monthLabel = (year: number, month1: number) => {
-  const dt = new Date(Date.UTC(year, month1 - 1, 1));
-  return new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(dt);
-};
-const monthRange = (year: number, month1: number) => {
-  const startKey = `${year}-${String(month1).padStart(2, '0')}-01`;
-  const lastDay = new Date(Date.UTC(year, month1, 0)).getUTCDate();
-  const endKey = `${year}-${String(month1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-  return { startKey, endKey };
-};
-const monthTooltipText = (year: number, month1: number) => monthLabel(year, month1);
+  const observer = new ResizeObserver(() => {
+    canvasWidthPx.value = Math.ceil(el.getBoundingClientRect().width);
+  });
+  observer.observe(el);
+  canvasWidthPx.value = Math.ceil(el.getBoundingClientRect().width);
+
+  onBeforeUnmount(() => observer.disconnect());
+});
 
 const birthDt = computed(() => parseDateKeyToUTC(props.birthDate));
 const birthYear = computed(() => birthDt.value.getUTCFullYear());
@@ -78,250 +143,343 @@ const lifespanYearsClamped = computed(() => {
   return Math.max(1, Math.min(MAX_LIFESPAN_YEARS, Math.round(props.lifespanYears || 80)));
 });
 
-const endDateKey = computed(() => addYearsUTC(props.birthDate, lifespanYearsClamped.value));
+const endDateKey = computed(() => {
+  const next = new Date(birthDt.value.getTime());
+  next.setUTCFullYear(next.getUTCFullYear() + lifespanYearsClamped.value);
+  return utcDateToDateKey(next);
+});
 const endDt = computed(() => parseDateKeyToUTC(endDateKey.value));
 const endYear = computed(() => endDt.value.getUTCFullYear());
 const endMonth = computed(() => endDt.value.getUTCMonth() + 1);
 
-type YearRow = {
-  id: string;
-  rowIndex: number;
-  year: number;
-  maxMonths: number;
-  startMonth: number;
-  endMonth: number;
-  direction: 'ltr' | 'rtl';
-  labelSide: 'left' | 'right';
-};
-
-const viewportEl = ref<HTMLElement | null>(null);
-const innerEl = ref<HTMLElement | null>(null);
-const scrollbarEl = ref<HTMLElement | null>(null);
-const canvasWidthPx = ref(0);
-const didAutoCenterCurrentMonth = ref(false);
-const currentRowEl = ref<HTMLElement | null>(null);
-const didAutoScrollToCurrentRow = ref(false);
-onMounted(() => {
-  if (!import.meta.client) return;
-  const el = viewportEl.value;
-  if (!el || typeof ResizeObserver === 'undefined') return;
-  const ro = new ResizeObserver(() => {
-    canvasWidthPx.value = Math.ceil(el.getBoundingClientRect().width);
-  });
-  ro.observe(el);
-  canvasWidthPx.value = Math.ceil(el.getBoundingClientRect().width);
-  onBeforeUnmount(() => ro.disconnect());
-});
-
-const showHorizontalScrollbar = computed(() => {
-  // Only show a scrollbar when the viewport is too narrow to display the full
-  // 53-week grid even at the minimum gap.
-  return canvasWidthPx.value > 0 && canvasWidthPx.value < MIN_FRAME_WIDTH_PX;
-});
-
-onMounted(() => {
-  if (!import.meta.client) return;
-  const main = viewportEl.value;
-  const bar = scrollbarEl.value;
-  if (!main || !bar) return;
-
-  let syncing = false;
-  const syncFromMain = () => {
-    if (syncing) return;
-    syncing = true;
-    bar.scrollLeft = main.scrollLeft;
-    requestAnimationFrame(() => {
-      syncing = false;
+const rows = computed<YearRow[]>(() => {
+  const result: YearRow[] = [];
+  for (let year = birthYear.value; year <= endYear.value; year += 1) {
+    const startMonth = year === birthYear.value ? birthMonth.value : 1;
+    const finishMonth = year === endYear.value ? endMonth.value : 12;
+    const direction: YearRow['direction'] = result.length % 2 === 0 ? 'ltr' : 'rtl';
+    result.push({
+      id: `year-${year}`,
+      rowIndex: result.length,
+      year,
+      direction,
+      labelSide: direction === 'ltr' ? 'left' : 'right',
+      startMonth,
+      endMonth: finishMonth
     });
-  };
-  const syncFromBar = () => {
-    if (syncing) return;
-    syncing = true;
-    main.scrollLeft = bar.scrollLeft;
-    requestAnimationFrame(() => {
-      syncing = false;
-    });
-  };
-
-  main.addEventListener('scroll', syncFromMain, { passive: true });
-  bar.addEventListener('scroll', syncFromBar, { passive: true });
-  bar.scrollLeft = main.scrollLeft;
-
-  onBeforeUnmount(() => {
-    main.removeEventListener('scroll', syncFromMain);
-    bar.removeEventListener('scroll', syncFromBar);
-  });
+  }
+  return result;
 });
 
-const rowYears = computed(() => {
-  const start = birthYear.value;
-  const end = endYear.value;
-  const count = Math.max(1, Math.min(MAX_LIFESPAN_YEARS, end - start + 1));
-  return Array.from({ length: count }, (_v, idx) => start + idx);
+const trackWidthPx = computed(() => {
+  const available = canvasWidthPx.value > 0 ? canvasWidthPx.value - (GUTTER_PX * 2) : 900;
+  return Math.max(640, available);
 });
-
-const cellWidthPx = computed(() => {
-  const available = Math.max(0, canvasWidthPx.value - (GUTTER_PX * 2));
-  const raw = available / COLS;
-  if (!Number.isFinite(raw) || raw <= 0) return MIN_CELL_W_PX;
-  return Math.max(MIN_CELL_W_PX, raw);
-});
-const gapPx = computed(() => 0);
-const stridePx = computed(() => cellWidthPx.value + gapPx.value);
-const gridWidthPx = computed(() => (COLS * cellWidthPx.value) + (Math.max(0, COLS - 1) * gapPx.value));
-const frameWidthPx = computed(() => gridWidthPx.value + (GUTTER_PX * 2));
-const rowStridePx = computed(() => ROW_PX + ROW_GAP_PX);
+const frameWidthPx = computed(() => trackWidthPx.value + (GUTTER_PX * 2));
+const monthWidthPx = computed(() => trackWidthPx.value / COLS);
 const canvasHeightPx = computed(() => (rows.value.length * ROW_PX) + (Math.max(0, rows.value.length - 1) * ROW_GAP_PX));
 
-const baseRows = computed<YearRow[]>(() => {
-  const startYear = birthYear.value;
-  const startMonthLocal = birthMonth.value;
-  const endYearLocal = endYear.value;
-  const endMonthLocal = endMonth.value;
+const xLeftForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * monthWidthPx.value);
+const xRightForCol = (col1: number) => xLeftForCol(col1) + monthWidthPx.value;
+const xForCol = (col1: number) => xLeftForCol(col1) + (monthWidthPx.value / 2);
+const displayColForMonth = (row: YearRow, month: number) => (row.direction === 'rtl' ? (COLS - month + 1) : month);
+const xForMonth = (row: YearRow, month: number) => xForCol(displayColForMonth(row, month));
+const yForRow = (rowIndex: number) => rowIndex * (ROW_PX + ROW_GAP_PX) + (ROW_PX / 2);
+const ribbonTopForRow = (rowIndex: number) => yForRow(rowIndex) - (RIBBON_PX / 2);
 
-  const out: YearRow[] = [];
-  rowYears.value.forEach((year, rowIndex) => {
-    if (year < startYear || year > endYearLocal) return;
-    const maxMonths = 12;
+const monthStartDateKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}-01`;
+const monthEndDateKey = (year: number, month: number) => {
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+};
+const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
+const withCacheVersion = (url: string, version: string) => {
+  if (!version) return url;
+  const tag = encodeURIComponent(version);
+  return url.includes('?') ? `${url}&v=${tag}` : `${url}?v=${tag}`;
+};
 
-    const rowStart = year === startYear ? Math.min(12, Math.max(1, startMonthLocal)) : 1;
-    const rowEnd = year === endYearLocal ? Math.min(12, Math.max(1, endMonthLocal)) : maxMonths;
-    if (rowEnd < rowStart) return;
+const phaseSort = (left: MilestonePhase, right: MilestonePhase) => {
+  if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
+  if (left.startDate !== right.startDate) return left.startDate.localeCompare(right.startDate);
+  return left.title.localeCompare(right.title);
+};
 
-    // Alternate direction based on rendered rows (robust even if rows are skipped).
-    const direction: YearRow['direction'] = out.length % 2 === 0 ? 'ltr' : 'rtl';
-    const labelSide: YearRow['labelSide'] = direction === 'ltr' ? 'left' : 'right';
+const eventSort = (left: MilestoneEvent, right: MilestoneEvent) => {
+  if (left.eventDate !== right.eventDate) return left.eventDate.localeCompare(right.eventDate);
+  return left.title.localeCompare(right.title);
+};
 
-    out.push({
-      id: `${year}-${rowStart}-${rowEnd}-${maxMonths}`,
-      rowIndex,
-      year,
-      maxMonths,
-      startMonth: rowStart,
-      endMonth: rowEnd,
-      direction,
-      labelSide
+const rowEventMap = computed(() => {
+  const map = new Map<number, MilestoneEvent[]>();
+  for (const event of props.events ?? []) {
+    const dt = parseDateKeyToUTC(event.eventDate);
+    const year = dt.getUTCFullYear();
+    const list = map.get(year) ?? [];
+    list.push(event);
+    map.set(year, list);
+  }
+  for (const list of map.values()) {
+    list.sort(eventSort);
+  }
+  return map;
+});
+
+const rowBoundaryMap = computed(() => {
+  const map = new Map<number, Array<{ phase: MilestonePhase; kind: 'start' | 'end'; month: number }>>();
+  for (const phase of props.phases ?? []) {
+    const startDt = parseDateKeyToUTC(phase.startDate);
+    const endDt = phase.endDate ? parseDateKeyToUTC(phase.endDate) : null;
+
+    const startYearLocal = startDt.getUTCFullYear();
+    const startMonthLocal = startDt.getUTCMonth() + 1;
+    const startList = map.get(startYearLocal) ?? [];
+    startList.push({ phase, kind: 'start', month: startMonthLocal });
+    map.set(startYearLocal, startList);
+
+    if (endDt) {
+      const endYearLocal = endDt.getUTCFullYear();
+      const endMonthLocal = endDt.getUTCMonth() + 1;
+      const endList = map.get(endYearLocal) ?? [];
+      endList.push({ phase, kind: 'end', month: endMonthLocal });
+      map.set(endYearLocal, endList);
+    }
+  }
+
+  for (const list of map.values()) {
+    list.sort((left, right) => {
+      if (left.month !== right.month) return left.month - right.month;
+      const phaseOrder = phaseSort(left.phase, right.phase);
+      if (phaseOrder !== 0) return phaseOrder;
+      if (left.phase.startDate !== right.phase.startDate) return left.phase.startDate.localeCompare(right.phase.startDate);
+      return left.kind.localeCompare(right.kind);
     });
+  }
+
+  return map;
+});
+
+const yearVisuals = computed<YearVisual[]>(() => {
+  return rows.value.map((row) => {
+    const events = [...(rowEventMap.value.get(row.year) ?? [])];
+    const boundaries = [...(rowBoundaryMap.value.get(row.year) ?? [])];
+    const state: TimelineYearState = events.length === 0 && boundaries.length === 0
+      ? 'A'
+      : (events.length === 1 && boundaries.length === 0 ? 'B' : 'C');
+
+    const nodeWidth = state === 'C'
+      ? Math.min(trackWidthPx.value, Math.max(EXPANDED_NODE_MIN_PX, Math.min(EXPANDED_NODE_MAX_PX, trackWidthPx.value)))
+      : (state === 'B' ? SINGLE_NODE_PX : EMPTY_NODE_PX);
+    const yearCenterX = GUTTER_PX + (trackWidthPx.value / 2);
+    const yCenter = yForRow(row.rowIndex);
+    const tickStartY = yCenter - (RIBBON_PX / 2);
+    const tickEndY = yCenter + (RIBBON_PX / 2);
+
+    const monthBuckets = new Map<number, MilestoneEvent[]>();
+    for (const event of events) {
+      const month = parseDateKeyToUTC(event.eventDate).getUTCMonth() + 1;
+      const list = monthBuckets.get(month) ?? [];
+      list.push(event);
+      monthBuckets.set(month, list);
+    }
+
+    const denseLayout = Array.from(monthBuckets.values()).some((items) => items.length > 1) || events.length >= 6;
+    const months: TimelineMonth[] = Array.from({ length: 12 }, (_unused, index) => {
+      const month = index + 1;
+      const monthEvents = [...(monthBuckets.get(month) ?? [])].sort(eventSort);
+      const x = xForMonth(row, month);
+      const pills = monthEvents.map((event, itemIndex) => {
+        const total = monthEvents.length;
+        const spread = total <= 1 ? 0 : ((itemIndex - ((total - 1) / 2)) * 110);
+        const side = denseLayout && itemIndex % 2 === 1 ? 'above' : 'below';
+        return {
+          id: `${event.id}-${month}-${itemIndex}`,
+          event,
+          x: x + spread,
+          y: side === 'above' ? yCenter - 50 - (Math.floor(itemIndex / 2) * 28) : yCenter + 50 + (Math.floor(itemIndex / 2) * 28),
+          side
+        } satisfies MonthEventPill;
+      });
+
+      return {
+        month,
+        key: monthKey(row.year, month),
+        x,
+        displayCol: displayColForMonth(row, month),
+        tickStartY,
+        tickEndY,
+        dotY: yCenter,
+        pinY: yCenter - (RIBBON_PX / 2) - 8,
+        pills
+      } satisfies TimelineMonth;
+    });
+
+    const monthAnchorLookup = new Map<number, TimelineMonth>(months.map((month) => [month.month, month]));
+    const sameMonthStacks = new Map<number, number>();
+    const signposts = boundaries.map((boundary) => {
+      const stackIndex = sameMonthStacks.get(boundary.month) ?? 0;
+      sameMonthStacks.set(boundary.month, stackIndex + 1);
+      const month = monthAnchorLookup.get(boundary.month)!;
+      return {
+        id: `${boundary.phase.id}-${boundary.kind}-${row.year}-${boundary.month}`,
+        phase: boundary.phase,
+        month: boundary.month,
+        kind: boundary.kind,
+        label: `${boundary.kind === 'start' ? 'Start' : 'End'} of ${boundary.phase.title}`,
+        x: month.x,
+        y: yCenter - 64 - (stackIndex * 28),
+        anchorY: month.pinY - 6
+      } satisfies PhaseSignpost;
+    });
+
+    return {
+      row,
+      state,
+      events,
+      boundaries,
+      months,
+      signposts,
+      singleEvent: state === 'B' ? events[0] ?? null : null,
+      yearCenterX,
+      nodeWidth
+    };
   });
-
-  return out;
 });
 
-const rows = computed<YearRow[]>(() => {
-  return baseRows.value;
+const colorCssVar = (key: string | null | undefined) => {
+  const safe = (key || 'neutral').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  return `--ui-color-${safe}-500`;
+};
+
+const phaseFill = (phase: MilestonePhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) 86%, white 14%)`;
+const phaseMutedFill = (phase: MilestonePhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) 65%, white 35%)`;
+
+const phaseStripeRects = computed<StripeRect[]>(() => {
+  const rects: StripeRect[] = [];
+
+  for (const row of rows.value) {
+    for (let month = row.startMonth; month <= row.endMonth; month += 1) {
+      const startKey = monthStartDateKey(row.year, month);
+      const endKey = monthEndDateKey(row.year, month);
+      const activePhases = [...(props.phases ?? [])]
+        .filter((phase) => phase.startDate <= endKey && (phase.endDate ?? endDateKey.value) >= startKey)
+        .sort(phaseSort)
+        .slice(0, 3);
+
+      const bandCount = activePhases.length;
+      if (bandCount === 0) continue;
+
+      const totalGap = RIBBON_GAP_PX * Math.max(0, bandCount - 1);
+      const bandHeight = (RIBBON_PX - totalGap) / bandCount;
+      const left = Math.min(xLeftForCol(displayColForMonth(row, month)), xRightForCol(displayColForMonth(row, month)));
+      const width = monthWidthPx.value;
+      const rowRibbonTop = ribbonTopForRow(row.rowIndex);
+
+      activePhases.forEach((phase, index) => {
+        rects.push({
+          id: `${phase.id}-${row.year}-${month}-rect`,
+          phaseId: phase.id,
+          year: row.year,
+          month,
+          fill: props.hoveredPhaseId && props.hoveredPhaseId !== phase.id ? phaseMutedFill(phase) : phaseFill(phase),
+          left,
+          width,
+          top: rowRibbonTop + (index * (bandHeight + RIBBON_GAP_PX)),
+          height: bandHeight
+        });
+      });
+    }
+  }
+
+  return rects;
 });
 
-type HoverTooltipState = { text: string; x: number; y: number };
-const hoverTooltip = ref<HoverTooltipState | null>(null);
+const phaseStripeTransitions = computed<StripeTransition[]>(() => {
+  const transitions: StripeTransition[] = [];
+  const smoothing = Math.min(16, monthWidthPx.value * 0.24);
 
-const setHoverTooltipFromEvent = (evt: MouseEvent, text: string) => {
-  if (!import.meta.client) return;
-  const target = evt.currentTarget as HTMLElement | null;
-  const container = innerEl.value;
-  if (!target || !container) return;
-  const t = target.getBoundingClientRect();
-  const c = container.getBoundingClientRect();
-  hoverTooltip.value = {
-    text,
-    x: t.left - c.left + (t.width / 2),
-    y: t.top - c.top
-  };
-};
+  for (const row of rows.value) {
+    const monthsInDisplayOrder = Array.from({ length: row.endMonth - row.startMonth + 1 }, (_unused, index) => row.startMonth + index)
+      .sort((left, right) => displayColForMonth(row, left) - displayColForMonth(row, right));
 
-const clearHoverTooltip = () => {
-  hoverTooltip.value = null;
-};
+    for (const phase of props.phases ?? []) {
+      const monthBands = monthsInDisplayOrder
+        .map((month) => {
+          const rect = phaseStripeRects.value.find((item) => item.phaseId === phase.id && item.id === `${phase.id}-${row.year}-${month}-rect`);
+          return rect ? { month, rect } : null;
+        })
+        .filter((item): item is { month: number; rect: StripeRect } => !!item);
 
-type HoverPanelState = { monthKey: string; x: number; y: number };
-const hoverPanel = ref<HoverPanelState | null>(null);
-const hoverPanelHovered = ref(false);
+      for (let index = 0; index < monthBands.length - 1; index += 1) {
+        const current = monthBands[index]!;
+        const next = monthBands[index + 1]!;
+        if (Math.abs(displayColForMonth(row, next.month) - displayColForMonth(row, current.month)) !== 1) continue;
 
-const setHoverPanelFromEvent = (evt: MouseEvent, monthKey: string) => {
-  if (!import.meta.client) return;
-  const target = evt.currentTarget as HTMLElement | null;
-  const container = innerEl.value;
-  if (!target || !container) return;
-  const t = target.getBoundingClientRect();
-  const c = container.getBoundingClientRect();
-  hoverPanel.value = {
-    monthKey,
-    x: t.left - c.left + (t.width / 2),
-    y: t.bottom - c.top
-  };
-};
+        const boundaryX = Math.max(current.rect.left, next.rect.left);
+        const leftX = boundaryX - smoothing;
+        const rightX = boundaryX + smoothing;
+        transitions.push({
+          id: `${phase.id}-${row.year}-${current.month}-${next.month}-transition`,
+          phaseId: phase.id,
+          fill: props.hoveredPhaseId && props.hoveredPhaseId !== phase.id ? phaseMutedFill(phase) : phaseFill(phase),
+          d: [
+            `M ${leftX} ${current.rect.top}`,
+            `C ${leftX + (smoothing * 0.6)} ${current.rect.top}, ${rightX - (smoothing * 0.6)} ${next.rect.top}, ${rightX} ${next.rect.top}`,
+            `L ${rightX} ${next.rect.top + next.rect.height}`,
+            `C ${rightX - (smoothing * 0.6)} ${next.rect.top + next.rect.height}, ${leftX + (smoothing * 0.6)} ${current.rect.top + current.rect.height}, ${leftX} ${current.rect.top + current.rect.height}`,
+            'Z'
+          ].join(' ')
+        });
+      }
+    }
+  }
 
-const clearHoverPanel = () => {
-  hoverPanelHovered.value = false;
-  hoverPanel.value = null;
-};
+  return transitions;
+});
 
-const xLeftForCol = (col1: number) => GUTTER_PX + ((col1 - 1) * stridePx.value);
-const xRightForCol = (col1: number) => xLeftForCol(col1) + cellWidthPx.value;
-const xForCol = (col1: number) => xLeftForCol(col1) + (cellWidthPx.value / 2);
-const displayColForMonth = (row: YearRow, month1: number) => {
-  return row.direction === 'rtl' ? (COLS - month1 + 1) : month1;
-};
-const xForMonthInRow = (row: YearRow, month1: number) => {
-  return xForCol(displayColForMonth(row, month1));
-};
-const xStartEdgeForMonthInRow = (row: YearRow, month1: number) => {
-  const col = displayColForMonth(row, month1);
-  return row.direction === 'rtl' ? xRightForCol(col) : xLeftForCol(col);
-};
-const xEndEdgeForMonthInRow = (row: YearRow, month1: number) => {
-  const col = displayColForMonth(row, month1);
-  return row.direction === 'rtl' ? xLeftForCol(col) : xRightForCol(col);
-};
-const yForRow = (rowIndex: number) => {
-  // Keep the pipe centered on the week tiles row (not the full row).
-  return rowIndex * rowStridePx.value + RIBBON_PX + (CELL_PX / 2);
-};
+const stripeAnchorMap = computed(() => {
+  const anchors = new Map<string, StripeAnchor>();
+  for (const rect of phaseStripeRects.value) {
+    anchors.set(`${rect.phaseId}:${rect.year}:${rect.month}`, {
+      x: rect.left + (rect.width / 2),
+      y: rect.top + (rect.height / 2)
+    });
+  }
+  return anchors;
+});
 
-const hoveredKeyLocal = ref<string | null>(null);
+const signpostAnchorY = (visual: YearVisual, signpost: PhaseSignpost) => {
+  return stripeAnchorMap.value.get(`${signpost.phase.id}:${visual.row.year}:${signpost.month}`)?.y ?? signpost.anchorY;
+};
 
 const pipePathD = computed(() => {
   if (!rows.value.length) return '';
 
-  const leftX = xLeftForCol(1);
-  const rightX = xRightForCol(COLS);
-  const r = Math.max(1, Math.floor(rowStridePx.value / 2));
-
+  const leftX = GUTTER_PX;
+  const rightX = frameWidthPx.value - GUTTER_PX;
+  const r = Math.max(1, Math.floor((ROW_PX + ROW_GAP_PX) / 2));
   const parts: string[] = [];
-  for (let i = 0; i < rows.value.length; i++) {
-    const row = rows.value[i]!;
-    const isFirst = i === 0;
-    const isLast = i === rows.value.length - 1;
-    const y = yForRow(row.rowIndex);
-    const xStart = isFirst
-      ? xStartEdgeForMonthInRow(row, row.startMonth)
-      : (row.direction === 'rtl' ? rightX : leftX);
-    const xEnd = isLast
-      ? xEndEdgeForMonthInRow(row, row.endMonth)
-      : (row.direction === 'rtl' ? leftX : rightX);
 
-    if (isFirst) {
+  rows.value.forEach((row, index) => {
+    const y = yForRow(row.rowIndex);
+    const xStart = index === 0 ? (row.direction === 'rtl' ? rightX : leftX) : (row.direction === 'rtl' ? rightX : leftX);
+    const xEnd = row.direction === 'rtl' ? leftX : rightX;
+    if (index === 0) {
       parts.push(`M ${xStart} ${y}`);
     } else {
-      // Ensure continuity even if we ever change placement rules.
       parts.push(`L ${xStart} ${y}`);
     }
-
-    // Full row segment.
     parts.push(`L ${xEnd} ${y}`);
 
-    if (!isLast) {
-      const nextRow = rows.value[i + 1]!;
-      const yNext = yForRow(nextRow.rowIndex);
-      // Smooth semicircle turn at the edge (bulges into the gutter).
-      const sweep = xEnd === rightX ? 1 : 0;
-      parts.push(`A ${r} ${r} 0 0 ${sweep} ${xEnd} ${yNext}`);
-    }
-  }
+    const next = rows.value[index + 1];
+    if (!next) return;
+    const yNext = yForRow(next.rowIndex);
+    const sweep = xEnd === rightX ? 1 : 0;
+    parts.push(`A ${r} ${r} 0 0 ${sweep} ${xEnd} ${yNext}`);
+  });
 
   return parts.join(' ');
 });
-
-type PipeTone = 'past' | 'current' | 'future';
 
 const currentMonthKey = computed(() => {
   if (!import.meta.client) return '1970-01';
@@ -333,281 +491,19 @@ const currentMonthKey = computed(() => {
       year: 'numeric',
       month: '2-digit'
     }).formatToParts(now);
-    const y = parts.find((p) => p.type === 'year')?.value;
-    const m = parts.find((p) => p.type === 'month')?.value;
-    if (y && m) return `${y}-${m}`;
+    const year = parts.find((part) => part.type === 'year')?.value;
+    const month = parts.find((part) => part.type === 'month')?.value;
+    if (year && month) return `${year}-${month}`;
   } catch {
-    // fall through
+    // fall through to UTC fallback
   }
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 });
 
-const toneForMonthKey = (key: string): PipeTone => {
-  const nowKey = currentMonthKey.value;
-  if (key < nowKey) return 'past';
-  if (key === nowKey) return 'current';
-  return 'future';
-};
-
-const toneForYearMonth = (year: number, month1: number): PipeTone => {
-  return toneForMonthKey(`${year}-${String(month1).padStart(2, '0')}`);
-};
-
-const toneBgClass = (tone: PipeTone) => {
-  if (tone === 'past') return 'bg-[var(--milestones-month-past)]';
-  if (tone === 'current') return 'bg-[var(--milestones-month-current)]';
-  return 'bg-[var(--milestones-month-future)]';
-};
-
-type PipeToneSegment = { id: string; d: string; tone: Exclude<PipeTone, 'future'> };
-const pipeToneSegments = computed<PipeToneSegment[]>(() => {
-  const out: PipeToneSegment[] = [];
-  for (const row of rows.value) {
-    const y = yForRow(row.rowIndex);
-    if (row.endMonth < row.startMonth) continue;
-
-    let groupTone: PipeToneSegment['tone'] | null = null;
-    let groupStart = row.startMonth;
-    for (let month1 = row.startMonth; month1 <= row.endMonth; month1++) {
-      const key = `${row.year}-${String(month1).padStart(2, '0')}`;
-      const tone = toneForMonthKey(key);
-      if (tone === 'future') {
-        // Future is drawn by the base pipe; only overlay past/current.
-        if (groupTone) {
-          const x1 = xStartEdgeForMonthInRow(row, groupStart);
-          const x2 = xEndEdgeForMonthInRow(row, month1 - 1);
-          out.push({ id: `${row.id}-${groupStart}-${month1 - 1}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
-        }
-        groupTone = null;
-        groupStart = month1 + 1;
-        continue;
-      }
-
-      if (groupTone == null) {
-        groupTone = tone;
-        groupStart = month1;
-        continue;
-      }
-      if (tone !== groupTone) {
-        const x1 = xStartEdgeForMonthInRow(row, groupStart);
-        const x2 = xEndEdgeForMonthInRow(row, month1 - 1);
-        out.push({ id: `${row.id}-${groupStart}-${month1 - 1}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
-        groupTone = tone;
-        groupStart = month1;
-      }
-    }
-
-    if (groupTone) {
-      const x1 = xStartEdgeForMonthInRow(row, groupStart);
-      const x2 = xEndEdgeForMonthInRow(row, row.endMonth);
-      out.push({ id: `${row.id}-${groupStart}-${row.endMonth}-${groupTone}`, d: `M ${x1} ${y} L ${x2} ${y}`, tone: groupTone });
-    }
-  }
-  return out;
-});
-
-const pipeToneStroke = (tone: PipeToneSegment['tone']) => {
-  if (tone === 'past') return 'var(--milestones-pipe-past)';
-  return 'var(--milestones-pipe-current)';
-};
-
-type PipeArcSegment = { id: string; d: string; tone: PipeToneSegment['tone'] };
-const pipeArcSegments = computed<PipeArcSegment[]>(() => {
-  const out: PipeArcSegment[] = [];
-  if (rows.value.length <= 1) return out;
-
-  const leftX = xLeftForCol(1);
-  const rightX = xRightForCol(COLS);
-  const r = Math.max(1, Math.floor(rowStridePx.value / 2));
-
-  for (let i = 0; i < rows.value.length - 1; i++) {
-    const row = rows.value[i]!;
-    const nextRow = rows.value[i + 1]!;
-    const y = yForRow(row.rowIndex);
-    const yNext = yForRow(nextRow.rowIndex);
-    const xEdge = row.direction === 'rtl' ? leftX : rightX;
-    const sweep = xEdge === rightX ? 1 : 0;
-
-    const tone = toneForYearMonth(row.year, row.endMonth);
-    if (tone === 'future') continue;
-
-    out.push({
-      id: `${row.id}-arc-${tone}`,
-      d: `M ${xEdge} ${y} A ${r} ${r} 0 0 ${sweep} ${xEdge} ${yNext}`,
-      tone
-    });
-  }
-
-  return out;
-});
-
-const hoverPipeD = ref<string>('');
-const hoverPipeActive = ref(false);
-let hoverPipeClearTimer: number | null = null;
-
-const snapPx = (x: number) => {
-  if (!import.meta.client) return x;
-  const dpr = window.devicePixelRatio || 1;
-  return Math.round(x * dpr) / dpr;
-};
-
-const clearHoverPipeSoon = () => {
-  if (!import.meta.client) return;
-
-  if (hoverPipeClearTimer != null) {
-    window.clearTimeout(hoverPipeClearTimer);
-    hoverPipeClearTimer = null;
-  }
-
-  hoverPipeActive.value = false;
-  hoverPipeClearTimer = window.setTimeout(() => {
-    if (!hoverPipeActive.value) hoverPipeD.value = '';
-    hoverPipeClearTimer = null;
-  }, 160);
-};
-
-let hoverUiClearTimer: number | null = null;
-const cancelClearHoverUi = () => {
-  if (!import.meta.client) return;
-  if (hoverUiClearTimer != null) {
-    window.clearTimeout(hoverUiClearTimer);
-    hoverUiClearTimer = null;
-  }
-};
-const clearHoverUiNow = () => {
-  cancelClearHoverUi();
-  hoveredKeyLocal.value = null;
-  emit('hover-month', null);
-  clearHoverTooltip();
-  clearHoverPanel();
-  clearHoverPipeSoon();
-};
-const scheduleClearHoverUi = () => {
-  if (!import.meta.client) return;
-  cancelClearHoverUi();
-  hoverUiClearTimer = window.setTimeout(() => {
-    hoverUiClearTimer = null;
-    if (hoverPanelHovered.value) return;
-    clearHoverUiNow();
-  }, 140);
-};
-
-const setHoverPipeFromEdges = (left: number, right: number, y: number) => {
-  if (!import.meta.client) return;
-
-  if (hoverPipeClearTimer != null) {
-    window.clearTimeout(hoverPipeClearTimer);
-    hoverPipeClearTimer = null;
-  }
-
-  const x1 = snapPx(Math.min(left, right));
-  const x2 = snapPx(Math.max(left, right));
-  hoverPipeD.value = `M ${x1} ${y} L ${x2} ${y}`;
-  hoverPipeActive.value = true;
-};
-
-const setHoverPipeByMonthKey = (monthKeyLocal: string | null) => {
-  if (!import.meta.client) return;
-  if (!monthKeyLocal) {
-    clearHoverPipeSoon();
-    return;
-  }
-
-  const [yStr, mStr] = monthKeyLocal.split('-');
-  const year = Number(yStr);
-  const month1 = Number(mStr);
-  if (!Number.isFinite(year) || !Number.isFinite(month1) || month1 < 1 || month1 > 12) {
-    hoverPipeActive.value = false;
-    hoverPipeD.value = '';
-    return;
-  }
-
-  const row = rows.value.find((r) => r.year === year) ?? null;
-  if (!row || month1 < row.startMonth || month1 > row.endMonth) {
-    clearHoverPipeSoon();
-    return;
-  }
-
-  const y = yForRow(row.rowIndex);
-  const edgeA = xStartEdgeForMonthInRow(row, month1);
-  const edgeB = xEndEdgeForMonthInRow(row, month1);
-  setHoverPipeFromEdges(edgeA, edgeB, y);
-};
-
-watch(() => props.hoveredMonthKey, (key) => {
-  setHoverPipeByMonthKey(key || null);
-}, { immediate: true });
-
-type PipeDivider = { id: string; d: string };
-const pipeMonthDividers = computed<PipeDivider[]>(() => {
-  const out: PipeDivider[] = [];
-  for (const row of rows.value) {
-    const y = yForRow(row.rowIndex);
-    const y1 = y - (PIPE_H_PX / 2);
-    const y2 = y + (PIPE_H_PX / 2);
-    for (let col1 = 2; col1 <= COLS; col1++) {
-      if (!hasMonthDividerLeft(row, col1)) continue;
-      const x = snapPx(xLeftForCol(col1));
-      out.push({
-        id: `${row.id}-divider-${col1}`,
-        d: `M ${x} ${y1} L ${x} ${y2}`
-      });
-    }
-  }
-  return out;
-});
-
-type CurrentMarker = { x: number; y: number };
-const currentMonthMarker = computed<CurrentMarker | null>(() => {
-  const [yStr, mStr] = currentMonthKey.value.split('-');
-  const year = Number(yStr);
-  const month1 = Number(mStr);
-  if (!Number.isFinite(year) || !Number.isFinite(month1)) return null;
-
-  const row = rows.value.find((r) => r.year === year) ?? null;
-  if (!row || month1 < row.startMonth || month1 > row.endMonth) return null;
-
-  return {
-    x: snapPx(xForMonthInRow(row, month1)),
-    y: yForRow(row.rowIndex)
-  };
-});
-
-const autoCenterOnCurrentMonth = async () => {
-  if (!import.meta.client) return;
-  if (didAutoCenterCurrentMonth.value) return;
-  if (!showHorizontalScrollbar.value) return;
-  if (!canvasWidthPx.value) return;
-
-  const marker = currentMonthMarker.value;
-  const viewport = viewportEl.value;
-  if (!marker || !viewport) return;
-
-  // Wait for layout so clientWidth/scrollWidth are correct.
-  await nextTick();
-  requestAnimationFrame(() => {
-    const vw = viewport.clientWidth;
-    const maxScroll = Math.max(0, frameWidthPx.value - vw);
-    const target = Math.max(0, Math.min(maxScroll, marker.x - (vw / 2)));
-    viewport.scrollTo({ left: target, behavior: 'smooth' });
-    didAutoCenterCurrentMonth.value = true;
-  });
-};
-
-watch(
-  () => [currentMonthMarker.value?.x ?? null, canvasWidthPx.value, rows.value.length],
-  () => { void autoCenterOnCurrentMonth(); },
-  { immediate: true }
-);
-
 const rowForCurrentMonth = computed(() => {
-  const [yStr, mStr] = currentMonthKey.value.split('-');
-  const year = Number(yStr);
-  const month1 = Number(mStr);
-  if (!Number.isFinite(year) || !Number.isFinite(month1)) return null;
-  const row = rows.value.find((r) => r.year === year) ?? null;
-  if (!row || month1 < row.startMonth || month1 > row.endMonth) return null;
-  return row;
+  const [yearRaw] = currentMonthKey.value.split('-');
+  const year = Number(yearRaw);
+  return rows.value.find((row) => row.year === year) ?? null;
 });
 
 const setRowEl = (row: YearRow, el: Element | ComponentPublicInstance | null) => {
@@ -618,839 +514,346 @@ const setRowEl = (row: YearRow, el: Element | ComponentPublicInstance | null) =>
   }
 };
 
-const autoScrollToCurrentRow = async () => {
-  if (!import.meta.client) return;
-  if (didAutoScrollToCurrentRow.value) return;
-
-  const el = currentRowEl.value;
-  if (!el) return;
-
-  await nextTick();
-  requestAnimationFrame(() => {
-    const rect = el.getBoundingClientRect();
-    const headerRaw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-h').trim();
-    const headerPx = Number.parseFloat(headerRaw) || 0;
-    const target = window.scrollY + rect.top - (window.innerHeight / 2) + (rect.height / 2) - (headerPx / 2);
-    window.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-    didAutoScrollToCurrentRow.value = true;
-  });
-};
-
 watch(
-  () => [rowForCurrentMonth.value?.id ?? null, rows.value.length],
-  () => { void autoScrollToCurrentRow(); },
+  () => rowForCurrentMonth.value?.id ?? null,
+  async () => {
+    if (!import.meta.client || didAutoScrollToCurrentRow.value) return;
+    const el = currentRowEl.value;
+    if (!el) return;
+
+    await nextTick();
+    requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect();
+      const headerRaw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-h').trim();
+      const headerPx = Number.parseFloat(headerRaw) || 0;
+      const target = window.scrollY + rect.top - (window.innerHeight / 2) + (rect.height / 2) - (headerPx / 2);
+      window.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+      didAutoScrollToCurrentRow.value = true;
+    });
+  },
   { immediate: true }
 );
 
-type PhaseSpan = {
-  phase: MilestonePhase;
-  startDateKey: string;
-  endDateKey: string;
-  startYear: number;
-  startMonth: number;
-  endYear: number;
-  endMonth: number;
-};
+const mediaHover = ref<{ eventId: string; x: number; y: number } | null>(null);
+const mediaHoverPinned = ref(false);
+const mediaHoverCache = ref<Record<string, { loading: boolean; error: string | null; items: MilestoneEventMediaItem[] }>>({});
+let mediaHoverTimer: ReturnType<typeof setTimeout> | null = null;
 
-const phaseSpans = computed<PhaseSpan[]>(() => {
-  const spans: PhaseSpan[] = [];
-  for (const phase of props.phases ?? []) {
-    const startDateKey = phase.startDate;
-    const endDateKey = phase.endDate ?? phase.startDate;
-    const lo = startDateKey <= endDateKey ? startDateKey : endDateKey;
-    const hi = startDateKey <= endDateKey ? endDateKey : startDateKey;
-    const startDtLocal = parseDateKeyToUTC(lo);
-    const endDtLocal = parseDateKeyToUTC(hi);
-    spans.push({
-      phase,
-      startDateKey: lo,
-      endDateKey: hi,
-      startYear: startDtLocal.getUTCFullYear(),
-      startMonth: startDtLocal.getUTCMonth() + 1,
-      endYear: endDtLocal.getUTCFullYear(),
-      endMonth: endDtLocal.getUTCMonth() + 1
-    });
-  }
+function clearMediaHoverSoon() {
+  if (!import.meta.client) return;
+  if (mediaHoverTimer) clearTimeout(mediaHoverTimer);
+  mediaHoverTimer = setTimeout(() => {
+    if (!mediaHoverPinned.value) {
+      mediaHover.value = null;
+    }
+  }, 120);
+}
 
-  spans.sort((a, b) => (a.startDateKey.localeCompare(b.startDateKey)) || (a.endDateKey.localeCompare(b.endDateKey)) || a.phase.title.localeCompare(b.phase.title));
-  return spans;
-});
+async function ensureEventMedia(eventId: string) {
+  const existing = mediaHoverCache.value[eventId];
+  if (existing && (existing.loading || existing.items.length || existing.error)) return;
 
-const colorCssVar = (key: string | null | undefined) => {
-  const safe = (key || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  return `--ui-color-${safe}-500`;
-};
-const phaseFill = (phase: MilestonePhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) 34%, transparent)`;
-const phaseStroke = (phase: MilestonePhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) 72%, transparent)`;
-
-type RowPhaseSegment = {
-  id: string;
-  rowId: string;
-  phaseId: string;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  fill: string;
-  stroke: string;
-  radiusClass: string;
-  isHovered: boolean;
-};
-
-const phaseSegments = computed<RowPhaseSegment[]>(() => {
-  const out: RowPhaseSegment[] = [];
-
-  const colForMonth = (row: YearRow, month1: number) => {
-    if (month1 < row.startMonth || month1 > row.endMonth) return null;
-    if (month1 > row.maxMonths) return null;
-    if (month1 < 1 || month1 > COLS) return null;
-    return displayColForMonth(row, month1) - 1;
+  mediaHoverCache.value = {
+    ...mediaHoverCache.value,
+    [eventId]: { loading: true, error: null, items: [] }
   };
 
-  for (const row of rows.value) {
-    const segmentsForRow: Array<{
-      span: PhaseSpan;
-      startMonth: number;
-      endMonth: number;
-      colStart: number;
-      colEnd: number;
-      track: number;
-      isTrueStart: boolean;
-      isTrueEnd: boolean;
-    }> = [];
-
-    for (const span of phaseSpans.value) {
-      const year = row.year;
-      if (year < span.startYear || year > span.endYear) continue;
-
-      const maxMonths = row.maxMonths;
-      const rawStart = year === span.startYear ? Math.min(12, Math.max(1, span.startMonth)) : 1;
-      const rawEnd = year === span.endYear ? Math.min(12, Math.max(1, span.endMonth)) : maxMonths;
-
-      const startMonthLocal = Math.max(row.startMonth, rawStart);
-      const endMonthLocal = Math.min(Math.min(row.endMonth, maxMonths), rawEnd);
-      if (endMonthLocal < startMonthLocal) continue;
-
-      const colStart = colForMonth(row, startMonthLocal);
-      const colEnd = colForMonth(row, endMonthLocal);
-      if (colStart == null || colEnd == null) continue;
-
-      segmentsForRow.push({
-        span,
-        startMonth: startMonthLocal,
-        endMonth: endMonthLocal,
-        colStart,
-        colEnd,
-        track: -1,
-        isTrueStart: year === span.startYear && startMonthLocal === rawStart,
-        isTrueEnd: year === span.endYear && endMonthLocal === rawEnd
-      });
-    }
-
-    if (!segmentsForRow.length) continue;
-
-    // Per-year track assignment, so lane sizing is determined by max overlap
-    // within the year (even if overlap changes mid-year).
-    segmentsForRow.sort((a, b) => (a.startMonth - b.startMonth) || (a.endMonth - b.endMonth) || a.span.phase.title.localeCompare(b.span.phase.title));
-    const trackEnd: number[] = [];
-    for (const seg of segmentsForRow) {
-      let track = trackEnd.findIndex((end) => end < seg.startMonth);
-      if (track === -1) {
-        track = trackEnd.length;
-        trackEnd.push(seg.endMonth);
-      } else {
-        trackEnd[track] = seg.endMonth;
+  try {
+    const res = await $fetch<{ items: MilestoneEventMediaItem[] }>(`/api/milestones/events/${eventId}/media`);
+    mediaHoverCache.value = {
+      ...mediaHoverCache.value,
+      [eventId]: { loading: false, error: null, items: res.items ?? [] }
+    };
+  } catch (err: any) {
+    mediaHoverCache.value = {
+      ...mediaHoverCache.value,
+      [eventId]: {
+        loading: false,
+        error: err?.statusMessage ?? err?.message ?? 'Failed to load photos',
+        items: []
       }
-      seg.track = track;
-    }
-
-    const laneCount = Math.max(1, trackEnd.length);
-    const slotCount = Math.max(3, laneCount);
-    const laneHeight = RIBBON_PX / slotCount;
-
-    for (const seg of segmentsForRow) {
-      const left = Math.min(seg.colStart, seg.colEnd) * stridePx.value;
-      const width = Math.abs(seg.colEnd - seg.colStart) * stridePx.value + cellWidthPx.value;
-      const top = seg.track * laneHeight;
-
-      const radiusClass = [
-        'rounded-none',
-        seg.isTrueStart ? 'rounded-l-full' : '',
-        seg.isTrueEnd ? 'rounded-r-full' : ''
-      ].filter(Boolean).join(' ');
-
-      out.push({
-        id: `${seg.span.phase.id}-${row.year}-${seg.startMonth}-${seg.endMonth}`,
-        rowId: row.id,
-        phaseId: seg.span.phase.id,
-        left,
-        top,
-        width,
-        height: laneHeight,
-        fill: phaseFill(seg.span.phase),
-        stroke: phaseStroke(seg.span.phase),
-        radiusClass,
-        isHovered: props.hoveredPhaseId === seg.span.phase.id
-      });
-    }
+    };
   }
-  return out;
-});
+}
 
-const phaseSegmentsByRowId = computed(() => {
-  const map = new Map<string, RowPhaseSegment[]>();
-  for (const seg of phaseSegments.value) {
-    const list = map.get(seg.rowId) ?? [];
-    list.push(seg);
-    map.set(seg.rowId, list);
-  }
-  // Keep the DOM stable (less reflow) by sorting each row's segments.
-  for (const list of map.values()) {
-    list.sort((a, b) => (a.top - b.top) || (a.left - b.left) || a.id.localeCompare(b.id));
-  }
-  return map;
-});
+function showMediaHover(evt: MouseEvent, eventId: string) {
+  if (!import.meta.client) return;
+  if (mediaHoverTimer) clearTimeout(mediaHoverTimer);
 
-type MonthMarker = { count: number; colorKeys: string[] };
-
-const safeColorVar = (key: string | null | undefined) => {
-  const safe = (key || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  return `--ui-color-${safe}-500`;
-};
-const markerTextStyle = (key: string | null | undefined) => ({ color: `var(${safeColorVar(key)})` });
-const markerBgStyle = (key: string | null | undefined) => ({ backgroundColor: `var(${safeColorVar(key)})` });
-
-const memoryMarkers = computed(() => {
-  const map = new Map<string, MonthMarker>();
-  for (const event of props.events ?? []) {
-    const dt = parseDateKeyToUTC(event.eventDate);
-    const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-    const existing = map.get(key) ?? { count: 0, colorKeys: [] };
-    existing.count += 1;
-    existing.colorKeys.push(event.colorKey ?? 'violet');
-    map.set(key, existing);
-  }
-  return map;
-});
-
-const memoryMarkerForKey = (key: string) => memoryMarkers.value.get(key) ?? null;
-
-type PlanMarker = { count: number; colorKeys: string[] };
-
-const planMarkers = computed(() => {
-  const acc = new Map<string, PlanMarker>();
-  for (const item of props.plans ?? []) {
-    if (!item.targetDate) continue;
-    const dt = parseDateKeyToUTC(item.targetDate);
-    const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-    const existing = acc.get(key) ?? { count: 0, colorKeys: [] };
-    existing.count += 1;
-    existing.colorKeys.push(item.colorKey ?? 'violet');
-    acc.set(key, existing);
-  }
-  return acc;
-});
-
-const planMarkerForKey = (key: string) => planMarkers.value.get(key) ?? null;
-
-const isKeyHovered = (key: string) => {
-  return key === hoveredKeyLocal.value || key === props.hoveredMonthKey;
-};
-
-const handleTileEnter = (evt: MouseEvent, year: number, month1: number) => {
-  const key = `${year}-${String(month1).padStart(2, '0')}`;
-  cancelClearHoverUi();
-  hoveredKeyLocal.value = key;
-  emit('hover-month', key);
-  setHoverTooltipFromEvent(evt, monthTooltipText(year, month1));
-  setHoverPanelFromEvent(evt, key);
-
-  // Pixel-perfect hover bar: use the actual rendered tile bounds to avoid
-  // sub-pixel drift between CSS layout and the SVG coordinate space.
   const target = evt.currentTarget as HTMLElement | null;
   const container = innerEl.value;
-  const row = rows.value.find((r) => r.year === year) ?? null;
-  if (target && container && row) {
-    const t = target.getBoundingClientRect();
-    const c = container.getBoundingClientRect();
-    const left = t.left - c.left;
-    const right = t.right - c.left;
-    setHoverPipeFromEdges(left, right, yForRow(row.rowIndex));
-  } else {
-    setHoverPipeByMonthKey(key);
-  }
-};
-
-const handleTileLeave = (_year: number, _month1: number) => {
-  scheduleClearHoverUi();
-};
-
-const handleTileClick = (year: number, month1: number) => {
-  const { startKey } = monthRange(year, month1);
-  emit('select-month', {
-    monthKey: `${year}-${String(month1).padStart(2, '0')}`,
-    year,
-    month: month1,
-    defaultEventDate: startKey
-  });
-};
-
-const labelForRow = (row: YearRow) => {
-  const age = row.year - birthYear.value;
-  return { year: row.year, age };
-};
-
-const monthForCol = (row: YearRow, col1: number) => {
-  const month1 = row.direction === 'rtl' ? (COLS - col1 + 1) : col1;
-  if (month1 < row.startMonth || month1 > row.endMonth) return null;
-  if (month1 > row.maxMonths) return null;
-  return month1;
-};
-const monthForColUnsafe = (row: YearRow, col1: number) => {
-  // Used only inside template branches where monthForCol(...) !== null.
-  return monthForCol(row, col1) ?? row.startMonth;
-};
-const monthKey = (year: number, month1: number) => `${year}-${String(month1).padStart(2, '0')}`;
-
-const hasMonthDividerLeft = (row: YearRow, col1: number) => {
-  if (col1 <= 1) return false;
-  return monthForCol(row, col1) !== null && monthForCol(row, col1 - 1) !== null;
-};
-
-const todayDateKey = computed(() => todayKey());
-
-type HoverPanelTone = 'past' | 'current' | 'future';
-type HoverPanelRowItem =
-  | { kind: 'phase'; id: string; title: string; subtitle: string }
-  | { kind: 'memory'; id: string; title: string; subtitle: string; dateKey: string }
-  | { kind: 'plan'; id: string; title: string; subtitle: string; dateKey: string };
-type HoverEventRowItem = Extract<HoverPanelRowItem, { kind: 'memory' | 'plan' }>;
-
-const hoverToneForMonthKey = (key: string): HoverPanelTone => {
-  if (key < currentMonthKey.value) return 'past';
-  if (key > currentMonthKey.value) return 'future';
-  return 'current';
-};
-
-const monthWindowForKey = (key: string) => {
-  const [yStr, mStr] = key.split('-');
-  const year = Number(yStr);
-  const month1 = Number(mStr);
-  if (!Number.isFinite(year) || !Number.isFinite(month1) || month1 < 1 || month1 > 12) return null;
-  const { startKey: rawStart, endKey: rawEnd } = monthRange(year, month1);
-  const startKey = rawStart < props.birthDate ? props.birthDate : rawStart;
-  const endKey = rawEnd > endDateKey.value ? endDateKey.value : rawEnd;
-  if (endKey < startKey) return null;
-  return { year, month1, startKey, endKey };
-};
-
-const hoverPanelModel = computed(() => {
-  const panel = hoverPanel.value;
-  if (!panel) return null;
-
-  const win = monthWindowForKey(panel.monthKey);
-  if (!win) return null;
-
-  const tone = hoverToneForMonthKey(panel.monthKey);
-  const defaultDateKey = tone === 'current' ? todayDateKey.value : win.startKey;
-  const defaultPhaseStartKey = tone === 'current' ? todayDateKey.value : win.startKey;
-
-  const phaseEndForFilter = (phase: MilestonePhase) => phase.endDate ?? todayDateKey.value;
-  const phasesInMonth = (props.phases ?? [])
-    .filter((p) => p.startDate <= win.endKey && phaseEndForFilter(p) >= win.startKey)
-    .sort((a, b) => (a.sortOrder - b.sortOrder) || a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title));
-
-  const phaseItems = phasesInMonth.slice(0, 5).map<HoverPanelRowItem>((p) => {
-    const end = phaseEndForFilter(p);
-    const subtitle = p.endDate
-      ? `${formatMonthDay(p.startDate)}–${formatMonthDay(end)}`
-      : `${formatMonthDay(p.startDate)}–present`;
-    return { kind: 'phase', id: p.id, title: p.title, subtitle };
-  });
-  const morePhases = Math.max(0, phasesInMonth.length - phaseItems.length);
-
-  const memoriesInMonth = (props.events ?? [])
-    .filter((e) => e.eventDate >= win.startKey && e.eventDate <= win.endKey)
-    .sort((a, b) => a.eventDate.localeCompare(b.eventDate) || a.title.localeCompare(b.title));
-
-  const plansInMonth = (props.plans ?? [])
-    .filter((p) => !!p.targetDate && (p.targetDate! >= win.startKey && p.targetDate! <= win.endKey))
-    .sort((a, b) => (a.targetDate ?? '').localeCompare(b.targetDate ?? '') || a.title.localeCompare(b.title));
-
-  const eventRows: HoverEventRowItem[] = [
-    ...memoriesInMonth.map((e) => ({
-      kind: 'memory' as const,
-      id: e.id,
-      title: e.title,
-      subtitle: formatMonthDay(e.eventDate),
-      dateKey: e.eventDate
-    })),
-    ...plansInMonth.map((p) => ({
-      kind: 'plan' as const,
-      id: p.id,
-      title: p.title,
-      subtitle: formatMonthDay(p.targetDate!),
-      dateKey: p.targetDate!
-    }))
-  ].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.title.localeCompare(b.title));
-
-  const visibleEventRows = eventRows.slice(0, 10);
-  const moreEvents = Math.max(0, eventRows.length - visibleEventRows.length);
-
-  const hasAny = phaseItems.length > 0 || visibleEventRows.length > 0;
-
-  return {
-    tone,
-    monthKey: panel.monthKey,
-    startKey: win.startKey,
-    endKey: win.endKey,
-    defaultDateKey,
-    defaultPhaseStartKey,
-    phases: phaseItems,
-    events: visibleEventRows,
-    morePhases,
-    moreEvents,
-    hasAny
+  if (!target || !container) return;
+  const targetRect = target.getBoundingClientRect();
+  const containerRect = container.getBoundingClientRect();
+  mediaHover.value = {
+    eventId,
+    x: targetRect.left - containerRect.left + (targetRect.width / 2),
+    y: targetRect.bottom - containerRect.top + 10
   };
-});
+  void ensureEventMedia(eventId);
+}
 
-const handleHoverPanelAddPhase = () => {
-  const model = hoverPanelModel.value;
-  if (!model) return;
-  emit('create-phase', model.defaultPhaseStartKey);
-  clearHoverUiNow();
+const yearLabel = (row: YearRow) => ({ year: row.year, age: row.year - birthYear.value });
+
+const tooltipText = (row: YearRow) => `Year ${row.year} • Age ${row.year - birthYear.value}`;
+
+const handleMonthCreate = (year: number, month: number) => {
+  emit('select-month', {
+    monthKey: monthKey(year, month),
+    year,
+    month,
+    defaultEventDate: monthStartDateKey(year, month)
+  });
 };
 
-const handleHoverPanelAddMemory = () => {
-  const model = hoverPanelModel.value;
-  if (!model) return;
-  emit('create-event', model.defaultDateKey);
-  clearHoverUiNow();
-};
-
-const handleHoverPanelAddPlan = () => {
-  const model = hoverPanelModel.value;
-  if (!model) return;
-  emit('create-plan', model.defaultDateKey);
-  clearHoverUiNow();
-};
-
-const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
-  if (item.kind === 'phase') emit('edit-phase', item.id);
-  else if (item.kind === 'memory') emit('edit-event', item.id);
-  else emit('edit-plan', item.id);
-  clearHoverUiNow();
-};
+const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
 </script>
 
 <template>
-  <div class="relative">
-    <div
-      ref="viewportEl"
-      class="milestones-canvas milestones-canvas--hide-scrollbar w-full overflow-x-auto"
-      @scroll="clearHoverUiNow"
-    >
-      <div
-        ref="innerEl"
-        class="relative mx-auto"
-        :style="{ width: frameWidthPx + 'px' }"
-      >
-      <!-- Single lightweight tooltip (avoid 4k tooltip components) -->
-      <div
-        v-if="hoverTooltip"
-        class="absolute z-30 pointer-events-none"
-        :style="{ left: hoverTooltip.x + 'px', top: hoverTooltip.y + 'px' }"
-      >
-        <div
-          class="-translate-x-1/2 -translate-y-full mb-1 rounded-md bg-default/95 px-2 py-1 text-[11px] font-semibold text-primary shadow-sm whitespace-nowrap"
-        >
-          {{ hoverTooltip.text }}
-        </div>
-      </div>
-
-      <!-- Hover month panel (clickable; stays open while hovered) -->
-      <div
-        v-if="hoverPanel && hoverPanelModel"
-        class="absolute z-40"
-        :style="{ left: hoverPanel.x + 'px', top: hoverPanel.y + 'px' }"
-        @mouseenter="hoverPanelHovered = true; cancelClearHoverUi()"
-        @mouseleave="hoverPanelHovered = false; scheduleClearHoverUi()"
-      >
-        <div
-          class="-translate-x-1/2 mt-2 w-[360px] max-w-[min(360px,calc(100vw-1.5rem))] rounded-lg border border-default bg-default/95 shadow-sm backdrop-blur-md overflow-hidden"
-        >
-          <div v-if="hoverPanelModel.hasAny" class="p-3 space-y-3">
-            <div v-if="hoverPanelModel.phases.length" class="space-y-2">
-              <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Phases</div>
-              <div class="space-y-1">
-                <button
-                  v-for="item in hoverPanelModel.phases"
-                  :key="item.id"
-                  type="button"
-                  class="w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
-                  @click="handleHoverPanelEdit(item)"
-                >
-                  <div class="flex items-start gap-2">
-                    <UIcon name="i-lucide-ribbon" class="mt-0.5 h-4 w-4 text-muted shrink-0" />
-                    <div class="min-w-0">
-                      <div class="truncate text-sm font-medium text-default">{{ item.title }}</div>
-                      <div class="truncate text-xs text-muted">{{ item.subtitle }}</div>
-                    </div>
-                  </div>
-                </button>
-                <div v-if="hoverPanelModel.morePhases > 0" class="px-2 text-xs text-muted">
-                  +{{ hoverPanelModel.morePhases }} more
-                </div>
-              </div>
-            </div>
-
-            <div v-if="hoverPanelModel.events.length" class="space-y-2">
-              <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Events</div>
-              <div class="space-y-1">
-                <button
-                  v-for="item in hoverPanelModel.events"
-                  :key="`${item.kind}-${item.id}`"
-                  type="button"
-                  class="w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
-                  @click="handleHoverPanelEdit(item)"
-                >
-                  <div class="flex items-start gap-2">
-                    <UIcon
-                      :name="item.kind === 'memory' ? 'i-lucide-sparkles' : 'i-lucide-flag'"
-                      class="mt-0.5 h-4 w-4 text-muted shrink-0"
-                    />
-                    <div class="min-w-0">
-                      <div class="truncate text-sm font-medium text-default">{{ item.title }}</div>
-                      <div class="truncate text-xs text-muted">{{ item.subtitle }}</div>
-                    </div>
-                  </div>
-                </button>
-                <div v-if="hoverPanelModel.moreEvents > 0" class="px-2 text-xs text-muted">
-                  +{{ hoverPanelModel.moreEvents }} more
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="hoverPanelModel.hasAny" class="border-t border-default/60 dark:border-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]" />
-
-          <div class="p-3">
-            <div class="flex flex-wrap items-center justify-center gap-2">
-              <UButton
-                size="xs"
-                color="primary"
-                variant="solid"
-                class="rounded-full"
-                @click="handleHoverPanelAddPhase"
-              >
-                Add phase
-              </UButton>
-              <UButton
-                v-if="hoverPanelModel.tone !== 'future'"
-                size="xs"
-                color="primary"
-                variant="solid"
-                class="rounded-full"
-                @click="handleHoverPanelAddMemory"
-              >
-                Add memory
-              </UButton>
-              <UButton
-                v-if="hoverPanelModel.tone !== 'past'"
-                size="xs"
-                color="primary"
-                variant="solid"
-                class="rounded-full"
-                @click="handleHoverPanelAddPlan"
-              >
-                Add plan
-              </UButton>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Continuous serpentine pipe (behind tiles) -->
-      <svg
-        class="absolute left-0 top-0 pointer-events-none"
-        :width="frameWidthPx"
-        :height="canvasHeightPx"
-      >
+  <div ref="viewportEl" class="relative w-full overflow-hidden">
+    <div ref="innerEl" class="relative mx-auto" :style="{ width: `${frameWidthPx}px`, height: `${canvasHeightPx}px` }">
+      <svg class="absolute inset-0" :width="frameWidthPx" :height="canvasHeightPx">
         <path
           :d="pipePathD"
           fill="none"
-          stroke="var(--milestones-pipe-future)"
-          :stroke-width="PIPE_H_PX"
-          stroke-linecap="butt"
+          stroke="color-mix(in srgb, var(--ui-color-neutral-400) 72%, white 28%)"
+          :stroke-width="RIBBON_PX"
+          stroke-linecap="round"
           stroke-linejoin="round"
         />
-        <!-- Subtle past/current tint along the serpentine (future is base pipe) -->
+
         <path
-          v-for="seg in pipeToneSegments"
-          :key="seg.id"
-          :d="seg.d"
-          fill="none"
-          :stroke="pipeToneStroke(seg.tone)"
-          :stroke-width="PIPE_H_PX"
-          stroke-linecap="butt"
-          stroke-linejoin="miter"
+          v-for="transition in phaseStripeTransitions"
+          :key="transition.id"
+          :d="transition.d"
+          :fill="transition.fill"
         />
-        <!-- Tint the non-interactive year connector curves too -->
-        <path
-          v-for="seg in pipeArcSegments"
-          :key="seg.id"
-          :d="seg.d"
-          fill="none"
-          :stroke="pipeToneStroke(seg.tone)"
-          :stroke-width="PIPE_H_PX"
-          stroke-linecap="butt"
-          stroke-linejoin="miter"
-        />
-        <!-- Month boundaries inside the serpentine ribbon (always visible) -->
-        <path
-          v-for="seg in pipeMonthDividers"
-          :key="seg.id"
-          :d="seg.d"
-          fill="none"
-          stroke="var(--ui-bg)"
-          :stroke-width="2"
-          stroke-linecap="butt"
-          shape-rendering="geometricPrecision"
-        />
-        <path
-          v-for="seg in pipeMonthDividers"
-          :key="`${seg.id}-ink`"
-          :d="seg.d"
-          fill="none"
-          stroke="var(--milestones-divider)"
-          stroke-width="1"
-          stroke-linecap="butt"
-          shape-rendering="geometricPrecision"
-        />
-        <!-- Current month marker -->
-        <g v-if="currentMonthMarker">
-          <circle
-            :cx="currentMonthMarker.x"
-            :cy="currentMonthMarker.y"
-            r="2.75"
-            fill="var(--color-white)"
-          />
-        </g>
-        <!-- Hover highlight (on top; hides boundaries for a clean primary segment) -->
-        <path
-          v-if="hoverPipeD"
-          :d="hoverPipeD"
-          fill="none"
-          stroke="var(--milestones-pipe-hover)"
-          :stroke-width="PIPE_H_PX"
-          stroke-linecap="butt"
-          stroke-linejoin="miter"
-          class="transition-opacity duration-150"
-          :class="hoverPipeActive ? 'opacity-100' : 'opacity-0'"
+
+        <rect
+          v-for="rect in phaseStripeRects"
+          :key="rect.id"
+          :x="rect.left"
+          :y="rect.top"
+          :width="rect.width"
+          :height="rect.height"
+          :fill="rect.fill"
+          rx="999"
+          ry="999"
         />
       </svg>
 
-      <div class="flex flex-col" :style="{ gap: ROW_GAP_PX + 'px' }">
+      <div class="relative flex flex-col" :style="{ gap: `${ROW_GAP_PX}px` }">
         <div
-          v-for="row in rows"
-          :key="row.id"
-          :ref="(el) => setRowEl(row, el)"
+          v-for="visual in yearVisuals"
+          :key="visual.row.id"
+          :ref="(el) => setRowEl(visual.row, el)"
           class="relative"
-          :style="{ height: ROW_PX + 'px' }"
+          :style="{ height: `${ROW_PX}px` }"
         >
-          <div
-            class="relative z-10 grid items-center"
-            :style="{ gridTemplateColumns: `${GUTTER_PX}px ${gridWidthPx}px ${GUTTER_PX}px`, height: ROW_PX + 'px' }"
-          >
-          <!-- left gutter -->
-          <div class="flex items-center justify-start">
-            <div
-              v-if="row.labelSide === 'left'"
-              class="flex items-center gap-1.5"
-              :style="{ transform: `translateY(${GUTTER_LABEL_OFFSET_PX}px)` }"
-            >
-              <div class="flex flex-col gap-0.5">
-                <div class="text-xs font-semibold text-default leading-none">
-                  {{ labelForRow(row).year }}
-                </div>
-                <div class="text-[11px] text-muted leading-none">
-                  Age {{ labelForRow(row).age }}
-                </div>
-              </div>
-              <UIcon
-                name="i-lucide-arrow-right"
-                class="h-3 w-3 text-muted"
-                aria-hidden="true"
-              />
+          <div class="absolute inset-y-0 left-0 flex w-[92px] items-center" :class="visual.row.labelSide === 'left' ? 'justify-start' : 'justify-end opacity-0'">
+            <div v-if="visual.row.labelSide === 'left'" class="space-y-0.5">
+              <div class="text-xs font-semibold text-default">{{ yearLabel(visual.row).year }}</div>
+              <div class="text-[11px] text-muted">Age {{ yearLabel(visual.row).age }}</div>
             </div>
           </div>
 
-          <!-- tiles -->
-          <div class="relative flex items-center" :style="{ height: ROW_PX + 'px', width: gridWidthPx + 'px' }">
-            <div class="relative" :style="{ width: gridWidthPx + 'px', height: ROW_PX + 'px' }">
-              <!-- phase ribbon -->
-              <div
-                class="absolute left-0 right-0 top-0"
-                :style="{ height: RIBBON_PX + 'px' }"
+          <div class="absolute inset-y-0 right-0 flex w-[92px] items-center justify-end" :class="visual.row.labelSide === 'right' ? '' : 'opacity-0'">
+            <div v-if="visual.row.labelSide === 'right'" class="space-y-0.5 text-right">
+              <div class="text-xs font-semibold text-default">{{ yearLabel(visual.row).year }}</div>
+              <div class="text-[11px] text-muted">Age {{ yearLabel(visual.row).age }}</div>
+            </div>
+          </div>
+
+          <div class="absolute inset-x-[92px] inset-y-0">
+            <div
+              v-if="visual.state === 'A'"
+              class="absolute left-1/2 top-1/2"
+              :style="{ transform: 'translate(-50%, -50%)' }"
+            >
+              <button
+                type="button"
+                class="flex h-16 w-10 items-center justify-center"
+                :title="tooltipText(visual.row)"
+                @click="emit('create-event', monthStartDateKey(visual.row.year, visual.row.startMonth))"
               >
-                <div
-                  v-for="seg in (phaseSegmentsByRowId.get(row.id) ?? [])"
-                  :key="seg.id"
-                  class="absolute cursor-default"
-                  :class="seg.radiusClass"
-                  :style="{
-                    left: seg.left + 'px',
-                    top: seg.top + 'px',
-                    width: seg.width + 'px',
-                    height: seg.height + 'px',
-                    backgroundColor: seg.fill,
-                    borderColor: seg.stroke,
-                    borderWidth: seg.isHovered ? '1px' : '0px',
-                    borderStyle: 'solid',
-                    opacity: seg.isHovered ? '1' : '0.9'
-                  }"
-                  @mouseenter="emit('hover-phase', seg.phaseId)"
-                  @mouseleave="emit('hover-phase', null)"
-                />
+                <span class="h-7 w-px bg-neutral-500" :style="{ height: `${RIBBON_PX}px` }" />
+              </button>
+            </div>
+
+            <div
+              v-else-if="visual.state === 'B' && visual.singleEvent"
+              class="absolute left-1/2 top-1/2 flex flex-col items-center gap-2"
+              :style="{ transform: 'translate(-50%, -50%)' }"
+            >
+              <button
+                type="button"
+                class="flex flex-col items-center gap-1"
+                @mouseenter="showMediaHover($event, visual.singleEvent.id); emit('hover-month', monthKey(visual.row.year, parseDateKeyToUTC(visual.singleEvent.eventDate).getUTCMonth() + 1))"
+                @mouseleave="clearMediaHoverSoon(); emit('hover-month', null)"
+                @click="emit('edit-event', visual.singleEvent.id)"
+              >
+                <span class="w-px bg-neutral-500" :style="{ height: `${RIBBON_PX}px` }" />
+                <span class="h-2.5 w-2.5 rounded-full bg-neutral-700" />
+                <span class="max-w-[220px] truncate rounded-full border border-default/70 bg-default/95 px-3 py-1 text-sm font-medium text-default shadow-sm">
+                  {{ getMilestoneEventLabel(visual.singleEvent) }}
+                </span>
+              </button>
+            </div>
+
+            <div
+              v-else
+              class="absolute left-1/2 top-1/2 rounded-[28px] border border-default/70 bg-default/82 px-6 py-5 shadow-sm backdrop-blur-sm"
+              :style="{ width: `${visual.nodeWidth}px`, transform: 'translate(-50%, -50%)' }"
+            >
+              <div class="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2">
+                <div class="flex justify-between">
+                  <div
+                    v-for="month in visual.months"
+                    :key="month.key"
+                    class="relative flex w-0 flex-1 justify-center"
+                  >
+                    <span class="absolute h-7 w-px bg-neutral-500/80" :style="{ top: `${month.tickStartY - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX)) - 34}px`, height: `${RIBBON_PX}px` }" />
+                    <span class="absolute h-1.5 w-1.5 rounded-full bg-neutral-500/80" :style="{ top: `${month.dotY - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX)) - 8}px` }" />
+                  </div>
+                </div>
               </div>
 
-              <!-- month tiles -->
-              <div
-                class="absolute left-0 right-0 bottom-0 z-10 grid items-center"
-                :style="{
-                  height: CELL_PX + 'px',
-                  gridTemplateColumns: `repeat(${COLS}, ${cellWidthPx}px)`,
-                  columnGap: '0px'
-                }"
-              >
-                <template v-for="col1 in COLS" :key="`${row.year}-${col1}`">
-                  <template v-if="monthForCol(row, col1) !== null">
-                    <button
-                      type="button"
-                      class="group relative box-border h-full w-full rounded-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
-                      :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'ring-1 ring-inset ring-black/15 dark:ring-white/15' : ''"
-                      @mouseenter="handleTileEnter($event, row.year, monthForColUnsafe(row, col1))"
-                      @mouseleave="handleTileLeave(row.year, monthForColUnsafe(row, col1))"
-                      @click="handleTileClick(row.year, monthForColUnsafe(row, col1))"
-                    >
-                      <!-- Past / current / future region tint (Design A) -->
-                      <span
-                        aria-hidden="true"
-                        class="absolute inset-0 rounded-xs"
-                        :class="toneBgClass(toneForYearMonth(row.year, monthForColUnsafe(row, col1)))"
-                      />
-                      <!-- Hover/active overlay (keeps the hover box within the month cell) -->
-                      <span
-                        aria-hidden="true"
-                        class="absolute inset-0 rounded-xs bg-muted/0 transition-colors duration-150 group-hover:bg-muted/15"
-                        :class="isKeyHovered(monthKey(row.year, monthForColUnsafe(row, col1))) ? 'bg-muted/20' : ''"
-                      />
-                      <!-- Memory markers (spread across cell width, then collapse to +N) -->
-                      <template v-if="(memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 0">
-                        <div
-                          class="absolute inset-x-1 top-0.5 flex items-center pointer-events-none"
-                          :class="(memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) === 1 ? 'justify-center' : 'justify-between'"
-                        >
-                          <span
-                            v-for="(c, i) in (memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorKeys ?? []).slice(0, 6)"
-                            :key="`e-${row.year}-${col1}-${i}`"
-                            class="text-[11px] leading-none"
-                            :style="markerTextStyle(c)"
-                          >✦</span>
-                        </div>
-                        <span
-                          v-if="(memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 6"
-                          class="absolute right-0.5 top-0.5 text-[10px] font-semibold leading-none text-muted"
-                        >+{{ (memoryMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) - 6 }}</span>
-                      </template>
+              <div class="relative grid grid-cols-12 gap-0">
+                <button
+                  v-for="month in visual.months"
+                  :key="month.key"
+                  type="button"
+                  class="relative flex h-28 items-center justify-center"
+                  @mouseenter="emit('hover-month', month.key)"
+                  @mouseleave="emit('hover-month', null)"
+                  @click="handleMonthCreate(visual.row.year, month.month)"
+                >
+                  <div class="absolute top-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    {{ new Intl.DateTimeFormat(undefined, { month: 'short' }).format(new Date(Date.UTC(visual.row.year, month.month - 1, 1))) }}
+                  </div>
+                  <div
+                    class="absolute top-7 h-7 w-px bg-neutral-500/90"
+                    :class="isHoveredMonth(month.key) ? 'bg-primary' : ''"
+                  />
+                  <div
+                    class="absolute top-[22px] h-2.5 w-2.5 rounded-full border border-default/80"
+                    :class="month.pills.length ? 'bg-default' : 'bg-neutral-500/80'"
+                  />
+                </button>
+              </div>
 
-                      <!-- Plan markers (spread across cell width, then collapse to +N) -->
-                      <template v-if="(planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 0">
-                        <div
-                          class="absolute inset-x-1 bottom-0.5 flex items-center pointer-events-none"
-                          :class="(planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) === 1 ? 'justify-center' : 'justify-between'"
-                        >
-                          <span
-                            v-for="(c, i) in (planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.colorKeys ?? []).slice(0, 5)"
-                            :key="`b-${row.year}-${col1}-${i}`"
-                            class="h-1.5 w-1.5 rounded-full"
-                            :style="markerBgStyle(c)"
-                          />
-                        </div>
-                        <span
-                          v-if="(planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) > 5"
-                          class="absolute left-0.5 bottom-0.5 text-[10px] font-semibold leading-none text-muted"
-                        >+{{ (planMarkerForKey(monthKey(row.year, monthForColUnsafe(row, col1)))?.count ?? 0) - 5 }}</span>
-                      </template>
-                    </button>
-                  </template>
-                  <div v-else class="h-full w-full" aria-hidden="true"/>
+              <div class="pointer-events-none absolute inset-x-6 top-0 bottom-0">
+                <svg class="absolute inset-0 h-full w-full overflow-visible">
+                  <g v-for="signpost in visual.signposts" :key="signpost.id">
+                    <line
+                      :x1="signpost.x - (visual.yearCenterX - (visual.nodeWidth / 2) - 24)"
+                      :y1="signpostAnchorY(visual, signpost) - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX))"
+                      :x2="signpost.x - (visual.yearCenterX - (visual.nodeWidth / 2) - 24)"
+                      :y2="signpost.y - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX)) + 18"
+                      stroke="color-mix(in srgb, var(--ui-color-neutral-500) 60%, white 40%)"
+                      stroke-width="1.25"
+                    />
+                  </g>
+
+                  <g v-for="month in visual.months" :key="`${month.key}-events`">
+                    <template v-for="pill in month.pills" :key="pill.id">
+                      <line
+                        :x1="pill.x - (visual.yearCenterX - (visual.nodeWidth / 2) - 24)"
+                        :y1="month.pinY - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX)) + 2"
+                        :x2="pill.x - (visual.yearCenterX - (visual.nodeWidth / 2) - 24)"
+                        :y2="pill.y - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX)) + (pill.side === 'above' ? 18 : -8)"
+                        stroke="color-mix(in srgb, var(--ui-color-neutral-500) 58%, white 42%)"
+                        stroke-width="1.25"
+                      />
+                      <circle
+                        :cx="month.x - (visual.yearCenterX - (visual.nodeWidth / 2) - 24)"
+                        :cy="month.pinY - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX))"
+                        r="4"
+                        fill="var(--ui-bg)"
+                        stroke="color-mix(in srgb, var(--ui-color-neutral-600) 68%, white 32%)"
+                        stroke-width="1.2"
+                      />
+                    </template>
+                  </g>
+                </svg>
+
+                <button
+                  v-for="signpost in visual.signposts"
+                  :key="`${signpost.id}-button`"
+                  type="button"
+                  class="pointer-events-auto absolute -translate-x-1/2 rounded-full border bg-default/95 px-3 py-1 text-xs font-medium text-default shadow-sm"
+                  :style="{
+                    left: `${signpost.x - (visual.yearCenterX - (visual.nodeWidth / 2) - 24)}px`,
+                    top: `${signpost.y - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX))}px`,
+                    borderColor: `var(${colorCssVar(signpost.phase.colorKey)})`,
+                    opacity: props.hoveredPhaseId && props.hoveredPhaseId !== signpost.phase.id ? '0.7' : '1'
+                  }"
+                  @mouseenter="emit('hover-phase', signpost.phase.id); emit('hover-month', monthKey(visual.row.year, signpost.month))"
+                  @mouseleave="emit('hover-phase', null); emit('hover-month', null)"
+                  @click="emit('edit-phase', signpost.phase.id)"
+                >
+                  {{ signpost.label }}
+                </button>
+
+                <template v-for="month in visual.months" :key="`${month.key}-pills`">
+                  <button
+                    v-for="pill in month.pills"
+                    :key="pill.id"
+                    type="button"
+                    class="pointer-events-auto absolute max-w-[132px] -translate-x-1/2 rounded-full border border-default/70 bg-default/96 px-3 py-1 text-left text-sm font-medium text-default shadow-sm"
+                    :class="pill.side === 'above' ? '-translate-y-full' : ''"
+                    :style="{
+                      left: `${pill.x - (visual.yearCenterX - (visual.nodeWidth / 2) - 24)}px`,
+                      top: `${pill.y - (visual.row.rowIndex * (ROW_PX + ROW_GAP_PX))}px`
+                    }"
+                    @mouseenter="showMediaHover($event, pill.event.id); emit('hover-month', month.key)"
+                    @mouseleave="clearMediaHoverSoon(); emit('hover-month', null)"
+                    @click="emit('edit-event', pill.event.id)"
+                  >
+                    <span class="block truncate">{{ getMilestoneEventLabel(pill.event) }}</span>
+                  </button>
                 </template>
               </div>
             </div>
           </div>
-
-          <!-- right gutter -->
-          <div class="flex items-center justify-end text-right">
-            <div
-              v-if="row.labelSide === 'right'"
-              class="flex items-center justify-end gap-1.5"
-              :style="{ transform: `translateY(${GUTTER_LABEL_OFFSET_PX}px)` }"
-            >
-              <UIcon
-                name="i-lucide-arrow-left"
-                class="h-3 w-3 text-muted"
-                aria-hidden="true"
-              />
-              <div class="flex flex-col gap-0.5">
-                <div class="text-xs font-semibold text-default leading-none">
-                  {{ labelForRow(row).year }}
-                </div>
-                <div class="text-[11px] text-muted leading-none">
-                  Age {{ labelForRow(row).age }}
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
         </div>
       </div>
-      </div>
-    </div>
 
-    <!-- Sticky horizontal scrollbar helper (keeps horizontal scrolling accessible) -->
-    <div
-      v-if="showHorizontalScrollbar"
-      class="milestones-scrollbar sticky bottom-0 z-40 w-full bg-default/85 backdrop-blur-sm ring-1 ring-default/10"
-    >
       <div
-        ref="scrollbarEl"
-        class="milestones-scrollbar__inner h-4 w-full overflow-x-auto overflow-y-hidden"
-        aria-hidden="true"
+        v-if="mediaHover"
+        class="absolute z-40"
+        :style="{ left: `${mediaHover.x}px`, top: `${mediaHover.y}px` }"
+        @mouseenter="mediaHoverPinned = true"
+        @mouseleave="mediaHoverPinned = false; clearMediaHoverSoon()"
       >
-        <div :style="{ width: frameWidthPx + 'px', height: '1px' }"/>
+        <div class="-translate-x-1/2 rounded-2xl border border-default/70 bg-default/96 p-3 shadow-lg backdrop-blur-sm">
+          <div v-if="mediaHoverCache[mediaHover.eventId]?.loading" class="text-sm text-muted">Loading photos…</div>
+          <div v-else-if="mediaHoverCache[mediaHover.eventId]?.error" class="text-sm text-error">
+            {{ mediaHoverCache[mediaHover.eventId]?.error }}
+          </div>
+          <div v-else-if="(mediaHoverCache[mediaHover.eventId]?.items?.length ?? 0) === 0" class="text-sm text-muted">
+            No photos attached.
+          </div>
+          <div v-else class="grid grid-cols-3 gap-2">
+            <a
+              v-for="item in mediaHoverCache[mediaHover.eventId]?.items ?? []"
+              :key="item.id"
+              :href="withCacheVersion(item.originalUrl, item.createdAt)"
+              target="_blank"
+              rel="noreferrer"
+              class="block overflow-hidden rounded-xl border border-default"
+            >
+              <img
+                :src="withCacheVersion(item.thumbUrl, item.createdAt)"
+                alt=""
+                class="h-20 w-20 object-cover"
+                loading="lazy"
+                decoding="async"
+              >
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.milestones-canvas--hide-scrollbar {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.milestones-canvas--hide-scrollbar::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-
-.milestones-scrollbar__inner {
-  scrollbar-width: thin;
-}
-.milestones-scrollbar__inner::-webkit-scrollbar:horizontal {
-  height: 10px;
-}
-.milestones-scrollbar__inner::-webkit-scrollbar:vertical {
-  width: 0px;
-}
-</style>

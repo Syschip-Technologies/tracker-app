@@ -11,6 +11,7 @@ import {
   milestonePlanSchema,
   milestonePlanUpdateSchema,
   milestoneEventCreateSchema,
+  normalizeMilestoneEventCategory,
   milestoneEventSchema,
   milestoneEventUpdateSchema,
   milestonePhaseCreateSchema,
@@ -55,6 +56,7 @@ function mapEvent(row: MilestoneEventRow): MilestoneEvent {
     id: row.id,
     title: row.title,
     eventDate: row.eventDate,
+    category: normalizeMilestoneEventCategory(row.category),
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
     phaseId: row.phaseId ?? null,
@@ -197,6 +199,7 @@ export async function createEvent(userId: string, input: MilestoneEventCreateInp
     userId,
     title,
     eventDate,
+    category: payload.category ?? 'none',
     colorKey: payload.colorKey ?? 'violet',
     description: payload.description ?? null,
     phaseId: payload.phaseId ?? null,
@@ -224,6 +227,7 @@ export async function updateEvent(userId: string, eventId: string, patch: Milest
     .set({
       title: payload.title,
       eventDate: payload.eventDate,
+      category: payload.category,
       colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
       phaseId: payload.phaseId === undefined ? undefined : (payload.phaseId ?? null),
@@ -251,6 +255,37 @@ export async function deleteEvent(userId: string, eventId: string): Promise<void
     .delete(milestoneEvents)
     .where(and(eq(milestoneEvents.userId, userId), eq(milestoneEvents.id, eventId)))
     .run();
+}
+
+export async function ensureBornEvent(userId: string, birthDate: string | null | undefined): Promise<void> {
+  if (!birthDate) return;
+
+  const db = getDb();
+  const existing = await db
+    .select({ id: milestoneEvents.id })
+    .from(milestoneEvents)
+    .where(eq(milestoneEvents.userId, userId))
+    .limit(1)
+    .get() as { id: string } | undefined;
+
+  if (existing?.id) return;
+
+  const birthYear = Number.parseInt(String(birthDate).slice(0, 4), 10);
+  if (!Number.isFinite(birthYear)) return;
+
+  const createdAt = nowIso();
+  await db.insert(milestoneEvents).values({
+    id: crypto.randomUUID(),
+    userId,
+    title: 'Born',
+    eventDate: `${birthYear}-01-01`,
+    category: 'milestone',
+    colorKey: 'amber',
+    description: null,
+    phaseId: null,
+    createdAt,
+    updatedAt: createdAt
+  }).run();
 }
 
 export async function listBucketItems(userId: string): Promise<MilestoneBucketItem[]> {
