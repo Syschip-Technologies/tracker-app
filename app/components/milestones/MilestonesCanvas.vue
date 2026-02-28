@@ -151,10 +151,10 @@ const COLS = 12;
 const GUTTER_PX = 50;
 const RIBBON_PX = 20;
 const RIBBON_GAP_PX = 2;
-const EMPTY_SEGMENT_PX = 96;
+const EMPTY_SEGMENT_PX = 88;
 const ITEM_GAP_PX = 10;
 const ROW_EMPTY_PX = 44;
-const ROW_EXPANDED_PX = 132;
+const ROW_EXPANDED_PX = 120;
 const ROW_GAP_PX = 14;
 const EXPANDED_NODE_MIN_PX = 340;
 const EXPANDED_NODE_MAX_PX = 470;
@@ -163,7 +163,7 @@ const MONTH_LEAD_PX = 18;
 const MONTH_TRAIL_PX = 18;
 const TURN_RADIUS_PX = 18;
 const LABEL_SPREAD_PX = 60;
-const STATE_C_RAIL_HEIGHT_PX = 62;
+const STATE_C_RAIL_HEIGHT_PX = 76;
 const STATE_C_RAIL_INSET_PX = 5;
 const MAX_LIFESPAN_YEARS = 120;
 
@@ -414,7 +414,7 @@ const packedRows = computed<PackedRow[]>(() => {
             const spread = monthEvents.length <= 1 ? 0 : ((itemIndex - ((monthEvents.length - 1) / 2)) * LABEL_SPREAD_PX);
             const side = denseLayout && itemIndex % 2 === 1 ? 'above' : 'below';
             const pillX = clampNumber(x + spread, contentLeft + 26, xStart + draft.width - 26);
-            const pillY = centerY + (side === 'above' ? -34 - (Math.floor(itemIndex / 2) * 24) : 26 + (Math.floor(itemIndex / 2) * 24));
+            const pillY = centerY + (side === 'above' ? -34 - (Math.floor(itemIndex / 2) * 24) : 10 + (Math.floor(itemIndex / 2) * 22));
             return {
               id: `${event.id}-${month}-${itemIndex}`,
               event,
@@ -856,9 +856,9 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
 
           <div
             class="pointer-events-none absolute top-1/2 z-10 -translate-x-1/2"
-            :style="{ left: `${visual.markerLocalX}px`, transform: 'translate(-50%, calc(-50% - 22px))' }"
+            :style="{ left: `${visual.markerLocalX + 2}px`, transform: 'translate(-50%, calc(-50% - 28px))' }"
           >
-            <div class="rounded-[10px] border border-default/55 bg-default/82 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted shadow-sm">
+            <div class="rounded-[8px] border border-default/40 bg-default/66 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-[0.14em] text-muted shadow-sm">
               {{ visual.yearChipText }}
             </div>
           </div>
@@ -945,8 +945,8 @@ const isHoveredMonth = (key: string) => key === props.hoveredMonthKey;
               v-for="pill in month.pills"
               :key="pill.id"
               type="button"
-              class="absolute max-w-[132px] -translate-x-1/2 rounded-full border border-default/70 bg-default/96 px-2.5 py-1 text-center text-[13px] font-medium text-default shadow-sm"
-              :class="pill.side === 'above' ? '-translate-y-full' : ''"
+              class="absolute max-w-[132px] -translate-x-1/2 rounded-full border border-default/55 bg-default/84 px-2.5 py-1 text-center text-[13px] font-medium text-default shadow-sm backdrop-blur-sm"
+              :class="pill.side === 'above' ? '-translate-y-full' : '-translate-y-1/2'"
               :style="{
                 left: `${pill.localX}px`,
                 top: `${pill.localY}px`
