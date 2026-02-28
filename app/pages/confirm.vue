@@ -10,6 +10,26 @@ const user = useSupabaseUser();
 const route = useRoute();
 const goToLogin = () => { void navigateTo('/login'); };
 
+const isInvalidSessionError = (value: unknown) => {
+  const message = String((value as any)?.message ?? value ?? '');
+  const stack = String((value as any)?.stack ?? '');
+  const haystack = `${message}\n${stack}`;
+  return /Unexpected token\s*</i.test(haystack) || /not valid JSON/i.test(haystack);
+};
+
+const safeGetSession = async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    return session ?? null;
+  } catch (error) {
+    if (isInvalidSessionError(error)) {
+      try { await supabase.auth.signOut({ scope: 'local' as any }); } catch { /* ignore */ }
+      return null;
+    }
+    throw error;
+  }
+};
+
 // Use unified auth flow composable
 const { authError, checkUrlErrors, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
 
@@ -164,7 +184,7 @@ const handleLinkVerification = async () => {
       await new Promise(resolve => setTimeout(resolve, 1000));
 
       // Check if we now have an active session
-      let { data: { session } } = await supabase.auth.getSession();
+      let session = await safeGetSession();
 
       // If no session yet, try manual exchange as fallback
       if (!session) {
