@@ -254,10 +254,12 @@ const hasLogs = computed(() => logs.value.length > 0);
           <ul class="space-y-1 text-sm">
             <li v-if="!hasLogs" class="text-muted">No steps run yet.</li>
             <li v-for="(log, index) in logs" :key="index" class="flex items-start gap-2">
-              <span :class="[
-                'inline-flex h-2.5 w-2.5 rounded-full mt-1.5',
-                log.status === 'ok' ? 'bg-green-500' : log.status === 'error' ? 'bg-red-500' : 'bg-amber-400'
-              ]" />
+              <span
+                :class="[
+                  'inline-flex h-2.5 w-2.5 rounded-full mt-1.5',
+                  log.status === 'ok' ? 'bg-green-500' : log.status === 'error' ? 'bg-red-500' : 'bg-amber-400'
+                ]"
+              />
               <div>
                 <span class="font-medium">{{ log.step }}</span>
                 <span v-if="log.status === 'error' && log.detail" class="block text-xs text-red-500">{{ log.detail }}</span>

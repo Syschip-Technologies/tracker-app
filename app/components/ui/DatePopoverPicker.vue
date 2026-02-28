@@ -4,7 +4,7 @@ import { CalendarDate } from '@internationalized/date'
 type PickerSize = 'sm' | 'md'
 
 const props = withDefaults(defineProps<{
-  modelValue: string
+  modelValue?: string
   min?: string
   max?: string
   placeholder?: string
@@ -20,6 +20,8 @@ const props = withDefaults(defineProps<{
   ariaLabel?: string
 }>(), {
   modelValue: '',
+  min: undefined,
+  max: undefined,
   placeholder: 'dd-mm-yyyy',
   size: 'md',
   triggerSize: undefined,
@@ -369,12 +371,12 @@ const focusInput = async () => {
                     class="w-fit min-w-0 font-medium"
                     :ui="selectUi"
                   >
-                    <template #default="{ modelValue, ui }">
+                    <template #default="{ modelValue: slotModelValue, ui }">
                       <SelectWidestTrigger
-                        :model-value="modelValue"
+                        :model-value="slotModelValue"
                         :ui="ui"
                         placeholder=""
-                        :label="monthLabelForModelValue(modelValue)"
+                        :label="monthLabelForModelValue(slotModelValue)"
                         :sizer-text="monthSelectSizerText"
                       />
                     </template>
@@ -387,12 +389,12 @@ const focusInput = async () => {
                     class="w-fit min-w-0 font-medium"
                     :ui="selectUi"
                   >
-                    <template #default="{ modelValue, ui }">
+                    <template #default="{ modelValue: slotModelValue, ui }">
                       <SelectWidestTrigger
-                        :model-value="modelValue"
+                        :model-value="slotModelValue"
                         :ui="ui"
                         placeholder=""
-                        :label="yearLabelForModelValue(modelValue)"
+                        :label="yearLabelForModelValue(slotModelValue)"
                         :sizer-text="yearSelectSizerText"
                       />
                     </template>
