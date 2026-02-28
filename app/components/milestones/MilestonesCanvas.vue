@@ -219,11 +219,15 @@ const years = computed<TimelineYear[]>(() => {
 
 const trackWidthPx = computed(() => {
   const available = canvasWidthPx.value > 0 ? canvasWidthPx.value - (GUTTER_PX * 2) : 920;
-  return Math.max(720, available);
+  return Math.max(560, available);
 });
 const frameWidthPx = computed(() => trackWidthPx.value + (GUTTER_PX * 2));
-const ribbonLeftX = computed(() => GUTTER_PX);
-const ribbonRightX = computed(() => frameWidthPx.value - GUTTER_PX);
+const turnClearancePx = computed(() => TURN_RADIUS_PX + Math.ceil(RIBBON_PX / 2) + 10);
+const usableTrackWidthPx = computed(() => Math.max(320, trackWidthPx.value - (turnClearancePx.value * 2)));
+const emptySegmentPx = computed(() => clampNumber(usableTrackWidthPx.value / 11, 54, EMPTY_SEGMENT_PX));
+const itemGapPx = computed(() => clampNumber(usableTrackWidthPx.value / 120, 6, ITEM_GAP_PX));
+const ribbonLeftX = computed(() => GUTTER_PX + turnClearancePx.value);
+const ribbonRightX = computed(() => frameWidthPx.value - GUTTER_PX - turnClearancePx.value);
 
 const monthStartDateKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}-01`;
 const monthEndDateKey = (year: number, month: number) => {
@@ -322,7 +326,7 @@ const expandedWidthFor = (events: MilestoneEvent[], boundaries: PhaseBoundary[],
   const activeMonths = monthPhases.size;
   const densityScore = (events.length * 22) + (boundaries.length * 16) + (activeMonths * 5);
   const target = 356 + densityScore;
-  const maxWidth = Math.min(EXPANDED_NODE_MAX_PX, trackWidthPx.value - 32);
+  const maxWidth = Math.min(EXPANDED_NODE_MAX_PX, usableTrackWidthPx.value - 24);
   return clampNumber(target, EXPANDED_NODE_MIN_PX, Math.max(EXPANDED_NODE_MIN_PX, maxWidth));
 };
 
@@ -338,7 +342,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
       events,
       boundaries,
       monthPhases,
-      width: state === 'A' ? EMPTY_SEGMENT_PX : expandedWidthFor(events, boundaries, monthPhases),
+      width: state === 'A' ? emptySegmentPx.value : expandedWidthFor(events, boundaries, monthPhases),
       height: state === 'A' ? ROW_EMPTY_PX : ROW_EXPANDED_PX - 8
     };
   });
@@ -353,8 +357,8 @@ const packedRows = computed<PackedRow[]>(() => {
   };
 
   for (const draft of yearDrafts.value) {
-    const required = current.items.length === 0 ? draft.width : draft.width + ITEM_GAP_PX;
-    if (current.items.length > 0 && current.usedWidth + required > trackWidthPx.value) {
+    const required = current.items.length === 0 ? draft.width : draft.width + itemGapPx.value;
+    if (current.items.length > 0 && current.usedWidth + required > usableTrackWidthPx.value) {
       rowBuckets.push(current);
       current = {
         items: [],
@@ -375,8 +379,8 @@ const packedRows = computed<PackedRow[]>(() => {
     const direction: PackedRow['direction'] = rowIndex % 2 === 0 ? 'ltr' : 'rtl';
     const centerY = top + (bucket.height / 2);
     const items: YearVisual[] = [];
-    const extraWidth = Math.max(0, trackWidthPx.value - bucket.usedWidth);
-    const rowGap = bucket.items.length > 1 ? ITEM_GAP_PX + (extraWidth / (bucket.items.length - 1)) : 0;
+    const extraWidth = Math.max(0, usableTrackWidthPx.value - bucket.usedWidth);
+    const rowGap = bucket.items.length > 1 ? itemGapPx.value + (extraWidth / (bucket.items.length - 1)) : 0;
     let cursor = direction === 'ltr' ? ribbonLeftX.value : ribbonRightX.value;
 
     for (const draft of bucket.items) {
