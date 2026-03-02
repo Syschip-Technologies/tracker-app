@@ -1,47 +1,56 @@
 import type { Habit } from '~~/lib/domain/habits';
 
 export type HabitCardTone = 'success' | 'warning' | 'error' | 'neutral';
+export type HabitProgressLayout = 'single-day' | 'day-tiles' | 'connected-dots';
 
 export type HabitStatusKey =
   | 'on-track'
   | 'at-risk'
   | 'behind-goal'
-  | 'not-logged-today';
+  | 'not-logged-today'
+  | 'under-cap'
+  | 'open-period';
 
-export type HabitHistoryGlyph = 'check' | 'progress' | 'cross' | 'empty' | 'inactive';
+export type HabitProgressRing = {
+  centerText: string | null;
+  centerHint: string | null;
+  showCheck: boolean;
+  ratio: number;
+  overRatio: number;
+  tone: HabitCardTone;
+  excessTone: HabitCardTone;
+  isOverLimit: boolean;
+};
 
 export type HabitHistoryItem = {
   key: string;
   label: string;
   tooltip: string;
   tone: HabitCardTone;
-  glyph: HabitHistoryGlyph;
-  fill: number;
-  isAnchor: boolean;
   isCurrent: boolean;
+  isPassed: boolean;
   isInactive?: boolean;
 };
 
-export type HabitPeriodDayPill = {
+export type HabitPeriodMarker = {
   key: string;
   label: string;
   dateLabel: string;
   tooltip: string;
   tone: HabitCardTone;
   fill: number;
+  overFill: number;
   isToday: boolean;
+  isFuture: boolean;
   isInactive?: boolean;
 };
 
 export type HabitProgressDisplay = {
+  layout: HabitProgressLayout;
   rangeLabel: string;
   summaryLabel: string;
-  ratio: number;
-  overRatio: number;
-  tone: HabitCardTone;
-  isOverLimit: boolean;
-  showDayPills: boolean;
-  dayPills: HabitPeriodDayPill[];
+  ring: HabitProgressRing;
+  markers: HabitPeriodMarker[];
 };
 
 export type HabitCardSummary = {
@@ -58,6 +67,8 @@ export type HabitCardSummary = {
   needsAttention: boolean;
   progress: HabitProgressDisplay;
   historyLabel: string;
+  historyCountLabel: string;
+  historyPeriodLabel: string;
   historyItems: HabitHistoryItem[];
   primaryActionLabel: string;
 };
