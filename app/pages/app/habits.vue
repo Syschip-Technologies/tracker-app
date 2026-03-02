@@ -79,7 +79,7 @@ const confirmDeleting = computed(() => {
   return !!id && deletingId.value === id;
 });
 
-const skeletonCards = Array.from({ length: 8 }, (_, index) => index);
+const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));

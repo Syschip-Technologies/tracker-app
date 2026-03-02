@@ -245,7 +245,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
 
           <div
-            class="grid min-h-[9.75rem] flex-1 items-stretch gap-4"
+            class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
             :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
           >
             <div
@@ -268,7 +268,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <div
               class="flex min-w-0 self-stretch"
-              :class="isSingleDayLayout ? 'items-center justify-center' : 'flex-col justify-center gap-3 pt-1'"
+              :class="isSingleDayLayout ? (isBinaryCard ? 'flex-col items-center justify-center gap-2' : 'items-center justify-center') : 'flex-col justify-center gap-3 pt-1'"
             >
               <div v-if="isBinaryCard" class="space-y-1">
                 <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
