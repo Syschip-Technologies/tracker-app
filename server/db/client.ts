@@ -12,6 +12,33 @@ export type DbClient = BaseSQLiteDatabase<'async', unknown, typeof schema>;
 
 let cachedDb: DbClient | null = null;
 
+function describeD1ProxyError(error: unknown): string {
+  const err = error as {
+    data?: {
+      errors?: Array<{ message?: string }>;
+      error?: string;
+      message?: string;
+    };
+    statusCode?: number;
+    statusMessage?: string;
+    message?: string;
+  };
+
+  const apiErrors = Array.isArray(err?.data?.errors)
+    ? err.data.errors.map((item) => item?.message).filter((message): message is string => Boolean(message))
+    : [];
+  const detail =
+    apiErrors[0]
+    || err?.data?.error
+    || err?.data?.message
+    || err?.statusMessage
+    || err?.message
+    || 'Unknown D1 HTTP error';
+  const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : null;
+
+  return `[db] D1 HTTP error${statusCode ? ` ${statusCode}` : ''}: ${detail}`;
+}
+
 function resolveD1Binding(): D1Binding | null {
   const binding =
     (process.env as any).DB ||
@@ -56,17 +83,22 @@ export function getDb() {
   cachedDb = drizzleSqliteProxy(async (sql, params, method) => {
     if (method === 'values') method = 'all';
 
-    const response: any = await $fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/raw`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiToken}`,
-          'Content-Type': 'application/json',
+    let response: any;
+    try {
+      response = await $fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/raw`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: { sql, params },
         },
-        body: { sql, params },
-      },
-    );
+      );
+    } catch (error) {
+      throw new Error(describeD1ProxyError(error));
+    }
 
     const { errors, success, result } = response ?? {};
     if (errors?.length > 0 || !success) {
