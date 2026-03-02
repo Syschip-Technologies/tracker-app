@@ -31,8 +31,8 @@ const selectionClassFor = (item: HabitHistoryItem) => (
     : ''
 );
 const tooltipUi = {
-  content: 'w-max min-w-[9rem] max-w-[18rem] whitespace-normal break-words rounded-lg px-3 py-2',
-  text: 'whitespace-normal break-words leading-4'
+  content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[24rem]',
+  text: 'block whitespace-normal break-words leading-4'
 } as const;
 </script>
 
@@ -63,7 +63,7 @@ const tooltipUi = {
           :ui="tooltipUi"
         >
           <template #content>
-            <div class="space-y-1 text-xs">
+            <div class="flex flex-col gap-1 text-xs">
               <p class="font-medium text-highlighted">
                 {{ item.tooltipTitle }}
               </p>

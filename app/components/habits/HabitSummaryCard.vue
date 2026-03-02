@@ -138,8 +138,8 @@ const markerInteractive = (marker: HabitPeriodMarker) => !marker.isInactive && !
 const isConnectedRowStart = (index: number) => index % connectedColumns.value === 0;
 const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.value === 0) || index === activeProgress.value.markers.length - 1;
 const tooltipUi = {
-  content: 'w-max min-w-0 max-w-[22rem] whitespace-normal break-words rounded-lg px-3 py-2',
-  text: 'whitespace-normal break-words leading-4'
+  content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[28rem]',
+  text: 'block whitespace-normal break-words leading-4'
 } as const;
 
 const selectHistory = (key: string) => {
@@ -180,11 +180,11 @@ const openMarker = (marker: HabitPeriodMarker) => {
               :ui="tooltipUi"
             >
               <template #content>
-                <div class="space-y-1 text-xs">
+                <div class="flex flex-col gap-1 text-xs">
                   <p
                     v-for="row in titleInfoRows"
                     :key="row"
-                    class="max-w-[16rem] whitespace-normal leading-4"
+                    class="whitespace-normal leading-4"
                   >
                     {{ row }}
                   </p>
@@ -255,15 +255,19 @@ const openMarker = (marker: HabitPeriodMarker) => {
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 flex-col self-stretch" @click.stop>
-                  <div class="min-h-[1.55rem] w-full" aria-hidden="true" />
+                <div class="flex min-w-0 flex-col justify-center gap-3 self-stretch" @click.stop>
+                  <div class="space-y-1 opacity-0 pointer-events-none" aria-hidden="true">
+                    <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                      {{ activeHistoryLabel }}
+                    </p>
+                  </div>
                   <div class="flex flex-1 items-center justify-center">
                     <HabitProgressRing :ring="activeProgress.ring" :large="true" />
                   </div>
                 </div>
 
-                <div class="flex min-w-0 flex-col self-stretch">
-                  <div class="flex min-h-[1.55rem] items-end justify-center pb-1">
+                <div class="flex min-w-0 flex-col justify-center gap-3 self-stretch">
+                  <div class="space-y-1">
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
                     </p>
