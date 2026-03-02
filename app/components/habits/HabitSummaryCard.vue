@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import HabitProgressRing from '~/components/habits/HabitProgressRing.vue';
-import type { HabitCardTone, HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
+import type { HabitCardTone, HabitCardSummary, HabitHistoryItem, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 
 const props = defineProps<{
   summary: HabitCardSummary;
+  showHistoryFooter?: boolean;
   deleting?: boolean;
 }>();
 
 const emit = defineEmits<{
-  open: [habitId: string];
+  open: [habitId: string, dateKey?: string];
   chart: [habitId: string];
   edit: [habitId: string];
   delete: [habitId: string];
@@ -52,22 +53,47 @@ const onCardKeydown = (event: KeyboardEvent) => {
   openCard();
 };
 
-const isSingleDayLayout = computed(() => props.summary.progress.layout === 'single-day');
+const historyItems = computed(() => props.summary.historyItems);
+const defaultHistoryKey = computed(() => historyItems.value.find((item) => item.isCurrent)?.key || historyItems.value.at(-1)?.key || '');
+const activeHistoryKey = ref('');
+
+watch(
+  historyItems,
+  (items) => {
+    if (!items.length) {
+      activeHistoryKey.value = '';
+      return;
+    }
+    if (items.some((item) => item.key === activeHistoryKey.value)) return;
+    activeHistoryKey.value = defaultHistoryKey.value;
+  },
+  { immediate: true }
+);
+
+const activeHistoryIndex = computed(() => {
+  const index = historyItems.value.findIndex((item) => item.key === activeHistoryKey.value);
+  return index >= 0 ? index : Math.max(historyItems.value.length - 1, 0);
+});
+const activeHistoryItem = computed<HabitHistoryItem | null>(() => historyItems.value[activeHistoryIndex.value] || null);
+const activeProgress = computed(() => activeHistoryItem.value?.progress || props.summary.progress);
+const isSingleDayLayout = computed(() => activeProgress.value.layout === 'single-day');
 const showStreak = computed(() => props.summary.streak > 0);
-const isBinaryCard = computed(() => props.summary.isBinaryGoal);
+const isBinaryCard = computed(() => props.summary.isBinaryGoal && isSingleDayLayout.value);
 const titleInfoRows = computed(() => {
   const rows = [props.summary.cadenceLabel];
   if (props.summary.description) rows.push(`Description: ${props.summary.description}`);
   return rows.filter(Boolean);
 });
+const canSelectOlder = computed(() => activeHistoryIndex.value > 0);
+const canSelectNewer = computed(() => activeHistoryIndex.value < historyItems.value.length - 1);
 
 const shortWindowGridClass = computed(() => {
-  const count = props.summary.progress.markers.length;
+  const count = activeProgress.value.markers.length;
   if (count <= 4) return 'grid-cols-4';
   return 'grid-cols-4';
 });
 
-const connectedColumns = computed(() => Math.min(Math.max(props.summary.progress.markers.length, 1), 10));
+const connectedColumns = computed(() => Math.min(Math.max(activeProgress.value.markers.length, 1), 10));
 const connectedGridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${connectedColumns.value}, minmax(0, 1fr))`
 }));
@@ -99,8 +125,26 @@ const markerExcessClass = (marker: HabitPeriodMarker) => {
   return 'bg-transparent';
 };
 
+const markerInteractive = (marker: HabitPeriodMarker) => !marker.isInactive && !marker.isFuture;
 const isConnectedRowStart = (index: number) => index % connectedColumns.value === 0;
-const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.value === 0) || index === props.summary.progress.markers.length - 1;
+const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.value === 0) || index === activeProgress.value.markers.length - 1;
+
+const selectHistory = (key: string) => {
+  activeHistoryKey.value = key;
+};
+
+const selectRelativeHistory = (offset: number) => {
+  const nextIndex = activeHistoryIndex.value + offset;
+  if (nextIndex < 0 || nextIndex >= historyItems.value.length) return;
+  const nextItem = historyItems.value[nextIndex];
+  if (!nextItem) return;
+  activeHistoryKey.value = nextItem.key;
+};
+
+const openMarker = (marker: HabitPeriodMarker) => {
+  if (!markerInteractive(marker)) return;
+  emit('open', props.summary.habit.id, marker.key);
+};
 </script>
 
 <template>
@@ -182,134 +226,184 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
           </div>
         </div>
 
-        <div
-          class="grid flex-1 items-center border-t border-default/60 py-3 px-2.5"
-          :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
-        >
-          <div
-            class="flex justify-center self-stretch"
-            :class="isSingleDayLayout ? 'items-center' : 'flex-col items-start gap-4'"
-            @click.stop
-          >
-            <HabitProgressRing :ring="summary.progress.ring" :large="isBinaryCard" />
-
+        <div class="grid flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-stretch gap-2 border-t border-default/60 py-3 px-2.5">
+          <div class="flex items-center justify-center" @click.stop>
             <UButton
-              v-if="!isSingleDayLayout"
-              :label="summary.primaryActionLabel"
-              color="primary"
-              variant="subtle"
+              icon="i-lucide-chevron-left"
+              color="neutral"
+              variant="ghost"
               size="xs"
-              class="h-5.5 min-w-[72px] justify-center rounded-md px-2 text-xs"
-              @click="emit('open', summary.habit.id)"
+              class="size-6 rounded-full"
+              :disabled="!canSelectOlder"
+              @click="selectRelativeHistory(-1)"
             />
           </div>
 
           <div
-            class="flex min-w-0 self-stretch"
-            :class="isSingleDayLayout ? 'items-center justify-center' : 'flex-col justify-center gap-3 pt-1'"
+            class="grid min-h-[9.75rem] flex-1 items-stretch gap-4"
+            :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
           >
-            <div v-if="!isSingleDayLayout" class="space-y-1">
-              <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                {{ summary.progress.rangeLabel }}
-              </p>
+            <div
+              class="flex justify-center self-stretch"
+              :class="isSingleDayLayout ? 'items-center' : 'flex-col items-start justify-center gap-4'"
+              @click.stop
+            >
+              <HabitProgressRing :ring="activeProgress.ring" :large="isBinaryCard" />
+
+              <UButton
+                v-if="!isSingleDayLayout"
+                :label="summary.primaryActionLabel"
+                color="primary"
+                variant="subtle"
+                size="xs"
+                class="h-5.5 min-w-[72px] justify-center rounded-md px-2 text-xs"
+                @click="emit('open', summary.habit.id)"
+              />
             </div>
 
-            <UButton
-              v-if="isSingleDayLayout"
-              :label="summary.primaryActionLabel"
-              color="primary"
-              variant="subtle"
-              size="xs"
-              :aria-label="summary.primaryActionLabel"
-              class="justify-center text-[10px]"
-              :class="isBinaryCard ? 'size-[78px] rounded-full px-3 py-3 text-[11px] leading-3 text-center whitespace-normal' : 'h-5.5 min-w-[78px] rounded-md px-2'"
-              @click="emit('open', summary.habit.id)"
-            />
-
             <div
-              v-if="summary.progress.layout === 'day-tiles'"
-              class="grid max-w-full grid-cols-4 gap-1.5"
-              :class="shortWindowGridClass"
+              class="flex min-w-0 self-stretch"
+              :class="isSingleDayLayout ? 'items-center justify-center' : 'flex-col justify-center gap-3 pt-1'"
             >
-              <UTooltip
-                v-for="marker in summary.progress.markers"
-                :key="marker.key"
-                :text="marker.tooltip"
-                :delay-duration="0"
+              <div v-if="!isSingleDayLayout" class="space-y-1">
+                <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                  {{ activeProgress.rangeLabel }}
+                </p>
+              </div>
+
+              <UButton
+                v-if="isSingleDayLayout"
+                :label="summary.primaryActionLabel"
+                color="primary"
+                variant="subtle"
+                size="xs"
+                :aria-label="summary.primaryActionLabel"
+                class="justify-center text-[10px]"
+                :class="isBinaryCard ? 'size-[82px] rounded-full px-3 py-3 text-[11px] leading-3 text-center whitespace-normal' : 'h-5.5 min-w-[78px] rounded-md px-2'"
+                @click="emit('open', summary.habit.id)"
+              />
+
+              <div
+                v-if="activeProgress.layout === 'day-tiles'"
+                class="grid max-w-full grid-cols-4 gap-1.5"
+                :class="shortWindowGridClass"
               >
-                <div
-                  class="relative overflow-hidden rounded-[0.8rem] border px-1.5 py-1.5 text-center"
-                  :class="[markerShellClass(marker), marker.isToday ? 'ring-1 ring-primary/70 ring-inset' : '']"
+                <UTooltip
+                  v-for="marker in activeProgress.markers"
+                  :key="marker.key"
+                  :text="marker.tooltip"
+                  :delay-duration="0"
                 >
-                  <div
-                    v-if="marker.fill > 0 && !marker.isInactive"
-                    class="absolute inset-x-0 bottom-0 transition-all"
-                    :class="markerFillClass(marker)"
-                    :style="{ height: `${Math.max(10, Math.min(marker.fill, 1) * 100)}%` }"
-                  />
-
-                  <div
-                    v-if="marker.overFill > 0 && !marker.isInactive"
-                    class="absolute inset-x-0 top-0 h-1"
-                    :class="markerExcessClass(marker)"
-                    :style="{ width: `${Math.max(10, Math.min(marker.overFill, 1) * 100)}%` }"
-                  />
-
-                  <div class="relative space-y-0.5">
-                    <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
-                      {{ marker.label }}
-                    </p>
-                    <p class="text-[9px] text-muted">
-                      {{ marker.dateLabel }}
-                    </p>
-                  </div>
-                </div>
-              </UTooltip>
-            </div>
-
-            <div
-              v-else-if="summary.progress.layout === 'connected-dots'"
-              class="grid gap-x-1.5 gap-y-1.5"
-              :style="connectedGridStyle"
-            >
-              <UTooltip
-                v-for="(marker, index) in summary.progress.markers"
-                :key="marker.key"
-                :text="marker.tooltip"
-                :delay-duration="0"
-              >
-                <div class="relative flex h-3.5 items-center justify-center">
-                  <div
-                    v-if="!isConnectedRowStart(index)"
-                    class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color-mix(in_srgb,var(--ui-border)_58%,transparent)]"
-                  />
-                  <div
-                    v-if="!isConnectedRowEnd(index)"
-                    class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color-mix(in_srgb,var(--ui-border)_58%,transparent)]"
-                  />
-
-                  <div
-                    class="relative flex size-3 items-center justify-center overflow-hidden rounded-full border bg-[var(--ui-bg)]"
-                    :class="[markerShellClass(marker), marker.isToday ? 'ring-1 ring-primary/70 ring-offset-1 ring-offset-[var(--ui-bg)]' : '']"
+                  <button
+                    type="button"
+                    class="block rounded-[0.8rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :disabled="!markerInteractive(marker)"
+                    @click.stop="openMarker(marker)"
                   >
                     <div
-                      v-if="marker.fill > 0 && !marker.isInactive"
-                      class="absolute inset-x-0 bottom-0 transition-all"
-                      :class="markerFillClass(marker)"
-                      :style="{ height: `${Math.max(22, Math.min(marker.fill, 1) * 100)}%` }"
-                    />
-                  </div>
-                </div>
-              </UTooltip>
+                      class="relative overflow-hidden rounded-[0.8rem] border px-1.5 py-1.5 text-center transition duration-150"
+                      :class="[
+                        markerShellClass(marker),
+                        marker.isToday ? 'border-primary/80 ring-1 ring-primary/80 ring-offset-1 ring-offset-[var(--ui-bg)]' : '',
+                        markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]' : ''
+                      ]"
+                    >
+                      <div
+                        v-if="marker.fill > 0 && !marker.isInactive"
+                        class="absolute inset-x-0 bottom-0 transition-all"
+                        :class="markerFillClass(marker)"
+                        :style="{ height: `${Math.max(10, Math.min(marker.fill, 1) * 100)}%` }"
+                      />
+
+                      <div
+                        v-if="marker.overFill > 0 && !marker.isInactive"
+                        class="absolute inset-x-0 top-0 h-1"
+                        :class="markerExcessClass(marker)"
+                        :style="{ width: `${Math.max(10, Math.min(marker.overFill, 1) * 100)}%` }"
+                      />
+
+                      <div class="relative space-y-0.5">
+                        <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
+                          {{ marker.label }}
+                        </p>
+                        <p class="text-[9px] text-muted">
+                          {{ marker.dateLabel }}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                </UTooltip>
+              </div>
+
+              <div
+                v-else-if="activeProgress.layout === 'connected-dots'"
+                class="grid gap-x-1.5 gap-y-1.5"
+                :style="connectedGridStyle"
+              >
+                <UTooltip
+                  v-for="(marker, index) in activeProgress.markers"
+                  :key="marker.key"
+                  :text="marker.tooltip"
+                  :delay-duration="0"
+                >
+                  <button
+                    type="button"
+                    class="block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :disabled="!markerInteractive(marker)"
+                    @click.stop="openMarker(marker)"
+                  >
+                    <div class="relative flex h-3.5 items-center justify-center transition duration-150" :class="markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5' : ''">
+                      <div
+                        v-if="!isConnectedRowStart(index)"
+                        class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color-mix(in_srgb,var(--ui-border)_58%,transparent)]"
+                      />
+                      <div
+                        v-if="!isConnectedRowEnd(index)"
+                        class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color-mix(in_srgb,var(--ui-border)_58%,transparent)]"
+                      />
+
+                      <div
+                        class="relative flex size-3 items-center justify-center overflow-hidden rounded-full border bg-[var(--ui-bg)]"
+                        :class="[
+                          markerShellClass(marker),
+                          marker.isToday ? 'border-primary/80 ring-1 ring-primary/80 ring-offset-1 ring-offset-[var(--ui-bg)]' : ''
+                        ]"
+                      >
+                        <div
+                          v-if="marker.fill > 0 && !marker.isInactive"
+                          class="absolute inset-x-0 bottom-0 transition-all"
+                          :class="markerFillClass(marker)"
+                          :style="{ height: `${Math.max(22, Math.min(marker.fill, 1) * 100)}%` }"
+                        />
+                      </div>
+                    </div>
+                  </button>
+                </UTooltip>
+              </div>
             </div>
+          </div>
+
+          <div class="flex items-center justify-center" @click.stop>
+            <UButton
+              icon="i-lucide-chevron-right"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="size-6 rounded-full"
+              :disabled="!canSelectNewer"
+              @click="selectRelativeHistory(1)"
+            />
           </div>
         </div>
 
         <HabitHistoryRow
+          v-if="showHistoryFooter !== false"
           :items="summary.historyItems"
           :label="summary.historyLabel"
           :count-label="summary.historyCountLabel"
           :period-label="summary.historyPeriodLabel"
+          :selected-key="activeHistoryKey"
+          @select="selectHistory"
         />
       </div>
     </article>
