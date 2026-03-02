@@ -346,11 +346,6 @@ watch(sidebarWidth, () => {
     >
       <div class="p-3 space-y-2">
 
-        <!-- Section: Views -->
-        <div class="px-2 py-3">
-          <div class="h-px bg-neutral-600/40" />
-        </div>
-
         <!-- Views -->
         <div class="grid grid-cols-2 gap-2">
           <UButton
