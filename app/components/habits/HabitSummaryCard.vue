@@ -23,13 +23,10 @@ const statusBadgeColor = (tone: HabitCardTone) => {
 };
 
 const cardClass = computed(() => {
-  if (props.summary.statusTone === 'success') {
+  if (props.summary.outlineTone === 'success') {
     return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_26%,var(--ui-border))] bg-[var(--ui-bg)]';
   }
-  if (props.summary.statusTone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_26%,var(--ui-border))] bg-[var(--ui-bg)]';
-  }
-  if (props.summary.statusTone === 'error') {
+  if (props.summary.outlineTone === 'error') {
     return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_28%,var(--ui-border))] bg-[var(--ui-bg)]';
   }
   return 'border-default/80 bg-[var(--ui-bg)]';
@@ -56,6 +53,13 @@ const onCardKeydown = (event: KeyboardEvent) => {
 };
 
 const isSingleDayLayout = computed(() => props.summary.progress.layout === 'single-day');
+const showStreak = computed(() => props.summary.streak > 0);
+const isBinaryCard = computed(() => props.summary.isBinaryGoal);
+const titleInfoRows = computed(() => {
+  const rows = [props.summary.cadenceLabel];
+  if (props.summary.description) rows.push(`Description: ${props.summary.description}`);
+  return rows.filter(Boolean);
+});
 
 const shortWindowGridClass = computed(() => {
   const count = props.summary.progress.markers.length;
@@ -113,44 +117,40 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
       @click="openCard"
       @keydown="onCardKeydown"
     >
-      <div class="flex h-full min-h-[13rem] flex-col gap-2 px-2.5 py-2 sm:px-3">
+      <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="flex min-w-0 items-center justify-between gap-3">
-          <div class="min-w-0 flex-1 space-y-1.5">
-            <h2 class="text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
-              {{ summary.title }}
-            </h2>
-            <div class="flex min-w-0 items-start gap-1.5">
-              <p class="min-w-0 whitespace-normal text-[10px] leading-4 tracking-[0.01em] text-muted">
-                {{ summary.cadenceLabel }}
-              </p>
-              <UTooltip
-                v-if="summary.description"
-                :text="summary.description"
-                :delay-duration="0"
-              >
+          <div class="min-w-0 flex-1 pb-1">
+            <UTooltip :delay-duration="0">
+              <template #content>
+                <div class="space-y-1 text-xs">
+                  <p
+                    v-for="row in titleInfoRows"
+                    :key="row"
+                    class="max-w-[16rem] whitespace-normal leading-4"
+                  >
+                    {{ row }}
+                  </p>
+                </div>
+              </template>
+
+              <div class="flex min-w-0 items-start gap-1.5">
+                <h2 class="min-w-0 flex-1 whitespace-normal text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+                  {{ summary.title }}
+                </h2>
                 <UIcon
                   name="i-lucide-circle-help"
-                  class="size-3 shrink-0 text-muted transition-colors group-hover:text-default"
+                  class="mt-0.5 size-3.5 shrink-0 text-muted transition-colors group-hover:text-default"
                 />
-              </UTooltip>
-            </div>
+              </div>
+            </UTooltip>
           </div>
 
-          <div class="flex shrink-0 items-center self-center gap-1.5" @click.stop>
+          <div class="flex shrink-0 items-center self-center gap-2" @click.stop>
             <UBadge
-              :color="statusBadgeColor(summary.statusTone)"
-              variant="soft"
-              class="max-w-full rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]"
-            >
-              <span class="truncate">
-                {{ summary.statusLabel }}
-              </span>
-            </UBadge>
-
-            <UBadge
+              v-if="showStreak"
               :color="statusBadgeColor(summary.streakTone)"
               variant="soft"
-              class="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+              class="rounded-full text-[9px] font-semibold uppercase tracking-[0.12em]"
             >
               <span class="inline-flex items-center gap-1">
                 <span>🔥</span>
@@ -176,12 +176,12 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
         </div>
 
         <div
-          class="grid items-center gap-4 border-t border-default/60 pt-2.5"
-          :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(4.9rem,1fr)_minmax(0,2.15fr)]'"
+          class="grid flex-1 items-center border-t border-default/60 py-3 px-2.5"
+          :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
         >
           <div
             class="flex justify-center self-stretch"
-            :class="isSingleDayLayout ? 'items-center' : 'flex-col items-start gap-3'"
+            :class="isSingleDayLayout ? 'items-center' : 'flex-col items-start gap-4'"
             @click.stop
           >
             <HabitProgressRing :ring="summary.progress.ring" />
@@ -190,16 +190,16 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
               v-if="!isSingleDayLayout"
               :label="summary.primaryActionLabel"
               color="primary"
-              variant="outline"
+              variant="subtle"
               size="xs"
-              class="h-5.5 min-w-[72px] justify-center rounded-md px-2 text-[10px]"
+              class="h-5.5 min-w-[72px] justify-center rounded-md px-2 text-xs"
               @click="emit('open', summary.habit.id)"
             />
           </div>
 
           <div
             class="flex min-w-0 self-stretch"
-            :class="isSingleDayLayout ? 'items-center justify-center' : 'flex-col justify-center gap-2'"
+            :class="isSingleDayLayout ? 'items-center justify-center' : 'flex-col justify-center gap-3 pt-1'"
           >
             <div v-if="!isSingleDayLayout" class="space-y-1">
               <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
@@ -209,11 +209,14 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
 
             <UButton
               v-if="isSingleDayLayout"
-              :label="summary.primaryActionLabel"
+              :icon="isBinaryCard ? 'i-lucide-plus' : undefined"
+              :label="isBinaryCard ? undefined : summary.primaryActionLabel"
+              :aria-label="summary.primaryActionLabel"
               color="primary"
               variant="outline"
               size="xs"
-              class="h-5.5 min-w-[78px] justify-center rounded-md px-2 text-[10px]"
+              class="justify-center text-[10px]"
+              :class="isBinaryCard ? 'size-9 rounded-full p-0' : 'h-5.5 min-w-[78px] rounded-md px-2'"
               @click="emit('open', summary.habit.id)"
             />
 

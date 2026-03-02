@@ -362,6 +362,11 @@ function isCountTypeHabit(habit: Habit): boolean {
   return config.trackingMode === 'measured' && config.measured?.category === 'count';
 }
 
+function isBinaryGoalHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  return Boolean(config?.trackingMode === 'boolean' && config.boolean?.oncePerDay && (config.boolean.count || 1) === 1);
+}
+
 function getPeriodDecisionState(
   habit: Habit,
   status: ReturnType<typeof getHabitPeriodStatus>
@@ -544,22 +549,27 @@ function buildCurrentPeriodMarkers(habit: Habit, start: string, end: string): Ha
 }
 
 function historyPeriodLabelFor(habit: Habit): string {
+  return historyPeriodLabelForCount(habit, 10);
+}
+
+function historyPeriodLabelForCount(habit: Habit, count: number): string {
   const config = habit.currentConfig;
-  if (!config) return 'Last 10 periods';
+  const safeCount = Math.max(1, count);
+  if (!config) return `Last ${safeCount} ${safeCount === 1 ? 'period' : 'periods'}`;
 
   if (config.trackingMode === 'boolean' && config.boolean) {
-    if (config.boolean.unit === 'day' && (config.boolean.interval || 1) === 1) return 'Last 10 days';
-    if (config.boolean.unit === 'week' && (config.boolean.interval || 1) === 1) return 'Last 10 weeks';
-    if (config.boolean.unit === 'month' && (config.boolean.interval || 1) === 1) return 'Last 10 months';
+    if (config.boolean.unit === 'day' && (config.boolean.interval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'day' : 'days'}`;
+    if (config.boolean.unit === 'week' && (config.boolean.interval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'week' : 'weeks'}`;
+    if (config.boolean.unit === 'month' && (config.boolean.interval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'month' : 'months'}`;
   }
 
   if (config.trackingMode === 'measured' && config.measured) {
-    if (config.measured.cadenceUnit === 'day' && (config.measured.cadenceInterval || 1) === 1) return 'Last 10 days';
-    if (config.measured.cadenceUnit === 'week' && (config.measured.cadenceInterval || 1) === 1) return 'Last 10 weeks';
-    if (config.measured.cadenceUnit === 'month' && (config.measured.cadenceInterval || 1) === 1) return 'Last 10 months';
+    if (config.measured.cadenceUnit === 'day' && (config.measured.cadenceInterval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'day' : 'days'}`;
+    if (config.measured.cadenceUnit === 'week' && (config.measured.cadenceInterval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'week' : 'weeks'}`;
+    if (config.measured.cadenceUnit === 'month' && (config.measured.cadenceInterval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'month' : 'months'}`;
   }
 
-  return 'Last 10 periods';
+  return `Last ${safeCount} ${safeCount === 1 ? 'period' : 'periods'}`;
 }
 
 function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
@@ -567,8 +577,10 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const historyStart = todayKey.value < habit.startDate ? todayKey.value : (addDays(todayKey.value, -9) > habit.startDate ? addDays(todayKey.value, -9) : habit.startDate);
+  const visibleDays = diffDays(historyStart, todayKey.value);
 
-  for (let offset = 9; offset >= 0; offset -= 1) {
+  for (let offset = visibleDays; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
     const status = getHabitPeriodStatus(habit, entries, dateKey);
     const marker = markerVisualForDay(habit, dateKey, status);
@@ -880,9 +892,12 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
   const progress = progressDisplayFor(habit, currentStatus.actual, currentStatus.required, currentStatus.start, currentStatus.end);
   const classification = classifyHabit(habit, entries, currentStatus, progress);
+  const currentDecision = getPeriodDecisionState(habit, currentStatus);
   const streak = windowStreakForHabit(habit);
   const historyItems = buildHistory(habit, entries);
+  const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
+  const historyVisibleCount = historyItems.length;
 
   return {
     habit,
@@ -891,15 +906,18 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     cadenceLabel: formatCadenceLabel(habit),
     streak,
     streakTone: streak > 0 ? 'warning' : 'neutral',
+    outlineTone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
     statusKey: classification.key,
     statusLabel: classification.label,
     statusTone: classification.tone,
     sortRank: classification.sortRank,
     needsAttention: classification.needsAttention,
+    isBinaryGoal: isBinaryGoalHabit(habit),
     progress,
     historyLabel: 'History',
-    historyCountLabel: `${historySuccessCount}/${historyItems.length}`,
-    historyPeriodLabel: historyPeriodLabelFor(habit),
+    historyCountLabel: historyEmpty ? 'No history' : `${historySuccessCount}/${historyVisibleCount}`,
+    historyPeriodLabel: historyEmpty ? '' : historyPeriodLabelForCount(habit, historyVisibleCount),
+    historyEmpty,
     historyItems,
     primaryActionLabel: 'Log today'
   };
