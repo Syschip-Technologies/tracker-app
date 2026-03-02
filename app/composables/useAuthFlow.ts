@@ -13,6 +13,7 @@ export interface AuthFlowError {
 export function useAuthFlow() {
   const route = useRoute();
   const toast = useToast();
+  const { serviceUnavailable } = useAuthBootstrap();
 
   // State management
   const linkState = ref<LinkState>('unknown');
@@ -94,6 +95,23 @@ export function useAuthFlow() {
       setError(errorMessage, 'link');
       linkState.value = 'expired';
     }
+  };
+
+  const authServiceUnavailableMessage = 'Authentication service is temporarily unreachable. Check your connection or VPN and try again.';
+
+  const isNetworkAuthError = (error: unknown) => {
+    const message = String((error as any)?.message || error || '');
+    return /fetch failed|network|timed out|etimedout|econn|failed to fetch/i.test(message);
+  };
+
+  const normalizeAuthError = (error: unknown, fallback: string) => {
+    if (isNetworkAuthError(error)) {
+      serviceUnavailable.value = true;
+      return authServiceUnavailableMessage;
+    }
+
+    const message = error instanceof Error ? error.message : String(error || '');
+    return message || fallback;
   };
 
   /**
@@ -209,6 +227,9 @@ export function useAuthFlow() {
     parseHashParams,
     parseUrlError,
     checkUrlErrors,
+    normalizeAuthError,
+    isNetworkAuthError,
+    authServiceUnavailableMessage,
     setError,
     clearError,
 

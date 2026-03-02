@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="${REPO_ROOT:-$SCRIPT_ROOT}"
+OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
+PROFILE_ROOT="$OPS_DIR/auth/pw-mcp-profile"
+NPM_CACHE_DIR="${NPM_CACHE_DIR:-"$OPS_DIR/npm-cache"}"
+PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-"$OPS_DIR/playwright-browsers"}"
+DEFAULT_BASE_URL="${BASE_URL:-http://127.0.0.1:3101}"
+LOGIN_URL="${LOGIN_URL:-$DEFAULT_BASE_URL/login}"
+ROOT_PROFILE="$PROFILE_ROOT/root"
+SLOTS=(w1 w2 w3 w4 w5)
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"; }
+
+usage() {
+  cat <<EOF
+Usage:
+  ./scripts/agent pw-auth [--login|--sync-only]
+
+Behavior:
+  - Keeps a seed Chromium profile at: $ROOT_PROFILE
+  - Syncs auth/browser state from the seed profile into per-slot profiles:
+    $PROFILE_ROOT/w1 .. w5
+
+Defaults:
+  BASE_URL=$DEFAULT_BASE_URL
+  LOGIN_URL=$LOGIN_URL
+
+Modes:
+  --login      Force a fresh manual login in the root profile before syncing
+  --sync-only  Only sync from an existing authenticated profile; do not open a browser
+EOF
+}
+
+find_chromium_executable() {
+  local chromium_exe=""
+  if [[ -d "$PLAYWRIGHT_BROWSERS_PATH" ]]; then
+    chromium_exe="$(
+      find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 3 -type f -path '*/chrome-linux*/chrome' 2>/dev/null \
+        | sort -V | tail -n 1
+    )"
+  fi
+
+  if [[ -n "$chromium_exe" ]]; then
+    echo "$chromium_exe"
+    return
+  fi
+
+  for candidate in chromium chromium-browser google-chrome-stable google-chrome; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      command -v "$candidate"
+      return
+    fi
+  done
+}
+
+profile_dir() {
+  local name="${1:-}"
+  if [[ "$name" == "root" ]]; then
+    echo "$ROOT_PROFILE"
+    return
+  fi
+
+  case "$name" in
+    w1|w2|w3|w4|w5) echo "$PROFILE_ROOT/$name" ;;
+    *) die "Invalid profile name: $name" ;;
+  esac
+}
+
+ensure_profile_dirs() {
+  mkdir -p "$ROOT_PROFILE" "$NPM_CACHE_DIR"
+  for slot in "${SLOTS[@]}"; do
+    mkdir -p "$(profile_dir "$slot")"
+  done
+}
+
+profile_has_state() {
+  local profile="${1:-}"
+  [[ -f "$profile/Local State" || -d "$profile/Default" || -d "$profile/Profile 1" ]]
+}
+
+legacy_shared_profile_has_state() {
+  [[ -f "$PROFILE_ROOT/Local State" || -d "$PROFILE_ROOT/Default" || -d "$PROFILE_ROOT/Profile 1" ]]
+}
+
+profile_in_use_pids() {
+  local profile="${1:-}"
+  pgrep -af -- "$profile" 2>/dev/null | awk '{print $1}' || true
+}
+
+assert_profile_not_in_use() {
+  local profile="${1:-}"
+  local label="${2:-$profile}"
+  mapfile -t pids < <(profile_in_use_pids "$profile")
+  if [[ "${#pids[@]}" -gt 0 ]]; then
+    printf 'ERROR: Profile is currently in use (%s): %s\n' "$label" "${pids[*]}" >&2
+    exit 1
+  fi
+}
+
+clean_profile_copy() {
+  local target="${1:-}"
+  rm -f "$target/SingletonLock" "$target/SingletonSocket" "$target/SingletonCookie"
+  rm -rf "$target/Crashpad" "$target/BrowserMetrics" "$target/ShaderCache" \
+    "$target/GrShaderCache" "$target/DawnCache" "$target/Default/Code Cache" \
+    "$target/Default/GPUCache"
+}
+
+copy_profile() {
+  local src="${1:-}"
+  local dst="${2:-}"
+  local label="${3:-$dst}"
+
+  [[ -d "$src" ]] || die "Missing source profile: $src"
+  assert_profile_not_in_use "$src" "source $src"
+  assert_profile_not_in_use "$dst" "target $label"
+
+  local tmp_dir
+  tmp_dir="$(mktemp -d "${dst}.tmp.XXXXXX")"
+  cp -a "$src"/. "$tmp_dir"/
+  if [[ "$src" == "$PROFILE_ROOT" ]]; then
+    rm -rf "$tmp_dir/root"
+    local slot_child
+    for slot_child in "${SLOTS[@]}"; do
+      rm -rf "$tmp_dir/$slot_child"
+    done
+  fi
+  clean_profile_copy "$tmp_dir"
+  rm -rf "$dst"
+  mv "$tmp_dir" "$dst"
+}
+
+find_sync_source() {
+  if profile_has_state "$ROOT_PROFILE"; then
+    echo "$ROOT_PROFILE"
+    return
+  fi
+
+  if legacy_shared_profile_has_state; then
+    echo "$PROFILE_ROOT"
+    return
+  fi
+
+  local slot slot_profile
+  for slot in "${SLOTS[@]}"; do
+    slot_profile="$(profile_dir "$slot")"
+    if profile_has_state "$slot_profile"; then
+      echo "$slot_profile"
+      return
+    fi
+  done
+
+  return 1
+}
+
+wait_for_profile_release() {
+  local profile="${1:-}"
+  local deadline=$((SECONDS + 30))
+  while (( SECONDS < deadline )); do
+    if [[ -z "$(profile_in_use_pids "$profile")" ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+seed_root_profile() {
+  need find
+  local chromium_exe
+  chromium_exe="$(find_chromium_executable)"
+  [[ -n "$chromium_exe" ]] || die "Chromium not installed. Run ./scripts/agent pw-install chromium"
+
+  assert_profile_not_in_use "$ROOT_PROFILE" "root profile"
+
+  echo "Opening Chromium for manual login:"
+  echo "  profile: $ROOT_PROFILE"
+  echo "  login:   $LOGIN_URL"
+
+  DISPLAY="${DISPLAY:-127.0.0.1:0.0}" \
+  LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" \
+  PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" \
+  NPM_CONFIG_CACHE="$NPM_CACHE_DIR" \
+  "$chromium_exe" \
+    --user-data-dir="$ROOT_PROFILE" \
+    --no-first-run \
+    --no-default-browser-check \
+    --new-window \
+    "$LOGIN_URL" >/dev/null 2>&1 &
+
+  echo
+  echo "Complete login in the opened browser, then close that browser window."
+  read -r -p "Press Enter once login is complete and the root browser has been closed... " _
+
+  if ! wait_for_profile_release "$ROOT_PROFILE"; then
+    die "Root profile is still in use. Close the Chromium window launched for pw-auth and rerun."
+  fi
+
+  profile_has_state "$ROOT_PROFILE" || die "Root profile was not created correctly."
+}
+
+sync_root_to_slots() {
+  local slot slot_profile
+  profile_has_state "$ROOT_PROFILE" || die "Root profile has no browser state to sync."
+  for slot in "${SLOTS[@]}"; do
+    slot_profile="$(profile_dir "$slot")"
+    copy_profile "$ROOT_PROFILE" "$slot_profile" "$slot"
+    echo "Synced auth profile -> $slot"
+  done
+}
+
+main() {
+  local mode="auto"
+  case "${1:-}" in
+    "" ) ;;
+    --login) mode="login" ;;
+    --sync-only) mode="sync-only" ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage; die "Unknown argument: $1" ;;
+  esac
+
+  ensure_profile_dirs
+
+  if [[ "$mode" == "login" ]]; then
+    seed_root_profile
+    sync_root_to_slots
+    echo "Playwright auth seeded and synced."
+    exit 0
+  fi
+
+  local source=""
+  if source="$(find_sync_source)"; then
+    assert_profile_not_in_use "$source" "seed profile"
+    if [[ "$source" != "$ROOT_PROFILE" ]]; then
+      copy_profile "$source" "$ROOT_PROFILE" "root"
+    fi
+    sync_root_to_slots
+    echo "Playwright auth synced."
+    exit 0
+  fi
+
+  if [[ "$mode" == "sync-only" ]]; then
+    die "No existing Playwright profile found to sync. Run ./scripts/agent pw-auth --login"
+  fi
+
+  seed_root_profile
+  sync_root_to_slots
+  echo "Playwright auth seeded and synced."
+}
+
+main "$@"

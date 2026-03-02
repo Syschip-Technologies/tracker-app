@@ -3,9 +3,11 @@ export default defineNuxtPlugin(async () => {
   if (import.meta.client) (window as any).__supabaseBootOnce = true
   const supabase = useSupabaseClient()
   const { isDemoMode } = useDemoMode()
+  const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap()
   // In local dev, disabling auto-refresh causes infrequent 401s once the access token expires
   // (often observed after tab switches / focus changes). Keep refresh enabled outside demo mode.
   const enableAutoRefresh = !isDemoMode.value
+  authBootstrapReady.value = false
 
   const toPOJOSession = (session: any | null) => {
     if (!session) return null
@@ -37,6 +39,11 @@ export default defineNuxtPlugin(async () => {
     )
   }
 
+  const isNetworkSessionError = (value: unknown) => {
+    const msg = String((value as any)?.message || value || '')
+    return /fetch failed|network|timed out|etimedout|econn/i.test(msg)
+  }
+
   const handleSessionParseRejection = async (event: PromiseRejectionEvent) => {
     if (!isInvalidSessionError(event.reason)) return
     event.preventDefault()
@@ -52,9 +59,14 @@ export default defineNuxtPlugin(async () => {
     // If Supabase reports refresh/session parse errors or we don't have a refresh token, clear local state quietly.
     if (error && isInvalidSessionError(error)) {
       await clearInvalidLocalSession()
+      serviceUnavailable.value = false
+    } else if (error && isNetworkSessionError(error)) {
+      serviceUnavailable.value = true
     } else if (session && !session.refresh_token) {
       await clearInvalidLocalSession()
+      serviceUnavailable.value = false
     } else {
+      serviceUnavailable.value = false
       await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'INITIAL_SESSION', session: toPOJOSession(session) } })
       // Valid session present -> re-enable auto refresh
       if (enableAutoRefresh) {
@@ -64,8 +76,13 @@ export default defineNuxtPlugin(async () => {
   } catch (e: any) {
     if (isInvalidSessionError(e)) {
       await clearInvalidLocalSession()
+      serviceUnavailable.value = false
+    } else if (isNetworkSessionError(e)) {
+      serviceUnavailable.value = true
     }
     // Otherwise ignore silently on first boot
+  } finally {
+    authBootstrapReady.value = true
   }
 
   // Sync on auth state changes (use a serializable subset to avoid dev log serialization warnings)
@@ -79,10 +96,14 @@ export default defineNuxtPlugin(async () => {
 
     // When user signs in or token refreshes, (re)enable auto refresh. When signed out, stop it.
     if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      authBootstrapReady.value = true
+      serviceUnavailable.value = false
       if (enableAutoRefresh) {
         try { (supabase.auth as any).startAutoRefresh?.() } catch { /* ignore */ }
       }
     } else if (event === 'SIGNED_OUT') {
+      authBootstrapReady.value = true
+      serviceUnavailable.value = false
       if (enableAutoRefresh) {
         try { (supabase.auth as any).stopAutoRefresh?.() } catch { /* ignore */ }
       }

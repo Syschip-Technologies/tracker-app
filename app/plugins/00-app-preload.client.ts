@@ -4,6 +4,7 @@ export default defineNuxtPlugin(() => {
     // It intentionally runs without auth and will otherwise spam 401s (and slow down the page).
     try {
       if (window.location.pathname.startsWith('/u/')) return
+      if (['/login', '/confirm', '/update-password'].includes(window.location.pathname)) return
     } catch {
       // ignore
     }
