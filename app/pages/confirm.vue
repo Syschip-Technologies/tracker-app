@@ -7,6 +7,7 @@ definePageMeta({
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
+const { ready: authBootstrapReady } = useAuthBootstrap();
 const route = useRoute();
 const goToLogin = () => { void navigateTo('/login'); };
 
@@ -31,7 +32,7 @@ const safeGetSession = async () => {
 };
 
 // Use unified auth flow composable
-const { authError, checkUrlErrors, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
+const { authError, checkUrlErrors, normalizeAuthError, setError, clearError, toastSuccess, toastError, toastInfo } = useAuthFlow();
 
 // Check if this is a password recovery link - redirect immediately to update-password
 if (route.query.type === 'recovery' || route.hash.includes('type=recovery')) {
@@ -113,7 +114,7 @@ const verifyOtp = async () => {
       }
     }
   } catch (err: any) {
-    setError(err.message || 'Failed to verify OTP', 'form');
+    setError(normalizeAuthError(err, 'Failed to verify OTP'), 'form');
   } finally {
     loading.value = false;
   }
@@ -246,7 +247,7 @@ const handleLinkVerification = async () => {
       }
     }
   } catch (err: any) {
-    const message = err.message || 'Invalid or expired verification link';
+    const message = normalizeAuthError(err, 'Invalid or expired verification link');
     setError(message, 'link');
     isProcessing.value = false;
     await notifyPopupAndClose('error', message);
@@ -255,6 +256,10 @@ const handleLinkVerification = async () => {
 
 // Handle auth state changes
 watch(user, async (newUser) => {
+  if (!authBootstrapReady.value) {
+    return;
+  }
+
   if (newUser && !authError.value && !isFromSignup.value) {
     // If this window is an OAuth popup, do not navigate—close instead
     if (isPopup.value) {
