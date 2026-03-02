@@ -45,14 +45,6 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
   }
 ]]);
 
-const openCard = () => emit('open', props.summary.habit.id);
-
-const onCardKeydown = (event: KeyboardEvent) => {
-  if (event.key !== 'Enter' && event.key !== ' ') return;
-  event.preventDefault();
-  openCard();
-};
-
 const historyItems = computed(() => props.summary.historyItems);
 const defaultHistoryKey = computed(() => historyItems.value.find((item) => item.isCurrent)?.key || historyItems.value.at(-1)?.key || '');
 const activeHistoryKey = ref('');
@@ -79,6 +71,23 @@ const activeProgress = computed(() => activeHistoryItem.value?.progress || props
 const isSingleDayLayout = computed(() => activeProgress.value.layout === 'single-day');
 const showStreak = computed(() => props.summary.streak > 0);
 const isBinaryCard = computed(() => props.summary.isBinaryGoal && isSingleDayLayout.value);
+const activeHistoryLabel = computed(() => activeHistoryItem.value?.label || activeProgress.value.rangeLabel);
+const activeDateKey = computed(() => {
+  const key = activeHistoryItem.value?.key || '';
+  return key.includes(':') ? undefined : key;
+});
+const periodContainsToday = computed(() => historyItems.value.some((item) => item.key === activeHistoryKey.value && item.isCurrent));
+const binaryActionLabel = computed(() => {
+  if (!isBinaryCard.value) return props.summary.primaryActionLabel;
+  if (periodContainsToday.value) return props.summary.primaryActionLabel;
+  if (!activeDateKey.value) return props.summary.primaryActionLabel;
+  const [year, month, day] = activeDateKey.value.split('-');
+  return `Log ${Number(day)}/${Number(month)}`;
+});
+const showPrimaryAction = computed(() => {
+  if (isBinaryCard.value) return true;
+  return periodContainsToday.value;
+});
 const titleInfoRows = computed(() => {
   const rows = [props.summary.cadenceLabel];
   if (props.summary.description) rows.push(`Description: ${props.summary.description}`);
@@ -156,10 +165,6 @@ const openMarker = (marker: HabitPeriodMarker) => {
   >
     <article
       class="group"
-      role="button"
-      tabindex="0"
-      @click="openCard"
-      @keydown="onCardKeydown"
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="flex min-w-0 items-center justify-between gap-3">
@@ -226,14 +231,14 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div class="grid flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-stretch gap-2 border-t border-default/60 py-3 px-2.5">
+        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch gap-2 border-t border-default/60">
           <div class="flex items-center justify-center" @click.stop>
             <UButton
               icon="i-lucide-chevron-left"
               color="neutral"
               variant="ghost"
               size="xs"
-              class="size-6 rounded-full"
+              class="size-6 rounded-full -ml-4 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
               :disabled="!canSelectOlder"
               @click="selectRelativeHistory(-1)"
             />
@@ -251,7 +256,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               <HabitProgressRing :ring="activeProgress.ring" :large="isBinaryCard" />
 
               <UButton
-                v-if="!isSingleDayLayout"
+                v-if="!isSingleDayLayout && showPrimaryAction"
                 :label="summary.primaryActionLabel"
                 color="primary"
                 variant="subtle"
@@ -265,6 +270,12 @@ const openMarker = (marker: HabitPeriodMarker) => {
               class="flex min-w-0 self-stretch"
               :class="isSingleDayLayout ? 'items-center justify-center' : 'flex-col justify-center gap-3 pt-1'"
             >
+              <div v-if="isBinaryCard" class="space-y-1">
+                <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                  {{ activeHistoryLabel }}
+                </p>
+              </div>
+
               <div v-if="!isSingleDayLayout" class="space-y-1">
                 <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                   {{ activeProgress.rangeLabel }}
@@ -272,15 +283,15 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </div>
 
               <UButton
-                v-if="isSingleDayLayout"
-                :label="summary.primaryActionLabel"
+                v-if="isSingleDayLayout && showPrimaryAction"
+                :label="binaryActionLabel"
                 color="primary"
                 variant="subtle"
                 size="xs"
-                :aria-label="summary.primaryActionLabel"
+                :aria-label="binaryActionLabel"
                 class="justify-center text-[10px]"
                 :class="isBinaryCard ? 'size-[82px] rounded-full px-3 py-3 text-[11px] leading-3 text-center whitespace-normal' : 'h-5.5 min-w-[78px] rounded-md px-2'"
-                @click="emit('open', summary.habit.id)"
+                @click="emit('open', summary.habit.id, isBinaryCard ? activeDateKey : undefined)"
               />
 
               <div
@@ -304,7 +315,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                       class="relative overflow-hidden rounded-[0.8rem] border px-1.5 py-1.5 text-center transition duration-150"
                       :class="[
                         markerShellClass(marker),
-                        marker.isToday ? 'border-primary/80 ring-1 ring-primary/80 ring-offset-1 ring-offset-[var(--ui-bg)]' : '',
+                        marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
                         markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]' : ''
                       ]"
                     >
@@ -366,7 +377,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                         class="relative flex size-3 items-center justify-center overflow-hidden rounded-full border bg-[var(--ui-bg)]"
                         :class="[
                           markerShellClass(marker),
-                          marker.isToday ? 'border-primary/80 ring-1 ring-primary/80 ring-offset-1 ring-offset-[var(--ui-bg)]' : ''
+                          marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : ''
                         ]"
                       >
                         <div
@@ -389,7 +400,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="size-6 rounded-full"
+              class="size-6 rounded-full ml-4 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
               :disabled="!canSelectNewer"
               @click="selectRelativeHistory(1)"
             />

@@ -1099,7 +1099,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6 py-8">
-      <div v-if="loading" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div v-if="loading" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
