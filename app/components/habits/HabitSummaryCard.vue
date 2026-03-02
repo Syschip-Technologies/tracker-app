@@ -255,36 +255,32 @@ const openMarker = (marker: HabitPeriodMarker) => {
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-1 self-stretch" @click.stop>
-                  <div class="opacity-0 pointer-events-none" aria-hidden="true">
+                <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 self-stretch" @click.stop>
+                  <div class="flex min-h-[0.75rem] items-end justify-center opacity-0 pointer-events-none" aria-hidden="true">
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
                     </p>
                   </div>
 
-                  <div class="flex min-h-0 w-full items-start justify-center pt-0.5">
-                    <HabitProgressRing :ring="activeProgress.ring" :large="true" />
-                  </div>
+                  <HabitProgressRing :ring="activeProgress.ring" :large="true" />
                 </div>
 
-                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-1 self-stretch">
-                  <div>
+                <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 self-stretch">
+                  <div class="flex min-h-[0.75rem] items-end justify-center">
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
                     </p>
                   </div>
 
-                  <div class="flex min-h-0 w-full items-start justify-center pt-0.5">
-                    <UButton
-                      :label="dailyActionLabel"
-                      color="primary"
-                      variant="subtle"
-                      size="xs"
-                      :aria-label="dailyActionLabel"
-                      class="h-10 min-w-[92px] justify-center rounded-full px-4 text-center text-[11px] font-medium leading-3 whitespace-normal"
-                      @click="emit('open', summary.habit.id, activeDateKey)"
-                    />
-                  </div>
+                  <UButton
+                    :label="dailyActionLabel"
+                    color="primary"
+                    variant="subtle"
+                    size="xs"
+                    :aria-label="dailyActionLabel"
+                    class="h-10 min-w-[92px] justify-center rounded-full px-4 text-center text-[11px] font-medium leading-3 whitespace-normal"
+                    @click="emit('open', summary.habit.id, activeDateKey)"
+                  />
                 </div>
               </template>
 
