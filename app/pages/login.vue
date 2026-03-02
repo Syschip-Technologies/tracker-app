@@ -11,11 +11,23 @@ definePageMeta({
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
+const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
 const route = useRoute();
 const toast = useToast();
+const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 
 watch(user, () => {
+  if (!authBootstrapReady.value) {
+    return;
+  }
+
   if (user.value) {
+    navigateTo('/app', { replace: true });
+  }
+}, { immediate: true });
+
+watch(authBootstrapReady, (ready) => {
+  if (ready && user.value) {
     navigateTo('/app', { replace: true });
   }
 }, { immediate: true });
@@ -150,7 +162,7 @@ const handleSignIn = async (event: AuthFormSubmitEvent) => {
 
     await navigateTo('/app', { replace: true });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to sign in';
+    error.value = normalizeAuthError(err, 'Failed to sign in');
   } finally {
     loading.value = false;
   }
@@ -203,7 +215,7 @@ const handleSignUp = async (event: AuthFormSubmitEvent) => {
     // Fallback: navigate to verification page
     await navigateTo({ path: '/confirm', query: { source: 'signup' } })
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to sign up';
+    error.value = normalizeAuthError(err, 'Failed to sign up');
   } finally {
     loading.value = false;
   }
@@ -263,7 +275,7 @@ const handleForgotPassword = async () => {
       icon: 'i-lucide-check-circle',
     });
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to send reset email';
+    error.value = normalizeAuthError(err, 'Failed to send reset email');
   } finally {
     loading.value = false;
   }
@@ -328,7 +340,7 @@ const handleGoogleSignIn = async () => {
       }
     }, 600);
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to sign in with Google';
+    error.value = normalizeAuthError(err, 'Failed to sign in with Google');
     if (oauthPopupMonitor) {
       clearInterval(oauthPopupMonitor);
       oauthPopupMonitor = null;
@@ -447,6 +459,15 @@ async function tryDemo() {
             </button>
           </div>
         </template>
+
+        <UAlert
+          v-if="serviceUnavailable"
+          color="warning"
+          variant="subtle"
+          title="Auth service unreachable"
+          :description="authServiceUnavailableMessage"
+          class="mb-4"
+        />
 
         <UAlert
           v-if="error"
