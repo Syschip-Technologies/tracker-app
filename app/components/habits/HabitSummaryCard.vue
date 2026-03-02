@@ -24,15 +24,15 @@ const statusBadgeColor = (tone: HabitCardTone) => {
 
 const cardClass = computed(() => {
   if (props.summary.statusTone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_36%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-green-bg)_9%,transparent),transparent_42%)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_28%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-green-bg)_8%,transparent),transparent_32%)]';
   }
   if (props.summary.statusTone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_42%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-yellow-bg)_10%,transparent),transparent_42%)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_30%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-yellow-bg)_8%,transparent),transparent_32%)]';
   }
   if (props.summary.statusTone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_42%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-red-bg)_10%,transparent),transparent_42%)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_30%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-red-bg)_8%,transparent),transparent_32%)]';
   }
-  return 'border-default/80 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-border)_10%,transparent),transparent_42%)]';
+  return 'border-default/80 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-border)_9%,transparent),transparent_32%)]';
 });
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
@@ -58,8 +58,8 @@ const onCardKeydown = (event: KeyboardEvent) => {
 const shortWindowGridClass = computed(() => {
   const count = props.summary.progress.markers.length;
   if (count <= 2) return 'grid-cols-2';
-  if (count === 3) return 'grid-cols-3';
-  return 'grid-cols-4';
+  if (count <= 4) return 'grid-cols-4';
+  return 'grid-cols-7';
 });
 
 const connectedColumns = computed(() => Math.min(Math.max(props.summary.progress.markers.length, 1), 10));
@@ -101,7 +101,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
 <template>
   <UCard
     :ui="{
-      root: `rounded-[1.35rem] border shadow-sm ${cardClass}`,
+      root: `rounded-[1.15rem] border shadow-sm ${cardClass}`,
       body: 'p-0'
     }"
   >
@@ -112,18 +112,17 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
       @click="openCard"
       @keydown="onCardKeydown"
     >
-      <div class="space-y-3.5 px-4 py-4 sm:px-5 sm:py-5">
-        <div class="min-w-0 space-y-2">
-          <div class="space-y-1">
-            <h2 class="line-clamp-2 text-[14px] font-semibold leading-5 tracking-tight text-highlighted">
-              {{ summary.title }}
-            </h2>
-
-            <div class="flex items-center gap-1.5">
-              <p class="min-w-0 truncate text-[10px] uppercase tracking-[0.14em] text-muted">
+      <div class="flex h-full min-h-[13rem] flex-col gap-2 px-4 py-3 sm:px-4">
+        <div class="flex min-w-0 items-start justify-between gap-2">
+          <div class="min-w-0 space-y-1">
+            <div class="flex min-w-0 items-center gap-1.5">
+              <h2 class="truncate text-[13px] font-semibold leading-4 tracking-tight text-highlighted">
+                {{ summary.title }}
+              </h2>
+              <span class="shrink-0 text-[10px] text-muted">•</span>
+              <p class="min-w-0 truncate text-[10px] tracking-[0.01em] text-muted">
                 {{ summary.cadenceLabel }}
               </p>
-
               <UTooltip
                 v-if="summary.description"
                 :text="summary.description"
@@ -131,56 +130,55 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
               >
                 <UIcon
                   name="i-lucide-circle-help"
-                  class="size-3.5 shrink-0 text-muted transition-colors group-hover:text-default"
+                  class="size-3 shrink-0 text-muted transition-colors group-hover:text-default"
                 />
               </UTooltip>
             </div>
-          </div>
 
-          <div class="flex min-w-0 items-center justify-between gap-2">
             <UBadge
               :color="statusBadgeColor(summary.statusTone)"
               variant="soft"
-              class="max-w-full rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]"
+              class="max-w-full rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]"
             >
               <span class="truncate">
                 {{ summary.statusLabel }}
               </span>
             </UBadge>
+          </div>
 
-            <div class="flex shrink-0 items-center gap-1.5">
-              <UBadge
-                :color="statusBadgeColor(summary.streakTone)"
-                variant="soft"
-                class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]"
+          <div class="flex shrink-0 items-center gap-1">
+            <UBadge
+              :color="statusBadgeColor(summary.streakTone)"
+              variant="soft"
+              class="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+            >
+              <span class="inline-flex items-center gap-1">
+                <span>🔥</span>
+                <span class="tabular-nums">{{ summary.streak }}</span>
+              </span>
+            </UBadge>
+
+            <div @click.stop>
+              <UDropdownMenu
+                :items="menuItems"
+                :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
               >
-                <span class="inline-flex items-center gap-1">
-                  <span>🔥</span>
-                  <span class="tabular-nums">{{ summary.streak }}</span>
-                </span>
-              </UBadge>
-
-              <div @click.stop>
-                <UDropdownMenu
-                  :items="menuItems"
-                  :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
-                >
-                  <UButton
-                    icon="i-lucide-ellipsis-vertical"
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    :loading="deleting"
-                    :disabled="deleting"
-                  />
-                </UDropdownMenu>
-              </div>
+                <UButton
+                  icon="i-lucide-ellipsis-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="size-6"
+                  :loading="deleting"
+                  :disabled="deleting"
+                />
+              </UDropdownMenu>
             </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-[92px,1fr] gap-4 border-t border-default/60 pt-3">
-          <div class="space-y-2.5" @click.stop>
+        <div class="grid grid-cols-[72px,1fr] items-start gap-2.5 border-t border-default/60 pt-2">
+          <div class="space-y-1.5" @click.stop>
             <HabitProgressRing :ring="summary.progress.ring" />
 
             <UButton
@@ -188,17 +186,17 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
               color="primary"
               variant="outline"
               size="xs"
-              class="w-full justify-center rounded-full"
+              class="h-5.5 min-w-[72px] justify-center rounded-md px-2 text-[10px]"
               @click="emit('open', summary.habit.id)"
             />
           </div>
 
-          <div class="min-w-0 space-y-3">
+          <div class="min-w-0 space-y-1.5">
             <div class="space-y-1">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">
+              <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                 {{ summary.progress.rangeLabel }}
               </p>
-              <p class="text-xs leading-5 text-muted">
+              <p class="text-[10px] leading-4 text-muted">
                 {{ summary.progress.summaryLabel }}
               </p>
             </div>
@@ -233,10 +231,10 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
                   />
 
                   <div class="relative space-y-0.5">
-                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em]">
+                    <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
                       {{ marker.label }}
                     </p>
-                    <p class="text-[10px] text-muted">
+                    <p class="text-[9px] text-muted">
                       {{ marker.dateLabel }}
                     </p>
                   </div>
@@ -246,7 +244,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
 
             <div
               v-else-if="summary.progress.layout === 'connected-dots'"
-              class="grid gap-x-1.5 gap-y-2"
+              class="grid gap-x-1.5 gap-y-1.5"
               :style="connectedGridStyle"
             >
               <UTooltip
@@ -255,7 +253,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
                 :text="marker.tooltip"
                 :delay-duration="0"
               >
-                <div class="relative flex h-4 items-center justify-center">
+                <div class="relative flex h-3.5 items-center justify-center">
                   <div
                     v-if="!isConnectedRowStart(index)"
                     class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color-mix(in_srgb,var(--ui-border)_58%,transparent)]"
@@ -266,14 +264,14 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
                   />
 
                   <div
-                    class="relative flex size-3.5 items-center justify-center overflow-hidden rounded-full border bg-[var(--ui-bg)]"
+                    class="relative flex size-3 items-center justify-center overflow-hidden rounded-full border bg-[var(--ui-bg)]"
                     :class="[markerShellClass(marker), marker.isToday ? 'ring-1 ring-primary/70 ring-offset-1 ring-offset-[var(--ui-bg)]' : '']"
                   >
                     <div
                       v-if="marker.fill > 0 && !marker.isInactive"
                       class="absolute inset-x-0 bottom-0 transition-all"
                       :class="markerFillClass(marker)"
-                      :style="{ height: `${Math.max(20, Math.min(marker.fill, 1) * 100)}%` }"
+                      :style="{ height: `${Math.max(22, Math.min(marker.fill, 1) * 100)}%` }"
                     />
                   </div>
                 </div>

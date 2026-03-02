@@ -18,18 +18,18 @@ const toneClassFor = (item: HabitHistoryItem) => {
 </script>
 
 <template>
-  <div class="space-y-2 border-t border-default/60 pt-3">
+  <div class="space-y-1 border-t border-default/60 pt-2">
     <div class="flex items-end justify-between gap-3">
       <div class="space-y-0.5">
-        <p class="text-[13px] font-semibold tracking-tight text-highlighted">
+        <p class="text-[12px] font-semibold tracking-tight text-highlighted">
           {{ countLabel }}
         </p>
-        <p class="text-[10px] uppercase tracking-[0.16em] text-muted">
+        <p class="text-[9px] uppercase tracking-[0.16em] text-muted">
           {{ periodLabel }}
         </p>
       </div>
 
-      <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+      <p class="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
         {{ label }}
       </p>
     </div>
@@ -42,7 +42,7 @@ const toneClassFor = (item: HabitHistoryItem) => {
         :delay-duration="0"
       >
         <div
-          class="flex size-2.5 items-center justify-center rounded-full border transition-transform"
+          class="flex size-2 items-center justify-center rounded-full border transition-transform"
           :class="[
             toneClassFor(item),
             item.isCurrent ? 'ring-2 ring-primary/70 ring-offset-1 ring-offset-[var(--ui-bg)]' : ''
@@ -50,7 +50,7 @@ const toneClassFor = (item: HabitHistoryItem) => {
         >
           <div
             v-if="item.isCurrent"
-            class="size-1 rounded-full bg-primary"
+            class="size-[3px] rounded-full bg-primary"
           />
         </div>
       </UTooltip>

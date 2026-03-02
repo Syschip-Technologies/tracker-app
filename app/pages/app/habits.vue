@@ -1021,7 +1021,7 @@ function handleSaved() {
           </button>
 
           <div v-if="attentionExpanded" class="space-y-3">
-            <div v-if="needsAttentionCards.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div v-if="needsAttentionCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <HabitSummaryCard
                 v-for="card in needsAttentionCards"
                 :key="card.habit.id"
@@ -1078,7 +1078,7 @@ function handleSaved() {
             </UBadge>
           </button>
 
-          <div v-if="onTrackExpanded && onTrackCards.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div v-if="onTrackExpanded && onTrackCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <HabitSummaryCard
               v-for="card in onTrackCards"
               :key="card.habit.id"
