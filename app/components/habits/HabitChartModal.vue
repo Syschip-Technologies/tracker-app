@@ -51,7 +51,7 @@ const isOpen = computed({
 const activeHabit = computed(() => props.habit);
 const today = computed(() => todayKey() as DateKey);
 
-const { map: entriesMap, fetchEntries } = useHabitEntries();
+const { map: entriesMap, fetchEntries, isRangeLoaded } = useHabitEntries();
 const { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded: ensureChartCacheLoaded } = useHabitChartCache();
 
 const meta = computed<ChartMeta | null>(() => {
@@ -1601,6 +1601,17 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
 
 const initializing = ref(false);
 
+const ensureWindowEntriesLoaded = async (habit: Habit, window: { from: DateKey; to: DateKey } | null) => {
+  if (!window) return;
+  if (isRangeLoaded(habit.id, { from: window.from, to: window.to })) return;
+  loading.value = true;
+  try {
+    await fetchEntries([habit.id], { from: window.from, to: window.to });
+  } finally {
+    loading.value = false;
+  }
+};
+
 const scrollToEnd = async () => {
   await nextTick();
   const el = scrollEl.value;
@@ -1648,13 +1659,11 @@ watch(
       normalizeRecentRangeSelection();
       await nextTick();
       recomputeLayout();
-      initializing.value = false;
-      // Fetch entries for the current window in the background; render
-      // immediately using whatever is already cached in useHabitEntries.
       const fetchWin = fetchWindowFromTo.value;
       if (habit && fetchWin) {
-        void fetchEntries([habit.id], { from: fetchWin.from, to: fetchWin.to });
+        await ensureWindowEntriesLoaded(habit, fetchWin);
       }
+      initializing.value = false;
       await nextTick();
       recomputeBarLayout();
       await scrollToEnd();
@@ -1712,7 +1721,7 @@ watch(fetchWindowFromTo, async (next, prev) => {
   if (prev && next.from === prev.from && next.to === prev.to) return;
   const habit = activeHabit.value;
   if (habit) {
-    void fetchEntries([habit.id], { from: next.from, to: next.to });
+    await ensureWindowEntriesLoaded(habit, next);
   }
   await nextTick();
   recomputeBarLayout();
@@ -1959,6 +1968,13 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div v-if="error" class="rounded-md border border-primary/15 bg-primary/5 p-3 text-sm text-default dark:border-primary/20 dark:bg-primary/10">
           {{ error }}
+        </div>
+
+        <div v-else-if="loading" class="mt-3 flex min-h-[24rem] flex-1 items-center justify-center rounded-2xl border border-dashed border-default/70 bg-default/30">
+          <div class="flex items-center gap-3 text-sm text-muted">
+            <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
+            <span>Loading chart data</span>
+          </div>
         </div>
 
 		<div v-else ref="chartWrapEl" class="mt-3 flex flex-col gap-2 min-h-0 flex-1">
