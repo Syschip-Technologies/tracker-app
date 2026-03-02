@@ -15,6 +15,7 @@ export type HabitProgressRing = {
   centerText: string | null;
   centerHint: string | null;
   showCheck: boolean;
+  textTone?: HabitCardTone;
   ratio: number;
   overRatio: number;
   tone: HabitCardTone;

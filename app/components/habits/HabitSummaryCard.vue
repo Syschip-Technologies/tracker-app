@@ -171,8 +171,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
       class="group"
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
-        <div class="flex min-w-0 items-center justify-between gap-3">
-          <div class="min-w-0 flex-1 pb-1">
+        <div class="flex min-w-0 min-h-[2.25rem] items-center justify-between gap-3">
+          <div class="flex min-w-0 flex-1 items-center">
             <UTooltip
               v-if="titleInfoRows.length"
               :delay-duration="0"
@@ -206,12 +206,12 @@ const openMarker = (marker: HabitPeriodMarker) => {
             </h2>
           </div>
 
-          <div class="flex shrink-0 items-center self-center gap-2" @click.stop>
+          <div class="flex shrink-0 items-center gap-2 self-center" @click.stop>
             <UBadge
               v-if="showStreak"
               :color="statusBadgeColor(summary.streakTone)"
               variant="soft"
-              class="rounded-full text-[9px] font-semibold uppercase tracking-[0.12em]"
+              class="flex h-6 items-center rounded-full px-2 text-[9px] font-semibold uppercase tracking-[0.12em]"
             >
               <span class="inline-flex items-center gap-1">
                 <span>🔥</span>
@@ -228,7 +228,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 color="neutral"
                 variant="ghost"
                 size="xs"
-                class="size-6"
+                class="size-7"
                 :loading="deleting"
                 :disabled="deleting"
               />
@@ -255,32 +255,33 @@ const openMarker = (marker: HabitPeriodMarker) => {
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 flex-col justify-center gap-3 self-stretch" @click.stop>
+                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-2 self-stretch" @click.stop>
                   <div class="space-y-1 opacity-0 pointer-events-none" aria-hidden="true">
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
                     </p>
                   </div>
-                  <div class="flex flex-1 items-center justify-center">
+
+                  <div class="flex min-h-0 w-full items-center justify-center">
                     <HabitProgressRing :ring="activeProgress.ring" :large="true" />
                   </div>
                 </div>
 
-                <div class="flex min-w-0 flex-col justify-center gap-3 self-stretch">
+                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-2 self-stretch">
                   <div class="space-y-1">
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
                     </p>
                   </div>
 
-                  <div class="flex flex-1 items-center justify-center">
+                  <div class="flex min-h-0 w-full items-center justify-center">
                     <UButton
                       :label="dailyActionLabel"
                       color="primary"
                       variant="subtle"
                       size="xs"
                       :aria-label="dailyActionLabel"
-                      class="size-[82px] justify-center rounded-full px-3 py-3 text-center text-[11px] leading-3 whitespace-normal"
+                      class="h-10 min-w-[92px] justify-center rounded-full px-4 text-center text-[11px] font-medium leading-3 whitespace-normal"
                       @click="emit('open', summary.habit.id, isBinaryCard ? activeDateKey : undefined)"
                     />
                   </div>

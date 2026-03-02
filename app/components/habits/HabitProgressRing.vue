@@ -29,6 +29,11 @@ const excessColor = computed(() => {
 });
 
 const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, transparent)');
+const textToneClass = computed(() => {
+  if (props.ring.textTone === 'success') return 'text-[var(--habit-mark-success)]';
+  if (props.ring.textTone === 'error') return 'text-[var(--habit-mark-danger)]';
+  return 'text-highlighted';
+});
 </script>
 
 <template>
@@ -85,15 +90,15 @@ const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, tran
       <template v-else>
         <div
           v-if="ring.centerText"
-          class="max-w-full whitespace-pre-line font-semibold tracking-tight text-highlighted"
-          :class="large ? 'text-[13px] leading-4' : 'text-[11px] leading-3.5'"
+          class="max-w-full whitespace-pre-line font-semibold tracking-tight"
+          :class="[textToneClass, large ? 'text-[15px] leading-[1.05rem]' : 'text-[13px] leading-[0.95rem]']"
         >
           {{ ring.centerText }}
         </div>
         <div
           v-if="ring.centerHint"
-          class="mt-0.5 max-w-full whitespace-normal break-words tracking-[0.02em] text-muted"
-          :class="large ? 'text-[10px] leading-3' : 'text-[9px] leading-3'"
+          class="mt-0.5 max-w-full whitespace-normal break-words tracking-[0.02em]"
+          :class="[props.ring.textTone ? textToneClass : 'text-muted', large ? 'text-[11px] leading-3' : 'text-[10px] leading-3']"
         >
           {{ ring.centerHint }}
         </div>
