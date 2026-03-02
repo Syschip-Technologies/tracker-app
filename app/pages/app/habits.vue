@@ -269,6 +269,17 @@ function formatProgressSummary(habit: Habit, actual: number, required: number | 
   return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} to go`;
 }
 
+function preferredTimeProgressUnit(
+  measured: NonNullable<Habit['currentConfig']>['measured'],
+  requiredSeconds: number
+): 'h' | 'm' | null {
+  const explicit = formatTimeUnitShort(measured?.goalUnit || measured?.unit || measured?.timeFormat || null);
+  if (explicit === 'h' || explicit === 'm') return explicit;
+  if (requiredSeconds >= 3600) return 'h';
+  if (requiredSeconds >= 60) return 'm';
+  return null;
+}
+
 function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null): { actual: number; required: number | null } {
   const config = habit.currentConfig;
   if (!config) return { actual: 0, required: null };
@@ -330,8 +341,8 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
 function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
   const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
   if (measured?.category === 'time' && required != null) {
-    const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || (required >= 3600 ? 'hr' : 'min'));
-    if (preferredUnit === 'm' || preferredUnit === 'h') {
+    const preferredUnit = preferredTimeProgressUnit(measured, required);
+    if (preferredUnit) {
       const divisor = preferredUnit === 'm' ? 60 : 3600;
       return `${formatNumberCompact(actual / divisor)}/${formatNumberCompact(required / divisor)}${preferredUnit}`;
     }
@@ -486,8 +497,8 @@ function ringDisplayForHabit(habit: Habit, actual: number, required: number | nu
 
   const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
   if (measured?.category === 'time') {
-    const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || (required >= 3600 ? 'hr' : 'min'));
-    if (preferredUnit === 'm' || preferredUnit === 'h') {
+    const preferredUnit = preferredTimeProgressUnit(measured, required);
+    if (preferredUnit) {
       const divisor = preferredUnit === 'm' ? 60 : 3600;
       return {
         centerText: `${formatNumberCompact(actual / divisor)}/`,
@@ -557,12 +568,7 @@ function markerVisualForDay(
     key: dateKey,
     label: weekdayShortLabel(dateKey),
     dateLabel: String(parseDateKey(dateKey).getDate()),
-    tooltip: isInactive
-      ? `${dayFormatter.format(parseDateKey(dateKey))} • Outside schedule`
-      : (() => {
-          const summary = historySummaryForDay(habit, dateKey, entry);
-          return `${summary.title} • ${summary.detail}`;
-        })(),
+    tooltip: isInactive ? 'Outside schedule' : compactProgressSummaryForHabit(habit, actual, required),
     tone,
     fill,
     overFill,
