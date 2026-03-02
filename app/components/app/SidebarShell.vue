@@ -347,13 +347,14 @@ watch(sidebarWidth, () => {
       <div class="p-3 space-y-2">
 
         <!-- Views -->
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2 pt-2">
           <UButton
             variant="ghost"
             color="neutral"
             :class="viewButtonClass('home')"
             size="md"
             to="/app"
+            class="rounded-md"
             @click="pendingView='home'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
@@ -367,6 +368,7 @@ watch(sidebarWidth, () => {
             :class="viewButtonClass('journal')"
             size="md"
             to="/app/journal"
+            class="rounded-md"
             @click="pendingView='journal'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
@@ -380,6 +382,7 @@ watch(sidebarWidth, () => {
             :class="viewButtonClass('habits')"
             size="md"
             to="/app/habits"
+            class="rounded-md"
             @click="pendingView='habits'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
@@ -393,6 +396,7 @@ watch(sidebarWidth, () => {
             :class="viewButtonClass('milestones')"
             size="md"
             to="/app/milestones"
+            class="rounded-md"
             @click="pendingView='milestones'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
