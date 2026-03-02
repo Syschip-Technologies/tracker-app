@@ -6,6 +6,11 @@ const props = defineProps<{
   label: string;
   countLabel: string;
   periodLabel: string;
+  selectedKey?: string;
+}>();
+
+const emit = defineEmits<{
+  select: [key: string];
 }>();
 
 const historyEmpty = computed(() => props.countLabel === 'No history');
@@ -19,6 +24,12 @@ const toneClassFor = (item: HabitHistoryItem) => {
   if (item.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[var(--journal-red-bg)]';
   return 'border-default/80 bg-default/45';
 };
+
+const selectionClassFor = (item: HabitHistoryItem) => (
+  props.selectedKey === item.key
+    ? 'ring-1 ring-primary/80 ring-offset-2 ring-offset-[var(--ui-bg)]'
+    : ''
+);
 </script>
 
 <template>
@@ -46,10 +57,17 @@ const toneClassFor = (item: HabitHistoryItem) => {
           :text="item.tooltip"
           :delay-duration="0"
         >
-          <div
-            class="flex size-2 items-center justify-center rounded-full border transition-transform"
-            :class="toneClassFor(item)"
-          />
+          <button
+            type="button"
+            class="rounded-full transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            :aria-label="item.label"
+            @click.stop="emit('select', item.key)"
+          >
+            <div
+              class="flex size-2 items-center justify-center rounded-full border transition-transform"
+              :class="[toneClassFor(item), selectionClassFor(item)]"
+            />
+          </button>
         </UTooltip>
       </div>
     </div>

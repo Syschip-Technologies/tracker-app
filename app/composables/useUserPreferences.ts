@@ -705,6 +705,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsShowProgressRings: value };
   };
 
+  const setHabitsShowHistoryFooter = (value: boolean) => {
+    if (state.value.habitsShowHistoryFooter === value) return;
+    state.value = { ...state.value, habitsShowHistoryFooter: value };
+  };
+
   const setHabitsTileStyle = (value: 'ring' | 'fill') => {
     if (state.value.habitsTileStyle === value) return;
     state.value = { ...state.value, habitsTileStyle: value };
@@ -888,6 +893,7 @@ export function useUserPreferences() {
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     habitsShowTotalStreak: computed(() => state.value.habitsShowTotalStreak),
     habitsShowProgressRings: computed(() => state.value.habitsShowProgressRings),
+    habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
     habitsTileStyle: computed(() => state.value.habitsTileStyle),
     habitsInfoHeight: computed(() => state.value.habitsInfoHeight),
     milestonesBirthDate: computed(() => state.value.milestonesBirthDate),
@@ -915,6 +921,7 @@ export function useUserPreferences() {
     setExpandMonthsWithData,
     setHabitsShowTotalStreak,
     setHabitsShowProgressRings,
+    setHabitsShowHistoryFooter,
     setHabitsTileStyle,
     setHabitsInfoHeight,
     setMilestonesBirthDate,

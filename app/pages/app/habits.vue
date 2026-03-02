@@ -26,6 +26,7 @@ const { removeHabit } = useHabitsManager();
 
 const attentionExpanded = useState('habits.section.attention.expanded', () => true);
 const onTrackExpanded = useState('habits.section.ontrack.expanded', () => true);
+const { habitsShowHistoryFooter } = useUserPreferences();
 
 const todayKey = computed(() => makeTodayKey());
 
@@ -536,10 +537,14 @@ function markerVisualForDay(
   };
 }
 
-function buildCurrentPeriodMarkers(habit: Habit, start: string, end: string): HabitPeriodMarker[] {
+function buildPeriodMarkers(
+  habit: Habit,
+  start: string,
+  end: string,
+  periodStatus: ReturnType<typeof getHabitPeriodStatus>
+): HabitPeriodMarker[] {
   const markers: HabitPeriodMarker[] = [];
   const totalDays = diffDays(start, end) + 1;
-  const periodStatus = getHabitPeriodStatus(habit, entriesByHabit.value[habit.id] || [], todayKey.value);
 
   for (let offset = 0; offset < totalDays; offset += 1) {
     markers.push(markerVisualForDay(habit, addDays(start, offset), periodStatus));
@@ -594,6 +599,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       label: dayFormatter.format(parseDateKey(dateKey)),
       tooltip: marker.tooltip,
       tone,
+      progress: progressDisplayForDate(habit, dateKey),
       isCurrent,
       isUndecided: isCurrent && currentDecision.undecided,
       isPassed: tone === 'success',
@@ -626,6 +632,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       label: formatRangeLabel(bounds.start, bounds.end),
       tooltip: historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required),
       tone,
+      progress: progressDisplayForDate(habit, bounds.end),
       isCurrent: false,
       isPassed: tone === 'success'
     });
@@ -639,6 +646,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     label: formatRangeLabel(currentBounds.start, currentBounds.end),
     tooltip: historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required),
     tone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
+    progress: progressDisplayForDate(habit, todayKey.value),
     isCurrent: true,
     isUndecided: currentDecision.undecided,
     isPassed: currentDecision.successDecided
@@ -696,13 +704,25 @@ function progressLayoutFor(start: string, end: string): HabitProgressLayout {
   return 'connected-dots';
 }
 
-function progressDisplayFor(habit: Habit, actual: number, required: number | null, start: string, end: string): HabitProgressDisplay {
+function progressDisplayForPeriod(
+  habit: Habit,
+  actual: number,
+  required: number | null,
+  start: string,
+  end: string,
+  decision: ReturnType<typeof getPeriodDecisionState>
+): HabitProgressDisplay {
   const direction = normalizeDirection(habit.currentConfig?.direction);
   const baseRatio = required && required > 0 ? actual / required : 0;
   const layout = progressLayoutFor(start, end);
-  const markers = layout === 'single-day' ? [] : buildCurrentPeriodMarkers(habit, start, end);
-  const currentStatus = getHabitPeriodStatus(habit, entriesByHabit.value[habit.id] || [], todayKey.value);
-  const decision = getPeriodDecisionState(habit, currentStatus);
+  const periodStatus = {
+    start,
+    end,
+    actual,
+    required,
+    satisfied: decision.successDecided ? true : decision.failureDecided ? false : null
+  } as ReturnType<typeof getHabitPeriodStatus>;
+  const markers = layout === 'single-day' ? [] : buildPeriodMarkers(habit, start, end, periodStatus);
 
   let tone: HabitCardTone = 'neutral';
   let ratio = 0;
@@ -750,6 +770,13 @@ function progressDisplayFor(habit: Habit, actual: number, required: number | nul
     },
     markers
   };
+}
+
+function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgressDisplay {
+  const entries = entriesByHabit.value[habit.id] || [];
+  const status = getHabitPeriodStatus(habit, entries, referenceDate);
+  const decision = getPeriodDecisionState(habit, status);
+  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision);
 }
 
 function classifyHabit(
@@ -890,9 +917,16 @@ function classifyHabit(
 function buildHabitCard(habit: Habit): HabitCardSummary {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
-  const progress = progressDisplayFor(habit, currentStatus.actual, currentStatus.required, currentStatus.start, currentStatus.end);
-  const classification = classifyHabit(habit, entries, currentStatus, progress);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const progress = progressDisplayForPeriod(
+    habit,
+    currentStatus.actual,
+    currentStatus.required,
+    currentStatus.start,
+    currentStatus.end,
+    currentDecision
+  );
+  const classification = classifyHabit(habit, entries, currentStatus, progress);
   const streak = windowStreakForHabit(habit);
   const historyItems = buildHistory(habit, entries);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
@@ -1015,11 +1049,11 @@ function toggleSection(section: 'attention' | 'ontrack') {
   onTrackExpanded.value = !onTrackExpanded.value;
 }
 
-function openTodayModal(habitId: string) {
+function openTodayModal(habitId: string, dateKey = todayKey.value) {
   const habit = activeHabitsById.value[habitId];
   if (!habit) return;
   modalHabit.value = habit;
-  modalDate.value = todayKey.value;
+  modalDate.value = dateKey;
   modalOpen.value = true;
 }
 
@@ -1133,6 +1167,7 @@ function handleSaved() {
                 v-for="card in needsAttentionCards"
                 :key="card.habit.id"
                 :summary="card"
+                :show-history-footer="habitsShowHistoryFooter"
                 :deleting="deletingId === card.habit.id"
                 @open="openTodayModal"
                 @chart="openChart"
@@ -1190,6 +1225,7 @@ function handleSaved() {
               v-for="card in onTrackCards"
               :key="card.habit.id"
               :summary="card"
+              :show-history-footer="habitsShowHistoryFooter"
               :deleting="deletingId === card.habit.id"
               @open="openTodayModal"
               @chart="openChart"

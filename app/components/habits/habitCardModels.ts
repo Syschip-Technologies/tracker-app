@@ -27,6 +27,7 @@ export type HabitHistoryItem = {
   label: string;
   tooltip: string;
   tone: HabitCardTone;
+  progress: HabitProgressDisplay;
   isCurrent: boolean;
   isUndecided?: boolean;
   isPassed: boolean;
