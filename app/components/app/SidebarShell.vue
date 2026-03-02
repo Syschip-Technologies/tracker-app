@@ -185,11 +185,11 @@ watch(current, () => {
 const activeView = computed(() => pendingView.value ?? current.value);
 
 const viewButtonClass = (view: string) => {
-  const base = 'aspect-square w-full flex-col justify-center gap-2 rounded-xl border border-default/70 px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
+  const base = 'aspect-square w-full flex-col justify-center gap-2 rounded-xl border bg-default/70 px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
-    return `${base} hover:bg-primary-600 hover:text-white hover:-translate-y-px hover:shadow-md dark:hover:bg-primary-500`;
+    return `${base} border-primary/60 shadow-md ring-1 ring-inset ring-primary/20 hover:bg-primary-600 hover:text-white hover:-translate-y-px hover:shadow-lg dark:hover:bg-primary-500`;
   }
-  return `${base} text-default dark:text-default hover:bg-primary/12 hover:text-primary-900 hover:-translate-y-px hover:shadow-md dark:hover:bg-white/10 dark:hover:text-white`;
+  return `${base} border-default text-default dark:text-default hover:border-primary/30 hover:bg-primary/12 hover:text-primary-900 hover:-translate-y-px hover:shadow-md dark:hover:bg-white/10 dark:hover:text-white`;
 };
 
 const sidebarStyle = computed(() => {
@@ -347,10 +347,8 @@ watch(sidebarWidth, () => {
       <div class="p-3 space-y-2">
 
         <!-- Section: Views -->
-        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
-          <div class="h-px flex-1 bg-neutral-600/40" />
-          <span class="px-2 font-semibold">Views</span>
-          <div class="h-px flex-1 bg-neutral-600/40" />
+        <div class="px-2 py-3">
+          <div class="h-px bg-neutral-600/40" />
         </div>
 
         <!-- Views -->
@@ -410,10 +408,8 @@ watch(sidebarWidth, () => {
         </div>
 
         <!-- Section: Options (view-specific) -->
-        <div v-if="activeView === 'journal' || activeView === 'habits'" class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
-          <div class="h-px flex-1 bg-neutral-600/40" />
-          <span class="px-2 font-semibold">Options</span>
-          <div class="h-px flex-1 bg-neutral-600/40" />
+        <div v-if="activeView === 'journal' || activeView === 'habits'" class="px-2 py-3">
+          <div class="h-px bg-neutral-600/40" />
         </div>
 
         <!-- Journal options -->
