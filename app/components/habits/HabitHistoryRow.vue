@@ -18,42 +18,38 @@ const toneClassFor = (item: HabitHistoryItem) => {
 </script>
 
 <template>
-  <div class="space-y-1 border-t border-default/60 pt-2">
-    <div class="flex items-end justify-between gap-3">
-      <div class="space-y-0.5">
+  <div class="border-t border-default/60 pt-2">
+    <div class="flex items-end gap-3">
+      <div class="shrink-0 space-y-0.5">
         <p class="text-[12px] font-semibold tracking-tight text-highlighted">
           {{ countLabel }}
         </p>
-        <p class="text-[9px] uppercase tracking-[0.16em] text-muted">
+        <p class="whitespace-nowrap text-[9px] uppercase tracking-[0.16em] text-muted">
           {{ periodLabel }}
         </p>
       </div>
 
-      <p class="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
-        {{ label }}
-      </p>
-    </div>
-
-    <div class="flex items-center gap-1.5">
-      <UTooltip
-        v-for="item in items"
-        :key="item.key"
-        :text="item.tooltip"
-        :delay-duration="0"
-      >
-        <div
-          class="flex size-2 items-center justify-center rounded-full border transition-transform"
-          :class="[
-            toneClassFor(item),
-            item.isCurrent ? 'ring-2 ring-primary/70 ring-offset-1 ring-offset-[var(--ui-bg)]' : ''
-          ]"
+      <div class="flex min-w-0 flex-1 items-center justify-between gap-2 pl-1">
+        <UTooltip
+          v-for="item in items"
+          :key="item.key"
+          :text="item.tooltip"
+          :delay-duration="0"
         >
           <div
-            v-if="item.isCurrent"
-            class="size-[3px] rounded-full bg-primary"
-          />
-        </div>
-      </UTooltip>
+            class="flex size-2 items-center justify-center rounded-full border transition-transform"
+            :class="[
+              toneClassFor(item),
+              item.isCurrent ? 'ring-2 ring-primary/70 ring-offset-1 ring-offset-[var(--ui-bg)]' : ''
+            ]"
+          >
+            <div
+              v-if="item.isCurrent"
+              class="size-[3px] rounded-full bg-primary"
+            />
+          </div>
+        </UTooltip>
+      </div>
     </div>
   </div>
 </template>

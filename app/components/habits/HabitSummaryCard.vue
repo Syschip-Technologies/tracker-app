@@ -57,9 +57,8 @@ const onCardKeydown = (event: KeyboardEvent) => {
 
 const shortWindowGridClass = computed(() => {
   const count = props.summary.progress.markers.length;
-  if (count <= 2) return 'grid-cols-2';
   if (count <= 4) return 'grid-cols-4';
-  return 'grid-cols-7';
+  return 'grid-cols-4';
 });
 
 const connectedColumns = computed(() => Math.min(Math.max(props.summary.progress.markers.length, 1), 10));
@@ -115,11 +114,10 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
       <div class="flex h-full min-h-[13rem] flex-col gap-2 px-4 py-3 sm:px-4">
         <div class="flex min-w-0 items-start justify-between gap-2">
           <div class="min-w-0 space-y-1">
+            <h2 class="truncate text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+              {{ summary.title }}
+            </h2>
             <div class="flex min-w-0 items-center gap-1.5">
-              <h2 class="truncate text-[13px] font-semibold leading-4 tracking-tight text-highlighted">
-                {{ summary.title }}
-              </h2>
-              <span class="shrink-0 text-[10px] text-muted">•</span>
               <p class="min-w-0 truncate text-[10px] tracking-[0.01em] text-muted">
                 {{ summary.cadenceLabel }}
               </p>
@@ -134,51 +132,51 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
                 />
               </UTooltip>
             </div>
-
-            <UBadge
-              :color="statusBadgeColor(summary.statusTone)"
-              variant="soft"
-              class="max-w-full rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]"
-            >
-              <span class="truncate">
-                {{ summary.statusLabel }}
-              </span>
-            </UBadge>
           </div>
 
-          <div class="flex shrink-0 items-center gap-1">
-            <UBadge
-              :color="statusBadgeColor(summary.streakTone)"
-              variant="soft"
-              class="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+          <div class="shrink-0 pt-0.5" @click.stop>
+            <UDropdownMenu
+              :items="menuItems"
+              :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
             >
-              <span class="inline-flex items-center gap-1">
-                <span>🔥</span>
-                <span class="tabular-nums">{{ summary.streak }}</span>
-              </span>
-            </UBadge>
-
-            <div @click.stop>
-              <UDropdownMenu
-                :items="menuItems"
-                :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
-              >
-                <UButton
-                  icon="i-lucide-ellipsis-vertical"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  class="size-6"
-                  :loading="deleting"
-                  :disabled="deleting"
-                />
-              </UDropdownMenu>
-            </div>
+              <UButton
+                icon="i-lucide-ellipsis-vertical"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="size-6"
+                :loading="deleting"
+                :disabled="deleting"
+              />
+            </UDropdownMenu>
           </div>
         </div>
 
-        <div class="grid grid-cols-[72px,1fr] items-start gap-2.5 border-t border-default/60 pt-2">
-          <div class="space-y-1.5" @click.stop>
+        <div class="flex min-w-0 items-center gap-1.5">
+          <UBadge
+            :color="statusBadgeColor(summary.statusTone)"
+            variant="soft"
+            class="max-w-full rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]"
+          >
+            <span class="truncate">
+              {{ summary.statusLabel }}
+            </span>
+          </UBadge>
+
+          <UBadge
+            :color="statusBadgeColor(summary.streakTone)"
+            variant="soft"
+            class="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+          >
+            <span class="inline-flex items-center gap-1">
+              <span>🔥</span>
+              <span class="tabular-nums">{{ summary.streak }}</span>
+            </span>
+          </UBadge>
+        </div>
+
+        <div class="grid grid-cols-[74px,minmax(0,1fr)] items-center gap-3 border-t border-default/60 pt-2">
+          <div class="flex flex-col items-start justify-center gap-1.5 self-stretch" @click.stop>
             <HabitProgressRing :ring="summary.progress.ring" />
 
             <UButton
@@ -191,19 +189,16 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
             />
           </div>
 
-          <div class="min-w-0 space-y-1.5">
+          <div class="grid min-w-0 grid-cols-[minmax(0,0.85fr),minmax(0,1.15fr)] items-center gap-3 self-stretch">
             <div class="space-y-1">
               <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                 {{ summary.progress.rangeLabel }}
-              </p>
-              <p class="text-[10px] leading-4 text-muted">
-                {{ summary.progress.summaryLabel }}
               </p>
             </div>
 
             <div
               v-if="summary.progress.layout === 'day-tiles'"
-              class="grid gap-1.5"
+              class="grid grid-cols-4 gap-1.5 self-center"
               :class="shortWindowGridClass"
             >
               <UTooltip
@@ -244,7 +239,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
 
             <div
               v-else-if="summary.progress.layout === 'connected-dots'"
-              class="grid gap-x-1.5 gap-y-1.5"
+              class="grid gap-x-1.5 gap-y-1.5 self-center"
               :style="connectedGridStyle"
             >
               <UTooltip
