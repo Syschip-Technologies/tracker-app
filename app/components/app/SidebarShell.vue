@@ -185,11 +185,11 @@ watch(current, () => {
 const activeView = computed(() => pendingView.value ?? current.value);
 
 const viewButtonClass = (view: string) => {
-  const base = 'justify-start px-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
+  const base = 'aspect-square w-full flex-col justify-center gap-2 rounded-xl border border-default/70 px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
-    return `${base} hover:bg-primary-600 hover:text-white dark:hover:bg-primary-500`;
+    return `${base} hover:bg-primary-600 hover:text-white hover:-translate-y-px hover:shadow-md dark:hover:bg-primary-500`;
   }
-  return `${base} text-default dark:text-default hover:bg-primary/12 hover:text-primary-900 dark:hover:bg-white/10 dark:hover:text-white`;
+  return `${base} text-default dark:text-default hover:bg-primary/12 hover:text-primary-900 hover:-translate-y-px hover:shadow-md dark:hover:bg-white/10 dark:hover:text-white`;
 };
 
 const sidebarStyle = computed(() => {
@@ -354,7 +354,7 @@ watch(sidebarWidth, () => {
         </div>
 
         <!-- Views -->
-        <div class="flex flex-col gap-1">
+        <div class="grid grid-cols-2 gap-2">
           <UButton
             :variant="activeView === 'home' ? 'solid' : 'ghost'"
             :color="activeView === 'home' ? 'primary' : 'neutral'"
@@ -363,10 +363,10 @@ watch(sidebarWidth, () => {
             to="/app"
             @click="pendingView='home'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-home" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-home" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Home</span>
             </span>
-            <span class="truncate">Home</span>
           </UButton>
           <UButton
             :variant="activeView === 'journal' ? 'solid' : 'ghost'"
@@ -376,10 +376,10 @@ watch(sidebarWidth, () => {
             to="/app/journal"
             @click="pendingView='journal'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-notebook-pen" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-notebook-pen" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Journal</span>
             </span>
-            <span class="truncate">Journal</span>
           </UButton>
           <UButton
             :variant="activeView === 'habits' ? 'solid' : 'ghost'"
@@ -389,10 +389,10 @@ watch(sidebarWidth, () => {
             to="/app/habits"
             @click="pendingView='habits'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-check-square" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-check-square" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Habits</span>
             </span>
-            <span class="truncate">Habits</span>
           </UButton>
           <UButton
             :variant="activeView === 'milestones' ? 'solid' : 'ghost'"
@@ -402,10 +402,10 @@ watch(sidebarWidth, () => {
             to="/app/milestones"
             @click="pendingView='milestones'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-flag" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-flag" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Milestones</span>
             </span>
-            <span class="truncate">Milestones</span>
           </UButton>
         </div>
 
