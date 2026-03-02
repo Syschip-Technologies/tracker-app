@@ -185,11 +185,11 @@ watch(current, () => {
 const activeView = computed(() => pendingView.value ?? current.value);
 
 const viewButtonClass = (view: string) => {
-  const base = 'aspect-square w-full flex-col justify-center gap-2 rounded-xl border bg-default/70 px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
+  const base = 'aspect-square w-full flex-col justify-center gap-2 rounded-xl border px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
-    return `${base} border-primary/60 shadow-md ring-1 ring-inset ring-primary/20 hover:bg-primary-600 hover:text-white hover:-translate-y-px hover:shadow-lg dark:hover:bg-primary-500`;
+    return `${base} border-primary bg-primary text-inverted shadow-md ring-1 ring-inset ring-primary/25 hover:-translate-y-px hover:bg-primary/90 hover:text-inverted hover:shadow-lg`;
   }
-  return `${base} border-default text-default dark:text-default hover:border-primary/30 hover:bg-primary/12 hover:text-primary-900 hover:-translate-y-px hover:shadow-md dark:hover:bg-white/10 dark:hover:text-white`;
+  return `${base} border-default/80 bg-default/70 text-default hover:-translate-y-px hover:border-primary/35 hover:bg-primary/10 hover:text-primary hover:shadow-md dark:hover:border-primary/45 dark:hover:bg-primary/15 dark:hover:text-primary`;
 };
 
 const sidebarStyle = computed(() => {
@@ -354,8 +354,8 @@ watch(sidebarWidth, () => {
         <!-- Views -->
         <div class="grid grid-cols-2 gap-2">
           <UButton
-            :variant="activeView === 'home' ? 'solid' : 'ghost'"
-            :color="activeView === 'home' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('home')"
             size="md"
             to="/app"
@@ -367,8 +367,8 @@ watch(sidebarWidth, () => {
             </span>
           </UButton>
           <UButton
-            :variant="activeView === 'journal' ? 'solid' : 'ghost'"
-            :color="activeView === 'journal' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('journal')"
             size="md"
             to="/app/journal"
@@ -380,8 +380,8 @@ watch(sidebarWidth, () => {
             </span>
           </UButton>
           <UButton
-            :variant="activeView === 'habits' ? 'solid' : 'ghost'"
-            :color="activeView === 'habits' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('habits')"
             size="md"
             to="/app/habits"
@@ -393,8 +393,8 @@ watch(sidebarWidth, () => {
             </span>
           </UButton>
           <UButton
-            :variant="activeView === 'milestones' ? 'solid' : 'ghost'"
-            :color="activeView === 'milestones' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('milestones')"
             size="md"
             to="/app/milestones"
@@ -597,10 +597,8 @@ watch(sidebarWidth, () => {
         </template>
 
         <!-- Section: App -->
-        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
-          <div class="h-px flex-1 bg-neutral-600/40" />
-          <span class="px-2 font-semibold">App</span>
-          <div class="h-px flex-1 bg-neutral-600/40" />
+        <div class="px-2 py-3">
+          <div class="h-px bg-neutral-600/40" />
         </div>
 
         <!-- App options -->
