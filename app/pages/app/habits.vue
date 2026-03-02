@@ -477,12 +477,33 @@ function compactValueTokenForHabit(habit: Habit, value: number): { text: string;
   return { text: formatNumberCompact(value), hint: null };
 }
 
-function ringDisplayForHabit(habit: Habit, actual: number, required: number | null) {
+function ringDisplayForHabit(
+  habit: Habit,
+  actual: number,
+  required: number | null,
+  decision: ReturnType<typeof getPeriodDecisionState>
+) {
   if (isSingleCheckHabit(habit) && required != null && actual >= required) {
     return {
       centerText: null,
       centerHint: null,
-      showCheck: true
+      showCheck: true,
+      textTone: 'success' as const
+    };
+  }
+
+  const textTone: HabitCardTone | undefined = decision.successDecided
+    ? 'success'
+    : decision.failureDecided
+      ? 'error'
+      : undefined;
+
+  if (isSingleCheckHabit(habit) && required != null) {
+    return {
+      centerText: '-',
+      centerHint: null,
+      showCheck: false,
+      textTone
     };
   }
 
@@ -491,7 +512,8 @@ function ringDisplayForHabit(habit: Habit, actual: number, required: number | nu
     return {
       centerText: token.text,
       centerHint: token.hint,
-      showCheck: false
+      showCheck: false,
+      textTone
     };
   }
 
@@ -503,7 +525,8 @@ function ringDisplayForHabit(habit: Habit, actual: number, required: number | nu
       return {
         centerText: `${formatNumberCompact(actual / divisor)}/`,
         centerHint: `${formatNumberCompact(required / divisor)}${preferredUnit}`,
-        showCheck: false
+        showCheck: false,
+        textTone
       };
     }
   }
@@ -515,7 +538,8 @@ function ringDisplayForHabit(habit: Habit, actual: number, required: number | nu
   return {
     centerText: requiredToken.hint ? `${actualToken.text}/` : `${actualToken.text}/${requiredToken.text}`,
     centerHint: requiredToken.hint ? requiredLabel : null,
-    showCheck: false
+    showCheck: false,
+    textTone
   };
 }
 
@@ -801,7 +825,7 @@ function progressDisplayForPeriod(
     }
   }
 
-  const ringDisplay = ringDisplayForHabit(habit, actual, required);
+  const ringDisplay = ringDisplayForHabit(habit, actual, required, decision);
 
   return {
     layout,
@@ -811,6 +835,7 @@ function progressDisplayForPeriod(
       centerText: ringDisplay.centerText,
       centerHint: ringDisplay.centerHint,
       showCheck: ringDisplay.showCheck,
+      textTone: ringDisplay.textTone,
       ratio,
       overRatio,
       tone,
