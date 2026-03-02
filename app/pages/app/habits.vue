@@ -123,9 +123,9 @@ function formatRangeLabel(startKey: string, endKey: string): string {
   const end = parseDateKey(endKey);
   const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
   if (sameMonth) {
-    return `${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
+    return `${shortMonthFormatter.format(end)} ${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)}`;
   }
-  return `${formatShortDate(startKey)} - ${formatShortDate(endKey)}`;
+  return `${shortMonthFormatter.format(start)} ${formatShortDate(startKey, false)} - ${shortMonthFormatter.format(end)} ${formatShortDate(endKey, false)}`;
 }
 
 function formatNumberCompact(value: number): string {
