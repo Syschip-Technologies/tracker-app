@@ -88,12 +88,24 @@ type YearVisual = {
   age: number;
   events: MilestoneEvent[];
   boundaries: PhaseBoundary[];
+  activePhases: MilestonePhase[];
+  capsulePhase: MilestonePhase | null;
   monthSlots: MonthSlotLayout[];
   visibleMonths: MonthSlotLayout[];
   slices: FlowSlice[];
   emptyTickX: number | null;
   capsuleTop: number | null;
   capsuleHeight: number | null;
+};
+type YearDraft = {
+  yearData: TimelineYear;
+  state: TimelineYearState;
+  events: MilestoneEvent[];
+  boundaries: PhaseBoundary[];
+  eventGroups: Map<number, MilestoneEvent[]>;
+  activePhases: MilestonePhase[];
+  capsulePhase: MilestonePhase | null;
+  nominalWidth: number;
 };
 type RowVisual = {
   id: string;
@@ -139,7 +151,6 @@ type MediaHoverState = {
 
 const GUTTER_PX = 4;
 const TRACK_STROKE_PX = 30;
-const FLOW_GAP_PX = 14;
 const ROW_HEIGHT_PX = 96;
 const ROW_GAP_PX = 16;
 const ROW_PITCH_PX = ROW_HEIGHT_PX + ROW_GAP_PX;
@@ -148,12 +159,10 @@ const CANVAS_TOP_PAD_PX = 18;
 const CANVAS_BOTTOM_PAD_PX = 18;
 const YEAR_TICK_HEIGHT_PX = 72;
 const YEAR_TICK_WIDTH_PX = 3;
-const EMPTY_YEAR_WIDTH_PX = 46;
+const EMPTY_YEAR_BASE_WIDTH_PX = 62;
 const CAPSULE_HEIGHT_PX = 72;
 const CAPSULE_RADIUS_PX = 16;
 const CAPSULE_PADDING_X_PX = 14;
-const MONTH_SLOT_COLLAPSED_PX = 0;
-const MONTH_SLOT_BOUNDARY_PX = 12;
 const MONTH_SLOT_GAP_PX = 10;
 const MONTH_GROUP_PADDING_X_PX = 10;
 const MONTH_LABEL_CHAR_PX = 7;
@@ -163,15 +172,16 @@ const EVENT_PILL_MAX_WIDTH_PX = 156;
 const EVENT_PILL_GAP_PX = 8;
 const EVENT_GROUP_MIN_WIDTH_PX = 56;
 const EXPANDED_MIN_WIDTH_PX = 140;
-const PIPE_GAP_PX = 2;
+const PHASE_TRANSITION_STUB_HEIGHT_PX = 3.5;
 const HOVERCARD_WIDTH_PX = 224;
-const TRACK_GRADIENT_TOP = 'rgba(165, 208, 239, 0.78)';
-const TRACK_GRADIENT_BOTTOM = 'rgba(125, 178, 224, 0.74)';
-const EXPANDED_YEAR_BORDER = 'rgba(118, 188, 231, 0.56)';
-const EXPANDED_YEAR_BG = 'rgba(114, 176, 217, 0.18)';
+const TRACK_GRADIENT_TOP = 'rgba(226, 230, 235, 0.94)';
+const TRACK_GRADIENT_BOTTOM = 'rgba(208, 214, 221, 0.94)';
+const DEFAULT_CAPSULE_BORDER = 'rgba(122, 184, 227, 0.7)';
+const DEFAULT_CAPSULE_BG = 'rgba(151, 204, 241, 0.34)';
 const EVENT_PILL_BORDER = 'rgba(71, 85, 105, 0.28)';
 const EVENT_PILL_BG = 'rgba(255, 255, 255, 0.94)';
 const EVENT_PILL_TEXT = '#102032';
+const YEAR_MARKER_DEFAULT = 'rgba(63, 68, 79, 0.84)';
 
 const viewportEl = ref<HTMLElement | null>(null);
 const innerEl = ref<HTMLElement | null>(null);
@@ -261,6 +271,7 @@ const frameWidthPx = computed(() => {
 const flowStartX = computed(() => GUTTER_PX + TURN_RADIUS_PX);
 const flowEndX = computed(() => frameWidthPx.value - GUTTER_PX - TURN_RADIUS_PX);
 const usableFlowWidthPx = computed(() => flowEndX.value - flowStartX.value);
+const baseYearWidthPx = computed(() => clampNumber(Math.round(usableFlowWidthPx.value / 12), 54, 74));
 
 const rowEventMap = computed(() => {
   const map = new Map<number, MilestoneEvent[]>();
@@ -306,8 +317,10 @@ const rowBoundaryMap = computed(() => {
   return map;
 });
 
-const rowPhaseMap = computed(() => {
-  const yearMap = new Map<number, Map<number, MilestonePhase[]>>();
+const phaseById = computed(() => new Map((props.phases ?? []).map((phase) => [phase.id, phase])));
+
+const activePhasesByYear = computed(() => {
+  const yearMap = new Map<number, MilestonePhase[]>();
   for (const yearData of years.value) {
     const yearStartKey = monthStartDateKey(yearData.year, yearData.startMonth);
     const yearEndKey = monthEndDateKey(yearData.year, yearData.endMonth);
@@ -315,11 +328,7 @@ const rowPhaseMap = computed(() => {
       .filter((phase) => phase.startDate <= yearEndKey && (phase.endDate ?? endDateKey.value) >= yearStartKey)
       .sort(phaseSort)
       .slice(0, 3);
-    const monthMap = new Map<number, MilestonePhase[]>();
-    for (let month = yearData.startMonth; month <= yearData.endMonth; month += 1) {
-      monthMap.set(month, activeForYear);
-    }
-    yearMap.set(yearData.year, monthMap);
+    yearMap.set(yearData.year, activeForYear);
   }
   return yearMap;
 });
@@ -345,6 +354,36 @@ const eventGroupsByYear = computed(() => {
 
 const activePhaseFocusId = computed(() => props.hoveredPhaseId ?? phaseTooltip.value?.phaseId ?? null);
 
+function phaseForEvent(event: MilestoneEvent) {
+  if (!event.phaseId) return null;
+  return phaseById.value.get(event.phaseId) ?? null;
+}
+
+function attributedPhaseForYear(events: MilestoneEvent[], activePhases: MilestonePhase[]) {
+  const linked = new Map<string, { phase: MilestonePhase; count: number }>();
+  events.forEach((event) => {
+    const phase = phaseForEvent(event);
+    if (!phase) return;
+    const current = linked.get(phase.id);
+    linked.set(phase.id, { phase, count: (current?.count ?? 0) + 1 });
+  });
+  const ranked = [...linked.values()].sort((left, right) => {
+    if (left.count !== right.count) return right.count - left.count;
+    return phaseSort(left.phase, right.phase);
+  });
+  return ranked[0]?.phase ?? activePhases[0] ?? null;
+}
+
+function capsuleBorderColorForPhase(phase: MilestonePhase | null) {
+  if (!phase) return DEFAULT_CAPSULE_BORDER;
+  return `color-mix(in srgb, ${phaseColorValue(phase.colorKey)} 58%, rgba(255,255,255,0.72) 42%)`;
+}
+
+function capsuleBackgroundForPhase(phase: MilestonePhase | null) {
+  if (!phase) return DEFAULT_CAPSULE_BG;
+  return `color-mix(in srgb, ${phaseColorValue(phase.colorKey)} 24%, rgba(255,255,255,0.14) 76%)`;
+}
+
 function laneLayout(count: number) {
   if (count <= 1) {
     return { height: 14, offsets: [0] };
@@ -365,6 +404,14 @@ function bandForPhase(activePhases: MilestonePhase[], phaseId: string, centerY: 
     centerY: centerY + offset,
     height,
     top: centerY + offset - (height / 2)
+  };
+}
+
+function bandOrStub(activePhases: MilestonePhase[], phaseId: string, centerY: number) {
+  return bandForPhase(activePhases, phaseId, centerY) ?? {
+    centerY,
+    height: PHASE_TRANSITION_STUB_HEIGHT_PX,
+    top: centerY - (PHASE_TRANSITION_STUB_HEIGHT_PX / 2)
   };
 }
 
@@ -417,16 +464,17 @@ function buildTubePath(
   ].join(' ');
 }
 
-const yearDrafts = computed(() => {
+const yearDrafts = computed<YearDraft[]>(() => {
   return years.value.map((yearData) => {
     const events = [...(rowEventMap.value.get(yearData.year) ?? [])];
     const boundaries = [...(rowBoundaryMap.value.get(yearData.year) ?? [])];
-    const monthPhases = new Map(rowPhaseMap.value.get(yearData.year) ?? []);
     const eventGroups = new Map(eventGroupsByYear.value.get(yearData.year) ?? []);
+    const activePhases = [...(activePhasesByYear.value.get(yearData.year) ?? [])];
     const visibleMonths = [...eventGroups.keys()]
       .filter((month) => month >= yearData.startMonth && month <= yearData.endMonth)
       .sort((left, right) => left - right);
     const state: TimelineYearState = visibleMonths.length === 0 ? 'empty' : 'expanded';
+    const capsulePhase = attributedPhaseForYear(events, activePhases);
 
     if (state === 'empty') {
       return {
@@ -435,12 +483,13 @@ const yearDrafts = computed(() => {
         events,
         boundaries,
         eventGroups,
-        monthPhases,
-        width: EMPTY_YEAR_WIDTH_PX
+        activePhases,
+        capsulePhase,
+        nominalWidth: baseYearWidthPx.value
       };
     }
 
-    let width = CAPSULE_PADDING_X_PX * 2;
+    let targetWidth = CAPSULE_PADDING_X_PX * 2;
     visibleMonths.forEach((month, monthIndex) => {
       const label = formatMonthShort(yearData.year, month);
       const monthEvents = [...(eventGroups.get(month) ?? [])];
@@ -453,9 +502,10 @@ const yearDrafts = computed(() => {
         : 0;
       const labelWidth = estimateTextWidth(label, MONTH_LABEL_CHAR_PX, 4);
       const slotWidth = Math.max(EVENT_GROUP_MIN_WIDTH_PX, Math.max(pillRowWidth, labelWidth) + (MONTH_GROUP_PADDING_X_PX * 2));
-      width += slotWidth;
-      if (monthIndex < visibleMonths.length - 1) width += MONTH_SLOT_GAP_PX;
+      targetWidth += slotWidth;
+      if (monthIndex < visibleMonths.length - 1) targetWidth += MONTH_SLOT_GAP_PX;
     });
+    const unitCount = Math.max(2, Math.ceil(targetWidth / baseYearWidthPx.value));
 
     return {
       yearData,
@@ -463,21 +513,22 @@ const yearDrafts = computed(() => {
       events,
       boundaries,
       eventGroups,
-      monthPhases,
-      width: Math.max(EXPANDED_MIN_WIDTH_PX, Math.min(width, usableFlowWidthPx.value - 8))
+      activePhases,
+      capsulePhase,
+      nominalWidth: Math.max(EXPANDED_MIN_WIDTH_PX, Math.min(unitCount * baseYearWidthPx.value, usableFlowWidthPx.value - baseYearWidthPx.value))
     };
   });
 });
 
 const packedRows = computed<RowVisual[]>(() => {
-  const rows: Array<{ items: typeof yearDrafts.value; width: number }> = [];
-  let currentItems: typeof yearDrafts.value = [];
+  const rows: Array<{ items: YearDraft[]; nominalWidth: number }> = [];
+  let currentItems: YearDraft[] = [];
   let currentWidth = 0;
 
   for (const draft of yearDrafts.value) {
-    const required = currentItems.length === 0 ? draft.width : draft.width + FLOW_GAP_PX;
+    const required = draft.nominalWidth;
     if (currentItems.length > 0 && currentWidth + required > usableFlowWidthPx.value) {
-      rows.push({ items: currentItems, width: currentWidth });
+      rows.push({ items: currentItems, nominalWidth: currentWidth });
       currentItems = [];
       currentWidth = 0;
     }
@@ -486,28 +537,27 @@ const packedRows = computed<RowVisual[]>(() => {
   }
 
   if (currentItems.length) {
-    rows.push({ items: currentItems, width: currentWidth });
+    rows.push({ items: currentItems, nominalWidth: currentWidth });
   }
 
   return rows.map((bucket, rowIndex) => {
     const direction: 'ltr' | 'rtl' = rowIndex % 2 === 0 ? 'ltr' : 'rtl';
     const top = CANVAS_TOP_PAD_PX + (rowIndex * ROW_PITCH_PX);
     const centerY = top + (ROW_HEIGHT_PX / 2);
-    const gaps = Math.max(0, bucket.items.length - 1);
-    const freeSpace = Math.max(0, usableFlowWidthPx.value - bucket.width);
-    const gapSize = gaps > 0 ? FLOW_GAP_PX + (freeSpace / gaps) : FLOW_GAP_PX;
+    const widthScale = bucket.nominalWidth > 0 ? usableFlowWidthPx.value / bucket.nominalWidth : 1;
     const items: YearVisual[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
     for (const draft of bucket.items) {
-      const xStart = direction === 'ltr' ? cursor : cursor - draft.width;
-      const xEnd = direction === 'ltr' ? cursor + draft.width : cursor;
-      cursor = direction === 'ltr' ? xEnd + gapSize : xStart - gapSize;
+      const width = draft.nominalWidth * widthScale;
+      const xStart = direction === 'ltr' ? cursor : cursor - width;
+      const xEnd = direction === 'ltr' ? cursor + width : cursor;
+      cursor = direction === 'ltr' ? xEnd : xStart;
       const age = draft.yearData.year - birthYear.value;
+      const activePhases = [...draft.activePhases];
 
       if (draft.state === 'empty') {
-        const activePhases = [...(draft.monthPhases.get(draft.yearData.startMonth) ?? [])];
-        const tickX = xStart + (draft.width / 2);
+        const tickX = xStart + (width / 2);
         items.push({
           yearData: draft.yearData,
           state: 'empty',
@@ -517,10 +567,12 @@ const packedRows = computed<RowVisual[]>(() => {
           centerY,
           xStart,
           xEnd,
-          width: draft.width,
+          width,
           age,
           events: draft.events,
           boundaries: draft.boundaries,
+          activePhases,
+          capsulePhase: null,
           monthSlots: [],
           visibleMonths: [],
           slices: [{
@@ -544,66 +596,59 @@ const packedRows = computed<RowVisual[]>(() => {
         .sort((left, right) => direction === 'ltr' ? left - right : right - left);
       const capsuleTop = centerY - (CAPSULE_HEIGHT_PX / 2);
       const monthSlots: MonthSlotLayout[] = [];
-      let slotCursor = xStart + CAPSULE_PADDING_X_PX;
-
-      for (const month of visibleOrder) {
+      const rawSlots = visibleOrder.map((month) => {
         const events = [...(draft.eventGroups.get(month) ?? [])];
         const label = formatMonthShort(draft.yearData.year, month);
-        const pills: EventPillLayout[] = [];
         const pillWidths = events.map((event) => {
           const labelText = getMilestoneEventLabel(event);
           return clampNumber(estimateTextWidth(labelText, EVENT_PILL_CHAR_PX, 26), EVENT_PILL_MIN_WIDTH_PX, EVENT_PILL_MAX_WIDTH_PX);
         });
-        const rowWidth = pillWidths.reduce((sum, current) => sum + current, 0) + (Math.max(0, pillWidths.length - 1) * EVENT_PILL_GAP_PX);
+        const pillRowWidth = pillWidths.reduce((sum, current) => sum + current, 0) + (Math.max(0, pillWidths.length - 1) * EVENT_PILL_GAP_PX);
         const labelWidth = estimateTextWidth(label, MONTH_LABEL_CHAR_PX, 4);
-        const slotWidth = Math.max(EVENT_GROUP_MIN_WIDTH_PX, Math.max(rowWidth, labelWidth) + (MONTH_GROUP_PADDING_X_PX * 2));
-        const leftStart = slotCursor + ((slotWidth - rowWidth) / 2);
+        const slotWidth = Math.max(EVENT_GROUP_MIN_WIDTH_PX, Math.max(pillRowWidth, labelWidth) + (MONTH_GROUP_PADDING_X_PX * 2));
+        return { month, label, events, pillWidths, slotWidth, pillRowWidth };
+      });
+      const rawWidth = rawSlots.reduce((sum, slot) => sum + slot.slotWidth, 0);
+      const availableWidth = Math.max(0, width - (CAPSULE_PADDING_X_PX * 2));
+      const gapCount = Math.max(0, rawSlots.length - 1);
+      const gapWidth = gapCount > 0 ? Math.max(MONTH_SLOT_GAP_PX, (availableWidth - rawWidth) / gapCount) : 0;
+      const filledWidth = rawWidth + (gapCount * gapWidth);
+      let slotCursor = xStart + CAPSULE_PADDING_X_PX + Math.max(0, (availableWidth - filledWidth) / 2);
+
+      rawSlots.forEach((slot) => {
+        const pills: EventPillLayout[] = [];
+        const leftStart = slotCursor + ((slot.slotWidth - slot.pillRowWidth) / 2);
         let pillCursor = leftStart;
-        events.forEach((event, index) => {
-          const width = pillWidths[index] ?? EVENT_PILL_MIN_WIDTH_PX;
+        slot.events.forEach((event, index) => {
+          const pillWidth = slot.pillWidths[index] ?? EVENT_PILL_MIN_WIDTH_PX;
           pills.push({
             id: `${event.id}-pill`,
             event,
             label: getMilestoneEventLabel(event),
-            width,
+            width: pillWidth,
             left: pillCursor
           });
-          pillCursor += width + EVENT_PILL_GAP_PX;
+          pillCursor += pillWidth + EVENT_PILL_GAP_PX;
         });
 
-        const centerX = slotCursor + (slotWidth / 2);
+        const centerX = slotCursor + (slot.slotWidth / 2);
         monthSlots.push({
-          id: `${draft.yearData.id}-month-${month}`,
-          month,
-          key: monthKey(draft.yearData.year, month),
-          label,
+          id: `${draft.yearData.id}-month-${slot.month}`,
+          month: slot.month,
+          key: monthKey(draft.yearData.year, slot.month),
+          label: slot.label,
           left: slotCursor,
-          width: slotWidth,
+          width: slot.slotWidth,
           centerX,
-          isVisible: events.length > 0,
-          hasEvents: events.length > 0,
+          isVisible: slot.events.length > 0,
+          hasEvents: slot.events.length > 0,
           hasBoundary: false,
-          events,
+          events: slot.events,
           pills,
-          activePhases: [...(draft.monthPhases.get(month) ?? [])]
+          activePhases
         });
-        slotCursor += slotWidth + MONTH_SLOT_GAP_PX;
-      }
-
-      if (monthSlots.length) {
-        const overflow = slotCursor - MONTH_SLOT_GAP_PX - (xStart + CAPSULE_PADDING_X_PX);
-        const available = draft.width - (CAPSULE_PADDING_X_PX * 2);
-        const shift = Math.max(0, available - overflow) / 2;
-        if (shift > 0) {
-          monthSlots.forEach((slot) => {
-            slot.left += shift;
-            slot.centerX += shift;
-            slot.pills.forEach((pill) => {
-              pill.left += shift;
-            });
-          });
-        }
-      }
+        slotCursor += slot.slotWidth + gapWidth;
+      });
 
       items.push({
         yearData: draft.yearData,
@@ -614,21 +659,23 @@ const packedRows = computed<RowVisual[]>(() => {
         centerY,
         xStart,
         xEnd,
-        width: draft.width,
+        width,
         age,
         events: draft.events,
         boundaries: draft.boundaries,
+        activePhases,
+        capsulePhase: draft.capsulePhase,
         monthSlots,
         visibleMonths: monthSlots.filter((slot) => slot.isVisible),
-        slices: monthSlots.map((slot) => ({
-          id: `${slot.id}-slice`,
+        slices: [{
+          id: `${draft.yearData.id}-slice`,
           rowIndex,
           direction,
-          left: slot.left,
-          right: slot.left + slot.width,
+          left: xStart,
+          right: xEnd,
           centerY,
-          activePhases: slot.activePhases
-        })),
+          activePhases
+        }],
         emptyTickX: null,
         capsuleTop,
         capsuleHeight: CAPSULE_HEIGHT_PX
@@ -779,30 +826,30 @@ const ribbonSameRowPaths = computed<RibbonPath[]>(() => {
       phaseIds.forEach((phaseId) => {
         const phase = props.phases.find((item) => item.id === phaseId);
         if (!phase) return;
-        const currentBand = bandForPhase(current.activePhases, phaseId, row.centerY);
-        const nextBand = bandForPhase(next.activePhases, phaseId, row.centerY);
-        if (!currentBand && !nextBand) return;
+        const currentActualBand = bandForPhase(current.activePhases, phaseId, row.centerY);
+        const nextActualBand = bandForPhase(next.activePhases, phaseId, row.centerY);
+        if (!currentActualBand && !nextActualBand) return;
         if (
-          currentBand &&
-          nextBand &&
-          Math.abs(currentBand.centerY - nextBand.centerY) < 0.25 &&
-          Math.abs(currentBand.height - nextBand.height) < 0.25
+          currentActualBand &&
+          nextActualBand &&
+          Math.abs(currentActualBand.centerY - nextActualBand.centerY) < 0.25 &&
+          Math.abs(currentActualBand.height - nextActualBand.height) < 0.25
         ) {
           return;
         }
 
-        const currentCenterY = currentBand?.centerY ?? row.centerY;
-        const nextCenterY = nextBand?.centerY ?? row.centerY;
+        const currentBand = bandOrStub(current.activePhases, phaseId, row.centerY);
+        const nextBand = bandOrStub(next.activePhases, phaseId, row.centerY);
         const effectiveGap = Math.max(gap, 8);
         const control1X = row.direction === 'ltr' ? startX + (effectiveGap * 0.45) : startX - (effectiveGap * 0.45);
         const control2X = row.direction === 'ltr' ? endX - (effectiveGap * 0.45) : endX + (effectiveGap * 0.45);
         const d = buildTubePath(
           startX,
-          currentCenterY,
-          currentBand?.height ?? 0,
+          currentBand.centerY,
+          currentBand.height,
           endX,
-          nextCenterY,
-          nextBand?.height ?? 0,
+          nextBand.centerY,
+          nextBand.height,
           control1X,
           control2X
         );
@@ -814,7 +861,7 @@ const ribbonSameRowPaths = computed<RibbonPath[]>(() => {
           fill: phaseFill(phase, activePhaseFocusId.value),
           d,
           tooltipX: (startX + endX) / 2,
-          tooltipY: Math.min(currentCenterY, nextCenterY) - 18
+          tooltipY: Math.min(currentBand.centerY, nextBand.centerY) - 18
         });
       });
     }
@@ -844,19 +891,18 @@ const ribbonTurnPaths = computed<RibbonPath[]>(() => {
     phaseIds.forEach((phaseId) => {
       const phase = props.phases.find((item) => item.id === phaseId);
       if (!phase) return;
-      const currentBand = bandForPhase(currentEdge.activePhases, phaseId, row.centerY);
-      const nextBand = bandForPhase(nextEdge.activePhases, phaseId, nextRow.centerY);
-      if (!currentBand && !nextBand) return;
-
-      const currentCenterY = currentBand?.centerY ?? row.centerY;
-      const nextCenterY = nextBand?.centerY ?? nextRow.centerY;
+      const currentActualBand = bandForPhase(currentEdge.activePhases, phaseId, row.centerY);
+      const nextActualBand = bandForPhase(nextEdge.activePhases, phaseId, nextRow.centerY);
+      if (!currentActualBand && !nextActualBand) return;
+      const currentBand = bandOrStub(currentEdge.activePhases, phaseId, row.centerY);
+      const nextBand = bandOrStub(nextEdge.activePhases, phaseId, nextRow.centerY);
       const d = buildTubePath(
         startX,
-        currentCenterY,
-        currentBand?.height ?? 0,
+        currentBand.centerY,
+        currentBand.height,
         endX,
-        nextCenterY,
-        nextBand?.height ?? 0,
+        nextBand.centerY,
+        nextBand.height,
         controlX,
         controlX
       );
@@ -868,7 +914,7 @@ const ribbonTurnPaths = computed<RibbonPath[]>(() => {
         fill: phaseFill(phase, activePhaseFocusId.value),
         d,
         tooltipX: controlX,
-        tooltipY: Math.min(currentCenterY, nextCenterY) - 18
+        tooltipY: Math.min(currentBand.centerY, nextBand.centerY) - 18
       });
     });
   }
@@ -911,7 +957,6 @@ const phaseTooltip = ref<PhaseTooltip | null>(null);
 const mediaHover = ref<MediaHoverState | null>(null);
 const mediaHoverPinned = ref(false);
 const mediaHoverCache = ref<Record<string, { loading: boolean; error: string | null; items: MilestoneEventMediaItem[] }>>({});
-const mediaThumbFallback = ref<Record<string, boolean>>({});
 const carouselPausedUntil = ref(0);
 let mediaHoverTimer: ReturnType<typeof setTimeout> | null = null;
 let carouselTimer: ReturnType<typeof setInterval> | null = null;
@@ -1006,14 +1051,6 @@ function showMediaHover(evt: MouseEvent, eventId: string) {
 
 function mediaPreviewUrl(item: MilestoneEventMediaItem) {
   return withCacheVersion(item.originalUrl, item.createdAt);
-}
-
-function handleMediaImageError(item: MilestoneEventMediaItem) {
-  if (mediaThumbFallback.value[item.id]) return;
-  mediaThumbFallback.value = {
-    ...mediaThumbFallback.value,
-    [item.id]: true
-  };
 }
 
 function showPhaseTooltip(evt: MouseEvent, phaseId: string, phaseTitle: string) {
@@ -1214,11 +1251,11 @@ onBeforeUnmount(() => {
             @click="emit('create-event', monthStartDateKey(visual.yearData.year, visual.yearData.startMonth))"
           >
             <span
-              class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/80 transition-colors group-hover:bg-primary"
+              class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-80 transition-opacity group-hover:opacity-100"
               :style="{
                 width: `${YEAR_TICK_WIDTH_PX}px`,
                 height: `${YEAR_TICK_HEIGHT_PX}px`,
-                background: 'color-mix(in srgb, var(--ui-color-sky-400, var(--ui-color-primary-400)) 78%, white 22%)'
+                background: YEAR_MARKER_DEFAULT
               }"
             />
           </button>
@@ -1231,14 +1268,14 @@ onBeforeUnmount(() => {
               top: `${visual.capsuleTop! - visual.top}px`,
               height: `${visual.capsuleHeight}px`,
               borderRadius: `${CAPSULE_RADIUS_PX}px`,
-              borderColor: EXPANDED_YEAR_BORDER,
-              background: EXPANDED_YEAR_BG
+              borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
+              background: capsuleBackgroundForPhase(visual.capsulePhase)
             }"
           />
 
           <div
             class="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[10px] font-semibold tracking-[0.18em] text-muted"
-            :style="{ top: `${visual.capsuleTop! - visual.top - 18}px` }"
+            :style="{ top: `${visual.capsuleTop! - visual.top - 20}px` }"
           >
             {{ visual.yearData.year }}
           </div>
@@ -1268,22 +1305,10 @@ onBeforeUnmount(() => {
             />
 
             <span
-              class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors"
-              :style="{
-                left: `${month.centerX - visual.xStart}px`,
-                width: `${YEAR_TICK_WIDTH_PX}px`,
-                height: `${YEAR_TICK_HEIGHT_PX}px`,
-                background: isHoveredMonth(month.key)
-                  ? 'var(--ui-color-sky-500, var(--ui-color-primary-500))'
-                  : 'color-mix(in srgb, var(--ui-color-sky-400, var(--ui-color-primary-400)) 78%, white 22%)'
-              }"
-            />
-
-            <span
               class="pointer-events-none absolute -translate-x-1/2 text-[10px] font-semibold tracking-[0.08em] text-muted"
               :style="{
                 left: `${month.centerX - visual.xStart}px`,
-                top: `${visual.capsuleTop! - visual.top + 7}px`
+                top: `${visual.capsuleTop! - visual.top + 9}px`
               }"
             >
               {{ month.label }}
@@ -1297,7 +1322,7 @@ onBeforeUnmount(() => {
               :class="isHoveredMonth(month.key) ? 'ring-1 ring-primary/30' : ''"
               :style="{
                 left: `${pill.left - visual.xStart}px`,
-                top: `${visual.capsuleTop! - visual.top + 28}px`,
+                top: `${visual.capsuleTop! - visual.top + 26}px`,
                 width: `${pill.width}px`,
                 borderColor: EVENT_PILL_BORDER,
                 background: EVENT_PILL_BG,
@@ -1350,7 +1375,6 @@ onBeforeUnmount(() => {
                 alt=""
                 class="h-44 w-full object-cover"
                 decoding="async"
-                @error="handleMediaImageError(activeMediaItem)"
               >
             </a>
 
