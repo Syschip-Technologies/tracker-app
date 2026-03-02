@@ -8,6 +8,9 @@ const props = defineProps<{
   periodLabel: string;
 }>();
 
+const historyEmpty = computed(() => props.countLabel === 'No history');
+const compactHistory = computed(() => props.items.length < 10);
+
 const toneClassFor = (item: HabitHistoryItem) => {
   if (item.isInactive) return 'border-default/70 bg-default/35';
   if (item.isUndecided) return 'border-primary/70 bg-primary';
@@ -19,18 +22,24 @@ const toneClassFor = (item: HabitHistoryItem) => {
 </script>
 
 <template>
-  <div class="border-t border-default/60 pt-2">
-    <div class="flex items-center gap-3">
+  <div class="border-t border-default/60 pt-4">
+    <div class="grid grid-cols-[5rem_1fr] items-center gap-6">
       <div class="shrink-0 self-center space-y-0.5">
-        <p class="text-[12px] font-semibold tracking-tight text-highlighted">
+        <p class="text-[12px] text-center font-semibold tracking-tight text-highlighted">
           {{ countLabel }}
         </p>
-        <p class="whitespace-nowrap text-[9px] uppercase tracking-[0.16em] text-muted">
+        <p
+          v-if="!historyEmpty"
+          class="whitespace-nowrap text-center text-[9px] uppercase tracking-[0.16em] text-muted"
+        >
           {{ periodLabel }}
         </p>
       </div>
 
-      <div class="flex min-w-0 flex-1 items-center justify-between gap-2 pl-1">
+      <div
+        class="flex min-w-0 flex-1 items-center gap-2 pl-1"
+        :class="compactHistory ? 'justify-end' : 'justify-between'"
+      >
         <UTooltip
           v-for="item in items"
           :key="item.key"

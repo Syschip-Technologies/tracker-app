@@ -61,15 +61,18 @@ export type HabitCardSummary = {
   cadenceLabel: string;
   streak: number;
   streakTone: HabitCardTone;
+  outlineTone: HabitCardTone;
   statusKey: HabitStatusKey;
   statusLabel: string;
   statusTone: HabitCardTone;
   sortRank: number;
   needsAttention: boolean;
+  isBinaryGoal: boolean;
   progress: HabitProgressDisplay;
   historyLabel: string;
   historyCountLabel: string;
   historyPeriodLabel: string;
+  historyEmpty: boolean;
   historyItems: HabitHistoryItem[];
   primaryActionLabel: string;
 };
