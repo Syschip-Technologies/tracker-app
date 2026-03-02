@@ -958,15 +958,7 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
 }
 
 const cards = computed(() => {
-  const list = activeHabits.value.map((habit) => buildHabitCard(habit));
-  list.sort((left, right) => {
-    if (left.sortRank !== right.sortRank) return left.sortRank - right.sortRank;
-    const leftDue = diffDays(todayKey.value, getHabitPeriodBounds(left.habit, todayKey.value).end);
-    const rightDue = diffDays(todayKey.value, getHabitPeriodBounds(right.habit, todayKey.value).end);
-    if (leftDue !== rightDue) return leftDue - rightDue;
-    return left.title.localeCompare(right.title);
-  });
-  return list;
+  return activeHabits.value.map((habit) => buildHabitCard(habit));
 });
 
 const needsAttentionCards = computed(() => cards.value.filter((card) => card.needsAttention));
