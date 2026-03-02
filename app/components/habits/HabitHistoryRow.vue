@@ -19,8 +19,8 @@ const toneClassFor = (item: HabitHistoryItem) => {
 
 <template>
   <div class="border-t border-default/60 pt-2">
-    <div class="flex items-end gap-3">
-      <div class="shrink-0 space-y-0.5">
+    <div class="flex items-center gap-3">
+      <div class="shrink-0 self-center space-y-0.5">
         <p class="text-[12px] font-semibold tracking-tight text-highlighted">
           {{ countLabel }}
         </p>

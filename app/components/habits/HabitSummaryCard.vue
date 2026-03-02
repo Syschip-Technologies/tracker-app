@@ -111,9 +111,9 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
       @click="openCard"
       @keydown="onCardKeydown"
     >
-      <div class="flex h-full min-h-[13rem] flex-col gap-2 px-4 py-3 sm:px-4">
-        <div class="flex min-w-0 items-start justify-between gap-2">
-          <div class="min-w-0 space-y-1">
+      <div class="flex h-full min-h-[13rem] flex-col gap-2.5 px-4 py-3 sm:px-4">
+        <div class="flex min-w-0 items-start justify-between gap-3">
+          <div class="min-w-0 flex-1 space-y-1">
             <h2 class="truncate text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
               {{ summary.title }}
             </h2>
@@ -134,7 +134,28 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
             </div>
           </div>
 
-          <div class="shrink-0 pt-0.5" @click.stop>
+          <div class="flex shrink-0 items-center gap-1.5 pt-0.5" @click.stop>
+            <UBadge
+              :color="statusBadgeColor(summary.statusTone)"
+              variant="soft"
+              class="max-w-full rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]"
+            >
+              <span class="truncate">
+                {{ summary.statusLabel }}
+              </span>
+            </UBadge>
+
+            <UBadge
+              :color="statusBadgeColor(summary.streakTone)"
+              variant="soft"
+              class="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+            >
+              <span class="inline-flex items-center gap-1">
+                <span>🔥</span>
+                <span class="tabular-nums">{{ summary.streak }}</span>
+              </span>
+            </UBadge>
+
             <UDropdownMenu
               :items="menuItems"
               :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
@@ -152,30 +173,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
           </div>
         </div>
 
-        <div class="flex min-w-0 items-center gap-1.5">
-          <UBadge
-            :color="statusBadgeColor(summary.statusTone)"
-            variant="soft"
-            class="max-w-full rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em]"
-          >
-            <span class="truncate">
-              {{ summary.statusLabel }}
-            </span>
-          </UBadge>
-
-          <UBadge
-            :color="statusBadgeColor(summary.streakTone)"
-            variant="soft"
-            class="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
-          >
-            <span class="inline-flex items-center gap-1">
-              <span>🔥</span>
-              <span class="tabular-nums">{{ summary.streak }}</span>
-            </span>
-          </UBadge>
-        </div>
-
-        <div class="grid grid-cols-[74px,minmax(0,1fr)] items-center gap-3 border-t border-default/60 pt-2">
+        <div class="grid grid-cols-[minmax(4.9rem,1fr)_minmax(0,2.15fr)] items-center gap-4 border-t border-default/60 pt-3">
           <div class="flex flex-col items-start justify-center gap-1.5 self-stretch" @click.stop>
             <HabitProgressRing :ring="summary.progress.ring" />
 
@@ -189,7 +187,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
             />
           </div>
 
-          <div class="grid min-w-0 grid-cols-[minmax(0,0.85fr),minmax(0,1.15fr)] items-center gap-3 self-stretch">
+          <div class="flex min-w-0 flex-col justify-center gap-2 self-stretch">
             <div class="space-y-1">
               <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                 {{ summary.progress.rangeLabel }}
@@ -198,7 +196,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
 
             <div
               v-if="summary.progress.layout === 'day-tiles'"
-              class="grid grid-cols-4 gap-1.5 self-center"
+              class="grid max-w-full grid-cols-4 gap-1.5"
               :class="shortWindowGridClass"
             >
               <UTooltip
@@ -239,7 +237,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
 
             <div
               v-else-if="summary.progress.layout === 'connected-dots'"
-              class="grid gap-x-1.5 gap-y-1.5 self-center"
+              class="grid gap-x-1.5 gap-y-1.5"
               :style="connectedGridStyle"
             >
               <UTooltip
