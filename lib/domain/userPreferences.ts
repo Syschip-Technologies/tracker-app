@@ -25,6 +25,7 @@ export const userPreferencesSchema = z.object({
   habitsShowTotalStreak: z.boolean().default(false),
   habitsShowProgressRings: z.boolean().default(false),
   habitsShowHistoryFooter: z.boolean().default(true),
+  habitsSectionCollapse: z.boolean().default(false),
   habitsTileStyle: z.enum(['ring', 'fill']).default('fill'),
   habitsInfoHeight: z.enum(['short', 'normal', 'tall']).default('normal'),
   milestonesBirthDate: dateKeySchema.nullable().default(null),

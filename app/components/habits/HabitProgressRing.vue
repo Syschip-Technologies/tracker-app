@@ -85,15 +85,15 @@ const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, tran
       <template v-else>
         <div
           v-if="ring.centerText"
-          class="max-w-full truncate font-semibold tracking-tight text-highlighted"
-          :class="large ? 'text-[13px]' : 'text-[11px]'"
+          class="max-w-full whitespace-pre-line font-semibold tracking-tight text-highlighted"
+          :class="large ? 'text-[13px] leading-4' : 'text-[11px] leading-3.5'"
         >
           {{ ring.centerText }}
         </div>
         <div
           v-if="ring.centerHint"
-          class="mt-0.5 uppercase tracking-[0.16em] text-muted"
-          :class="large ? 'text-[10px]' : 'text-[9px]'"
+          class="mt-0.5 max-w-full whitespace-normal break-words tracking-[0.02em] text-muted"
+          :class="large ? 'text-[10px] leading-3' : 'text-[9px] leading-3'"
         >
           {{ ring.centerHint }}
         </div>

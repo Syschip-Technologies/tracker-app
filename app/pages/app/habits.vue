@@ -27,7 +27,7 @@ const { removeHabit } = useHabitsManager();
 
 const attentionExpanded = useState('habits.section.attention.expanded', () => true);
 const onTrackExpanded = useState('habits.section.ontrack.expanded', () => true);
-const { habitsShowHistoryFooter } = useUserPreferences();
+const { habitsShowHistoryFooter, habitsSectionCollapse } = useUserPreferences();
 
 const todayKey = computed(() => makeTodayKey());
 
@@ -327,21 +327,39 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
   return { actual: 0, required: null };
 }
 
-function historySummaryForDay(habit: Habit, dateKey: string, entry: HabitEntry | undefined | null): string {
-  const { actual, required } = dayActualAndRequired(habit, entry);
-  const dateLabel = dayFormatter.format(parseDateKey(dateKey));
-  const summary = required == null
-    ? formatScalarForHabit(habit, actual)
-    : `${formatScalarForHabit(habit, actual)} / ${formatScalarForHabit(habit, required)}`;
-  return `${dateLabel} • ${summary}`;
+function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
+  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
+  if (measured?.category === 'time' && required != null) {
+    const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || (required >= 3600 ? 'hr' : 'min'));
+    if (preferredUnit === 'm' || preferredUnit === 'h') {
+      const divisor = preferredUnit === 'm' ? 60 : 3600;
+      return `${formatNumberCompact(actual / divisor)}/${formatNumberCompact(required / divisor)}${preferredUnit}`;
+    }
+  }
+
+  const actualToken = compactValueTokenForHabit(habit, actual);
+  const actualLabel = `${actualToken.text}${required == null && actualToken.hint ? actualToken.hint : ''}`;
+  if (required == null) return actualLabel;
+
+  const requiredToken = compactValueTokenForHabit(habit, required);
+  const requiredLabel = `${requiredToken.text}${requiredToken.hint ?? ''}`;
+  if (!requiredLabel) return actualLabel;
+  return `${actualToken.text}/${requiredLabel}`;
 }
 
-function historySummaryForPeriod(habit: Habit, start: string, end: string, actual: number, required: number | null): string {
-  const range = formatRangeLabel(start, end);
-  const summary = required == null
-    ? formatScalarForHabit(habit, actual)
-    : `${formatScalarForHabit(habit, actual)} / ${formatScalarForHabit(habit, required)}`;
-  return `${range} • ${summary}`;
+function historySummaryForDay(habit: Habit, dateKey: string, entry: HabitEntry | undefined | null): { title: string; detail: string } {
+  const { actual, required } = dayActualAndRequired(habit, entry);
+  return {
+    title: dayFormatter.format(parseDateKey(dateKey)),
+    detail: compactProgressSummaryForHabit(habit, actual, required)
+  };
+}
+
+function historySummaryForPeriod(habit: Habit, start: string, end: string, actual: number, required: number | null): { title: string; detail: string } {
+  return {
+    title: formatRangeLabel(start, end),
+    detail: compactProgressSummaryForHabit(habit, actual, required)
+  };
 }
 
 function isSingleCheckHabit(habit: Habit): boolean {
@@ -420,13 +438,12 @@ function compactValueTokenForHabit(habit: Habit, value: number): { text: string;
     const measured = config.measured;
 
     if (measured.category === 'time') {
-      const format = String(measured.timeFormat || '').toLowerCase();
-      if (format === 'minutes' || format === 'hours') {
-        const divisor = format === 'minutes' ? 60 : 3600;
-        const unit = formatTimeUnitShort(measured.goalUnit || measured.unit || (format === 'minutes' ? 'min' : 'hr'));
+      const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || null);
+      if (preferredUnit === 'm' || preferredUnit === 'h') {
+        const divisor = preferredUnit === 'm' ? 60 : 3600;
         return {
           text: formatNumberCompact(value / divisor),
-          hint: unit
+          hint: preferredUnit
         };
       }
 
@@ -467,13 +484,26 @@ function ringDisplayForHabit(habit: Habit, actual: number, required: number | nu
     };
   }
 
+  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
+  if (measured?.category === 'time') {
+    const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || (required >= 3600 ? 'hr' : 'min'));
+    if (preferredUnit === 'm' || preferredUnit === 'h') {
+      const divisor = preferredUnit === 'm' ? 60 : 3600;
+      return {
+        centerText: `${formatNumberCompact(actual / divisor)}/`,
+        centerHint: `${formatNumberCompact(required / divisor)}${preferredUnit}`,
+        showCheck: false
+      };
+    }
+  }
+
   const actualToken = compactValueTokenForHabit(habit, actual);
   const requiredToken = compactValueTokenForHabit(habit, required);
-  const sharedHint = actualToken.hint && actualToken.hint === requiredToken.hint ? actualToken.hint : null;
+  const requiredLabel = `${requiredToken.text}${requiredToken.hint ?? ''}`;
 
   return {
-    centerText: `${actualToken.text}/${requiredToken.text}`,
-    centerHint: sharedHint,
+    centerText: requiredToken.hint ? `${actualToken.text}/` : `${actualToken.text}/${requiredToken.text}`,
+    centerHint: requiredToken.hint ? requiredLabel : null,
     showCheck: false
   };
 }
@@ -527,7 +557,12 @@ function markerVisualForDay(
     key: dateKey,
     label: weekdayShortLabel(dateKey),
     dateLabel: String(parseDateKey(dateKey).getDate()),
-    tooltip: isInactive ? `${dayFormatter.format(parseDateKey(dateKey))} • Outside schedule` : historySummaryForDay(habit, dateKey, entry),
+    tooltip: isInactive
+      ? `${dayFormatter.format(parseDateKey(dateKey))} • Outside schedule`
+      : (() => {
+          const summary = historySummaryForDay(habit, dateKey, entry);
+          return `${summary.title} • ${summary.detail}`;
+        })(),
     tone,
     fill,
     overFill,
@@ -593,11 +628,15 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     const tone = isCurrent
       ? (currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral')
       : (marker.tone === 'warning' ? 'error' : marker.tone);
+    const tooltip = marker.isInactive
+      ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
+      : historySummaryForDay(habit, dateKey, byDate.value[dateKey]?.[habit.id]);
 
     items.push({
       key: dateKey,
       label: dayFormatter.format(parseDateKey(dateKey)),
-      tooltip: marker.tooltip,
+      tooltipTitle: tooltip.title,
+      tooltipDetail: tooltip.detail,
       tone,
       progress: progressDisplayForDate(habit, dateKey),
       isCurrent,
@@ -626,11 +665,13 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     const status = getHabitPeriodStatus(habit, entries, bounds.end);
     const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value);
     const tone = visual.color === 'warning' ? 'error' : visual.color;
+    const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
       label: formatRangeLabel(bounds.start, bounds.end),
-      tooltip: historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required),
+      tooltipTitle: tooltip.title,
+      tooltipDetail: tooltip.detail,
       tone,
       progress: progressDisplayForDate(habit, bounds.end),
       isCurrent: false,
@@ -640,11 +681,13 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
 
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const currentTooltip = historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required);
 
   items.push({
     key: `current:${currentBounds.start}:${currentBounds.end}`,
     label: formatRangeLabel(currentBounds.start, currentBounds.end),
-    tooltip: historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required),
+    tooltipTitle: currentTooltip.title,
+    tooltipDetail: currentTooltip.detail,
     tone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
     progress: progressDisplayForDate(habit, todayKey.value),
     isCurrent: true,
@@ -999,6 +1042,7 @@ watch(
 );
 
 function toggleSection(section: 'attention' | 'ontrack') {
+  if (!habitsSectionCollapse.value) return;
   if (section === 'attention') {
     attentionExpanded.value = !attentionExpanded.value;
     return;
@@ -1091,14 +1135,17 @@ function handleSaved() {
 
       <template v-else>
         <section class="space-y-3">
-          <button
-            type="button"
-            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1 transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :aria-expanded="attentionExpanded"
+          <component
+            :is="habitsSectionCollapse ? 'button' : 'div'"
+            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1"
+            :class="habitsSectionCollapse ? 'transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40' : ''"
+            :type="habitsSectionCollapse ? 'button' : undefined"
+            :aria-expanded="habitsSectionCollapse ? attentionExpanded : undefined"
             @click="toggleSection('attention')"
           >
             <span class="flex items-center gap-3">
               <span
+                v-if="habitsSectionCollapse"
                 class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200"
                 :class="attentionExpanded ? 'rotate-180' : ''"
               >
@@ -1116,9 +1163,9 @@ function handleSaved() {
             >
               {{ needsAttentionCards.length }}
             </UBadge>
-          </button>
+          </component>
 
-          <div v-if="attentionExpanded" class="space-y-3">
+          <div v-if="!habitsSectionCollapse || attentionExpanded" class="space-y-3">
             <div v-if="needsAttentionCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <HabitSummaryCard
                 v-for="card in needsAttentionCards"
@@ -1150,14 +1197,17 @@ function handleSaved() {
         </section>
 
         <section class="space-y-3">
-          <button
-            type="button"
-            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1 transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :aria-expanded="onTrackExpanded"
+          <component
+            :is="habitsSectionCollapse ? 'button' : 'div'"
+            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1"
+            :class="habitsSectionCollapse ? 'transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40' : ''"
+            :type="habitsSectionCollapse ? 'button' : undefined"
+            :aria-expanded="habitsSectionCollapse ? onTrackExpanded : undefined"
             @click="toggleSection('ontrack')"
           >
             <span class="flex items-center gap-3">
               <span
+                v-if="habitsSectionCollapse"
                 class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200"
                 :class="onTrackExpanded ? 'rotate-180' : ''"
               >
@@ -1175,9 +1225,9 @@ function handleSaved() {
             >
               {{ onTrackCards.length }}
             </UBadge>
-          </button>
+          </component>
 
-          <div v-if="onTrackExpanded && onTrackCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div v-if="(!habitsSectionCollapse || onTrackExpanded) && onTrackCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <HabitSummaryCard
               v-for="card in onTrackCards"
               :key="card.habit.id"

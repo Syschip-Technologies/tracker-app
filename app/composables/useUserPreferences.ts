@@ -710,6 +710,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsShowHistoryFooter: value };
   };
 
+  const setHabitsSectionCollapse = (value: boolean) => {
+    if (state.value.habitsSectionCollapse === value) return;
+    state.value = { ...state.value, habitsSectionCollapse: value };
+  };
+
   const setHabitsTileStyle = (value: 'ring' | 'fill') => {
     if (state.value.habitsTileStyle === value) return;
     state.value = { ...state.value, habitsTileStyle: value };
@@ -894,6 +899,7 @@ export function useUserPreferences() {
     habitsShowTotalStreak: computed(() => state.value.habitsShowTotalStreak),
     habitsShowProgressRings: computed(() => state.value.habitsShowProgressRings),
     habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
+    habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
     habitsTileStyle: computed(() => state.value.habitsTileStyle),
     habitsInfoHeight: computed(() => state.value.habitsInfoHeight),
     milestonesBirthDate: computed(() => state.value.milestonesBirthDate),
@@ -922,6 +928,7 @@ export function useUserPreferences() {
     setHabitsShowTotalStreak,
     setHabitsShowProgressRings,
     setHabitsShowHistoryFooter,
+    setHabitsSectionCollapse,
     setHabitsTileStyle,
     setHabitsInfoHeight,
     setMilestonesBirthDate,

@@ -137,6 +137,10 @@ const markerExcessClass = (marker: HabitPeriodMarker) => {
 const markerInteractive = (marker: HabitPeriodMarker) => !marker.isInactive && !marker.isFuture;
 const isConnectedRowStart = (index: number) => index % connectedColumns.value === 0;
 const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.value === 0) || index === activeProgress.value.markers.length - 1;
+const tooltipUi = {
+  content: 'w-max min-w-0 max-w-[22rem] whitespace-normal break-words rounded-lg px-3 py-2',
+  text: 'whitespace-normal break-words leading-4'
+} as const;
 
 const selectHistory = (key: string) => {
   activeHistoryKey.value = key;
@@ -173,6 +177,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               v-if="titleInfoRows.length"
               :delay-duration="0"
               :content="{ side: 'right', align: 'start', sideOffset: 8 }"
+              :ui="tooltipUi"
             >
               <template #content>
                 <div class="space-y-1 text-xs">
@@ -246,19 +251,52 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
           <div
             class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
-            :class="isSingleDayLayout ? 'grid-cols-2 grid-rows-[auto_1fr]' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
+            :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
           >
+            <template v-if="isSingleDayLayout">
+              <template v-if="showPrimaryAction">
+                <div class="flex min-w-0 flex-col self-stretch" @click.stop>
+                  <div class="min-h-[1.55rem] w-full" aria-hidden="true" />
+                  <div class="flex flex-1 items-center justify-center">
+                    <HabitProgressRing :ring="activeProgress.ring" :large="true" />
+                  </div>
+                </div>
+
+                <div class="flex min-w-0 flex-col self-stretch">
+                  <div class="flex min-h-[1.55rem] items-end justify-center pb-1">
+                    <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                      {{ activeHistoryLabel }}
+                    </p>
+                  </div>
+
+                  <div class="flex flex-1 items-center justify-center">
+                    <UButton
+                      :label="dailyActionLabel"
+                      color="primary"
+                      variant="subtle"
+                      size="xs"
+                      :aria-label="dailyActionLabel"
+                      class="size-[82px] justify-center rounded-full px-3 py-3 text-center text-[11px] leading-3 whitespace-normal"
+                      @click="emit('open', summary.habit.id, isBinaryCard ? activeDateKey : undefined)"
+                    />
+                  </div>
+                </div>
+              </template>
+
+              <div v-else class="col-span-2 flex items-center justify-center self-stretch" @click.stop>
+                <HabitProgressRing :ring="activeProgress.ring" :large="true" />
+              </div>
+            </template>
+
             <div
-              class="flex justify-center self-stretch"
-              :class="isSingleDayLayout
-                ? (showPrimaryAction ? 'row-start-2 items-center' : 'col-span-2 row-span-2 row-start-1 items-center')
-                : 'flex-col items-start justify-center gap-4'"
+              v-else
+              class="flex flex-col items-start justify-center gap-4 self-stretch"
               @click.stop
             >
-              <HabitProgressRing :ring="activeProgress.ring" :large="isSingleDayLayout" />
+              <HabitProgressRing :ring="activeProgress.ring" :large="false" />
 
               <UButton
-                v-if="!isSingleDayLayout && showPrimaryAction"
+                v-if="showPrimaryAction"
                 :label="summary.primaryActionLabel"
                 color="primary"
                 variant="subtle"
@@ -269,33 +307,14 @@ const openMarker = (marker: HabitPeriodMarker) => {
             </div>
 
             <div
-              class="min-w-0 self-stretch"
-              :class="isSingleDayLayout
-                ? (showPrimaryAction ? 'row-span-2 row-start-1 grid grid-rows-[auto_1fr] place-items-center' : 'hidden')
-                : 'flex flex-col justify-center gap-3 pt-1'"
+              v-if="!isSingleDayLayout"
+              class="min-w-0 self-stretch flex flex-col justify-center gap-3 pt-1"
             >
-              <div v-if="isSingleDayLayout && showPrimaryAction" class="space-y-1">
-                <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                  {{ activeHistoryLabel }}
-                </p>
-              </div>
-
-              <div v-if="!isSingleDayLayout" class="space-y-1">
+              <div class="space-y-1">
                 <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                   {{ activeProgress.rangeLabel }}
                 </p>
               </div>
-
-              <UButton
-                v-if="isSingleDayLayout && showPrimaryAction"
-                :label="dailyActionLabel"
-                color="primary"
-                variant="subtle"
-                size="xs"
-                :aria-label="dailyActionLabel"
-                class="size-[82px] justify-center rounded-full px-3 py-3 text-center text-[11px] leading-3 whitespace-normal"
-                @click="emit('open', summary.habit.id, isBinaryCard ? activeDateKey : undefined)"
-              />
 
               <div
                 v-if="activeProgress.layout === 'day-tiles'"
@@ -307,6 +326,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   :key="marker.key"
                   :text="marker.tooltip"
                   :delay-duration="0"
+                  :ui="tooltipUi"
                 >
                   <button
                     type="button"
@@ -359,6 +379,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   :key="marker.key"
                   :text="marker.tooltip"
                   :delay-duration="0"
+                  :ui="tooltipUi"
                 >
                   <button
                     type="button"
