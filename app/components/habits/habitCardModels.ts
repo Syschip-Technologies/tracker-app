@@ -25,7 +25,8 @@ export type HabitProgressRing = {
 export type HabitHistoryItem = {
   key: string;
   label: string;
-  tooltip: string;
+  tooltipTitle: string;
+  tooltipDetail: string;
   tone: HabitCardTone;
   progress: HabitProgressDisplay;
   isCurrent: boolean;

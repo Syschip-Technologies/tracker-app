@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import type { HabitEntry } from '~~/lib/domain/habits';
+import { todayKey as makeTodayKey } from '~/utils/dates';
 
 const HABIT_ENTRIES_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
@@ -65,10 +66,18 @@ export function useHabitEntries() {
     return out;
   });
 
+  const normalizeRangeParams = (params: { from?: string; to?: string } = {}) => {
+    const today = makeTodayKey();
+    const from = params.from;
+    const to = params.to && params.to > today ? today : params.to;
+    return { from, to };
+  };
+
   const buildRequestKey = (habitIds: string[], params: { from?: string; to?: string } = {}) => {
+    const normalized = normalizeRangeParams(params);
     const sortedIds = [...habitIds].sort();
-    const from = params.from ?? '';
-    const to = params.to ?? '';
+    const from = normalized.from ?? '';
+    const to = normalized.to ?? '';
     return `${from}::${to}::${sortedIds.join(',')}`;
   };
 
@@ -98,8 +107,7 @@ export function useHabitEntries() {
     if (!habitId) return false;
     if (fullyLoaded.value[habitId]) return true;
 
-    const from = params.from;
-    const to = params.to;
+    const { from, to } = normalizeRangeParams(params);
     if (!from || !to) return false;
 
     return (loadedRanges.value[habitId] ?? []).some((range) => range.from <= from && range.to >= to);
@@ -134,14 +142,15 @@ export function useHabitEntries() {
   ) => {
     if (!habitIds.length) return;
 
-    const requestKey = buildRequestKey(habitIds, params);
+    const normalizedParams = normalizeRangeParams(params);
+    const requestKey = buildRequestKey(habitIds, normalizedParams);
 
     const existingInFlight = getInFlight(requestKey);
     if (existingInFlight) return existingInFlight;
 
     const mustFetch =
       !!opts.force ||
-      habitIds.some((habitId) => !isRangeLoaded(habitId, params)) ||
+      habitIds.some((habitId) => !isRangeLoaded(habitId, normalizedParams)) ||
       isStale();
 
     if (!mustFetch) {
@@ -155,7 +164,7 @@ export function useHabitEntries() {
       try {
         const res = await $fetch<Record<string, HabitEntry[]>>('/api/habits/entries', {
           method: 'POST',
-          body: { habitIds, ...params }
+          body: { habitIds, ...normalizedParams }
         });
         // Merge response into existing map to avoid wiping entries outside the
         // requested window (e.g. charting an older year) or for habits that were
@@ -166,10 +175,10 @@ export function useHabitEntries() {
         }
         map.value = next;
         lastFetchedAt.value = Date.now();
-        if (params.from && params.to) {
+        if (normalizedParams.from && normalizedParams.to) {
           const nextRanges = { ...loadedRanges.value };
           for (const habitId of habitIds) {
-            nextRanges[habitId] = mergeLoadedRanges(nextRanges[habitId], { from: params.from, to: params.to });
+            nextRanges[habitId] = mergeLoadedRanges(nextRanges[habitId], { from: normalizedParams.from, to: normalizedParams.to });
           }
           loadedRanges.value = nextRanges;
         } else {

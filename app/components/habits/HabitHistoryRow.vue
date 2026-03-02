@@ -30,6 +30,10 @@ const selectionClassFor = (item: HabitHistoryItem) => (
     ? 'ring-1 ring-primary/80 ring-offset-2 ring-offset-[var(--ui-bg)]'
     : ''
 );
+const tooltipUi = {
+  content: 'w-max min-w-[9rem] max-w-[18rem] whitespace-normal break-words rounded-lg px-3 py-2',
+  text: 'whitespace-normal break-words leading-4'
+} as const;
 </script>
 
 <template>
@@ -54,9 +58,21 @@ const selectionClassFor = (item: HabitHistoryItem) => (
         <UTooltip
           v-for="item in items"
           :key="item.key"
-          :text="item.tooltip"
           :delay-duration="0"
+          :content="{ side: 'top', align: 'center', sideOffset: 8 }"
+          :ui="tooltipUi"
         >
+          <template #content>
+            <div class="space-y-1 text-xs">
+              <p class="font-medium text-highlighted">
+                {{ item.tooltipTitle }}
+              </p>
+              <p class="text-muted">
+                {{ item.tooltipDetail }}
+              </p>
+            </div>
+          </template>
+
           <button
             type="button"
             class="rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
