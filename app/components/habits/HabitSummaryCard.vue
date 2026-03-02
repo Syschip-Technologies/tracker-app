@@ -113,7 +113,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
       @click="openCard"
       @keydown="onCardKeydown"
     >
-      <div class="flex h-full min-h-[13rem] flex-col gap-2 px-3 py-2.5 sm:px-3.5">
+      <div class="flex h-full min-h-[13rem] flex-col gap-2 px-2.5 py-2 sm:px-3">
         <div class="flex min-w-0 items-center justify-between gap-3">
           <div class="min-w-0 flex-1 space-y-1.5">
             <h2 class="text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
