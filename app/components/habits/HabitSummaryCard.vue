@@ -78,14 +78,14 @@ const activeDateKey = computed(() => {
 });
 const periodContainsToday = computed(() => historyItems.value.some((item) => item.key === activeHistoryKey.value && item.isCurrent));
 const dailyActionLabel = computed(() => {
-  if (!isBinaryCard.value) return props.summary.primaryActionLabel;
+  if (!isSingleDayLayout.value) return props.summary.primaryActionLabel;
   if (periodContainsToday.value) return props.summary.primaryActionLabel;
   if (!activeDateKey.value) return props.summary.primaryActionLabel;
   const [year, month, day] = activeDateKey.value.split('-');
   return `Log ${Number(day)}/${Number(month)}`;
 });
 const showPrimaryAction = computed(() => {
-  if (isBinaryCard.value) return true;
+  if (isSingleDayLayout.value) return true;
   return periodContainsToday.value;
 });
 const titleInfoRows = computed(() => {
@@ -255,26 +255,26 @@ const openMarker = (marker: HabitPeriodMarker) => {
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-2 self-stretch" @click.stop>
-                  <div class="space-y-1 opacity-0 pointer-events-none" aria-hidden="true">
+                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-1 self-stretch" @click.stop>
+                  <div class="opacity-0 pointer-events-none" aria-hidden="true">
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
                     </p>
                   </div>
 
-                  <div class="flex min-h-0 w-full items-center justify-center">
+                  <div class="flex min-h-0 w-full items-start justify-center pt-0.5">
                     <HabitProgressRing :ring="activeProgress.ring" :large="true" />
                   </div>
                 </div>
 
-                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-2 self-stretch">
-                  <div class="space-y-1">
+                <div class="grid min-w-0 flex-1 grid-rows-[auto_1fr] justify-items-center gap-1 self-stretch">
+                  <div>
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
                     </p>
                   </div>
 
-                  <div class="flex min-h-0 w-full items-center justify-center">
+                  <div class="flex min-h-0 w-full items-start justify-center pt-0.5">
                     <UButton
                       :label="dailyActionLabel"
                       color="primary"
@@ -282,7 +282,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                       size="xs"
                       :aria-label="dailyActionLabel"
                       class="h-10 min-w-[92px] justify-center rounded-full px-4 text-center text-[11px] font-medium leading-3 whitespace-normal"
-                      @click="emit('open', summary.habit.id, isBinaryCard ? activeDateKey : undefined)"
+                      @click="emit('open', summary.habit.id, activeDateKey)"
                     />
                   </div>
                 </div>
