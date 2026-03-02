@@ -77,7 +77,7 @@ const activeDateKey = computed(() => {
   return key.includes(':') ? undefined : key;
 });
 const periodContainsToday = computed(() => historyItems.value.some((item) => item.key === activeHistoryKey.value && item.isCurrent));
-const binaryActionLabel = computed(() => {
+const dailyActionLabel = computed(() => {
   if (!isBinaryCard.value) return props.summary.primaryActionLabel;
   if (periodContainsToday.value) return props.summary.primaryActionLabel;
   if (!activeDateKey.value) return props.summary.primaryActionLabel;
@@ -246,14 +246,16 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
           <div
             class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
-            :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
+            :class="isSingleDayLayout ? 'grid-cols-2 grid-rows-[auto_1fr]' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
           >
             <div
               class="flex justify-center self-stretch"
-              :class="isSingleDayLayout ? 'items-center' : 'flex-col items-start justify-center gap-4'"
+              :class="isSingleDayLayout
+                ? (showPrimaryAction ? 'row-start-2 items-center' : 'col-span-2 row-span-2 row-start-1 items-center')
+                : 'flex-col items-start justify-center gap-4'"
               @click.stop
             >
-              <HabitProgressRing :ring="activeProgress.ring" :large="isBinaryCard" />
+              <HabitProgressRing :ring="activeProgress.ring" :large="isSingleDayLayout" />
 
               <UButton
                 v-if="!isSingleDayLayout && showPrimaryAction"
@@ -267,10 +269,12 @@ const openMarker = (marker: HabitPeriodMarker) => {
             </div>
 
             <div
-              class="flex min-w-0 self-stretch"
-              :class="isSingleDayLayout ? (isBinaryCard ? 'flex-col items-center justify-center gap-2' : 'items-center justify-center') : 'flex-col justify-center gap-3 pt-1'"
+              class="min-w-0 self-stretch"
+              :class="isSingleDayLayout
+                ? (showPrimaryAction ? 'row-span-2 row-start-1 grid grid-rows-[auto_1fr] place-items-center' : 'hidden')
+                : 'flex flex-col justify-center gap-3 pt-1'"
             >
-              <div v-if="isBinaryCard" class="space-y-1">
+              <div v-if="isSingleDayLayout && showPrimaryAction" class="space-y-1">
                 <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                   {{ activeHistoryLabel }}
                 </p>
@@ -284,13 +288,12 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
               <UButton
                 v-if="isSingleDayLayout && showPrimaryAction"
-                :label="binaryActionLabel"
+                :label="dailyActionLabel"
                 color="primary"
                 variant="subtle"
                 size="xs"
-                :aria-label="binaryActionLabel"
-                class="justify-center text-[10px]"
-                :class="isBinaryCard ? 'size-[82px] rounded-full px-3 py-3 text-[11px] leading-3 text-center whitespace-normal' : 'h-5.5 min-w-[78px] rounded-md px-2'"
+                :aria-label="dailyActionLabel"
+                class="size-[82px] justify-center rounded-full px-3 py-3 text-center text-[11px] leading-3 whitespace-normal"
                 @click="emit('open', summary.habit.id, isBinaryCard ? activeDateKey : undefined)"
               />
 

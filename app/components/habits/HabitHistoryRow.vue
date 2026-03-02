@@ -59,12 +59,12 @@ const selectionClassFor = (item: HabitHistoryItem) => (
         >
           <button
             type="button"
-            class="rounded-full transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :aria-label="item.label"
             @click.stop="emit('select', item.key)"
           >
             <div
-              class="flex size-2 items-center justify-center rounded-full border transition-transform"
+              class="flex size-3 items-center justify-center rounded-full border"
               :class="[toneClassFor(item), selectionClassFor(item)]"
             />
           </button>
