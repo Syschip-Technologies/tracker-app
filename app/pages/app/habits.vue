@@ -15,12 +15,13 @@ import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
 import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
+import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
 
 const habitsApi = useHabitsApi();
 const { items: habits, loading: habitsLoading } = habitsApi;
-const { map: entriesMap, byDate, fetchEntries } = useHabitEntries();
+const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
 
@@ -52,11 +53,10 @@ const activeHabitsById = computed<Record<string, Habit>>(() =>
   Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
 );
 
+const entryPreloadRequests = computed(() => buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value));
 const entriesPrimedForHabits = computed(() => {
-  const ids = activeHabitIds.value;
-  if (!ids.length) return true;
-  const map = entriesMap.value || {};
-  return ids.every((id) => Object.prototype.hasOwnProperty.call(map, id));
+  if (!activeHabitIds.value.length) return true;
+  return areRangesLoaded(entryPreloadRequests.value);
 });
 
 const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
@@ -964,47 +964,12 @@ const cards = computed(() => {
 const needsAttentionCards = computed(() => cards.value.filter((card) => card.needsAttention));
 const onTrackCards = computed(() => cards.value.filter((card) => !card.needsAttention));
 
-const entryRequestRange = computed(() => {
-  const ids = activeHabitIds.value;
-  if (!ids.length) return null;
-
-  let minLookback = todayKey.value;
-
-  for (const habit of activeHabits.value) {
-    const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
-    let lookback = currentBounds.start;
-
-    if (usesMultiDayCadence(habit)) {
-      let cursor = addDays(currentBounds.start, -1);
-      let completed = 0;
-      while (cursor >= habit.startDate && completed < 6) {
-        const bounds = getHabitPeriodBounds(habit, cursor);
-        if (bounds.start < lookback) lookback = bounds.start;
-        cursor = addDays(bounds.start, -1);
-        completed += 1;
-      }
-    } else {
-      const dailyLookback = addDays(todayKey.value, -13);
-      lookback = dailyLookback < habit.startDate ? habit.startDate : dailyLookback;
-    }
-
-    if (lookback < minLookback) minLookback = lookback;
-  }
-
-  return {
-    ids,
-    from: minLookback,
-    to: todayKey.value,
-    key: `${minLookback}:${todayKey.value}:${ids.join(',')}`
-  };
-});
-
 watch(
-  () => entryRequestRange.value?.key,
+  () => entryPreloadRequests.value.map((request) => request.key).join('|'),
   async () => {
-    const request = entryRequestRange.value;
-    if (!request) return;
-    await fetchEntries(request.ids, { from: request.from, to: request.to });
+    const requests = entryPreloadRequests.value;
+    if (!requests.length) return;
+    await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
   },
   { immediate: true }
 );
