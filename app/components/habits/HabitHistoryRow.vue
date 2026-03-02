@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const toneClassFor = (item: HabitHistoryItem) => {
   if (item.isInactive) return 'border-default/70 bg-default/35';
+  if (item.isUndecided) return 'border-primary/70 bg-primary';
   if (item.tone === 'success') return 'border-transparent bg-[var(--journal-green-bg)]';
   if (item.tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[var(--journal-yellow-bg)]';
   if (item.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[var(--journal-red-bg)]';
@@ -38,16 +39,8 @@ const toneClassFor = (item: HabitHistoryItem) => {
         >
           <div
             class="flex size-2 items-center justify-center rounded-full border transition-transform"
-            :class="[
-              toneClassFor(item),
-              item.isCurrent ? 'ring-2 ring-primary/70 ring-offset-1 ring-offset-[var(--ui-bg)]' : ''
-            ]"
-          >
-            <div
-              v-if="item.isCurrent"
-              class="size-[3px] rounded-full bg-primary"
-            />
-          </div>
+            :class="toneClassFor(item)"
+          />
         </UTooltip>
       </div>
     </div>
