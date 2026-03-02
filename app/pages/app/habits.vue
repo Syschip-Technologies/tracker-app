@@ -4,10 +4,10 @@ import HabitDayModal from '~/components/habits/HabitDayModal.vue';
 import DeleteHabitConfirmModal from '~/components/habits/DeleteHabitConfirmModal.vue';
 import type {
   HabitCardSummary,
+  HabitProgressLayout,
   HabitCardTone,
-  HabitHistoryGlyph,
   HabitHistoryItem,
-  HabitPeriodDayPill,
+  HabitPeriodMarker,
   HabitProgressDisplay,
   HabitStatusKey
 } from '~/components/habits/habitCardModels';
@@ -324,14 +324,6 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
   return { actual: 0, required: null };
 }
 
-function historyGlyphForTone(tone: HabitCardTone, hasProgress: boolean, isInactive = false): HabitHistoryGlyph {
-  if (isInactive) return 'inactive';
-  if (tone === 'success') return 'check';
-  if (tone === 'error') return 'cross';
-  if (tone === 'warning') return hasProgress ? 'progress' : 'cross';
-  return 'empty';
-}
-
 function historySummaryForDay(habit: Habit, dateKey: string, entry: HabitEntry | undefined | null): string {
   const { actual, required } = dayActualAndRequired(habit, entry);
   const dateLabel = dayFormatter.format(parseDateKey(dateKey));
@@ -349,72 +341,181 @@ function historySummaryForPeriod(habit: Habit, start: string, end: string, actua
   return `${range} • ${summary}`;
 }
 
-function buildCurrentPeriodDayPills(habit: Habit, start: string, end: string): HabitPeriodDayPill[] {
-  const pills: HabitPeriodDayPill[] = [];
-  const totalDays = diffDays(start, end) + 1;
-  if (totalDays > 7) return pills;
+function isSingleCheckHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  return Boolean(
+    config?.trackingMode === 'boolean'
+    && config.boolean
+    && config.boolean.unit === 'day'
+    && (config.boolean.interval || 1) === 1
+    && (config.boolean.count || 1) === 1
+    && config.boolean.oncePerDay
+  );
+}
 
-  for (let offset = 0; offset < totalDays; offset += 1) {
-    const dateKey = addDays(start, offset);
-    const entry = byDate.value[dateKey]?.[habit.id];
-    const isInactive = dateKey < habit.startDate || !!(habit.endDate && dateKey > habit.endDate);
-    const dayState = isInactive
-      ? { color: 'neutral' as HabitCardTone, fill: 0 }
-      : getHabitDayTileState(habit, entry, dateKey, todayKey.value);
-    const { actual, required } = dayActualAndRequired(habit, entry);
-    const direction = normalizeDirection(habit.currentConfig?.direction);
-    const fill = (() => {
-      if (isInactive || required == null || required <= 0) return dayState.fill ?? 0;
-      const ratio = actual / required;
-      if (direction === 'at-most') return clamp01(ratio > 1 ? ratio - 1 : ratio);
-      return clamp01(ratio);
-    })();
-
-    pills.push({
-      key: dateKey,
-      label: weekdayShortLabel(dateKey),
-      dateLabel: String(parseDateKey(dateKey).getDate()),
-      tooltip: isInactive ? `${dayFormatter.format(parseDateKey(dateKey))} • Outside schedule` : historySummaryForDay(habit, dateKey, entry),
-      tone: isInactive ? 'neutral' : dayState.color,
-      fill,
-      isToday: dateKey === todayKey.value,
-      isInactive
-    });
+function compactValueTokenForHabit(habit: Habit, value: number): { text: string; hint: string | null } {
+  const config = habit.currentConfig;
+  if (!config) {
+    return { text: formatNumberCompact(value), hint: null };
   }
 
-  return pills;
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    return { text: String(Math.max(0, Math.round(value))), hint: null };
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    const measured = config.measured;
+
+    if (measured.category === 'time') {
+      const format = String(measured.timeFormat || '').toLowerCase();
+      if (format === 'minutes' || format === 'hours') {
+        const divisor = format === 'minutes' ? 60 : 3600;
+        const unit = formatTimeUnitShort(measured.goalUnit || measured.unit || (format === 'minutes' ? 'min' : 'hr'));
+        return {
+          text: formatNumberCompact(value / divisor),
+          hint: unit
+        };
+      }
+
+      return {
+        text: formatTimeSecondsSmart(value, measured.timeFormat),
+        hint: null
+      };
+    }
+
+    if (measured.category === 'count') {
+      return { text: String(Math.max(0, Math.round(value))), hint: null };
+    }
+
+    return {
+      text: formatNumberCompact(value),
+      hint: measured.goalUnit || measured.unit || null
+    };
+  }
+
+  return { text: formatNumberCompact(value), hint: null };
+}
+
+function ringDisplayForHabit(habit: Habit, actual: number, required: number | null) {
+  if (isSingleCheckHabit(habit) && required != null && actual >= required) {
+    return {
+      centerText: null,
+      centerHint: null,
+      showCheck: true
+    };
+  }
+
+  if (required == null) {
+    const token = compactValueTokenForHabit(habit, actual);
+    return {
+      centerText: token.text,
+      centerHint: token.hint,
+      showCheck: false
+    };
+  }
+
+  const actualToken = compactValueTokenForHabit(habit, actual);
+  const requiredToken = compactValueTokenForHabit(habit, required);
+  const sharedHint = actualToken.hint && actualToken.hint === requiredToken.hint ? actualToken.hint : null;
+
+  return {
+    centerText: `${actualToken.text}/${requiredToken.text}`,
+    centerHint: sharedHint,
+    showCheck: false
+  };
+}
+
+function markerVisualForDay(habit: Habit, dateKey: string): HabitPeriodMarker {
+  const entry = byDate.value[dateKey]?.[habit.id];
+  const isInactive = dateKey < habit.startDate || !!(habit.endDate && dateKey > habit.endDate);
+  const isFuture = dateKey > todayKey.value;
+  const dayState = isInactive
+    ? { color: 'neutral' as HabitCardTone, fill: 0, exceeded: false }
+    : getHabitDayTileState(habit, entry, dateKey, todayKey.value);
+  const { actual, required } = dayActualAndRequired(habit, entry);
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+
+  let fill = clamp01(dayState.fill ?? 0);
+  let overFill = 0;
+  let tone = isInactive ? 'neutral' : dayState.color;
+
+  if (!isInactive && required != null && required > 0) {
+    const ratio = actual / required;
+    if (direction === 'at-most') {
+      fill = ratio > 1 ? 1 : clamp01(ratio);
+      tone = ratio > 1 ? 'error' : tone;
+    } else {
+      fill = clamp01(ratio);
+      overFill = ratio > 1 ? clamp01(ratio - 1) : 0;
+    }
+  }
+
+  return {
+    key: dateKey,
+    label: weekdayShortLabel(dateKey),
+    dateLabel: String(parseDateKey(dateKey).getDate()),
+    tooltip: isInactive ? `${dayFormatter.format(parseDateKey(dateKey))} • Outside schedule` : historySummaryForDay(habit, dateKey, entry),
+    tone,
+    fill,
+    overFill,
+    isToday: dateKey === todayKey.value,
+    isFuture,
+    isInactive
+  };
+}
+
+function buildCurrentPeriodMarkers(habit: Habit, start: string, end: string): HabitPeriodMarker[] {
+  const markers: HabitPeriodMarker[] = [];
+  const totalDays = diffDays(start, end) + 1;
+
+  for (let offset = 0; offset < totalDays; offset += 1) {
+    markers.push(markerVisualForDay(habit, addDays(start, offset)));
+  }
+
+  return markers;
+}
+
+function normalizeHistoryTone(tone: HabitCardTone, isCurrent: boolean): HabitCardTone {
+  if (isCurrent) return tone;
+  if (tone === 'warning') return 'error';
+  return tone;
+}
+
+function historyPeriodLabelFor(habit: Habit): string {
+  const config = habit.currentConfig;
+  if (!config) return 'Last 10 periods';
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    if (config.boolean.unit === 'day' && (config.boolean.interval || 1) === 1) return 'Last 10 days';
+    if (config.boolean.unit === 'week' && (config.boolean.interval || 1) === 1) return 'Last 10 weeks';
+    if (config.boolean.unit === 'month' && (config.boolean.interval || 1) === 1) return 'Last 10 months';
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    if (config.measured.cadenceUnit === 'day' && (config.measured.cadenceInterval || 1) === 1) return 'Last 10 days';
+    if (config.measured.cadenceUnit === 'week' && (config.measured.cadenceInterval || 1) === 1) return 'Last 10 weeks';
+    if (config.measured.cadenceUnit === 'month' && (config.measured.cadenceInterval || 1) === 1) return 'Last 10 months';
+  }
+
+  return 'Last 10 periods';
 }
 
 function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const items: HabitHistoryItem[] = [];
 
-  for (let offset = 13; offset >= 0; offset -= 1) {
+  for (let offset = 9; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
-    const entry = byDate.value[dateKey]?.[habit.id];
-    const isInactive = dateKey < habit.startDate || !!(habit.endDate && dateKey > habit.endDate);
-    const dayState = isInactive
-      ? { color: 'neutral' as HabitCardTone, fill: 0 }
-      : getHabitDayTileState(habit, entry, dateKey, todayKey.value);
-    const { actual, required } = dayActualAndRequired(habit, entry);
-    const direction = normalizeDirection(habit.currentConfig?.direction);
-    const fill = (() => {
-      if (isInactive || required == null || required <= 0) return dayState.fill ?? 0;
-      const ratio = actual / required;
-      if (direction === 'at-most') return clamp01(ratio > 1 ? ratio - 1 : ratio);
-      return clamp01(ratio);
-    })();
-    const tone = isInactive ? 'neutral' : dayState.color;
+    const marker = markerVisualForDay(habit, dateKey);
+    const tone = normalizeHistoryTone(marker.tone, marker.isToday);
 
     items.push({
       key: dateKey,
       label: dayFormatter.format(parseDateKey(dateKey)),
-      tooltip: isInactive ? `${dayFormatter.format(parseDateKey(dateKey))} • Outside schedule` : historySummaryForDay(habit, dateKey, entry),
+      tooltip: marker.tooltip,
       tone,
-      glyph: historyGlyphForTone(tone, fill > 0, isInactive),
-      fill,
-      isAnchor: dateKey === todayKey.value,
-      isCurrent: dateKey === todayKey.value,
-      isInactive
+      isCurrent: marker.isToday,
+      isPassed: tone === 'success',
+      isInactive: marker.isInactive
     });
   }
 
@@ -427,7 +528,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   let cursor = addDays(currentBounds.start, -1);
   const completedPeriods: Array<{ start: string; end: string }> = [];
 
-  while (cursor >= habit.startDate && completedPeriods.length < 6) {
+  while (cursor >= habit.startDate && completedPeriods.length < 9) {
     const bounds = getHabitPeriodBounds(habit, cursor);
     completedPeriods.unshift(bounds);
     cursor = addDays(bounds.start, -1);
@@ -436,27 +537,28 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   for (const bounds of completedPeriods) {
     const status = getHabitPeriodStatus(habit, entries, bounds.end);
     const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value);
+    const tone = normalizeHistoryTone(visual.color, false);
+
     items.push({
       key: `${bounds.start}:${bounds.end}`,
       label: formatRangeLabel(bounds.start, bounds.end),
       tooltip: historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required),
-      tone: visual.color,
-      glyph: historyGlyphForTone(visual.color, visual.fill > 0),
-      fill: clamp01(visual.fill),
-      isAnchor: false,
-      isCurrent: false
+      tone,
+      isCurrent: false,
+      isPassed: tone === 'success'
     });
   }
+
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentVisual = getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value);
 
   items.push({
     key: `current:${currentBounds.start}:${currentBounds.end}`,
     label: formatRangeLabel(currentBounds.start, currentBounds.end),
-    tooltip: historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, getHabitPeriodStatus(habit, entries, todayKey.value).actual, getHabitPeriodStatus(habit, entries, todayKey.value).required),
-    tone: getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value).color,
-    glyph: historyGlyphForTone(getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value).color, getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value).fill > 0),
-    fill: clamp01(getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value).fill),
-    isAnchor: true,
-    isCurrent: true
+    tooltip: historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required),
+    tone: currentVisual.color,
+    isCurrent: true,
+    isPassed: currentVisual.color === 'success'
   });
 
   return items;
@@ -504,30 +606,64 @@ function windowStreakForHabit(habit: Habit): number {
   return streak;
 }
 
+function progressLayoutFor(start: string, end: string): HabitProgressLayout {
+  const totalDays = diffDays(start, end) + 1;
+  if (totalDays === 1) return 'single-day';
+  if (totalDays <= 7) return 'day-tiles';
+  return 'connected-dots';
+}
+
 function progressDisplayFor(habit: Habit, actual: number, required: number | null, start: string, end: string): HabitProgressDisplay {
   const direction = normalizeDirection(habit.currentConfig?.direction);
   const baseRatio = required && required > 0 ? actual / required : 0;
-  const dayPills = buildCurrentPeriodDayPills(habit, start, end);
-  const tone = (() => {
-    if (required == null || required <= 0) return actual > 0 ? 'success' : 'neutral';
-    if (direction === 'at-most') {
-      if (actual > required) return 'error';
-      return actual / required >= 0.8 ? 'warning' : 'success';
+  const layout = progressLayoutFor(start, end);
+  const markers = layout === 'single-day' ? [] : buildCurrentPeriodMarkers(habit, start, end);
+
+  let tone: HabitCardTone = 'neutral';
+  let ratio = 0;
+  let overRatio = 0;
+  let isOverLimit = false;
+
+  if (required == null || required <= 0) {
+    tone = actual > 0 ? 'success' : 'neutral';
+    ratio = actual > 0 ? 1 : 0;
+  } else if (direction === 'at-most') {
+    if (actual > required) {
+      tone = 'error';
+      ratio = 1;
+      isOverLimit = true;
+    } else {
+      ratio = clamp01(baseRatio);
+      if (actual <= 0) tone = 'neutral';
+      else tone = baseRatio >= 0.85 ? 'warning' : 'success';
     }
-    if (actual >= required) return 'success';
-    if (actual > 0) return 'warning';
-    return 'neutral';
-  })();
+  } else {
+    ratio = clamp01(baseRatio);
+    if (actual >= required) {
+      tone = 'success';
+      overRatio = baseRatio > 1 ? clamp01(baseRatio - 1) : 0;
+    } else if (actual > 0) {
+      tone = 'warning';
+    }
+  }
+
+  const ringDisplay = ringDisplayForHabit(habit, actual, required);
 
   return {
+    layout,
     rangeLabel: formatRangeLabel(start, end),
     summaryLabel: formatProgressSummary(habit, actual, required),
-    ratio: required && required > 0 ? clamp01(baseRatio) : 0,
-    overRatio: required && required > 0 && baseRatio > 1 ? clamp01(baseRatio - 1) : 0,
-    tone,
-    isOverLimit: direction === 'at-most' && required != null && actual > required,
-    showDayPills: dayPills.length > 0,
-    dayPills
+    ring: {
+      centerText: ringDisplay.centerText,
+      centerHint: ringDisplay.centerHint,
+      showCheck: ringDisplay.showCheck,
+      ratio,
+      overRatio,
+      tone,
+      excessTone: direction === 'at-least' ? 'success' : 'error',
+      isOverLimit
+    },
+    markers
   };
 }
 
@@ -550,31 +686,60 @@ function classifyHabit(
   const periodDays = diffDays(currentBounds.start, currentBounds.end) + 1;
   const daysRemaining = diffDays(todayKey.value, currentBounds.end);
   const previous = previousCompletedPeriodState(habit, entries);
+  const hasTodayReport = hasEntryReport(todayEntry);
 
-  if (isDaily && !hasEntryReport(todayEntry)) {
+  if (direction === 'at-most') {
+    if (progress.ring.isOverLimit) {
+      return {
+        key: 'behind-goal',
+        label: 'Over cap',
+        tone: 'error',
+        sortRank: 0,
+        needsAttention: true
+      };
+    }
+
+    if (previous?.visual.color === 'error') {
+      return {
+        key: 'behind-goal',
+        label: 'Behind goal',
+        tone: 'error',
+        sortRank: 1,
+        needsAttention: true
+      };
+    }
+
+    if (currentStatus.required != null && currentStatus.required > 0 && currentStatus.actual > 0 && currentStatus.actual / currentStatus.required >= 0.85) {
+      return {
+        key: 'at-risk',
+        label: 'Near cap',
+        tone: 'warning',
+        sortRank: 2,
+        needsAttention: true
+      };
+    }
+
+    return {
+      key: 'under-cap',
+      label: isDaily && !hasTodayReport ? 'Under cap' : 'On track',
+      tone: 'success',
+      sortRank: 5,
+      needsAttention: false
+    };
+  }
+
+  if (isDaily && !hasTodayReport) {
     return {
       key: 'not-logged-today',
       label: 'Not logged today',
       tone: 'neutral',
-      sortRank: 1,
-      needsAttention: true
-    };
-  }
-
-  if (progress.isOverLimit) {
-    return {
-      key: 'behind-goal',
-      label: 'Behind goal',
-      tone: 'error',
-      sortRank: 0,
+      sortRank: 3,
       needsAttention: true
     };
   }
 
   if (previous) {
-    const previousFailed = direction === 'at-most'
-      ? previous.visual.color === 'error'
-      : previous.visual.color === 'warning' || previous.visual.color === 'error';
+    const previousFailed = previous.visual.color === 'warning' || previous.visual.color === 'error';
 
     if (previousFailed) {
       return {
@@ -588,18 +753,17 @@ function classifyHabit(
   }
 
   if (currentStatus.required != null && currentStatus.required > 0) {
-    if (direction === 'at-most') {
-      const usageRatio = currentStatus.actual / currentStatus.required;
-      if (usageRatio >= 0.8) {
-        return {
-          key: 'at-risk',
-          label: 'At risk',
-          tone: 'warning',
-          sortRank: 2,
-          needsAttention: true
-        };
-      }
-    } else if (currentStatus.actual < currentStatus.required) {
+    if (currentStatus.actual >= currentStatus.required) {
+      return {
+        key: 'on-track',
+        label: 'On track',
+        tone: 'success',
+        sortRank: 5,
+        needsAttention: false
+      };
+    }
+
+    if (currentStatus.actual < currentStatus.required) {
       const closeToDeadline = daysRemaining <= Math.max(1, Math.ceil(periodDays / 3));
       if (closeToDeadline || currentStatus.actual > 0) {
         return {
@@ -614,10 +778,10 @@ function classifyHabit(
   }
 
   return {
-    key: 'on-track',
-    label: 'On track',
-    tone: 'success',
-    sortRank: 3,
+    key: 'open-period',
+    label: 'Open period',
+    tone: 'neutral',
+    sortRank: 4,
     needsAttention: false
   };
 }
@@ -628,6 +792,8 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
   const progress = progressDisplayFor(habit, currentStatus.actual, currentStatus.required, currentStatus.start, currentStatus.end);
   const classification = classifyHabit(habit, entries, currentStatus, progress);
   const streak = windowStreakForHabit(habit);
+  const historyItems = buildHistory(habit, entries);
+  const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
 
   return {
     habit,
@@ -641,12 +807,11 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     statusTone: classification.tone,
     sortRank: classification.sortRank,
     needsAttention: classification.needsAttention,
-    progress: {
-      ...progress,
-      tone: classification.tone === 'neutral' && progress.tone === 'success' ? 'neutral' : progress.tone
-    },
+    progress,
     historyLabel: 'History',
-    historyItems: buildHistory(habit, entries),
+    historyCountLabel: `${historySuccessCount}/${historyItems.length}`,
+    historyPeriodLabel: historyPeriodLabelFor(habit),
+    historyItems,
     primaryActionLabel: 'Log today'
   };
 }
