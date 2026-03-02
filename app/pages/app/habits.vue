@@ -812,14 +812,13 @@ function progressDisplayForPeriod(
       isOverLimit = true;
     } else {
       ratio = clamp01(baseRatio);
-      if (actual <= 0) tone = 'neutral';
-      else tone = decision.successDecided ? 'success' : 'warning';
+      tone = actual > 0 ? 'success' : 'neutral';
     }
   } else {
     ratio = clamp01(baseRatio);
     if (actual >= required) {
       tone = 'success';
-      overRatio = baseRatio > 1 ? clamp01(baseRatio - 1) : 0;
+      overRatio = baseRatio > 1 ? 1 : 0;
     } else if (actual > 0) {
       tone = 'warning';
     }
