@@ -3,15 +3,16 @@ import type { HabitProgressRing } from '~/components/habits/habitCardModels';
 
 const props = defineProps<{
   ring: HabitProgressRing;
+  large?: boolean;
 }>();
 
-const size = 72;
-const stroke = 7;
-const radius = (size - stroke) / 2;
-const circumference = 2 * Math.PI * radius;
+const size = computed(() => props.large ? 90 : 72);
+const stroke = computed(() => props.large ? 8 : 7);
+const radius = computed(() => (size.value - stroke.value) / 2);
+const circumference = computed(() => 2 * Math.PI * radius.value);
 
-const baseOffset = computed(() => circumference * (1 - Math.max(0, Math.min(props.ring.ratio, 1))));
-const excessOffset = computed(() => circumference * (1 - Math.max(0, Math.min(props.ring.overRatio, 1))));
+const baseOffset = computed(() => circumference.value * (1 - Math.max(0, Math.min(props.ring.ratio, 1))));
+const excessOffset = computed(() => circumference.value * (1 - Math.max(0, Math.min(props.ring.overRatio, 1))));
 
 const progressColor = computed(() => {
   if (props.ring.tone === 'success') return 'var(--journal-green-bg)';
@@ -31,7 +32,10 @@ const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, tran
 </script>
 
 <template>
-  <div class="relative flex h-[72px] w-[72px] items-center justify-center">
+  <div
+    class="relative flex items-center justify-center"
+    :class="large ? 'h-[90px] w-[90px]' : 'h-[72px] w-[72px]'"
+  >
     <svg
       class="-rotate-90"
       :width="size"
@@ -76,18 +80,20 @@ const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, tran
       <UIcon
         v-if="ring.showCheck"
         name="i-lucide-check"
-        class="size-7 text-[var(--habit-mark-success)]"
+        :class="large ? 'size-8 text-[var(--habit-mark-success)]' : 'size-7 text-[var(--habit-mark-success)]'"
       />
       <template v-else>
         <div
           v-if="ring.centerText"
-          class="max-w-full truncate text-[11px] font-semibold tracking-tight text-highlighted"
+          class="max-w-full truncate font-semibold tracking-tight text-highlighted"
+          :class="large ? 'text-[13px]' : 'text-[11px]'"
         >
           {{ ring.centerText }}
         </div>
         <div
           v-if="ring.centerHint"
-          class="mt-0.5 text-[9px] uppercase tracking-[0.16em] text-muted"
+          class="mt-0.5 uppercase tracking-[0.16em] text-muted"
+          :class="large ? 'text-[10px]' : 'text-[9px]'"
         >
           {{ ring.centerHint }}
         </div>

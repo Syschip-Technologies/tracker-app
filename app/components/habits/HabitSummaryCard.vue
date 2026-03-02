@@ -120,7 +120,11 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="flex min-w-0 items-center justify-between gap-3">
           <div class="min-w-0 flex-1 pb-1">
-            <UTooltip :delay-duration="0">
+            <UTooltip
+              v-if="titleInfoRows.length"
+              :delay-duration="0"
+              :content="{ side: 'right', align: 'start', sideOffset: 8 }"
+            >
               <template #content>
                 <div class="space-y-1 text-xs">
                   <p
@@ -133,16 +137,19 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
                 </div>
               </template>
 
-              <div class="flex min-w-0 items-start gap-1.5">
-                <h2 class="min-w-0 flex-1 whitespace-normal text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+              <span class="inline-flex max-w-full align-top">
+                <h2 class="min-w-0 whitespace-normal text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
                   {{ summary.title }}
                 </h2>
-                <UIcon
-                  name="i-lucide-circle-help"
-                  class="mt-0.5 size-3.5 shrink-0 text-muted transition-colors group-hover:text-default"
-                />
-              </div>
+              </span>
             </UTooltip>
+
+            <h2
+              v-else
+              class="min-w-0 whitespace-normal text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
+            >
+              {{ summary.title }}
+            </h2>
           </div>
 
           <div class="flex shrink-0 items-center self-center gap-2" @click.stop>
@@ -184,7 +191,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
             :class="isSingleDayLayout ? 'items-center' : 'flex-col items-start gap-4'"
             @click.stop
           >
-            <HabitProgressRing :ring="summary.progress.ring" />
+            <HabitProgressRing :ring="summary.progress.ring" :large="isBinaryCard" />
 
             <UButton
               v-if="!isSingleDayLayout"
@@ -209,14 +216,13 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
 
             <UButton
               v-if="isSingleDayLayout"
-              :icon="isBinaryCard ? 'i-lucide-plus' : undefined"
-              :label="isBinaryCard ? undefined : summary.primaryActionLabel"
-              :aria-label="summary.primaryActionLabel"
+              :label="summary.primaryActionLabel"
               color="primary"
-              variant="outline"
+              variant="subtle"
               size="xs"
+              :aria-label="summary.primaryActionLabel"
               class="justify-center text-[10px]"
-              :class="isBinaryCard ? 'size-9 rounded-full p-0' : 'h-5.5 min-w-[78px] rounded-md px-2'"
+              :class="isBinaryCard ? 'size-[78px] rounded-full px-3 py-3 text-[11px] leading-3 text-center whitespace-normal' : 'h-5.5 min-w-[78px] rounded-md px-2'"
               @click="emit('open', summary.habit.id)"
             />
 
