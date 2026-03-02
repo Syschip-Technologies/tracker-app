@@ -110,22 +110,21 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(value, 1));
 }
 
-function ordinalSuffix(day: number): string {
-  const remainder = day % 100;
-  if (remainder >= 11 && remainder <= 13) return 'th';
-  if (day % 10 === 1) return 'st';
-  if (day % 10 === 2) return 'nd';
-  if (day % 10 === 3) return 'rd';
-  return 'th';
-}
-
-function formatOrdinalDate(dateKey: string): string {
+function formatShortDate(dateKey: string, includeMonth = true): string {
   const date = parseDateKey(dateKey);
-  return `${date.getDate()}${ordinalSuffix(date.getDate())} ${shortMonthFormatter.format(date)}`;
+  const day = String(date.getDate());
+  if (!includeMonth) return day;
+  return `${day} ${shortMonthFormatter.format(date)}`;
 }
 
 function formatRangeLabel(startKey: string, endKey: string): string {
-  return `${formatOrdinalDate(startKey)} - ${formatOrdinalDate(endKey)}`;
+  const start = parseDateKey(startKey);
+  const end = parseDateKey(endKey);
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
+  if (sameMonth) {
+    return `${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
+  }
+  return `${formatShortDate(startKey)} - ${formatShortDate(endKey)}`;
 }
 
 function formatNumberCompact(value: number): string {
@@ -144,11 +143,14 @@ function normalizeDirection(direction: unknown): 'at-least' | 'at-most' {
 
 function weekdayShortLabel(dateKey: string): string {
   const raw = shortWeekdayFormatter.format(parseDateKey(dateKey));
+  if (raw.startsWith('Mo')) return 'Mo';
   if (raw.startsWith('Tu')) return 'Tu';
+  if (raw.startsWith('We')) return 'We';
   if (raw.startsWith('Th')) return 'Th';
+  if (raw.startsWith('Fr')) return 'Fr';
   if (raw.startsWith('Sa')) return 'Sa';
   if (raw.startsWith('Su')) return 'Su';
-  return raw.charAt(0);
+  return raw.slice(0, 2);
 }
 
 function formatCadenceUnit(unit: string, interval: number): string {
@@ -353,6 +355,51 @@ function isSingleCheckHabit(habit: Habit): boolean {
   );
 }
 
+function isCountTypeHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  if (!config) return false;
+  if (config.trackingMode === 'boolean' && config.boolean) return true;
+  return config.trackingMode === 'measured' && config.measured?.category === 'count';
+}
+
+function getPeriodDecisionState(
+  habit: Habit,
+  status: ReturnType<typeof getHabitPeriodStatus>
+): {
+  successDecided: boolean;
+  failureDecided: boolean;
+  undecided: boolean;
+} {
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const windowClosed = status.end < todayKey.value;
+
+  if (status.required == null) {
+    return {
+      successDecided: false,
+      failureDecided: false,
+      undecided: true
+    };
+  }
+
+  if (direction === 'at-most') {
+    const failureDecided = status.actual > status.required;
+    const successDecided = !failureDecided && windowClosed;
+    return {
+      successDecided,
+      failureDecided,
+      undecided: !successDecided && !failureDecided
+    };
+  }
+
+  const successDecided = status.actual >= status.required;
+  const failureDecided = !successDecided && windowClosed;
+  return {
+    successDecided,
+    failureDecided,
+    undecided: !successDecided && !failureDecided
+  };
+}
+
 function compactValueTokenForHabit(habit: Habit, value: number): { text: string; hint: string | null } {
   const config = habit.currentConfig;
   if (!config) {
@@ -425,28 +472,48 @@ function ringDisplayForHabit(habit: Habit, actual: number, required: number | nu
   };
 }
 
-function markerVisualForDay(habit: Habit, dateKey: string): HabitPeriodMarker {
+function markerVisualForDay(
+  habit: Habit,
+  dateKey: string,
+  periodStatus: ReturnType<typeof getHabitPeriodStatus>
+): HabitPeriodMarker {
   const entry = byDate.value[dateKey]?.[habit.id];
   const isInactive = dateKey < habit.startDate || !!(habit.endDate && dateKey > habit.endDate);
   const isFuture = dateKey > todayKey.value;
-  const dayState = isInactive
-    ? { color: 'neutral' as HabitCardTone, fill: 0, exceeded: false }
-    : getHabitDayTileState(habit, entry, dateKey, todayKey.value);
   const { actual, required } = dayActualAndRequired(habit, entry);
   const direction = normalizeDirection(habit.currentConfig?.direction);
+  const countType = isCountTypeHabit(habit);
+  const decision = getPeriodDecisionState(habit, periodStatus);
 
-  let fill = clamp01(dayState.fill ?? 0);
+  let fill = 0;
   let overFill = 0;
-  let tone = isInactive ? 'neutral' : dayState.color;
+  let tone: HabitCardTone = 'neutral';
 
-  if (!isInactive && required != null && required > 0) {
-    const ratio = actual / required;
-    if (direction === 'at-most') {
-      fill = ratio > 1 ? 1 : clamp01(ratio);
-      tone = ratio > 1 ? 'error' : tone;
+  if (!isInactive && !isFuture) {
+    if (countType && direction === 'at-least') {
+      if (actual > 0) {
+        fill = 1;
+        tone = 'success';
+      }
+    } else if (periodStatus.required != null && periodStatus.required > 0) {
+      const ratio = actual / periodStatus.required;
+      if (direction === 'at-most') {
+        fill = clamp01(ratio);
+        tone = decision.failureDecided ? 'error' : (actual > 0 ? 'success' : 'neutral');
+        if (decision.failureDecided) fill = 1;
+      } else {
+        fill = clamp01(ratio);
+        if (decision.successDecided) {
+          tone = 'success';
+        } else if (actual > 0) {
+          tone = 'warning';
+        }
+        overFill = decision.successDecided && ratio > 1 ? clamp01(ratio - 1) : 0;
+      }
     } else {
-      fill = clamp01(ratio);
-      overFill = ratio > 1 ? clamp01(ratio - 1) : 0;
+      const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
+      fill = clamp01(dayState.fill ?? 0);
+      tone = dayState.color;
     }
   }
 
@@ -467,18 +534,13 @@ function markerVisualForDay(habit: Habit, dateKey: string): HabitPeriodMarker {
 function buildCurrentPeriodMarkers(habit: Habit, start: string, end: string): HabitPeriodMarker[] {
   const markers: HabitPeriodMarker[] = [];
   const totalDays = diffDays(start, end) + 1;
+  const periodStatus = getHabitPeriodStatus(habit, entriesByHabit.value[habit.id] || [], todayKey.value);
 
   for (let offset = 0; offset < totalDays; offset += 1) {
-    markers.push(markerVisualForDay(habit, addDays(start, offset)));
+    markers.push(markerVisualForDay(habit, addDays(start, offset), periodStatus));
   }
 
   return markers;
-}
-
-function normalizeHistoryTone(tone: HabitCardTone, isCurrent: boolean): HabitCardTone {
-  if (isCurrent) return tone;
-  if (tone === 'warning') return 'error';
-  return tone;
 }
 
 function historyPeriodLabelFor(habit: Habit): string {
@@ -502,18 +564,26 @@ function historyPeriodLabelFor(habit: Habit): string {
 
 function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const items: HabitHistoryItem[] = [];
+  const entries = entriesByHabit.value[habit.id] || [];
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentDecision = getPeriodDecisionState(habit, currentStatus);
 
   for (let offset = 9; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
-    const marker = markerVisualForDay(habit, dateKey);
-    const tone = normalizeHistoryTone(marker.tone, marker.isToday);
+    const status = getHabitPeriodStatus(habit, entries, dateKey);
+    const marker = markerVisualForDay(habit, dateKey, status);
+    const isCurrent = marker.isToday;
+    const tone = isCurrent
+      ? (currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral')
+      : (marker.tone === 'warning' ? 'error' : marker.tone);
 
     items.push({
       key: dateKey,
       label: dayFormatter.format(parseDateKey(dateKey)),
       tooltip: marker.tooltip,
       tone,
-      isCurrent: marker.isToday,
+      isCurrent,
+      isUndecided: isCurrent && currentDecision.undecided,
       isPassed: tone === 'success',
       isInactive: marker.isInactive
     });
@@ -537,7 +607,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   for (const bounds of completedPeriods) {
     const status = getHabitPeriodStatus(habit, entries, bounds.end);
     const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value);
-    const tone = normalizeHistoryTone(visual.color, false);
+    const tone = visual.color === 'warning' ? 'error' : visual.color;
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
@@ -550,15 +620,16 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   }
 
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
-  const currentVisual = getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value);
+  const currentDecision = getPeriodDecisionState(habit, currentStatus);
 
   items.push({
     key: `current:${currentBounds.start}:${currentBounds.end}`,
     label: formatRangeLabel(currentBounds.start, currentBounds.end),
     tooltip: historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required),
-    tone: currentVisual.color,
+    tone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
     isCurrent: true,
-    isPassed: currentVisual.color === 'success'
+    isUndecided: currentDecision.undecided,
+    isPassed: currentDecision.successDecided
   });
 
   return items;
@@ -618,6 +689,8 @@ function progressDisplayFor(habit: Habit, actual: number, required: number | nul
   const baseRatio = required && required > 0 ? actual / required : 0;
   const layout = progressLayoutFor(start, end);
   const markers = layout === 'single-day' ? [] : buildCurrentPeriodMarkers(habit, start, end);
+  const currentStatus = getHabitPeriodStatus(habit, entriesByHabit.value[habit.id] || [], todayKey.value);
+  const decision = getPeriodDecisionState(habit, currentStatus);
 
   let tone: HabitCardTone = 'neutral';
   let ratio = 0;
@@ -635,7 +708,7 @@ function progressDisplayFor(habit: Habit, actual: number, required: number | nul
     } else {
       ratio = clamp01(baseRatio);
       if (actual <= 0) tone = 'neutral';
-      else tone = baseRatio >= 0.85 ? 'warning' : 'success';
+      else tone = decision.successDecided ? 'success' : 'warning';
     }
   } else {
     ratio = clamp01(baseRatio);
@@ -683,10 +756,9 @@ function classifyHabit(
   const isDaily = currentBounds.start === currentBounds.end;
   const todayEntry = byDate.value[todayKey.value]?.[habit.id];
   const direction = normalizeDirection(habit.currentConfig?.direction);
-  const periodDays = diffDays(currentBounds.start, currentBounds.end) + 1;
-  const daysRemaining = diffDays(todayKey.value, currentBounds.end);
   const previous = previousCompletedPeriodState(habit, entries);
   const hasTodayReport = hasEntryReport(todayEntry);
+  const decision = getPeriodDecisionState(habit, currentStatus);
 
   if (direction === 'at-most') {
     if (progress.ring.isOverLimit) {
@@ -702,17 +774,27 @@ function classifyHabit(
     if (previous?.visual.color === 'error') {
       return {
         key: 'behind-goal',
-        label: 'Behind goal',
+        label: 'Missed last window',
         tone: 'error',
         sortRank: 1,
         needsAttention: true
       };
     }
 
-    if (currentStatus.required != null && currentStatus.required > 0 && currentStatus.actual > 0 && currentStatus.actual / currentStatus.required >= 0.85) {
+    if (decision.successDecided) {
+      return {
+        key: 'under-cap',
+        label: 'Within limit',
+        tone: 'success',
+        sortRank: 5,
+        needsAttention: false
+      };
+    }
+
+    if (currentStatus.actual > 0) {
       return {
         key: 'at-risk',
-        label: 'Near cap',
+        label: 'In progress',
         tone: 'warning',
         sortRank: 2,
         needsAttention: true
@@ -721,17 +803,17 @@ function classifyHabit(
 
     return {
       key: 'under-cap',
-      label: isDaily && !hasTodayReport ? 'Under cap' : 'On track',
-      tone: 'success',
-      sortRank: 5,
-      needsAttention: false
+      label: isDaily && !hasTodayReport ? 'No entries' : 'No entries',
+      tone: 'neutral',
+      sortRank: 3,
+      needsAttention: true
     };
   }
 
   if (isDaily && !hasTodayReport) {
     return {
       key: 'not-logged-today',
-      label: 'Not logged today',
+      label: 'No entries',
       tone: 'neutral',
       sortRank: 3,
       needsAttention: true
@@ -744,7 +826,7 @@ function classifyHabit(
     if (previousFailed) {
       return {
         key: 'behind-goal',
-        label: 'Behind goal',
+        label: 'Missed last window',
         tone: 'error',
         sortRank: 0,
         needsAttention: true
@@ -753,36 +835,43 @@ function classifyHabit(
   }
 
   if (currentStatus.required != null && currentStatus.required > 0) {
-    if (currentStatus.actual >= currentStatus.required) {
+    if (decision.successDecided) {
       return {
         key: 'on-track',
-        label: 'On track',
+        label: 'Goal met',
         tone: 'success',
         sortRank: 5,
         needsAttention: false
       };
     }
 
-    if (currentStatus.actual < currentStatus.required) {
-      const closeToDeadline = daysRemaining <= Math.max(1, Math.ceil(periodDays / 3));
-      if (closeToDeadline || currentStatus.actual > 0) {
-        return {
-          key: 'at-risk',
-          label: 'At risk',
-          tone: 'warning',
-          sortRank: 2,
-          needsAttention: true
-        };
-      }
+    if (decision.failureDecided) {
+      return {
+        key: 'behind-goal',
+        label: 'Goal missed',
+        tone: 'error',
+        sortRank: 0,
+        needsAttention: true
+      };
+    }
+
+    if (currentStatus.actual > 0) {
+      return {
+        key: 'at-risk',
+        label: 'In progress',
+        tone: 'warning',
+        sortRank: 2,
+        needsAttention: true
+      };
     }
   }
 
   return {
     key: 'open-period',
-    label: 'Open period',
+    label: 'No entries',
     tone: 'neutral',
-    sortRank: 4,
-    needsAttention: false
+    sortRank: 3,
+    needsAttention: true
   };
 }
 

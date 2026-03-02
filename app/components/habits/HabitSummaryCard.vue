@@ -24,15 +24,15 @@ const statusBadgeColor = (tone: HabitCardTone) => {
 
 const cardClass = computed(() => {
   if (props.summary.statusTone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_28%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-green-bg)_8%,transparent),transparent_32%)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_26%,var(--ui-border))] bg-[var(--ui-bg)]';
   }
   if (props.summary.statusTone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_30%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-yellow-bg)_8%,transparent),transparent_32%)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_26%,var(--ui-border))] bg-[var(--ui-bg)]';
   }
   if (props.summary.statusTone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_30%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-red-bg)_8%,transparent),transparent_32%)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_28%,var(--ui-border))] bg-[var(--ui-bg)]';
   }
-  return 'border-default/80 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-border)_9%,transparent),transparent_32%)]';
+  return 'border-default/80 bg-[var(--ui-bg)]';
 });
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
@@ -54,6 +54,8 @@ const onCardKeydown = (event: KeyboardEvent) => {
   event.preventDefault();
   openCard();
 };
+
+const isSingleDayLayout = computed(() => props.summary.progress.layout === 'single-day');
 
 const shortWindowGridClass = computed(() => {
   const count = props.summary.progress.markers.length;
@@ -111,14 +113,14 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
       @click="openCard"
       @keydown="onCardKeydown"
     >
-      <div class="flex h-full min-h-[13rem] flex-col gap-2.5 px-4 py-3 sm:px-4">
-        <div class="flex min-w-0 items-start justify-between gap-3">
-          <div class="min-w-0 flex-1 space-y-1">
-            <h2 class="truncate text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+      <div class="flex h-full min-h-[13rem] flex-col gap-2 px-3 py-2.5 sm:px-3.5">
+        <div class="flex min-w-0 items-center justify-between gap-3">
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h2 class="text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
               {{ summary.title }}
             </h2>
-            <div class="flex min-w-0 items-center gap-1.5">
-              <p class="min-w-0 truncate text-[10px] tracking-[0.01em] text-muted">
+            <div class="flex min-w-0 items-start gap-1.5">
+              <p class="min-w-0 whitespace-normal text-[10px] leading-4 tracking-[0.01em] text-muted">
                 {{ summary.cadenceLabel }}
               </p>
               <UTooltip
@@ -134,7 +136,7 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
             </div>
           </div>
 
-          <div class="flex shrink-0 items-center gap-1.5 pt-0.5" @click.stop>
+          <div class="flex shrink-0 items-center self-center gap-1.5" @click.stop>
             <UBadge
               :color="statusBadgeColor(summary.statusTone)"
               variant="soft"
@@ -173,11 +175,19 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
           </div>
         </div>
 
-        <div class="grid grid-cols-[minmax(4.9rem,1fr)_minmax(0,2.15fr)] items-center gap-4 border-t border-default/60 pt-3">
-          <div class="flex flex-col items-start justify-center gap-1.5 self-stretch" @click.stop>
+        <div
+          class="grid items-center gap-4 border-t border-default/60 pt-2.5"
+          :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(4.9rem,1fr)_minmax(0,2.15fr)]'"
+        >
+          <div
+            class="flex justify-center self-stretch"
+            :class="isSingleDayLayout ? 'items-center' : 'flex-col items-start gap-3'"
+            @click.stop
+          >
             <HabitProgressRing :ring="summary.progress.ring" />
 
             <UButton
+              v-if="!isSingleDayLayout"
               :label="summary.primaryActionLabel"
               color="primary"
               variant="outline"
@@ -187,12 +197,25 @@ const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.val
             />
           </div>
 
-          <div class="flex min-w-0 flex-col justify-center gap-2 self-stretch">
-            <div class="space-y-1">
-              <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+          <div
+            class="flex min-w-0 self-stretch"
+            :class="isSingleDayLayout ? 'items-center justify-center' : 'flex-col justify-center gap-2'"
+          >
+            <div v-if="!isSingleDayLayout" class="space-y-1">
+              <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                 {{ summary.progress.rangeLabel }}
               </p>
             </div>
+
+            <UButton
+              v-if="isSingleDayLayout"
+              :label="summary.primaryActionLabel"
+              color="primary"
+              variant="outline"
+              size="xs"
+              class="h-5.5 min-w-[78px] justify-center rounded-md px-2 text-[10px]"
+              @click="emit('open', summary.habit.id)"
+            />
 
             <div
               v-if="summary.progress.layout === 'day-tiles'"

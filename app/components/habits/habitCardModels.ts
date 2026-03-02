@@ -28,6 +28,7 @@ export type HabitHistoryItem = {
   tooltip: string;
   tone: HabitCardTone;
   isCurrent: boolean;
+  isUndecided?: boolean;
   isPassed: boolean;
   isInactive?: boolean;
 };
