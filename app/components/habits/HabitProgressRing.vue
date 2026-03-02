@@ -5,8 +5,8 @@ const props = defineProps<{
   ring: HabitProgressRing;
 }>();
 
-const size = 80;
-const stroke = 8;
+const size = 72;
+const stroke = 7;
 const radius = (size - stroke) / 2;
 const circumference = 2 * Math.PI * radius;
 
@@ -31,7 +31,7 @@ const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, tran
 </script>
 
 <template>
-  <div class="relative flex h-[80px] w-[80px] items-center justify-center">
+  <div class="relative flex h-[72px] w-[72px] items-center justify-center">
     <svg
       class="-rotate-90"
       :width="size"
@@ -76,12 +76,12 @@ const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, tran
       <UIcon
         v-if="ring.showCheck"
         name="i-lucide-check"
-        class="size-[30px] text-[var(--habit-mark-success)]"
+        class="size-7 text-[var(--habit-mark-success)]"
       />
       <template v-else>
         <div
           v-if="ring.centerText"
-          class="max-w-full truncate text-[12px] font-semibold tracking-tight text-highlighted"
+          class="max-w-full truncate text-[11px] font-semibold tracking-tight text-highlighted"
         >
           {{ ring.centerText }}
         </div>
