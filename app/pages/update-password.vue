@@ -35,6 +35,7 @@ const {
   authError,
   linkState,
   checkUrlErrors,
+  normalizeAuthError,
   setError,
   clearError
 } = useAuthFlow();
@@ -158,7 +159,7 @@ const handleUpdatePassword = async (event?: any) => {
     }
   } catch (err: any) {
     console.error('Password update error:', err);
-    formError.value = err.message || 'Failed to update password';
+    formError.value = normalizeAuthError(err, 'Failed to update password');
   } finally {
     loading.value = false;
   }
