@@ -253,6 +253,16 @@ slot_port() {
   esac
 }
 
+playwright_mcp_profile_dir() {
+  local slot="${1:-}"
+  if [[ "$slot" == "root" ]]; then
+    echo "$OPS_DIR/auth/pw-mcp-profile/root"
+    return
+  fi
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid Playwright slot profile: $slot"
+  echo "$OPS_DIR/auth/pw-mcp-profile/$slot"
+}
+
 slot_base_branch() {
   local slot="$1"
   echo "$SLOT_BASE_BRANCH_PREFIX/$slot"
@@ -347,22 +357,24 @@ write_slot_override() {
   local slot="$1"
   local ticket_file="$2"
   local slot_home="$CODEX_HOME_ROOT/$slot"
-  local port base_url artifacts_dir
+  local port base_url artifacts_dir pw_profile_dir
   port="$(slot_port "$slot")"
   [[ -n "$port" ]] || die "Invalid slot: $slot"
   base_url="http://127.0.0.1:$port"
   artifacts_dir="$OPS_DIR/artifacts/$slot"
+  pw_profile_dir="$(playwright_mcp_profile_dir "$slot")"
 
   mkdir -p "$slot_home" "$artifacts_dir"
   bootstrap_codex_home "$slot_home"
 
-  # Ensure Playwright MCP is configured for headed runs with persistent auth per slot pool.
-  # We use Playwright's official MCP server for robust auth persistence via a shared user-data-dir.
-  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  # Ensure Playwright MCP is configured for headed runs with persistent auth per slot.
+  # Auth is seeded from a shared root profile via `./scripts/agent pw-auth`, but each
+  # live MCP session gets its own Chromium user-data-dir to avoid profile lock collisions.
+  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$pw_profile_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
   local tid
   tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
   local pw_out_dir="$OPS_DIR/artifacts/$slot/pw-mcp/${tid:-unknown}"
-  ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile" "$pw_out_dir"
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_profile_dir" "$pw_out_dir"
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
@@ -379,7 +391,7 @@ You are a Worker agent running inside worktree slot: $slot
 ## Runtime
 - PORT=$port
 - BASE_URL=$base_url
-- Playwright MCP profile (persistent): $OPS_DIR/auth/pw-mcp-profile
+- Playwright MCP profile (persistent): $pw_profile_dir
 - Playwright MCP trace/session artifacts: $pw_out_dir
 
 ## Definition of done
@@ -426,6 +438,7 @@ Usage:
   ./scripts/agent resume-planner
   ./scripts/agent sync <w1..w5>
   ./scripts/agent pr <w1..w5>
+  ./scripts/agent pw-auth [--login|--sync-only]
   ./scripts/agent pw-install [chromium|firefox|webkit]
   ./scripts/agent status
 
@@ -451,6 +464,17 @@ resolve_ticket_slot() {
   local tid="$1"
   local map_dir="$OPS_DIR/slots"
   local f="$map_dir/ticket-$tid"
+  if [[ -f "$f" ]]; then
+    cat "$f"
+    return 0
+  fi
+  return 1
+}
+
+resolve_slot_ticket() {
+  local slot="$1"
+  local map_dir="$OPS_DIR/slots"
+  local f="$map_dir/$slot"
   if [[ -f "$f" ]]; then
     cat "$f"
     return 0
@@ -635,10 +659,15 @@ cmd_init() {
     local slot_branch
     slot_branch="$(slot_base_branch "$s")"
     local slot_home="$CODEX_HOME_ROOT/$s"
+    local pw_profile_dir
+    local pw_out_dir
+    local slot_tid
     bootstrap_codex_home "$slot_home"
-    # Ensure Playwright MCP is ready in every slot home (headed + shared profile/cache).
-    mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-    ensure_playwright_mcp_config "$slot_home/config.toml" "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/artifacts/pw-mcp"
+    pw_profile_dir="$(playwright_mcp_profile_dir "$s")"
+    pw_out_dir="$OPS_DIR/artifacts/$s/pw-mcp"
+    # Ensure Playwright MCP is ready in every slot home (headed + per-slot profile/cache).
+    mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+    ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_profile_dir" "$pw_out_dir"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
     else
@@ -653,6 +682,14 @@ cmd_init() {
     if [[ -d "$REPO_ROOT/node_modules" && ! -e "$path/node_modules" ]]; then
       ln -s "$REPO_ROOT/node_modules" "$path/node_modules"
       echo "Linked node_modules for $s"
+    fi
+
+    if slot_tid="$(resolve_slot_ticket "$s" 2>/dev/null || true)" && [[ -n "$slot_tid" ]]; then
+      local slot_ticket_file
+      slot_ticket_file="$(resolve_ticket_file "$slot_tid" 2>/dev/null || true)"
+      if [[ -n "$slot_ticket_file" ]]; then
+        write_slot_override "$s" "$slot_ticket_file"
+      fi
     fi
   done
 
@@ -1041,6 +1078,10 @@ cmd_pw_install() {
   bash "$REPO_ROOT/scripts/pw-install" "$browser"
 }
 
+cmd_pw_auth() {
+  bash "$REPO_ROOT/scripts/pw-auth" "$@"
+}
+
 cmd_status() {
   need git
   for s in "${SLOTS[@]}"; do
@@ -1067,6 +1108,7 @@ case "$cmd" in
   resume-planner) cmd_resume_planner "$@" ;;
   sync) cmd_sync "$@" ;;
   pr) cmd_pr "$@" ;;
+  pw-auth) cmd_pw_auth "$@" ;;
   pw-install) cmd_pw_install "$@" ;;
   status) cmd_status "$@" ;;
   *) die "Unknown command: $cmd (run ./scripts/agent --help)" ;;
