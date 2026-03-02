@@ -182,6 +182,7 @@ const EVENT_PILL_BORDER = 'rgba(71, 85, 105, 0.28)';
 const EVENT_PILL_BG = 'rgba(255, 255, 255, 0.94)';
 const EVENT_PILL_TEXT = '#102032';
 const YEAR_MARKER_DEFAULT = 'rgba(63, 68, 79, 0.84)';
+const TRACK_EDGE_SAFE_INSET_PX = GUTTER_PX + Math.ceil(TRACK_STROKE_PX / 2);
 
 const viewportEl = ref<HTMLElement | null>(null);
 const innerEl = ref<HTMLElement | null>(null);
@@ -268,8 +269,8 @@ const frameWidthPx = computed(() => {
   const measured = canvasWidthPx.value > 0 ? canvasWidthPx.value : 980;
   return Math.max(640, measured);
 });
-const flowStartX = computed(() => GUTTER_PX + TURN_RADIUS_PX);
-const flowEndX = computed(() => frameWidthPx.value - GUTTER_PX - TURN_RADIUS_PX);
+const flowStartX = computed(() => TRACK_EDGE_SAFE_INSET_PX + TURN_RADIUS_PX);
+const flowEndX = computed(() => frameWidthPx.value - TRACK_EDGE_SAFE_INSET_PX - TURN_RADIUS_PX);
 const usableFlowWidthPx = computed(() => flowEndX.value - flowStartX.value);
 const baseYearWidthPx = computed(() => clampNumber(Math.round(usableFlowWidthPx.value / 12), 54, 74));
 
