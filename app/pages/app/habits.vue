@@ -1164,19 +1164,32 @@ function handleSaved() {
         </UCard>
       </div>
 
+      <template v-else-if="!habitsSectionCollapse">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <HabitSummaryCard
+            v-for="card in [...needsAttentionCards, ...onTrackCards]"
+            :key="card.habit.id"
+            :summary="card"
+            :show-history-footer="habitsShowHistoryFooter"
+            :deleting="deletingId === card.habit.id"
+            @open="openTodayModal"
+            @chart="openChart"
+            @edit="editHabit"
+            @delete="queueDelete"
+          />
+        </div>
+      </template>
+
       <template v-else>
         <section class="space-y-3">
-          <component
-            :is="habitsSectionCollapse ? 'button' : 'div'"
-            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1"
-            :class="habitsSectionCollapse ? 'transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40' : ''"
-            :type="habitsSectionCollapse ? 'button' : undefined"
-            :aria-expanded="habitsSectionCollapse ? attentionExpanded : undefined"
+          <button
+            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1 transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            type="button"
+            :aria-expanded="attentionExpanded"
             @click="toggleSection('attention')"
           >
             <span class="flex items-center gap-3">
               <span
-                v-if="habitsSectionCollapse"
                 class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200"
                 :class="attentionExpanded ? 'rotate-180' : ''"
               >
@@ -1194,9 +1207,9 @@ function handleSaved() {
             >
               {{ needsAttentionCards.length }}
             </UBadge>
-          </component>
+          </button>
 
-          <div v-if="!habitsSectionCollapse || attentionExpanded" class="space-y-3">
+          <div v-if="attentionExpanded" class="space-y-3">
             <div v-if="needsAttentionCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <HabitSummaryCard
                 v-for="card in needsAttentionCards"
@@ -1228,17 +1241,14 @@ function handleSaved() {
         </section>
 
         <section class="space-y-3">
-          <component
-            :is="habitsSectionCollapse ? 'button' : 'div'"
-            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1"
-            :class="habitsSectionCollapse ? 'transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40' : ''"
-            :type="habitsSectionCollapse ? 'button' : undefined"
-            :aria-expanded="habitsSectionCollapse ? onTrackExpanded : undefined"
+          <button
+            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1 transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            type="button"
+            :aria-expanded="onTrackExpanded"
             @click="toggleSection('ontrack')"
           >
             <span class="flex items-center gap-3">
               <span
-                v-if="habitsSectionCollapse"
                 class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200"
                 :class="onTrackExpanded ? 'rotate-180' : ''"
               >
@@ -1256,9 +1266,9 @@ function handleSaved() {
             >
               {{ onTrackCards.length }}
             </UBadge>
-          </component>
+          </button>
 
-          <div v-if="(!habitsSectionCollapse || onTrackExpanded) && onTrackCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div v-if="onTrackExpanded && onTrackCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <HabitSummaryCard
               v-for="card in onTrackCards"
               :key="card.habit.id"
