@@ -177,8 +177,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
       class="group"
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
-        <div class="grid min-h-[2.75rem] grid-cols-[minmax(6.75rem,1fr)_minmax(8.5rem,auto)_minmax(6.75rem,1fr)] items-center gap-2">
-          <div class="flex min-w-[6.75rem] items-center justify-start" @click.stop>
+        <div class="relative min-h-[2.75rem]">
+          <div class="absolute left-0 top-1/2 flex min-w-0 -translate-y-1/2 items-center justify-start" @click.stop>
             <span
               v-if="showStatusPill"
               class="inline-flex min-w-[5.5rem] h-6 items-center justify-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
@@ -188,7 +188,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
             </span>
           </div>
 
-          <div class="flex min-h-[2.75rem] min-w-[8.5rem] items-center justify-center text-center">
+          <div class="flex min-h-[2.75rem] items-center justify-center px-[5.5rem] text-center">
             <UTooltip
               v-if="titleInfoRows.length"
               :delay-duration="0"
@@ -208,7 +208,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <span class="inline-flex max-w-full justify-center align-top">
-                <h2 class="min-w-[8.5rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+                <h2 class="min-w-[8rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
                   {{ summary.title }}
                 </h2>
               </span>
@@ -216,13 +216,13 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <h2
               v-else
-              class="min-w-[8.5rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
+              class="min-w-[8rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
             >
               {{ summary.title }}
             </h2>
           </div>
 
-          <div class="flex min-w-[6.75rem] items-center justify-end gap-2" @click.stop>
+          <div class="absolute right-0 top-1/2 flex min-w-0 -translate-y-1/2 items-center justify-end gap-2" @click.stop>
             <UBadge
               v-if="showStreak"
               color="neutral"
@@ -266,27 +266,24 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
 
           <div
-            class="grid min-h-[9.75rem] flex-1 items-stretch px-2 gap-3"
-            :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
+            class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
+            :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[2fr_1fr] gap-6'"
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 flex-1 flex-col items-center justify-center self-stretch" @click.stop>
-                  <div class="flex min-h-[0.75rem] items-end justify-center opacity-0 pointer-events-none" aria-hidden="true">
-                    <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                      {{ activeHistoryLabel }}
-                    </p>
-                  </div>
-
-                  <HabitProgressRing :ring="activeProgress.ring" :large="true" />
+                <div class="flex min-w-0 flex-1 items-center justify-center self-stretch" @click.stop>
+                  <button
+                    type="button"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :aria-label="activeHistoryLabel"
+                    @click.stop="emit('open', summary.habit.id, activeDateKey)"
+                  >
+                    <span class="whitespace-normal leading-4">{{ activeHistoryLabel }}</span>
+                  </button>
                 </div>
 
-                <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 self-stretch">
-                  <div class="flex min-h-[0.75rem] items-end justify-center">
-                    <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                      {{ activeHistoryLabel }}
-                    </p>
-                  </div>
+                <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 self-stretch" @click.stop>
+                  <HabitProgressRing :ring="activeProgress.ring" :large="true" />
 
                   <UButton
                     :label="dailyActionLabel"
@@ -300,9 +297,22 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 </div>
               </template>
 
-              <div v-else class="col-span-2 flex items-center justify-center self-stretch" @click.stop>
-                <HabitProgressRing :ring="activeProgress.ring" :large="true" />
-              </div>
+              <template v-else>
+                <div class="flex min-w-0 flex-1 items-center justify-center self-stretch" @click.stop>
+                  <button
+                    type="button"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :aria-label="activeHistoryLabel"
+                    @click.stop="emit('open', summary.habit.id, activeDateKey)"
+                  >
+                    <span class="whitespace-normal leading-4">{{ activeHistoryLabel }}</span>
+                  </button>
+                </div>
+
+                <div class="flex min-w-0 flex-1 items-center justify-center self-stretch" @click.stop>
+                  <HabitProgressRing :ring="activeProgress.ring" :large="true" />
+                </div>
+              </template>
             </template>
 
             <div
