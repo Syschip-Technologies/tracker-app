@@ -178,7 +178,17 @@ const openMarker = (marker: HabitPeriodMarker) => {
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="relative min-h-[2.25rem]">
-          <div class="flex min-h-[2.25rem] min-w-0 items-center justify-center px-10 text-center">
+          <div class="absolute left-0 top-1/2 flex -translate-y-1/2 items-center" @click.stop>
+            <span
+              v-if="showStatusPill"
+              class="inline-flex h-6 items-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+              :class="statusPillClass(summary.statusTone)"
+            >
+              {{ summary.statusLabel }}
+            </span>
+          </div>
+
+          <div class="flex min-h-[2.25rem] min-w-0 items-center justify-center px-18 text-center">
             <UTooltip
               v-if="titleInfoRows.length"
               :delay-duration="0"
@@ -213,14 +223,6 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
 
           <div class="absolute right-0 top-1/2 flex -translate-y-1/2 shrink-0 items-center gap-2" @click.stop>
-            <span
-              v-if="showStatusPill"
-              class="inline-flex h-6 items-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
-              :class="statusPillClass(summary.statusTone)"
-            >
-              {{ summary.statusLabel }}
-            </span>
-
             <UBadge
               v-if="showStreak"
               color="neutral"
