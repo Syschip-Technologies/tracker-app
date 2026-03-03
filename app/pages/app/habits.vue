@@ -1032,6 +1032,10 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentDecision
   );
   const classification = classifyHabit(habit, entries, currentStatus, progress);
+  // Give "Due today" a visible progress accent even at 0 progress.
+  if (classification.sectionKey === 'due-today' && progress.ring.tone === 'neutral') {
+    progress.ring.tone = 'warning';
+  }
   const streak = streakForHabit(habit);
   const historyItems = buildHistory(habit, entries);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
@@ -1113,13 +1117,13 @@ const expandedBySection = {
 
 function bannerToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-[color:var(--habit-glass-success-border)] bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
+    return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
   }
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-glass-warning-border)] bg-[var(--habit-glass-warning-bg)] text-[var(--habit-mark-warning)]';
+    return 'border-transparent bg-[var(--habit-glass-warning-bg)] text-[var(--habit-mark-warning)]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-glass-error-border)] bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
+    return 'border-transparent bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
   }
   return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
 }
@@ -1318,7 +1322,7 @@ function handleSaved() {
                       v-for="section in bannerPills"
                       :key="section.key"
                       type="button"
-                      class="flex items-center justify-between gap-2 rounded-xl px-3 py-1 text-left transition duration-150"
+                      class="flex h-6 items-center justify-between gap-2 rounded-full border px-2.5 text-left text-[9px] font-semibold uppercase tracking-[0.12em] transition duration-150"
                       :class="[
                         bannerToneClass(section.tone),
                         sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
@@ -1326,10 +1330,10 @@ function handleSaved() {
                       :disabled="!sectionEnabled || !section.count"
                       @click="scrollToSection(section.key)"
                     >
-                      <span class="text-[11px] font-semibold tracking-[0.04em]">
+                      <span>
                         {{ section.title }}:
                       </span>
-                      <span class="text-base font-semibold tabular-nums">
+                      <span class="tabular-nums">
                         {{ section.count }}
                       </span>
                     </button>

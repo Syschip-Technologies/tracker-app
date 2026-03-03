@@ -230,12 +230,12 @@ const openMarker = (marker: HabitPeriodMarker) => {
             </h2>
           </div>
 
-          <div class="absolute right-0 top-1/2 flex min-w-0 -translate-y-1/2 items-center justify-end gap-2" @click.stop>
+          <div class="absolute right-0 top-1/2 flex min-w-0 -translate-y-1/2 items-center justify-end gap-1.5" @click.stop>
             <UBadge
               v-if="showStreak"
               color="neutral"
               variant="outline"
-              class="flex min-w-[2.75rem] h-6 items-center justify-center rounded-full border-[color:color-mix(in_srgb,var(--ui-border)_86%,transparent)] bg-transparent px-2 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted"
+              class="flex min-w-[2.75rem] h-6 items-center justify-center rounded-full border-[color:color-mix(in_srgb,var(--ui-border)_86%,transparent)] bg-transparent px-1.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted"
             >
               <span class="inline-flex items-center gap-1">
                 <span>🔥</span>
@@ -275,11 +275,11 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
           <div
             class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
-            :class="isSingleDayLayout ? 'grid-cols-[minmax(0,1fr)_auto] gap-2' : 'grid-cols-[2fr_1fr] gap-6'"
+            :class="isSingleDayLayout ? 'grid-cols-[1fr_1fr]' : 'grid-cols-[2fr_1fr] gap-6'"
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 items-center justify-end self-stretch pr-1" @click.stop>
+                <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
                   <button
                     type="button"
                     class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -306,7 +306,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <template v-else>
-                <div class="flex min-w-0 items-center justify-end self-stretch pr-1" @click.stop>
+                <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
                   <button
                     type="button"
                     class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"

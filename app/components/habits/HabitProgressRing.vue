@@ -28,7 +28,12 @@ const excessColor = computed(() => {
   return 'var(--ui-border)';
 });
 
-const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 38%, transparent)');
+const trackColor = computed(() => {
+  if (props.ring.tone === 'success') return 'color-mix(in srgb, var(--journal-green-bg) 28%, var(--ui-border))';
+  if (props.ring.tone === 'warning') return 'color-mix(in srgb, var(--journal-yellow-bg) 32%, var(--ui-border))';
+  if (props.ring.tone === 'error') return 'color-mix(in srgb, var(--journal-red-bg) 32%, var(--ui-border))';
+  return 'color-mix(in srgb, var(--ui-border) 38%, transparent)';
+});
 const textToneClass = computed(() => {
   if (props.ring.textTone === 'success') return 'text-[var(--habit-mark-success)]';
   if (props.ring.textTone === 'error') return 'text-[var(--habit-mark-danger)]';
