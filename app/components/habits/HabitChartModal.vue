@@ -1446,12 +1446,43 @@ const hoveredBar = computed<ChartBar | null>(() => {
   return bars.value[i] ?? null;
 });
 const hoveredBarValueText = computed(() => (hoveredBar.value ? barHoverText(hoveredBar.value) : null));
+const hoveredBarValuePos = ref<{ x: number; y: number } | null>(null);
 const hoveredBarValueStyle = computed(() => {
-  const i = hoveredBarIndex.value;
-  if (i == null) return null;
-  const centerX = plotPadPx.value + (i * (barWidthPx.value + barGapPx.value)) + (barWidthPx.value / 2);
-  return { left: `${centerX}px`, top: '6px' };
+  const pos = hoveredBarValuePos.value;
+  if (!pos) return null;
+  return { left: `${pos.x}px`, top: `${pos.y}px` };
 });
+
+const updateHoveredBarValuePos = (i: number, el: HTMLElement | null) => {
+  if (!import.meta.client) return;
+  const plot = plotEl.value;
+  if (!plot || !el) {
+    hoveredBarValuePos.value = null;
+    return;
+  }
+  const inner = plot.querySelector(':scope > div.relative') as HTMLElement | null;
+  const innerRect = inner?.getBoundingClientRect();
+  const barRect = el.getBoundingClientRect();
+  if (!innerRect) {
+    hoveredBarValuePos.value = null;
+    return;
+  }
+  const x = (barRect.left - innerRect.left) + (barRect.width / 2);
+  const bar = bars.value[i];
+  const y = (bar ? yForValue(bar.actual) : 0);
+  hoveredBarValuePos.value = { x, y };
+};
+
+const onBarEnter = (i: number, event: MouseEvent) => {
+  hoveredBarIndex.value = i;
+  // Anchor tooltip to the hovered bar column (not the plot container).
+  updateHoveredBarValuePos(i, event.currentTarget as HTMLElement | null);
+};
+
+const onBarLeave = () => {
+  hoveredBarIndex.value = null;
+  hoveredBarValuePos.value = null;
+};
 
 const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
   // Only show the x-axis value when the axis is intentionally hiding labels
@@ -2446,7 +2477,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
                       <div
                         v-if="hoveredBarValueText && hoveredBarValueStyle"
-                        class="pointer-events-none absolute z-30 -translate-x-1/2"
+                        class="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full -mt-1"
                         :style="hoveredBarValueStyle"
                       >
                         <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
@@ -2464,8 +2495,8 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                          >
                             <div
                               class="relative w-full h-full flex items-end"
-                              @mouseenter="hoveredBarIndex = i"
-                              @mouseleave="hoveredBarIndex = null"
+                              @mouseenter="onBarEnter(i, $event)"
+                              @mouseleave="onBarLeave()"
                             >
                               <div
                                 class="rounded-t-xs w-full"
