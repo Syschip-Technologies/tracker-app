@@ -1232,7 +1232,8 @@ function handleSaved() {
             <div class="flex flex-col gap-2.5">
               <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-x-5 gap-y-2">
                 <div class="flex items-baseline gap-2 text-highlighted">
-                  <span class="text-[13px] font-medium">
+                  <span class="text-[13px] font-medium align-middle
+">
                     Logged Today
                   </span>
                   <span class="text-[2rem] font-semibold leading-none tracking-tight">
