@@ -24,21 +24,21 @@ const statusBadgeColor = (tone: HabitCardTone) => {
 };
 
 const cardClass = computed(() => {
-  const ringClass = (() => {
-    if (props.summary.surfaceTone === 'success') {
-      return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_82%,var(--ui-border))] ring-2 ring-[color:color-mix(in_srgb,var(--journal-green-bg)_30%,transparent)]';
-    }
-    if (props.summary.surfaceTone === 'warning') {
-      return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_88%,var(--ui-border))] ring-2 ring-[color:color-mix(in_srgb,var(--journal-yellow-bg)_34%,transparent)]';
-    }
-    if (props.summary.surfaceTone === 'error') {
-      return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_84%,var(--ui-border))] ring-2 ring-[color:color-mix(in_srgb,var(--journal-red-bg)_32%,transparent)]';
-    }
-    return 'border-[color:color-mix(in_srgb,var(--ui-border)_92%,transparent)] ring-2 ring-[color:color-mix(in_srgb,var(--ui-border)_26%,transparent)]';
-  })();
-
-  return `${ringClass} bg-[var(--habit-glass-neutral-bg)]`;
+  return 'border-default/80 bg-[var(--habit-glass-neutral-bg)]';
 });
+
+const statusPillClass = (tone: HabitCardTone) => {
+  if (tone === 'success') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_100%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-green-bg)_88%,var(--color-green-100))] text-[var(--ui-color-neutral-950)] dark:text-[var(--ui-color-neutral-950)]';
+  }
+  if (tone === 'warning') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_100%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-yellow-bg)_92%,var(--color-yellow-200))] text-[var(--ui-color-neutral-950)] dark:text-[var(--ui-color-neutral-950)]';
+  }
+  if (tone === 'error') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_100%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-red-bg)_90%,var(--color-red-200))] text-[var(--ui-color-neutral-950)] dark:text-[var(--ui-color-neutral-50)]';
+  }
+  return 'border-[color:color-mix(in_srgb,var(--ui-border)_88%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_94%,var(--ui-bg))] text-[var(--ui-text)]';
+};
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
   { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
@@ -170,7 +170,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `rounded-2xl border-2 shadow-sm ${cardClass}`,
+      root: `rounded-2xl border shadow-sm ${cardClass}`,
       body: 'p-0',
     }"
   >
@@ -214,6 +214,13 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
 
           <div class="flex shrink-0 items-center gap-2 self-center" @click.stop>
+            <span
+              class="inline-flex h-6 items-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+              :class="statusPillClass(summary.statusTone)"
+            >
+              {{ summary.statusLabel }}
+            </span>
+
             <UBadge
               v-if="showStreak"
               :color="statusBadgeColor(summary.streakTone)"
