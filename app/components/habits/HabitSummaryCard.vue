@@ -339,13 +339,14 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 <UTooltip
                   v-for="marker in activeProgress.markers"
                   :key="marker.key"
-                  :text="marker.tooltip"
+                  :text="markerInteractive(marker) ? marker.tooltip : undefined"
                   :delay-duration="0"
                   :ui="tooltipUi"
                 >
                   <button
                     type="button"
                     class="block rounded-[0.8rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="markerInteractive(marker) ? '' : 'pointer-events-none'"
                     :disabled="!markerInteractive(marker)"
                     @click.stop="openMarker(marker)"
                   >
@@ -392,13 +393,14 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 <UTooltip
                   v-for="(marker, index) in activeProgress.markers"
                   :key="marker.key"
-                  :text="marker.tooltip"
+                  :text="markerInteractive(marker) ? marker.tooltip : undefined"
                   :delay-duration="0"
                   :ui="tooltipUi"
                 >
                   <button
                     type="button"
                     class="block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="markerInteractive(marker) ? '' : 'pointer-events-none'"
                     :disabled="!markerInteractive(marker)"
                     @click.stop="openMarker(marker)"
                   >

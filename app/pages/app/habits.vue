@@ -1187,7 +1187,7 @@ function handleSaved() {
 
 <template>
   <section>
-    <div class="space-y-6 py-8">
+    <div class="space-y-6">
       <div v-if="loading" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         <USkeleton
           v-for="index in skeletonCards"
@@ -1225,94 +1225,103 @@ function handleSaved() {
         <div class="flex justify-center">
           <UCard
             :ui="{
-              root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              root: 'w-fit max-w-full overflow-hidden rounded-md border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
               body: 'px-4 py-3.5 sm:px-5 sm:py-4'
             }"
           >
-            <div class="flex flex-col gap-3">
-              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15">
-                <div class="flex items-center gap-2 text-highlighted">
-                  <span class="text-md font-medium">
-                    Logged Today:
-                  </span>
-                  <span class="text-2xl font-semibold leading-none tracking-tight">
-                    {{ loggedTodayCount }}
-                    <span class="text-2xl text-muted">/ {{ loggedTodayTotal }}</span>
-                  </span>
-                </div>
-
-                <div class="flex max-w-[14.5rem] flex-wrap items-center justify-center gap-2">
-                  <button
-                    v-for="section in bannerPills"
-                    :key="section.key"
-                    type="button"
-                    class="flex items-center justify-between gap-2 rounded-xl px-3 py-1 text-left transition duration-150"
-                    :class="[
-                      bannerToneClass(section.tone),
-                      sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
-                    ]"
-                    :disabled="!sectionEnabled || !section.count"
-                    @click="scrollToSection(section.key)"
-                  >
-                    <span class="text-[11px] font-semibold tracking-[0.04em]">
-                      {{ section.title }}:
-                    </span>
-                    <span class="text-base font-semibold tabular-nums">
-                      {{ section.count }}
-                    </span>
-                  </button>
-                </div>
+            <div class="flex items-stretch gap-4">
+              <div class="flex min-w-[8.75rem] items-center justify-center px-2 text-center">
+                <span class="flex flex-col items-center text-sm font-semibold leading-4 tracking-[0.08em] text-highlighted">
+                  <span>Daily</span>
+                  <span>Snapshot</span>
+                </span>
               </div>
 
-              <div class="border-t border-[color:var(--habit-banner-divider)] pt-2">
-                <div class="flex items-center justify-center gap-3">
-                  <div class="h-4 w-px bg-[color:var(--habit-banner-divider)]" />
+              <div class="w-px self-stretch bg-[color:var(--habit-banner-divider)]" />
 
-                  <UTooltip
-                    v-if="useLoggedTodayFallback && loggedTodayTotal"
-                    :text="`${loggedTodayPercent}% logged today`"
-                    :delay-duration="0"
-                    :content="{ side: 'top', align: 'center', sideOffset: 8 }"
-                  >
-                    <div
-                      class="grid items-center"
-                      :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.35rem, 0.85vw, 0.8rem)' }"
+              <div class="flex flex-col gap-3">
+                <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15">
+                  <div class="flex items-center gap-2 text-highlighted">
+                    <span class="text-md font-medium">
+                      Logged Today:
+                    </span>
+                    <span class="text-2xl font-semibold leading-none tracking-tight">
+                      {{ loggedTodayCount }}
+                      <span class="text-2xl text-muted">/ {{ loggedTodayTotal }}</span>
+                    </span>
+                  </div>
+
+                  <div class="flex max-w-[14.5rem] flex-wrap items-center justify-center gap-2 ">
+                    <button
+                      v-for="section in bannerPills"
+                      :key="section.key"
+                      type="button"
+                      class="flex items-center justify-between gap-2 rounded-xl px-3 py-1 text-left transition duration-150"
+                      :class="[
+                        bannerToneClass(section.tone),
+                        sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
+                      ]"
+                      :disabled="!sectionEnabled || !section.count"
+                      @click="scrollToSection(section.key)"
+                    >
+                      <span class="text-[11px] font-semibold tracking-[0.04em]">
+                        {{ section.title }}:
+                      </span>
+                      <span class="text-base font-semibold tabular-nums">
+                        {{ section.count }}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="border-t border-[color:var(--habit-banner-divider)] pt-4">
+                  <div class="flex items-center justify-center gap-3">
+                    <UTooltip
+                      v-if="useLoggedTodayFallback && loggedTodayTotal"
+                      :text="`${loggedTodayPercent}% logged today`"
+                      :delay-duration="0"
+                      :content="{ side: 'top', align: 'center', sideOffset: 8 }"
                     >
                       <div
-                        v-for="index in 10"
-                        :key="`logged-fallback-${index}`"
-                        class="relative flex h-2.5 items-center justify-center"
+                        class="grid items-center"
+                        :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.35rem, 0.85vw, 0.8rem)' }"
                       >
                         <div
-                          v-if="index > 1"
-                          class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
-                        />
-                        <div
-                          v-if="index < 10"
-                          class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
-                        />
-                        <div
-                          class="relative size-2.5 rounded-full border border-[color:var(--habit-banner-dot-border)]"
-                          :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
-                        />
+                          v-for="index in 10"
+                          :key="`logged-fallback-${index}`"
+                          class="relative flex h-2.5 items-center justify-center"
+                        >
+                          <div
+                            v-if="index > 1"
+                            class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                          />
+                          <div
+                            v-if="index < 10"
+                            class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                          />
+                          <div
+                            class="relative size-2.5 rounded-full border border-[color:var(--habit-banner-dot-border)]"
+                            :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </UTooltip>
+                    </UTooltip>
 
-                  <div
-                    v-else
-                    class="grid items-center"
-                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayStatuses.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
-                  >
                     <div
-                      v-for="item in loggedTodayStatuses"
-                      :key="item.habitId"
-                      class="flex items-center justify-center"
+                      v-else
+                      class="grid items-center"
+                      :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayStatuses.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
                     >
                       <div
-                        class="size-2 rounded-full border"
-                        :class="item.logged ? 'border-[color:var(--habit-banner-dot-border)] bg-[var(--journal-green-bg)]' : 'border-[color:var(--habit-banner-dot-border)] bg-[var(--ui-bg)]'"
-                      />
+                        v-for="item in loggedTodayStatuses"
+                        :key="item.habitId"
+                        class="flex items-center justify-center"
+                      >
+                        <div
+                          class="size-2 rounded-full border"
+                          :class="item.logged ? 'border-[color:var(--habit-banner-dot-border)] bg-[var(--journal-green-bg)]' : 'border-[color:var(--habit-banner-dot-border)] bg-[var(--ui-bg)]'"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
