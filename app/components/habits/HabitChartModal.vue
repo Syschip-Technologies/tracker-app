@@ -702,11 +702,21 @@ const recomputeBarLayout = () => {
   }
 
   const cs = getComputedStyle(varsEl);
-  const barW = Number.parseFloat(cs.getPropertyValue('--bar-w')) || 12;
-  const plotPad = Number.parseFloat(cs.getPropertyValue('--plot-pad')) || 12;
+  const gridEl = varsEl.querySelector('.grid.grid-flow-col') as HTMLElement | null;
+  const gridCs = gridEl ? getComputedStyle(gridEl) : null;
+  const padL = gridCs ? Number.parseFloat(gridCs.paddingLeft) || 0 : 0;
+  const padR = gridCs ? Number.parseFloat(gridCs.paddingRight) || 0 : 0;
+  const plotPad = Math.max(0, padL, padR, Number.parseFloat(cs.getPropertyValue('--plot-pad')) || 0) || 12;
+
+  let barW = Number.parseFloat(cs.getPropertyValue('--bar-w')) || 12;
+  const sample = gridEl?.firstElementChild as HTMLElement | null;
+  const measuredW = sample?.getBoundingClientRect().width ?? 0;
+  if (measuredW > 0) barW = measuredW;
+
   barWidthPx.value = barW;
   plotPadPx.value = plotPad;
-  const available = Math.max(0, viewportEl.clientWidth - 2 * plotPad);
+
+  const available = Math.max(0, viewportEl.clientWidth - padL - padR);
   const barOnlyWidth = n * barW;
   const minContentWidth = barOnlyWidth + (Math.max(0, n - 1) * MIN_BAR_GAP_PX);
 
@@ -720,6 +730,20 @@ const recomputeBarLayout = () => {
   const gap = Math.min(MAX_BAR_GAP_PX, Math.max(MIN_BAR_GAP_PX, Math.floor(gapFill)));
   barGapPx.value = gap;
   barJustify.value = 'center';
+
+  // Guard: if we still overflow after layout (e.g. due to CSS rounding / padding),
+  // clamp to the minimum gap before allowing horizontal scrolling.
+  if (gap > MIN_BAR_GAP_PX) {
+    requestAnimationFrame(() => {
+      const el = scrollEl.value;
+      if (!el) return;
+      const scrollable = el.scrollWidth > el.clientWidth + 1;
+      if (scrollable) {
+        barGapPx.value = MIN_BAR_GAP_PX;
+        barJustify.value = 'start';
+      }
+    });
+  }
 };
 
 const barJustifyClass = computed(() => (barJustify.value === 'start' ? 'justify-start' : 'justify-center'));
