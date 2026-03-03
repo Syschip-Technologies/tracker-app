@@ -177,22 +177,22 @@ const openMarker = (marker: HabitPeriodMarker) => {
       class="group"
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
-        <div class="relative min-h-[2.25rem]">
-          <div class="absolute left-0 top-1/2 flex -translate-y-1/2 items-center" @click.stop>
+        <div class="grid min-h-[2.75rem] grid-cols-[minmax(6.75rem,1fr)_minmax(8.5rem,auto)_minmax(6.75rem,1fr)] items-center gap-2">
+          <div class="flex min-w-[6.75rem] items-center justify-start" @click.stop>
             <span
               v-if="showStatusPill"
-              class="inline-flex h-6 items-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+              class="inline-flex min-w-[5.5rem] h-6 items-center justify-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
               :class="statusPillClass(summary.statusTone)"
             >
               {{ summary.statusLabel }}
             </span>
           </div>
 
-          <div class="flex min-h-[2.25rem] min-w-0 items-center justify-center px-18 text-center">
+          <div class="flex min-h-[2.75rem] min-w-[8.5rem] items-center justify-center text-center">
             <UTooltip
               v-if="titleInfoRows.length"
               :delay-duration="0"
-              :content="{ side: 'right', align: 'start', sideOffset: 8 }"
+              :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
               :ui="tooltipUi"
             >
               <template #content>
@@ -208,7 +208,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <span class="inline-flex max-w-full justify-center align-top">
-                <h2 class="min-w-0 whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+                <h2 class="min-w-[8.5rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
                   {{ summary.title }}
                 </h2>
               </span>
@@ -216,18 +216,18 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <h2
               v-else
-              class="min-w-0 whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
+              class="min-w-[8.5rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
             >
               {{ summary.title }}
             </h2>
           </div>
 
-          <div class="absolute right-0 top-1/2 flex -translate-y-1/2 shrink-0 items-center gap-2" @click.stop>
+          <div class="flex min-w-[6.75rem] items-center justify-end gap-2" @click.stop>
             <UBadge
               v-if="showStreak"
               color="neutral"
               variant="outline"
-              class="flex h-6 items-center rounded-full border-[color:color-mix(in_srgb,var(--ui-border)_86%,transparent)] bg-transparent px-2 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted"
+              class="flex min-w-[2.75rem] h-6 items-center justify-center rounded-full border-[color:color-mix(in_srgb,var(--ui-border)_86%,transparent)] bg-transparent px-2 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted"
             >
               <span class="inline-flex items-center gap-1">
                 <span>🔥</span>
@@ -244,7 +244,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 color="neutral"
                 variant="ghost"
                 size="xs"
-                class="size-7"
+                class="size-7 min-w-[1.75rem] p-0 flex items-center justify-center [&_svg]:mx-auto"
                 :loading="deleting"
                 :disabled="deleting"
               />
@@ -304,24 +304,6 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 <HabitProgressRing :ring="activeProgress.ring" :large="true" />
               </div>
             </template>
-
-            <div
-              v-else
-              class="flex flex-col items-center justify-center gap-4 self-stretch"
-              @click.stop
-            >
-              <HabitProgressRing :ring="activeProgress.ring" :large="false" />
-
-              <UButton
-                v-if="showPrimaryAction"
-                :label="summary.primaryActionLabel"
-                color="primary"
-                variant="soft"
-                size="xs"
-                class="h-8 justify-center rounded-full px-4 text-center text-xs font-medium whitespace-normal"
-                @click="emit('open', summary.habit.id)"
-              />
-            </div>
 
             <div
               v-if="!isSingleDayLayout"
@@ -431,6 +413,24 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </button>
                 </UTooltip>
               </div>
+            </div>
+
+            <div
+              v-if="!isSingleDayLayout"
+              class="flex flex-col items-center justify-center gap-4 self-stretch"
+              @click.stop
+            >
+              <HabitProgressRing :ring="activeProgress.ring" :large="false" />
+
+              <UButton
+                v-if="showPrimaryAction"
+                :label="summary.primaryActionLabel"
+                color="primary"
+                variant="soft"
+                size="xs"
+                class="h-8 justify-center rounded-full px-4 text-center text-xs font-medium whitespace-normal"
+                @click="emit('open', summary.habit.id)"
+              />
             </div>
           </div>
 
