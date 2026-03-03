@@ -6,10 +6,10 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 
 - Rules + working method: `AGENTS.md`
 - Ticket requirements: `tickets/T####__*.md`
-- Slot-specific runtime + end-process checklist (auto-generated): `_ops/codex-home/<wN>/AGENTS.override.md`
+- Slot-specific runtime + end-process checklist (auto-generated when a slot is assigned a ticket): `_ops/codex-home/<wN>/AGENTS.override.md` (refresh via `./scripts/agent init` or `./scripts/agent start <wN> <T####>`)
 - Dev logs:
   - Integration checkout dev server: `dev_logs.log`
-  - Slot dev servers: `_ops/dev_logs/<wN>.log`
+  - Slot dev servers (written by `./scripts/agent dev <wN>`): `_ops/dev_logs/<wN>.log`
 
 ## Views (routes → entry files → key components)
 
