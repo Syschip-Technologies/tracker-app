@@ -115,24 +115,13 @@ type RowVisual = {
   centerY: number;
   items: YearVisual[];
 };
-type RibbonRect = {
+type PhaseStrokePath = {
   id: string;
   phaseId: string;
   phaseTitle: string;
-  fill: string;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  tooltipX: number;
-  tooltipY: number;
-};
-type RibbonPath = {
-  id: string;
-  phaseId: string;
-  phaseTitle: string;
-  fill: string;
   d: string;
+  stroke: string;
+  strokeWidth: number;
   tooltipX: number;
   tooltipY: number;
 };
@@ -172,7 +161,10 @@ const EVENT_PILL_MAX_WIDTH_PX = 156;
 const EVENT_PILL_GAP_PX = 8;
 const EVENT_GROUP_MIN_WIDTH_PX = 56;
 const EXPANDED_MIN_WIDTH_PX = 140;
-const PHASE_TRANSITION_STUB_HEIGHT_PX = 3.5;
+const MAX_PHASE_PIPES = 3;
+const PHASE_PIPE_HEIGHT_PX = 9;
+const PHASE_PIPE_GAP_PX = 4;
+const PHASE_PIPE_TRANSITION_PX = 12;
 const HOVERCARD_WIDTH_PX = 224;
 const TRACK_GRADIENT_TOP = 'rgba(226, 230, 235, 0.94)';
 const TRACK_GRADIENT_BOTTOM = 'rgba(208, 214, 221, 0.94)';
@@ -247,9 +239,9 @@ const phaseColorValue = (colorKey: string | null | undefined) => {
 const phaseFill = (phase: MilestonePhase, activeId: string | null) => {
   const base = phaseColorValue(phase.colorKey);
   if (activeId && activeId !== phase.id) {
-    return `color-mix(in srgb, ${base} 68%, white 32%)`;
+    return `color-mix(in srgb, ${base} 78%, white 22%)`;
   }
-  return `color-mix(in srgb, ${base} 88%, white 12%)`;
+  return `color-mix(in srgb, ${base} 96%, white 4%)`;
 };
 
 const years = computed<TimelineYear[]>(() => {
@@ -385,84 +377,29 @@ function capsuleBackgroundForPhase(phase: MilestonePhase | null) {
   return `color-mix(in srgb, ${phaseColorValue(phase.colorKey)} 24%, rgba(255,255,255,0.14) 76%)`;
 }
 
-function laneLayout(count: number) {
-  if (count <= 1) {
-    return { height: 14, offsets: [0] };
-  }
-  if (count === 2) {
-    return { height: 8, offsets: [-5, 5] };
-  }
-  return { height: 6, offsets: [-8, 0, 8] };
+function pipeOffsets(count: number) {
+  if (count <= 1) return [0];
+  const step = PHASE_PIPE_HEIGHT_PX + PHASE_PIPE_GAP_PX;
+  if (count === 2) return [-step / 2, step / 2];
+  return [-step, 0, step];
 }
 
-function bandForPhase(activePhases: MilestonePhase[], phaseId: string, centerY: number) {
-  const index = activePhases.findIndex((phase) => phase.id === phaseId);
-  if (index === -1) return null;
-  const layout = laneLayout(activePhases.length);
-  const offset = layout.offsets[index] ?? 0;
-  const height = layout.height;
-  return {
-    centerY: centerY + offset,
-    height,
-    top: centerY + offset - (height / 2)
-  };
+function clampPhaseIds(ids: string[]) {
+  return ids.slice(0, MAX_PHASE_PIPES);
 }
 
-function bandOrStub(activePhases: MilestonePhase[], phaseId: string, centerY: number) {
-  return bandForPhase(activePhases, phaseId, centerY) ?? {
-    centerY,
-    height: PHASE_TRANSITION_STUB_HEIGHT_PX,
-    top: centerY - (PHASE_TRANSITION_STUB_HEIGHT_PX / 2)
-  };
-}
+function stablePhaseIdOrder(prev: string[], active: MilestonePhase[]) {
+  const activeIds = clampPhaseIds(active.map((phase) => phase.id));
+  if (activeIds.length <= 1) return activeIds;
 
-function buildTubePath(
-  startX: number,
-  startY: number,
-  startHeight: number,
-  endX: number,
-  endY: number,
-  endHeight: number,
-  control1X: number,
-  control2X: number
-) {
-  if (startHeight <= 0 && endHeight <= 0) return '';
+  const kept = prev.filter((id) => activeIds.includes(id));
+  const nextSet = new Set(kept);
+  const added = active
+    .filter((phase) => activeIds.includes(phase.id) && !nextSet.has(phase.id))
+    .sort(phaseSort)
+    .map((phase) => phase.id);
 
-  if (startHeight <= 0) {
-    const endTop = endY - (endHeight / 2);
-    const endBottom = endY + (endHeight / 2);
-    return [
-      `M ${startX} ${startY}`,
-      `C ${control1X} ${startY}, ${control2X} ${endTop}, ${endX} ${endTop}`,
-      `L ${endX} ${endBottom}`,
-      `C ${control2X} ${endBottom}, ${control1X} ${startY}, ${startX} ${startY}`,
-      'Z'
-    ].join(' ');
-  }
-
-  if (endHeight <= 0) {
-    const startTop = startY - (startHeight / 2);
-    const startBottom = startY + (startHeight / 2);
-    return [
-      `M ${startX} ${startTop}`,
-      `C ${control1X} ${startTop}, ${control2X} ${endY}, ${endX} ${endY}`,
-      `L ${endX} ${endY}`,
-      `C ${control2X} ${endY}, ${control1X} ${startBottom}, ${startX} ${startBottom}`,
-      'Z'
-    ].join(' ');
-  }
-
-  const startTop = startY - (startHeight / 2);
-  const startBottom = startY + (startHeight / 2);
-  const endTop = endY - (endHeight / 2);
-  const endBottom = endY + (endHeight / 2);
-  return [
-    `M ${startX} ${startTop}`,
-    `C ${control1X} ${startTop}, ${control2X} ${endTop}, ${endX} ${endTop}`,
-    `L ${endX} ${endBottom}`,
-    `C ${control2X} ${endBottom}, ${control1X} ${startBottom}, ${startX} ${startBottom}`,
-    'Z'
-  ].join(' ');
+  return clampPhaseIds([...kept, ...added]);
 }
 
 const yearDrafts = computed<YearDraft[]>(() => {
@@ -730,195 +667,182 @@ const rowSlices = computed(() => {
   });
 });
 
-const ribbonRects = computed<RibbonRect[]>(() => {
-  const pieces: RibbonRect[] = [];
-  rowSlices.value.forEach(({ slices, row }) => {
-    type Run = {
-      phase: MilestonePhase;
-      left: number;
-      right: number;
-      centerY: number;
-      height: number;
-    };
-
-    const activeRuns = new Map<string, Run>();
-    const flushRun = (phaseId: string) => {
-      const run = activeRuns.get(phaseId);
-      if (!run) return;
-      pieces.push({
-        id: `run-${row.rowIndex}-${phaseId}-${run.left}-${run.right}`,
-        phaseId,
-        phaseTitle: run.phase.title,
-        fill: phaseFill(run.phase, activePhaseFocusId.value),
-        left: run.left,
-        top: run.centerY - (run.height / 2),
-        width: Math.max(1, run.right - run.left),
-        height: run.height,
-        tooltipX: run.left + ((run.right - run.left) / 2),
-        tooltipY: run.centerY - (run.height / 2) - 10
-      });
-      activeRuns.delete(phaseId);
-    };
-
+const slicePhaseOrderById = computed(() => {
+  const out = new Map<string, string[]>();
+  let prev: string[] = [];
+  rowSlices.value.forEach(({ slices }) => {
     slices.forEach((slice) => {
-      const slicePhaseIds = new Set(slice.activePhases.map((phase) => phase.id));
-      for (const phaseId of [...activeRuns.keys()]) {
-        if (!slicePhaseIds.has(phaseId)) {
-          flushRun(phaseId);
+      const order = stablePhaseIdOrder(prev, slice.activePhases);
+      out.set(slice.id, order);
+      prev = order;
+    });
+  });
+  return out;
+});
+
+function phaseIdsForSlice(slice: FlowSlice) {
+  return slicePhaseOrderById.value.get(slice.id) ?? [];
+}
+
+function phaseCenterYForSlice(row: RowVisual, slice: FlowSlice, phaseId: string) {
+  const ids = phaseIdsForSlice(slice);
+  const index = ids.indexOf(phaseId);
+  if (index === -1) return null;
+  const offsets = pipeOffsets(ids.length);
+  return row.centerY + (offsets[index] ?? 0);
+}
+
+const sharedTurnPhaseIdsByRowIndex = computed(() => {
+  const out = new Map<number, string[]>();
+  for (let rowIndex = 0; rowIndex < rowSlices.value.length - 1; rowIndex += 1) {
+    const current = rowSlices.value[rowIndex];
+    const next = rowSlices.value[rowIndex + 1];
+    if (!current || !next) continue;
+    const endSlice = current.slices[current.slices.length - 1];
+    const startSlice = next.slices[0];
+    if (!endSlice || !startSlice) continue;
+    const endOrder = phaseIdsForSlice(endSlice);
+    const startOrder = phaseIdsForSlice(startSlice);
+    const shared = endOrder.filter((id) => startOrder.includes(id));
+    out.set(rowIndex, clampPhaseIds(shared));
+  }
+  return out;
+});
+
+function transitionWidthPx(current: FlowSlice, next: FlowSlice) {
+  const currentWidth = Math.abs(current.right - current.left);
+  const nextWidth = Math.abs(next.right - next.left);
+  const max = Math.max(6, Math.min(PHASE_PIPE_TRANSITION_PX, currentWidth * 0.45, nextWidth * 0.45));
+  return Math.floor(max);
+}
+
+const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
+  const paths: PhaseStrokePath[] = [];
+  const phaseList = props.phases ?? [];
+
+  const buildPathForPhase = (phase: MilestonePhase) => {
+    const phaseId = phase.id;
+    const parts: string[] = [];
+    let activeRun = false;
+    let carryStartX: number | null = null;
+    let incomingTurnY: number | null = null;
+
+    for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
+      const { row, slices } = rowSlices.value[rowIndex]!;
+      const dirSign = row.direction === 'ltr' ? 1 : -1;
+      const isLastRow = rowIndex === rowSlices.value.length - 1;
+      const nextRow = !isLastRow ? rowSlices.value[rowIndex + 1]?.row : null;
+      const sharedTurnIds = !isLastRow ? (sharedTurnPhaseIdsByRowIndex.value.get(rowIndex) ?? []) : [];
+      const sharedTurnIndex = sharedTurnIds.indexOf(phaseId);
+      const hasTurnArc = !isLastRow && sharedTurnIndex !== -1 && nextRow != null;
+
+      carryStartX = null;
+
+      for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
+        const slice = slices[sliceIndex]!;
+        const y = phaseCenterYForSlice(row, slice, phaseId);
+        if (y == null) {
+          activeRun = false;
+          incomingTurnY = null;
+          carryStartX = null;
+          continue;
         }
+
+        const xStart = row.direction === 'ltr' ? slice.left : slice.right;
+        const xEnd = row.direction === 'ltr' ? slice.right : slice.left;
+        let startX = carryStartX ?? xStart;
+        carryStartX = null;
+
+        if (!activeRun) {
+          if (incomingTurnY != null) {
+            parts.push(`M ${xStart} ${incomingTurnY}`);
+            activeRun = true;
+          } else {
+            parts.push(`M ${startX} ${y}`);
+            activeRun = true;
+          }
+        }
+
+        if (incomingTurnY != null) {
+          if (Math.abs(incomingTurnY - y) > 0.25) {
+            const wIn = Math.max(6, Math.min(PHASE_PIPE_TRANSITION_PX, Math.abs(slice.right - slice.left) * 0.4));
+            const targetX = xStart + (dirSign * (wIn / 2));
+            const c1x = xStart + (dirSign * (wIn * 0.2));
+            const c2x = xStart + (dirSign * (wIn * 0.6));
+            parts.push(`C ${c1x} ${incomingTurnY}, ${c2x} ${y}, ${targetX} ${y}`);
+            startX = targetX;
+          } else {
+            startX = xStart;
+          }
+          incomingTurnY = null;
+        }
+
+        parts.push(`L ${startX} ${y}`);
+
+        const nextSlice = slices[sliceIndex + 1];
+        const yNext = nextSlice ? phaseCenterYForSlice(row, nextSlice, phaseId) : null;
+        const isLastSlice = sliceIndex === slices.length - 1;
+
+        if (yNext != null && Math.abs(yNext - y) > 0.25) {
+          const w = transitionWidthPx(slice, nextSlice!);
+          const boundaryX = xEnd;
+          const endAdj = boundaryX - (dirSign * (w / 2));
+          const nextAdj = boundaryX + (dirSign * (w / 2));
+          parts.push(`L ${endAdj} ${y}`);
+          parts.push(`C ${boundaryX} ${y}, ${boundaryX} ${yNext}, ${nextAdj} ${yNext}`);
+          carryStartX = nextAdj;
+          continue;
+        }
+
+        if (isLastSlice && hasTurnArc) {
+          const offsets = pipeOffsets(sharedTurnIds.length);
+          const yTurnRow = row.centerY + (offsets[sharedTurnIndex] ?? 0);
+          if (Math.abs(yTurnRow - y) > 0.25) {
+            const w = Math.max(8, Math.min(PHASE_PIPE_TRANSITION_PX, Math.abs(slice.right - slice.left) * 0.4));
+            const endAdj = xEnd - (dirSign * w);
+            const c1x = endAdj + (dirSign * (w * 0.45));
+            const c2x = xEnd - (dirSign * (w * 0.15));
+            parts.push(`L ${endAdj} ${y}`);
+            parts.push(`C ${c1x} ${y}, ${c2x} ${yTurnRow}, ${xEnd} ${yTurnRow}`);
+          } else {
+            parts.push(`L ${xEnd} ${y}`);
+          }
+
+          const yTurnNext = nextRow!.centerY + (offsets[sharedTurnIndex] ?? 0);
+          const sweep = row.direction === 'ltr' ? 1 : 0;
+          parts.push(`A ${TURN_RADIUS_PX} ${TURN_RADIUS_PX} 0 0 ${sweep} ${xEnd} ${yTurnNext}`);
+          incomingTurnY = yTurnNext;
+          activeRun = true;
+          continue;
+        }
+
+        parts.push(`L ${xEnd} ${y}`);
       }
 
-      slice.activePhases.forEach((phase) => {
-        const band = bandForPhase(slice.activePhases, phase.id, row.centerY);
-        if (!band) return;
-        const existing = activeRuns.get(phase.id);
-        if (!existing) {
-          activeRuns.set(phase.id, {
-            phase,
-            left: slice.left,
-            right: slice.right,
-            centerY: band.centerY,
-            height: band.height
-          });
-          return;
-        }
-
-        const sameLane = Math.abs(existing.centerY - band.centerY) < 0.25 && Math.abs(existing.height - band.height) < 0.25;
-        if (!sameLane) {
-          flushRun(phase.id);
-          activeRuns.set(phase.id, {
-            phase,
-            left: slice.left,
-            right: slice.right,
-            centerY: band.centerY,
-            height: band.height
-          });
-          return;
-        }
-
-        existing.left = Math.min(existing.left, slice.left);
-        existing.right = Math.max(existing.right, slice.right);
-      });
-    });
-
-    for (const phaseId of [...activeRuns.keys()]) {
-      flushRun(phaseId);
+      if (!hasTurnArc) {
+        incomingTurnY = null;
+      }
     }
+
+    const d = parts.join(' ');
+    if (!d) return null;
+    return {
+      id: `phase-${phaseId}`,
+      phaseId,
+      phaseTitle: phase.title,
+      d,
+      stroke: phaseFill(phase, activePhaseFocusId.value),
+      strokeWidth: PHASE_PIPE_HEIGHT_PX,
+      tooltipX: 0,
+      tooltipY: 0
+    } satisfies PhaseStrokePath;
+  };
+
+  phaseList.forEach((phase) => {
+    const built = buildPathForPhase(phase);
+    if (built) paths.push(built);
   });
-  return pieces;
-});
 
-const ribbonSameRowPaths = computed<RibbonPath[]>(() => {
-  const paths: RibbonPath[] = [];
-  rowSlices.value.forEach(({ slices, row }) => {
-    for (let index = 0; index < slices.length - 1; index += 1) {
-      const current = slices[index]!;
-      const next = slices[index + 1]!;
-      const startX = row.direction === 'ltr' ? current.right : current.left;
-      const endX = row.direction === 'ltr' ? next.left : next.right;
-      const gap = Math.abs(endX - startX);
-      if (gap < 2) continue;
-
-      const phaseIds = [...new Set([
-        ...current.activePhases.map((phase) => phase.id),
-        ...next.activePhases.map((phase) => phase.id)
-      ])];
-
-      phaseIds.forEach((phaseId) => {
-        const phase = props.phases.find((item) => item.id === phaseId);
-        if (!phase) return;
-        const currentActualBand = bandForPhase(current.activePhases, phaseId, row.centerY);
-        const nextActualBand = bandForPhase(next.activePhases, phaseId, row.centerY);
-        if (!currentActualBand && !nextActualBand) return;
-        if (
-          currentActualBand &&
-          nextActualBand &&
-          Math.abs(currentActualBand.centerY - nextActualBand.centerY) < 0.25 &&
-          Math.abs(currentActualBand.height - nextActualBand.height) < 0.25
-        ) {
-          return;
-        }
-
-        const currentBand = bandOrStub(current.activePhases, phaseId, row.centerY);
-        const nextBand = bandOrStub(next.activePhases, phaseId, row.centerY);
-        const effectiveGap = Math.max(gap, 8);
-        const control1X = row.direction === 'ltr' ? startX + (effectiveGap * 0.45) : startX - (effectiveGap * 0.45);
-        const control2X = row.direction === 'ltr' ? endX - (effectiveGap * 0.45) : endX + (effectiveGap * 0.45);
-        const d = buildTubePath(
-          startX,
-          currentBand.centerY,
-          currentBand.height,
-          endX,
-          nextBand.centerY,
-          nextBand.height,
-          control1X,
-          control2X
-        );
-        if (!d) return;
-        paths.push({
-          id: `${current.id}-${next.id}-${phaseId}-path`,
-          phaseId,
-          phaseTitle: phase.title,
-          fill: phaseFill(phase, activePhaseFocusId.value),
-          d,
-          tooltipX: (startX + endX) / 2,
-          tooltipY: Math.min(currentBand.centerY, nextBand.centerY) - 18
-        });
-      });
-    }
-  });
-  return paths;
-});
-
-const ribbonTurnPaths = computed<RibbonPath[]>(() => {
-  const paths: RibbonPath[] = [];
-  for (let rowIndex = 0; rowIndex < packedRows.value.length - 1; rowIndex += 1) {
-    const row = packedRows.value[rowIndex]!;
-    const nextRow = packedRows.value[rowIndex + 1]!;
-    const currentSlices = rowSlices.value[rowIndex]?.slices ?? [];
-    const nextSlices = rowSlices.value[rowIndex + 1]?.slices ?? [];
-    const currentEdge = currentSlices[currentSlices.length - 1];
-    const nextEdge = nextSlices[0];
-    if (!currentEdge || !nextEdge) continue;
-
-    const startX = row.direction === 'ltr' ? currentEdge.right : currentEdge.left;
-    const endX = nextRow.direction === 'ltr' ? nextEdge.left : nextEdge.right;
-    const controlX = row.direction === 'ltr' ? Math.max(startX, endX) + TURN_RADIUS_PX : Math.min(startX, endX) - TURN_RADIUS_PX;
-    const phaseIds = [...new Set([
-      ...currentEdge.activePhases.map((phase) => phase.id),
-      ...nextEdge.activePhases.map((phase) => phase.id)
-    ])];
-
-    phaseIds.forEach((phaseId) => {
-      const phase = props.phases.find((item) => item.id === phaseId);
-      if (!phase) return;
-      const currentActualBand = bandForPhase(currentEdge.activePhases, phaseId, row.centerY);
-      const nextActualBand = bandForPhase(nextEdge.activePhases, phaseId, nextRow.centerY);
-      if (!currentActualBand && !nextActualBand) return;
-      const currentBand = bandOrStub(currentEdge.activePhases, phaseId, row.centerY);
-      const nextBand = bandOrStub(nextEdge.activePhases, phaseId, nextRow.centerY);
-      const d = buildTubePath(
-        startX,
-        currentBand.centerY,
-        currentBand.height,
-        endX,
-        nextBand.centerY,
-        nextBand.height,
-        controlX,
-        controlX
-      );
-      if (!d) return;
-      paths.push({
-        id: `turn-${row.rowIndex}-${nextRow.rowIndex}-${phaseId}`,
-        phaseId,
-        phaseTitle: phase.title,
-        fill: phaseFill(phase, activePhaseFocusId.value),
-        d,
-        tooltipX: controlX,
-        tooltipY: Math.min(currentBand.centerY, nextBand.centerY) - 18
-      });
-    });
-  }
   return paths;
 });
 
@@ -1198,43 +1122,30 @@ onBeforeUnmount(() => {
           stroke-linejoin="round"
         />
 
-        <path
-          v-for="path in ribbonTurnPaths"
-          :key="path.id"
-          :d="path.d"
-          :fill="path.fill"
-          class="cursor-pointer transition-opacity"
-          @mouseenter="showPhaseTooltip($event, path.phaseId, path.phaseTitle)"
-          @mousemove="movePhaseTooltip($event)"
-          @mouseleave="clearPhaseTooltip"
-        />
+        <g v-for="path in phaseStrokePaths" :key="path.id">
+          <path
+            :d="path.d"
+            fill="none"
+            :stroke="path.stroke"
+            :stroke-width="path.strokeWidth"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="transition-opacity"
+          />
 
-        <path
-          v-for="path in ribbonSameRowPaths"
-          :key="path.id"
-          :d="path.d"
-          :fill="path.fill"
-          class="cursor-pointer transition-opacity"
-          @mouseenter="showPhaseTooltip($event, path.phaseId, path.phaseTitle)"
-          @mousemove="movePhaseTooltip($event)"
-          @mouseleave="clearPhaseTooltip"
-        />
-
-        <rect
-          v-for="piece in ribbonRects"
-          :key="piece.id"
-          :x="piece.left"
-          :y="piece.top"
-          :width="piece.width"
-          :height="piece.height"
-          :fill="piece.fill"
-          rx="999"
-          ry="999"
-          class="cursor-pointer transition-opacity"
-          @mouseenter="showPhaseTooltip($event, piece.phaseId, piece.phaseTitle)"
-          @mousemove="movePhaseTooltip($event)"
-          @mouseleave="clearPhaseTooltip"
-        />
+          <path
+            :d="path.d"
+            fill="none"
+            stroke="transparent"
+            :stroke-width="path.strokeWidth + 14"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="cursor-pointer"
+            @mouseenter="showPhaseTooltip($event, path.phaseId, path.phaseTitle)"
+            @mousemove="movePhaseTooltip($event)"
+            @mouseleave="clearPhaseTooltip"
+          />
+        </g>
       </svg>
 
       <div
