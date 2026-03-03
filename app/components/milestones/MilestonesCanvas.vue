@@ -705,14 +705,12 @@ const yearVisuals = computed(() => packedRows.value.flatMap((row) => row.items))
 const turnYearByRowIndex = computed(() => {
   const out = new Map<number, YearVisual>();
   for (let rowIndex = 0; rowIndex < packedRows.value.length - 1; rowIndex += 1) {
-    const nextRow = packedRows.value[rowIndex + 1];
-    if (!nextRow || nextRow.items.length === 0) continue;
-    // A serpentine row always *starts* at the edge where the arc connects:
-    // - ltr rows start at flowStartX
-    // - rtl rows start at flowEndX
-    // In packedRows, the first item is always placed at that start edge, so it is the
-    // year adjacent to the arc. Using the last item (for rtl) breaks chronological flow.
-    const turnVisual = nextRow.items[0]!;
+    const row = packedRows.value[rowIndex];
+    if (!row || row.items.length === 0) continue;
+    // The arc is "owned" by the end of the current row (flowEndX for ltr, flowStartX for rtl).
+    // We move the *last* year of the current row into the arc midpoint so the next row still
+    // begins with its first year tick.
+    const turnVisual = row.items[row.items.length - 1]!;
     out.set(rowIndex, turnVisual);
   }
   return out;
@@ -740,7 +738,22 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
 
     const endX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
     const bulgeSign = row.direction === 'ltr' ? 1 : -1;
-    const centerX = endX + (bulgeSign * TURN_RADIUS_PX);
+    // Center the arc tick at the geometric apex of the widest turn arc for this row.
+    // Turn arcs have varying radii per stripe (because y deltas differ), so we use the
+    // maximum radius to align with the visible outer arc.
+    const endSlice = rowSlices.value[rowIndex]?.slices[rowSlices.value[rowIndex]!.slices.length - 1];
+    const startSlice = rowSlices.value[rowIndex + 1]?.slices[0];
+    const turnIds = turnPipeIdsByRowIndex.value.get(rowIndex) ?? [DEFAULT_PIPE_ID];
+    const fallbackOffsets = pipeOffsets(turnIds.length);
+    let maxTurnRadius = TURN_RADIUS_PX;
+    if (endSlice && startSlice) {
+      turnIds.forEach((phaseId, idx) => {
+        const y0 = phaseCenterYForSlice(row, endSlice, phaseId) ?? (row.centerY + (fallbackOffsets[idx] ?? 0));
+        const y1 = phaseCenterYForSlice(nextRow, startSlice, phaseId) ?? (nextRow.centerY + (fallbackOffsets[idx] ?? 0));
+        maxTurnRadius = Math.max(maxTurnRadius, Math.abs(y1 - y0) / 2);
+      });
+    }
+    const centerX = endX + (bulgeSign * maxTurnRadius);
     const centerY = (row.centerY + nextRow.centerY) / 2;
 
     const unclampedXStart = Math.round(centerX - (base.width / 2));
@@ -760,6 +773,7 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
       centerY,
       xStart,
       xEnd,
+      // Keep the tick anchored to the arc apex even if the container is clamped.
       emptyTickX: base.state === 'empty' ? Math.round(centerX) : null,
       capsuleTop: base.state === 'expanded' ? capsuleTop : null,
       monthSlots: shifted.monthSlots,
@@ -1405,8 +1419,9 @@ onBeforeUnmount(() => {
         <UTooltip v-if="visual.state === 'empty'" :text="tooltipText(visual)" :content="{ side: 'top', sideOffset: 8 }">
           <button
             type="button"
-            class="group pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            class="group pointer-events-auto absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
             :style="{
+              left: `${(visual.emptyTickX ?? (visual.xStart + (visual.width / 2))) - visual.xStart}px`,
               // The arc midpoint has a vertical tangent, so the year mark should be horizontal
               // (perpendicular to the curve) while keeping the same visual length as other ticks.
               width: `${tickHeightPxForVisual(visual) + 14}px`,
