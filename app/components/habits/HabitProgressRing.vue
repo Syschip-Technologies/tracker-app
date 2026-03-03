@@ -71,11 +71,11 @@ const textToneClass = computed(() => {
         v-if="ring.overRatio > 0"
         :cx="size / 2"
         :cy="size / 2"
-        :r="radius - 2"
+        :r="radius"
         fill="none"
         :stroke="excessColor"
         stroke-linecap="round"
-        :stroke-width="3"
+        :stroke-width="stroke"
         :stroke-dasharray="circumference"
         :stroke-dashoffset="excessOffset"
       />

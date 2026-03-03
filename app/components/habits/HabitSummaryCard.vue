@@ -177,8 +177,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
       class="group"
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
-        <div class="flex min-w-0 min-h-[2.25rem] items-center justify-between gap-3">
-          <div class="flex min-w-0 flex-1 items-center">
+        <div class="relative min-h-[2.25rem]">
+          <div class="flex min-h-[2.25rem] min-w-0 items-center justify-center px-10 text-center">
             <UTooltip
               v-if="titleInfoRows.length"
               :delay-duration="0"
@@ -197,8 +197,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 </div>
               </template>
 
-              <span class="inline-flex max-w-full align-top">
-                <h2 class="min-w-0 whitespace-normal text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+              <span class="inline-flex max-w-full justify-center align-top">
+                <h2 class="min-w-0 whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
                   {{ summary.title }}
                 </h2>
               </span>
@@ -206,13 +206,13 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <h2
               v-else
-              class="min-w-0 whitespace-normal text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
+              class="min-w-0 whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
             >
               {{ summary.title }}
             </h2>
           </div>
 
-          <div class="flex shrink-0 items-center gap-2 self-center" @click.stop>
+          <div class="absolute right-0 top-1/2 flex -translate-y-1/2 shrink-0 items-center gap-2" @click.stop>
             <span
               v-if="showStatusPill"
               class="inline-flex h-6 items-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
@@ -289,10 +289,10 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   <UButton
                     :label="dailyActionLabel"
                     color="primary"
-                    variant="subtle"
+                    variant="soft"
                     size="xs"
                     :aria-label="dailyActionLabel"
-                    class="h-10 min-w-[92px] justify-center rounded-full px-4 text-center text-[11px] font-medium leading-3 whitespace-normal"
+                    class="h-8 min-w-[92px] justify-center rounded-full px-4 text-center text-[11px] font-medium leading-3 whitespace-normal"
                     @click="emit('open', summary.habit.id, activeDateKey)"
                   />
                 </div>
@@ -314,7 +314,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 v-if="showPrimaryAction"
                 :label="summary.primaryActionLabel"
                 color="primary"
-                variant="subtle"
+                variant="soft"
                 size="xs"
                 class="h-5.5 min-w-[72px] justify-center rounded-md px-2 text-xs"
                 @click="emit('open', summary.habit.id)"

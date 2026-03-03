@@ -65,7 +65,7 @@
   --habit-period-warning-bg: color-mix(in srgb, var(--color-yellow-300) 50%, transparent);
   --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 20%, transparent);
   --habit-band-progress-alpha: 90%;
-  --habit-banner-bg: color-mix(in srgb, var(--ui-bg) 86%, rgb(255 255 255 / 0.76));
+  --habit-banner-bg: color-mix(in srgb, var(--ui-color-neutral-200) 86%, rgb(255 255 255 / 0.76));
   --habit-banner-border: color-mix(in srgb, var(--ui-border) 62%, rgb(255 255 255 / 0.5));
   --habit-banner-divider: color-mix(in srgb, var(--ui-border) 62%, transparent);
   --habit-banner-track: color-mix(in srgb, var(--ui-border) 78%, transparent);
@@ -170,7 +170,7 @@
   --habit-period-warning-bg: color-mix(in srgb, var(--journal-yellow-opaque-bg) 15%, transparent);
   --habit-period-error-bg: color-mix(in srgb, var(--journal-red-bg) 15%, transparent);
   --habit-band-progress-alpha: 70%;
-  --habit-banner-bg: color-mix(in srgb, var(--ui-bg) 88%, rgb(17 24 39 / 0.74));
+  --habit-banner-bg: color-mix(in srgb, var(--ui-color-neutral-800) 88%, rgb(17 24 39 / 0.74));
   --habit-banner-border: color-mix(in srgb, var(--ui-border) 76%, rgb(255 255 255 / 0.08));
   --habit-banner-divider: color-mix(in srgb, var(--ui-color-neutral-500) 38%, transparent);
   --habit-banner-track: color-mix(in srgb, var(--ui-border) 88%, transparent);
