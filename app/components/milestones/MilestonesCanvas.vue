@@ -122,6 +122,7 @@ type PhaseStrokePath = {
   d: string;
   stroke: string;
   strokeWidth: number;
+  interactive: boolean;
   tooltipX: number;
   tooltipY: number;
 };
@@ -139,7 +140,6 @@ type MediaHoverState = {
 };
 
 const GUTTER_PX = 4;
-const TRACK_STROKE_PX = 30;
 const ROW_HEIGHT_PX = 96;
 const ROW_GAP_PX = 16;
 const ROW_PITCH_PX = ROW_HEIGHT_PX + ROW_GAP_PX;
@@ -162,19 +162,19 @@ const EVENT_PILL_GAP_PX = 8;
 const EVENT_GROUP_MIN_WIDTH_PX = 56;
 const EXPANDED_MIN_WIDTH_PX = 140;
 const MAX_PHASE_PIPES = 3;
-const PHASE_PIPE_HEIGHT_PX = 9;
-const PHASE_PIPE_GAP_PX = 4;
+const PHASE_PIPE_HEIGHT_PX = 7;
+const PHASE_PIPE_GAP_PX = 7;
 const PHASE_PIPE_TRANSITION_PX = 12;
 const HOVERCARD_WIDTH_PX = 224;
-const TRACK_GRADIENT_TOP = 'rgba(226, 230, 235, 0.94)';
-const TRACK_GRADIENT_BOTTOM = 'rgba(208, 214, 221, 0.94)';
 const DEFAULT_CAPSULE_BORDER = 'rgba(122, 184, 227, 0.7)';
 const DEFAULT_CAPSULE_BG = 'rgba(151, 204, 241, 0.34)';
 const EVENT_PILL_BORDER = 'rgba(71, 85, 105, 0.28)';
 const EVENT_PILL_BG = 'rgba(255, 255, 255, 0.94)';
 const EVENT_PILL_TEXT = '#102032';
 const YEAR_MARKER_DEFAULT = 'rgba(63, 68, 79, 0.84)';
-const TRACK_EDGE_SAFE_INSET_PX = GUTTER_PX + Math.ceil(TRACK_STROKE_PX / 2);
+const TRACK_EDGE_SAFE_INSET_PX = GUTTER_PX + Math.ceil(PHASE_PIPE_HEIGHT_PX / 2);
+const DEFAULT_PIPE_ID = '__default_pipe__';
+const DEFAULT_PIPE_STROKE = 'color-mix(in srgb, var(--ui-bg) 95%, var(--ui-text) 5%)';
 
 const viewportEl = ref<HTMLElement | null>(null);
 const innerEl = ref<HTMLElement | null>(null);
@@ -233,15 +233,40 @@ const colorCssVar = (key: string | null | undefined) => {
   return `--ui-color-${safe}-500`;
 };
 const phaseColorValue = (colorKey: string | null | undefined) => {
-  if (!colorKey) return 'rgb(156, 220, 168)';
-  return `var(${colorCssVar(colorKey)}, rgb(156, 220, 168))`;
+  const fallbackByKey: Record<string, string> = {
+    neutral: 'rgb(100, 116, 139)',
+    slate: 'rgb(100, 116, 139)',
+    gray: 'rgb(107, 114, 128)',
+    zinc: 'rgb(113, 113, 122)',
+    stone: 'rgb(120, 113, 108)',
+    red: 'rgb(239, 68, 68)',
+    rose: 'rgb(244, 63, 94)',
+    orange: 'rgb(249, 115, 22)',
+    amber: 'rgb(245, 158, 11)',
+    yellow: 'rgb(234, 179, 8)',
+    lime: 'rgb(132, 204, 22)',
+    green: 'rgb(34, 197, 94)',
+    emerald: 'rgb(16, 185, 129)',
+    teal: 'rgb(20, 184, 166)',
+    cyan: 'rgb(6, 182, 212)',
+    sky: 'rgb(14, 165, 233)',
+    blue: 'rgb(59, 130, 246)',
+    indigo: 'rgb(99, 102, 241)',
+    violet: 'rgb(139, 92, 246)',
+    purple: 'rgb(168, 85, 247)',
+    fuchsia: 'rgb(217, 70, 239)',
+    pink: 'rgb(236, 72, 153)'
+  };
+  const safe = (colorKey || 'emerald').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const fallback = fallbackByKey[safe] ?? 'rgb(16, 185, 129)';
+  return `var(${colorCssVar(safe)}, ${fallback})`;
 };
 const phaseFill = (phase: MilestonePhase, activeId: string | null) => {
   const base = phaseColorValue(phase.colorKey);
   if (activeId && activeId !== phase.id) {
-    return `color-mix(in srgb, ${base} 78%, white 22%)`;
+    return `color-mix(in srgb, ${base} 72%, white 28%)`;
   }
-  return `color-mix(in srgb, ${base} 96%, white 4%)`;
+  return `color-mix(in srgb, ${base} 92%, white 8%)`;
 };
 
 const years = computed<TimelineYear[]>(() => {
@@ -315,12 +340,26 @@ const phaseById = computed(() => new Map((props.phases ?? []).map((phase) => [ph
 const activePhasesByYear = computed(() => {
   const yearMap = new Map<number, MilestonePhase[]>();
   for (const yearData of years.value) {
-    const yearStartKey = monthStartDateKey(yearData.year, yearData.startMonth);
-    const yearEndKey = monthEndDateKey(yearData.year, yearData.endMonth);
     const activeForYear = [...(props.phases ?? [])]
-      .filter((phase) => phase.startDate <= yearEndKey && (phase.endDate ?? endDateKey.value) >= yearStartKey)
+      .filter((phase) => {
+        const start = parseDateKeyToUTC(phase.startDate);
+        const startYear = start.getUTCFullYear();
+
+        const end = parseDateKeyToUTC(phase.endDate ?? endDateKey.value);
+        const endYear = end.getUTCFullYear();
+        const endsAtYearTick = end.getUTCMonth() === 0 && end.getUTCDate() === 1;
+
+        // Snap phases to year ticks for ribbon rendering:
+        // - startYear is inclusive
+        // - endYear is exclusive if the stored end date is Jan 1 (already on a tick),
+        //   otherwise we treat it as active through that calendar year.
+        let endYearExclusive = endsAtYearTick ? endYear : (endYear + 1);
+        if (endYearExclusive <= startYear) endYearExclusive = startYear + 1;
+
+        return yearData.year >= startYear && yearData.year < endYearExclusive;
+      })
       .sort(phaseSort)
-      .slice(0, 3);
+      .slice(0, MAX_PHASE_PIPES);
     yearMap.set(yearData.year, activeForYear);
   }
   return yearMap;
@@ -638,25 +677,6 @@ const canvasHeightPx = computed(() => {
   return Math.ceil(lastRow.top + ROW_HEIGHT_PX + CANVAS_BOTTOM_PAD_PX);
 });
 
-const baseTrackPath = computed(() => {
-  if (!packedRows.value.length) return '';
-  const parts: string[] = [];
-  const firstRow = packedRows.value[0]!;
-  const firstStartX = firstRow.direction === 'ltr' ? flowStartX.value : flowEndX.value;
-  parts.push(`M ${firstStartX} ${firstRow.centerY}`);
-
-  packedRows.value.forEach((row, rowIndex) => {
-    const endX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
-    parts.push(`L ${endX} ${row.centerY}`);
-
-    const nextRow = packedRows.value[rowIndex + 1];
-    if (!nextRow) return;
-    const sweep = row.direction === 'ltr' ? 1 : 0;
-    parts.push(`A ${TURN_RADIUS_PX} ${TURN_RADIUS_PX} 0 0 ${sweep} ${endX} ${nextRow.centerY}`);
-  });
-  return parts.join(' ');
-});
-
 const rowSlices = computed(() => {
   return packedRows.value.map((row) => {
     const slices = row.items.flatMap((item) => item.slices);
@@ -667,12 +687,14 @@ const rowSlices = computed(() => {
   });
 });
 
-const slicePhaseOrderById = computed(() => {
+const slicePipeOrderById = computed(() => {
   const out = new Map<string, string[]>();
   let prev: string[] = [];
   rowSlices.value.forEach(({ slices }) => {
     slices.forEach((slice) => {
-      const order = stablePhaseIdOrder(prev, slice.activePhases);
+      const order = slice.activePhases.length > 0
+        ? stablePhaseIdOrder(prev, slice.activePhases)
+        : [DEFAULT_PIPE_ID];
       out.set(slice.id, order);
       prev = order;
     });
@@ -680,31 +702,27 @@ const slicePhaseOrderById = computed(() => {
   return out;
 });
 
-function phaseIdsForSlice(slice: FlowSlice) {
-  return slicePhaseOrderById.value.get(slice.id) ?? [];
+function pipeIdsForSlice(slice: FlowSlice) {
+  return slicePipeOrderById.value.get(slice.id) ?? [DEFAULT_PIPE_ID];
 }
 
 function phaseCenterYForSlice(row: RowVisual, slice: FlowSlice, phaseId: string) {
-  const ids = phaseIdsForSlice(slice);
+  const ids = pipeIdsForSlice(slice);
   const index = ids.indexOf(phaseId);
   if (index === -1) return null;
   const offsets = pipeOffsets(ids.length);
   return row.centerY + (offsets[index] ?? 0);
 }
 
-const sharedTurnPhaseIdsByRowIndex = computed(() => {
+const turnPipeIdsByRowIndex = computed(() => {
   const out = new Map<number, string[]>();
   for (let rowIndex = 0; rowIndex < rowSlices.value.length - 1; rowIndex += 1) {
     const current = rowSlices.value[rowIndex];
     const next = rowSlices.value[rowIndex + 1];
     if (!current || !next) continue;
-    const endSlice = current.slices[current.slices.length - 1];
     const startSlice = next.slices[0];
-    if (!endSlice || !startSlice) continue;
-    const endOrder = phaseIdsForSlice(endSlice);
-    const startOrder = phaseIdsForSlice(startSlice);
-    const shared = endOrder.filter((id) => startOrder.includes(id));
-    out.set(rowIndex, clampPhaseIds(shared));
+    if (!startSlice) continue;
+    out.set(rowIndex, clampPhaseIds(pipeIdsForSlice(startSlice)));
   }
   return out;
 });
@@ -719,9 +737,22 @@ function transitionWidthPx(current: FlowSlice, next: FlowSlice) {
 const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
   const paths: PhaseStrokePath[] = [];
   const phaseList = props.phases ?? [];
+  const paintList: Array<{ id: string; title: string; stroke: string; interactive: boolean }> = [
+    {
+      id: DEFAULT_PIPE_ID,
+      title: 'Default track',
+      stroke: DEFAULT_PIPE_STROKE,
+      interactive: false
+    },
+    ...phaseList.map((phase) => ({
+      id: phase.id,
+      title: phase.title,
+      stroke: phaseFill(phase, activePhaseFocusId.value),
+      interactive: true
+    }))
+  ];
 
-  const buildPathForPhase = (phase: MilestonePhase) => {
-    const phaseId = phase.id;
+  const buildPathForPhase = (phaseId: string, phaseTitle: string, stroke: string, interactive: boolean) => {
     const parts: string[] = [];
     let activeRun = false;
     let carryStartX: number | null = null;
@@ -732,9 +763,9 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       const dirSign = row.direction === 'ltr' ? 1 : -1;
       const isLastRow = rowIndex === rowSlices.value.length - 1;
       const nextRow = !isLastRow ? rowSlices.value[rowIndex + 1]?.row : null;
-      const sharedTurnIds = !isLastRow ? (sharedTurnPhaseIdsByRowIndex.value.get(rowIndex) ?? []) : [];
-      const sharedTurnIndex = sharedTurnIds.indexOf(phaseId);
-      const hasTurnArc = !isLastRow && sharedTurnIndex !== -1 && nextRow != null;
+      const turnIds = !isLastRow ? (turnPipeIdsByRowIndex.value.get(rowIndex) ?? [DEFAULT_PIPE_ID]) : [];
+      const turnIndex = turnIds.indexOf(phaseId);
+      const hasTurnArc = !isLastRow && turnIndex !== -1 && nextRow != null;
 
       carryStartX = null;
 
@@ -795,8 +826,8 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         }
 
         if (isLastSlice && hasTurnArc) {
-          const offsets = pipeOffsets(sharedTurnIds.length);
-          const yTurnRow = row.centerY + (offsets[sharedTurnIndex] ?? 0);
+          const offsets = pipeOffsets(turnIds.length);
+          const yTurnRow = row.centerY + (offsets[turnIndex] ?? 0);
           if (Math.abs(yTurnRow - y) > 0.25) {
             const w = Math.max(8, Math.min(PHASE_PIPE_TRANSITION_PX, Math.abs(slice.right - slice.left) * 0.4));
             const endAdj = xEnd - (dirSign * w);
@@ -808,7 +839,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             parts.push(`L ${xEnd} ${y}`);
           }
 
-          const yTurnNext = nextRow!.centerY + (offsets[sharedTurnIndex] ?? 0);
+          const yTurnNext = nextRow!.centerY + (offsets[turnIndex] ?? 0);
           const sweep = row.direction === 'ltr' ? 1 : 0;
           parts.push(`A ${TURN_RADIUS_PX} ${TURN_RADIUS_PX} 0 0 ${sweep} ${xEnd} ${yTurnNext}`);
           incomingTurnY = yTurnNext;
@@ -819,9 +850,23 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         parts.push(`L ${xEnd} ${y}`);
       }
 
-      if (!hasTurnArc) {
-        incomingTurnY = null;
+      if (hasTurnArc && slices.length > 0) {
+        const endSlice = slices[slices.length - 1]!;
+        const yAtEnd = phaseCenterYForSlice(row, endSlice, phaseId);
+        if (yAtEnd == null) {
+          const offsets = pipeOffsets(turnIds.length);
+          const yTurnRow = row.centerY + (offsets[turnIndex] ?? 0);
+          const yTurnNext = nextRow!.centerY + (offsets[turnIndex] ?? 0);
+          const xEnd = row.direction === 'ltr' ? endSlice.right : endSlice.left;
+          parts.push(`M ${xEnd} ${yTurnRow}`);
+          const sweep = row.direction === 'ltr' ? 1 : 0;
+          parts.push(`A ${TURN_RADIUS_PX} ${TURN_RADIUS_PX} 0 0 ${sweep} ${xEnd} ${yTurnNext}`);
+          incomingTurnY = yTurnNext;
+          activeRun = true;
+        }
       }
+
+      if (!hasTurnArc) incomingTurnY = null;
     }
 
     const d = parts.join(' ');
@@ -829,17 +874,18 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
     return {
       id: `phase-${phaseId}`,
       phaseId,
-      phaseTitle: phase.title,
+      phaseTitle,
       d,
-      stroke: phaseFill(phase, activePhaseFocusId.value),
+      stroke,
       strokeWidth: PHASE_PIPE_HEIGHT_PX,
+      interactive,
       tooltipX: 0,
       tooltipY: 0
     } satisfies PhaseStrokePath;
   };
 
-  phaseList.forEach((phase) => {
-    const built = buildPathForPhase(phase);
+  paintList.forEach((meta) => {
+    const built = buildPathForPhase(meta.id, meta.title, meta.stroke, meta.interactive);
     if (built) paths.push(built);
   });
 
@@ -1106,22 +1152,6 @@ onBeforeUnmount(() => {
   <div ref="viewportEl" class="relative w-full overflow-hidden">
     <div ref="innerEl" class="relative mx-auto" :style="{ width: `${frameWidthPx}px`, height: `${canvasHeightPx}px` }">
       <svg class="absolute inset-0" :width="frameWidthPx" :height="canvasHeightPx">
-        <defs>
-          <linearGradient id="milestones-neutral-ribbon" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" :stop-color="TRACK_GRADIENT_TOP" />
-            <stop offset="100%" :stop-color="TRACK_GRADIENT_BOTTOM" />
-          </linearGradient>
-        </defs>
-
-        <path
-          :d="baseTrackPath"
-          fill="none"
-          stroke="url(#milestones-neutral-ribbon)"
-          :stroke-width="TRACK_STROKE_PX"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-
         <g v-for="path in phaseStrokePaths" :key="path.id">
           <path
             :d="path.d"
@@ -1134,6 +1164,7 @@ onBeforeUnmount(() => {
           />
 
           <path
+            v-if="path.interactive"
             :d="path.d"
             fill="none"
             stroke="transparent"
