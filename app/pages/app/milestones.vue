@@ -241,7 +241,7 @@ const handleConfirm = () => {
           class="flex items-center justify-center"
           style="min-height: calc(100dvh - var(--app-header-h, 56px) - 1.5rem);"
         >
-          <UCard v-if="prefsLoading" class="w-full max-w-xl">
+          <UCard v-if="prefsLoading" class="w-full max-w-md">
             <template #header>
               <div class="space-y-2">
                 <USkeleton class="h-6 w-44" />
@@ -267,9 +267,9 @@ const handleConfirm = () => {
             </template>
           </UCard>
 
-          <UCard v-else class="w-full max-w-xl">
+          <UCard v-else class="w-fit max-w-full">
             <template #header>
-              <div class="space-y-2">
+              <div class="max-w-md space-y-2">
                 <h1 class="font-display text-lg font-semibold tracking-tight">Info for this View</h1>
                 <p class="text-sm text-muted leading-relaxed">
                   Add your birth date and expected lifespan to start visualizing your milestones.
@@ -278,27 +278,31 @@ const handleConfirm = () => {
             </template>
 
             <div class="space-y-4">
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div class="space-y-2">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-[max-content_max-content] sm:items-end">
+                <div class="w-fit space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-	                  <DatePopoverPicker
-	                    v-model="formBirthDate"
-	                    size="md"
-	                    trigger-class="w-36"
-	                    :min="minBirthDateIso"
-	                    :max="maxBirthDateIso"
-	                    :invalid="birthDateInvalid"
-	                    aria-label="Select date of birth"
-	                  />
+                  <DatePopoverPicker
+                    v-model="formBirthDate"
+                    size="md"
+                    fit-content
+                    overlay-align="start"
+                    trigger-class="min-w-0"
+                    input-class="w-[9.5rem]"
+                    :min="minBirthDateIso"
+                    :max="maxBirthDateIso"
+                    :invalid="birthDateInvalid"
+                    aria-label="Select date of birth"
+                  />
                 </div>
 
-                <div class="space-y-2">
+                <div class="w-fit space-y-2">
                   <div class="text-sm font-medium text-default">Expected lifespan</div>
                   <UInput
                     v-model.number="formLifespanYears"
                     type="number"
                     :min="40"
                     :max="120"
+                    class="w-28"
                     :ui="lifespanInvalid ? { base: 'ring-2 ring-error' } : undefined"
                   />
                 </div>

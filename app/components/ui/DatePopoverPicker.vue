@@ -2,6 +2,7 @@
 import { CalendarDate } from '@internationalized/date'
 
 type PickerSize = 'sm' | 'md'
+type OverlayAlign = 'start' | 'center'
 
 const props = withDefaults(defineProps<{
   modelValue?: string
@@ -15,6 +16,7 @@ const props = withDefaults(defineProps<{
   inputClass?: string
   overlayGapClass?: string
   overlayTextClass?: string
+  overlayAlign?: OverlayAlign
   weekStartsOn?: number
   invalid?: boolean
   ariaLabel?: string
@@ -30,6 +32,7 @@ const props = withDefaults(defineProps<{
   inputClass: undefined,
   overlayGapClass: 'gap-2',
   overlayTextClass: 'text-sm',
+  overlayAlign: 'center',
   weekStartsOn: 1,
   invalid: false,
   ariaLabel: 'Select date'
@@ -37,6 +40,11 @@ const props = withDefaults(defineProps<{
 
 const overlayGapClass = computed(() => props.overlayGapClass)
 const overlayTextClass = computed(() => props.overlayTextClass)
+const overlayAlignmentClass = computed(() =>
+  props.overlayAlign === 'start'
+    ? 'justify-start pl-3 pr-2'
+    : 'justify-center'
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
@@ -302,7 +310,7 @@ const focusInput = async () => {
       <!-- Display layer: centered label + icon inside the input group -->
       <div
         v-if="!isEditing"
-        :class="['absolute inset-0 flex items-center justify-center', overlayGapClass]"
+        :class="['absolute inset-0 flex items-center', overlayAlignmentClass, overlayGapClass]"
       >
         <button
           type="button"
