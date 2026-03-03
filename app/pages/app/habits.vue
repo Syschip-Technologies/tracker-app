@@ -9,7 +9,8 @@ import type {
   HabitHistoryItem,
   HabitPeriodMarker,
   HabitProgressDisplay,
-  HabitStatusKey
+  HabitStatusKey,
+  HabitSectionKey
 } from '~/components/habits/habitCardModels';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
@@ -25,8 +26,6 @@ const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntri
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
 
-const attentionExpanded = useState('habits.section.attention.expanded', () => true);
-const onTrackExpanded = useState('habits.section.ontrack.expanded', () => true);
 const { habitsShowHistoryFooter, habitsSectionCollapse } = useUserPreferences();
 
 const todayKey = computed(() => makeTodayKey());
@@ -41,6 +40,9 @@ const deleteConfirmHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
 const pageMounted = ref(false);
 const bootstrapped = ref(false);
+const dueTodaySectionEl = ref<HTMLElement | null>(null);
+const currentSectionEl = ref<HTMLElement | null>(null);
+const behindSectionEl = ref<HTMLElement | null>(null);
 
 const dayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const shortMonthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
@@ -80,6 +82,7 @@ const confirmDeleting = computed(() => {
 });
 
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
+const MAX_EXPLICIT_LOGGED_DOTS = 18;
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -140,6 +143,12 @@ function hasEntryReport(entry: HabitEntry | undefined | null): boolean {
 function normalizeDirection(direction: unknown): 'at-least' | 'at-most' {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
   return raw.includes('most') ? 'at-most' : 'at-least';
+}
+
+function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
+  if (dateKey < habit.startDate) return false;
+  if (habit.endDate && dateKey > habit.endDate) return false;
+  return true;
 }
 
 function weekdayShortLabel(dateKey: string): string {
@@ -852,18 +861,24 @@ function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgr
   return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision);
 }
 
-function classifyHabit(
-  habit: Habit,
-  entries: HabitEntry[],
-  currentStatus: ReturnType<typeof getHabitPeriodStatus>,
-  progress: HabitProgressDisplay
-): {
+type HabitClassification = {
   key: HabitStatusKey;
   label: string;
   tone: HabitCardTone;
   sortRank: number;
   needsAttention: boolean;
-} {
+  sectionKey: HabitSectionKey;
+  sectionLabel: string;
+  sectionTone: HabitCardTone;
+  surfaceTone: HabitCardTone;
+};
+
+function classifyHabit(
+  habit: Habit,
+  entries: HabitEntry[],
+  currentStatus: ReturnType<typeof getHabitPeriodStatus>,
+  progress: HabitProgressDisplay
+): HabitClassification {
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
   const isDaily = currentBounds.start === currentBounds.end;
   const todayEntry = byDate.value[todayKey.value]?.[habit.id];
@@ -871,120 +886,82 @@ function classifyHabit(
   const previous = previousCompletedPeriodState(habit, entries);
   const hasTodayReport = hasEntryReport(todayEntry);
   const decision = getPeriodDecisionState(habit, currentStatus);
+  const previousFailed = previous?.visual.color === 'warning' || previous?.visual.color === 'error';
+  const dueToday = (
+    isHabitScheduledOnDate(habit, todayKey.value)
+    && direction !== 'at-most'
+    && currentStatus.end === todayKey.value
+    && !decision.successDecided
+    && !decision.failureDecided
+  );
+
+  const makeClassification = (
+    key: HabitStatusKey,
+    label: string,
+    tone: HabitCardTone,
+    sectionKey: HabitSectionKey,
+    sectionLabel: string,
+    sectionTone: HabitCardTone
+  ): HabitClassification => ({
+    key,
+    label,
+    tone,
+    sortRank: sectionKey === 'due-today' ? 0 : sectionKey === 'current' ? 1 : 2,
+    needsAttention: sectionKey !== 'current',
+    sectionKey,
+    sectionLabel,
+    sectionTone,
+    surfaceTone: decision.successDecided ? 'success' : sectionKey === 'behind' ? 'error' : sectionKey === 'due-today' ? 'warning' : 'neutral'
+  });
 
   if (direction === 'at-most') {
     if (progress.ring.isOverLimit) {
-      return {
-        key: 'behind-goal',
-        label: 'Over cap',
-        tone: 'error',
-        sortRank: 0,
-        needsAttention: true
-      };
+      return makeClassification('behind-goal', 'Over cap', 'error', 'behind', 'Behind', 'error');
     }
 
-    if (previous?.visual.color === 'error') {
-      return {
-        key: 'behind-goal',
-        label: 'Missed last window',
-        tone: 'error',
-        sortRank: 1,
-        needsAttention: true
-      };
+    if (previousFailed) {
+      return makeClassification('behind-goal', 'Missed last window', 'error', 'behind', 'Behind', 'error');
     }
 
     if (decision.successDecided) {
-      return {
-        key: 'under-cap',
-        label: 'Within limit',
-        tone: 'success',
-        sortRank: 5,
-        needsAttention: false
-      };
+      return makeClassification('under-cap', 'Within limit', 'success', 'current', 'Current', 'neutral');
     }
 
     if (currentStatus.actual > 0) {
-      return {
-        key: 'at-risk',
-        label: 'In progress',
-        tone: 'warning',
-        sortRank: 2,
-        needsAttention: true
-      };
+      return makeClassification('at-risk', 'In progress', 'warning', 'current', 'Current', 'neutral');
     }
 
-    return {
-      key: 'under-cap',
-      label: isDaily && !hasTodayReport ? 'No entries' : 'No entries',
-      tone: 'neutral',
-      sortRank: 3,
-      needsAttention: true
-    };
+    return makeClassification('under-cap', isDaily && !hasTodayReport ? 'No entries' : 'No entries', 'neutral', 'current', 'Current', 'neutral');
+  }
+
+  if (decision.failureDecided) {
+    return makeClassification('behind-goal', 'Goal missed', 'error', 'behind', 'Behind', 'error');
+  }
+
+  if (previousFailed) {
+    return makeClassification('behind-goal', 'Missed last window', 'error', 'behind', 'Behind', 'error');
+  }
+
+  if (decision.successDecided) {
+    return makeClassification('on-track', 'Goal met', 'success', 'current', 'Current', 'neutral');
+  }
+
+  if (dueToday) {
+    if (currentStatus.actual > 0) {
+      return makeClassification('at-risk', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
+    }
+    return makeClassification('not-logged-today', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
+  }
+
+  if (currentStatus.actual > 0) {
+    return makeClassification('at-risk', 'In progress', 'warning', 'current', 'Current', 'neutral');
   }
 
   if (isDaily && !hasTodayReport) {
-    return {
-      key: 'not-logged-today',
-      label: 'No entries',
-      tone: 'neutral',
-      sortRank: 3,
-      needsAttention: true
-    };
+    return makeClassification('not-logged-today', 'No entries', 'neutral', 'current', 'Current', 'neutral');
   }
 
-  if (previous) {
-    const previousFailed = previous.visual.color === 'warning' || previous.visual.color === 'error';
-
-    if (previousFailed) {
-      return {
-        key: 'behind-goal',
-        label: 'Missed last window',
-        tone: 'error',
-        sortRank: 0,
-        needsAttention: true
-      };
-    }
-  }
-
-  if (currentStatus.required != null && currentStatus.required > 0) {
-    if (decision.successDecided) {
-      return {
-        key: 'on-track',
-        label: 'Goal met',
-        tone: 'success',
-        sortRank: 5,
-        needsAttention: false
-      };
-    }
-
-    if (decision.failureDecided) {
-      return {
-        key: 'behind-goal',
-        label: 'Goal missed',
-        tone: 'error',
-        sortRank: 0,
-        needsAttention: true
-      };
-    }
-
-    if (currentStatus.actual > 0) {
-      return {
-        key: 'at-risk',
-        label: 'In progress',
-        tone: 'warning',
-        sortRank: 2,
-        needsAttention: true
-      };
-    }
-  }
-
-  return {
-    key: 'open-period',
-    label: 'No entries',
-    tone: 'neutral',
-    sortRank: 3,
-    needsAttention: true
-  };
+  return makeClassification('open-period', 'No entries', 'neutral', 'current', 'Current', 'neutral');
 }
 
 function buildHabitCard(habit: Habit): HabitCardSummary {
@@ -1019,6 +996,10 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     statusTone: classification.tone,
     sortRank: classification.sortRank,
     needsAttention: classification.needsAttention,
+    sectionKey: classification.sectionKey,
+    sectionLabel: classification.sectionLabel,
+    sectionTone: classification.sectionTone,
+    surfaceTone: classification.surfaceTone,
     isBinaryGoal: isBinaryGoalHabit(habit),
     progress,
     historyLabel: 'History',
@@ -1034,8 +1015,50 @@ const cards = computed(() => {
   return activeHabits.value.map((habit) => buildHabitCard(habit));
 });
 
-const needsAttentionCards = computed(() => cards.value.filter((card) => card.needsAttention));
-const onTrackCards = computed(() => cards.value.filter((card) => !card.needsAttention));
+const dueTodayCards = computed(() => cards.value.filter((card) => card.sectionKey === 'due-today'));
+const currentCards = computed(() => cards.value.filter((card) => card.sectionKey === 'current'));
+const behindCards = computed(() => cards.value.filter((card) => card.sectionKey === 'behind'));
+const flatCards = computed(() => [...dueTodayCards.value, ...currentCards.value, ...behindCards.value]);
+
+const sectionCards = computed(() => ([
+  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, cards: dueTodayCards.value },
+  { key: 'current' as const, title: 'Current', tone: 'neutral' as const, cards: currentCards.value },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
+]).filter((section) => section.cards.length));
+const sectionPills = computed(() => ([
+  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, count: dueTodayCards.value.length },
+  { key: 'current' as const, title: 'Current', tone: 'neutral' as const, count: currentCards.value.length },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
+]));
+
+const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
+const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
+  habitId: habit.id,
+  logged: hasEntryReport(byDate.value[todayKey.value]?.[habit.id])
+})));
+const loggedTodayCount = computed(() => loggedTodayStatuses.value.filter((item) => item.logged).length);
+const loggedTodayTotal = computed(() => loggedTodayStatuses.value.length);
+const loggedTodayPercent = computed(() => {
+  if (!loggedTodayTotal.value) return 0;
+  return Math.floor((loggedTodayCount.value / loggedTodayTotal.value) * 100);
+});
+const useLoggedTodayFallback = computed(() => loggedTodayTotal.value > MAX_EXPLICIT_LOGGED_DOTS);
+const loggedTodayPercentageDots = computed(() => Math.max(0, Math.min(10, Math.floor(loggedTodayPercent.value / 10))));
+
+const sectionEnabled = computed(() => habitsSectionCollapse.value);
+
+function bannerToneClass(tone: HabitCardTone): string {
+  if (tone === 'success') {
+    return 'border-[color:var(--habit-glass-success-border)] bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
+  }
+  if (tone === 'warning') {
+    return 'border-[color:var(--habit-glass-warning-border)] bg-[var(--habit-glass-warning-bg)] text-[var(--habit-mark-warning)]';
+  }
+  if (tone === 'error') {
+    return 'border-[color:var(--habit-glass-error-border)] bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
+  }
+  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
+}
 
 watch(
   () => entryPreloadRequests.value.map((request) => request.key).join('|'),
@@ -1071,13 +1094,21 @@ watch(
   { immediate: true }
 );
 
-function toggleSection(section: 'attention' | 'ontrack') {
-  if (!habitsSectionCollapse.value) return;
-  if (section === 'attention') {
-    attentionExpanded.value = !attentionExpanded.value;
-    return;
-  }
-  onTrackExpanded.value = !onTrackExpanded.value;
+function sectionRefFor(key: HabitSectionKey) {
+  if (key === 'due-today') return dueTodaySectionEl;
+  if (key === 'behind') return behindSectionEl;
+  return currentSectionEl;
+}
+
+function setSectionEl(key: HabitSectionKey, el: Element | null) {
+  sectionRefFor(key).value = el as HTMLElement | null;
+}
+
+function scrollToSection(key: HabitSectionKey) {
+  if (!sectionEnabled.value) return;
+  const target = sectionRefFor(key).value;
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function openTodayModal(habitId: string, dateKey = todayKey.value) {
@@ -1163,113 +1194,112 @@ function handleSaved() {
         </UCard>
       </div>
 
-      <template v-else-if="!habitsSectionCollapse">
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <HabitSummaryCard
-            v-for="card in [...needsAttentionCards, ...onTrackCards]"
-            :key="card.habit.id"
-            :summary="card"
-            :show-history-footer="habitsShowHistoryFooter"
-            :deleting="deletingId === card.habit.id"
-            @open="openTodayModal"
-            @chart="openChart"
-            @edit="editHabit"
-            @delete="queueDelete"
-          />
-        </div>
-      </template>
-
       <template v-else>
-        <section class="space-y-3">
-          <button
-            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1 transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            type="button"
-            :aria-expanded="attentionExpanded"
-            @click="toggleSection('attention')"
-          >
-            <span class="flex items-center gap-3">
-              <span
-                class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200"
-                :class="attentionExpanded ? 'rotate-180' : ''"
-              >
-                <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
-              </span>
-              <span class="text-lg font-semibold tracking-tight text-highlighted">
-                Needs attention
-              </span>
-            </span>
+        <UCard
+          :ui="{
+            root: 'overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+            body: 'p-4 sm:p-5'
+          }"
+        >
+          <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div class="min-w-0 flex-1 space-y-2">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">
+                  Daily Snapshot
+                </p>
+                <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
+                  <div class="flex items-end gap-2">
+                    <span class="text-sm font-medium text-muted">Logged Today</span>
+                    <span class="text-3xl font-semibold tracking-tight text-highlighted">
+                      {{ loggedTodayCount }}
+                      <span class="text-xl text-muted">/ {{ loggedTodayTotal }}</span>
+                    </span>
+                  </div>
+                  <p class="max-w-xl text-sm text-muted">
+                    Keep the day moving before anything slips behind.
+                  </p>
+                </div>
+              </div>
 
-            <UBadge
-              color="warning"
-              variant="soft"
-              class="rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]"
-            >
-              {{ needsAttentionCards.length }}
-            </UBadge>
-          </button>
-
-          <div v-if="attentionExpanded" class="space-y-3">
-            <div v-if="needsAttentionCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <HabitSummaryCard
-                v-for="card in needsAttentionCards"
-                :key="card.habit.id"
-                :summary="card"
-                :show-history-footer="habitsShowHistoryFooter"
-                :deleting="deletingId === card.habit.id"
-                @open="openTodayModal"
-                @chart="openChart"
-                @edit="editHabit"
-                @delete="queueDelete"
-              />
+              <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+                <button
+                  v-for="section in sectionPills"
+                  :key="section.key"
+                  type="button"
+                  class="flex min-w-[7.25rem] items-center justify-between gap-3 rounded-full border px-3 py-2 text-left transition duration-150"
+                  :class="[
+                    bannerToneClass(section.tone),
+                    sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
+                  ]"
+                  :disabled="!sectionEnabled || !section.count"
+                  @click="scrollToSection(section.key)"
+                >
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.18em]">
+                    {{ section.title }}
+                  </span>
+                  <span class="text-sm font-semibold tabular-nums text-highlighted">
+                    {{ section.count }}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <UCard
-              v-else
-              :ui="{ root: 'rounded-2xl border border-default/70 bg-default/70', body: 'p-5 sm:p-6' }"
-            >
-              <div class="flex items-center gap-3">
-                <div class="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--journal-green-bg)_22%,transparent)]">
-                  <UIcon name="i-lucide-check" class="size-5 text-[var(--habit-mark-success)]" />
-                </div>
-                <p class="font-medium text-highlighted">
-                  Nothing urgent right now
-                </p>
-              </div>
-            </UCard>
-          </div>
-        </section>
-
-        <section class="space-y-3">
-          <button
-            class="group flex w-full items-center justify-between gap-3 rounded-xl py-1 transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            type="button"
-            :aria-expanded="onTrackExpanded"
-            @click="toggleSection('ontrack')"
-          >
-            <span class="flex items-center gap-3">
-              <span
-                class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200"
-                :class="onTrackExpanded ? 'rotate-180' : ''"
+            <div class="rounded-[1.2rem] border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] px-3 py-3 sm:px-4">
+              <UTooltip
+                v-if="useLoggedTodayFallback && loggedTodayTotal"
+                :text="`${loggedTodayPercent}% logged today`"
+                :delay-duration="0"
+                :content="{ side: 'top', align: 'center', sideOffset: 8 }"
               >
-                <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
-              </span>
-              <span class="text-lg font-semibold tracking-tight text-highlighted">
-                On track
-              </span>
-            </span>
+                <div
+                  class="grid items-center"
+                  :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.3rem, 0.9vw, 0.75rem)' }"
+                >
+                  <div
+                    v-for="index in 10"
+                    :key="`logged-fallback-${index}`"
+                    class="relative flex h-4 items-center justify-center"
+                  >
+                    <div
+                      v-if="index > 1"
+                      class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-track)]"
+                    />
+                    <div
+                      v-if="index < 10"
+                      class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-track)]"
+                    />
+                    <div
+                      class="relative size-3 rounded-full border border-[color:var(--habit-banner-track)]"
+                      :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                    />
+                  </div>
+                </div>
+              </UTooltip>
 
-            <UBadge
-              color="success"
-              variant="soft"
-              class="rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]"
-            >
-              {{ onTrackCards.length }}
-            </UBadge>
-          </button>
+              <div
+                v-else
+                class="grid items-center"
+                :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayStatuses.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.2rem, 0.75vw, 0.65rem)' }"
+              >
+                <div
+                  v-for="item in loggedTodayStatuses"
+                  :key="item.habitId"
+                  class="flex items-center justify-center"
+                >
+                  <div
+                    class="size-2.5 rounded-full border"
+                    :class="item.logged ? 'border-transparent bg-[var(--journal-green-bg)]' : 'border-[color:var(--habit-banner-track)] bg-[var(--ui-bg)]'"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </UCard>
 
-          <div v-if="onTrackExpanded && onTrackCards.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <template v-if="!sectionEnabled">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <HabitSummaryCard
-              v-for="card in onTrackCards"
+              v-for="card in flatCards"
               :key="card.habit.id"
               :summary="card"
               :show-history-footer="habitsShowHistoryFooter"
@@ -1280,7 +1310,44 @@ function handleSaved() {
               @delete="queueDelete"
             />
           </div>
-        </section>
+        </template>
+
+        <template v-else>
+          <section
+            v-for="section in sectionCards"
+            :key="section.key"
+            :ref="(el) => setSectionEl(section.key, el)"
+            class="space-y-3 scroll-mt-20"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <div
+                class="inline-flex items-center gap-3 rounded-full border px-3 py-1.5"
+                :class="bannerToneClass(section.tone)"
+              >
+                <span class="text-[10px] font-semibold uppercase tracking-[0.18em]">
+                  {{ section.title }}
+                </span>
+                <span class="text-sm font-semibold tabular-nums text-highlighted">
+                  {{ section.cards.length }}
+                </span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <HabitSummaryCard
+                v-for="card in section.cards"
+                :key="card.habit.id"
+                :summary="card"
+                :show-history-footer="habitsShowHistoryFooter"
+                :deleting="deletingId === card.habit.id"
+                @open="openTodayModal"
+                @chart="openChart"
+                @edit="editHabit"
+                @delete="queueDelete"
+              />
+            </div>
+          </section>
+        </template>
       </template>
     </div>
 

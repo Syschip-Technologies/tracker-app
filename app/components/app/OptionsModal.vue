@@ -406,8 +406,8 @@ const open = computed({
 
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Collapsible Sections</label>
-                      <UTooltip text="Allow the Habits sections to expand and collapse" :content="{ side: 'top' }">
+                      <label class="text-sm font-medium">Divide Into Sections</label>
+                      <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
