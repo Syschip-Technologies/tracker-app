@@ -1,5 +1,7 @@
 import type { Habit } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds } from '~~/lib/domain/habitProgress';
+import type { DateKey } from '~~/lib/domain/appData';
+import { addMonthsKeyClamped } from '~~/lib/domain/habitChart';
 
 export type HabitEntryRangeRequest = {
   ids: string[];
@@ -9,7 +11,6 @@ export type HabitEntryRangeRequest = {
 };
 
 const SHORT_CADENCE_MAX_DAYS = 31;
-const THREE_MONTH_DAYS = 89;
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -51,7 +52,9 @@ export function getHabitEntryPreloadWindow(habit: Habit, todayKey: string): { fr
 
   const cadenceSpanDays = diffDays(currentBounds.start, currentBounds.end) + 1;
   if (cadenceSpanDays <= SHORT_CADENCE_MAX_DAYS) {
-    const threeMonthLookback = addDays(todayKey, -THREE_MONTH_DAYS);
+    // Align the habits-page entry preload with the chart modal's 3M preset
+    // so opening the chart can be instant without an extra fetch.
+    const threeMonthLookback = addMonthsKeyClamped(todayKey as DateKey, -3) as unknown as string;
     if (threeMonthLookback < lookback) lookback = threeMonthLookback;
   }
 

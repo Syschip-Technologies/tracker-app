@@ -23,10 +23,11 @@ definePageMeta({ appView: 'habits' });
 const habitsApi = useHabitsApi();
 const { items: habits, loading: habitsLoading } = habitsApi;
 const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
+const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
 
-const { habitsShowHistoryFooter, habitsSectionCollapse } = useUserPreferences();
+const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill } = useUserPreferences();
 
 const todayKey = computed(() => makeTodayKey());
 
@@ -56,6 +57,32 @@ const activeHabits = computed(() => (habits.value || []).filter((habit) => !habi
 const activeHabitIds = computed(() => activeHabits.value.map((habit) => habit.id));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
   Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
+);
+
+// Prime chart meta/config cache in the background so opening the default 3M chart
+// is instant once entries are loaded.
+const chartCachePrefetched = useState<Record<string, boolean>>('habits.chart.prefetched', () => ({}));
+watch(
+  () => activeHabitIds.value.join('|'),
+  () => {
+    if (!import.meta.client) return;
+    const ids = activeHabitIds.value;
+    if (!ids.length) return;
+    const missing = ids.filter((id) => !chartCachePrefetched.value[id]);
+    if (!missing.length) return;
+    chartCachePrefetched.value = {
+      ...chartCachePrefetched.value,
+      ...Object.fromEntries(missing.map((id) => [id, true]))
+    };
+    void (async () => {
+      const batchSize = 4;
+      for (let i = 0; i < missing.length; i += batchSize) {
+        const slice = missing.slice(i, i + batchSize);
+        await Promise.allSettled(slice.map((id) => ensureHabitChartCacheLoaded(id)));
+      }
+    })();
+  },
+  { immediate: true }
 );
 
 const entryPreloadRequests = computed(() => buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value));
@@ -1403,6 +1430,7 @@ function handleSaved() {
               :key="card.habit.id"
               :summary="card"
               :show-history-footer="habitsShowHistoryFooter"
+              :show-streak-pill="habitsShowStreakPill"
               :deleting="deletingId === card.habit.id"
               @open="openTodayModal"
               @chart="openChart"
@@ -1451,6 +1479,7 @@ function handleSaved() {
                 :key="card.habit.id"
                 :summary="card"
                 :show-history-footer="habitsShowHistoryFooter"
+                :show-streak-pill="habitsShowStreakPill"
                 :deleting="deletingId === card.habit.id"
                 @open="openTodayModal"
                 @chart="openChart"

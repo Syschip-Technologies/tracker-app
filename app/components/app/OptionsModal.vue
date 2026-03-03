@@ -30,18 +30,12 @@ const {
   setMode,
   theme,
   setTheme,
-  habitsShowTotalStreak,
-  setHabitsShowTotalStreak,
-  habitsShowProgressRings,
-  setHabitsShowProgressRings,
   habitsShowHistoryFooter,
   setHabitsShowHistoryFooter,
   habitsSectionCollapse,
   setHabitsSectionCollapse,
-  habitsTileStyle,
-  setHabitsTileStyle,
-  habitsInfoHeight,
-  setHabitsInfoHeight,
+  habitsShowStreakPill,
+  setHabitsShowStreakPill,
   milestonesBirthDate,
   setMilestonesBirthDate,
   milestonesExpectedLifespanYears,
@@ -325,68 +319,15 @@ const open = computed({
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Tile Style</label>
-                      <UTooltip text="Choose how day tiles are rendered in the Habits view" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <URadioGroup
-                      :model-value="habitsTileStyle"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Fill', value: 'fill' },
-                        { label: 'Ring', value: 'ring' }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
-                      @update:model-value="(val) => setHabitsTileStyle(val as 'ring' | 'fill')"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Info Height</label>
-                      <UTooltip text="Adjust the height of each habit's title/goal row" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <URadioGroup
-                      :model-value="habitsInfoHeight"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Short', value: 'short' },
-                        { label: 'Normal', value: 'normal' },
-                        { label: 'Tall', value: 'tall' }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
-                      @update:model-value="(val) => setHabitsInfoHeight(val as 'short' | 'normal' | 'tall')"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Total Streak</label>
-                      <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
+                      <label class="text-sm font-medium">Streak Pill</label>
+                      <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
                     <USwitch
-                      :model-value="habitsShowTotalStreak"
+                      :model-value="habitsShowStreakPill"
                       :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                      @update:model-value="setHabitsShowTotalStreak"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Show Progress</label>
-                      <UTooltip text="Show partial progress visualization for habits" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsShowProgressRings"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                      @update:model-value="setHabitsShowProgressRings"
+                      @update:model-value="setHabitsShowStreakPill"
                     />
                   </div>
 

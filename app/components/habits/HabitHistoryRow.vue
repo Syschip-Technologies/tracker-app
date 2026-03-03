@@ -38,7 +38,7 @@ const tooltipUi = {
 
 <template>
   <div class="border-t border-default/60 pt-4">
-    <div class="grid grid-cols-[5rem_1fr] items-center gap-6">
+    <div class="grid grid-cols-[1fr_4fr] items-center gap-2">
       <div class="shrink-0 self-center space-y-0.5">
         <p class="text-[10px] text-center font-semibold uppercase tracking-[0.18em] text-muted">
           Past
