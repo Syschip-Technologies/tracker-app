@@ -2,6 +2,7 @@ import type { Habit } from '~~/lib/domain/habits';
 
 export type HabitCardTone = 'success' | 'warning' | 'error' | 'neutral';
 export type HabitProgressLayout = 'single-day' | 'day-tiles' | 'connected-dots';
+export type HabitSectionKey = 'due-today' | 'current' | 'behind';
 
 export type HabitStatusKey =
   | 'on-track'
@@ -70,6 +71,10 @@ export type HabitCardSummary = {
   statusTone: HabitCardTone;
   sortRank: number;
   needsAttention: boolean;
+  sectionKey: HabitSectionKey;
+  sectionLabel: string;
+  sectionTone: HabitCardTone;
+  surfaceTone: HabitCardTone;
   isBinaryGoal: boolean;
   progress: HabitProgressDisplay;
   historyLabel: string;
