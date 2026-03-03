@@ -592,7 +592,9 @@ const bars = computed<ChartBar[]>(() => {
 
 const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
-const X_AXIS_RESERVED_PX = 72;
+const X_AXIS_LABELS_PX = 52;
+const X_AXIS_TITLE_PX = 20;
+const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX;
 const Y_AXIS_GUTTER_PX = 56;
 const MIN_BAR_GAP_PX = 2;
 const DEFAULT_BAR_GAP_PX = 6;
@@ -601,7 +603,27 @@ const MAX_BAR_GAP_PX = 64;
 const barGapPx = ref(DEFAULT_BAR_GAP_PX);
 const barJustify = ref<'start' | 'center'>('center');
 
-const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_RESERVED_PX);
+const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_LABELS_PX);
+
+const scrollCenterX = ref(0);
+const updateScrollCenterX = () => {
+  if (!import.meta.client) return;
+  const el = scrollEl.value;
+  if (!el) return;
+  scrollCenterX.value = el.scrollLeft + el.clientWidth / 2;
+};
+
+watchEffect((onCleanup) => {
+  if (!import.meta.client) return;
+  const el = scrollEl.value;
+  if (!el) return;
+  const handler = () => updateScrollCenterX();
+  el.addEventListener('scroll', handler, { passive: true });
+  updateScrollCenterX();
+  onCleanup(() => {
+    el.removeEventListener('scroll', handler);
+  });
+});
 
 let chartResizeObserver: ResizeObserver | null = null;
 const attachChartResizeObserver = () => {
@@ -679,10 +701,13 @@ const recomputeChartHeight = () => {
 };
 
 const robustMax = (values: number[]) => {
-  const v = values.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
-  if (!v.length) return 1;
-  const p95 = v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] ?? 0;
-  return Math.max(1, p95);
+  // Use the actual max value in-range so the top tick is always above the data.
+  let max = 0;
+  for (const value of values) {
+    if (!Number.isFinite(value) || value < 0) continue;
+    if (value > max) max = value;
+  }
+  return Math.max(1, max);
 };
 
 const numericStep = (max: number, targetTicks = 4) => {
@@ -930,7 +955,8 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
       return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '3m') {
-      if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+      // 3M: show month boundaries + weekly (Mondays) day ticks.
+      if (isFirstOfMonth) return { day: dayNum(), month: monthShort };
       if (isMonday) return { day: dayNum(), month: '' };
       return { day: '', month: '' };
     }
@@ -946,7 +972,7 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
       return { day: '', month: '' };
     }
     // 3M+ : show sparse ticks: month start/end + Mondays.
-    if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+    if (isFirstOfMonth) return { day: dayNum(), month: monthShort };
     if (isMonday) return { day: dayNum(), month: '' };
     return { day: '', month: '' };
   }
@@ -990,6 +1016,13 @@ const xLabelPartsForBar = (bar: ChartBar, i: number): XLabelParts => {
 };
 
 const xLabels = computed<XLabelParts[]>(() => bars.value.map((bar, i) => xLabelPartsForBar(bar, i)));
+const monthBoundaries = computed(() => {
+  return bars.value.map((bar, i) => {
+    if (i === 0) return false;
+    const prev = bars.value[i - 1];
+    return prev ? prev.start.slice(0, 7) !== bar.start.slice(0, 7) : false;
+  });
+});
 
 const axisTitles = computed(() => {
   const habit = activeHabit.value;
@@ -2046,7 +2079,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	              <div class="min-w-full h-full">
 	                <div
 	                  ref="plotEl"
-	                  class="w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
+	                  class="w-fit min-w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
 	                  :style="{ '--bar-gap': `${barGapPx}px` }"
 	                >
                   <div class="relative shrink-0" :style="{ height: `${chartHeight}px` }">
@@ -2062,20 +2095,25 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                       <div v-if="goalValue != null" class="absolute inset-x-0" :style="{ top: `${yForValue(goalValue)}px` }">
                         <!-- Keep the goal line at the exact y-value; use a separate hover target. -->
                         <div class="pointer-events-none w-full border-t border-dashed border-primary/70" />
-                        <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-auto">
-                          <UTooltip
-                            :ui="{
-                              content: 'z-[200] bg-primary text-inverted border-0 shadow-lg px-2 py-1.5 rounded-md',
-                              arrow: 'fill-primary',
-                              text: 'whitespace-nowrap'
-                            }"
-                            :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
+                        <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-none">
+                          <div
+                            class="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 pointer-events-auto"
+                            :style="{ left: `${scrollCenterX}px` }"
                           >
-                            <template #content>
-                              <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
-                            </template>
-                            <div class="h-full w-full" />
-                          </UTooltip>
+                            <UTooltip
+                              :ui="{
+                                content: 'z-[200] bg-primary text-inverted border-0 shadow-lg px-2 py-1.5 rounded-md',
+                                arrow: 'fill-primary',
+                                text: 'whitespace-nowrap'
+                              }"
+                              :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
+                            >
+                              <template #content>
+                                <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
+                              </template>
+                              <div class="h-full w-full" />
+                            </UTooltip>
+                          </div>
                         </div>
                       </div>
 
@@ -2122,12 +2160,16 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                  </div>
 
 	                  <!-- X axis labels -->
-	                  <div class="shrink-0 h-full" :style="{ height: `${X_AXIS_RESERVED_PX}px` }">
+	                  <div class="shrink-0 h-full" :style="{ height: `${X_AXIS_LABELS_PX}px` }">
 	                    <div class="h-full flex flex-col justify-end">
 	                      <div class="mt-0.5">
 	                        <div class="w-full flex" :class="barJustifyClass">
 	                          <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
 		                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
+                                <div
+                                  v-if="monthBoundaries[i]"
+                                  class="absolute -left-[calc(var(--bar-gap)/2)] top-0 bottom-0 w-px bg-default/25"
+                                />
                                 <div
                                   v-if="hoveredBarIndex === i && barTooltipXAxisText(bar, i)"
                                   class="pointer-events-none absolute inset-x-0 top-2 flex justify-center z-30"
@@ -2153,15 +2195,19 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                          </div>
 	                          </div>
 	                        </div>
-	                        <div class="flex justify-center items-center text-center text-xs uppercase tracking-widest text-wrap mt-2">
-	                          {{ axisTitles.x }}
-	                        </div>
 	                      </div>
 	                    </div>
 	                  </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          <div
+            class="flex items-center justify-center text-center text-xs uppercase tracking-widest text-wrap"
+            :style="{ height: `${X_AXIS_TITLE_PX}px` }"
+          >
+            {{ axisTitles.x }}
           </div>
         </div>
       </UCard>

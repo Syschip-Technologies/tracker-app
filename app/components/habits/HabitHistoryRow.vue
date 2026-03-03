@@ -40,14 +40,8 @@ const tooltipUi = {
   <div class="border-t border-default/60 pt-4">
     <div class="grid grid-cols-[5rem_1fr] items-center gap-6">
       <div class="shrink-0 self-center space-y-0.5">
-        <p class="text-[12px] text-center font-semibold tracking-tight text-highlighted">
-          {{ countLabel }}
-        </p>
-        <p
-          v-if="!historyEmpty"
-          class="whitespace-nowrap text-center text-[9px] uppercase tracking-[0.16em] text-muted"
-        >
-          {{ periodLabel }}
+        <p class="text-[10px] text-center font-semibold uppercase tracking-[0.18em] text-muted">
+          Past
         </p>
       </div>
 
