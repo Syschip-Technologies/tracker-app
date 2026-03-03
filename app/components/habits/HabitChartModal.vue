@@ -956,6 +956,7 @@ type GoalLineSegment = {
   y2: number;
   goalFrom: number;
   goalTo: number;
+  hoverable: boolean;
   tooltipText: string;
   tooltipY: number;
 };
@@ -1018,21 +1019,28 @@ const goalLineSegments = computed<GoalLineSegment[]>(() => {
         y2: startY,
         goalFrom: previous.goal,
         goalTo: startGoal,
+        hoverable: false,
         tooltipText: previous.label === segmentLabel ? segmentLabel : `${previous.label} -> ${segmentLabel}`,
         tooltipY: (previous.y + startY) / 2
       });
     }
 
+    const isFirstVisiblePeriod = index === 0;
+    const hasInBarTransition = startGoal !== endGoal;
+    const barY1 = isFirstVisiblePeriod && hasInBarTransition ? endY : startY;
+    const barLabel = isFirstVisiblePeriod && hasInBarTransition ? (endLabel ?? segmentLabel) : segmentLabel;
+
     segments.push({
       key: `goal-bar-${index}`,
       x1: left,
-      y1: startY,
+      y1: barY1,
       x2: right,
       y2: endY,
       goalFrom: startGoal,
       goalTo: endGoal,
-      tooltipText: segmentLabel,
-      tooltipY: (startY + endY) / 2
+      hoverable: !hasInBarTransition,
+      tooltipText: barLabel,
+      tooltipY: (barY1 + endY) / 2
     });
 
     previous = { right, y: endY, label: segmentLabel, goal: endGoal };
@@ -1048,7 +1056,7 @@ const goalLineWidthPx = computed(() => {
 
 const hoveredGoalLineKey = ref<string | null>(null);
 const hoveredGoalLineSegment = computed(() => (
-  goalLineSegments.value.find((segment) => segment.key === hoveredGoalLineKey.value) ?? null
+  goalLineSegments.value.find((segment) => segment.key === hoveredGoalLineKey.value && segment.hoverable) ?? null
 ));
 
 const goalTooltipStyle = computed(() => {
@@ -2272,7 +2280,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                           :height="chartHeight"
                           :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
                         >
-                          <template v-for="segment in goalLineSegments" :key="`${segment.key}-hover`">
+                          <template v-for="segment in goalLineSegments.filter((item) => item.hoverable)" :key="`${segment.key}-hover`">
                             <line
                               :x1="segment.x1"
                               :y1="segment.y1"
