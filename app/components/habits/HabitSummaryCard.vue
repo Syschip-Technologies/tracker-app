@@ -125,6 +125,22 @@ const shortWindowGridClass = computed(() => {
   return 'grid-cols-4';
 });
 
+const dailyTileShellClass = computed(() => {
+  const tone = (periodContainsToday.value && showStatusPill.value)
+    ? props.summary.statusTone
+    : (activeHistoryItem.value?.tone ?? activeProgress.value.ring.tone);
+  if (tone === 'success') {
+    return 'border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_16%,transparent)] text-[var(--journal-green-text)]';
+  }
+  if (tone === 'warning') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-yellow-bg)_14%,transparent)] text-[var(--journal-yellow-text)]';
+  }
+  if (tone === 'error') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-red-bg)_14%,transparent)] text-[var(--journal-red-text)]';
+  }
+  return 'border-default/80 bg-default/35 text-muted';
+});
+
 const connectedColumns = computed(() => Math.min(Math.max(activeProgress.value.markers.length, 1), 10));
 const connectedGridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${connectedColumns.value}, minmax(0, 1fr))`
@@ -295,8 +311,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </p>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-lg border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : ''"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-lg border px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[dailyTileShellClass, periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '']"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >
@@ -326,8 +342,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </p>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 "
-                    :class="periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : ''"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 "
+                    :class="[dailyTileShellClass, periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '']"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >

@@ -625,6 +625,7 @@ const X_AXIS_LABELS_PX = 52;
 const X_AXIS_TITLE_PX = 20;
 const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX;
 const Y_AXIS_GUTTER_PX = 56;
+const PLOT_TOP_PAD_PX = 10;
 const MIN_BAR_GAP_PX = 2;
 const DEFAULT_BAR_GAP_PX = 2;
 const MAX_BAR_GAP_PX = 64;
@@ -951,9 +952,8 @@ const yScale = computed(() => {
   if (once) {
     const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    // Add a bit of headroom when the max value is near the top tick so bar
-    // hover labels have space above the tallest bar.
-    if (max - rawMax < step * 0.25) max += step;
+    // Ensure the top tick is strictly above the highest value.
+    if (max === rawMax) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
@@ -962,7 +962,7 @@ const yScale = computed(() => {
   if (isTime) {
     const step = niceTimeStepSeconds(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    if (max - rawMax < step * 0.25) max += step;
+    if (max === rawMax) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
@@ -970,7 +970,7 @@ const yScale = computed(() => {
 
   const step = numericStep(rawMax, 4);
   let max = Math.max(step, Math.ceil(rawMax / step) * step);
-  if (max - rawMax < step * 0.25) max += step;
+  if (max === rawMax) max += step;
   const ticks: number[] = [];
   for (let v = 0; v <= max; v += step) ticks.push(v);
   return { max, ticks };
@@ -982,13 +982,15 @@ const yTicks = computed(() => yScale.value.ticks);
 const yForValue = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
-  return (1 - clamped / max) * chartHeight.value;
+  const drawable = Math.max(1, chartHeight.value - PLOT_TOP_PAD_PX);
+  return PLOT_TOP_PAD_PX + (1 - clamped / max) * drawable;
 };
 
 const barHeight = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
-  return (clamped / max) * chartHeight.value;
+  const drawable = Math.max(1, chartHeight.value - PLOT_TOP_PAD_PX);
+  return (clamped / max) * drawable;
 };
 
 const goalValue = computed(() => {
@@ -1423,6 +1425,19 @@ const barHoverText = (bar: ChartBar): string => {
   const cfg = effectiveConfigFor(bar.start);
   return `${formatProgressScalar(bar.actual, cfg)}/${formatProgressScalar(required, cfg)}`;
 };
+
+const hoveredBar = computed<ChartBar | null>(() => {
+  const i = hoveredBarIndex.value;
+  if (i == null) return null;
+  return bars.value[i] ?? null;
+});
+const hoveredBarValueText = computed(() => (hoveredBar.value ? barHoverText(hoveredBar.value) : null));
+const hoveredBarValueStyle = computed(() => {
+  const i = hoveredBarIndex.value;
+  if (i == null) return null;
+  const centerX = plotPadPx.value + (i * (barWidthPx.value + barGapPx.value)) + (barWidthPx.value / 2);
+  return { left: `${centerX}px`, top: '6px' };
+});
 
 const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
   // Only show the x-axis value when the axis is intentionally hiding labels
@@ -2381,7 +2396,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                         :class="barJustifyClass"
                       >
                         <svg
-                          class="pointer-events-auto h-full overflow-visible shrink-0"
+                          class="pointer-events-none h-full overflow-visible shrink-0"
                           :width="goalLineWidthPx"
                           :height="chartHeight"
                           :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
@@ -2393,9 +2408,10 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                               :x2="segment.x2"
                               :y2="segment.y2"
                               stroke="transparent"
-                              stroke-width="12"
+                              stroke-width="20"
                               vector-effect="non-scaling-stroke"
-                              class="cursor-default"
+                              pointer-events="stroke"
+                              class="pointer-events-auto cursor-default"
                               @mouseenter="hoveredGoalLineKey = segment.key"
                               @mouseleave="hoveredGoalLineKey = null"
                             />
@@ -2413,6 +2429,16 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                         </div>
                       </div>
 
+                      <div
+                        v-if="hoveredBarValueText && hoveredBarValueStyle"
+                        class="pointer-events-none absolute z-30 -translate-x-1/2"
+                        :style="hoveredBarValueStyle"
+                      >
+                        <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
+                          <span class="relative -top-px">{{ hoveredBarValueText }}</span>
+                        </div>
+                      </div>
+
 	                    <div class="relative z-10 h-full flex items-end">
 	                      <div class="w-full flex items-end" :class="barJustifyClass">
 	                        <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
@@ -2421,19 +2447,8 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                            :key="`${bar.start}-${bar.end}`"
 	                            class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
 	                          >
-                          <UTooltip
-                            :text="barHoverText(bar)"
-                            :open="hoveredBarIndex === i"
-                            :delay-duration="0"
-                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
-                            :ui="{
-                              content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
-                              arrow: 'hidden',
-                              text: 'text-xs font-medium text-primary tabular-nums whitespace-nowrap'
-                            }"
-                          >
                             <div
-                              class="relative w-full"
+                              class="relative w-full h-full flex items-end"
                               @mouseenter="hoveredBarIndex = i"
                               @mouseleave="hoveredBarIndex = null"
                             >
@@ -2448,7 +2463,6 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                                 title="Value capped"
                               />
                             </div>
-                          </UTooltip>
 	                          </div>
 	                        </div>
 	                      </div>
