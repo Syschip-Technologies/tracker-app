@@ -690,6 +690,47 @@ const detachChartResizeObserver = () => {
   }
 };
 
+let plotResizeObserver: ResizeObserver | null = null;
+let plotResizeRaf = 0;
+const attachPlotResizeObserver = () => {
+  if (!import.meta.client) return;
+  const el = plotEl.value;
+  if (!el) return;
+  if (!('ResizeObserver' in window)) return;
+
+  if (!plotResizeObserver) {
+    plotResizeObserver = new ResizeObserver(() => {
+      // When responsive vars change (e.g. --bar-w via breakpoints), the plot can
+      // overflow without the wrapper resizing. Recompute gaps when that happens.
+      if (plotResizeRaf) return;
+      plotResizeRaf = requestAnimationFrame(() => {
+        plotResizeRaf = 0;
+        recomputeBarLayout();
+      });
+    });
+  }
+
+  try {
+    plotResizeObserver.disconnect();
+    plotResizeObserver.observe(el);
+  } catch {
+    // no-op
+  }
+};
+
+const detachPlotResizeObserver = () => {
+  if (plotResizeRaf) {
+    cancelAnimationFrame(plotResizeRaf);
+    plotResizeRaf = 0;
+  }
+  if (!plotResizeObserver) return;
+  try {
+    plotResizeObserver.disconnect();
+  } catch {
+    // no-op
+  }
+};
+
 const recomputeBarLayout = () => {
   if (!import.meta.client) return;
   const viewportEl = scrollEl.value;
@@ -1875,6 +1916,7 @@ watch(
       await nextTick();
       recomputeLayout();
       attachChartResizeObserver();
+      attachPlotResizeObserver();
       if (import.meta.client) {
         window.addEventListener('resize', recomputeLayout, { passive: true });
       }
@@ -1907,6 +1949,7 @@ watch(
       }
       initializing.value = false;
       await nextTick();
+      attachPlotResizeObserver();
       recomputeBarLayout();
       await scrollToEnd();
     } catch (e: any) {
@@ -1953,6 +1996,7 @@ watch(
     if (open) return;
     window.removeEventListener('resize', recomputeLayout);
     detachChartResizeObserver();
+    detachPlotResizeObserver();
   }
 );
 
@@ -2280,11 +2324,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	            </div>
 
             <!-- Plot + x-axis labels (keep scrollbar away from label text) -->
-            <div class="flex h-full flex-col" :style="{ height: `${chartTotalHeight}px` }">
+            <div class="flex h-full flex-col min-w-0" :style="{ height: `${chartTotalHeight}px` }">
               <!-- Scrollable plot -->
               <div
                 ref="scrollEl"
-                class="overflow-x-auto overflow-y-hidden"
+                class="min-w-0 overflow-x-auto overflow-y-hidden"
                 :style="{ height: `${chartHeight}px` }"
               >
                 <div class="min-w-full h-full">
