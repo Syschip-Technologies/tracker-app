@@ -24,20 +24,20 @@ const statusBadgeColor = (tone: HabitCardTone) => {
 };
 
 const cardClass = computed(() => {
-  const surfaceClass = (() => {
-    if (props.summary.surfaceTone === 'success') return 'bg-[var(--habit-glass-success-bg)]';
-    if (props.summary.surfaceTone === 'warning') return 'bg-[var(--habit-glass-warning-bg)]';
-    if (props.summary.surfaceTone === 'error') return 'bg-[var(--habit-glass-error-bg)]';
-    return 'bg-[var(--habit-glass-neutral-bg)]';
+  const ringClass = (() => {
+    if (props.summary.surfaceTone === 'success') {
+      return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_82%,var(--ui-border))] ring-2 ring-[color:color-mix(in_srgb,var(--journal-green-bg)_30%,transparent)]';
+    }
+    if (props.summary.surfaceTone === 'warning') {
+      return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_88%,var(--ui-border))] ring-2 ring-[color:color-mix(in_srgb,var(--journal-yellow-bg)_34%,transparent)]';
+    }
+    if (props.summary.surfaceTone === 'error') {
+      return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_84%,var(--ui-border))] ring-2 ring-[color:color-mix(in_srgb,var(--journal-red-bg)_32%,transparent)]';
+    }
+    return 'border-[color:color-mix(in_srgb,var(--ui-border)_92%,transparent)] ring-2 ring-[color:color-mix(in_srgb,var(--ui-border)_26%,transparent)]';
   })();
 
-  if (props.summary.outlineTone === 'success') {
-    return `border-[color:color-mix(in_srgb,var(--journal-green-bg)_26%,var(--ui-border))] ${surfaceClass} m-1`;
-  }
-  if (props.summary.outlineTone === 'error') {
-    return `border-[color:color-mix(in_srgb,var(--journal-red-bg)_28%,var(--ui-border))] ${surfaceClass} m-1`;
-  }
-  return `border-default/80 ${surfaceClass} m-1`;
+  return `${ringClass} bg-[var(--habit-glass-neutral-bg)]`;
 });
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
@@ -170,7 +170,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `rounded-2xl border shadow-sm ${cardClass}`,
+      root: `rounded-2xl border-2 shadow-sm ${cardClass}`,
       body: 'p-0',
     }"
   >
