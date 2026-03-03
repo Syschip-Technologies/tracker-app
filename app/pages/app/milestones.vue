@@ -278,8 +278,8 @@ const handleConfirm = () => {
             </template>
 
             <div class="space-y-4">
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-[max-content_max-content] sm:items-end">
-                <div class="w-fit space-y-2">
+              <div class="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+                <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
                   <DatePopoverPicker
                     v-model="formBirthDate"
@@ -295,7 +295,7 @@ const handleConfirm = () => {
                   />
                 </div>
 
-                <div class="w-fit space-y-2">
+                <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Expected lifespan</div>
                   <UInput
                     v-model.number="formLifespanYears"
