@@ -1230,7 +1230,7 @@ function handleSaved() {
             }"
           >
             <div class="flex flex-col gap-3">
-              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-5 border border-red-500">
+              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15">
                 <div class="flex items-center gap-2 text-highlighted">
                   <span class="text-md font-medium">
                     Logged Today:
@@ -1246,7 +1246,7 @@ function handleSaved() {
                     v-for="section in bannerPills"
                     :key="section.key"
                     type="button"
-                    class="flex min-w-[6.7rem] items-center justify-between gap-2 rounded-[0.8rem] border px-3 py-2 text-left transition duration-150"
+                    class="flex items-center justify-between gap-2 rounded-xl px-3 py-1 text-left transition duration-150"
                     :class="[
                       bannerToneClass(section.tone),
                       sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'

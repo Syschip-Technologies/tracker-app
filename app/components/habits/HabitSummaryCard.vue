@@ -223,9 +223,9 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <UBadge
               v-if="showStreak"
-              :color="statusBadgeColor(summary.streakTone)"
-              variant="soft"
-              class="flex h-6 items-center rounded-full px-2 text-[9px] font-semibold uppercase tracking-[0.12em]"
+              color="neutral"
+              variant="outline"
+              class="flex h-6 items-center rounded-full border-[color:color-mix(in_srgb,var(--ui-border)_86%,transparent)] bg-transparent px-2 text-[9px] font-semibold uppercase tracking-[0.12em] text-muted"
             >
               <span class="inline-flex items-center gap-1">
                 <span>🔥</span>
