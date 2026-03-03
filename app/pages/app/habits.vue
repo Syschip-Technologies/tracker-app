@@ -1120,10 +1120,10 @@ function bannerToneClass(tone: HabitCardTone): string {
     return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
   }
   if (tone === 'warning') {
-    return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--habit-pill-warning-text)]';
+    return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--ui-text)]';
   }
   if (tone === 'error') {
-    return 'border-transparent bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
+    return 'border-transparent bg-[var(--habit-glass-error-bg)] text-[var(--ui-text)]';
   }
   return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
 }
