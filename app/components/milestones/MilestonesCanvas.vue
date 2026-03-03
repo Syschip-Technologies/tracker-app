@@ -702,6 +702,73 @@ const packedRows = computed<RowVisual[]>(() => {
 });
 
 const yearVisuals = computed(() => packedRows.value.flatMap((row) => row.items));
+const turnYearByRowIndex = computed(() => {
+  const out = new Map<number, YearVisual>();
+  for (let rowIndex = 0; rowIndex < packedRows.value.length - 1; rowIndex += 1) {
+    const nextRow = packedRows.value[rowIndex + 1];
+    if (!nextRow || nextRow.items.length === 0) continue;
+    // A serpentine row always *starts* at the edge where the arc connects:
+    // - ltr rows start at flowStartX
+    // - rtl rows start at flowEndX
+    // In packedRows, the first item is always placed at that start edge, so it is the
+    // year adjacent to the arc. Using the last item (for rtl) breaks chronological flow.
+    const turnVisual = nextRow.items[0]!;
+    out.set(rowIndex, turnVisual);
+  }
+  return out;
+});
+
+const turnYearIds = computed(() => new Set([...turnYearByRowIndex.value.values()].map((visual) => visual.yearData.id)));
+const yearVisualsForRender = computed(() => yearVisuals.value.filter((visual) => !turnYearIds.value.has(visual.yearData.id)));
+
+function shiftExpandedSlots(source: YearVisual, dx: number) {
+  const monthSlots = source.monthSlots.map((slot) => ({
+    ...slot,
+    left: slot.left + dx,
+    centerX: slot.centerX + dx,
+    pills: slot.pills.map((pill) => ({ ...pill, left: pill.left + dx }))
+  }));
+  return { monthSlots, visibleMonths: monthSlots.filter((slot) => slot.isVisible) };
+}
+
+const turnYearVisuals = computed<YearVisual[]>(() => {
+  const out: YearVisual[] = [];
+  for (const [rowIndex, base] of turnYearByRowIndex.value.entries()) {
+    const row = packedRows.value[rowIndex];
+    const nextRow = packedRows.value[rowIndex + 1];
+    if (!row || !nextRow) continue;
+
+    const endX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+    const bulgeSign = row.direction === 'ltr' ? 1 : -1;
+    const centerX = endX + (bulgeSign * TURN_RADIUS_PX);
+    const centerY = (row.centerY + nextRow.centerY) / 2;
+
+    const unclampedXStart = Math.round(centerX - (base.width / 2));
+    const xStart = Math.round(clampNumber(unclampedXStart, 0, frameWidthPx.value - base.width));
+    const xEnd = xStart + base.width;
+    const top = Math.round(centerY - (ROW_HEIGHT_PX / 2));
+    const capsuleTop = Math.round(centerY - (CAPSULE_HEIGHT_PX / 2));
+
+    const dx = xStart - base.xStart;
+    const shifted = base.state === 'expanded' ? shiftExpandedSlots(base, dx) : { monthSlots: [], visibleMonths: [] };
+
+    out.push({
+      ...base,
+      rowIndex,
+      direction: row.direction,
+      top,
+      centerY,
+      xStart,
+      xEnd,
+      emptyTickX: base.state === 'empty' ? Math.round(centerX) : null,
+      capsuleTop: base.state === 'expanded' ? capsuleTop : null,
+      monthSlots: shifted.monthSlots,
+      visibleMonths: shifted.visibleMonths
+    });
+  }
+  return out;
+});
+
 const canvasHeightPx = computed(() => {
   if (!packedRows.value.length) return 0;
   const lastRow = packedRows.value[packedRows.value.length - 1]!;
@@ -1222,7 +1289,7 @@ onBeforeUnmount(() => {
       </svg>
 
       <div
-        v-for="visual in yearVisuals"
+        v-for="visual in yearVisualsForRender"
         :key="visual.yearData.id"
         :ref="(el) => setYearEl(visual, el)"
         class="absolute"
@@ -1245,6 +1312,114 @@ onBeforeUnmount(() => {
               :style="{
                 width: `${YEAR_TICK_WIDTH_PX}px`,
                 height: `${tickHeightPxForVisual(visual)}px`,
+                background: YEAR_MARKER_DEFAULT
+              }"
+            />
+          </button>
+        </UTooltip>
+
+        <div v-else class="absolute inset-0">
+          <div
+            class="pointer-events-none absolute inset-x-0 border shadow-sm backdrop-blur-sm"
+            :style="{
+              top: `${visual.capsuleTop! - visual.top}px`,
+              height: `${visual.capsuleHeight}px`,
+              borderRadius: `${CAPSULE_RADIUS_PX}px`,
+              borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
+              background: capsuleBackgroundForPhase(visual.capsulePhase)
+            }"
+          />
+
+          <div
+            class="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[10px] font-semibold tracking-[0.18em] text-muted"
+            :style="{ top: `${visual.capsuleTop! - visual.top - 20}px` }"
+          >
+            {{ visual.yearData.year }}
+          </div>
+
+          <button
+            v-if="visual.visibleMonths.length === 0"
+            type="button"
+            class="absolute inset-0 rounded-[22px]"
+            :aria-label="`Add event in ${visual.yearData.year}`"
+            @click="emit('create-event', monthStartDateKey(visual.yearData.year, visual.yearData.startMonth))"
+          />
+
+          <template v-for="month in visual.visibleMonths" :key="month.id">
+            <button
+              type="button"
+              class="absolute rounded-[16px]"
+              :style="{
+                left: `${month.left - visual.xStart}px`,
+                top: `${visual.capsuleTop! - visual.top}px`,
+                width: `${month.width}px`,
+                height: `${visual.capsuleHeight}px`
+              }"
+              :aria-label="`${tooltipText(visual)} • ${formatMonthLong(visual.yearData.year, month.month)}`"
+              @mouseenter="emit('hover-month', month.key)"
+              @mouseleave="emit('hover-month', null)"
+              @click="handleMonthCreate(visual.yearData.year, month.month)"
+            />
+
+            <span
+              class="pointer-events-none absolute -translate-x-1/2 text-[10px] font-semibold tracking-[0.08em] text-muted"
+              :style="{
+                left: `${month.centerX - visual.xStart}px`,
+                top: `${visual.capsuleTop! - visual.top + 9}px`
+              }"
+            >
+              {{ month.label }}
+            </span>
+
+            <button
+              v-for="pill in month.pills"
+              :key="pill.id"
+              type="button"
+              class="absolute rounded-[14px] border px-2.5 py-1 text-[12px] font-medium shadow-sm backdrop-blur-sm"
+              :class="isHoveredMonth(month.key) ? 'ring-1 ring-primary/30' : ''"
+              :style="{
+                left: `${pill.left - visual.xStart}px`,
+                top: `${visual.capsuleTop! - visual.top + 26}px`,
+                width: `${pill.width}px`,
+                borderColor: EVENT_PILL_BORDER,
+                background: EVENT_PILL_BG,
+                color: EVENT_PILL_TEXT
+              }"
+              @mouseenter="showMediaHover($event, pill.event.id); emit('hover-month', month.key)"
+              @mouseleave="clearMediaHoverSoon(); emit('hover-month', null)"
+              @click.stop="emit('edit-event', pill.event.id)"
+            >
+              <span class="block truncate">{{ pill.label }}</span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <div
+        v-for="visual in turnYearVisuals"
+        :key="`turn-${visual.yearData.id}`"
+        class="absolute z-10"
+        :class="visual.state === 'empty' ? 'pointer-events-none' : ''"
+        :style="{ left: `${visual.xStart}px`, top: `${visual.top}px`, width: `${visual.width}px`, height: `${ROW_HEIGHT_PX}px` }"
+      >
+        <UTooltip v-if="visual.state === 'empty'" :text="tooltipText(visual)" :content="{ side: 'top', sideOffset: 8 }">
+          <button
+            type="button"
+            class="group pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            :style="{
+              // The arc midpoint has a vertical tangent, so the year mark should be horizontal
+              // (perpendicular to the curve) while keeping the same visual length as other ticks.
+              width: `${tickHeightPxForVisual(visual) + 14}px`,
+              height: `${Math.max(18, YEAR_TICK_WIDTH_PX + 18)}px`
+            }"
+            :aria-label="tooltipText(visual)"
+            @click="emit('create-event', monthStartDateKey(visual.yearData.year, visual.yearData.startMonth))"
+          >
+            <span
+              class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-80 transition-opacity group-hover:opacity-100"
+              :style="{
+                width: `${tickHeightPxForVisual(visual)}px`,
+                height: `${YEAR_TICK_WIDTH_PX}px`,
                 background: YEAR_MARKER_DEFAULT
               }"
             />
