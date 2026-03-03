@@ -637,6 +637,10 @@ const plotPadPx = ref(12);
 
 const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_LABELS_PX);
 
+// During modal open animation, wrapper height changes rapidly and can cause
+// visible reflow/flicker. Lock chart height briefly so we only settle once.
+const layoutLockUntilMs = ref(0);
+
 const scrollCenterX = ref(0);
 const scrollLeftPx = ref(0);
 const updateScrollCenterX = () => {
@@ -660,6 +664,7 @@ watchEffect((onCleanup) => {
 });
 
 let chartResizeObserver: ResizeObserver | null = null;
+let chartResizeRaf = 0;
 const attachChartResizeObserver = () => {
   if (!import.meta.client) return;
   const el = chartWrapEl.value;
@@ -670,7 +675,11 @@ const attachChartResizeObserver = () => {
     chartResizeObserver = new ResizeObserver(() => {
       // Keep chart height in sync with the available vertical space,
       // especially during modal open animations / dynamic content changes.
-      recomputeLayout();
+      if (chartResizeRaf) return;
+      chartResizeRaf = requestAnimationFrame(() => {
+        chartResizeRaf = 0;
+        recomputeLayout();
+      });
     });
   }
 
@@ -683,6 +692,10 @@ const attachChartResizeObserver = () => {
 };
 
 const detachChartResizeObserver = () => {
+  if (chartResizeRaf) {
+    cancelAnimationFrame(chartResizeRaf);
+    chartResizeRaf = 0;
+  }
   if (!chartResizeObserver) return;
   try {
     chartResizeObserver.disconnect();
@@ -800,7 +813,8 @@ const recomputeChartHeight = () => {
   // Use the space available inside the chart wrapper when possible so the
   // chart grows with the near-fullscreen modal.
   const wrapperH = chartWrapEl.value?.clientHeight ?? 0;
-  const available = wrapperH > 0 ? wrapperH : Math.round(viewport * 0.62);
+  const lockActive = Date.now() < layoutLockUntilMs.value;
+  const available = (!lockActive && wrapperH > 0) ? wrapperH : Math.round(viewport * 0.62);
   // Reserve space for x-axis labels + title.
   const h = available - X_AXIS_RESERVED_PX;
   chartHeight.value = Math.max(280, Math.round(h));
@@ -1921,6 +1935,7 @@ watch(
   async (open) => {
     if (!open) return;
     userTouchedRange.value = false;
+    layoutLockUntilMs.value = Date.now() + 320;
     // Reset range immediately to avoid an in-between state (e.g. showing the
     // previous habit's calendar/rolling selection) while we hydrate meta/cache.
     // This uses the best-available default (falls back to habit.startDate until

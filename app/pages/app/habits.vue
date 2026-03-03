@@ -1128,6 +1128,11 @@ const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit
 })));
 const loggedTodayCount = computed(() => loggedTodayStatuses.value.filter((item) => item.logged).length);
 const loggedTodayTotal = computed(() => loggedTodayStatuses.value.length);
+const loggedTodayDots = computed(() => {
+  const total = loggedTodayTotal.value;
+  const filled = loggedTodayCount.value;
+  return Array.from({ length: total }, (_, index) => index < filled);
+});
 const loggedTodayPercent = computed(() => {
   if (!loggedTodayTotal.value) return 0;
   return Math.floor((loggedTodayCount.value / loggedTodayTotal.value) * 100);
@@ -1403,16 +1408,16 @@ function handleSaved() {
                     <div
                       v-else
                       class="grid items-center"
-                      :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayStatuses.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                      :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
                     >
                       <div
-                        v-for="item in loggedTodayStatuses"
-                        :key="item.habitId"
+                        v-for="(filled, idx) in loggedTodayDots"
+                        :key="`logged-dot-${idx}`"
                         class="flex items-center justify-center"
                       >
                         <div
-                          class="size-2 rounded-full border"
-                          :class="item.logged ? 'border-none bg-[var(--journal-green-bg)]' : 'border-none bg-[var(--ui-bg)]'"
+                          class="size-2 rounded-full border border-[color:var(--habit-banner-dot-border)]"
+                          :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
                         />
                       </div>
                     </div>
