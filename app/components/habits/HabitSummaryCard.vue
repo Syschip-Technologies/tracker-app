@@ -252,7 +252,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch gap-2 border-t border-default/60">
+        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch border-t border-default/60">
           <div class="flex items-center justify-center" @click.stop>
             <UButton
               icon="i-lucide-chevron-left"
@@ -266,12 +266,12 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
 
           <div
-            class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
+            class="grid min-h-[9.75rem] flex-1 items-stretch px-2 gap-3"
             :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[minmax(1rem,0.9fr)_minmax(0,2fr)]'"
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 self-stretch" @click.stop>
+                <div class="flex min-w-0 flex-1 flex-col items-center justify-center self-stretch" @click.stop>
                   <div class="flex min-h-[0.75rem] items-end justify-center opacity-0 pointer-events-none" aria-hidden="true">
                     <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                       {{ activeHistoryLabel }}
@@ -294,7 +294,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                     variant="soft"
                     size="xs"
                     :aria-label="dailyActionLabel"
-                    class="h-8 min-w-[92px] justify-center rounded-full px-4 text-center text-[11px] font-medium leading-3 whitespace-normal"
+                    class="h-8 justify-center rounded-full px-4 text-center text-xs font-medium whitespace-normal"
                     @click="emit('open', summary.habit.id, activeDateKey)"
                   />
                 </div>
@@ -307,7 +307,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <div
               v-else
-              class="flex flex-col items-start justify-center gap-4 self-stretch"
+              class="flex flex-col items-center justify-center gap-4 self-stretch"
               @click.stop
             >
               <HabitProgressRing :ring="activeProgress.ring" :large="false" />
@@ -318,7 +318,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 color="primary"
                 variant="soft"
                 size="xs"
-                class="h-5.5 min-w-[72px] justify-center rounded-md px-2 text-xs"
+                class="h-8 justify-center rounded-full px-4 text-center text-xs font-medium whitespace-normal"
                 @click="emit('open', summary.habit.id)"
               />
             </div>
@@ -374,12 +374,9 @@ const openMarker = (marker: HabitPeriodMarker) => {
                         :style="{ width: `${Math.max(10, Math.min(marker.overFill, 1) * 100)}%` }"
                       />
 
-                      <div class="relative space-y-0.5">
+                      <div class="relative flex min-h-[1.9rem] items-center justify-center">
                         <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
                           {{ marker.label }}
-                        </p>
-                        <p class="text-[9px] text-muted">
-                          {{ marker.dateLabel }}
                         </p>
                       </div>
                     </div>
