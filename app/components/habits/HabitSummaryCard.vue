@@ -6,6 +6,7 @@ import type { HabitCardTone, HabitCardSummary, HabitHistoryItem, HabitPeriodMark
 const props = defineProps<{
   summary: HabitCardSummary;
   showHistoryFooter?: boolean;
+  showStreakPill?: boolean;
   deleting?: boolean;
 }>();
 
@@ -75,7 +76,7 @@ const activeHistoryIndex = computed(() => {
 const activeHistoryItem = computed<HabitHistoryItem | null>(() => historyItems.value[activeHistoryIndex.value] || null);
 const activeProgress = computed(() => activeHistoryItem.value?.progress || props.summary.progress);
 const isSingleDayLayout = computed(() => activeProgress.value.layout === 'single-day');
-const showStreak = computed(() => props.summary.streak > 0);
+const showStreak = computed(() => props.showStreakPill !== false && props.summary.streak > 0);
 const isBinaryCard = computed(() => props.summary.isBinaryGoal && isSingleDayLayout.value);
 const activeHistoryLabel = computed(() => activeHistoryItem.value?.label || activeProgress.value.rangeLabel);
 const activeDateKey = computed(() => {
@@ -83,6 +84,15 @@ const activeDateKey = computed(() => {
   return key.includes(':') ? undefined : key;
 });
 const periodContainsToday = computed(() => historyItems.value.some((item) => item.key === activeHistoryKey.value && item.isCurrent));
+const dailyWeekdayLabel = computed(() => {
+  if (!activeDateKey.value) return '';
+  const [y = '1970', m = '1', d = '1'] = activeDateKey.value.split('-');
+  const date = new Date(Date.UTC(Number.parseInt(y, 10), Number.parseInt(m, 10) - 1, Number.parseInt(d, 10)));
+  const day = date.getUTCDay(); // Sun=0..Sat=6
+  const isoIndex = (day + 6) % 7; // Mon=0..Sun=6
+  const labels = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  return labels[isoIndex] ?? '';
+});
 const dailyActionLabel = computed(() => {
   if (!isSingleDayLayout.value) return props.summary.primaryActionLabel;
   if (periodContainsToday.value) return props.summary.primaryActionLabel;
@@ -279,15 +289,18 @@ const openMarker = (marker: HabitPeriodMarker) => {
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch" @click.stop>
+                  <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                    {{ activeHistoryLabel }}
+                  </p>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-lg border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : ''"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >
-                    <span class="whitespace-normal leading-4">{{ activeHistoryLabel }}</span>
+                    <span class="leading-none">{{ dailyWeekdayLabel }}</span>
                   </button>
                 </div>
 
@@ -307,15 +320,18 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <template v-else>
-                <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-center gap-1 self-stretch" @click.stop>
+                  <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                    {{ activeHistoryLabel }}
+                  </p>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 "
                     :class="periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : ''"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >
-                    <span class="whitespace-normal leading-4">{{ activeHistoryLabel }}</span>
+                    <span class="leading-none">{{ dailyWeekdayLabel }}</span>
                   </button>
                 </div>
 
@@ -355,7 +371,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                     @click.stop="openMarker(marker)"
                   >
                     <div
-                      class="relative overflow-hidden rounded-[0.8rem] border px-1.5 py-1.5 text-center transition duration-150"
+                      class="relative overflow-hidden rounded-md border px-1.5 py-1.5 text-center transition duration-150"
                       :class="[
                         markerShellClass(marker),
                         marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
