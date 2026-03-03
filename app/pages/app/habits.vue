@@ -1120,7 +1120,7 @@ function bannerToneClass(tone: HabitCardTone): string {
     return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
   }
   if (tone === 'warning') {
-    return 'border-transparent bg-[var(--habit-glass-warning-bg)] text-[var(--habit-mark-warning)]';
+    return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--habit-pill-warning-text)]';
   }
   if (tone === 'error') {
     return 'border-transparent bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
@@ -1297,8 +1297,8 @@ function handleSaved() {
           >
             <div class="flex items-stretch gap-4">
               <div class="flex min-w-10 items-center justify-center px-2 text-center">
-                <span class="flex flex-col items-center text-sm font-semibold leading-4 tracking-[0.08em] text-highlighted">
-                  <span>Daily</span>
+                <span class="flex flex-col items-center text-sm font-semibold uppercase leading-4 tracking-[0.08em] text-highlighted">
+                  <span>Today's</span>
                   <span>Snapshot</span>
                 </span>
               </div>
@@ -1308,10 +1308,10 @@ function handleSaved() {
               <div class="flex flex-col gap-3">
                 <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15 px-2">
                   <div class="flex items-center gap-2 text-highlighted">
-                    <span class="flex flex-col items-center text-sm font-semibold leading-4 tracking-[0.08em] text-highlighted">
-                      Logged Today:
+                    <span class="flex flex-col pt-1 items-center text-[12px]  font-semibold uppercase tracking-[0.12em] transition duration-150">
+                      Logged Today :
                     </span>
-                    <span class="text-xl font-semibold leading-none tracking-tight">
+                    <span class="text-xl font-semibold leading-none tracking-tight ">
                       {{ loggedTodayCount }}
                       <span class="text-xl text-muted">/ {{ loggedTodayTotal }}</span>
                     </span>
@@ -1322,7 +1322,7 @@ function handleSaved() {
                       v-for="section in bannerPills"
                       :key="section.key"
                       type="button"
-                      class="flex h-6 items-center justify-between gap-2 rounded-full border px-2.5 text-left text-[9px] font-semibold uppercase tracking-[0.12em] transition duration-150"
+                      class="flex h-8 items-center justify-between gap-2 rounded-full border px-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150"
                       :class="[
                         bannerToneClass(section.tone),
                         sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
@@ -1333,7 +1333,7 @@ function handleSaved() {
                       <span>
                         {{ section.title }}:
                       </span>
-                      <span class="tabular-nums">
+                      <span class="tabular-nums text-[14px]">
                         {{ section.count }}
                       </span>
                     </button>
@@ -1385,7 +1385,7 @@ function handleSaved() {
                       >
                         <div
                           class="size-2 rounded-full border"
-                          :class="item.logged ? 'border-[color:var(--habit-banner-dot-border)] bg-[var(--journal-green-bg)]' : 'border-[color:var(--habit-banner-dot-border)] bg-[var(--ui-bg)]'"
+                          :class="item.logged ? 'border-none bg-[var(--journal-green-bg)]' : 'border-none bg-[var(--ui-bg)]'"
                         />
                       </div>
                     </div>
