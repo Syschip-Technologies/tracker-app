@@ -102,9 +102,38 @@ const minEntryDateFromCache = computed<DateKey | null>(() => {
 const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
   const list = configs.value;
   if (!list.length) return activeHabit.value?.currentConfig ?? null;
-  // list is sorted desc by effectiveFrom on the server.
-  const found = list.find((c) => (c.effectiveFrom as DateKey) <= dateKey);
-  return found ?? list[list.length - 1] ?? null;
+  const activationKeyFor = (cfg: HabitConfigVersion): DateKey => {
+    const effectiveKey = cfg.effectiveFrom as DateKey;
+    const createdKey = (cfg.createdAt?.slice(0, 10) || effectiveKey) as DateKey;
+    return createdKey > effectiveKey ? createdKey : effectiveKey;
+  };
+
+  let found: HabitConfigVersion | null = null;
+  let foundActivationKey: DateKey | null = null;
+
+  for (const cfg of list) {
+    const effectiveKey = cfg.effectiveFrom as DateKey;
+    const activationKey = activationKeyFor(cfg);
+    if (effectiveKey > dateKey || activationKey > dateKey) continue;
+
+    if (!found) {
+      found = cfg;
+      foundActivationKey = activationKey;
+      continue;
+    }
+
+    const foundEffectiveKey = found.effectiveFrom as DateKey;
+    if (
+      activationKey > (foundActivationKey as DateKey)
+      || (activationKey === foundActivationKey && cfg.createdAt > found.createdAt)
+      || (activationKey === foundActivationKey && cfg.createdAt === found.createdAt && effectiveKey > foundEffectiveKey)
+    ) {
+      found = cfg;
+      foundActivationKey = activationKey;
+    }
+  }
+
+  return found ?? activeHabit.value?.currentConfig ?? list[list.length - 1] ?? null;
 };
 
 const habitWithConfig = (habit: Habit, cfg: HabitConfigVersion | null): Habit => ({
@@ -678,15 +707,16 @@ const recomputeBarLayout = () => {
   barWidthPx.value = barW;
   plotPadPx.value = plotPad;
   const available = Math.max(0, viewportEl.clientWidth - 2 * plotPad);
-  const needed = n * barW;
+  const barOnlyWidth = n * barW;
+  const minContentWidth = barOnlyWidth + (Math.max(0, n - 1) * MIN_BAR_GAP_PX);
 
-  if (available <= needed) {
+  if (available < minContentWidth) {
     barGapPx.value = MIN_BAR_GAP_PX;
     barJustify.value = 'start';
     return;
   }
 
-  const gapFill = (available - needed) / Math.max(1, n - 1);
+  const gapFill = (available - barOnlyWidth) / Math.max(1, n - 1);
   const gap = Math.min(MAX_BAR_GAP_PX, Math.max(MIN_BAR_GAP_PX, Math.floor(gapFill)));
   barGapPx.value = gap;
   barJustify.value = 'center';
@@ -1025,22 +1055,19 @@ const goalLineSegments = computed<GoalLineSegment[]>(() => {
       });
     }
 
-    const isFirstVisiblePeriod = index === 0;
     const hasInBarTransition = startGoal !== endGoal;
-    const barY1 = isFirstVisiblePeriod && hasInBarTransition ? endY : startY;
-    const barLabel = isFirstVisiblePeriod && hasInBarTransition ? (endLabel ?? segmentLabel) : segmentLabel;
 
     segments.push({
       key: `goal-bar-${index}`,
       x1: left,
-      y1: barY1,
+      y1: startY,
       x2: right,
       y2: endY,
       goalFrom: startGoal,
       goalTo: endGoal,
       hoverable: !hasInBarTransition,
-      tooltipText: barLabel,
-      tooltipY: (barY1 + endY) / 2
+      tooltipText: segmentLabel,
+      tooltipY: (startY + endY) / 2
     });
 
     previous = { right, y: endY, label: segmentLabel, goal: endGoal };
