@@ -886,10 +886,8 @@ function classifyHabit(
   const isDaily = currentBounds.start === currentBounds.end;
   const todayEntry = byDate.value[todayKey.value]?.[habit.id];
   const direction = normalizeDirection(habit.currentConfig?.direction);
-  const previous = previousCompletedPeriodState(habit, entries);
   const hasTodayReport = hasEntryReport(todayEntry);
   const decision = getPeriodDecisionState(habit, currentStatus);
-  const previousFailed = previous?.visual.color === 'warning' || previous?.visual.color === 'error';
   const dueToday = (
     isHabitScheduledOnDate(habit, todayKey.value)
     && direction !== 'at-most'
@@ -922,10 +920,6 @@ function classifyHabit(
       return makeClassification('behind-goal', 'Over cap', 'error', 'behind', 'Behind', 'error');
     }
 
-    if (previousFailed) {
-      return makeClassification('behind-goal', 'Missed last window', 'error', 'behind', 'Behind', 'error');
-    }
-
     if (decision.successDecided) {
       return makeClassification('under-cap', 'Within limit', 'success', 'current', 'Current', 'neutral');
     }
@@ -939,10 +933,6 @@ function classifyHabit(
 
   if (decision.failureDecided) {
     return makeClassification('behind-goal', 'Goal missed', 'error', 'behind', 'Behind', 'error');
-  }
-
-  if (previousFailed) {
-    return makeClassification('behind-goal', 'Missed last window', 'error', 'behind', 'Behind', 'error');
   }
 
   if (decision.successDecided) {
