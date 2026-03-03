@@ -101,10 +101,10 @@ const titleInfoRows = computed(() => {
 });
 const titleTextClass = computed(() => {
   const length = props.summary.title.trim().length;
-  if (length >= 34) return 'text-[13px] leading-4';
-  if (length >= 26) return 'text-[14px] leading-[1.1rem]';
-  if (length >= 20) return 'text-[15px] leading-[1.15rem]';
-  return 'text-[16px] leading-5';
+  if (length >= 38) return 'habit-title--xs';
+  if (length >= 30) return 'habit-title--sm';
+  if (length >= 22) return 'habit-title--md';
+  return '';
 });
 const canSelectOlder = computed(() => activeHistoryIndex.value > 0);
 const canSelectNewer = computed(() => activeHistoryIndex.value < historyItems.value.length - 1);
@@ -181,7 +181,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
     }"
   >
     <article
-      class="group"
+      class="group habit-card"
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="relative min-h-[2.75rem]">
@@ -215,7 +215,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <span class="inline-flex max-w-full justify-center align-top">
-                <h2 class="min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted" :class="titleTextClass">
+                <h2 class="habit-title min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted" :class="titleTextClass">
                   {{ summary.title }}
                 </h2>
               </span>
@@ -223,7 +223,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <h2
               v-else
-              class="min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted"
+              class="habit-title min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted"
               :class="titleTextClass"
             >
               {{ summary.title }}
@@ -275,11 +275,11 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
           <div
             class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
-            :class="isSingleDayLayout ? 'grid-cols-[auto_1fr] gap-3' : 'grid-cols-[2fr_1fr] gap-6'"
+            :class="isSingleDayLayout ? 'grid-cols-[minmax(0,1fr)_auto] gap-2' : 'grid-cols-[2fr_1fr] gap-6'"
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 flex-1 items-center justify-center self-stretch" @click.stop>
+                <div class="flex min-w-0 items-center justify-end self-stretch pr-1" @click.stop>
                   <button
                     type="button"
                     class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -290,7 +290,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </button>
                 </div>
 
-                <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 self-stretch" @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch" @click.stop>
                   <HabitProgressRing :ring="activeProgress.ring" :large="false" />
 
                   <UButton
@@ -306,7 +306,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <template v-else>
-                <div class="flex min-w-0 flex-1 items-center justify-center self-stretch" @click.stop>
+                <div class="flex min-w-0 items-center justify-end self-stretch pr-1" @click.stop>
                   <button
                     type="button"
                     class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -317,7 +317,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </button>
                 </div>
 
-                <div class="flex min-w-0 flex-1 items-center justify-center self-stretch" @click.stop>
+                <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
                   <HabitProgressRing :ring="activeProgress.ring" :large="false" />
                 </div>
               </template>
@@ -478,3 +478,44 @@ const openMarker = (marker: HabitPeriodMarker) => {
     </article>
   </UCard>
 </template>
+
+<style scoped>
+.habit-card {
+  /* Allow container-based typography tweaks so titles shrink before wrapping. */
+  container-type: inline-size;
+}
+
+.habit-title {
+  font-size: 16px;
+  line-height: 1.25rem;
+}
+
+@container (max-width: 420px) {
+  .habit-title {
+    font-size: 15px;
+    line-height: 1.2rem;
+  }
+}
+
+@container (max-width: 360px) {
+  .habit-title {
+    font-size: 14px;
+    line-height: 1.15rem;
+  }
+}
+
+.habit-title--md {
+  font-size: 15px;
+  line-height: 1.2rem;
+}
+
+.habit-title--sm {
+  font-size: 14px;
+  line-height: 1.15rem;
+}
+
+.habit-title--xs {
+  font-size: 13px;
+  line-height: 1.05rem;
+}
+</style>
