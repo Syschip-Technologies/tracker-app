@@ -31,12 +31,12 @@ const showStatusPill = computed(() => ['due-today', 'behind'].includes(props.sum
 
 const statusPillClass = (tone: HabitCardTone) => {
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-count-warning-border)] bg-[color:var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]';
+    return 'border-[color:var(--habit-glass-warning-border)] bg-[var(--habit-glass-warning-bg)] text-[var(--habit-mark-warning)]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
+    return 'border-[color:var(--habit-glass-error-border)] bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
   }
-  return 'border-[color:var(--habit-count-neutral-border)] bg-[color:var(--habit-count-neutral-bg)] text-[var(--habit-count-neutral-text)]';
+  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
 };
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[

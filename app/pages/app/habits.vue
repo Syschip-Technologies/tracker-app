@@ -1229,15 +1229,15 @@ function handleSaved() {
               body: 'px-4 py-3.5 sm:px-5 sm:py-4'
             }"
           >
-            <div class="flex flex-col gap-2.5">
-              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-x-5 gap-y-2">
-                <div class="flex items-baseline gap-2 text-highlighted">
+            <div class="flex flex-col gap-3">
+              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-x-5">
+                <div class="flex items-center gap-2 text-highlighted">
                   <span class="text-[13px] font-medium">
                     Logged Today
                   </span>
-                  <span class="text-[2rem] font-semibold leading-none tracking-tight">
+                  <span class="text-3xl font-semibold leading-none tracking-tight">
                     {{ loggedTodayCount }}
-                    <span class="text-[1.7rem] text-muted">/ {{ loggedTodayTotal }}</span>
+                    <span class="text-3xl text-muted">/ {{ loggedTodayTotal }}</span>
                   </span>
                 </div>
 
