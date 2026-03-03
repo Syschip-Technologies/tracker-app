@@ -282,7 +282,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : ''"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
@@ -310,7 +310,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border border-default/80 bg-default/35 px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-muted transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : ''"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
