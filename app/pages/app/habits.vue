@@ -1230,14 +1230,14 @@ function handleSaved() {
             }"
           >
             <div class="flex flex-col gap-3">
-              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-x-5">
+              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-5 border border-red-500">
                 <div class="flex items-center gap-2 text-highlighted">
-                  <span class="text-[13px] font-medium">
-                    Logged Today
+                  <span class="text-md font-medium">
+                    Logged Today:
                   </span>
-                  <span class="text-3xl font-semibold leading-none tracking-tight">
+                  <span class="text-2xl font-semibold leading-none tracking-tight">
                     {{ loggedTodayCount }}
-                    <span class="text-3xl text-muted">/ {{ loggedTodayTotal }}</span>
+                    <span class="text-2xl text-muted">/ {{ loggedTodayTotal }}</span>
                   </span>
                 </div>
 
@@ -1257,7 +1257,7 @@ function handleSaved() {
                     <span class="text-[11px] font-semibold tracking-[0.04em]">
                       {{ section.title }}:
                     </span>
-                    <span class="text-base font-semibold tabular-nums text-highlighted">
+                    <span class="text-base font-semibold tabular-nums">
                       {{ section.count }}
                     </span>
                   </button>
