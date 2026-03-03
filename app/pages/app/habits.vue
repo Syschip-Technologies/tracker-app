@@ -1033,6 +1033,10 @@ const sectionPills = computed(() => ([
   { key: 'current' as const, title: 'Current', tone: 'neutral' as const, count: currentCards.value.length },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
 ]));
+const bannerPills = computed(() => ([
+  { key: 'due-today' as const, title: 'Due', tone: 'warning' as const, count: dueTodayCards.value.length },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
+]));
 
 const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
 const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
@@ -1070,18 +1074,18 @@ function bannerToneClass(tone: HabitCardTone): string {
 
 function sectionHeaderClass(tone: HabitCardTone): string {
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-glass-warning-border)] bg-[color:color-mix(in_srgb,var(--habit-glass-warning-bg)_86%,transparent)]';
+    return 'text-[var(--habit-mark-warning)]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-glass-error-border)] bg-[color:color-mix(in_srgb,var(--habit-glass-error-bg)_86%,transparent)]';
+    return 'text-[var(--habit-mark-error)]';
   }
-  return 'border-[color:var(--habit-glass-neutral-border)] bg-[color:color-mix(in_srgb,var(--habit-glass-neutral-bg)_88%,transparent)]';
+  return 'text-muted';
 }
 
 function sectionAccentClass(tone: HabitCardTone): string {
-  if (tone === 'warning') return 'bg-[var(--habit-section-warning-accent)]';
-  if (tone === 'error') return 'bg-[var(--habit-section-error-accent)]';
-  return 'bg-[var(--habit-section-neutral-accent)]';
+  if (tone === 'warning') return 'border-[color:var(--habit-glass-warning-border)] bg-[color:var(--habit-section-warning-accent)] text-[var(--habit-mark-warning)]';
+  if (tone === 'error') return 'border-[color:var(--habit-glass-error-border)] bg-[color:var(--habit-section-error-accent)] text-[var(--habit-mark-error)]';
+  return 'border-[color:var(--habit-glass-neutral-border)] bg-[color:var(--habit-section-neutral-accent)] text-muted';
 }
 
 watch(
@@ -1231,98 +1235,104 @@ function handleSaved() {
         <div class="flex justify-center">
           <UCard
             :ui="{
-              root: 'w-full max-w-[56rem] overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
-              body: 'p-4 sm:p-5'
+              root: 'w-full max-w-[45rem] overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              body: 'p-3.5 sm:p-4'
             }"
           >
-            <div class="flex flex-col gap-3">
-              <p class="text-center text-[12px] font-semibold uppercase tracking-[0.24em] text-highlighted">
-                Daily Snapshot
-              </p>
+            <div class="flex flex-col gap-2.5">
+              <div class="flex flex-col items-center gap-2">
+                <p class="text-center text-[13px] font-semibold uppercase tracking-[0.24em] text-highlighted">
+                  Daily Snapshot
+                </p>
 
-              <div class="flex flex-col items-center justify-center gap-4 lg:flex-row lg:items-center lg:gap-8">
-                <div class="flex min-w-[12rem] flex-col items-start gap-1 rounded-[1rem] border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] px-4 py-3">
-                  <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
-                    Logged Today
-                  </span>
-                  <span class="text-3xl font-semibold tracking-tight text-highlighted">
-                    {{ loggedTodayCount }}
-                    <span class="text-xl text-muted">/ {{ loggedTodayTotal }}</span>
-                  </span>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    v-for="section in sectionPills"
-                    :key="section.key"
-                    type="button"
-                    class="flex min-w-[7.25rem] items-center justify-between gap-3 rounded-full border px-3 py-2 text-left transition duration-150"
-                    :class="[
-                      bannerToneClass(section.tone),
-                      sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
-                    ]"
-                    :disabled="!sectionEnabled || !section.count"
-                    @click="scrollToSection(section.key)"
-                  >
-                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em]">
-                      {{ section.title }}
+                <div class="flex max-w-[32rem] flex-wrap items-center justify-center gap-x-6 gap-y-2">
+                  <div class="flex items-baseline gap-2 text-highlighted">
+                    <span class="text-[13px] font-medium">
+                      Logged Today
                     </span>
-                    <span class="text-sm font-semibold tabular-nums text-highlighted">
-                      {{ section.count }}
+                    <span class="text-[2rem] font-semibold leading-none tracking-tight">
+                      {{ loggedTodayCount }}
+                      <span class="text-[1.7rem] text-muted">/ {{ loggedTodayTotal }}</span>
                     </span>
-                  </button>
-                </div>
-              </div>
+                  </div>
 
-              <div class="rounded-[1.05rem] border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] px-3 py-2.5 sm:px-4">
-              <UTooltip
-                v-if="useLoggedTodayFallback && loggedTodayTotal"
-                :text="`${loggedTodayPercent}% logged today`"
-                :delay-duration="0"
-                :content="{ side: 'top', align: 'center', sideOffset: 8 }"
-              >
-                <div
-                  class="grid items-center"
-                  :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.3rem, 0.9vw, 0.75rem)' }"
-                >
-                  <div
-                  v-for="index in 10"
-                  :key="`logged-fallback-${index}`"
-                    class="relative flex h-3 items-center justify-center"
-                  >
-                    <div
-                      v-if="index > 1"
-                      class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
-                    />
-                    <div
-                      v-if="index < 10"
-                      class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
-                    />
-                    <div
-                      class="relative size-2.5 rounded-full border border-[color:var(--habit-banner-dot-border)]"
-                      :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
-                    />
+                  <div class="flex max-w-[15rem] flex-wrap items-center justify-center gap-2">
+                    <button
+                      v-for="section in bannerPills"
+                      :key="section.key"
+                      type="button"
+                      class="flex min-w-[6.4rem] items-center justify-between gap-2 rounded-[0.8rem] border px-3 py-2 text-left transition duration-150"
+                      :class="[
+                        bannerToneClass(section.tone),
+                        sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
+                      ]"
+                      :disabled="!sectionEnabled || !section.count"
+                      @click="scrollToSection(section.key)"
+                    >
+                      <span class="text-[11px] font-semibold tracking-[0.04em]">
+                        {{ section.title }}:
+                      </span>
+                      <span class="text-base font-semibold tabular-nums text-highlighted">
+                        {{ section.count }}
+                      </span>
+                    </button>
                   </div>
                 </div>
-              </UTooltip>
+              </div>
 
-              <div
-                v-else
-                class="grid items-center"
-                :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayStatuses.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.2rem, 0.75vw, 0.65rem)' }"
-              >
-                <div
-                  v-for="item in loggedTodayStatuses"
-                  :key="item.habitId"
-                  class="flex items-center justify-center"
-                >
+              <div class="border-t border-[color:var(--habit-banner-divider)] pt-2">
+                <div class="flex items-center justify-center gap-3">
+                  <div class="h-4 w-px bg-[color:var(--habit-banner-divider)]" />
+
+                  <UTooltip
+                    v-if="useLoggedTodayFallback && loggedTodayTotal"
+                    :text="`${loggedTodayPercent}% logged today`"
+                    :delay-duration="0"
+                    :content="{ side: 'top', align: 'center', sideOffset: 8 }"
+                  >
+                    <div
+                      class="grid items-center"
+                      :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.35rem, 0.85vw, 0.8rem)' }"
+                    >
+                      <div
+                        v-for="index in 10"
+                        :key="`logged-fallback-${index}`"
+                        class="relative flex h-2.5 items-center justify-center"
+                      >
+                        <div
+                          v-if="index > 1"
+                          class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                        />
+                        <div
+                          v-if="index < 10"
+                          class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                        />
+                        <div
+                          class="relative size-2.5 rounded-full border border-[color:var(--habit-banner-dot-border)]"
+                          :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                        />
+                      </div>
+                    </div>
+                  </UTooltip>
+
                   <div
-                    class="size-2 rounded-full border"
-                    :class="item.logged ? 'border-[color:var(--habit-banner-dot-border)] bg-[var(--journal-green-bg)]' : 'border-[color:var(--habit-banner-dot-border)] bg-[var(--ui-bg)]'"
-                  />
+                    v-else
+                    class="grid items-center"
+                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayStatuses.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                  >
+                    <div
+                      v-for="item in loggedTodayStatuses"
+                      :key="item.habitId"
+                      class="flex items-center justify-center"
+                    >
+                      <div
+                        class="size-2 rounded-full border"
+                        :class="item.logged ? 'border-[color:var(--habit-banner-dot-border)] bg-[var(--journal-green-bg)]' : 'border-[color:var(--habit-banner-dot-border)] bg-[var(--ui-bg)]'"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
             </div>
           </UCard>
         </div>
@@ -1350,40 +1360,31 @@ function handleSaved() {
             :ref="(el) => setSectionEl(section.key, el)"
             class="space-y-3 scroll-mt-20"
           >
-            <button
-              type="button"
-              class="group flex w-full items-center justify-between gap-4 rounded-[1.25rem] border px-3 py-2.5 transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              :class="sectionHeaderClass(section.tone)"
-              :aria-expanded="isSectionExpanded(section.key)"
-              @click="toggleSectionExpanded(section.key)"
-            >
-              <div class="flex min-w-0 items-center gap-3">
+            <div class="flex items-center justify-between gap-4">
+              <button
+                type="button"
+                class="group inline-flex items-center gap-3 py-1 transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                :class="sectionHeaderClass(section.tone)"
+                :aria-expanded="isSectionExpanded(section.key)"
+                @click="toggleSectionExpanded(section.key)"
+              >
+                <span class="text-[1.05rem] font-medium tracking-tight text-highlighted">
+                  {{ section.title }}
+                </span>
                 <span
-                  class="flex size-7 items-center justify-center rounded-full border border-default/60 bg-[var(--ui-bg)] text-muted transition-transform duration-200"
+                  class="inline-flex size-9 items-center justify-center rounded-full border text-sm font-semibold tabular-nums"
+                  :class="sectionAccentClass(section.tone)"
+                >
+                  {{ section.cards.length }}
+                </span>
+                <span
+                  class="inline-flex size-7 items-center justify-center rounded-full border border-default/60 bg-[var(--ui-bg)] text-muted transition-transform duration-200"
                   :class="isSectionExpanded(section.key) ? 'rotate-180' : ''"
                 >
                   <UIcon name="i-lucide-chevron-down" class="size-4" />
                 </span>
-                <span class="h-8 w-1.5 rounded-full" :class="sectionAccentClass(section.tone)" />
-                <div class="flex min-w-0 flex-col items-start">
-                  <span class="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">
-                    Habit Group
-                  </span>
-                  <span class="text-base font-semibold tracking-tight text-highlighted">
-                    {{ section.title }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="inline-flex items-center gap-2 rounded-full border border-default/60 bg-[var(--ui-bg)] px-3 py-1">
-                <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
-                  Open
-                </span>
-                <span class="text-sm font-semibold tabular-nums text-highlighted">
-                  {{ section.cards.length }}
-                </span>
-              </div>
-            </button>
+              </button>
+            </div>
 
             <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <HabitSummaryCard
