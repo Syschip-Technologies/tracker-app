@@ -99,6 +99,13 @@ const titleInfoRows = computed(() => {
   if (props.summary.description) rows.push(`Description: ${props.summary.description}`);
   return rows.filter(Boolean);
 });
+const titleTextClass = computed(() => {
+  const length = props.summary.title.trim().length;
+  if (length >= 34) return 'text-[13px] leading-4';
+  if (length >= 26) return 'text-[14px] leading-[1.1rem]';
+  if (length >= 20) return 'text-[15px] leading-[1.15rem]';
+  return 'text-[16px] leading-5';
+});
 const canSelectOlder = computed(() => activeHistoryIndex.value > 0);
 const canSelectNewer = computed(() => activeHistoryIndex.value < historyItems.value.length - 1);
 
@@ -208,7 +215,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <span class="inline-flex max-w-full justify-center align-top">
-                <h2 class="min-w-[8rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted">
+                <h2 class="min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted" :class="titleTextClass">
                   {{ summary.title }}
                 </h2>
               </span>
@@ -216,7 +223,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <h2
               v-else
-              class="min-w-[8rem] whitespace-normal text-center text-[16px] font-semibold leading-5 tracking-tight text-highlighted"
+              class="min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted"
+              :class="titleTextClass"
             >
               {{ summary.title }}
             </h2>
@@ -267,7 +275,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
           <div
             class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
-            :class="isSingleDayLayout ? 'grid-cols-2' : 'grid-cols-[2fr_1fr] gap-6'"
+            :class="isSingleDayLayout ? 'grid-cols-[auto_1fr] gap-3' : 'grid-cols-[2fr_1fr] gap-6'"
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
@@ -283,7 +291,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 </div>
 
                 <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 self-stretch" @click.stop>
-                  <HabitProgressRing :ring="activeProgress.ring" :large="true" />
+                  <HabitProgressRing :ring="activeProgress.ring" :large="false" />
 
                   <UButton
                     :label="dailyActionLabel"
@@ -310,7 +318,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 </div>
 
                 <div class="flex min-w-0 flex-1 items-center justify-center self-stretch" @click.stop>
-                  <HabitProgressRing :ring="activeProgress.ring" :large="true" />
+                  <HabitProgressRing :ring="activeProgress.ring" :large="false" />
                 </div>
               </template>
             </template>
