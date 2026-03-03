@@ -31,10 +31,10 @@ const showStatusPill = computed(() => ['due-today', 'behind'].includes(props.sum
 
 const statusPillClass = (tone: HabitCardTone) => {
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-glass-warning-border)] bg-[var(--habit-glass-warning-bg)] text-[var(--habit-mark-warning)]';
+    return 'border-transparent bg-[var(--habit-glass-warning-bg)] text-[var(--habit-mark-warning)]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-glass-error-border)] bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
+    return 'border-transparent bg-[var(--habit-glass-error-bg)] text-[var(--habit-mark-error)]';
   }
   return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
 };
