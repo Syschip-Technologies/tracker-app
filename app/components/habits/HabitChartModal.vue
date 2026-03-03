@@ -2233,51 +2233,61 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                      :style="{ top: `${yForValue(tick)}px` }"
 	                    />
 
-                      <svg
+                      <div
                         v-if="goalLineSegments.length"
-                        class="absolute inset-0 z-[2] overflow-visible pointer-events-none"
-                        :width="goalLineWidthPx"
-                        :height="chartHeight"
-                        :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
+                        class="pointer-events-none absolute inset-0 z-[2] flex"
+                        :class="barJustifyClass"
                       >
-                        <template v-for="segment in goalLineSegments" :key="segment.key">
-                          <line
-                            :x1="segment.x1"
-                            :y1="segment.y1"
-                            :x2="segment.x2"
-                            :y2="segment.y2"
-                            stroke="var(--ui-primary)"
-                            stroke-opacity="0.72"
-                            stroke-width="1.5"
-                            stroke-dasharray="5 4"
-                            vector-effect="non-scaling-stroke"
-                            pointer-events="none"
-                          />
-                        </template>
-                      </svg>
+                        <svg
+                          class="h-full overflow-visible shrink-0"
+                          :width="goalLineWidthPx"
+                          :height="chartHeight"
+                          :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
+                        >
+                          <template v-for="segment in goalLineSegments" :key="segment.key">
+                            <line
+                              :x1="segment.x1"
+                              :y1="segment.y1"
+                              :x2="segment.x2"
+                              :y2="segment.y2"
+                              stroke="var(--ui-primary)"
+                              stroke-opacity="0.72"
+                              stroke-width="1.5"
+                              stroke-dasharray="5 4"
+                              vector-effect="non-scaling-stroke"
+                              pointer-events="none"
+                            />
+                          </template>
+                        </svg>
+                      </div>
 
-                      <svg
+                      <div
                         v-if="goalLineSegments.length"
-                        class="absolute inset-0 z-20 overflow-visible"
-                        :width="goalLineWidthPx"
-                        :height="chartHeight"
-                        :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
+                        class="pointer-events-none absolute inset-0 z-20 flex"
+                        :class="barJustifyClass"
                       >
-                        <template v-for="segment in goalLineSegments" :key="`${segment.key}-hover`">
-                          <line
-                            :x1="segment.x1"
-                            :y1="segment.y1"
-                            :x2="segment.x2"
-                            :y2="segment.y2"
-                            stroke="transparent"
-                            stroke-width="12"
-                            vector-effect="non-scaling-stroke"
-                            class="cursor-default"
-                            @mouseenter="hoveredGoalLineKey = segment.key"
-                            @mouseleave="hoveredGoalLineKey = null"
-                          />
-                        </template>
-                      </svg>
+                        <svg
+                          class="pointer-events-auto h-full overflow-visible shrink-0"
+                          :width="goalLineWidthPx"
+                          :height="chartHeight"
+                          :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
+                        >
+                          <template v-for="segment in goalLineSegments" :key="`${segment.key}-hover`">
+                            <line
+                              :x1="segment.x1"
+                              :y1="segment.y1"
+                              :x2="segment.x2"
+                              :y2="segment.y2"
+                              stroke="transparent"
+                              stroke-width="12"
+                              vector-effect="non-scaling-stroke"
+                              class="cursor-default"
+                              @mouseenter="hoveredGoalLineKey = segment.key"
+                              @mouseleave="hoveredGoalLineKey = null"
+                            />
+                          </template>
+                        </svg>
+                      </div>
 
                       <div
                         v-if="hoveredGoalLineSegment && goalTooltipStyle"
