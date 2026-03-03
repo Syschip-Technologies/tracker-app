@@ -1226,12 +1226,17 @@ onBeforeUnmount(() => {
         :key="visual.yearData.id"
         :ref="(el) => setYearEl(visual, el)"
         class="absolute"
+        :class="visual.state === 'empty' ? 'pointer-events-none' : ''"
         :style="{ left: `${visual.xStart}px`, top: `${visual.top}px`, width: `${visual.width}px`, height: `${ROW_HEIGHT_PX}px` }"
       >
         <UTooltip v-if="visual.state === 'empty'" :text="tooltipText(visual)" :content="{ side: 'top', sideOffset: 8 }">
           <button
             type="button"
-            class="group absolute inset-0 rounded-full"
+            class="group pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            :style="{
+              width: `${Math.max(18, YEAR_TICK_WIDTH_PX + 18)}px`,
+              height: `${tickHeightPxForVisual(visual) + 14}px`
+            }"
             :aria-label="tooltipText(visual)"
             @click="emit('create-event', monthStartDateKey(visual.yearData.year, visual.yearData.startMonth))"
           >
