@@ -28,6 +28,7 @@ const excessColor = computed(() => {
   return 'var(--ui-border)';
 });
 
+const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 55%, transparent)');
 const textToneClass = computed(() => {
   if (props.ring.textTone === 'success') return 'text-[var(--habit-mark-success)]';
   if (props.ring.textTone === 'error') return 'text-[var(--habit-mark-danger)]';
@@ -47,6 +48,14 @@ const textToneClass = computed(() => {
       :viewBox="`0 0 ${size} ${size}`"
       aria-hidden="true"
     >
+      <circle
+        :cx="size / 2"
+        :cy="size / 2"
+        :r="radius"
+        fill="none"
+        :stroke="trackColor"
+        :stroke-width="stroke"
+      />
       <circle
         :cx="size / 2"
         :cy="size / 2"
