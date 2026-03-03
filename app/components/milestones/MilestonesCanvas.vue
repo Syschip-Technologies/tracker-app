@@ -513,7 +513,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
   });
 });
 
-const packedRows = computed<RowVisual[]>(() => {
+const packedRowDraftBuckets = computed(() => {
   const rows: Array<{ items: YearDraft[]; nominalWidth: number }> = [];
   let currentItems: YearDraft[] = [];
   let currentWidth = 0;
@@ -533,7 +533,35 @@ const packedRows = computed<RowVisual[]>(() => {
     rows.push({ items: currentItems, nominalWidth: currentWidth });
   }
 
-  return rows.map((bucket, rowIndex) => {
+  return rows;
+});
+
+const turnYearDraftByRowIndex = computed(() => {
+  // Option 3: dedicate one year to live in the arc midpoint (not taking row width).
+  // We take the first year that would have started the next row and move it into the turn.
+  const out = new Map<number, YearDraft>();
+  const buckets = packedRowDraftBuckets.value.map((bucket) => ({ items: [...bucket.items] }));
+  for (let rowIndex = 0; rowIndex < buckets.length - 1; rowIndex += 1) {
+    const next = buckets[rowIndex + 1];
+    const moved = next.items.shift();
+    if (moved) out.set(rowIndex, moved);
+  }
+  return out;
+});
+
+const packedFlowRowDraftBuckets = computed(() => {
+  const buckets = packedRowDraftBuckets.value.map((bucket) => ({ items: [...bucket.items] }));
+  for (let rowIndex = 0; rowIndex < buckets.length - 1; rowIndex += 1) {
+    buckets[rowIndex + 1]!.items.shift();
+  }
+  return buckets.map((bucket) => ({
+    items: bucket.items,
+    nominalWidth: bucket.items.reduce((sum, draft) => sum + draft.nominalWidth, 0)
+  }));
+});
+
+const packedRows = computed<RowVisual[]>(() => {
+  return packedFlowRowDraftBuckets.value.map((bucket, rowIndex) => {
     const direction: 'ltr' | 'rtl' = rowIndex % 2 === 0 ? 'ltr' : 'rtl';
     const top = CANVAS_TOP_PAD_PX + (rowIndex * ROW_PITCH_PX);
     const centerY = top + (ROW_HEIGHT_PX / 2);
@@ -702,45 +730,90 @@ const packedRows = computed<RowVisual[]>(() => {
 });
 
 const yearVisuals = computed(() => packedRows.value.flatMap((row) => row.items));
-const turnYearByRowIndex = computed(() => {
-  const out = new Map<number, YearVisual>();
-  for (let rowIndex = 0; rowIndex < packedRows.value.length - 1; rowIndex += 1) {
-    const row = packedRows.value[rowIndex];
-    if (!row || row.items.length === 0) continue;
-    // The arc is "owned" by the end of the current row (flowEndX for ltr, flowStartX for rtl).
-    // We move the *last* year of the current row into the arc midpoint so the next row still
-    // begins with its first year tick.
-    const turnVisual = row.items[row.items.length - 1]!;
-    out.set(rowIndex, turnVisual);
-  }
-  return out;
-});
 
-const turnYearIds = computed(() => new Set([...turnYearByRowIndex.value.values()].map((visual) => visual.yearData.id)));
-const yearVisualsForRender = computed(() => yearVisuals.value.filter((visual) => !turnYearIds.value.has(visual.yearData.id)));
+function buildExpandedMonthSlots(args: {
+  draft: YearDraft;
+  direction: 'ltr' | 'rtl';
+  xStart: number;
+  width: number;
+  activePhases: MilestonePhase[];
+}) {
+  const { draft, direction, xStart, width, activePhases } = args;
+  const visibleOrder = [...draft.eventGroups.keys()]
+    .filter((month) => month >= draft.yearData.startMonth && month <= draft.yearData.endMonth)
+    .sort((left, right) => direction === 'ltr' ? left - right : right - left);
 
-function shiftExpandedSlots(source: YearVisual, dx: number) {
-  const monthSlots = source.monthSlots.map((slot) => ({
-    ...slot,
-    left: slot.left + dx,
-    centerX: slot.centerX + dx,
-    pills: slot.pills.map((pill) => ({ ...pill, left: pill.left + dx }))
-  }));
+  const monthSlots: MonthSlotLayout[] = [];
+  const rawSlots = visibleOrder.map((month) => {
+    const events = [...(draft.eventGroups.get(month) ?? [])];
+    const label = formatMonthShort(draft.yearData.year, month);
+    const pillWidths = events.map((event) => {
+      const labelText = getMilestoneEventLabel(event);
+      return clampNumber(estimateTextWidth(labelText, EVENT_PILL_CHAR_PX, 26), EVENT_PILL_MIN_WIDTH_PX, EVENT_PILL_MAX_WIDTH_PX);
+    });
+    const pillRowWidth = pillWidths.reduce((sum, current) => sum + current, 0) + (Math.max(0, pillWidths.length - 1) * EVENT_PILL_GAP_PX);
+    const labelWidth = estimateTextWidth(label, MONTH_LABEL_CHAR_PX, 4);
+    const slotWidth = Math.max(EVENT_GROUP_MIN_WIDTH_PX, Math.max(pillRowWidth, labelWidth) + (MONTH_GROUP_PADDING_X_PX * 2));
+    return { month, label, events, pillWidths, slotWidth, pillRowWidth };
+  });
+
+  const rawWidth = rawSlots.reduce((sum, slot) => sum + slot.slotWidth, 0);
+  const availableWidth = Math.max(0, width - (CAPSULE_PADDING_X_PX * 2));
+  const gapCount = Math.max(0, rawSlots.length - 1);
+  const gapWidth = gapCount > 0 ? Math.max(MONTH_SLOT_GAP_PX, (availableWidth - rawWidth) / gapCount) : 0;
+  const filledWidth = rawWidth + (gapCount * gapWidth);
+  let slotCursor = xStart + CAPSULE_PADDING_X_PX + Math.max(0, (availableWidth - filledWidth) / 2);
+
+  rawSlots.forEach((slot) => {
+    const pills: EventPillLayout[] = [];
+    const leftStart = slotCursor + ((slot.slotWidth - slot.pillRowWidth) / 2);
+    let pillCursor = leftStart;
+    slot.events.forEach((event, index) => {
+      const pillWidth = slot.pillWidths[index] ?? EVENT_PILL_MIN_WIDTH_PX;
+      pills.push({
+        id: `${event.id}-pill`,
+        event,
+        label: getMilestoneEventLabel(event),
+        width: pillWidth,
+        left: pillCursor
+      });
+      pillCursor += pillWidth + EVENT_PILL_GAP_PX;
+    });
+
+    const centerX = slotCursor + (slot.slotWidth / 2);
+    monthSlots.push({
+      id: `${draft.yearData.id}-month-${slot.month}`,
+      month: slot.month,
+      key: monthKey(draft.yearData.year, slot.month),
+      label: slot.label,
+      left: slotCursor,
+      width: slot.slotWidth,
+      centerX,
+      isVisible: slot.events.length > 0,
+      hasEvents: slot.events.length > 0,
+      hasBoundary: false,
+      events: slot.events,
+      pills,
+      activePhases
+    });
+    slotCursor += slot.slotWidth + gapWidth;
+  });
+
   return { monthSlots, visibleMonths: monthSlots.filter((slot) => slot.isVisible) };
 }
 
 const turnYearVisuals = computed<YearVisual[]>(() => {
   const out: YearVisual[] = [];
-  for (const [rowIndex, base] of turnYearByRowIndex.value.entries()) {
+  for (const [rowIndex, draft] of turnYearDraftByRowIndex.value.entries()) {
     const row = packedRows.value[rowIndex];
     const nextRow = packedRows.value[rowIndex + 1];
     if (!row || !nextRow) continue;
 
-    const endX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
-    const bulgeSign = row.direction === 'ltr' ? 1 : -1;
-    // Center the arc tick at the geometric apex of the widest turn arc for this row.
-    // Turn arcs have varying radii per stripe (because y deltas differ), so we use the
-    // maximum radius to align with the visible outer arc.
+    const direction = row.direction;
+    const endX = direction === 'ltr' ? flowEndX.value : flowStartX.value;
+    const bulgeSign = direction === 'ltr' ? 1 : -1;
+
+    // Align the arc-year tick to the outermost visible arc (largest stripe radius).
     const endSlice = rowSlices.value[rowIndex]?.slices[rowSlices.value[rowIndex]!.slices.length - 1];
     const startSlice = rowSlices.value[rowIndex + 1]?.slices[0];
     const turnIds = turnPipeIdsByRowIndex.value.get(rowIndex) ?? [DEFAULT_PIPE_ID];
@@ -753,31 +826,75 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
         maxTurnRadius = Math.max(maxTurnRadius, Math.abs(y1 - y0) / 2);
       });
     }
+
     const centerX = endX + (bulgeSign * maxTurnRadius);
     const centerY = (row.centerY + nextRow.centerY) / 2;
 
-    const unclampedXStart = Math.round(centerX - (base.width / 2));
-    const xStart = Math.round(clampNumber(unclampedXStart, 0, frameWidthPx.value - base.width));
-    const xEnd = xStart + base.width;
+    const width = draft.nominalWidth;
+    const unclampedXStart = Math.round(centerX - (width / 2));
+    const xStart = Math.round(clampNumber(unclampedXStart, 0, frameWidthPx.value - width));
+    const xEnd = xStart + width;
     const top = Math.round(centerY - (ROW_HEIGHT_PX / 2));
+
+    const age = draft.yearData.year - birthYear.value;
+    const phasesBeforeTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year - 1) ?? [])];
+    const phasesAfterTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year) ?? [])];
+    const beforeCount = Math.max(1, Math.min(MAX_PHASE_PIPES, phasesBeforeTick.length || 0));
+    const afterCount = Math.max(1, Math.min(MAX_PHASE_PIPES, phasesAfterTick.length || 0));
+    const tickPipeCount = tickPipeCountForSlices(beforeCount, afterCount);
+    const activePhases = [...phasesAfterTick];
+
+    if (draft.state === 'empty') {
+      out.push({
+        yearData: draft.yearData,
+        state: 'empty',
+        rowIndex,
+        direction,
+        top,
+        centerY,
+        xStart,
+        xEnd,
+        width,
+        age,
+        events: draft.events,
+        boundaries: draft.boundaries,
+        activePhases,
+        capsulePhase: null,
+        monthSlots: [],
+        visibleMonths: [],
+        slices: [],
+        emptyTickX: Math.round(centerX),
+        tickPipeCount,
+        capsuleTop: null,
+        capsuleHeight: null
+      });
+      continue;
+    }
+
     const capsuleTop = Math.round(centerY - (CAPSULE_HEIGHT_PX / 2));
-
-    const dx = xStart - base.xStart;
-    const shifted = base.state === 'expanded' ? shiftExpandedSlots(base, dx) : { monthSlots: [], visibleMonths: [] };
-
+    const built = buildExpandedMonthSlots({ draft, direction, xStart, width, activePhases });
     out.push({
-      ...base,
+      yearData: draft.yearData,
+      state: 'expanded',
       rowIndex,
-      direction: row.direction,
+      direction,
       top,
       centerY,
       xStart,
       xEnd,
-      // Keep the tick anchored to the arc apex even if the container is clamped.
-      emptyTickX: base.state === 'empty' ? Math.round(centerX) : null,
-      capsuleTop: base.state === 'expanded' ? capsuleTop : null,
-      monthSlots: shifted.monthSlots,
-      visibleMonths: shifted.visibleMonths
+      width,
+      age,
+      events: draft.events,
+      boundaries: draft.boundaries,
+      activePhases,
+      capsulePhase: draft.capsulePhase,
+      monthSlots: built.monthSlots,
+      visibleMonths: built.visibleMonths,
+      slices: [],
+      emptyTickX: null,
+      tickPipeCount,
+      capsuleTop,
+      capsuleHeight: CAPSULE_HEIGHT_PX
     });
   }
   return out;
@@ -1303,7 +1420,7 @@ onBeforeUnmount(() => {
       </svg>
 
       <div
-        v-for="visual in yearVisualsForRender"
+        v-for="visual in yearVisuals"
         :key="visual.yearData.id"
         :ref="(el) => setYearEl(visual, el)"
         class="absolute"
