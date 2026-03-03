@@ -27,17 +27,16 @@ const cardClass = computed(() => {
   return 'border-default/80 bg-[var(--habit-glass-neutral-bg)]';
 });
 
+const showStatusPill = computed(() => ['due-today', 'behind'].includes(props.summary.sectionKey));
+
 const statusPillClass = (tone: HabitCardTone) => {
-  if (tone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_100%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-green-bg)_88%,var(--color-green-100))] text-[var(--ui-color-neutral-950)] dark:text-[var(--ui-color-neutral-950)]';
-  }
   if (tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_100%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-yellow-bg)_92%,var(--color-yellow-200))] text-[var(--ui-color-neutral-950)] dark:text-[var(--ui-color-neutral-950)]';
+    return 'border-[color:var(--habit-count-warning-border)] bg-[color:var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]';
   }
   if (tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_100%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-red-bg)_90%,var(--color-red-200))] text-[var(--ui-color-neutral-950)] dark:text-[var(--ui-color-neutral-50)]';
+    return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
   }
-  return 'border-[color:color-mix(in_srgb,var(--ui-border)_88%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_94%,var(--ui-bg))] text-[var(--ui-text)]';
+  return 'border-[color:var(--habit-count-neutral-border)] bg-[color:var(--habit-count-neutral-bg)] text-[var(--habit-count-neutral-text)]';
 };
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
@@ -215,6 +214,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
           <div class="flex shrink-0 items-center gap-2 self-center" @click.stop>
             <span
+              v-if="showStatusPill"
               class="inline-flex h-6 items-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
               :class="statusPillClass(summary.statusTone)"
             >
