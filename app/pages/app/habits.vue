@@ -753,11 +753,35 @@ function previousCompletedPeriodState(habit: Habit, entries: HabitEntry[]) {
   return { status, visual };
 }
 
-function windowStreakForHabit(habit: Habit): number {
+function cadencePeriodOutcome(
+  habit: Habit,
+  entries: HabitEntry[],
+  periodEnd: string
+): 'success' | 'fail' | 'unresolved' {
+  const status = getHabitPeriodStatus(habit, entries, periodEnd);
+  if (status.required == null) return 'unresolved';
+  if (habit.missedEntryMode === 'neutral' && !status.hasReports) return 'unresolved';
+
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const isStrictPast = status.end < todayKey.value;
+
+  if (direction === 'at-most') {
+    if (status.actual > status.required) return 'fail';
+    if (isStrictPast) return 'success';
+    return 'unresolved';
+  }
+
+  if (status.actual >= status.required) return 'success';
+  if (isStrictPast) return 'fail';
+  return 'unresolved';
+}
+
+function cadenceGoalStreakForHabit(habit: Habit): number {
   const entries = entriesByHabit.value[habit.id] || [];
   const seen = new Set<string>();
   let cursor = todayKey.value;
   let streak = 0;
+  let skippingUnresolvedTail = true;
 
   for (let guard = 0; guard < 365; guard += 1) {
     if (cursor < habit.startDate) break;
@@ -766,20 +790,58 @@ function windowStreakForHabit(habit: Habit): number {
     if (seen.has(key)) break;
     seen.add(key);
 
-    const status = getHabitPeriodStatus(habit, entries, bounds.end);
-    const isCurrent = bounds.start <= todayKey.value && todayKey.value <= bounds.end;
-
-    if (isCurrent && status.satisfied !== true) {
+    const outcome = cadencePeriodOutcome(habit, entries, bounds.end);
+    if (skippingUnresolvedTail && outcome === 'unresolved') {
       cursor = addDays(bounds.start, -1);
       continue;
     }
-
-    if (status.satisfied !== true) break;
+    skippingUnresolvedTail = false;
+    if (outcome !== 'success') break;
     streak += 1;
     cursor = addDays(bounds.start, -1);
   }
 
   return streak;
+}
+
+function windowStreakForHabit(habit: Habit): number {
+  const entries = entriesByHabit.value[habit.id] || [];
+  let cursor = todayKey.value;
+  let streak = 0;
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+
+  for (let guard = 0; guard < 3650; guard += 1) {
+    if (cursor < habit.startDate) break;
+    const entry = byDate.value[cursor]?.[habit.id];
+    const hasReport = hasEntryReport(entry);
+    const status = getHabitPeriodStatus(habit, entries, cursor);
+
+    if (!hasReport) {
+      if (cursor === todayKey.value) {
+        cursor = addDays(cursor, -1);
+        continue;
+      }
+      if (direction === 'at-most' && status.required === 0) {
+        streak += 1;
+        cursor = addDays(cursor, -1);
+        continue;
+      }
+      break;
+    }
+
+    const dayState = getHabitDayTileState(habit, entry, cursor, todayKey.value);
+    if (dayState.color !== 'success') break;
+
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+
+  return streak;
+}
+
+function streakForHabit(habit: Habit): number {
+  if (usesMultiDayCadence(habit)) return cadenceGoalStreakForHabit(habit);
+  return windowStreakForHabit(habit);
 }
 
 function progressLayoutFor(start: string, end: string): HabitProgressLayout {
@@ -830,7 +892,7 @@ function progressDisplayForPeriod(
     ratio = clamp01(baseRatio);
     if (actual >= required) {
       tone = 'success';
-      overRatio = baseRatio > 1 ? 1 : 0;
+      overRatio = clamp01(baseRatio - 1);
     } else if (actual > 0) {
       tone = 'warning';
     }
@@ -970,7 +1032,7 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentDecision
   );
   const classification = classifyHabit(habit, entries, currentStatus, progress);
-  const streak = windowStreakForHabit(habit);
+  const streak = streakForHabit(habit);
   const historyItems = buildHistory(habit, entries);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
@@ -1222,7 +1284,7 @@ function handleSaved() {
       </div>
 
       <template v-else>
-        <div class="flex justify-center">
+        <div class="flex justify-center pb-4">
           <UCard
             :ui="{
               root: 'w-fit max-w-full overflow-hidden rounded-md border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
@@ -1230,7 +1292,7 @@ function handleSaved() {
             }"
           >
             <div class="flex items-stretch gap-4">
-              <div class="flex min-w-[8.75rem] items-center justify-center px-2 text-center">
+              <div class="flex min-w-10 items-center justify-center px-2 text-center">
                 <span class="flex flex-col items-center text-sm font-semibold leading-4 tracking-[0.08em] text-highlighted">
                   <span>Daily</span>
                   <span>Snapshot</span>
@@ -1240,14 +1302,14 @@ function handleSaved() {
               <div class="w-px self-stretch bg-[color:var(--habit-banner-divider)]" />
 
               <div class="flex flex-col gap-3">
-                <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15">
+                <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15 px-2">
                   <div class="flex items-center gap-2 text-highlighted">
-                    <span class="text-md font-medium">
+                    <span class="flex flex-col items-center text-sm font-semibold leading-4 tracking-[0.08em] text-highlighted">
                       Logged Today:
                     </span>
-                    <span class="text-2xl font-semibold leading-none tracking-tight">
+                    <span class="text-xl font-semibold leading-none tracking-tight">
                       {{ loggedTodayCount }}
-                      <span class="text-2xl text-muted">/ {{ loggedTodayTotal }}</span>
+                      <span class="text-xl text-muted">/ {{ loggedTodayTotal }}</span>
                     </span>
                   </div>
 
@@ -1365,7 +1427,7 @@ function handleSaved() {
                   {{ section.title }}
                 </span>
                 <span
-                  class="inline-flex size-9 items-center justify-center rounded-full border text-sm font-semibold tabular-nums"
+                  class="inline-flex items-center justify-center rounded-full text-sm font-semibold tabular-nums py-1.5 min-w-[1.75rem] leading-none"
                   :class="sectionAccentClass(section.tone)"
                 >
                   {{ section.cards.length }}
