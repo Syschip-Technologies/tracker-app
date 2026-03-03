@@ -1034,7 +1034,7 @@ const sectionPills = computed(() => ([
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
 ]));
 const bannerPills = computed(() => ([
-  { key: 'due-today' as const, title: 'Due', tone: 'warning' as const, count: dueTodayCards.value.length },
+  { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
 ]));
 
@@ -1083,9 +1083,9 @@ function sectionHeaderClass(tone: HabitCardTone): string {
 }
 
 function sectionAccentClass(tone: HabitCardTone): string {
-  if (tone === 'warning') return 'border-[color:var(--habit-glass-warning-border)] bg-[color:var(--habit-section-warning-accent)] text-[var(--habit-mark-warning)]';
-  if (tone === 'error') return 'border-[color:var(--habit-glass-error-border)] bg-[color:var(--habit-section-error-accent)] text-[var(--habit-mark-error)]';
-  return 'border-[color:var(--habit-glass-neutral-border)] bg-[color:var(--habit-section-neutral-accent)] text-muted';
+  if (tone === 'warning') return 'border-[color:var(--habit-count-warning-border)] bg-[color:var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]';
+  if (tone === 'error') return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
+  return 'border-[color:var(--habit-count-neutral-border)] bg-[color:var(--habit-count-neutral-bg)] text-[var(--habit-count-neutral-text)]';
 }
 
 watch(
@@ -1235,48 +1235,42 @@ function handleSaved() {
         <div class="flex justify-center">
           <UCard
             :ui="{
-              root: 'w-full max-w-[45rem] overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
-              body: 'p-3.5 sm:p-4'
+              root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              body: 'px-4 py-3.5 sm:px-5 sm:py-4'
             }"
           >
             <div class="flex flex-col gap-2.5">
-              <div class="flex flex-col items-center gap-2">
-                <p class="text-center text-[13px] font-semibold uppercase tracking-[0.24em] text-highlighted">
-                  Daily Snapshot
-                </p>
+              <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-x-5 gap-y-2">
+                <div class="flex items-baseline gap-2 text-highlighted">
+                  <span class="text-[13px] font-medium">
+                    Logged Today
+                  </span>
+                  <span class="text-[2rem] font-semibold leading-none tracking-tight">
+                    {{ loggedTodayCount }}
+                    <span class="text-[1.7rem] text-muted">/ {{ loggedTodayTotal }}</span>
+                  </span>
+                </div>
 
-                <div class="flex max-w-[32rem] flex-wrap items-center justify-center gap-x-6 gap-y-2">
-                  <div class="flex items-baseline gap-2 text-highlighted">
-                    <span class="text-[13px] font-medium">
-                      Logged Today
+                <div class="flex max-w-[14.5rem] flex-wrap items-center justify-center gap-2">
+                  <button
+                    v-for="section in bannerPills"
+                    :key="section.key"
+                    type="button"
+                    class="flex min-w-[6.7rem] items-center justify-between gap-2 rounded-[0.8rem] border px-3 py-2 text-left transition duration-150"
+                    :class="[
+                      bannerToneClass(section.tone),
+                      sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
+                    ]"
+                    :disabled="!sectionEnabled || !section.count"
+                    @click="scrollToSection(section.key)"
+                  >
+                    <span class="text-[11px] font-semibold tracking-[0.04em]">
+                      {{ section.title }}:
                     </span>
-                    <span class="text-[2rem] font-semibold leading-none tracking-tight">
-                      {{ loggedTodayCount }}
-                      <span class="text-[1.7rem] text-muted">/ {{ loggedTodayTotal }}</span>
+                    <span class="text-base font-semibold tabular-nums text-highlighted">
+                      {{ section.count }}
                     </span>
-                  </div>
-
-                  <div class="flex max-w-[15rem] flex-wrap items-center justify-center gap-2">
-                    <button
-                      v-for="section in bannerPills"
-                      :key="section.key"
-                      type="button"
-                      class="flex min-w-[6.4rem] items-center justify-between gap-2 rounded-[0.8rem] border px-3 py-2 text-left transition duration-150"
-                      :class="[
-                        bannerToneClass(section.tone),
-                        sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
-                      ]"
-                      :disabled="!sectionEnabled || !section.count"
-                      @click="scrollToSection(section.key)"
-                    >
-                      <span class="text-[11px] font-semibold tracking-[0.04em]">
-                        {{ section.title }}:
-                      </span>
-                      <span class="text-base font-semibold tabular-nums text-highlighted">
-                        {{ section.count }}
-                      </span>
-                    </button>
-                  </div>
+                  </button>
                 </div>
               </div>
 
