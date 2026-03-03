@@ -1984,6 +1984,17 @@ watch(fetchWindowFromTo, async (next, prev) => {
   if (offset.value === 0) await scrollToEnd();
 });
 
+watch(
+  () => bars.value.length,
+  async (next, prev) => {
+    if (!isOpen.value) return;
+    if (next === prev) return;
+    await nextTick();
+    recomputeBarLayout();
+  },
+  { flush: 'post' }
+);
+
 // Formatting helpers ---------------------------------------------------------
 function capitalize(s: string): string {
   if (!s) return s;
