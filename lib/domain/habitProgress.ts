@@ -155,7 +155,12 @@ export function getHabitDayTileState(
     }
 
 	    if (oncePerDay) {
-	      // Binary daily report: any non-zero means "done", 0 means "not done".
+	      // Binary daily report:
+        // - at-least: any non-zero means success, 0 means failure
+        // - at-most (avoid): 0 means success, any non-zero means failure
+        if (direction === 'at-most') {
+          return val > 0 ? { color: 'error', badge: null } : { color: 'success', badge: null };
+        }
 	      return val > 0 ? { color: 'success', badge: null } : { color: 'error', badge: null };
 	    }
 

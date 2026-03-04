@@ -135,7 +135,9 @@ const dailyMarker = computed<HabitPeriodMarker | null>(() => {
   const existing = list.find((m) => m.key === key);
   if (existing) return existing;
 
-  const tone = (activeHistoryItem.value?.tone ?? activeProgress.value.ring.tone) as any;
+  const tone = (activeProgress.value.ring.tone !== 'neutral'
+    ? activeProgress.value.ring.tone
+    : (activeHistoryItem.value?.tone ?? activeProgress.value.ring.tone)) as any;
   const fill = Math.max(0, Math.min(1, activeProgress.value.ring.ratio || 0));
   const overFill = Math.max(0, Math.min(1, activeProgress.value.ring.overRatio || 0));
 
