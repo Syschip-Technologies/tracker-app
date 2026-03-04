@@ -204,6 +204,8 @@ const YEAR_MARKER_DEFAULT = 'rgba(63, 68, 79, 0.84)';
 const TRACK_EDGE_SAFE_INSET_PX = GUTTER_PX + Math.ceil(PHASE_PIPE_HEIGHT_PX / 2);
 const DEFAULT_PIPE_ID = '__default_pipe__';
 const DEFAULT_PIPE_STROKE = 'color-mix(in srgb, var(--ui-bg) 95%, var(--ui-text) 5%)';
+const DEFAULT_CAPSULE_TRACK = 'color-mix(in srgb, var(--ui-bg) 92%, var(--ui-text) 8%)';
+const CAPSULE_BAND_TRANSITION_PX = 18;
 const TURN_SAFE_RADIUS_PX = TURN_RADIUS_PX + PHASE_PIPE_HEIGHT_PX;
 
 const viewportEl = ref<HTMLElement | null>(null);
@@ -461,6 +463,12 @@ function capsuleBorderColorForPhase(phase: MilestonePhase | null) {
 function capsuleBackgroundForPhase(phase: MilestonePhase | null) {
   if (!phase) return DEFAULT_CAPSULE_BG;
   return `color-mix(in srgb, ${phaseColorValue(phase.colorKey)} 24%, rgba(255,255,255,0.14) 76%)`;
+}
+
+function capsuleFillForPipeId(pipeId: string) {
+  if (pipeId === DEFAULT_PIPE_ID) return DEFAULT_CAPSULE_TRACK;
+  const phase = phaseById.value.get(pipeId);
+  return phase ? phaseColorValue(phase.colorKey) : DEFAULT_CAPSULE_TRACK;
 }
 
 function pipeOffsets(count: number) {
@@ -1608,9 +1616,7 @@ const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
           y: clipY + (bandIndex * bandH),
           width: Math.max(0, slice.right - slice.left),
           height: bandH,
-          fill: id === DEFAULT_PIPE_ID
-            ? DEFAULT_PIPE_STROKE
-            : (phaseById.value.get(id) ? phaseFill(phaseById.value.get(id)!, activePhaseFocusId.value) : DEFAULT_PIPE_STROKE)
+          fill: capsuleFillForPipeId(id)
         });
       });
     });
@@ -1624,7 +1630,14 @@ const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
       const idsAfter = pipeIdsForSlice(next);
       const union = new Set<string>([...idsBefore, ...idsAfter]);
 
-      const w = transitionWidthPx(current, next);
+      const w = Math.max(
+        8,
+        Math.min(
+          CAPSULE_BAND_TRANSITION_PX,
+          Math.abs(current.right - current.left) * 0.5,
+          Math.abs(next.right - next.left) * 0.5
+        )
+      );
       const x0Raw = boundaryX - (w / 2);
       const x1Raw = boundaryX + (w / 2);
       const minX = Math.min(current.left, next.left);
@@ -1653,9 +1666,7 @@ const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
         const endBottom = afterBand ? afterBand.bottom : beforeBand!.center;
         if (Math.abs(startTop - endTop) < 0.25 && Math.abs(startBottom - endBottom) < 0.25) return;
 
-        const fill = id === DEFAULT_PIPE_ID
-          ? DEFAULT_PIPE_STROKE
-          : (phaseById.value.get(id) ? phaseFill(phaseById.value.get(id)!, activePhaseFocusId.value) : DEFAULT_PIPE_STROKE);
+        const fill = capsuleFillForPipeId(id);
 
         const c1x = x0 + (dx * TURN_BEZIER_K);
         const c2x = x1 - (dx * TURN_BEZIER_K);
@@ -2101,7 +2112,7 @@ onBeforeUnmount(() => {
           </UTooltip>
 
           <div
-            class="pointer-events-none absolute inset-x-0 border shadow-sm backdrop-blur-sm"
+            class="pointer-events-none absolute inset-x-0 border shadow-sm"
               :style="{
                 top: `${visual.capsuleTop! - visual.top}px`,
                 height: `${visual.capsuleHeight}px`,
@@ -2208,7 +2219,7 @@ onBeforeUnmount(() => {
 
         <div v-else class="absolute inset-0">
           <div
-            class="pointer-events-none absolute inset-x-0 border shadow-sm backdrop-blur-sm"
+            class="pointer-events-none absolute inset-x-0 border shadow-sm"
               :style="{
                 top: `${visual.capsuleTop! - visual.top}px`,
                 height: `${visual.capsuleHeight}px`,
