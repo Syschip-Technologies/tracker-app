@@ -1965,6 +1965,7 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
+    initializing.value = true;
     userTouchedRange.value = false;
     layoutLockUntilMs.value = Date.now() + 320;
     // Reset range immediately to avoid an in-between state (e.g. showing the
@@ -1981,7 +1982,6 @@ watch(
       if (import.meta.client) {
         window.addEventListener('resize', recomputeLayout, { passive: true });
       }
-      initializing.value = true;
       offset.value = 0;
       error.value = null;
       // The parent sets `habit` and `open` together; on some ticks the modal
@@ -1992,15 +1992,12 @@ watch(
         habit = activeHabit.value;
       }
       if (habit) {
-        // Don't block initial render on meta/config fetch. The habits page
-        // prefetches these opportunistically so the default 3M chart can open
-        // instantly when entries are already cached.
-        void ensureChartCacheLoaded(habit.id);
+        // To avoid first-paint redraws, wait for meta/config hydration so
+        // window bounds and goal lines are computed from final inputs.
+        await ensureChartCacheLoaded(habit.id);
         const cachedErr = errorByHabitId.value[habit.id];
         if (cachedErr) error.value = cachedErr;
       }
-      range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
-      offset.value = 0;
       normalizeRecentRangeSelection();
       await nextTick();
       recomputeLayout();
@@ -2008,11 +2005,11 @@ watch(
       if (habit && fetchWin) {
         await ensureWindowEntriesLoaded(habit, fetchWin);
       }
-      initializing.value = false;
       await nextTick();
       attachPlotResizeObserver();
       recomputeBarLayout();
       await scrollToEnd();
+      initializing.value = false;
     } catch (e: any) {
       // If initialization throws (usually due to unexpected data), don't leave
       // the modal overlay trapping the UI.
@@ -2031,6 +2028,7 @@ watch(
   defaultPreset,
   (next) => {
     if (!isOpen.value) return;
+    if (initializing.value) return;
     if (userTouchedRange.value) return;
     if (range.value.kind !== 'recent') return;
     if (range.value.preset === next) return;
@@ -2044,6 +2042,7 @@ watch(
   [() => range.value.kind, () => range.value.preset, defaultPreset, cadenceSpanDays, smallestFullFitPreset],
   () => {
     if (!isOpen.value) return;
+    if (initializing.value) return;
     if (userTouchedRange.value) return;
     normalizeRecentRangeSelection();
   },
@@ -2350,10 +2349,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
             <span>Syncing</span>
           </div>
 
-	          <div
-	            class="grid gap-2 flex-1 min-h-0"
-	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
-	          >
+          <div
+            class="grid gap-2 flex-1 min-h-0 transition-opacity duration-150"
+            :class="initializing ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'"
+            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
+          >
 		            <!-- Y axis title gutter -->
 		            <div class="relative" :style="{ height: `${chartTotalHeight}px` }">
 		              <div

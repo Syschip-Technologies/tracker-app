@@ -322,7 +322,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </p>
                   <button
                     type="button"
-                    class="block rounded-[0.9rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="block rounded-lg aspect-square focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >
