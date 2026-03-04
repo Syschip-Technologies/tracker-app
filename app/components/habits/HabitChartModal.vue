@@ -2429,8 +2429,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                               stroke="var(--ui-primary)"
                               stroke-opacity="0.72"
                               stroke-width="1.5"
-                              stroke-dasharray="0 5"
-                              stroke-linecap="round"
+                              stroke-dasharray="6 4"
                               vector-effect="non-scaling-stroke"
                               pointer-events="none"
                             />
