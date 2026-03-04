@@ -3,6 +3,7 @@
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
+		import { useHabitChartCache } from '~/composables/useHabitChartCache';
 		import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
@@ -90,6 +91,7 @@ const isTimePartsFormat = computed(() => {
 });
 
 const { map: entriesMap, upsertLocal } = useHabitEntries();
+const { noteEntry: noteChartEntry } = useHabitChartCache();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
 const oncePerDayDone = computed<boolean>({
@@ -498,6 +500,7 @@ async function confirm() {
   saveTokens.set(key, token);
 
   upsertLocal(optimistic);
+  noteChartEntry(habitId, dateKey);
 
   // Close immediately; persistence continues in background.
   showAnimation.value = false;
