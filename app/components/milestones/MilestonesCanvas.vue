@@ -179,6 +179,8 @@ const CANVAS_BOTTOM_PAD_PX = 18;
 const YEAR_TICK_WIDTH_PX = 3;
 const YEAR_TICK_EXTRA_PX = 10;
 const EMPTY_YEAR_BASE_WIDTH_PX = 62;
+// Fixed inter-tick unit. Canvas resizing should add/remove whole units, not stretch this value.
+const INTERTICK_PX = EMPTY_YEAR_BASE_WIDTH_PX;
 const CAPSULE_HEIGHT_PX = 72;
 const CAPSULE_RADIUS_PX = 16;
 const CAPSULE_PADDING_X_PX = 14;
@@ -317,11 +319,15 @@ const frameWidthPx = computed(() => {
   const measured = canvasWidthPx.value > 0 ? canvasWidthPx.value : 980;
   return Math.max(640, measured);
 });
-const flowStartX = computed(() => TRACK_EDGE_SAFE_INSET_PX + TURN_SAFE_RADIUS_PX);
-const flowEndX = computed(() => frameWidthPx.value - TRACK_EDGE_SAFE_INSET_PX - TURN_SAFE_RADIUS_PX);
+const rawFlowStartX = computed(() => TRACK_EDGE_SAFE_INSET_PX + TURN_SAFE_RADIUS_PX);
+const rawFlowEndX = computed(() => frameWidthPx.value - TRACK_EDGE_SAFE_INSET_PX - TURN_SAFE_RADIUS_PX);
+const rawUsableFlowWidthPx = computed(() => rawFlowEndX.value - rawFlowStartX.value);
+const rowUnitCapacity = computed(() => Math.max(6, Math.floor(rawUsableFlowWidthPx.value / INTERTICK_PX)));
+const snappedUsableFlowWidthPx = computed(() => rowUnitCapacity.value * INTERTICK_PX);
+const flowStartX = computed(() => rawFlowStartX.value + Math.max(0, (rawUsableFlowWidthPx.value - snappedUsableFlowWidthPx.value) / 2));
+const flowEndX = computed(() => flowStartX.value + snappedUsableFlowWidthPx.value);
 const usableFlowWidthPx = computed(() => flowEndX.value - flowStartX.value);
-const rowUnitCapacity = computed(() => clampNumber(Math.floor(usableFlowWidthPx.value / EMPTY_YEAR_BASE_WIDTH_PX), 10, 12));
-const baseYearWidthPx = computed(() => usableFlowWidthPx.value / rowUnitCapacity.value);
+const baseYearWidthPx = computed(() => INTERTICK_PX);
 
 const rowEventMap = computed(() => {
   const map = new Map<number, MilestoneEvent[]>();
@@ -631,7 +637,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
       targetWidth += slotWidth;
       if (monthIndex < visibleMonths.length - 1) targetWidth += MONTH_SLOT_GAP_PX;
     });
-    const unitCount = Math.min(rowUnitCapacity.value, Math.max(1, Math.ceil(targetWidth / EMPTY_YEAR_BASE_WIDTH_PX)));
+    const unitCount = Math.min(rowUnitCapacity.value, Math.max(1, Math.ceil(targetWidth / INTERTICK_PX)));
 
     return {
       yearData,
@@ -642,7 +648,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
       activePhases,
       capsulePhase,
       unitSpan: unitCount,
-      nominalWidth: unitCount * EMPTY_YEAR_BASE_WIDTH_PX
+      nominalWidth: unitCount * INTERTICK_PX
     };
   });
 });
@@ -705,17 +711,12 @@ const packedRows = computed<RowVisual[]>(() => {
     const centerY = top + (ROW_HEIGHT_PX / 2);
     const lastItemIndex = Math.max(0, bucket.items.length - 1);
     const hasTurnYear = turnYearDraftByRowIndex.value.has(rowIndex);
-    const effectiveUnitSpan = bucket.items.reduce((sum, draft, itemIndex) => {
-      const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
-      return sum + (collapseToBoundaryTick ? 0 : draft.unitSpan);
-    }, 0);
-    const unitWidthPx = effectiveUnitSpan > 0 ? (usableFlowWidthPx.value / effectiveUnitSpan) : baseYearWidthPx.value;
     const items: YearVisual[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
     for (const [itemIndex, draft] of bucket.items.entries()) {
       const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
-      const width = collapseToBoundaryTick ? 0 : (draft.unitSpan * unitWidthPx);
+      const width = collapseToBoundaryTick ? 0 : draft.nominalWidth;
       const xStart = direction === 'ltr' ? cursor : cursor - width;
       const xEnd = direction === 'ltr' ? cursor + width : cursor;
       cursor = direction === 'ltr' ? xEnd : xStart;
@@ -947,13 +948,7 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
     const centerX = endX + (bulgeSign * TURN_RADIUS_PX);
     const centerY = (row.centerY + nextRow.centerY) / 2;
 
-    const unitA = packedFlowRowDraftBuckets.value[rowIndex]?.unitSpan
-      ? (usableFlowWidthPx.value / Math.max(1, packedFlowRowDraftBuckets.value[rowIndex]!.unitSpan))
-      : baseYearWidthPx.value;
-    const unitB = packedFlowRowDraftBuckets.value[rowIndex + 1]?.unitSpan
-      ? (usableFlowWidthPx.value / Math.max(1, packedFlowRowDraftBuckets.value[rowIndex + 1]!.unitSpan))
-      : unitA;
-    const width = draft.unitSpan * ((unitA + unitB) / 2);
+    const width = draft.nominalWidth;
     const unclampedXStart = Math.round(centerX - (width / 2));
     const xStart = Math.round(clampNumber(unclampedXStart, 0, frameWidthPx.value - width));
     const xEnd = xStart + width;
