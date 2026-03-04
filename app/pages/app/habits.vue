@@ -457,7 +457,9 @@ function getPeriodDecisionState(
 
   if (direction === 'at-most') {
     const failureDecided = status.actual > status.required;
-    const successDecided = !failureDecided && windowClosed;
+    const successDecided = !failureDecided
+      && windowClosed
+      && (habit.missedEntryMode !== 'neutral' || status.hasReports);
     return {
       successDecided,
       failureDecided,
@@ -466,7 +468,9 @@ function getPeriodDecisionState(
   }
 
   const successDecided = status.actual >= status.required;
-  const failureDecided = !successDecided && windowClosed;
+  const failureDecided = !successDecided
+    && windowClosed
+    && (habit.missedEntryMode !== 'neutral' || status.hasReports);
   return {
     successDecided,
     failureDecided,
@@ -626,15 +630,15 @@ function markerVisualForDay(
       const ratio = actual / periodStatus.required;
       if (direction === 'at-most') {
         fill = clamp01(ratio);
-        tone = decision.failureDecided ? 'error' : (actual > 0 ? 'success' : 'neutral');
+        tone = decision.failureDecided
+          ? 'error'
+          : (actual > 0 ? (decision.successDecided ? 'success' : 'warning') : 'neutral');
         if (decision.failureDecided) fill = 1;
       } else {
         fill = clamp01(ratio);
-        if (decision.successDecided) {
-          tone = 'success';
-        } else if (actual > 0) {
-          tone = 'warning';
-        }
+        if (decision.successDecided) tone = 'success';
+        else if (decision.failureDecided) tone = actual > 0 ? 'error' : 'neutral';
+        else if (actual > 0) tone = 'warning';
         overFill = decision.successDecided && ratio > 1 ? clamp01(ratio - 1) : 0;
       }
     } else {
@@ -925,19 +929,23 @@ function progressDisplayForPeriod(
     tone = actual > 0 ? 'success' : 'neutral';
     ratio = actual > 0 ? 1 : 0;
   } else if (direction === 'at-most') {
-    if (actual > required) {
+    if (decision.failureDecided) {
       tone = 'error';
       ratio = 1;
       isOverLimit = true;
     } else {
       ratio = clamp01(baseRatio);
-      tone = actual > 0 ? 'success' : 'neutral';
+      tone = ratio > 0
+        ? (decision.successDecided ? 'success' : 'warning')
+        : 'neutral';
     }
   } else {
     ratio = clamp01(baseRatio);
-    if (actual >= required) {
+    if (decision.successDecided) {
       tone = 'success';
       overRatio = clamp01(baseRatio - 1);
+    } else if (decision.failureDecided) {
+      tone = 'error';
     } else if (actual > 0) {
       tone = 'warning';
     }

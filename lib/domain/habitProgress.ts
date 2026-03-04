@@ -365,7 +365,8 @@ export function getHabitPeriodStatus(
 
   // Boolean: sum valueCount across period
   if (config.trackingMode === 'boolean' && config.boolean) {
-    const goal = config.boolean.count || 1;
+    const oncePerDay = Boolean((config.boolean as any).oncePerDay);
+    const goal = (oncePerDay && direction === 'at-most') ? 0 : (config.boolean.count || 1);
     const actual = reportedInPeriod.reduce((acc, e) => acc + (e.valueCount ?? 0), 0);
     let satisfied: boolean | null = null;
     if (direction === 'at-least') {
