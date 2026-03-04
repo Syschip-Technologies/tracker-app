@@ -78,6 +78,12 @@ const isOncePerDay = computed(() => {
   const cfg = props.habit?.currentConfig;
   return cfg?.trackingMode === 'boolean' && Boolean(cfg.boolean?.oncePerDay);
 });
+const isAvoidOncePerDay = computed(() => isOncePerDay.value && goalDirection.value === 'at-most');
+const oncePerDayUiLabel = computed(() => (
+  isAvoidOncePerDay.value
+    ? (oncePerDayDone.value ? 'Did it' : 'Avoided')
+    : (oncePerDayDone.value ? 'Done' : 'Not done')
+));
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
@@ -165,8 +171,13 @@ const recordedDidText = computed(() => {
 
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     if (cfg.boolean.oncePerDay) {
-      if (oncePerDayStatus.value === 'done') return 'Done';
-      if (oncePerDayStatus.value === 'not-done') return 'Not done';
+      if (isAvoidOncePerDay.value) {
+        if (oncePerDayStatus.value === 'done') return 'Did it';
+        if (oncePerDayStatus.value === 'not-done') return 'Avoided';
+      } else {
+        if (oncePerDayStatus.value === 'done') return 'Done';
+        if (oncePerDayStatus.value === 'not-done') return 'Not done';
+      }
     }
     const actual = Math.max(0, Math.round(Number(total.value) || 0));
     const label = actual === 1 ? 'time' : 'times';
@@ -619,7 +630,7 @@ async function confirm() {
 			                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
 			                        <template #label>
 			                          <span class="text-sm text-default font-medium leading-none">
-			                            {{ oncePerDayDone ? 'Done' : 'Not done' }}
+			                            {{ oncePerDayUiLabel }}
 			                          </span>
 			                        </template>
 			                      </UCheckbox>

@@ -277,10 +277,11 @@ const sidebarDarkThemeButtonClasses = computed(() => [
 
 // Habits actions
 const { open: openHabitsManager } = useHabitsManager();
+const { openCreate: openAddHabit } = useAddHabit();
 const openAddHabitFromSidebar = () => {
-  if (import.meta.client) {
-    window.dispatchEvent(new CustomEvent('habits:add-habit'));
-  }
+  // Prefer direct open for reliability; layout also listens for the event.
+  openAddHabit();
+  if (import.meta.client) window.dispatchEvent(new CustomEvent('habits:add-habit'));
 };
 
 // Sign out functionality
