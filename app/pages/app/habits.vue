@@ -598,10 +598,17 @@ function markerVisualForDay(
   periodStatus: ReturnType<typeof getHabitPeriodStatus>
 ): HabitPeriodMarker {
   const entry = byDate.value[dateKey]?.[habit.id];
-  const isInactive = dateKey < habit.startDate || !!(habit.endDate && dateKey > habit.endDate);
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
+  const canBackfillCurrentCadenceWindow =
+    usesMultiDayCadence(habit)
+    && direction === 'at-most'
+    && dateKey < habit.startDate
+    && dateKey >= currentBounds.start
+    && dateKey <= todayKey.value;
+  const isInactive = (!canBackfillCurrentCadenceWindow && dateKey < habit.startDate) || !!(habit.endDate && dateKey > habit.endDate);
   const isFuture = dateKey > todayKey.value;
   const { actual, required } = dayActualAndRequired(habit, entry);
-  const direction = normalizeDirection(habit.currentConfig?.direction);
   const countType = isCountTypeHabit(habit);
   const decision = getPeriodDecisionState(habit, periodStatus);
 
