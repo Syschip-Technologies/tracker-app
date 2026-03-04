@@ -2138,6 +2138,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
     v-model:open="isOpen"
     :dismissible="true"
     :close="false"
+    :transition="false"
     :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)]' }"
   >
     <template #content>
@@ -2350,7 +2351,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
           </div>
 
           <div
-            class="grid gap-2 flex-1 min-h-0 transition-opacity duration-150"
+            class="grid gap-2 flex-1 min-h-0"
             :class="initializing ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'"
             :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
           >
