@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';
 
 defineEmits<{ save: [habit: any] }>();
@@ -200,6 +200,7 @@ const description = ref('');
 const trackingMode = ref<'boolean' | 'measured'>('boolean');
 const booleanOncePerDay = ref(false);
 const goalDirection = ref<'at-least' | 'at-most'>('at-least');
+const binaryPolarity = ref<'do' | 'avoid'>('do');
 const goalValue = ref<number | null>(null);
 const goalUnit = ref('');
 const measurementCategory = ref<'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money'>('time');
@@ -271,6 +272,32 @@ const isDailyOncePerDay = computed(() => {
   const interval = toOptionalInt(frequencyInterval.value) ?? 1;
   return booleanOncePerDay.value && frequencyUnit.value === 'day' && interval === 1;
 });
+
+const showBinaryPolarity = computed(() => trackingMode.value === 'boolean' && isDailyOncePerDay.value);
+
+watchEffect(() => {
+  if (!showBinaryPolarity.value) return;
+  const next = goalDirection.value === 'at-most' ? 'avoid' : 'do';
+  if (binaryPolarity.value !== next) binaryPolarity.value = next;
+});
+
+watch(binaryPolarity, (next) => {
+  if (!showBinaryPolarity.value) return;
+  const dir = next === 'avoid' ? 'at-most' : 'at-least';
+  if (goalDirection.value !== dir) goalDirection.value = dir;
+});
+
+watch(showBinaryPolarity, (enabled) => {
+  if (!enabled) return;
+  // Keep the underlying completion-count config consistent with a binary habit.
+  frequencyCount.value = 1;
+});
+
+const binaryPolarityHint = computed(() => (
+  binaryPolarity.value === 'avoid'
+    ? 'Avoid: leave unchecked for success.'
+    : ''
+));
 
 	const booleanFrequencyBadge = computed(() => {
 	  const interval = toOptionalInt(frequencyInterval.value) ?? 1;
@@ -921,6 +948,7 @@ watch(isDailyOncePerDay, (v) => {
   trackingMode.value = 'boolean';
   booleanOncePerDay.value = false;
   goalDirection.value = 'at-least';
+  binaryPolarity.value = 'do';
   goalValue.value = null;
   goalUnit.value = '';
   measurementCategory.value = 'time';
@@ -1030,7 +1058,25 @@ watch(isDailyOncePerDay, (v) => {
 	              <div class="space-y-3">
 	                <div v-if="trackingMode === 'boolean'" class="text-sm text-default rounded-md border border-default/25 bg-neutral-500/10 p-3">
 	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
+                        <UFieldGroup v-if="showBinaryPolarity" size="md" class="w-auto min-w-0 shrink-0">
+                          <UButton
+                            :color="binaryPolarity === 'do' ? 'primary' : 'neutral'"
+                            :variant="binaryPolarity === 'do' ? 'subtle' : 'outline'"
+                            label="Do"
+                            :disabled="isEditMode"
+                            @click="binaryPolarity = 'do'"
+                          />
+                          <UButton
+                            :color="binaryPolarity === 'avoid' ? 'primary' : 'neutral'"
+                            :variant="binaryPolarity === 'avoid' ? 'subtle' : 'outline'"
+                            label="Avoid"
+                            :disabled="isEditMode"
+                            @click="binaryPolarity = 'avoid'"
+                          />
+                        </UFieldGroup>
+
 	                      <USelectMenu
+                          v-else
 	                        v-model="goalDirection"
 	                        :items="directionOptions"
                         value-key="value"
@@ -1095,6 +1141,10 @@ watch(isDailyOncePerDay, (v) => {
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary ml-1.5 shrink-0">
                       {{ booleanFrequencyBadge }}
                     </span>
+                  </div>
+
+                  <div v-if="showBinaryPolarity && binaryPolarityHint" class="mt-2 text-xs text-muted whitespace-normal">
+                    {{ binaryPolarityHint }}
                   </div>
                 </div>
 
