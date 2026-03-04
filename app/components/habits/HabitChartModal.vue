@@ -1100,12 +1100,15 @@ const goalLineSegments = computed<GoalLineSegment[]>(() => {
     const state = goalLineStateForBar(bar);
     if (!state) return;
     const { startCfg, endCfg, startGoal, endGoal } = state;
+    const isFirstVisibleBar = index === 0;
+    const displayStartGoal = (isFirstVisibleBar && startGoal !== endGoal) ? endGoal : startGoal;
+    const displayStartCfg = (isFirstVisibleBar && startGoal !== endGoal) ? endCfg : startCfg;
 
     const left = plotPadPx.value + (index * (barWidthPx.value + barGapPx.value));
     const right = left + barWidthPx.value;
-    const startY = yForValue(startGoal);
+    const startY = yForValue(displayStartGoal);
     const endY = yForValue(endGoal);
-    const startLabel = goalSummaryTextForConfig(startCfg, startGoal);
+    const startLabel = goalSummaryTextForConfig(displayStartCfg, displayStartGoal);
     const endLabel = goalSummaryTextForConfig(endCfg, endGoal);
     const segmentLabel = startLabel && endLabel
       ? (startLabel === endLabel ? startLabel : `${startLabel} -> ${endLabel}`)
