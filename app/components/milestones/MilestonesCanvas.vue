@@ -70,6 +70,8 @@ type FlowSlice = {
   id: string;
   rowIndex: number;
   direction: 'ltr' | 'rtl';
+  startMs: number;
+  endMs: number;
   left: number;
   right: number;
   centerY: number;
@@ -567,6 +569,8 @@ function buildFlowSlicesForYear(args: {
       id: `${yearData.id}-slice-${i}`,
       rowIndex,
       direction,
+      startMs,
+      endMs,
       left: Math.min(x0, x1),
       right: Math.max(x0, x1),
       centerY,
@@ -1023,6 +1027,8 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
   return out;
 });
 
+const turnYearVisualByRowIndex = computed(() => new Map(turnYearVisuals.value.map((visual) => [visual.rowIndex, visual])));
+
 const canvasHeightPx = computed(() => {
   if (!packedRows.value.length) return 0;
   const lastRow = packedRows.value[packedRows.value.length - 1]!;
@@ -1099,6 +1105,121 @@ function elbowSweepFlag(dirSign: number, dy: number) {
 
 const TURN_BEZIER_K = 0.5522847498; // quarter-ellipse approximation (same as quarter-circle kappa)
 
+type BezierPoint = { x: number; y: number };
+type CubicBezier = {
+  p0: BezierPoint;
+  p1: BezierPoint;
+  p2: BezierPoint;
+  p3: BezierPoint;
+};
+
+function cubicPoint(curve: CubicBezier, t: number) {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const t2 = t * t;
+  const a = mt2 * mt;
+  const b = 3 * mt2 * t;
+  const c = 3 * mt * t2;
+  const d = t * t2;
+  return {
+    x: (curve.p0.x * a) + (curve.p1.x * b) + (curve.p2.x * c) + (curve.p3.x * d),
+    y: (curve.p0.y * a) + (curve.p1.y * b) + (curve.p2.y * c) + (curve.p3.y * d)
+  };
+}
+
+function lerpPoint(left: BezierPoint, right: BezierPoint, t: number): BezierPoint {
+  return {
+    x: left.x + ((right.x - left.x) * t),
+    y: left.y + ((right.y - left.y) * t)
+  };
+}
+
+function splitCubic(curve: CubicBezier, t: number) {
+  const p01 = lerpPoint(curve.p0, curve.p1, t);
+  const p12 = lerpPoint(curve.p1, curve.p2, t);
+  const p23 = lerpPoint(curve.p2, curve.p3, t);
+  const p012 = lerpPoint(p01, p12, t);
+  const p123 = lerpPoint(p12, p23, t);
+  const p0123 = lerpPoint(p012, p123, t);
+  return {
+    left: { p0: curve.p0, p1: p01, p2: p012, p3: p0123 } satisfies CubicBezier,
+    right: { p0: p0123, p1: p123, p2: p23, p3: curve.p3 } satisfies CubicBezier
+  };
+}
+
+function cubicSubsegment(curve: CubicBezier, startT: number, endT: number) {
+  const t0 = clampNumber(startT, 0, 1);
+  const t1 = clampNumber(endT, t0, 1);
+  if (t0 <= 0 && t1 >= 1) return curve;
+  if (t1 <= t0) return null;
+  const first = t1 < 1 ? splitCubic(curve, t1).left : curve;
+  if (t0 <= 0) return first;
+  const relativeT = t0 / t1;
+  return splitCubic(first, relativeT).right;
+}
+
+function cubicLengthFractions(curve: CubicBezier, fraction: number) {
+  const sampleCount = 24;
+  const target = clampNumber(fraction, 0, 1);
+  if (target <= 0) return 0;
+  if (target >= 1) return 1;
+
+  const lengths: number[] = [0];
+  let total = 0;
+  let prev = curve.p0;
+  for (let index = 1; index <= sampleCount; index += 1) {
+    const t = index / sampleCount;
+    const point = cubicPoint(curve, t);
+    total += Math.hypot(point.x - prev.x, point.y - prev.y);
+    lengths.push(total);
+    prev = point;
+  }
+  const targetLength = total * target;
+  for (let index = 1; index < lengths.length; index += 1) {
+    const current = lengths[index]!;
+    if (current < targetLength) continue;
+    const previous = lengths[index - 1]!;
+    const span = current - previous || 1;
+    const inner = (targetLength - previous) / span;
+    return ((index - 1) + inner) / sampleCount;
+  }
+  return 1;
+}
+
+function cubicPath(curve: CubicBezier) {
+  return `M ${curve.p0.x} ${curve.p0.y} C ${curve.p1.x} ${curve.p1.y}, ${curve.p2.x} ${curve.p2.y}, ${curve.p3.x} ${curve.p3.y}`;
+}
+
+function firstHalfTurnCurve(startX: number, startY: number, tickX: number, tickY: number): CubicBezier {
+  const dx = tickX - startX;
+  const dy = tickY - startY;
+  return {
+    p0: { x: startX, y: startY },
+    p1: { x: startX + (dx * TURN_BEZIER_K), y: startY },
+    p2: { x: tickX, y: tickY - (dy * TURN_BEZIER_K) },
+    p3: { x: tickX, y: tickY }
+  };
+}
+
+function secondHalfTurnCurve(tickX: number, tickY: number, endX: number, endY: number): CubicBezier {
+  const dx = endX - tickX;
+  const dy = endY - tickY;
+  return {
+    p0: { x: tickX, y: tickY },
+    p1: { x: tickX, y: tickY + (dy * TURN_BEZIER_K) },
+    p2: { x: endX - (dx * TURN_BEZIER_K), y: endY },
+    p3: { x: endX, y: endY }
+  };
+}
+
+function sliceFractionsWithinVisual(slice: FlowSlice, visual: YearVisual) {
+  const duration = Math.max(1, visual.segmentEndMs - visual.segmentStartMs);
+  return {
+    start: clampNumber((slice.startMs - visual.segmentStartMs) / duration, 0, 1),
+    end: clampNumber((slice.endMs - visual.segmentStartMs) / duration, 0, 1)
+  };
+}
+
 const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
   const paths: PhaseStrokePath[] = [];
   const phaseList = props.phases ?? [];
@@ -1122,6 +1243,14 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
     let activeRun = false;
     let carryStartX: number | null = null;
     let incomingTurnY: number | null = null;
+    const appendCurveFraction = (curve: CubicBezier, startFraction: number, endFraction: number) => {
+      const startT = cubicLengthFractions(curve, startFraction);
+      const endT = cubicLengthFractions(curve, endFraction);
+      const subcurve = cubicSubsegment(curve, startT, endT);
+      if (!subcurve) return null;
+      parts.push(cubicPath(subcurve));
+      return subcurve.p3.y;
+    };
 
     for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
       const { row, slices } = rowSlices.value[rowIndex]!;
@@ -1213,6 +1342,64 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           // - phases in the "after" set occupy the second half (tick -> next row edge)
           // This prevents phases from appearing partially on a half-turn due to canvas-size changes.
           if (turnYear && turnMidY != null && turnTickX != null) {
+            const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
+            const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+            const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+
+            if (boundaryYearVisual && turnYearVisual) {
+              let renderedBefore = false;
+              const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
+              for (const boundarySlice of boundarySlices) {
+                const beforeIds = pipeIdsForSlice(boundarySlice);
+                const beforeIndex = beforeIds.indexOf(phaseId);
+                if (beforeIndex === -1) continue;
+                const tickIds = beforeIds.length > 1 ? [...beforeIds].reverse() : beforeIds;
+                const tickIndex = tickIds.indexOf(phaseId);
+                if (tickIndex === -1) continue;
+                const beforeOffsets = pipeOffsets(beforeIds.length);
+                const tickOffsets = pipeOffsets(tickIds.length);
+                const startY = row.centerY + (beforeOffsets[beforeIndex] ?? 0);
+                const tickY = turnMidY + (tickOffsets[tickIndex] ?? 0);
+                const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
+                const curve = firstHalfTurnCurve(rowEdgeX, startY, turnTickX, tickY);
+                const endY = appendCurveFraction(curve, fractions.start, fractions.end);
+                renderedBefore = renderedBefore || endY != null;
+              }
+
+              let renderedAfter = false;
+              let afterEndY: number | null = null;
+              let prevTurnIds = boundarySlices.length
+                ? (() => {
+                    const ids = pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!);
+                    return ids.length > 1 ? [...ids].reverse() : ids;
+                  })()
+                : (nextIncomingSlice ? pipeIdsForSlice(nextIncomingSlice) : [DEFAULT_PIPE_ID]);
+
+              for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
+                const turnIds = turnSlice.activePhases.length > 0
+                  ? stablePhaseIdOrder(prevTurnIds, turnSlice.activePhases)
+                  : [DEFAULT_PIPE_ID];
+                prevTurnIds = turnIds;
+                const turnIndexLocal = turnIds.indexOf(phaseId);
+                if (turnIndexLocal === -1) continue;
+
+                const offsets = pipeOffsets(turnIds.length);
+                const tickY = turnMidY + (offsets[turnIndexLocal] ?? 0);
+                const rowStartY = yTurnNext ?? (nextRow.centerY + (offsets[turnIndexLocal] ?? 0));
+                const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
+                const curve = secondHalfTurnCurve(turnTickX, tickY, rowEdgeX, rowStartY);
+                const endY = appendCurveFraction(curve, fractions.start, fractions.end);
+                if (endY != null) {
+                  renderedAfter = true;
+                  afterEndY = endY;
+                }
+              }
+
+              incomingTurnY = renderedAfter ? (yTurnNext ?? afterEndY) : null;
+              activeRun = renderedAfter;
+              if (renderedBefore || renderedAfter) continue;
+            }
+
             const beforeIds = pipeIdsForSlice(slice);
             const afterIds = nextIncomingSlice ? pipeIdsForSlice(nextIncomingSlice) : [DEFAULT_PIPE_ID];
             const beforeIndex = beforeIds.indexOf(phaseId);
@@ -1290,6 +1477,59 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             incomingTurnY = yTurnNext;
             activeRun = true;
           } else {
+            const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
+            const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+            const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+            if (boundaryYearVisual && turnYearVisual) {
+              let renderedBefore = false;
+              const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
+              for (const boundarySlice of boundarySlices) {
+                const beforeIds = pipeIdsForSlice(boundarySlice);
+                const beforeIndex = beforeIds.indexOf(phaseId);
+                if (beforeIndex === -1) continue;
+                const tickIds = beforeIds.length > 1 ? [...beforeIds].reverse() : beforeIds;
+                const tickIndex = tickIds.indexOf(phaseId);
+                if (tickIndex === -1) continue;
+                const beforeOffsets = pipeOffsets(beforeIds.length);
+                const tickOffsets = pipeOffsets(tickIds.length);
+                const startY = row.centerY + (beforeOffsets[beforeIndex] ?? 0);
+                const tickY = turnMidY + (tickOffsets[tickIndex] ?? 0);
+                const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
+                const curve = firstHalfTurnCurve(rowEdgeX, startY, turnTickX, tickY);
+                const endY = appendCurveFraction(curve, fractions.start, fractions.end);
+                renderedBefore = renderedBefore || endY != null;
+              }
+
+              let renderedAfter = false;
+              let prevTurnIds = boundarySlices.length
+                ? (() => {
+                    const ids = pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!);
+                    return ids.length > 1 ? [...ids].reverse() : ids;
+                  })()
+                : (nextIncomingSlice ? pipeIdsForSlice(nextIncomingSlice) : [DEFAULT_PIPE_ID]);
+
+              for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
+                const turnIdsLocal = turnSlice.activePhases.length > 0
+                  ? stablePhaseIdOrder(prevTurnIds, turnSlice.activePhases)
+                  : [DEFAULT_PIPE_ID];
+                prevTurnIds = turnIdsLocal;
+                const turnIndexLocal = turnIdsLocal.indexOf(phaseId);
+                if (turnIndexLocal === -1) continue;
+
+                const turnOffsets = pipeOffsets(turnIdsLocal.length);
+                const tickY = turnMidY + (turnOffsets[turnIndexLocal] ?? 0);
+                const rowStartY = yTurnNextActual ?? (nextRow.centerY + (turnOffsets[turnIndexLocal] ?? 0));
+                const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
+                const curve = secondHalfTurnCurve(turnTickX, tickY, rowEdgeX, rowStartY);
+                const endY = appendCurveFraction(curve, fractions.start, fractions.end);
+                renderedAfter = renderedAfter || endY != null;
+              }
+
+              incomingTurnY = renderedAfter ? yTurnNextActual : null;
+              activeRun = renderedAfter;
+              if (renderedBefore || renderedAfter) continue;
+            }
+
             // Phase is not active in the row, but is active after the turn-year tick.
             // Start at the tick and render only the second half of the turn.
             const afterIds = nextIncomingSlice ? pipeIdsForSlice(nextIncomingSlice) : [DEFAULT_PIPE_ID];
