@@ -84,6 +84,11 @@ const oncePerDayUiLabel = computed(() => (
     ? (oncePerDayDone.value ? 'Did it' : 'Avoided')
     : (oncePerDayDone.value ? 'Done' : 'Not done')
 ));
+const oncePerDayIcon = computed(() => (
+  isAvoidOncePerDay.value && oncePerDayDone.value
+    ? 'i-lucide-x'
+    : 'i-lucide-check'
+));
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
@@ -627,7 +632,7 @@ async function confirm() {
 	                  
 					            <template v-if="trackingMode === 'boolean'">
 			                    <div v-if="isOncePerDay" class="flex-1 flex items-center justify-center">
-			                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
+			                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" :icon="oncePerDayIcon">
 			                        <template #label>
 			                          <span class="text-sm text-default font-medium leading-none">
 			                            {{ oncePerDayUiLabel }}
