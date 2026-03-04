@@ -695,12 +695,22 @@ const packedRows = computed<RowVisual[]>(() => {
     const direction: 'ltr' | 'rtl' = rowIndex % 2 === 0 ? 'ltr' : 'rtl';
     const top = CANVAS_TOP_PAD_PX + (rowIndex * ROW_PITCH_PX);
     const centerY = top + (ROW_HEIGHT_PX / 2);
-    const widthScale = bucket.nominalWidth > 0 ? usableFlowWidthPx.value / bucket.nominalWidth : 1;
+    const lastItemIndex = Math.max(0, bucket.items.length - 1);
+    const hasTurnYear = turnYearDraftByRowIndex.value.has(rowIndex);
+    // When a dedicated turn-year lives in the arc, the final straight-row year becomes the
+    // boundary tick immediately before the curve. Its year interval is represented by the first
+    // half of the arc, so the straight row should not consume a full extra year width there.
+    const effectiveNominalWidth = bucket.items.reduce((sum, draft, itemIndex) => {
+      const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
+      return sum + (collapseToBoundaryTick ? 0 : draft.nominalWidth);
+    }, 0);
+    const widthScale = effectiveNominalWidth > 0 ? usableFlowWidthPx.value / effectiveNominalWidth : 1;
     const items: YearVisual[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
-    for (const draft of bucket.items) {
-      const width = draft.nominalWidth * widthScale;
+    for (const [itemIndex, draft] of bucket.items.entries()) {
+      const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
+      const width = collapseToBoundaryTick ? 0 : (draft.nominalWidth * widthScale);
       const xStart = direction === 'ltr' ? cursor : cursor - width;
       const xEnd = direction === 'ltr' ? cursor + width : cursor;
       cursor = direction === 'ltr' ? xEnd : xStart;
