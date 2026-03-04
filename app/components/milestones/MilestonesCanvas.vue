@@ -1082,25 +1082,26 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const hasAfter = afterIndex !== -1 && yTurnNext != null;
             const beforeOffsets = pipeOffsets(beforeIds.length);
             const afterOffsets = pipeOffsets(afterIds.length);
-            const yTickBefore = turnMidY + (beforeOffsets[beforeIndex] ?? 0);
-            const yTickAfter = turnMidY + (afterOffsets[afterIndex] ?? 0);
+            const yTickBefore = hasBefore ? (turnMidY + (beforeOffsets[beforeIndex] ?? 0)) : null;
+            const yTickAfter = hasAfter ? (turnMidY + (afterOffsets[afterIndex] ?? 0)) : null;
 
-            if (hasBefore) {
+            // If a phase continues across the arc tick, converge onto the "after" lane at the tick
+            // so the tick itself doesn't get a separate vertical connector segment.
+            const yTickJoin = hasAfter ? yTickAfter : yTickBefore;
+
+            if (hasBefore && yTickJoin != null) {
               const dx = turnTickX - xEnd;
-              const dy = yTickBefore - y;
+              const dy = yTickJoin - y;
               const c1x = xEnd + (dx * TURN_BEZIER_K);
-              const c2y = yTickBefore - (dy * TURN_BEZIER_K);
-              parts.push(`C ${c1x} ${y}, ${turnTickX} ${c2y}, ${turnTickX} ${yTickBefore}`);
+              const c2y = yTickJoin - (dy * TURN_BEZIER_K);
+              parts.push(`C ${c1x} ${y}, ${turnTickX} ${c2y}, ${turnTickX} ${yTickJoin}`);
             }
 
-            if (hasBefore && hasAfter && Math.abs(yTickAfter - yTickBefore) > 0.25) {
-              parts.push(`L ${turnTickX} ${yTickAfter}`);
-            }
-
-            if (hasAfter) {
+            if (hasAfter && yTickAfter != null) {
+              const yStartAtTick = hasBefore ? (yTickJoin ?? yTickAfter) : yTickAfter;
               const dx2 = xEnd - turnTickX;
-              const dy2 = yTurnNext! - yTickAfter;
-              const c1y = yTickAfter + (dy2 * TURN_BEZIER_K);
+              const dy2 = yTurnNext! - yStartAtTick;
+              const c1y = yStartAtTick + (dy2 * TURN_BEZIER_K);
               const c2x = xEnd - (dx2 * TURN_BEZIER_K);
               parts.push(`C ${turnTickX} ${c1y}, ${c2x} ${yTurnNext}, ${xEnd} ${yTurnNext}`);
               incomingTurnY = yTurnNext;
@@ -1463,7 +1464,7 @@ onBeforeUnmount(() => {
             fill="none"
             :stroke="path.stroke"
             :stroke-width="path.strokeWidth"
-            stroke-linecap="round"
+            stroke-linecap="butt"
             stroke-linejoin="round"
             class="transition-opacity"
           />
