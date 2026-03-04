@@ -82,6 +82,8 @@ type YearVisual = {
   direction: 'ltr' | 'rtl';
   top: number;
   centerY: number;
+  segmentStartMs: number;
+  segmentEndMs: number;
   xStart: number;
   xEnd: number;
   width: number;
@@ -133,18 +135,35 @@ type PhaseTooltip = {
   x: number;
   y: number;
 };
+type CapsuleRibbonRect = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill: string;
+};
+type CapsuleRibbonTransition = {
+  id: string;
+  d: string;
+  fill: string;
+};
+type CapsuleRibbonVisual = {
+  id: string;
+  clipId: string;
+  clipX: number;
+  clipY: number;
+  clipWidth: number;
+  clipHeight: number;
+  clipRadius: number;
+  rects: CapsuleRibbonRect[];
+  transitions: CapsuleRibbonTransition[];
+};
 type MediaHoverState = {
   eventId: string;
   x: number;
   y: number;
   activeIndex: number;
-};
-type PackedRowFrame = {
-  draft: YearDraft;
-  xStart: number;
-  xEnd: number;
-  width: number;
-  age: number;
 };
 
 const GUTTER_PX = 4;
@@ -345,6 +364,22 @@ const rowBoundaryMap = computed(() => {
 });
 
 const phaseById = computed(() => new Map((props.phases ?? []).map((phase) => [phase.id, phase])));
+const phaseIntervals = computed(() => {
+  return (props.phases ?? []).map((phase) => ({
+    phase,
+    start: parseDateKeyToUTC(phase.startDate),
+    endExclusive: phaseEndExclusive(phase)
+  }));
+});
+
+function activePhasesAt(dt: Date) {
+  const t = dt.getTime();
+  return clampPhasesForSegment(
+    phaseIntervals.value
+      .filter((entry) => entry.start.getTime() <= t && t < entry.endExclusive.getTime())
+      .map((entry) => entry.phase)
+  );
+}
 
 const activePhasesAfterTickByYear = computed(() => {
   const yearMap = new Map<number, MilestonePhase[]>();
@@ -464,67 +499,88 @@ function stablePhaseIdOrder(prev: string[], active: MilestonePhase[]) {
   return clampPhaseIds([...kept, ...added]);
 }
 
-function flowLeadingEdgeX(frame: Pick<PackedRowFrame, 'xStart' | 'xEnd'>, direction: 'ltr' | 'rtl') {
-  return direction === 'ltr' ? frame.xStart : frame.xEnd;
+function addDaysUTC(date: Date, days: number) {
+  const next = new Date(date.getTime());
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
 }
 
-function flowTrailingEdgeX(frame: Pick<PackedRowFrame, 'xStart' | 'xEnd'>, direction: 'ltr' | 'rtl') {
-  return direction === 'ltr' ? frame.xEnd : frame.xStart;
+function yearSegmentBounds(yearData: TimelineYear) {
+  const start = yearData.year === birthYear.value ? birthDt.value : new Date(Date.UTC(yearData.year, 0, 1));
+  const end = yearData.year === endYear.value ? endDt.value : new Date(Date.UTC(yearData.year + 1, 0, 1));
+  return { start, end };
 }
 
-function resolveEmptyTickXsForRow(frames: PackedRowFrame[], direction: 'ltr' | 'rtl') {
-  const tickXs = new Map<string, number>();
-  let index = 0;
+function clampPhasesForSegment(phases: MilestonePhase[]) {
+  return phases.sort(phaseSort).slice(0, MAX_PHASE_PIPES);
+}
 
-  while (index < frames.length) {
-    const frame = frames[index]!;
-    if (frame.draft.state !== 'empty') {
-      tickXs.set(frame.draft.yearData.id, Math.round(frame.xStart + (frame.width / 2)));
-      index += 1;
-      continue;
-    }
+function phaseEndExclusive(phase: MilestonePhase) {
+  if (!phase.endDate) return endDt.value;
+  const end = parseDateKeyToUTC(phase.endDate);
+  // Treat stored end date as inclusive (user picked a day), so we render through that day.
+  return addDaysUTC(end, 1);
+}
 
-    const runStart = index;
-    while (index < frames.length && frames[index]!.draft.state === 'empty') index += 1;
-    const runEnd = index - 1;
-    const run = frames.slice(runStart, runEnd + 1);
-    const count = run.length;
-    const atRowStart = runStart === 0;
-    const atRowEnd = runEnd === frames.length - 1;
+function buildFlowSlicesForYear(args: {
+  yearData: TimelineYear;
+  rowIndex: number;
+  direction: 'ltr' | 'rtl';
+  centerY: number;
+  xStart: number;
+  xEnd: number;
+  width: number;
+}) {
+  const { yearData, rowIndex, direction, centerY, xStart, xEnd, width } = args;
+  const segment = yearSegmentBounds(yearData);
+  const segmentDuration = Math.max(1, segment.end.getTime() - segment.start.getTime());
+  const xAtFrac = (frac: number) => {
+    const clamped = clampNumber(frac, 0, 1);
+    return direction === 'ltr'
+      ? (xStart + (width * clamped))
+      : (xEnd - (width * clamped));
+  };
 
-    let positions: number[] = [];
-    if (count === 1 && atRowStart && atRowEnd) {
-      const only = run[0]!;
-      positions = [Math.round(only.xStart + (only.width / 2))];
-    } else {
-      const leftAnchor = atRowStart
-        ? flowLeadingEdgeX(run[0]!, direction)
-        : flowTrailingEdgeX(frames[runStart - 1]!, direction);
-      const rightAnchor = atRowEnd
-        ? flowTrailingEdgeX(run[run.length - 1]!, direction)
-        : flowLeadingEdgeX(frames[runEnd + 1]!, direction);
+  const boundariesMs = new Set<number>();
+  boundariesMs.add(segment.start.getTime());
+  boundariesMs.add(segment.end.getTime());
+  phaseIntervals.value.forEach(({ start, endExclusive }) => {
+    const s = start.getTime();
+    const e = endExclusive.getTime();
+    if (s > segment.start.getTime() && s < segment.end.getTime()) boundariesMs.add(s);
+    if (e > segment.start.getTime() && e < segment.end.getTime()) boundariesMs.add(e);
+  });
+  const orderedBoundaries = [...boundariesMs].sort((a, b) => a - b);
 
-      if (atRowStart && atRowEnd) {
-        const step = count > 1 ? (rightAnchor - leftAnchor) / (count - 1) : 0;
-        positions = run.map((_, offset) => Math.round(leftAnchor + (step * offset)));
-      } else if (atRowStart) {
-        const step = (rightAnchor - leftAnchor) / count;
-        positions = run.map((_, offset) => Math.round(leftAnchor + (step * offset)));
-      } else if (atRowEnd) {
-        const step = (rightAnchor - leftAnchor) / count;
-        positions = run.map((_, offset) => Math.round(leftAnchor + (step * (offset + 1))));
-      } else {
-        const step = (rightAnchor - leftAnchor) / (count + 1);
-        positions = run.map((_, offset) => Math.round(leftAnchor + (step * (offset + 1))));
-      }
-    }
-
-    run.forEach((runFrame, offset) => {
-      tickXs.set(runFrame.draft.yearData.id, positions[offset] ?? Math.round(runFrame.xStart + (runFrame.width / 2)));
+  const slices: FlowSlice[] = [];
+  for (let i = 0; i < orderedBoundaries.length - 1; i += 1) {
+    const startMs = orderedBoundaries[i]!;
+    const endMs = orderedBoundaries[i + 1]!;
+    if (endMs <= startMs) continue;
+    const mid = new Date(Math.floor((startMs + endMs) / 2));
+    const activePhases = activePhasesAt(mid);
+    const startFrac = (startMs - segment.start.getTime()) / segmentDuration;
+    const endFrac = (endMs - segment.start.getTime()) / segmentDuration;
+    const x0 = xAtFrac(startFrac);
+    const x1 = xAtFrac(endFrac);
+    slices.push({
+      id: `${yearData.id}-slice-${i}`,
+      rowIndex,
+      direction,
+      left: Math.min(x0, x1),
+      right: Math.max(x0, x1),
+      centerY,
+      activePhases
     });
   }
 
-  return tickXs;
+  const afterTickPhases = activePhasesAt(new Date(segment.start.getTime() + Math.min(60_000, segmentDuration / 10)));
+  const beforeTickPhases = activePhasesAt(new Date(segment.start.getTime() - 60_000));
+  const tickPipeCount = tickPipeCountForSlices(beforeTickPhases.length, afterTickPhases.length);
+  const activePhases = activePhasesAt(new Date(Math.floor((segment.start.getTime() + segment.end.getTime()) / 2)));
+  const leadingTickX = Math.round(xAtFrac(0));
+
+  return { slices, tickPipeCount, activePhases, leadingTickX, segment };
 }
 
 const yearDrafts = computed<YearDraft[]>(() => {
@@ -532,11 +588,14 @@ const yearDrafts = computed<YearDraft[]>(() => {
     const events = [...(rowEventMap.value.get(yearData.year) ?? [])];
     const boundaries = [...(rowBoundaryMap.value.get(yearData.year) ?? [])];
     const eventGroups = new Map(eventGroupsByYear.value.get(yearData.year) ?? []);
-    const activePhases = [...(activePhasesAfterTickByYear.value.get(yearData.year) ?? [])];
+    const segment = yearSegmentBounds(yearData);
+    const mid = new Date(Math.floor((segment.start.getTime() + segment.end.getTime()) / 2));
+    const activePhases = activePhasesAt(mid);
     const visibleMonths = [...eventGroups.keys()]
       .filter((month) => month >= yearData.startMonth && month <= yearData.endMonth)
       .sort((left, right) => left - right);
-    const state: TimelineYearState = visibleMonths.length === 0 ? 'empty' : 'expanded';
+    const shouldExpand = visibleMonths.length > 0 || boundaries.length > 0;
+    const state: TimelineYearState = shouldExpand ? 'expanded' : 'empty';
     const capsulePhase = attributedPhaseForYear(events, activePhases);
 
     if (state === 'empty') {
@@ -637,59 +696,25 @@ const packedRows = computed<RowVisual[]>(() => {
     const centerY = top + (ROW_HEIGHT_PX / 2);
     const widthScale = bucket.nominalWidth > 0 ? usableFlowWidthPx.value / bucket.nominalWidth : 1;
     const items: YearVisual[] = [];
-    const frames: PackedRowFrame[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
-    for (let itemIndex = 0; itemIndex < bucket.items.length; itemIndex += 1) {
-      const draft = bucket.items[itemIndex]!;
+    for (const draft of bucket.items) {
       const width = draft.nominalWidth * widthScale;
       const xStart = direction === 'ltr' ? cursor : cursor - width;
       const xEnd = direction === 'ltr' ? cursor + width : cursor;
       cursor = direction === 'ltr' ? xEnd : xStart;
-      frames.push({
-        draft,
+      const age = draft.yearData.year - birthYear.value;
+
+      const built = buildFlowSlicesForYear({
+        yearData: draft.yearData,
+        rowIndex,
+        direction,
+        centerY,
         xStart,
         xEnd,
-        width,
-        age: draft.yearData.year - birthYear.value
+        width
       });
-    }
-
-    const tickXByYearId = resolveEmptyTickXsForRow(frames, direction);
-
-    for (const frame of frames) {
-      const { draft, xStart, xEnd, width, age } = frame;
-      const tickX = tickXByYearId.get(draft.yearData.id) ?? Math.round(xStart + (width / 2));
-
-      const phasesBeforeTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year - 1) ?? [])];
-      const phasesAfterTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year) ?? [])];
-      const beforeCount = Math.max(1, Math.min(MAX_PHASE_PIPES, phasesBeforeTick.length || 0));
-      const afterCount = Math.max(1, Math.min(MAX_PHASE_PIPES, phasesAfterTick.length || 0));
-      const tickPipeCount = tickPipeCountForSlices(beforeCount, afterCount);
-
-      const activePhases = [...phasesAfterTick];
-      const leftSlicePhases = direction === 'ltr' ? phasesBeforeTick : phasesAfterTick;
-      const rightSlicePhases = direction === 'ltr' ? phasesAfterTick : phasesBeforeTick;
-      const slices: FlowSlice[] = [
-        {
-          id: `${draft.yearData.id}-slice-left`,
-          rowIndex,
-          direction,
-          left: xStart,
-          right: tickX,
-          centerY,
-          activePhases: leftSlicePhases
-        },
-        {
-          id: `${draft.yearData.id}-slice-right`,
-          rowIndex,
-          direction,
-          left: tickX,
-          right: xEnd,
-          centerY,
-          activePhases: rightSlicePhases
-        }
-      ];
+      const { slices, tickPipeCount, activePhases, leadingTickX, segment } = built;
 
       if (draft.state === 'empty') {
         items.push({
@@ -699,6 +724,8 @@ const packedRows = computed<RowVisual[]>(() => {
           direction,
           top,
           centerY,
+          segmentStartMs: segment.start.getTime(),
+          segmentEndMs: segment.end.getTime(),
           xStart,
           xEnd,
           width,
@@ -710,7 +737,7 @@ const packedRows = computed<RowVisual[]>(() => {
           monthSlots: [],
           visibleMonths: [],
           slices,
-          emptyTickX: tickX,
+          emptyTickX: leadingTickX,
           tickPipeCount,
           capsuleTop: null,
           capsuleHeight: null
@@ -784,6 +811,8 @@ const packedRows = computed<RowVisual[]>(() => {
         direction,
         top,
         centerY,
+        segmentStartMs: segment.start.getTime(),
+        segmentEndMs: segment.end.getTime(),
         xStart,
         xEnd,
         width,
@@ -795,7 +824,7 @@ const packedRows = computed<RowVisual[]>(() => {
         monthSlots,
         visibleMonths: monthSlots.filter((slot) => slot.isVisible),
         slices,
-        emptyTickX: null,
+        emptyTickX: leadingTickX,
         tickPipeCount,
         capsuleTop,
         capsuleHeight: CAPSULE_HEIGHT_PX
@@ -909,12 +938,19 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
     const top = Math.round(centerY - (ROW_HEIGHT_PX / 2));
 
     const age = draft.yearData.year - birthYear.value;
-    const phasesBeforeTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year - 1) ?? [])];
-    const phasesAfterTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year) ?? [])];
-    const beforeCount = Math.max(1, Math.min(MAX_PHASE_PIPES, phasesBeforeTick.length || 0));
-    const afterCount = Math.max(1, Math.min(MAX_PHASE_PIPES, phasesAfterTick.length || 0));
-    const tickPipeCount = tickPipeCountForSlices(beforeCount, afterCount);
-    const activePhases = [...phasesAfterTick];
+    const built = buildFlowSlicesForYear({
+      yearData: draft.yearData,
+      rowIndex,
+      direction,
+      centerY,
+      xStart,
+      xEnd,
+      width
+    });
+    const tickPipeCount = built.tickPipeCount;
+    const activePhases = built.activePhases;
+    const segmentStartMs = built.segment.start.getTime();
+    const segmentEndMs = built.segment.end.getTime();
 
     if (draft.state === 'empty') {
       out.push({
@@ -924,6 +960,8 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
         direction,
         top,
         centerY,
+        segmentStartMs,
+        segmentEndMs,
         xStart,
         xEnd,
         width,
@@ -934,7 +972,7 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
         capsulePhase: null,
         monthSlots: [],
         visibleMonths: [],
-        slices: [],
+        slices: built.slices,
         emptyTickX: Math.round(centerX),
         tickPipeCount,
         capsuleTop: null,
@@ -944,7 +982,7 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
     }
 
     const capsuleTop = Math.round(centerY - (CAPSULE_HEIGHT_PX / 2));
-    const built = buildExpandedMonthSlots({ draft, direction, xStart, width, activePhases });
+    const expandedBuilt = buildExpandedMonthSlots({ draft, direction, xStart, width, activePhases });
     out.push({
       yearData: draft.yearData,
       state: 'expanded',
@@ -952,6 +990,8 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
       direction,
       top,
       centerY,
+      segmentStartMs,
+      segmentEndMs,
       xStart,
       xEnd,
       width,
@@ -960,9 +1000,9 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
       boundaries: draft.boundaries,
       activePhases,
       capsulePhase: draft.capsulePhase,
-      monthSlots: built.monthSlots,
-      visibleMonths: built.visibleMonths,
-      slices: [],
+      monthSlots: expandedBuilt.monthSlots,
+      visibleMonths: expandedBuilt.visibleMonths,
+      slices: built.slices,
       emptyTickX: null,
       tickPipeCount,
       capsuleTop,
@@ -1022,12 +1062,10 @@ function phaseCenterYForSlice(row: RowVisual, slice: FlowSlice, phaseId: string)
 const turnPipeIdsByRowIndex = computed(() => {
   const out = new Map<number, string[]>();
   for (let rowIndex = 0; rowIndex < rowSlices.value.length - 1; rowIndex += 1) {
-    const nextRow = packedRows.value[rowIndex + 1];
-    if (!nextRow) continue;
-    const firstItem = nextRow.items[0];
-    if (!firstItem) continue;
-    // Use the slice that touches the row-start edge (the segment that the arc connects into).
-    const incomingSlice = nextRow.direction === 'ltr' ? firstItem.slices[0] : firstItem.slices[1];
+    const nextRowSlices = rowSlices.value[rowIndex + 1]?.slices ?? null;
+    // Use the slice that touches the next-row start edge (the segment that the arc connects into).
+    // `rowSlices` is already ordered by flow direction, so this is always the first entry.
+    const incomingSlice = nextRowSlices?.[0] ?? null;
     if (!incomingSlice) continue;
     out.set(rowIndex, clampPhaseIds(pipeIdsForSlice(incomingSlice)));
   }
@@ -1078,7 +1116,9 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       const { row, slices } = rowSlices.value[rowIndex]!;
       const dirSign = row.direction === 'ltr' ? 1 : -1;
       const isLastRow = rowIndex === rowSlices.value.length - 1;
-      const nextRow = !isLastRow ? rowSlices.value[rowIndex + 1]?.row : null;
+      const nextRowEntry = !isLastRow ? rowSlices.value[rowIndex + 1] : null;
+      const nextRow = nextRowEntry?.row ?? null;
+      const nextRowSlices = nextRowEntry?.slices ?? null;
       const turnYearDraft = !isLastRow ? (turnYearDraftByRowIndex.value.get(rowIndex) ?? null) : null;
       const turnYear = turnYearDraft?.yearData.year ?? null;
       const turnMidY = !isLastRow && nextRow ? (row.centerY + nextRow.centerY) / 2 : null;
@@ -1151,14 +1191,9 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         }
 
         if (isLastSlice && nextRow != null) {
-          const nextFirstItem = nextRow.items[0] ?? null;
-          const nextIncomingSlice = nextFirstItem
-            ? (nextRow.direction === 'ltr' ? nextFirstItem.slices[0] : nextFirstItem.slices[1])
-            : null;
-          const rowLastItem = row.items[row.items.length - 1] ?? null;
-          const rowOutgoingSlice = rowLastItem
-            ? (row.direction === 'ltr' ? rowLastItem.slices[1] : rowLastItem.slices[0])
-            : null;
+          // The arc always connects into the next row's start edge. `rowSlices` is already ordered by flow direction,
+          // so that incoming segment is always the first slice.
+          const nextIncomingSlice = nextRowSlices?.[0] ?? null;
           parts.push(`L ${xEnd} ${y}`);
           const yTurnNext = nextIncomingSlice ? phaseCenterYForSlice(nextRow!, nextIncomingSlice, phaseId) : null;
 
@@ -1167,7 +1202,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           // - phases in the "after" set occupy the second half (tick -> next row edge)
           // This prevents phases from appearing partially on a half-turn due to canvas-size changes.
           if (turnYear && turnMidY != null && turnTickX != null) {
-            const beforeIds = rowOutgoingSlice ? pipeIdsForSlice(rowOutgoingSlice) : pipeIdsForSlice(slice);
+            const beforeIds = pipeIdsForSlice(slice);
             const afterIds = nextIncomingSlice ? pipeIdsForSlice(nextIncomingSlice) : [DEFAULT_PIPE_ID];
             const beforeIndex = beforeIds.indexOf(phaseId);
             const afterIndex = afterIds.indexOf(phaseId);
@@ -1233,7 +1268,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           const xEnd = row.direction === 'ltr' ? endSlice.right : endSlice.left;
           const nextFirstItem = nextRow!.items[0] ?? null;
           const nextIncomingSlice = nextFirstItem
-            ? (nextRow!.direction === 'ltr' ? nextFirstItem.slices[0] : nextFirstItem.slices[1])
+            ? nextFirstItem.slices[0]
             : null;
           const yTurnNextActual = nextIncomingSlice ? phaseCenterYForSlice(nextRow!, nextIncomingSlice, phaseId) : null;
 
@@ -1292,6 +1327,115 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
   });
 
   return paths;
+});
+
+const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
+  const visuals = [...yearVisuals.value]
+    .filter((visual) => visual.state === 'expanded' && visual.capsuleTop != null && visual.capsuleHeight != null);
+
+  return visuals.map((visual) => {
+    const clipId = `capsule-clip-${visual.yearData.id}-${visual.rowIndex}-${visual.direction}`;
+    const clipX = visual.xStart;
+    const clipY = visual.capsuleTop!;
+    const clipWidth = visual.width;
+    const clipHeight = visual.capsuleHeight!;
+    const clipRadius = CAPSULE_RADIUS_PX;
+
+    const orderedSlices = visual.direction === 'ltr'
+      ? [...visual.slices].sort((a, b) => a.left - b.left)
+      : [...visual.slices].sort((a, b) => b.right - a.right);
+
+    const rects: CapsuleRibbonRect[] = [];
+    orderedSlices.forEach((slice, sliceIndex) => {
+      const ids = pipeIdsForSlice(slice);
+      const count = Math.max(1, ids.length);
+      const bandH = clipHeight / count;
+      ids.forEach((id, bandIndex) => {
+        rects.push({
+          id: `${visual.yearData.id}-cap-rect-${sliceIndex}-${id}`,
+          x: slice.left,
+          y: clipY + (bandIndex * bandH),
+          width: Math.max(0, slice.right - slice.left),
+          height: bandH,
+          fill: id === DEFAULT_PIPE_ID
+            ? DEFAULT_PIPE_STROKE
+            : (phaseById.value.get(id) ? phaseFill(phaseById.value.get(id)!, activePhaseFocusId.value) : DEFAULT_PIPE_STROKE)
+        });
+      });
+    });
+
+    const transitions: CapsuleRibbonTransition[] = [];
+    for (let i = 0; i < orderedSlices.length - 1; i += 1) {
+      const current = orderedSlices[i]!;
+      const next = orderedSlices[i + 1]!;
+      const boundaryX = visual.direction === 'ltr' ? current.right : current.left;
+      const idsBefore = pipeIdsForSlice(current);
+      const idsAfter = pipeIdsForSlice(next);
+      const union = new Set<string>([...idsBefore, ...idsAfter]);
+
+      const w = transitionWidthPx(current, next);
+      const x0Raw = boundaryX - (w / 2);
+      const x1Raw = boundaryX + (w / 2);
+      const minX = Math.min(current.left, next.left);
+      const maxX = Math.max(current.right, next.right);
+      const x0 = clampNumber(x0Raw, minX, maxX);
+      const x1 = clampNumber(x1Raw, minX, maxX);
+      if (x1 - x0 < 0.75) continue;
+      const dx = x1 - x0;
+
+      const bandFor = (ids: string[], id: string) => {
+        const count = Math.max(1, ids.length);
+        const bandH = clipHeight / count;
+        const idx = ids.indexOf(id);
+        if (idx === -1) return null;
+        const top = clipY + (idx * bandH);
+        return { top, bottom: top + bandH, center: top + (bandH / 2) };
+      };
+
+      union.forEach((id) => {
+        const beforeBand = bandFor(idsBefore, id);
+        const afterBand = bandFor(idsAfter, id);
+        if (!beforeBand && !afterBand) return;
+        const startTop = beforeBand ? beforeBand.top : afterBand!.center;
+        const startBottom = beforeBand ? beforeBand.bottom : afterBand!.center;
+        const endTop = afterBand ? afterBand.top : beforeBand!.center;
+        const endBottom = afterBand ? afterBand.bottom : beforeBand!.center;
+        if (Math.abs(startTop - endTop) < 0.25 && Math.abs(startBottom - endBottom) < 0.25) return;
+
+        const fill = id === DEFAULT_PIPE_ID
+          ? DEFAULT_PIPE_STROKE
+          : (phaseById.value.get(id) ? phaseFill(phaseById.value.get(id)!, activePhaseFocusId.value) : DEFAULT_PIPE_STROKE);
+
+        const c1x = x0 + (dx * TURN_BEZIER_K);
+        const c2x = x1 - (dx * TURN_BEZIER_K);
+        const d = [
+          `M ${x0} ${startTop}`,
+          `C ${c1x} ${startTop}, ${c2x} ${endTop}, ${x1} ${endTop}`,
+          `L ${x1} ${endBottom}`,
+          `C ${c2x} ${endBottom}, ${c1x} ${startBottom}, ${x0} ${startBottom}`,
+          'Z'
+        ].join(' ');
+
+        transitions.push({
+          id: `${visual.yearData.id}-cap-trans-${i}-${id}`,
+          d,
+          fill
+        });
+      });
+    }
+
+    return {
+      id: `${visual.yearData.id}-capsule`,
+      clipId,
+      clipX,
+      clipY,
+      clipWidth,
+      clipHeight,
+      clipRadius,
+      rects,
+      transitions
+    };
+  });
 });
 
 const currentMonthKey = computed(() => {
@@ -1518,6 +1662,40 @@ function tooltipText(visual: YearVisual) {
   return `Year ${visual.yearData.year} • Age ${visual.age}`;
 }
 
+function sliceAtX(visual: YearVisual, x: number) {
+  // Slices cover the full year span (including internal phase boundaries). Use a small epsilon
+  // to avoid gaps due to rounding.
+  const eps = 0.75;
+  return visual.slices.find((slice) => (x + eps) >= slice.left && (x - eps) <= slice.right) ?? null;
+}
+
+function handleCapsuleRibbonMove(evt: MouseEvent, visual: YearVisual) {
+  const container = innerEl.value;
+  if (!container || visual.capsuleTop == null || visual.capsuleHeight == null) return;
+  const rect = container.getBoundingClientRect();
+  const x = evt.clientX - rect.left;
+  const y = evt.clientY - rect.top;
+
+  const slice = sliceAtX(visual, x);
+  const ids = slice ? pipeIdsForSlice(slice) : [DEFAULT_PIPE_ID];
+  const count = Math.max(1, ids.length);
+  const bandH = visual.capsuleHeight / count;
+  const offsetY = y - visual.capsuleTop;
+  const idx = clampNumber(Math.floor(offsetY / bandH), 0, count - 1);
+  const pipeId = ids[idx] ?? DEFAULT_PIPE_ID;
+  if (pipeId === DEFAULT_PIPE_ID) {
+    clearPhaseTooltip();
+    return;
+  }
+
+  const title = phaseById.value.get(pipeId)?.title ?? 'Phase';
+  if (phaseTooltip.value?.phaseId === pipeId) {
+    movePhaseTooltip(evt);
+    return;
+  }
+  showPhaseTooltip(evt, pipeId, title);
+}
+
 function isHoveredMonth(key: string) {
   return props.hoveredMonthKey === key;
 }
@@ -1554,6 +1732,18 @@ onBeforeUnmount(() => {
   <div ref="viewportEl" class="relative w-full overflow-hidden">
     <div ref="innerEl" class="relative mx-auto" :style="{ width: `${frameWidthPx}px`, height: `${canvasHeightPx}px` }">
       <svg class="absolute inset-0" :width="frameWidthPx" :height="canvasHeightPx">
+        <defs>
+          <clipPath v-for="capsule in capsuleRibbonVisuals" :id="capsule.clipId" :key="capsule.clipId">
+            <rect
+              :x="capsule.clipX"
+              :y="capsule.clipY"
+              :width="capsule.clipWidth"
+              :height="capsule.clipHeight"
+              :rx="capsule.clipRadius"
+              :ry="capsule.clipRadius"
+            />
+          </clipPath>
+        </defs>
         <g v-for="path in phaseStrokePaths" :key="path.id">
           <path
             :d="path.d"
@@ -1577,6 +1767,29 @@ onBeforeUnmount(() => {
             @mouseenter="showPhaseTooltip($event, path.phaseId, path.phaseTitle)"
             @mousemove="movePhaseTooltip($event)"
             @mouseleave="clearPhaseTooltip"
+          />
+        </g>
+
+        <g
+          v-for="capsule in capsuleRibbonVisuals"
+          :key="capsule.id"
+          :clip-path="`url(#${capsule.clipId})`"
+          class="pointer-events-none"
+        >
+          <rect
+            v-for="rect in capsule.rects"
+            :key="rect.id"
+            :x="rect.x"
+            :y="rect.y"
+            :width="rect.width"
+            :height="rect.height"
+            :fill="rect.fill"
+          />
+          <path
+            v-for="t in capsule.transitions"
+            :key="t.id"
+            :d="t.d"
+            :fill="t.fill"
           />
         </g>
       </svg>
@@ -1613,15 +1826,46 @@ onBeforeUnmount(() => {
         </UTooltip>
 
         <div v-else class="absolute inset-0">
+          <UTooltip :text="tooltipText(visual)" :content="{ side: 'top', sideOffset: 8 }">
+            <button
+              type="button"
+              class="group pointer-events-auto absolute top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full"
+              :style="{
+                left: `${(visual.emptyTickX ?? (visual.xStart + (visual.width / 2))) - visual.xStart}px`,
+                width: `${Math.max(18, YEAR_TICK_WIDTH_PX + 18)}px`,
+                height: `${tickHeightPxForVisual(visual) + 14}px`
+              }"
+              :aria-label="tooltipText(visual)"
+              @click="emit('create-event', monthStartDateKey(visual.yearData.year, visual.yearData.startMonth))"
+            >
+              <span
+                class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-80 transition-opacity group-hover:opacity-100"
+                :style="{
+                  width: `${YEAR_TICK_WIDTH_PX}px`,
+                  height: `${tickHeightPxForVisual(visual)}px`,
+                  background: YEAR_MARKER_DEFAULT
+                }"
+              />
+            </button>
+          </UTooltip>
+
           <div
             class="pointer-events-none absolute inset-x-0 border shadow-sm backdrop-blur-sm"
-            :style="{
-              top: `${visual.capsuleTop! - visual.top}px`,
-              height: `${visual.capsuleHeight}px`,
-              borderRadius: `${CAPSULE_RADIUS_PX}px`,
-              borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
-              background: capsuleBackgroundForPhase(visual.capsulePhase)
-            }"
+              :style="{
+                top: `${visual.capsuleTop! - visual.top}px`,
+                height: `${visual.capsuleHeight}px`,
+                borderRadius: `${CAPSULE_RADIUS_PX}px`,
+                borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
+                background: 'transparent'
+              }"
+            />
+
+          <div
+            class="absolute inset-x-0 z-10"
+            :style="{ top: `${visual.capsuleTop! - visual.top}px`, height: `${visual.capsuleHeight}px` }"
+            :data-testid="`milestones-capsule-hover-${visual.yearData.year}`"
+            @mousemove="handleCapsuleRibbonMove($event, visual)"
+            @mouseleave="clearPhaseTooltip"
           />
 
           <div
@@ -1642,28 +1886,18 @@ onBeforeUnmount(() => {
           <template v-for="month in visual.visibleMonths" :key="month.id">
             <button
               type="button"
-              class="absolute rounded-[16px]"
+              class="absolute z-20 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.04em] text-muted hover:text-default"
               :style="{
-                left: `${month.left - visual.xStart}px`,
-                top: `${visual.capsuleTop! - visual.top}px`,
-                width: `${month.width}px`,
-                height: `${visual.capsuleHeight}px`
+                left: `${month.left - visual.xStart + 8}px`,
+                top: `${visual.capsuleTop! - visual.top + 8}px`
               }"
               :aria-label="`${tooltipText(visual)} • ${formatMonthLong(visual.yearData.year, month.month)}`"
-              @mouseenter="emit('hover-month', month.key)"
+              @mouseenter="clearPhaseTooltip(); emit('hover-month', month.key)"
               @mouseleave="emit('hover-month', null)"
               @click="handleMonthCreate(visual.yearData.year, month.month)"
-            />
-
-            <span
-              class="pointer-events-none absolute -translate-x-1/2 text-[10px] font-semibold tracking-[0.08em] text-muted"
-              :style="{
-                left: `${month.centerX - visual.xStart}px`,
-                top: `${visual.capsuleTop! - visual.top + 9}px`
-              }"
             >
               {{ month.label }}
-            </span>
+            </button>
 
             <button
               v-for="pill in month.pills"
@@ -1679,7 +1913,7 @@ onBeforeUnmount(() => {
                 background: EVENT_PILL_BG,
                 color: EVENT_PILL_TEXT
               }"
-              @mouseenter="showMediaHover($event, pill.event.id); emit('hover-month', month.key)"
+              @mouseenter="clearPhaseTooltip(); showMediaHover($event, pill.event.id); emit('hover-month', month.key)"
               @mouseleave="clearMediaHoverSoon(); emit('hover-month', null)"
               @click.stop="emit('edit-event', pill.event.id)"
             >
@@ -1724,13 +1958,21 @@ onBeforeUnmount(() => {
         <div v-else class="absolute inset-0">
           <div
             class="pointer-events-none absolute inset-x-0 border shadow-sm backdrop-blur-sm"
-            :style="{
-              top: `${visual.capsuleTop! - visual.top}px`,
-              height: `${visual.capsuleHeight}px`,
-              borderRadius: `${CAPSULE_RADIUS_PX}px`,
-              borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
-              background: capsuleBackgroundForPhase(visual.capsulePhase)
-            }"
+              :style="{
+                top: `${visual.capsuleTop! - visual.top}px`,
+                height: `${visual.capsuleHeight}px`,
+                borderRadius: `${CAPSULE_RADIUS_PX}px`,
+                borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
+                background: 'transparent'
+              }"
+            />
+
+          <div
+            class="absolute inset-x-0 z-10"
+            :style="{ top: `${visual.capsuleTop! - visual.top}px`, height: `${visual.capsuleHeight}px` }"
+            :data-testid="`milestones-capsule-hover-${visual.yearData.year}`"
+            @mousemove="handleCapsuleRibbonMove($event, visual)"
+            @mouseleave="clearPhaseTooltip"
           />
 
           <div
@@ -1751,28 +1993,18 @@ onBeforeUnmount(() => {
           <template v-for="month in visual.visibleMonths" :key="month.id">
             <button
               type="button"
-              class="absolute rounded-[16px]"
+              class="absolute z-20 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.04em] text-muted hover:text-default"
               :style="{
-                left: `${month.left - visual.xStart}px`,
-                top: `${visual.capsuleTop! - visual.top}px`,
-                width: `${month.width}px`,
-                height: `${visual.capsuleHeight}px`
+                left: `${month.left - visual.xStart + 8}px`,
+                top: `${visual.capsuleTop! - visual.top + 8}px`
               }"
               :aria-label="`${tooltipText(visual)} • ${formatMonthLong(visual.yearData.year, month.month)}`"
-              @mouseenter="emit('hover-month', month.key)"
+              @mouseenter="clearPhaseTooltip(); emit('hover-month', month.key)"
               @mouseleave="emit('hover-month', null)"
               @click="handleMonthCreate(visual.yearData.year, month.month)"
-            />
-
-            <span
-              class="pointer-events-none absolute -translate-x-1/2 text-[10px] font-semibold tracking-[0.08em] text-muted"
-              :style="{
-                left: `${month.centerX - visual.xStart}px`,
-                top: `${visual.capsuleTop! - visual.top + 9}px`
-              }"
             >
               {{ month.label }}
-            </span>
+            </button>
 
             <button
               v-for="pill in month.pills"
@@ -1788,7 +2020,7 @@ onBeforeUnmount(() => {
                 background: EVENT_PILL_BG,
                 color: EVENT_PILL_TEXT
               }"
-              @mouseenter="showMediaHover($event, pill.event.id); emit('hover-month', month.key)"
+              @mouseenter="clearPhaseTooltip(); showMediaHover($event, pill.event.id); emit('hover-month', month.key)"
               @mouseleave="clearMediaHoverSoon(); emit('hover-month', null)"
               @click.stop="emit('edit-event', pill.event.id)"
             >
@@ -1800,6 +2032,7 @@ onBeforeUnmount(() => {
 
       <div
         v-if="phaseTooltip"
+        data-testid="milestones-phase-tooltip"
         class="pointer-events-none absolute z-40 -translate-x-1/2 rounded-full border border-default/70 bg-default/96 px-2.5 py-1 text-[11px] font-medium text-default shadow-lg backdrop-blur-sm"
         :style="{ left: `${phaseTooltip.x}px`, top: `${phaseTooltip.y}px` }"
       >
