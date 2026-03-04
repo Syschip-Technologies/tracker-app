@@ -569,13 +569,22 @@ const packedRows = computed<RowVisual[]>(() => {
     const items: YearVisual[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
-    for (const draft of bucket.items) {
+    for (let itemIndex = 0; itemIndex < bucket.items.length; itemIndex += 1) {
+      const draft = bucket.items[itemIndex]!;
       const width = draft.nominalWidth * widthScale;
       const xStart = direction === 'ltr' ? cursor : cursor - width;
       const xEnd = direction === 'ltr' ? cursor + width : cursor;
       cursor = direction === 'ltr' ? xEnd : xStart;
       const age = draft.yearData.year - birthYear.value;
-      const tickX = xStart + (width / 2);
+      const tickDefault = xStart + (width / 2);
+      const isFirst = itemIndex === 0;
+      const isLast = itemIndex === bucket.items.length - 1;
+      // If a row is followed by a turn, we want the year ticks to land right at the row edges
+      // so the curve begins/ends at the tick (minimizing straight segments inside the arc region).
+      const edgeStartX = direction === 'ltr' ? xStart : xEnd;
+      const edgeEndX = direction === 'ltr' ? xEnd : xStart;
+      const hasSingleItem = bucket.items.length === 1;
+      const tickX = Math.round(hasSingleItem ? tickDefault : (isFirst ? edgeStartX : (isLast ? edgeEndX : tickDefault)));
 
       const phasesBeforeTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year - 1) ?? [])];
       const phasesAfterTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year) ?? [])];
@@ -938,12 +947,14 @@ function phaseCenterYForSlice(row: RowVisual, slice: FlowSlice, phaseId: string)
 const turnPipeIdsByRowIndex = computed(() => {
   const out = new Map<number, string[]>();
   for (let rowIndex = 0; rowIndex < rowSlices.value.length - 1; rowIndex += 1) {
-    const current = rowSlices.value[rowIndex];
-    const next = rowSlices.value[rowIndex + 1];
-    if (!current || !next) continue;
-    const startSlice = next.slices[0];
-    if (!startSlice) continue;
-    out.set(rowIndex, clampPhaseIds(pipeIdsForSlice(startSlice)));
+    const nextRow = packedRows.value[rowIndex + 1];
+    if (!nextRow) continue;
+    const firstItem = nextRow.items[0];
+    if (!firstItem) continue;
+    // Use the slice that touches the row-start edge (the segment that the arc connects into).
+    const incomingSlice = nextRow.direction === 'ltr' ? firstItem.slices[0] : firstItem.slices[1];
+    if (!incomingSlice) continue;
+    out.set(rowIndex, clampPhaseIds(pipeIdsForSlice(incomingSlice)));
   }
   return out;
 });
@@ -1065,17 +1076,24 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         }
 
         if (isLastSlice && nextRow != null) {
-          const nextStartSlice = rowSlices.value[rowIndex + 1]?.slices[0];
+          const nextFirstItem = nextRow.items[0] ?? null;
+          const nextIncomingSlice = nextFirstItem
+            ? (nextRow.direction === 'ltr' ? nextFirstItem.slices[0] : nextFirstItem.slices[1])
+            : null;
+          const rowLastItem = row.items[row.items.length - 1] ?? null;
+          const rowOutgoingSlice = rowLastItem
+            ? (row.direction === 'ltr' ? rowLastItem.slices[1] : rowLastItem.slices[0])
+            : null;
           parts.push(`L ${xEnd} ${y}`);
-          const yTurnNext = nextStartSlice ? phaseCenterYForSlice(nextRow!, nextStartSlice, phaseId) : null;
+          const yTurnNext = nextIncomingSlice ? phaseCenterYForSlice(nextRow!, nextIncomingSlice, phaseId) : null;
 
           // Option 3: the curve midpoint is a dedicated year tick. Treat it as a boundary:
           // - phases in the "before" set occupy the first half (row edge -> tick)
           // - phases in the "after" set occupy the second half (tick -> next row edge)
           // This prevents phases from appearing partially on a half-turn due to canvas-size changes.
           if (turnYear && turnMidY != null && turnTickX != null) {
-            const beforeIds = pipeIdsForSlice(slice);
-            const afterIds = nextStartSlice ? pipeIdsForSlice(nextStartSlice) : [DEFAULT_PIPE_ID];
+            const beforeIds = rowOutgoingSlice ? pipeIdsForSlice(rowOutgoingSlice) : pipeIdsForSlice(slice);
+            const afterIds = nextIncomingSlice ? pipeIdsForSlice(nextIncomingSlice) : [DEFAULT_PIPE_ID];
             const beforeIndex = beforeIds.indexOf(phaseId);
             const afterIndex = afterIds.indexOf(phaseId);
             const hasBefore = beforeIndex !== -1;
@@ -1138,8 +1156,11 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           const yTurnRow = row.centerY + (offsets[turnIndex] ?? 0);
           const yTurnNext = nextRow!.centerY + (offsets[turnIndex] ?? 0);
           const xEnd = row.direction === 'ltr' ? endSlice.right : endSlice.left;
-          const nextStartSlice = rowSlices.value[rowIndex + 1]?.slices[0];
-          const yTurnNextActual = nextStartSlice ? phaseCenterYForSlice(nextRow!, nextStartSlice, phaseId) : null;
+          const nextFirstItem = nextRow!.items[0] ?? null;
+          const nextIncomingSlice = nextFirstItem
+            ? (nextRow!.direction === 'ltr' ? nextFirstItem.slices[0] : nextFirstItem.slices[1])
+            : null;
+          const yTurnNextActual = nextIncomingSlice ? phaseCenterYForSlice(nextRow!, nextIncomingSlice, phaseId) : null;
 
           if (!turnYear || turnMidY == null || turnTickX == null || yTurnNextActual == null) {
             parts.push(`M ${xEnd} ${yTurnRow}`);
@@ -1150,7 +1171,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           } else {
             // Phase is not active in the row, but is active after the turn-year tick.
             // Start at the tick and render only the second half of the turn.
-            const afterIds = nextStartSlice ? pipeIdsForSlice(nextStartSlice) : [DEFAULT_PIPE_ID];
+            const afterIds = nextIncomingSlice ? pipeIdsForSlice(nextIncomingSlice) : [DEFAULT_PIPE_ID];
             const afterIndex = afterIds.indexOf(phaseId);
             if (afterIndex !== -1) {
               const afterOffsets = pipeOffsets(afterIds.length);
