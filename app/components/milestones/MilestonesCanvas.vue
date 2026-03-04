@@ -110,6 +110,7 @@ type YearDraft = {
   eventGroups: Map<number, MilestoneEvent[]>;
   activePhases: MilestonePhase[];
   capsulePhase: MilestonePhase | null;
+  unitSpan: number;
   nominalWidth: number;
 };
 type RowVisual = {
@@ -195,8 +196,6 @@ const PHASE_PIPE_HEIGHT_PX = 7;
 const PHASE_PIPE_GAP_PX = 0;
 const PHASE_PIPE_TRANSITION_PX = 12;
 const HOVERCARD_WIDTH_PX = 224;
-const DEFAULT_CAPSULE_BORDER = 'rgba(122, 184, 227, 0.7)';
-const DEFAULT_CAPSULE_BG = 'rgba(151, 204, 241, 0.34)';
 const EVENT_PILL_BORDER = 'rgba(71, 85, 105, 0.28)';
 const EVENT_PILL_BG = 'rgba(255, 255, 255, 0.94)';
 const EVENT_PILL_TEXT = '#102032';
@@ -321,7 +320,8 @@ const frameWidthPx = computed(() => {
 const flowStartX = computed(() => TRACK_EDGE_SAFE_INSET_PX + TURN_SAFE_RADIUS_PX);
 const flowEndX = computed(() => frameWidthPx.value - TRACK_EDGE_SAFE_INSET_PX - TURN_SAFE_RADIUS_PX);
 const usableFlowWidthPx = computed(() => flowEndX.value - flowStartX.value);
-const baseYearWidthPx = computed(() => clampNumber(Math.round(usableFlowWidthPx.value / 12), 54, 74));
+const rowUnitCapacity = computed(() => clampNumber(Math.floor(usableFlowWidthPx.value / EMPTY_YEAR_BASE_WIDTH_PX), 10, 12));
+const baseYearWidthPx = computed(() => usableFlowWidthPx.value / rowUnitCapacity.value);
 
 const rowEventMap = computed(() => {
   const map = new Map<number, MilestoneEvent[]>();
@@ -453,16 +453,6 @@ function attributedPhaseForYear(events: MilestoneEvent[], activePhases: Mileston
     return phaseSort(left.phase, right.phase);
   });
   return ranked[0]?.phase ?? activePhases[0] ?? null;
-}
-
-function capsuleBorderColorForPhase(phase: MilestonePhase | null) {
-  if (!phase) return DEFAULT_CAPSULE_BORDER;
-  return `color-mix(in srgb, ${phaseColorValue(phase.colorKey)} 58%, rgba(255,255,255,0.72) 42%)`;
-}
-
-function capsuleBackgroundForPhase(phase: MilestonePhase | null) {
-  if (!phase) return DEFAULT_CAPSULE_BG;
-  return `color-mix(in srgb, ${phaseColorValue(phase.colorKey)} 24%, rgba(255,255,255,0.14) 76%)`;
 }
 
 function capsuleFillForPipeId(pipeId: string) {
@@ -620,6 +610,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
         eventGroups,
         activePhases,
         capsulePhase,
+        unitSpan: 1,
         nominalWidth: baseYearWidthPx.value
       };
     }
@@ -640,7 +631,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
       targetWidth += slotWidth;
       if (monthIndex < visibleMonths.length - 1) targetWidth += MONTH_SLOT_GAP_PX;
     });
-    const unitCount = Math.max(2, Math.ceil(targetWidth / baseYearWidthPx.value));
+    const unitCount = Math.min(rowUnitCapacity.value, Math.max(1, Math.ceil(targetWidth / baseYearWidthPx.value)));
 
     return {
       yearData,
@@ -650,29 +641,33 @@ const yearDrafts = computed<YearDraft[]>(() => {
       eventGroups,
       activePhases,
       capsulePhase,
-      nominalWidth: Math.max(EXPANDED_MIN_WIDTH_PX, Math.min(unitCount * baseYearWidthPx.value, usableFlowWidthPx.value - baseYearWidthPx.value))
+      unitSpan: unitCount,
+      nominalWidth: unitCount * baseYearWidthPx.value
     };
   });
 });
 
 const packedRowDraftBuckets = computed(() => {
-  const rows: Array<{ items: YearDraft[]; nominalWidth: number }> = [];
+  const rows: Array<{ items: YearDraft[]; nominalWidth: number; unitSpan: number }> = [];
   let currentItems: YearDraft[] = [];
   let currentWidth = 0;
+  let currentUnits = 0;
 
   for (const draft of yearDrafts.value) {
-    const required = draft.nominalWidth;
-    if (currentItems.length > 0 && currentWidth + required > usableFlowWidthPx.value) {
-      rows.push({ items: currentItems, nominalWidth: currentWidth });
+    const requiredUnits = draft.unitSpan;
+    if (currentItems.length > 0 && currentUnits + requiredUnits > rowUnitCapacity.value) {
+      rows.push({ items: currentItems, nominalWidth: currentWidth, unitSpan: currentUnits });
       currentItems = [];
       currentWidth = 0;
+      currentUnits = 0;
     }
     currentItems.push(draft);
-    currentWidth += required;
+    currentWidth += draft.nominalWidth;
+    currentUnits += requiredUnits;
   }
 
   if (currentItems.length) {
-    rows.push({ items: currentItems, nominalWidth: currentWidth });
+    rows.push({ items: currentItems, nominalWidth: currentWidth, unitSpan: currentUnits });
   }
 
   return rows;
@@ -698,7 +693,8 @@ const packedFlowRowDraftBuckets = computed(() => {
   }
   return buckets.map((bucket) => ({
     items: bucket.items,
-    nominalWidth: bucket.items.reduce((sum, draft) => sum + draft.nominalWidth, 0)
+    nominalWidth: bucket.items.reduce((sum, draft) => sum + draft.nominalWidth, 0),
+    unitSpan: bucket.items.reduce((sum, draft) => sum + draft.unitSpan, 0)
   }));
 });
 
@@ -709,20 +705,12 @@ const packedRows = computed<RowVisual[]>(() => {
     const centerY = top + (ROW_HEIGHT_PX / 2);
     const lastItemIndex = Math.max(0, bucket.items.length - 1);
     const hasTurnYear = turnYearDraftByRowIndex.value.has(rowIndex);
-    // When a dedicated turn-year lives in the arc, the final straight-row year becomes the
-    // boundary tick immediately before the curve. Its year interval is represented by the first
-    // half of the arc, so the straight row should not consume a full extra year width there.
-    const effectiveNominalWidth = bucket.items.reduce((sum, draft, itemIndex) => {
-      const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
-      return sum + (collapseToBoundaryTick ? 0 : draft.nominalWidth);
-    }, 0);
-    const widthScale = effectiveNominalWidth > 0 ? usableFlowWidthPx.value / effectiveNominalWidth : 1;
     const items: YearVisual[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
     for (const [itemIndex, draft] of bucket.items.entries()) {
       const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
-      const width = collapseToBoundaryTick ? 0 : (draft.nominalWidth * widthScale);
+      const width = collapseToBoundaryTick ? 0 : draft.nominalWidth;
       const xStart = direction === 'ltr' ? cursor : cursor - width;
       const xEnd = direction === 'ltr' ? cursor + width : cursor;
       cursor = direction === 'ltr' ? xEnd : xStart;
@@ -1668,13 +1656,11 @@ const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
 
         const fill = capsuleFillForPipeId(id);
 
-        const c1x = x0 + (dx * TURN_BEZIER_K);
-        const c2x = x1 - (dx * TURN_BEZIER_K);
         const d = [
           `M ${x0} ${startTop}`,
-          `C ${c1x} ${startTop}, ${c2x} ${endTop}, ${x1} ${endTop}`,
+          `L ${x1} ${endTop}`,
           `L ${x1} ${endBottom}`,
-          `C ${c2x} ${endBottom}, ${c1x} ${startBottom}, ${x0} ${startBottom}`,
+          `L ${x0} ${startBottom}`,
           'Z'
         ].join(' ');
 
@@ -2112,17 +2098,6 @@ onBeforeUnmount(() => {
           </UTooltip>
 
           <div
-            class="pointer-events-none absolute inset-x-0 border shadow-sm"
-              :style="{
-                top: `${visual.capsuleTop! - visual.top}px`,
-                height: `${visual.capsuleHeight}px`,
-                borderRadius: `${CAPSULE_RADIUS_PX}px`,
-                borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
-                background: 'transparent'
-              }"
-            />
-
-          <div
             class="absolute inset-x-0 z-10"
             :style="{ top: `${visual.capsuleTop! - visual.top}px`, height: `${visual.capsuleHeight}px` }"
             :data-testid="`milestones-capsule-hover-${visual.yearData.year}`"
@@ -2218,17 +2193,6 @@ onBeforeUnmount(() => {
         </UTooltip>
 
         <div v-else class="absolute inset-0">
-          <div
-            class="pointer-events-none absolute inset-x-0 border shadow-sm"
-              :style="{
-                top: `${visual.capsuleTop! - visual.top}px`,
-                height: `${visual.capsuleHeight}px`,
-                borderRadius: `${CAPSULE_RADIUS_PX}px`,
-                borderColor: capsuleBorderColorForPhase(visual.capsulePhase),
-                background: 'transparent'
-              }"
-            />
-
           <div
             class="absolute inset-x-0 z-10"
             :style="{ top: `${visual.capsuleTop! - visual.top}px`, height: `${visual.capsuleHeight}px` }"
