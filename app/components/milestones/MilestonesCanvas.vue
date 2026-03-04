@@ -1517,8 +1517,9 @@ onBeforeUnmount(() => {
         <UTooltip v-if="visual.state === 'empty'" :text="tooltipText(visual)" :content="{ side: 'top', sideOffset: 8 }">
           <button
             type="button"
-            class="group pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            class="group pointer-events-auto absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
             :style="{
+              left: `${(visual.emptyTickX ?? (visual.xStart + (visual.width / 2))) - visual.xStart}px`,
               width: `${Math.max(18, YEAR_TICK_WIDTH_PX + 18)}px`,
               height: `${tickHeightPxForVisual(visual) + 14}px`
             }"
