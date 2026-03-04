@@ -41,6 +41,7 @@ const deleteConfirmHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
 const pageMounted = ref(false);
 const bootstrapped = ref(false);
+const initialEntriesReady = ref(false);
 const dueTodaySectionEl = ref<HTMLElement | null>(null);
 const currentSectionEl = ref<HTMLElement | null>(null);
 const behindSectionEl = ref<HTMLElement | null>(null);
@@ -102,8 +103,7 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
 const loading = computed(() => {
   if (!pageMounted.value) return true;
   if (!bootstrapped.value) return true;
-  if (!activeHabits.value.length) return false;
-  return !entriesPrimedForHabits.value;
+  return !initialEntriesReady.value;
 });
 
 const confirmDeleting = computed(() => {
@@ -1215,6 +1215,7 @@ onMounted(async () => {
   pageMounted.value = true;
   const hasCachedHabits = activeHabits.value.length > 0;
   if (hasCachedHabits) bootstrapped.value = true;
+  if (!hasCachedHabits) initialEntriesReady.value = true;
 
   const refreshPromise = habitsApi.refresh({ silent: hasCachedHabits });
   if (!hasCachedHabits) {
@@ -1228,9 +1229,12 @@ onMounted(async () => {
 
 watch(
   () => [habitsLoading.value, entriesPrimedForHabits.value, activeHabits.value.length] as const,
-  ([isHabitsLoading]) => {
+  ([isHabitsLoading, entriesPrimed, habitCount]) => {
     if (!bootstrapped.value && !isHabitsLoading) bootstrapped.value = true;
     if (activeHabits.value.length === 0 && !isHabitsLoading) bootstrapped.value = true;
+    if (!initialEntriesReady.value && !isHabitsLoading && (habitCount === 0 || entriesPrimed)) {
+      initialEntriesReady.value = true;
+    }
   },
   { immediate: true }
 );
