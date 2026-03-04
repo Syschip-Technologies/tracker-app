@@ -594,8 +594,9 @@ const yearDrafts = computed<YearDraft[]>(() => {
     const visibleMonths = [...eventGroups.keys()]
       .filter((month) => month >= yearData.startMonth && month <= yearData.endMonth)
       .sort((left, right) => left - right);
-    const shouldExpand = visibleMonths.length > 0 || boundaries.length > 0;
-    const state: TimelineYearState = shouldExpand ? 'expanded' : 'empty';
+    // Expanded years are event-driven only. Phase boundaries change the ribbon inside the year,
+    // but they do not promote an otherwise empty year into a capsule.
+    const state: TimelineYearState = visibleMonths.length > 0 ? 'expanded' : 'empty';
     const capsulePhase = attributedPhaseForYear(events, activePhases);
 
     if (state === 'empty') {
