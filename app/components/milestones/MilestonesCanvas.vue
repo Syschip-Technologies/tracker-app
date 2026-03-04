@@ -204,7 +204,7 @@ const TRACK_EDGE_SAFE_INSET_PX = GUTTER_PX + Math.ceil(PHASE_PIPE_HEIGHT_PX / 2)
 const DEFAULT_PIPE_ID = '__default_pipe__';
 const DEFAULT_PIPE_STROKE = 'color-mix(in srgb, var(--ui-bg) 95%, var(--ui-text) 5%)';
 const DEFAULT_CAPSULE_TRACK = 'color-mix(in srgb, var(--ui-bg) 92%, var(--ui-text) 8%)';
-const CAPSULE_BAND_TRANSITION_PX = 18;
+const CAPSULE_BAND_TRANSITION_PX = 6;
 const TURN_SAFE_RADIUS_PX = TURN_RADIUS_PX + PHASE_PIPE_HEIGHT_PX;
 
 const viewportEl = ref<HTMLElement | null>(null);
@@ -1619,7 +1619,7 @@ const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
       const union = new Set<string>([...idsBefore, ...idsAfter]);
 
       const w = Math.max(
-        8,
+        2,
         Math.min(
           CAPSULE_BAND_TRANSITION_PX,
           Math.abs(current.right - current.left) * 0.5,
