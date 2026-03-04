@@ -125,20 +125,31 @@ const shortWindowGridClass = computed(() => {
   return 'grid-cols-4';
 });
 
-const dailyTileShellClass = computed(() => {
-  const tone = (periodContainsToday.value && showStatusPill.value)
-    ? props.summary.statusTone
-    : (activeHistoryItem.value?.tone ?? activeProgress.value.ring.tone);
-  if (tone === 'success') {
-    return 'border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_16%,transparent)] text-[var(--journal-green-text)]';
-  }
-  if (tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-yellow-bg)_14%,transparent)] text-[var(--journal-yellow-text)]';
-  }
-  if (tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-red-bg)_14%,transparent)] text-[var(--journal-red-text)]';
-  }
-  return 'border-default/80 bg-default/35 text-muted';
+const dailyMarker = computed<HabitPeriodMarker | null>(() => {
+  if (!isSingleDayLayout.value) return null;
+  const key = activeDateKey.value;
+  if (!key) return null;
+  // The habits page only builds markers for multi-day, so synthesize a marker
+  // for single-day so visuals match cadence tiles (tone + partial fill).
+  const list = activeProgress.value.markers;
+  const existing = list.find((m) => m.key === key);
+  if (existing) return existing;
+
+  const tone = (activeHistoryItem.value?.tone ?? activeProgress.value.ring.tone) as any;
+  const fill = Math.max(0, Math.min(1, activeProgress.value.ring.ratio || 0));
+  const overFill = Math.max(0, Math.min(1, activeProgress.value.ring.overRatio || 0));
+
+  return {
+    key,
+    label: dailyWeekdayLabel.value,
+    dateLabel: activeHistoryLabel.value,
+    tooltip: '',
+    tone,
+    fill,
+    overFill,
+    isToday: periodContainsToday.value,
+    isFuture: false
+  } as HabitPeriodMarker;
 });
 
 const connectedColumns = computed(() => Math.min(Math.max(activeProgress.value.markers.length, 1), 10));
@@ -311,12 +322,30 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </p>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-lg border px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[dailyTileShellClass, periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '']"
+                    class="block rounded-[0.9rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >
-                    <span class="leading-none">{{ dailyWeekdayLabel }}</span>
+                    <div
+                      class="relative overflow-hidden rounded-md border px-1.5 py-1.5 text-center transition duration-150"
+                      :class="[
+                        dailyMarker ? markerShellClass(dailyMarker) : 'border-default/80 bg-default/35 text-muted',
+                        periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
+                        'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)]'
+                      ]"
+                    >
+                      <div
+                        v-if="dailyMarker && dailyMarker.fill > 0"
+                        class="absolute inset-x-0 bottom-0 transition-all"
+                        :class="markerFillClass(dailyMarker)"
+                        :style="{ height: `${Math.max(10, Math.min(dailyMarker.fill, 1) * 100)}%` }"
+                      />
+                      <div class="relative flex min-h-[1.9rem] items-center justify-center">
+                        <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
+                          {{ dailyWeekdayLabel }}
+                        </p>
+                      </div>
+                    </div>
                   </button>
                 </div>
 
@@ -342,12 +371,30 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </p>
                   <button
                     type="button"
-                    class="inline-flex min-h-[3.25rem] min-w-[3.25rem] max-w-[4.25rem] items-center justify-center rounded-[0.9rem] border px-2 py-1.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] transition duration-150 cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 "
-                    :class="[dailyTileShellClass, periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '']"
+                    class="block rounded-[0.9rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >
-                    <span class="leading-none">{{ dailyWeekdayLabel }}</span>
+                    <div
+                      class="relative overflow-hidden rounded-md border px-1.5 py-1.5 text-center transition duration-150"
+                      :class="[
+                        dailyMarker ? markerShellClass(dailyMarker) : 'border-default/80 bg-default/35 text-muted',
+                        periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
+                        'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)]'
+                      ]"
+                    >
+                      <div
+                        v-if="dailyMarker && dailyMarker.fill > 0"
+                        class="absolute inset-x-0 bottom-0 transition-all"
+                        :class="markerFillClass(dailyMarker)"
+                        :style="{ height: `${Math.max(10, Math.min(dailyMarker.fill, 1) * 100)}%` }"
+                      />
+                      <div class="relative flex min-h-[1.9rem] items-center justify-center">
+                        <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
+                          {{ dailyWeekdayLabel }}
+                        </p>
+                      </div>
+                    </div>
                   </button>
                 </div>
 
