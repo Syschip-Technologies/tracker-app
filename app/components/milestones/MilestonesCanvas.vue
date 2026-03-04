@@ -813,21 +813,9 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
     const endX = direction === 'ltr' ? flowEndX.value : flowStartX.value;
     const bulgeSign = direction === 'ltr' ? 1 : -1;
 
-    // Align the arc-year tick to the outermost visible arc (largest stripe radius).
-    const endSlice = rowSlices.value[rowIndex]?.slices[rowSlices.value[rowIndex]!.slices.length - 1];
-    const startSlice = rowSlices.value[rowIndex + 1]?.slices[0];
-    const turnIds = turnPipeIdsByRowIndex.value.get(rowIndex) ?? [DEFAULT_PIPE_ID];
-    const fallbackOffsets = pipeOffsets(turnIds.length);
-    let maxTurnRadius = TURN_RADIUS_PX;
-    if (endSlice && startSlice) {
-      turnIds.forEach((phaseId, idx) => {
-        const y0 = phaseCenterYForSlice(row, endSlice, phaseId) ?? (row.centerY + (fallbackOffsets[idx] ?? 0));
-        const y1 = phaseCenterYForSlice(nextRow, startSlice, phaseId) ?? (nextRow.centerY + (fallbackOffsets[idx] ?? 0));
-        maxTurnRadius = Math.max(maxTurnRadius, Math.abs(y1 - y0) / 2);
-      });
-    }
-
-    const centerX = endX + (bulgeSign * maxTurnRadius);
+    // Keep arc midpoint constant (independent of canvas width). The outer curve is defined
+    // by the row pitch, so the apex is always TURN_RADIUS_PX away from the row edge.
+    const centerX = endX + (bulgeSign * TURN_RADIUS_PX);
     const centerY = (row.centerY + nextRow.centerY) / 2;
 
     const width = draft.nominalWidth;
@@ -974,6 +962,8 @@ function elbowSweepFlag(dirSign: number, dy: number) {
   return dy > 0 ? 0 : 1;
 }
 
+const TURN_BEZIER_K = 0.5522847498; // quarter-ellipse approximation (same as quarter-circle kappa)
+
 const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
   const paths: PhaseStrokePath[] = [];
   const phaseList = props.phases ?? [];
@@ -1003,6 +993,12 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       const dirSign = row.direction === 'ltr' ? 1 : -1;
       const isLastRow = rowIndex === rowSlices.value.length - 1;
       const nextRow = !isLastRow ? rowSlices.value[rowIndex + 1]?.row : null;
+      const turnYearDraft = !isLastRow ? (turnYearDraftByRowIndex.value.get(rowIndex) ?? null) : null;
+      const turnYear = turnYearDraft?.yearData.year ?? null;
+      const turnMidY = !isLastRow && nextRow ? (row.centerY + nextRow.centerY) / 2 : null;
+      const turnTickX = turnMidY != null
+        ? (row.direction === 'ltr' ? flowEndX.value : flowStartX.value) + (dirSign * TURN_RADIUS_PX)
+        : null;
       const turnIds = !isLastRow ? (turnPipeIdsByRowIndex.value.get(rowIndex) ?? [DEFAULT_PIPE_ID]) : [];
       const turnIndex = turnIds.indexOf(phaseId);
       const hasTurnArc = !isLastRow && turnIndex !== -1 && nextRow != null;
@@ -1068,17 +1064,60 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           continue;
         }
 
-        if (isLastSlice && hasTurnArc) {
+        if (isLastSlice && nextRow != null) {
           const nextStartSlice = rowSlices.value[rowIndex + 1]?.slices[0];
+          parts.push(`L ${xEnd} ${y}`);
           const yTurnNext = nextStartSlice ? phaseCenterYForSlice(nextRow!, nextStartSlice, phaseId) : null;
+
+          // Option 3: the curve midpoint is a dedicated year tick. Treat it as a boundary:
+          // - phases in the "before" set occupy the first half (row edge -> tick)
+          // - phases in the "after" set occupy the second half (tick -> next row edge)
+          // This prevents phases from appearing partially on a half-turn due to canvas-size changes.
+          if (turnYear && turnMidY != null && turnTickX != null) {
+            const beforeIds = pipeIdsForSlice(slice);
+            const afterIds = nextStartSlice ? pipeIdsForSlice(nextStartSlice) : [DEFAULT_PIPE_ID];
+            const beforeIndex = beforeIds.indexOf(phaseId);
+            const afterIndex = afterIds.indexOf(phaseId);
+            const hasBefore = beforeIndex !== -1;
+            const hasAfter = afterIndex !== -1 && yTurnNext != null;
+            const beforeOffsets = pipeOffsets(beforeIds.length);
+            const afterOffsets = pipeOffsets(afterIds.length);
+            const yTickBefore = turnMidY + (beforeOffsets[beforeIndex] ?? 0);
+            const yTickAfter = turnMidY + (afterOffsets[afterIndex] ?? 0);
+
+            if (hasBefore) {
+              const dx = turnTickX - xEnd;
+              const dy = yTickBefore - y;
+              const c1x = xEnd + (dx * TURN_BEZIER_K);
+              const c2y = yTickBefore - (dy * TURN_BEZIER_K);
+              parts.push(`C ${c1x} ${y}, ${turnTickX} ${c2y}, ${turnTickX} ${yTickBefore}`);
+            }
+
+            if (hasBefore && hasAfter && Math.abs(yTickAfter - yTickBefore) > 0.25) {
+              parts.push(`L ${turnTickX} ${yTickAfter}`);
+            }
+
+            if (hasAfter) {
+              const dx2 = xEnd - turnTickX;
+              const dy2 = yTurnNext! - yTickAfter;
+              const c1y = yTickAfter + (dy2 * TURN_BEZIER_K);
+              const c2x = xEnd - (dx2 * TURN_BEZIER_K);
+              parts.push(`C ${turnTickX} ${c1y}, ${c2x} ${yTurnNext}, ${xEnd} ${yTurnNext}`);
+              incomingTurnY = yTurnNext;
+              activeRun = true;
+            } else {
+              incomingTurnY = null;
+              activeRun = false;
+            }
+            continue;
+          }
+
+          // Fallback: original full-turn arc.
           if (yTurnNext == null) {
-            parts.push(`L ${xEnd} ${y}`);
             incomingTurnY = null;
             activeRun = false;
             continue;
           }
-
-          parts.push(`L ${xEnd} ${y}`);
           const sweep = row.direction === 'ltr' ? 1 : 0;
           const turnRadius = Math.abs(yTurnNext - y) / 2;
           parts.push(`A ${turnRadius} ${turnRadius} 0 0 ${sweep} ${xEnd} ${yTurnNext}`);
@@ -1098,11 +1137,37 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           const yTurnRow = row.centerY + (offsets[turnIndex] ?? 0);
           const yTurnNext = nextRow!.centerY + (offsets[turnIndex] ?? 0);
           const xEnd = row.direction === 'ltr' ? endSlice.right : endSlice.left;
-          parts.push(`M ${xEnd} ${yTurnRow}`);
-          const sweep = row.direction === 'ltr' ? 1 : 0;
-          parts.push(`A ${TURN_RADIUS_PX} ${TURN_RADIUS_PX} 0 0 ${sweep} ${xEnd} ${yTurnNext}`);
-          incomingTurnY = yTurnNext;
-          activeRun = true;
+          const nextStartSlice = rowSlices.value[rowIndex + 1]?.slices[0];
+          const yTurnNextActual = nextStartSlice ? phaseCenterYForSlice(nextRow!, nextStartSlice, phaseId) : null;
+
+          if (!turnYear || turnMidY == null || turnTickX == null || yTurnNextActual == null) {
+            parts.push(`M ${xEnd} ${yTurnRow}`);
+            const sweep = row.direction === 'ltr' ? 1 : 0;
+            parts.push(`A ${TURN_RADIUS_PX} ${TURN_RADIUS_PX} 0 0 ${sweep} ${xEnd} ${yTurnNext}`);
+            incomingTurnY = yTurnNext;
+            activeRun = true;
+          } else {
+            // Phase is not active in the row, but is active after the turn-year tick.
+            // Start at the tick and render only the second half of the turn.
+            const afterIds = nextStartSlice ? pipeIdsForSlice(nextStartSlice) : [DEFAULT_PIPE_ID];
+            const afterIndex = afterIds.indexOf(phaseId);
+            if (afterIndex !== -1) {
+              const afterOffsets = pipeOffsets(afterIds.length);
+              const yTickAfter = turnMidY + (afterOffsets[afterIndex] ?? 0);
+              parts.push(`M ${turnTickX} ${yTickAfter}`);
+
+              const dx2 = xEnd - turnTickX;
+              const dy2 = yTurnNextActual - yTickAfter;
+              const c1y = yTickAfter + (dy2 * TURN_BEZIER_K);
+              const c2x = xEnd - (dx2 * TURN_BEZIER_K);
+              parts.push(`C ${turnTickX} ${c1y}, ${c2x} ${yTurnNextActual}, ${xEnd} ${yTurnNextActual}`);
+              incomingTurnY = yTurnNextActual;
+              activeRun = true;
+            } else {
+              incomingTurnY = null;
+              activeRun = false;
+            }
+          }
         }
       }
 
