@@ -189,15 +189,6 @@ const parseDateKeyUTC = (key: DateKey): Date => {
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 };
 const isMondayKey = (key: DateKey): boolean => parseDateKeyUTC(key).getUTCDay() === 1;
-const isLastDayOfMonthKey = (key: DateKey): boolean => {
-  const [yStr, mStr, dStr] = key.split('-');
-  const y = Number.parseInt(yStr || '', 10);
-  const m = Number.parseInt(mStr || '', 10);
-  const d = Number.parseInt(dStr || '', 10);
-  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return false;
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); // `m` is 1-indexed here
-  return d === last;
-};
 const daysBetweenInclusive = (from: DateKey, to: DateKey): number => {
   const a = parseDateKeyUTC(from).getTime();
   const b = parseDateKeyUTC(to).getTime();
@@ -1199,7 +1190,6 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
   const dayNum = () => String(parseInt(bar.start.slice(8, 10), 10));
   const endDayNum = () => String(parseInt(bar.end.slice(8, 10), 10));
   const isFirstOfMonth = bar.start.slice(8, 10) === '01';
-  const isMonthEnd = isLastDayOfMonthKey(bar.start);
   const isMonday = isMondayKey(bar.start);
   const monthShort = formatMonthShort(bar.start);
   const monthKey = bar.start.slice(0, 7);
@@ -1220,8 +1210,8 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
       return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '3m') {
-      // 3M: show month boundaries + weekly (Mondays) day ticks.
-      if (isFirstOfMonth) return { day: dayNum(), month: monthShort };
+      // 3M: show the axis start, month boundaries, and weekly (Mondays) day ticks.
+      if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
       if (isMonday) return { day: dayNum(), month: '' };
       return { day: '', month: '' };
     }
@@ -1230,14 +1220,13 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
       return { day: dayNum(), month: '' };
     }
     if (n <= 40) {
-      // Approx monthly: label weekly.
-      if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+      // Approx monthly: label the axis start, month boundaries, and weekly anchors.
+      if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
       if (isMonday) return { day: dayNum(), month: '' };
-      if (bar.index === 0) return { day: '', month: monthShort };
       return { day: '', month: '' };
     }
-    // 3M+ : show sparse ticks: month start/end + Mondays.
-    if (isFirstOfMonth) return { day: dayNum(), month: monthShort };
+    // 3M+ : show sparse ticks: axis start, month starts, and Mondays.
+    if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
     if (isMonday) return { day: dayNum(), month: '' };
     return { day: '', month: '' };
   }
@@ -2429,8 +2418,8 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                               stroke="var(--ui-primary)"
                               stroke-opacity="0.72"
                               stroke-width="1.5"
-                              stroke-dasharray="6 4"
-                              vector-effect="non-scaling-stroke"
+                              stroke-dasharray="4 4"
+                              vector-effect="scaling-stroke"
                               pointer-events="none"
                             />
                           </template>
