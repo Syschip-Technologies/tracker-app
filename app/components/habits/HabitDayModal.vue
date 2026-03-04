@@ -513,6 +513,8 @@ async function confirm() {
   // clobbering a newer save if the modal is reopened quickly.
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}`;
+  const optimisticEntryId = `${habitId}:${dateKey}`;
+  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
   saveTokens.set(key, token);
 
   upsertLocal(optimistic);
@@ -526,7 +528,7 @@ async function confirm() {
   void (async () => {
     try {
       let saved: HabitEntry | null = null;
-      if (existing) {
+      if (hasPersistedExisting && existing) {
         saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries/${existing.id}`, {
           method: 'PUT',
           body: basePayload

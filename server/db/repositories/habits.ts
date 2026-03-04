@@ -3,7 +3,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
 import { habits, habitConfigVersions, habitEntries } from '../schema';
-import { unwrapRows } from '../utils';
+import { unwrapFirstRow, unwrapRows } from '../utils';
 import { invalidateAppDataCache } from './appData';
 import {
   habitCreateSchema,
@@ -563,12 +563,12 @@ export async function getHabitChartMeta(userId: string, habitId: string) {
 
 async function getHabitEntry(userId: string, habitId: string, entryId: string) {
   const db = getDb();
-  const row = await db
+  const result = await db
     .select()
     .from(habitEntries)
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.id, entryId)))
     .get();
-  const typedRow = row as HabitEntryRow | undefined;
+  const typedRow = unwrapFirstRow<HabitEntryRow>(result);
   if (!typedRow) return null;
   return mapEntry(typedRow);
 }
@@ -588,7 +588,7 @@ export async function createHabitEntry(userId: string, habitId: string, payload:
     .where(and(eq(habitEntries.userId, userId), eq(habitEntries.habitId, habitId), eq(habitEntries.entryDate, parsed.entryDate)))
     .orderBy(desc(habitEntries.updatedAt), desc(habitEntries.createdAt))
     .get();
-  const existingRow = existing as { id: string } | undefined;
+  const existingRow = unwrapFirstRow<{ id: string }>(existing);
 
   if (existingRow?.id) {
     return await updateHabitEntry(userId, habitId, existingRow.id, parsed);
