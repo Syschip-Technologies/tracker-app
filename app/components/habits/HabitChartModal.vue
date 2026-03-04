@@ -1116,6 +1116,7 @@ const goalLineSegments = computed<GoalLineSegment[]>(() => {
     if (!segmentLabel) return;
 
     if (previous) {
+      const isFlatBridge = previous.goal === displayStartGoal && previous.label === segmentLabel;
       segments.push({
         key: `goal-bridge-${index - 1}-${index}`,
         x1: previous.right,
@@ -1123,8 +1124,8 @@ const goalLineSegments = computed<GoalLineSegment[]>(() => {
         x2: left,
         y2: startY,
         goalFrom: previous.goal,
-        goalTo: startGoal,
-        hoverable: false,
+        goalTo: displayStartGoal,
+        hoverable: isFlatBridge,
         tooltipText: previous.label === segmentLabel ? segmentLabel : `${previous.label} -> ${segmentLabel}`,
         tooltipY: (previous.y + startY) / 2
       });
