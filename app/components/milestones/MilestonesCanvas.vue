@@ -631,7 +631,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
       targetWidth += slotWidth;
       if (monthIndex < visibleMonths.length - 1) targetWidth += MONTH_SLOT_GAP_PX;
     });
-    const unitCount = Math.min(rowUnitCapacity.value, Math.max(1, Math.ceil(targetWidth / baseYearWidthPx.value)));
+    const unitCount = Math.min(rowUnitCapacity.value, Math.max(1, Math.ceil(targetWidth / EMPTY_YEAR_BASE_WIDTH_PX)));
 
     return {
       yearData,
@@ -642,7 +642,7 @@ const yearDrafts = computed<YearDraft[]>(() => {
       activePhases,
       capsulePhase,
       unitSpan: unitCount,
-      nominalWidth: unitCount * baseYearWidthPx.value
+      nominalWidth: unitCount * EMPTY_YEAR_BASE_WIDTH_PX
     };
   });
 });
@@ -705,12 +705,17 @@ const packedRows = computed<RowVisual[]>(() => {
     const centerY = top + (ROW_HEIGHT_PX / 2);
     const lastItemIndex = Math.max(0, bucket.items.length - 1);
     const hasTurnYear = turnYearDraftByRowIndex.value.has(rowIndex);
+    const effectiveUnitSpan = bucket.items.reduce((sum, draft, itemIndex) => {
+      const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
+      return sum + (collapseToBoundaryTick ? 0 : draft.unitSpan);
+    }, 0);
+    const unitWidthPx = effectiveUnitSpan > 0 ? (usableFlowWidthPx.value / effectiveUnitSpan) : baseYearWidthPx.value;
     const items: YearVisual[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
     for (const [itemIndex, draft] of bucket.items.entries()) {
       const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
-      const width = collapseToBoundaryTick ? 0 : draft.nominalWidth;
+      const width = collapseToBoundaryTick ? 0 : (draft.unitSpan * unitWidthPx);
       const xStart = direction === 'ltr' ? cursor : cursor - width;
       const xEnd = direction === 'ltr' ? cursor + width : cursor;
       cursor = direction === 'ltr' ? xEnd : xStart;
@@ -942,7 +947,13 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
     const centerX = endX + (bulgeSign * TURN_RADIUS_PX);
     const centerY = (row.centerY + nextRow.centerY) / 2;
 
-    const width = draft.nominalWidth;
+    const unitA = packedFlowRowDraftBuckets.value[rowIndex]?.unitSpan
+      ? (usableFlowWidthPx.value / Math.max(1, packedFlowRowDraftBuckets.value[rowIndex]!.unitSpan))
+      : baseYearWidthPx.value;
+    const unitB = packedFlowRowDraftBuckets.value[rowIndex + 1]?.unitSpan
+      ? (usableFlowWidthPx.value / Math.max(1, packedFlowRowDraftBuckets.value[rowIndex + 1]!.unitSpan))
+      : unitA;
+    const width = draft.unitSpan * ((unitA + unitB) / 2);
     const unclampedXStart = Math.round(centerX - (width / 2));
     const xStart = Math.round(clampNumber(unclampedXStart, 0, frameWidthPx.value - width));
     const xEnd = xStart + width;
@@ -1610,67 +1621,6 @@ const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
     });
 
     const transitions: CapsuleRibbonTransition[] = [];
-    for (let i = 0; i < orderedSlices.length - 1; i += 1) {
-      const current = orderedSlices[i]!;
-      const next = orderedSlices[i + 1]!;
-      const boundaryX = visual.direction === 'ltr' ? current.right : current.left;
-      const idsBefore = pipeIdsForSlice(current);
-      const idsAfter = pipeIdsForSlice(next);
-      const union = new Set<string>([...idsBefore, ...idsAfter]);
-
-      const w = Math.max(
-        2,
-        Math.min(
-          CAPSULE_BAND_TRANSITION_PX,
-          Math.abs(current.right - current.left) * 0.5,
-          Math.abs(next.right - next.left) * 0.5
-        )
-      );
-      const x0Raw = boundaryX - (w / 2);
-      const x1Raw = boundaryX + (w / 2);
-      const minX = Math.min(current.left, next.left);
-      const maxX = Math.max(current.right, next.right);
-      const x0 = clampNumber(x0Raw, minX, maxX);
-      const x1 = clampNumber(x1Raw, minX, maxX);
-      if (x1 - x0 < 0.75) continue;
-      const dx = x1 - x0;
-
-      const bandFor = (ids: string[], id: string) => {
-        const count = Math.max(1, ids.length);
-        const bandH = clipHeight / count;
-        const idx = ids.indexOf(id);
-        if (idx === -1) return null;
-        const top = clipY + (idx * bandH);
-        return { top, bottom: top + bandH, center: top + (bandH / 2) };
-      };
-
-      union.forEach((id) => {
-        const beforeBand = bandFor(idsBefore, id);
-        const afterBand = bandFor(idsAfter, id);
-        if (!beforeBand && !afterBand) return;
-        const startTop = beforeBand ? beforeBand.top : afterBand!.center;
-        const startBottom = beforeBand ? beforeBand.bottom : afterBand!.center;
-        const endTop = afterBand ? afterBand.top : beforeBand!.center;
-        const endBottom = afterBand ? afterBand.bottom : beforeBand!.center;
-        if (Math.abs(startTop - endTop) < 0.25 && Math.abs(startBottom - endBottom) < 0.25) return;
-
-        const fill = capsuleFillForPipeId(id);
-
-        const d = [
-          `M ${x0} ${startTop}`,
-          `L ${x1} ${endTop}`,
-          `L ${x1} ${endBottom}`,
-          `L ${x0} ${startBottom}`,
-          'Z'
-        ].join(' ');
-
-        transitions.push({
-          id: `${visual.yearData.id}-cap-trans-${i}-${id}`,
-          d,
-          fill
-        });
-      });
-    }
 
     return {
       id: `${visual.yearData.id}-capsule`,
