@@ -1258,7 +1258,7 @@ const xLabelPartsForBar = (bar: ChartBar, i: number): XLabelParts => {
   const base = labelPartsForBar(bar, bars.value[i - 1]);
   if (base.day || base.month) return base;
 
-  if (i === 0 || i === bars.value.length - 1) {
+  if (i === 0) {
     // Match the x-axis two-row convention: day number on first row, month short on second.
     if (bar.start === bar.end) {
       return { day: String(parseInt(bar.start.slice(8, 10), 10)), month: formatMonthShort(bar.start) };
