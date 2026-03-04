@@ -2,7 +2,7 @@ import { computed } from 'vue';
 import type { HabitEntry } from '~~/lib/domain/habits';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 
-const HABIT_ENTRIES_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const HABIT_ENTRIES_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 type LoadedRange = {
   from: string;

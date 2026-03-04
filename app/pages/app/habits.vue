@@ -75,7 +75,7 @@ watch(
       ...Object.fromEntries(missing.map((id) => [id, true]))
     };
     void (async () => {
-      const batchSize = 4;
+      const batchSize = 8;
       for (let i = 0; i < missing.length; i += batchSize) {
         const slice = missing.slice(i, i + batchSize);
         await Promise.allSettled(slice.map((id) => ensureHabitChartCacheLoaded(id)));

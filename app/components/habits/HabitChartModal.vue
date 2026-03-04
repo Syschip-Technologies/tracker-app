@@ -2336,6 +2336,16 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
         </div>
 		<div v-else ref="chartWrapEl" class="relative mt-3 flex flex-col gap-2 min-h-0 flex-1">
           <div
+            v-if="initializing"
+            class="absolute inset-0 z-40 flex items-center justify-center"
+            aria-live="polite"
+          >
+            <div class="inline-flex items-center gap-2 rounded-full border border-default/60 bg-default/70 px-4 py-2 text-xs text-muted backdrop-blur">
+              <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+              <span>Loading chart</span>
+            </div>
+          </div>
+          <div
             v-if="loading"
             class="absolute right-2 top-2 z-30 inline-flex items-center gap-2 rounded-full border border-default/60 bg-default/70 px-3 py-1 text-[11px] text-muted backdrop-blur"
           >
