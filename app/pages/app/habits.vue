@@ -520,9 +520,19 @@ function ringDisplayForHabit(
   habit: Habit,
   actual: number,
   required: number | null,
-  decision: ReturnType<typeof getPeriodDecisionState>
+  decision: ReturnType<typeof getPeriodDecisionState>,
+  hasReports: boolean
 ) {
-  if (isSingleCheckHabit(habit) && required != null && actual >= required) {
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const singleCheckResolvedSuccess = isSingleCheckHabit(habit)
+    && hasReports
+    && required != null
+    && (
+      (direction === 'at-most' && actual <= required)
+      || (direction !== 'at-most' && actual >= required)
+    );
+
+  if (singleCheckResolvedSuccess) {
     return {
       centerText: null,
       centerHint: null,
@@ -884,7 +894,8 @@ function progressDisplayForPeriod(
   required: number | null,
   start: string,
   end: string,
-  decision: ReturnType<typeof getPeriodDecisionState>
+  decision: ReturnType<typeof getPeriodDecisionState>,
+  hasReports = false
 ): HabitProgressDisplay {
   const direction = normalizeDirection(habit.currentConfig?.direction);
   const baseRatio = required && required > 0 ? actual / required : 0;
@@ -925,7 +936,20 @@ function progressDisplayForPeriod(
     }
   }
 
-  const ringDisplay = ringDisplayForHabit(habit, actual, required, decision);
+  const singleCheckAvoidSuccess = isSingleCheckHabit(habit)
+    && hasReports
+    && direction === 'at-most'
+    && required != null
+    && actual <= required;
+
+  if (singleCheckAvoidSuccess) {
+    tone = 'success';
+    ratio = 1;
+    overRatio = 0;
+    isOverLimit = false;
+  }
+
+  const ringDisplay = ringDisplayForHabit(habit, actual, required, decision, hasReports);
 
   return {
     layout,
@@ -950,7 +974,7 @@ function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgr
   const entries = entriesByHabit.value[habit.id] || [];
   const status = getHabitPeriodStatus(habit, entries, referenceDate);
   const decision = getPeriodDecisionState(habit, status);
-  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision);
+  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports);
 }
 
 type HabitClassification = {
@@ -1056,7 +1080,8 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentStatus.required,
     currentStatus.start,
     currentStatus.end,
-    currentDecision
+    currentDecision,
+    currentStatus.hasReports
   );
   const classification = classifyHabit(habit, entries, currentStatus, progress);
   // Give "Due today" a visible progress accent even at 0 progress.
