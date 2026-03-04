@@ -139,6 +139,13 @@ type MediaHoverState = {
   y: number;
   activeIndex: number;
 };
+type PackedRowFrame = {
+  draft: YearDraft;
+  xStart: number;
+  xEnd: number;
+  width: number;
+  age: number;
+};
 
 const GUTTER_PX = 4;
 const ROW_HEIGHT_PX = 96;
@@ -457,6 +464,69 @@ function stablePhaseIdOrder(prev: string[], active: MilestonePhase[]) {
   return clampPhaseIds([...kept, ...added]);
 }
 
+function flowLeadingEdgeX(frame: Pick<PackedRowFrame, 'xStart' | 'xEnd'>, direction: 'ltr' | 'rtl') {
+  return direction === 'ltr' ? frame.xStart : frame.xEnd;
+}
+
+function flowTrailingEdgeX(frame: Pick<PackedRowFrame, 'xStart' | 'xEnd'>, direction: 'ltr' | 'rtl') {
+  return direction === 'ltr' ? frame.xEnd : frame.xStart;
+}
+
+function resolveEmptyTickXsForRow(frames: PackedRowFrame[], direction: 'ltr' | 'rtl') {
+  const tickXs = new Map<string, number>();
+  let index = 0;
+
+  while (index < frames.length) {
+    const frame = frames[index]!;
+    if (frame.draft.state !== 'empty') {
+      tickXs.set(frame.draft.yearData.id, Math.round(frame.xStart + (frame.width / 2)));
+      index += 1;
+      continue;
+    }
+
+    const runStart = index;
+    while (index < frames.length && frames[index]!.draft.state === 'empty') index += 1;
+    const runEnd = index - 1;
+    const run = frames.slice(runStart, runEnd + 1);
+    const count = run.length;
+    const atRowStart = runStart === 0;
+    const atRowEnd = runEnd === frames.length - 1;
+
+    let positions: number[] = [];
+    if (count === 1 && atRowStart && atRowEnd) {
+      const only = run[0]!;
+      positions = [Math.round(only.xStart + (only.width / 2))];
+    } else {
+      const leftAnchor = atRowStart
+        ? flowLeadingEdgeX(run[0]!, direction)
+        : flowTrailingEdgeX(frames[runStart - 1]!, direction);
+      const rightAnchor = atRowEnd
+        ? flowTrailingEdgeX(run[run.length - 1]!, direction)
+        : flowLeadingEdgeX(frames[runEnd + 1]!, direction);
+
+      if (atRowStart && atRowEnd) {
+        const step = count > 1 ? (rightAnchor - leftAnchor) / (count - 1) : 0;
+        positions = run.map((_, offset) => Math.round(leftAnchor + (step * offset)));
+      } else if (atRowStart) {
+        const step = (rightAnchor - leftAnchor) / count;
+        positions = run.map((_, offset) => Math.round(leftAnchor + (step * offset)));
+      } else if (atRowEnd) {
+        const step = (rightAnchor - leftAnchor) / count;
+        positions = run.map((_, offset) => Math.round(leftAnchor + (step * (offset + 1))));
+      } else {
+        const step = (rightAnchor - leftAnchor) / (count + 1);
+        positions = run.map((_, offset) => Math.round(leftAnchor + (step * (offset + 1))));
+      }
+    }
+
+    run.forEach((runFrame, offset) => {
+      tickXs.set(runFrame.draft.yearData.id, positions[offset] ?? Math.round(runFrame.xStart + (runFrame.width / 2)));
+    });
+  }
+
+  return tickXs;
+}
+
 const yearDrafts = computed<YearDraft[]>(() => {
   return years.value.map((yearData) => {
     const events = [...(rowEventMap.value.get(yearData.year) ?? [])];
@@ -567,6 +637,7 @@ const packedRows = computed<RowVisual[]>(() => {
     const centerY = top + (ROW_HEIGHT_PX / 2);
     const widthScale = bucket.nominalWidth > 0 ? usableFlowWidthPx.value / bucket.nominalWidth : 1;
     const items: YearVisual[] = [];
+    const frames: PackedRowFrame[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
     for (let itemIndex = 0; itemIndex < bucket.items.length; itemIndex += 1) {
@@ -575,16 +646,20 @@ const packedRows = computed<RowVisual[]>(() => {
       const xStart = direction === 'ltr' ? cursor : cursor - width;
       const xEnd = direction === 'ltr' ? cursor + width : cursor;
       cursor = direction === 'ltr' ? xEnd : xStart;
-      const age = draft.yearData.year - birthYear.value;
-      const tickDefault = xStart + (width / 2);
-      const isFirst = itemIndex === 0;
-      const isLast = itemIndex === bucket.items.length - 1;
-      // If a row is followed by a turn, we want the year ticks to land right at the row edges
-      // so the curve begins/ends at the tick (minimizing straight segments inside the arc region).
-      const edgeStartX = direction === 'ltr' ? xStart : xEnd;
-      const edgeEndX = direction === 'ltr' ? xEnd : xStart;
-      const hasSingleItem = bucket.items.length === 1;
-      const tickX = Math.round(hasSingleItem ? tickDefault : (isFirst ? edgeStartX : (isLast ? edgeEndX : tickDefault)));
+      frames.push({
+        draft,
+        xStart,
+        xEnd,
+        width,
+        age: draft.yearData.year - birthYear.value
+      });
+    }
+
+    const tickXByYearId = resolveEmptyTickXsForRow(frames, direction);
+
+    for (const frame of frames) {
+      const { draft, xStart, xEnd, width, age } = frame;
+      const tickX = tickXByYearId.get(draft.yearData.id) ?? Math.round(xStart + (width / 2));
 
       const phasesBeforeTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year - 1) ?? [])];
       const phasesAfterTick = [...(activePhasesAfterTickByYear.value.get(draft.yearData.year) ?? [])];
