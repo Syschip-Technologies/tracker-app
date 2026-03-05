@@ -25,6 +25,7 @@ export const userPreferencesSchema = z.object({
   habitsShowHistoryFooter: z.boolean().default(true),
   habitsSectionCollapse: z.boolean().default(false),
   habitsShowStreakPill: z.boolean().default(true),
+  habitsUsePartialFill: z.boolean().default(true),
   milestonesBirthDate: dateKeySchema.nullable().default(null),
   milestonesExpectedLifespanYears: z.number().int().min(40).max(120).default(80),
   milestonesShowStats: z.boolean().default(true),

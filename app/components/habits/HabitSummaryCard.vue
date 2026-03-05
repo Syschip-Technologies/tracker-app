@@ -7,6 +7,7 @@ const props = defineProps<{
   summary: HabitCardSummary;
   showHistoryFooter?: boolean;
   showStreakPill?: boolean;
+  usePartialFill?: boolean;
   deleting?: boolean;
 }>();
 
@@ -125,6 +126,12 @@ const shortWindowGridClass = computed(() => {
   return 'grid-cols-4';
 });
 
+const normalizeFill = (value: number) => {
+  const clamped = Math.max(0, Math.min(1, value || 0));
+  if (clamped <= 0) return 0;
+  return props.usePartialFill === false ? 1 : clamped;
+};
+
 const dailyMarker = computed<HabitPeriodMarker | null>(() => {
   if (!isSingleDayLayout.value) return null;
   const key = activeDateKey.value;
@@ -138,8 +145,8 @@ const dailyMarker = computed<HabitPeriodMarker | null>(() => {
   const tone = (activeProgress.value.ring.tone !== 'neutral'
     ? activeProgress.value.ring.tone
     : (activeHistoryItem.value?.tone ?? activeProgress.value.ring.tone)) as any;
-  const fill = Math.max(0, Math.min(1, activeProgress.value.ring.ratio || 0));
-  const overFill = Math.max(0, Math.min(1, activeProgress.value.ring.overRatio || 0));
+  const fill = normalizeFill(activeProgress.value.ring.ratio || 0);
+  const overFill = normalizeFill(activeProgress.value.ring.overRatio || 0);
 
   return {
     key,

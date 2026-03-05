@@ -27,7 +27,7 @@ const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
 
-const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill } = useUserPreferences();
+const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill } = useUserPreferences();
 
 const todayKey = computed(() => makeTodayKey());
 
@@ -142,6 +142,12 @@ function diffDays(fromKey: string, toKey: string): number {
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(value, 1));
+}
+
+function markerFillForUi(value: number): number {
+  const clamped = clamp01(value);
+  if (clamped <= 0) return 0;
+  return habitsUsePartialFill.value ? clamped : 1;
 }
 
 function formatShortDate(dateKey: string, includeMonth = true): string {
@@ -324,9 +330,17 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
   if (!config) return { actual: 0, required: null };
 
   if (config.trackingMode === 'boolean' && config.boolean) {
+    const direction = normalizeDirection(config.direction);
+    const isDailySingleCheckAvoid =
+      direction === 'at-most'
+      && Boolean(config.boolean.oncePerDay)
+      && (config.boolean.unit || 'day') === 'day'
+      && (config.boolean.interval || 1) === 1
+      && (config.boolean.count || 1) === 1;
+
     return {
       actual: entry?.valueCount ?? 0,
-      required: config.boolean.count || 1
+      required: isDailySingleCheckAvoid ? 0 : (config.boolean.count || 1)
     };
   }
 
@@ -422,13 +436,6 @@ function isSingleCheckHabit(habit: Habit): boolean {
     && (config.boolean.count || 1) === 1
     && config.boolean.oncePerDay
   );
-}
-
-function isCountTypeHabit(habit: Habit): boolean {
-  const config = habit.currentConfig;
-  if (!config) return false;
-  if (config.trackingMode === 'boolean' && config.boolean) return true;
-  return config.trackingMode === 'measured' && config.measured?.category === 'count';
 }
 
 function isBinaryGoalHabit(habit: Habit): boolean {
@@ -602,6 +609,7 @@ function markerVisualForDay(
   periodStatus: ReturnType<typeof getHabitPeriodStatus>
 ): HabitPeriodMarker {
   const entry = byDate.value[dateKey]?.[habit.id];
+  const hasReport = hasEntryReport(entry);
   const direction = normalizeDirection(habit.currentConfig?.direction);
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
   const canBackfillCurrentCadenceWindow =
@@ -613,7 +621,6 @@ function markerVisualForDay(
   const isInactive = (!canBackfillCurrentCadenceWindow && dateKey < habit.startDate) || !!(habit.endDate && dateKey > habit.endDate);
   const isFuture = dateKey > todayKey.value;
   const { actual, required } = dayActualAndRequired(habit, entry);
-  const countType = isCountTypeHabit(habit);
   const decision = getPeriodDecisionState(habit, periodStatus);
 
   let fill = 0;
@@ -621,29 +628,35 @@ function markerVisualForDay(
   let tone: HabitCardTone = 'neutral';
 
   if (!isInactive && !isFuture) {
-    if (countType && direction === 'at-least') {
-      if (actual > 0) {
-        fill = 1;
-        tone = 'success';
-      }
-    } else if (periodStatus.required != null && periodStatus.required > 0) {
+    if (periodStatus.required != null && periodStatus.required > 0) {
       const ratio = actual / periodStatus.required;
+      fill = markerFillForUi(ratio);
+
       if (direction === 'at-most') {
-        fill = clamp01(ratio);
-        tone = decision.failureDecided
-          ? 'error'
-          : (actual > 0 ? (decision.successDecided ? 'success' : 'warning') : 'neutral');
-        if (decision.failureDecided) fill = 1;
+        if (decision.failureDecided) {
+          tone = 'error';
+        } else if (decision.successDecided) {
+          tone = 'success';
+        } else if (hasReport) {
+          tone = actual > 0 ? 'warning' : 'success';
+        } else {
+          tone = 'neutral';
+        }
       } else {
-        fill = clamp01(ratio);
-        if (decision.successDecided) tone = 'success';
-        else if (decision.failureDecided) tone = actual > 0 ? 'error' : 'neutral';
-        else if (actual > 0) tone = 'warning';
-        overFill = decision.successDecided && ratio > 1 ? clamp01(ratio - 1) : 0;
+        if (decision.successDecided) {
+          tone = 'success';
+        } else if (decision.failureDecided) {
+          tone = actual > 0 ? 'warning' : 'error';
+        } else if (actual > 0) {
+          tone = 'warning';
+        } else {
+          tone = 'neutral';
+        }
+        overFill = decision.successDecided && ratio > 1 ? markerFillForUi(ratio - 1) : 0;
       }
     } else {
       const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
-      fill = clamp01(dayState.fill ?? 0);
+      fill = markerFillForUi(dayState.fill ?? 0);
       tone = dayState.color;
     }
   }
@@ -1480,6 +1493,7 @@ function handleSaved() {
               :summary="card"
               :show-history-footer="habitsShowHistoryFooter"
               :show-streak-pill="habitsShowStreakPill"
+              :use-partial-fill="habitsUsePartialFill"
               :deleting="deletingId === card.habit.id"
               @open="openTodayModal"
               @chart="openChart"
@@ -1529,6 +1543,7 @@ function handleSaved() {
                 :summary="card"
                 :show-history-footer="habitsShowHistoryFooter"
                 :show-streak-pill="habitsShowStreakPill"
+                :use-partial-fill="habitsUsePartialFill"
                 :deleting="deletingId === card.habit.id"
                 @open="openTodayModal"
                 @chart="openChart"
