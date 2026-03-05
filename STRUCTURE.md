@@ -10,6 +10,9 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 - Dev logs:
   - Integration checkout dev server: `dev_logs.log`
   - Slot dev servers (written by `./scripts/agent dev <wN>`): `_ops/dev_logs/<wN>.log`
+- Screenshot outputs:
+  - Ticket/slot Playwright artifacts: `_ops/artifacts/<wN>/pw-mcp/<T####>/`
+  - Root-session screenshot archive: `LLM/screenshots/agent-runs/root-dev/`
 
 ## Views (routes → entry files → key components)
 
