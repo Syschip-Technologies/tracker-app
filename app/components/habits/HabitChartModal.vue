@@ -394,7 +394,9 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
   if (r.kind === 'recent') {
     if (r.preset === 'all') {
       const from = (meta.value?.minEntryDate ?? (habit.startDate as DateKey));
-      const to = (meta.value?.maxEntryDate ?? t);
+      // "All" should include the current day context, not stop at the last
+      // logged entry date.
+      const to = t;
       const clamped = clampToHabitWindow(habit, from, to);
       return { ...clamped, label: 'All' };
     }
