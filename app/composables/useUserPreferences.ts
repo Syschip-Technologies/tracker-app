@@ -710,6 +710,11 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsShowStreakPill: value };
   };
 
+  const setHabitsUsePartialFill = (value: boolean) => {
+    if (state.value.habitsUsePartialFill === value) return;
+    state.value = { ...state.value, habitsUsePartialFill: value };
+  };
+
   const clampLifespan = (value: number) => {
     if (!Number.isFinite(value)) return 80;
     return Math.min(Math.max(40, Math.round(value)), 120);
@@ -884,6 +889,7 @@ export function useUserPreferences() {
     habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
     habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
+    habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     milestonesBirthDate: computed(() => state.value.milestonesBirthDate),
     milestonesExpectedLifespanYears: computed(() => state.value.milestonesExpectedLifespanYears),
     milestonesShowStats: computed(() => state.value.milestonesShowStats),
@@ -910,6 +916,7 @@ export function useUserPreferences() {
     setHabitsShowHistoryFooter,
     setHabitsSectionCollapse,
     setHabitsShowStreakPill,
+    setHabitsUsePartialFill,
     setMilestonesBirthDate,
     setMilestonesExpectedLifespanYears,
     setMilestonesShowStats,

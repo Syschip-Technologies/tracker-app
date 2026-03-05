@@ -36,6 +36,8 @@ const {
   setHabitsSectionCollapse,
   habitsShowStreakPill,
   setHabitsShowStreakPill,
+  habitsUsePartialFill,
+  setHabitsUsePartialFill,
   milestonesBirthDate,
   setMilestonesBirthDate,
   milestonesExpectedLifespanYears,
@@ -47,7 +49,8 @@ const {
   titleFont,
   setTitleFont,
   neutralPalette,
-  setNeutralPalette
+  setNeutralPalette,
+  persistNow
 } = useUserPreferences();
 
 const bodyFontOptions = [
@@ -180,7 +183,10 @@ const backMilestonesDobEditor = () => {
 };
 
 
-const handleClose = () => {
+const handleClose = (skipPersist = false) => {
+  if (!skipPersist) {
+    void persistNow();
+  }
   emit('update:open', false);
   emit('close');
 };
@@ -193,7 +199,8 @@ const open = computed({
 });
 
 	const handleSignOut = async () => {
-	  handleClose(); // Close modal before signing out
+	  await persistNow();
+	  handleClose(true); // Close modal before signing out
 	  if (isDemoMode.value) {
 	    await exitDemo();
 	  } else {
@@ -317,6 +324,20 @@ const open = computed({
 
                 <div class="py-6 border-t border-default space-y-4">
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Partial Fill</label>
+                      <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch
+                      :model-value="habitsUsePartialFill"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setHabitsUsePartialFill"
+                    />
+                  </div>
+
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Streak Pill</label>
