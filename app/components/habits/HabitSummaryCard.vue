@@ -120,61 +120,29 @@ const titleTextClass = computed(() => {
 const canSelectOlder = computed(() => activeHistoryIndex.value > 0);
 const canSelectNewer = computed(() => activeHistoryIndex.value < historyItems.value.length - 1);
 
-const cadenceConfig = computed(() => {
-  const cfg = props.summary.habit.currentConfig;
-  if (!cfg) return null;
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    return { unit: cfg.boolean.unit, interval: cfg.boolean.interval || 1 };
-  }
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    return { unit: cfg.measured.cadenceUnit, interval: cfg.measured.cadenceInterval || 1 };
-  }
-  return null;
-});
-
 const tileCount = computed(() => activeProgress.value.markers.length);
 const longWindowTiles = computed(() =>
   !isSingleDayLayout.value
   && activeProgress.value.layout === 'day-tiles'
   && tileCount.value > 7
 );
-const isSingleMonthWindow = computed(() =>
-  cadenceConfig.value?.unit === 'month' && cadenceConfig.value?.interval === 1
-);
-
-const optimalColumnsForMonth = (count: number) => {
-  if (count <= 1) return 1;
-  const maxCols = Math.min(7, count);
-  const minCols = Math.min(3, maxCols);
-  const aspect = 1.35;
-  let bestCols = maxCols;
-  let bestScore = -1;
-  let bestWaste = Number.POSITIVE_INFINITY;
-
-  for (let cols = minCols; cols <= maxCols; cols += 1) {
-    const rows = Math.ceil(count / cols);
-    const score = Math.min(aspect / cols, 1 / rows);
-    const waste = rows * cols - count;
-    if (score > bestScore || (Math.abs(score - bestScore) < 1e-6 && waste < bestWaste)) {
-      bestCols = cols;
-      bestScore = score;
-      bestWaste = waste;
-    }
-  }
-
-  return bestCols;
-};
-
 const dayTileColumns = computed(() => {
   const count = tileCount.value;
   if (count <= 7) return 4;
-  if (isSingleMonthWindow.value) return optimalColumnsForMonth(count);
-  return Math.min(7, count);
+  // Keep cadence windows compact and predictable: max 7 tiles per row.
+  return 7;
 });
+const dayTileRows = computed(() => Math.max(1, Math.ceil(tileCount.value / dayTileColumns.value)));
 
-const dayTileGridStyle = computed(() => ({
-  gridTemplateColumns: `repeat(${Math.max(1, dayTileColumns.value)}, minmax(0, 1fr))`
-}));
+const dayTileGridStyle = computed(() => {
+  const style: Record<string, string> = {
+    gridTemplateColumns: `repeat(${Math.max(1, dayTileColumns.value)}, minmax(0, 1fr))`
+  };
+  if (longWindowTiles.value) {
+    style.gridTemplateRows = `repeat(${dayTileRows.value}, minmax(0, 1fr))`;
+  }
+  return style;
+});
 
 const normalizeFill = (value: number) => {
   const clamped = Math.max(0, Math.min(1, value || 0));
@@ -462,8 +430,8 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
               <div
                 v-if="activeProgress.layout === 'day-tiles'"
-                class="grid max-w-full gap-1.5"
-                :class="longWindowTiles ? 'auto-rows-[minmax(1.4rem,1fr)]' : ''"
+                class="grid max-w-full"
+                :class="longWindowTiles ? 'h-[5rem] gap-1' : 'gap-1.5'"
                 :style="dayTileGridStyle"
               >
                 <UTooltip
@@ -486,7 +454,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                     <div
                       class="relative overflow-hidden border text-center transition duration-150"
                       :class="[
-                        longWindowTiles ? 'rounded-sm px-1 py-1' : 'rounded-md px-1.5 py-1.5',
+                        longWindowTiles ? 'rounded-sm px-0.5 py-0' : 'rounded-md px-1.5 py-1.5',
                         markerShellClass(marker),
                         marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
                         markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]' : ''
@@ -499,7 +467,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                         :style="{ height: `${Math.max(10, Math.min(marker.fill, 1) * 100)}%` }"
                       />
 
-                      <div class="relative flex items-center justify-center" :class="longWindowTiles ? 'min-h-[1.15rem]' : 'min-h-[1.9rem]'">
+                      <div class="relative flex items-center justify-center" :class="longWindowTiles ? 'h-full min-h-0' : 'min-h-[1.9rem]'">
                         <p v-if="!longWindowTiles" class="text-[9px] font-semibold uppercase tracking-[0.14em]">
                           {{ marker.label }}
                         </p>
