@@ -1326,6 +1326,43 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       const turnIndex = turnIds.indexOf(phaseId);
       const hasTurnArc = !isLastRow && turnIndex !== -1 && nextRow != null;
 
+      // Sub-year phases can start/end entirely within the boundary year that lives in the first half of the arc.
+      // If the phase is not active at the row end, the existing end-of-row arc logic never runs for it, which
+      // leaves a visible "gap" where the default track is displaced but the phase stroke is missing.
+      if (
+        phaseId !== DEFAULT_PIPE_ID
+        && turnYear
+        && turnMidY != null
+        && turnTickX != null
+        && nextRow != null
+        && slices.length > 0
+      ) {
+        const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
+        const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+        const lastSlice = slices[slices.length - 1]!;
+        const phaseActiveAtRowEnd = phaseCenterYForSlice(row, lastSlice, phaseId) != null;
+
+        if (!phaseActiveAtRowEnd && boundaryYearVisual && turnYearVisual) {
+          const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+          const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
+          boundarySlices.forEach((boundarySlice) => {
+            const beforeIds = pipeIdsForSlice(boundarySlice);
+            const beforeIndex = beforeIds.indexOf(phaseId);
+            if (beforeIndex === -1) return;
+            const tickIds = beforeIds.length > 1 ? [...beforeIds].reverse() : beforeIds;
+            const tickIndex = tickIds.indexOf(phaseId);
+            if (tickIndex === -1) return;
+            const beforeOffsets = pipeOffsets(beforeIds.length);
+            const tickOffsets = pipeOffsets(tickIds.length);
+            const startY = row.centerY + (beforeOffsets[beforeIndex] ?? 0);
+            const tickY = turnMidY + (tickOffsets[tickIndex] ?? 0);
+            const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
+            const curve = firstHalfTurnCurve(rowEdgeX, startY, turnTickX, tickY);
+            appendCurveFraction(curve, fractions.start, fractions.end);
+          });
+        }
+      }
+
       // If a phase only exists inside the turn-year (arc) and does not appear on this row's straight slices,
       // we still need to paint it on the arc. Without this, the default track is displaced but the phase
       // stroke never renders, creating a visible "gap" on the curve.
