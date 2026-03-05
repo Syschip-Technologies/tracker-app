@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AppData, DayEntry } from '~~/lib/domain/appData';
-import { addDaysKeyUTC, endOfWeekKeyUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
+import { addDaysKeyUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -427,7 +427,6 @@ watch([year, month], () => {
 // Week layout helpers
 const WEEKDAY_LABELS_SUN_FIRST = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const WEEKDAY_LABELS = computed(() => orderWeekdayLabels(WEEKDAY_LABELS_SUN_FIRST, weekStartsOn.value));
-const weekLabelFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
 type WeekMeta = {
   id: string;
@@ -435,17 +434,6 @@ type WeekMeta = {
   slots: (string | null)[];
   days: string[];
   direction: 'ltr' | 'rtl';
-};
-
-type CalendarSlot = {
-  dateKey: string;
-  inMonth: boolean;
-};
-
-type CalendarWeekMeta = {
-  id: string;
-  weekLabel: string;
-  slots: (CalendarSlot | null)[];
 };
 
 const parseDateKeyToUTC = (dateKey: string) => {
@@ -469,11 +457,11 @@ const getISOWeekInfo = (dateKey: string) => {
 
 const getWeekMetaForDate = (dateKey: string): { id: string; weekLabel: string } => {
   const weekStart = startOfWeekKeyUTC(dateKey, weekStartsOn.value);
-  if (weekStartsOn.value === 1) {
-    const { week } = getISOWeekInfo(weekStart);
-    return { id: weekStart, weekLabel: `W${week}` };
-  }
-  return { id: weekStart, weekLabel: weekLabelFormatter.format(parseDateKeyToUTC(weekStart)) };
+  // Always show week numbers in calendar/week flows, independent of week-start preference.
+  // For Sunday-start weeks, compute ISO week from the Monday within that displayed week.
+  const isoAnchor = weekStartsOn.value === 1 ? weekStart : addDaysKeyUTC(weekStart, 1);
+  const { week } = getISOWeekInfo(isoAnchor);
+  return { id: weekStart, weekLabel: `W${week}` };
 };
 
 const weeksByMonth = computed(() => {
@@ -514,49 +502,6 @@ const weeksByMonth = computed(() => {
     return {
       ...month,
       weeks: weekList.filter(week => week.slots.some(Boolean))
-    };
-  });
-});
-
-const calendarWeeksByMonth = computed(() => {
-  const sourceMonths = visibleMonths.value;
-
-  return sourceMonths.map((month) => {
-    const monthStart = month.days[0];
-    const monthEnd = month.days[month.days.length - 1];
-    if (!monthStart || !monthEnd) {
-      return { ...month, weeks: [] as CalendarWeekMeta[] };
-    }
-
-    const gridStart = startOfWeekKeyUTC(monthStart, weekStartsOn.value);
-    const gridEnd = endOfWeekKeyUTC(monthEnd, weekStartsOn.value);
-
-    const weekList: CalendarWeekMeta[] = [];
-    const weekMap = new Map<string, CalendarWeekMeta>();
-
-    for (let dateKey = gridStart; dateKey <= gridEnd; dateKey = addDaysKeyUTC(dateKey, 1)) {
-      const weekId = startOfWeekKeyUTC(dateKey, weekStartsOn.value);
-      let weekMeta = weekMap.get(weekId);
-      if (!weekMeta) {
-        weekMeta = {
-          id: weekId,
-          weekLabel: weekLabelFormatter.format(parseDateKeyToUTC(weekId)),
-          slots: Array.from({ length: 7 }, () => null)
-        };
-        weekMap.set(weekId, weekMeta);
-        weekList.push(weekMeta);
-      }
-
-      const weekdayIdx = getWeekdayIndex(dateKey);
-      weekMeta.slots[weekdayIdx] = {
-        dateKey,
-        inMonth: dateKey >= monthStart && dateKey <= monthEnd
-      };
-    }
-
-    return {
-      ...month,
-      weeks: weekList.filter((week) => week.slots.some(Boolean))
     };
   });
 });
@@ -715,7 +660,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
         <!-- Calendar Layout -->
         <div v-else-if="isCalendarLayout" class="space-y-8">
           <div
-            v-for="monthSummary in calendarWeeksByMonth"
+            v-for="monthSummary in weeksByMonth"
             :key="`${monthSummary.year}-${monthSummary.month}`"
             class="space-y-6"
           >
@@ -751,14 +696,12 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
                     <JournalCard
                       v-if="slot"
                       class="h-full"
-                      :class="slot.inMonth ? '' : 'opacity-50'"
                       layout="fill"
                       :show-weekday="false"
-                      :date-key="slot.dateKey"
-                      :entry="getDay(slot.dateKey)"
-                      :disabled="slot.dateKey > today && !getDay(slot.dateKey)"
-                      :is-today="slot.dateKey === today"
-                      @click="handleCardClick(slot.dateKey)"
+                      :date-key="slot"
+                      :entry="getDay(slot)"
+                      :is-today="slot === today"
+                      @click="handleCardClick(slot)"
                     />
                     <div v-else class="h-full" aria-hidden="true" />
                   </template>
