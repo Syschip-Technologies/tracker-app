@@ -1442,8 +1442,8 @@ function handleSaved() {
                             class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
                           />
                           <div
-                            class="relative size-2.5 rounded-full border border-[color:var(--habit-banner-dot-border)]"
-                            :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                            class="relative size-2.5 rounded-full"
+                            :class="index <= loggedTodayPercentageDots ? 'bg-[var(--habit-mark-success)]' : 'bg-[var(--ui-bg)]'"
                           />
                         </div>
                       </div>
@@ -1460,8 +1460,8 @@ function handleSaved() {
                         class="flex items-center justify-center"
                       >
                         <div
-                          class="size-2 rounded-full border border-[color:var(--habit-banner-dot-border)]"
-                          :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                          class="size-2 rounded-full"
+                          :class="filled ? 'bg-[var(--habit-mark-success)]' : 'bg-[var(--ui-bg)]'"
                         />
                       </div>
                     </div>
