@@ -1,2057 +1,1582 @@
 <script setup lang="ts">
-import HabitDayModal from '~/components/habits/HabitDayModal.vue';
 import HabitChartModal from '~/components/habits/HabitChartModal.vue';
+import HabitDayModal from '~/components/habits/HabitDayModal.vue';
+import DeleteHabitConfirmModal from '~/components/habits/DeleteHabitConfirmModal.vue';
+import type {
+  HabitCardSummary,
+  HabitProgressLayout,
+  HabitCardTone,
+  HabitHistoryItem,
+  HabitPeriodMarker,
+  HabitProgressDisplay,
+  HabitStatusKey,
+  HabitSectionKey
+} from '~/components/habits/habitCardModels';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
-import { getHabitDayTileState, type HabitTileState, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
 import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
+import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
 
-const { habitsShowTotalStreak, habitsShowProgressRings, habitsTileStyle, habitsInfoHeight } = useUserPreferences();
+const habitsApi = useHabitsApi();
+const { items: habits, loading: habitsLoading } = habitsApi;
+const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
+const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
+const { openCreate, openEdit: openEditHabit } = useAddHabit();
+const { removeHabit } = useHabitsManager();
 
-const habitInfoPaddingClass = computed(() => {
-  if (habitsInfoHeight.value === 'short') return 'py-3';
-  if (habitsInfoHeight.value === 'tall') return 'py-7';
-  return 'py-5';
-});
+const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill } = useUserPreferences();
 
-const habitInfoTitleGapClass = computed(() => {
-  if (habitsInfoHeight.value === 'short') return 'gap-1';
-  if (habitsInfoHeight.value === 'tall') return 'gap-3';
-  return 'gap-2';
-});
+const todayKey = computed(() => makeTodayKey());
 
-	const { removeHabit } = useHabitsManager();
-	const habitsApi = useHabitsApi();
-	const { items: habits, loading: habitsLoading } = habitsApi;
-	const { map: entriesMap, byDate, fetchEntries } = useHabitEntries();
-	const { openEdit: openEditHabit } = useAddHabit();
-
-const normalizeDirection = (dir: any): 'at-least' | 'at-most' => {
-  const d = String(dir || '').toLowerCase().replace(/_/g, '-').trim();
-  if (['at-most', 'most', 'max', 'maximum', '<='].includes(d)) return 'at-most';
-  return 'at-least';
-};
-
-const formatCadenceSlash = (interval: number, unit: string) => {
-  const n = Number.isFinite(interval) && interval > 0 ? Math.trunc(interval) : 1;
-  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
-  if (n === 1) {
-    return `/ ${base}`;
-  }
-  return `/ ${n} ${base}s`;
-};
-
-const formatGoalDirectionToken = (dir: any) => (normalizeDirection(dir) === 'at-most' ? 'At most' : 'At least');
-
-const formatBooleanToken = (cfg: any, dir: any) => {
-  if (!cfg) return '';
-  const interval = Number(cfg.interval || 1);
-  const unit = String(cfg.unit || 'day');
-  const cadence = formatCadenceSlash(interval, unit);
-
-  const count = Number(cfg.count || 0);
-  if (!count) return '';
-  const dirText = formatGoalDirectionToken(dir);
-  return `${dirText} ${count}× ${cadence}`;
-};
-
-const formatMeasuredToken = (cfg: any, dir: any) => {
-  if (!cfg) return '';
-  const interval = Number(cfg.cadenceInterval || 1);
-  const unit = String(cfg.cadenceUnit || 'day');
-  const cadence = formatCadenceSlash(interval, unit);
-  const dirText = formatGoalDirectionToken(dir);
-
-  if (cfg.category === 'count') {
-    const goal = Number(cfg.everyCount || 0);
-    if (!goal) return '';
-    const singular = (cfg.countLabelSingular || 'unit').trim();
-    const plural = (cfg.countLabelPlural || 'units').trim();
-    const label = goal === 1 ? singular : plural;
-    return `${dirText} ${goal} ${label} ${cadence}`;
-  }
-
-  if (cfg.category === 'time') {
-    if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
-      return `${dirText} ${formatTimeValueShort(cfg.goalValue, (cfg.goalUnit || cfg.unit))} ${cadence}`;
-    }
-    if (cfg.goalParts) {
-      return `${dirText} ${formatTimePartsSmart(cfg.goalParts, cfg.timeFormat)} ${cadence}`;
-    }
-    return `${dirText} time ${cadence}`;
-  }
-
-  if (cfg.goalValue != null && (cfg.goalUnit || cfg.unit)) {
-    return `${dirText} ${cfg.goalValue} ${(cfg.goalUnit || cfg.unit)} ${cadence}`;
-  }
-
-  return `${dirText} ${cfg.category} ${cadence}`;
-};
-
-	const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
-
-const ordinalSuffix = (day: number) => {
-  const v = day % 100;
-  if (v >= 11 && v <= 13) return 'th';
-  switch (day % 10) {
-    case 1:
-      return 'st';
-    case 2:
-      return 'nd';
-    case 3:
-      return 'rd';
-    default:
-      return 'th';
-  }
-};
-
-const formatRangeLabel = (startKey: string, endKey: string): string => {
-  const start = keyToDate(startKey);
-  const end = keyToDate(endKey);
-  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
-  if (sameMonth) {
-    return `${start.getDate()}–${end.getDate()} ${monthFormatter.format(start)}`;
-  }
-  return `${start.getDate()} ${monthFormatter.format(start)}–${end.getDate()} ${monthFormatter.format(end)}`;
-};
-
-const formatDayLabel = (dateKey: string): string => {
-  const d = keyToDate(dateKey);
-  const day = d.getDate();
-  return `${day}${ordinalSuffix(day)} ${monthFormatter.format(d)}`;
-};
-
-const formatNumberCompact = (value: number): string => {
-  if (!Number.isFinite(value)) return '0';
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
-};
-
-const formatMeasuredScalar = (m: any, scalar: number): string => {
-  if (!m) return formatNumberCompact(scalar);
-  if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    if (fmt === 'minutes' || fmt === 'hours') {
-      const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
-      const denom = fmt === 'minutes' ? 60 : 3600;
-      const v = scalar / denom;
-      return formatTimeValueShort(v, unit);
-    }
-    return formatTimeSecondsSmart(scalar, fmt);
-  }
-
-  if (m.category === 'count') {
-    const singular = m.countLabelSingular || 'time';
-    const plural = m.countLabelPlural || 'times';
-    const v = Math.round(scalar);
-    const label = v === 1 ? singular : plural;
-    return `${v} ${label}`;
-  }
-
-  const unit = m.goalUnit || m.unit || '';
-  const unitPart = unit ? ` ${unit}` : '';
-  return `${formatNumberCompact(scalar)}${unitPart}`;
-};
-
-const formatMeasuredProgress = (m: any, actual: number, required: number): string => {
-  if (!m) return `${formatNumberCompact(actual)}/${formatNumberCompact(required)}`;
-
-  if (m.category === 'time') {
-    const fmt = String(m.timeFormat ?? '').toLowerCase();
-    if (fmt === 'minutes' || fmt === 'hours') {
-      const unit = formatTimeUnitShort(m.unit || (fmt === 'minutes' ? 'min' : 'hr'));
-      const denom = fmt === 'minutes' ? 60 : 3600;
-      const a = actual / denom;
-      const r = required / denom;
-      return `${formatNumberCompact(a)}/${formatNumberCompact(r)} ${unit}`;
-    }
-    // parts-based formats: keep the "h m s" labels per value.
-    return `${formatMeasuredScalar(m, actual)} / ${formatMeasuredScalar(m, required)}`;
-  }
-
-  if (m.category === 'count') {
-    const a = Math.round(actual);
-    const r = Math.round(required);
-    const singular = m.countLabelSingular || 'time';
-    const plural = m.countLabelPlural || 'times';
-    const label = r === 1 ? singular : plural;
-    return `${a}/${r} ${label}`;
-  }
-
-  const unit = m.goalUnit || m.unit || '';
-  const unitPart = unit ? ` ${unit}` : '';
-  return `${formatNumberCompact(actual)}/${formatNumberCompact(required)}${unitPart}`;
-};
-
-const formatProgressText = (cfg: any, actual: number, required: number | null): string => {
-  if (!cfg) return '';
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    const goal = required ?? (cfg.boolean.count || 1);
-    const actualInt = Math.round(actual);
-    const goalInt = Math.round(goal);
-    const label = goalInt === 1 ? 'time' : 'times';
-    const prefix = cfg.boolean.oncePerDay ? 'Done ' : '';
-    return `${prefix}${actualInt}/${goalInt} ${label}`;
-  }
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    const m = cfg.measured;
-    if (required == null) return formatMeasuredScalar(m, actual);
-    return formatMeasuredProgress(m, actual, required);
-  }
-  return '';
-};
-
-const toKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const keyToDate = (key: string) => {
-  const [yStr = '0', mStr = '1', dStr = '1'] = key.split('-');
-  const y = Number.parseInt(yStr, 10);
-  const m = Number.parseInt(mStr, 10);
-  const d = Number.parseInt(dStr, 10);
-  return new Date(y, (m || 1) - 1, d || 1);
-};
-
-const todayKey = computed<string>(() => makeTodayKey());
-
-const DAY_WIDTH_PX = 36; // tile width (px)
-const DAY_GAP_PX = 20; // horizontal gap between days (px), matches Tailwind gap-3
-const TILE_SLOT_PX = DAY_WIDTH_PX + DAY_GAP_PX; // total per-day slot
-
-const timelineRef = ref<HTMLElement | null>(null);
-const visibleCount = useState<number>('habits.timeline.visibleCount', () => 0);
-const windowStart = useState<number>('habits.timeline.windowStart', () => 0);
-const userAdjustedWindow = useState<boolean>('habits.timeline.userAdjustedWindow', () => false);
-const timelineInitialised = useState<boolean>('habits.timeline.initialised', () => false);
-
-const earliestStartDate = computed<string | null>(() => {
-  const list = habits.value ?? [];
-  if (!list.length) return null;
-  const first = list[0];
-  if (!first) return null;
-  const initial = first.startDate ?? todayKey.value;
-  return list.reduce((min, habit) => {
-    const candidate = habit.startDate ?? todayKey.value;
-    return candidate < min ? candidate : min;
-  }, initial);
-});
-
-const allDays = computed<string[]>(() => {
-  const list: string[] = [];
-  const today = keyToDate(todayKey.value);
-  let start: Date;
-  // Minimum window: allow scrolling back a generous history so that
-  // whole windows (for different viewport widths) can be formed while
-  // still covering the lookback range.
-  const MIN_BACK_DAYS = 360;
-  const fallbackStart = new Date(today);
-  fallbackStart.setDate(fallbackStart.getDate() - (MIN_BACK_DAYS - 1));
-
-  if (earliestStartDate.value) {
-    const earliest = keyToDate(earliestStartDate.value);
-    start = earliest < fallbackStart ? earliest : fallbackStart;
-  } else {
-    start = fallbackStart;
-  }
-
-  // Ensure start is not after today
-  if (start > today) start = new Date(today);
-
-  const cursor = new Date(start);
-  while (cursor <= today) {
-    list.push(toKey(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return list;
-});
-
-// Map habitId -> list of entries across all dates. This powers
-// multi-day window aggregation for the grouped bands in the UI.
-const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
-  const out: Record<string, HabitEntry[]> = {};
-  const by = byDate.value || {};
-  for (const dateKey of Object.keys(by)) {
-    const perDay = by[dateKey] || {};
-    for (const habitId of Object.keys(perDay)) {
-      (out[habitId] ||= []).push(perDay[habitId] as HabitEntry);
-    }
-  }
-  return out;
-});
-
-const clampedVisibleCount = computed(() => {
-  const DEFAULT_WINDOW_DAYS = 14;
-  const total = allDays.value.length;
-  if (!total) return 0;
-  const base = visibleCount.value || Math.min(DEFAULT_WINDOW_DAYS, total);
-  return Math.min(base, total);
-});
-
-// Index (into allDays) of the earliest date that should be included
-// in the scrolling window logic. This is the oldest of:
-// - 30 days ago
-// - the earliest habit start date
-// - the earliest day that has any logged habit entry.
-const earliestLimitIndex = computed(() => {
-  const days = allDays.value;
-  const total = days.length;
-  if (!total) return 0;
-
-  const today = keyToDate(todayKey.value);
-  const thirtyAgo = new Date(today);
-  thirtyAgo.setDate(thirtyAgo.getDate() - 30);
-  const thirtyKey = toKey(thirtyAgo);
-
-  const loggedDates = Object.keys(byDate.value || {});
-  let earliestLogged: string | null = null;
-  if (loggedDates.length) {
-    const first = loggedDates[0];
-    if (first) {
-      earliestLogged = loggedDates.reduce((min, d) => (d < min ? d : min), first);
-    }
-  }
-
-  const earliestHabitStart = earliestStartDate.value;
-
-  let limitKey = thirtyKey;
-  if (earliestHabitStart && earliestHabitStart < limitKey) {
-    limitKey = earliestHabitStart;
-  }
-  if (earliestLogged && earliestLogged < limitKey) {
-    limitKey = earliestLogged;
-  }
-
-  const limitIdx = days.findIndex((d) => d >= limitKey);
-  return limitIdx === -1 ? 0 : limitIdx;
-});
-
-const earliestAllowedStartIndex = computed(() => {
-  const days = allDays.value;
-  const total = days.length;
-  if (!total) return 0;
-
-  const count = clampedVisibleCount.value || Math.min(14, total);
-  if (!count) return 0;
-
-  const limitIdx = earliestLimitIndex.value;
-  const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
-
-  // Start index for the last window (the one that ends on today).
-  const pinnedStart = Math.max(0, todayIdxVal - (count - 1));
-
-  // If the limiting date is already inside the pinned window, that
-  // window is also the earliest one we need to show.
-  if (limitIdx >= pinnedStart) {
-    return pinnedStart;
-  }
-
-  // Otherwise, step left from the pinned window in full window widths
-  // until the earliest window still contains the limiting date. In
-  // index terms there is at most one integer n such that the window
-  // [pinnedStart - n*count, pinnedStart - n*count + count - 1] contains
-  // limitIdx; it is:
-  let n = Math.ceil((pinnedStart - limitIdx) / count);
-  if (n < 0) n = 0;
-
-  let earliestStart = pinnedStart - n * count;
-  if (earliestStart < 0) earliestStart = 0;
-
-	return earliestStart;
-});
-
-const visibleDays = computed<string[]>(() => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count) return [];
-
-  const maxStart = Math.max(0, total - count);
-  const start = Math.min(Math.max(0, windowStart.value), maxStart);
-  const end = start + count;
-  return allDays.value.slice(start, end);
-});
-
-type MonthSpan = {
-  start: number;
-  end: number;
-  label: string;
-  size: number;
-};
-
-const monthSpans = computed<MonthSpan[]>(() => {
-  const days = visibleDays.value;
-  if (!days.length) return [];
-
-  const spans: MonthSpan[] = [];
-  let currentKey: string | null = null;
-  let currentStart = 0;
-
-  const makeKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
-  const pushSpan = (key: string, start: number, end: number) => {
-    const [yStr = '0', mStr = '0'] = key.split('-');
-    const year = Number.parseInt(yStr, 10);
-    const month = Number.parseInt(mStr, 10);
-    const labelDate = new Date(Number.isFinite(year) ? year : new Date().getFullYear(), Number.isFinite(month) ? month : 0, 1);
-    spans.push({
-      start,
-      end,
-      size: end - start + 1,
-      label: monthFormatter.format(labelDate)
-    });
-  };
-
-  for (let i = 0; i < days.length; i++) {
-    const dayKey = days[i];
-    if (!dayKey) continue;
-    const date = keyToDate(dayKey);
-    const key = makeKey(date);
-    if (currentKey == null) {
-      currentKey = key;
-      currentStart = i;
-      continue;
-    }
-
-    if (key === currentKey) continue;
-
-    pushSpan(currentKey, currentStart, i - 1);
-    currentKey = key;
-    currentStart = i;
-  }
-
-  if (currentKey != null) {
-    pushSpan(currentKey, currentStart, days.length - 1);
-  }
-
-  return spans;
-});
-
-const isMonthBoundaryAt = (index: number) => {
-  if (index <= 0) return false;
-  const days = visibleDays.value;
-  const prev = days[index - 1];
-  const curr = days[index];
-  if (!prev || !curr) return false;
-  const prevMonth = keyToDate(prev).getMonth();
-  const currMonth = keyToDate(curr).getMonth();
-  return prevMonth !== currMonth;
-};
-
-const todayIndex = computed(() => allDays.value.indexOf(todayKey.value));
-
-const weekdayIndexForKey = (key: string) => {
-  const d = keyToDate(key);
-  // 0 = Sunday, 1 = Monday, ...
-  return d.getDay();
-};
-
-const isWeekBoundaryAt = (index: number) => {
-  const days = visibleDays.value;
-  if (index <= 0 || index >= days.length) return false;
-  const prev = days[index - 1];
-  const curr = days[index];
-  if (!prev || !curr) return false;
-  const prevDay = weekdayIndexForKey(prev);
-  const currDay = weekdayIndexForKey(curr);
-  return prevDay === 0 && currDay === 1;
-};
-
-// Discrete window start positions (expressed in start indices) that the
-// pager and scrollbar should snap to. Each step represents a full
-// "window" of days in the header row.
-const windowStarts = computed<number[]>(() => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count) return [];
-
-  const min = sliderMin.value;
-  const max = sliderMax.value;
-  if (max < min) return [];
-
-  const starts: number[] = [];
-  let start = min;
-
-  while (start <= max && starts.length < 512) {
-    starts.push(start);
-    if (start === max) break;
-    const next = Math.min(max, start + count);
-    if (next === start) break;
-    start = next;
-  }
-
-  return starts;
-});
-
-// Slider range: expressed directly in day indices so we preserve
-// continuity even when the viewport (and thus visibleCount) changes.
-const sliderMin = computed(() => earliestAllowedStartIndex.value);
-const sliderMax = computed(() => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count) return sliderMin.value;
-
-  const todayIdxVal = todayIndex.value === -1 ? total - 1 : todayIndex.value;
-  const maxStartByRange = Math.max(0, total - count);
-  const maxStartByToday = Math.max(0, todayIdxVal - (count - 1));
-  const pinnedStart = Math.min(maxStartByRange, maxStartByToday);
-  return Math.max(sliderMin.value, pinnedStart);
-});
-
-const sliderValue = computed({
-  get() {
-    const min = sliderMin.value;
-    const max = sliderMax.value;
-    if (max <= min) return min;
-    const count = clampedVisibleCount.value || 1;
-    const clampedStart = Math.min(Math.max(windowStart.value, min), max);
-    const offset = clampedStart - min;
-    const snapped = min + Math.round(offset / count) * count;
-    return Math.min(Math.max(snapped, min), max);
-  },
-  set(v: number) {
-    const min = sliderMin.value;
-    const max = sliderMax.value;
-    const count = clampedVisibleCount.value || 1;
-    if (Number.isNaN(v)) return;
-    let next = v;
-    if (next < min) next = min;
-    if (next > max) next = max;
-    const offset = next - min;
-    const snapped = min + Math.round(offset / count) * count;
-    const clamped = Math.min(Math.max(snapped, min), max);
-    windowStart.value = clamped;
-    userAdjustedWindow.value = true;
-  }
-});
-
-const canPageLeft = computed(() => windowStart.value > sliderMin.value);
-const canPageRight = computed(() => windowStart.value < sliderMax.value);
-
-const timelineMeasured = useState<boolean>('habits.timeline.measured', () => false);
-const firstLoadComplete = useState<boolean>('habits.ui.firstLoadComplete', () => false);
-const entriesPrimedForHabits = computed(() => {
-  const list = habits.value ?? [];
-  if (!list.length) return true;
-  const m = entriesMap.value || {};
-  return list.every((habit) => Object.prototype.hasOwnProperty.call(m, habit.id));
-});
-
-const loading = computed(() => {
-  const noHabits = habits.value.length === 0;
-  const isFirstLoad = !firstLoadComplete.value;
-
-  // Initial load while we have no habits yet.
-  if (isFirstLoad && habitsLoading.value && noHabits) {
-    return true;
-  }
-
-  // Keep the skeleton visible until we have entry lists for every habit.
-  // This prevents a first-frame flash of "empty" rows in default colors.
-  if (isFirstLoad && !noHabits && !entriesPrimedForHabits.value) {
-    return true;
-  }
-
-  // Keep the skeleton visible until the timeline has a measured width.
-  // This prevents repeated layout shifts while the header snaps to its
-  // computed day window.
-  if (isFirstLoad && !noHabits && !timelineMeasured.value) {
-    return true;
-  }
-
-  return false;
-});
 const modalOpen = ref(false);
-const modalHabit = ref<any | null>(null);
+const modalHabit = ref<Habit | null>(null);
 const modalDate = ref<string | null>(null);
 const chartOpen = ref(false);
 const chartHabit = ref<Habit | null>(null);
-const deletingId = ref<string | null>(null);
-
 const deleteConfirmOpen = ref(false);
 const deleteConfirmHabit = ref<Habit | null>(null);
+const deletingId = ref<string | null>(null);
+const pageMounted = ref(false);
+const bootstrapped = ref(false);
+const initialEntriesReady = ref(false);
+const dueTodaySectionEl = ref<HTMLElement | null>(null);
+const currentSectionEl = ref<HTMLElement | null>(null);
+const behindSectionEl = ref<HTMLElement | null>(null);
+const dueTodayExpanded = useState('habits.section.due-today.expanded', () => true);
+const currentExpanded = useState('habits.section.current.expanded', () => true);
+const behindExpanded = useState('habits.section.behind.expanded', () => true);
+
+const dayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const shortMonthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
+const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+
+const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
+const activeHabitIds = computed(() => activeHabits.value.map((habit) => habit.id));
+const activeHabitsById = computed<Record<string, Habit>>(() =>
+  Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
+);
+
+// Prime chart meta/config cache in the background so opening the default 3M chart
+// is instant once entries are loaded.
+const chartCachePrefetched = useState<Record<string, boolean>>('habits.chart.prefetched', () => ({}));
+watch(
+  () => activeHabitIds.value.join('|'),
+  () => {
+    if (!import.meta.client) return;
+    const ids = activeHabitIds.value;
+    if (!ids.length) return;
+    const missing = ids.filter((id) => !chartCachePrefetched.value[id]);
+    if (!missing.length) return;
+    chartCachePrefetched.value = {
+      ...chartCachePrefetched.value,
+      ...Object.fromEntries(missing.map((id) => [id, true]))
+    };
+    void (async () => {
+      const batchSize = 8;
+      for (let i = 0; i < missing.length; i += batchSize) {
+        const slice = missing.slice(i, i + batchSize);
+        await Promise.allSettled(slice.map((id) => ensureHabitChartCacheLoaded(id)));
+      }
+    })();
+  },
+  { immediate: true }
+);
+
+const entryPreloadRequests = computed(() => buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value));
+const entriesPrimedForHabits = computed(() => {
+  if (!activeHabitIds.value.length) return true;
+  return areRangesLoaded(entryPreloadRequests.value);
+});
+
+const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
+  const next: Record<string, HabitEntry[]> = {};
+  for (const habit of activeHabits.value) {
+    next[habit.id] = entriesMap.value[habit.id] || [];
+  }
+  return next;
+});
+
+const loading = computed(() => {
+  if (!pageMounted.value) return true;
+  if (!bootstrapped.value) return true;
+  return !initialEntriesReady.value;
+});
 
 const confirmDeleting = computed(() => {
   const id = deleteConfirmHabit.value?.id;
   return !!id && deletingId.value === id;
 });
 
-const ensureWindowPinnedToToday = () => {
-  const total = allDays.value.length;
-  const count = clampedVisibleCount.value;
-  if (!total || !count) return;
+const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
+const MAX_EXPLICIT_LOGGED_DOTS = 18;
 
-  // Snap to the rightmost window that still includes today within the
-	// allowed scroll range.
-	windowStart.value = sliderMax.value;
-};
+function parseDateKey(dateKey: string): Date {
+  const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
+  return new Date(year || 1970, (month || 1) - 1, day || 1);
+}
 
-let resizeObserver: ResizeObserver | null = null;
+function formatDateKey(date: Date): string {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-');
+}
 
-const recomputeVisibleCount = (containerWidth: number, options: { force?: boolean } = {}) => {
-  if (containerWidth > 0) timelineMeasured.value = true;
-  if (!containerWidth) {
-    // Degenerate case: fall back to a reasonable trailing window.
-    const total = allDays.value.length;
-    if (!total) {
-      visibleCount.value = 0;
-      return;
+function addDays(dateKey: string, days: number): string {
+  const date = parseDateKey(dateKey);
+  date.setDate(date.getDate() + days);
+  return formatDateKey(date);
+}
+
+function diffDays(fromKey: string, toKey: string): number {
+  const from = parseDateKey(fromKey).getTime();
+  const to = parseDateKey(toKey).getTime();
+  return Math.round((to - from) / (24 * 60 * 60 * 1000));
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(value, 1));
+}
+
+function markerFillForUi(value: number): number {
+  const clamped = clamp01(value);
+  if (clamped <= 0) return 0;
+  return habitsUsePartialFill.value ? clamped : 1;
+}
+
+function formatShortDate(dateKey: string, includeMonth = true): string {
+  const date = parseDateKey(dateKey);
+  const day = String(date.getDate());
+  if (!includeMonth) return day;
+  return `${day} ${shortMonthFormatter.format(date)}`;
+}
+
+function formatRangeLabel(startKey: string, endKey: string): string {
+  const start = parseDateKey(startKey);
+  const end = parseDateKey(endKey);
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
+  if (sameMonth) {
+    return `${shortMonthFormatter.format(end)} ${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)}`;
+  }
+  return `${shortMonthFormatter.format(start)} ${formatShortDate(startKey, false)} - ${shortMonthFormatter.format(end)} ${formatShortDate(endKey, false)}`;
+}
+
+function formatNumberCompact(value: number): string {
+  return compactNumberFormatter.format(Number.isFinite(value) ? value : 0);
+}
+
+function hasEntryReport(entry: HabitEntry | undefined | null): boolean {
+  if (!entry) return false;
+  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+}
+
+function normalizeDirection(direction: unknown): 'at-least' | 'at-most' {
+  const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
+  return raw.includes('most') ? 'at-most' : 'at-least';
+}
+
+function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
+  if (dateKey < habit.startDate) return false;
+  if (habit.endDate && dateKey > habit.endDate) return false;
+  return true;
+}
+
+function weekdayShortLabel(dateKey: string): string {
+  const raw = shortWeekdayFormatter.format(parseDateKey(dateKey));
+  if (raw.startsWith('Mo')) return 'Mo';
+  if (raw.startsWith('Tu')) return 'Tu';
+  if (raw.startsWith('We')) return 'We';
+  if (raw.startsWith('Th')) return 'Th';
+  if (raw.startsWith('Fr')) return 'Fr';
+  if (raw.startsWith('Sa')) return 'Sa';
+  if (raw.startsWith('Su')) return 'Su';
+  return raw.slice(0, 2);
+}
+
+function formatCadenceUnit(unit: string, interval: number): string {
+  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
+  return interval === 1 ? base : `${interval} ${base}s`;
+}
+
+function formatCadenceLabel(habit: Habit): string {
+  const config = habit.currentConfig;
+  if (!config) return 'No current goal';
+
+  const directionLabel = normalizeDirection(config.direction) === 'at-most' ? 'At most' : 'At least';
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    if (config.boolean.oncePerDay && (config.boolean.count || 1) === 1 && (config.boolean.interval || 1) === 1 && config.boolean.unit === 'day') {
+      return 'Daily check-in';
     }
-    visibleCount.value = Math.min(total, 14);
-    ensureWindowPinnedToToday();
-    return;
+
+    const count = config.boolean.count || 1;
+    return `${directionLabel} ${count} ${count === 1 ? 'time' : 'times'} every ${formatCadenceUnit(config.boolean.unit, config.boolean.interval || 1)}`;
   }
 
-  const total = allDays.value.length;
-  if (!total) {
-    visibleCount.value = 0;
-    windowStart.value = 0;
-    return;
+  if (config.trackingMode === 'measured' && config.measured) {
+    const cadence = `every ${formatCadenceUnit(config.measured.cadenceUnit, config.measured.cadenceInterval || 1)}`;
+
+    if (config.measured.category === 'count') {
+      const goal = config.measured.everyCount || 0;
+      const singular = config.measured.countLabelSingular || 'time';
+      const plural = config.measured.countLabelPlural || 'times';
+      return `${directionLabel} ${goal} ${goal === 1 ? singular : plural} ${cadence}`;
+    }
+
+    if (config.measured.category === 'time') {
+      const format = String(config.measured.timeFormat || '').toLowerCase();
+      if ((format === 'minutes' || format === 'hours') && config.measured.goalValue != null) {
+        return `${directionLabel} ${formatTimeValueShort(config.measured.goalValue, config.measured.goalUnit || config.measured.unit)} ${cadence}`;
+      }
+      if (config.measured.goalParts) {
+        return `${directionLabel} ${formatTimePartsSmart(config.measured.goalParts, config.measured.timeFormat)} ${cadence}`;
+      }
+    }
+
+    if (config.measured.goalValue != null) {
+      const unit = config.measured.goalUnit || config.measured.unit || '';
+      return `${directionLabel} ${formatNumberCompact(config.measured.goalValue)}${unit ? ` ${unit}` : ''} ${cadence}`;
+    }
+
+    return `${directionLabel} ${config.measured.category} ${cadence}`;
   }
 
-  // Capture the previous window so we can find the new window that
-  // overlaps with it the most when the viewport/sidebar width changes.
-  const prevCount = clampedVisibleCount.value || 0;
-  const prevStart = windowStart.value;
-  const prevEnd = prevCount ? prevStart + prevCount - 1 : -1;
+  return 'No current goal';
+}
 
-  // Max number of day slots that keeps gap at or below DAY_GAP_PX.
-  const rawCount = Math.floor((containerWidth + DAY_GAP_PX) / TILE_SLOT_PX);
-  const nextCount = Math.min(Math.max(rawCount, 1), total);
+function usesMultiDayCadence(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  if (!config) return false;
 
-  if (!options.force && nextCount === visibleCount.value) {
-    return;
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    return config.boolean.unit !== 'day' || (config.boolean.interval || 1) > 1;
   }
 
-  visibleCount.value = nextCount;
-
-  const count = clampedVisibleCount.value;
-  const starts = windowStarts.value;
-
-  if (!count || !starts.length) {
-    ensureWindowPinnedToToday();
-    return;
+  if (config.trackingMode === 'measured' && config.measured) {
+    return config.measured.cadenceUnit !== 'day' || (config.measured.cadenceInterval || 1) > 1;
   }
 
-  // If we don't have a meaningful previous window, just pin to today.
-  if (!Number.isFinite(prevStart) || !prevCount || prevEnd < 0) {
-    windowStart.value = starts[starts.length - 1] ?? 0;
-    return;
+  return false;
+}
+
+function formatScalarForHabit(habit: Habit, scalar: number): string {
+  const config = habit.currentConfig;
+  if (!config) return formatNumberCompact(scalar);
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const rounded = Math.max(0, Math.round(scalar));
+    return `${rounded} ${rounded === 1 ? 'time' : 'times'}`;
   }
 
-  // Choose the new window with the highest overlap with the previous
-  // one. If there is a tie, prefer the window that includes today.
-  const lastStart = starts[starts.length - 1] ?? 0;
-  let bestStart = starts[0] ?? lastStart;
-  let bestOverlap = -1;
-  const todayIdxVal = todayIndex.value;
+  if (config.trackingMode === 'measured' && config.measured) {
+    const measured = config.measured;
 
-  for (const start of starts) {
-    const end = Math.min(start + count - 1, total - 1);
-    const overlapStart = Math.max(prevStart, start);
-    const overlapEnd = Math.min(prevEnd, end);
-    const overlap = overlapEnd >= overlapStart ? (overlapEnd - overlapStart + 1) : 0;
+    if (measured.category === 'count') {
+      const rounded = Math.max(0, Math.round(scalar));
+      const singular = measured.countLabelSingular || 'time';
+      const plural = measured.countLabelPlural || 'times';
+      return `${rounded} ${rounded === 1 ? singular : plural}`;
+    }
 
-    const bestEnd = Math.min(bestStart + count - 1, total - 1);
-    const bestOverlapStart = Math.max(prevStart, bestStart);
-    const bestOverlapEnd = Math.min(prevEnd, bestEnd);
-    const bestCurrentOverlap = bestOverlapEnd >= bestOverlapStart ? (bestOverlapEnd - bestOverlapStart + 1) : 0;
+    if (measured.category === 'time') {
+      const format = String(measured.timeFormat || '').toLowerCase();
+      if (format === 'minutes' || format === 'hours') {
+        const unit = formatTimeUnitShort(measured.goalUnit || measured.unit || (format === 'minutes' ? 'min' : 'hr'));
+        const divisor = format === 'minutes' ? 60 : 3600;
+        return `${formatNumberCompact(scalar / divisor)} ${unit}`;
+      }
+      return formatTimeSecondsSmart(scalar, measured.timeFormat);
+    }
 
-    const windowIncludesTodayNow = todayIdxVal >= start && todayIdxVal <= end;
-    const windowIncludesTodayBest = todayIdxVal >= bestStart && todayIdxVal <= bestEnd;
+    const unit = measured.goalUnit || measured.unit || '';
+    return `${formatNumberCompact(scalar)}${unit ? ` ${unit}` : ''}`;
+  }
 
-    if (overlap > bestOverlap || (overlap === bestOverlap && !windowIncludesTodayBest && windowIncludesTodayNow)) {
-      bestOverlap = overlap;
-      bestStart = start;
-    } else if (bestOverlap < bestCurrentOverlap) {
-      // Keep track of the real overlap for the current best window.
-      bestOverlap = bestCurrentOverlap;
+  return formatNumberCompact(scalar);
+}
+
+function formatProgressSummary(habit: Habit, actual: number, required: number | null): string {
+  if (required == null) return formatScalarForHabit(habit, actual);
+
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  if (direction === 'at-most') {
+    if (actual > required) return `Over by ${formatScalarForHabit(habit, actual - required)}`;
+    return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} remaining`;
+  }
+
+  if (actual >= required) return `${formatScalarForHabit(habit, actual)} complete`;
+  return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} to go`;
+}
+
+function preferredTimeProgressUnit(
+  measured: NonNullable<Habit['currentConfig']>['measured'],
+  requiredSeconds: number
+): 'h' | 'm' | null {
+  const explicit = formatTimeUnitShort(measured?.goalUnit || measured?.unit || measured?.timeFormat || null);
+  if (explicit === 'h' || explicit === 'm') return explicit;
+  if (requiredSeconds >= 3600) return 'h';
+  if (requiredSeconds >= 60) return 'm';
+  return null;
+}
+
+function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null): { actual: number; required: number | null } {
+  const config = habit.currentConfig;
+  if (!config) return { actual: 0, required: null };
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    const direction = normalizeDirection(config.direction);
+    const isDailySingleCheckAvoid =
+      direction === 'at-most'
+      && Boolean(config.boolean.oncePerDay)
+      && (config.boolean.unit || 'day') === 'day'
+      && (config.boolean.interval || 1) === 1
+      && (config.boolean.count || 1) === 1;
+
+    return {
+      actual: entry?.valueCount ?? 0,
+      required: isDailySingleCheckAvoid ? 0 : (config.boolean.count || 1)
+    };
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    if (config.measured.category === 'count') {
+      return {
+        actual: entry?.valueCount ?? 0,
+        required: config.measured.everyCount ?? null
+      };
+    }
+
+    if (config.measured.category === 'time') {
+      const format = String(config.measured.timeFormat || '').toLowerCase();
+      const actual = (() => {
+        if (!entry) return 0;
+        if (format === 'minutes') return (entry.valueNumber ?? 0) * 60;
+        if (format === 'hours') return (entry.valueNumber ?? 0) * 3600;
+        if (entry.valueParts) {
+          const hh = Number(entry.valueParts.hh ?? 0);
+          const mm = Number(entry.valueParts.mm ?? 0);
+          const ss = Number(entry.valueParts.ss ?? 0);
+          return hh * 3600 + mm * 60 + ss;
+        }
+        return entry.valueNumber ?? 0;
+      })();
+
+      const required = (() => {
+        if (format === 'minutes') return (config.measured?.goalValue ?? 0) * 60;
+        if (format === 'hours') return (config.measured?.goalValue ?? 0) * 3600;
+        if (config.measured?.goalParts) {
+          const hh = Number(config.measured.goalParts.hh ?? 0);
+          const mm = Number(config.measured.goalParts.mm ?? 0);
+          const ss = Number(config.measured.goalParts.ss ?? 0);
+          return hh * 3600 + mm * 60 + ss;
+        }
+        return config.measured?.goalValue ?? null;
+      })();
+
+      return { actual, required };
+    }
+
+    return {
+      actual: entry?.valueNumber ?? 0,
+      required: config.measured.goalValue ?? null
+    };
+  }
+
+  return { actual: 0, required: null };
+}
+
+function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
+  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
+  if (measured?.category === 'time' && required != null) {
+    const preferredUnit = preferredTimeProgressUnit(measured, required);
+    if (preferredUnit) {
+      const divisor = preferredUnit === 'm' ? 60 : 3600;
+      return `${formatNumberCompact(actual / divisor)}/${formatNumberCompact(required / divisor)}${preferredUnit}`;
     }
   }
 
-  if (bestOverlap <= 0) {
-    // Fall back to the window that pins to today.
-    windowStart.value = lastStart;
-  } else {
-    windowStart.value = bestStart;
+  const actualToken = compactValueTokenForHabit(habit, actual);
+  const actualLabel = `${actualToken.text}${required == null && actualToken.hint ? actualToken.hint : ''}`;
+  if (required == null) return actualLabel;
+
+  const requiredToken = compactValueTokenForHabit(habit, required);
+  const requiredLabel = `${requiredToken.text}${requiredToken.hint ?? ''}`;
+  if (!requiredLabel) return actualLabel;
+  return `${actualToken.text}/${requiredLabel}`;
+}
+
+function historySummaryForDay(habit: Habit, dateKey: string, entry: HabitEntry | undefined | null): { title: string; detail: string } {
+  const { actual, required } = dayActualAndRequired(habit, entry);
+  return {
+    title: dayFormatter.format(parseDateKey(dateKey)),
+    detail: compactProgressSummaryForHabit(habit, actual, required)
+  };
+}
+
+function historySummaryForPeriod(habit: Habit, start: string, end: string, actual: number, required: number | null): { title: string; detail: string } {
+  return {
+    title: formatRangeLabel(start, end),
+    detail: compactProgressSummaryForHabit(habit, actual, required)
+  };
+}
+
+function isSingleCheckHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  return Boolean(
+    config?.trackingMode === 'boolean'
+    && config.boolean
+    && config.boolean.unit === 'day'
+    && (config.boolean.interval || 1) === 1
+    && (config.boolean.count || 1) === 1
+    && config.boolean.oncePerDay
+  );
+}
+
+function isBinaryGoalHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  return Boolean(config?.trackingMode === 'boolean' && config.boolean?.oncePerDay && (config.boolean.count || 1) === 1);
+}
+
+function isCountStyleHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  if (!config) return false;
+  if (config.trackingMode === 'measured') {
+    return config.measured?.category === 'count';
   }
-};
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    return !isBinaryGoalHabit(habit);
+  }
+  return false;
+}
 
-const syncEntriesForWindow = async () => {
-  const ids = (habits.value || []).map((h) => h.id);
-  const days = allDays.value;
-  const total = days.length;
-  const count = clampedVisibleCount.value;
-  if (!ids.length || !total || !count) return;
+function getPeriodDecisionState(
+  habit: Habit,
+  status: ReturnType<typeof getHabitPeriodStatus>
+): {
+  successDecided: boolean;
+  failureDecided: boolean;
+  undecided: boolean;
+} {
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const windowClosed = status.end < todayKey.value;
 
-  // Fetch a buffer around the current window so paging feels instant.
-  const BUFFER_WINDOWS = 2;
-  const startIdx = Math.max(0, windowStart.value - BUFFER_WINDOWS * count);
-  const endIdx = Math.min(total - 1, windowStart.value + (BUFFER_WINDOWS + 1) * count - 1);
+  if (status.required == null) {
+    return {
+      successDecided: false,
+      failureDecided: false,
+      undecided: true
+    };
+  }
 
-  const from = days[startIdx];
-  const to = days[endIdx];
-  if (!from || !to) return;
+  if (direction === 'at-most') {
+    const failureDecided = status.actual > status.required;
+    const successDecided = !failureDecided
+      && windowClosed
+      && (habit.missedEntryMode !== 'neutral' || status.hasReports);
+    return {
+      successDecided,
+      failureDecided,
+      undecided: !successDecided && !failureDecided
+    };
+  }
 
-  await fetchEntries(ids, { from, to });
-};
+  const successDecided = status.actual >= status.required;
+  const failureDecided = !successDecided
+    && windowClosed
+    && (habit.missedEntryMode !== 'neutral' || status.hasReports);
+  return {
+    successDecided,
+    failureDecided,
+    undecided: !successDecided && !failureDecided
+  };
+}
 
-onMounted(async () => {
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      recomputeVisibleCount(entry.contentRect.width);
+function compactValueTokenForHabit(habit: Habit, value: number): { text: string; hint: string | null } {
+  const config = habit.currentConfig;
+  if (!config) {
+    return { text: formatNumberCompact(value), hint: null };
+  }
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    return { text: String(Math.max(0, Math.round(value))), hint: null };
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    const measured = config.measured;
+
+    if (measured.category === 'time') {
+      const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || null);
+      if (preferredUnit === 'm' || preferredUnit === 'h') {
+        const divisor = preferredUnit === 'm' ? 60 : 3600;
+        return {
+          text: formatNumberCompact(value / divisor),
+          hint: preferredUnit
+        };
+      }
+
+      return {
+        text: formatTimeSecondsSmart(value, measured.timeFormat),
+        hint: null
+      };
+    }
+
+    if (measured.category === 'count') {
+      return { text: String(Math.max(0, Math.round(value))), hint: null };
+    }
+
+    return {
+      text: formatNumberCompact(value),
+      hint: measured.goalUnit || measured.unit || null
+    };
+  }
+
+  return { text: formatNumberCompact(value), hint: null };
+}
+
+function ringDisplayForHabit(
+  habit: Habit,
+  actual: number,
+  required: number | null,
+  decision: ReturnType<typeof getPeriodDecisionState>,
+  hasReports: boolean
+) {
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const singleCheckResolvedSuccess = isSingleCheckHabit(habit)
+    && hasReports
+    && required != null
+    && (
+      (direction === 'at-most' && actual <= required)
+      || (direction !== 'at-most' && actual >= required)
+    );
+
+  if (singleCheckResolvedSuccess) {
+    return {
+      centerText: null,
+      centerHint: null,
+      showCheck: true,
+      textTone: 'success' as const
+    };
+  }
+
+  const textTone: HabitCardTone | undefined = decision.successDecided
+    ? 'success'
+    : decision.failureDecided
+      ? 'error'
+      : undefined;
+
+  if (isSingleCheckHabit(habit) && required != null) {
+    return {
+      centerText: '-',
+      centerHint: null,
+      showCheck: false,
+      textTone
+    };
+  }
+
+  if (required == null) {
+    const token = compactValueTokenForHabit(habit, actual);
+    return {
+      centerText: token.text,
+      centerHint: token.hint,
+      showCheck: false,
+      textTone
+    };
+  }
+
+  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
+  if (measured?.category === 'time') {
+    const preferredUnit = preferredTimeProgressUnit(measured, required);
+    if (preferredUnit) {
+      const divisor = preferredUnit === 'm' ? 60 : 3600;
+      return {
+        centerText: `${formatNumberCompact(actual / divisor)}/`,
+        centerHint: `${formatNumberCompact(required / divisor)}${preferredUnit}`,
+        showCheck: false,
+        textTone
+      };
+    }
+  }
+
+  const actualToken = compactValueTokenForHabit(habit, actual);
+  const requiredToken = compactValueTokenForHabit(habit, required);
+  const requiredLabel = `${requiredToken.text}${requiredToken.hint ?? ''}`;
+
+  return {
+    centerText: requiredToken.hint ? `${actualToken.text}/` : `${actualToken.text}/${requiredToken.text}`,
+    centerHint: requiredToken.hint ? requiredLabel : null,
+    showCheck: false,
+    textTone
+  };
+}
+
+function markerVisualForDay(
+  habit: Habit,
+  dateKey: string,
+  periodStatus: ReturnType<typeof getHabitPeriodStatus>
+): HabitPeriodMarker {
+  const entry = byDate.value[dateKey]?.[habit.id];
+  const hasReport = hasEntryReport(entry);
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
+  const canBackfillCurrentCadenceWindow =
+    usesMultiDayCadence(habit)
+    && direction === 'at-most'
+    && dateKey < habit.startDate
+    && dateKey >= currentBounds.start
+    && dateKey <= todayKey.value;
+  const isInactive = (!canBackfillCurrentCadenceWindow && dateKey < habit.startDate) || !!(habit.endDate && dateKey > habit.endDate);
+  const isFuture = dateKey > todayKey.value;
+  const { actual, required } = dayActualAndRequired(habit, entry);
+  const decision = getPeriodDecisionState(habit, periodStatus);
+
+  let fill = 0;
+  let overFill = 0;
+  let tone: HabitCardTone = 'neutral';
+  const isPastDay = dateKey < todayKey.value;
+  const isTodayDay = dateKey === todayKey.value;
+  const outcomeCollapsed = decision.successDecided || decision.failureDecided;
+
+  if (!isInactive && !isFuture) {
+    if (direction === 'at-least' && isCountStyleHabit(habit)) {
+      if (actual > 0) {
+        fill = markerFillForUi(1);
+        tone = 'success';
+      } else {
+        fill = 0;
+        tone = decision.successDecided
+          ? 'success'
+          : (decision.failureDecided ? 'error' : 'neutral');
+      }
+    } else if (periodStatus.required != null && periodStatus.required > 0) {
+      const ratio = actual / periodStatus.required;
+      fill = markerFillForUi(ratio);
+
+      if (direction === 'at-most') {
+        if (hasReport && actual <= 0) {
+          // Explicit "not done" report for avoid goals should show a solid success fill.
+          fill = markerFillForUi(1);
+          tone = 'success';
+        } else if (decision.failureDecided) {
+          tone = 'error';
+        } else if (decision.successDecided) {
+          tone = 'success';
+        } else if (hasReport) {
+          tone = actual > 0 ? 'warning' : 'success';
+        } else {
+          tone = 'neutral';
+        }
+      } else {
+        if (decision.successDecided) {
+          tone = 'success';
+        } else if (decision.failureDecided) {
+          tone = actual > 0 ? 'warning' : 'error';
+        } else if (actual > 0) {
+          tone = 'warning';
+        } else {
+          tone = 'neutral';
+        }
+        overFill = decision.successDecided && ratio > 1 ? markerFillForUi(ratio - 1) : 0;
+      }
+    } else {
+      const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
+      fill = markerFillForUi(dayState.fill ?? 0);
+      tone = dayState.color;
+    }
+
+    const noProgressOrFill = actual <= 0 && fill <= 0;
+    if (outcomeCollapsed && noProgressOrFill) {
+      if (isPastDay) {
+        tone = decision.successDecided ? 'success' : 'error';
+      } else if (isTodayDay) {
+        tone = 'neutral';
+      }
+    }
+  }
+
+  return {
+    key: dateKey,
+    label: weekdayShortLabel(dateKey),
+    dateLabel: String(parseDateKey(dateKey).getDate()),
+    tooltip: isInactive ? 'Outside schedule' : compactProgressSummaryForHabit(habit, actual, required),
+    tone,
+    fill,
+    overFill,
+    isToday: dateKey === todayKey.value,
+    isFuture,
+    isInactive
+  };
+}
+
+function buildPeriodMarkers(
+  habit: Habit,
+  start: string,
+  end: string,
+  periodStatus: ReturnType<typeof getHabitPeriodStatus>
+): HabitPeriodMarker[] {
+  const markers: HabitPeriodMarker[] = [];
+  const totalDays = diffDays(start, end) + 1;
+
+  for (let offset = 0; offset < totalDays; offset += 1) {
+    markers.push(markerVisualForDay(habit, addDays(start, offset), periodStatus));
+  }
+
+  return markers;
+}
+
+function historyPeriodLabelForCount(habit: Habit, count: number): string {
+  const config = habit.currentConfig;
+  const safeCount = Math.max(1, count);
+  if (!config) return `Last ${safeCount} ${safeCount === 1 ? 'period' : 'periods'}`;
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    if (config.boolean.unit === 'day' && (config.boolean.interval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'day' : 'days'}`;
+    if (config.boolean.unit === 'week' && (config.boolean.interval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'week' : 'weeks'}`;
+    if (config.boolean.unit === 'month' && (config.boolean.interval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'month' : 'months'}`;
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    if (config.measured.cadenceUnit === 'day' && (config.measured.cadenceInterval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'day' : 'days'}`;
+    if (config.measured.cadenceUnit === 'week' && (config.measured.cadenceInterval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'week' : 'weeks'}`;
+    if (config.measured.cadenceUnit === 'month' && (config.measured.cadenceInterval || 1) === 1) return `Last ${safeCount} ${safeCount === 1 ? 'month' : 'months'}`;
+  }
+
+  return `Last ${safeCount} ${safeCount === 1 ? 'period' : 'periods'}`;
+}
+
+function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
+  const items: HabitHistoryItem[] = [];
+  const entries = entriesByHabit.value[habit.id] || [];
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const historyStart = todayKey.value < habit.startDate ? todayKey.value : (addDays(todayKey.value, -9) > habit.startDate ? addDays(todayKey.value, -9) : habit.startDate);
+  const visibleDays = diffDays(historyStart, todayKey.value);
+
+  for (let offset = visibleDays; offset >= 0; offset -= 1) {
+    const dateKey = addDays(todayKey.value, -offset);
+    const status = getHabitPeriodStatus(habit, entries, dateKey);
+    const marker = markerVisualForDay(habit, dateKey, status);
+    const isCurrent = marker.isToday;
+    const tone = isCurrent
+      ? (currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral')
+      : (marker.tone === 'warning' ? 'error' : marker.tone);
+    const tooltip = marker.isInactive
+      ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
+      : historySummaryForDay(habit, dateKey, byDate.value[dateKey]?.[habit.id]);
+
+    items.push({
+      key: dateKey,
+      label: dayFormatter.format(parseDateKey(dateKey)),
+      tooltipTitle: tooltip.title,
+      tooltipDetail: tooltip.detail,
+      tone,
+      progress: progressDisplayForDate(habit, dateKey),
+      isCurrent,
+      isUndecided: isCurrent && currentDecision.undecided,
+      isPassed: tone === 'success',
+      isInactive: marker.isInactive
     });
   }
 
-  await nextTick();
-  const el = timelineRef.value;
-  if (el) {
-    const width = el.getBoundingClientRect().width;
-    if (resizeObserver) {
-      resizeObserver.observe(el);
-    }
-    recomputeVisibleCount(width, { force: true });
-  } else {
-    timelineMeasured.value = true;
-    recomputeVisibleCount(0, { force: true });
+  return items;
+}
+
+function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
+  const items: HabitHistoryItem[] = [];
+  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
+  let cursor = addDays(currentBounds.start, -1);
+  const completedPeriods: Array<{ start: string; end: string }> = [];
+
+  while (cursor >= habit.startDate && completedPeriods.length < 9) {
+    const bounds = getHabitPeriodBounds(habit, cursor);
+    completedPeriods.unshift(bounds);
+    cursor = addDays(bounds.start, -1);
   }
 
-  // After measuring layout, refresh habits/entries.
-  const hasCachedHabits = habits.value.length > 0;
+  for (const bounds of completedPeriods) {
+    const status = getHabitPeriodStatus(habit, entries, bounds.end);
+    const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value);
+    const tone = visual.color === 'warning' ? 'error' : visual.color;
+    const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
+
+    items.push({
+      key: `${bounds.start}:${bounds.end}`,
+      label: formatRangeLabel(bounds.start, bounds.end),
+      tooltipTitle: tooltip.title,
+      tooltipDetail: tooltip.detail,
+      tone,
+      progress: progressDisplayForDate(habit, bounds.end),
+      isCurrent: false,
+      isPassed: tone === 'success'
+    });
+  }
+
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const currentTooltip = historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required);
+
+  items.push({
+    key: `current:${currentBounds.start}:${currentBounds.end}`,
+    label: formatRangeLabel(currentBounds.start, currentBounds.end),
+    tooltipTitle: currentTooltip.title,
+    tooltipDetail: currentTooltip.detail,
+    tone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
+    progress: progressDisplayForDate(habit, todayKey.value),
+    isCurrent: true,
+    isUndecided: currentDecision.undecided,
+    isPassed: currentDecision.successDecided
+  });
+
+  return items;
+}
+
+function buildHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
+  return usesMultiDayCadence(habit) ? buildMultiDayHistory(habit, entries) : buildSingleDayHistory(habit);
+}
+
+function cadencePeriodOutcome(
+  habit: Habit,
+  entries: HabitEntry[],
+  periodEnd: string
+): 'success' | 'fail' | 'unresolved' {
+  const status = getHabitPeriodStatus(habit, entries, periodEnd);
+  if (status.required == null) return 'unresolved';
+  if (habit.missedEntryMode === 'neutral' && !status.hasReports) return 'unresolved';
+
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const isStrictPast = status.end < todayKey.value;
+
+  if (direction === 'at-most') {
+    if (status.actual > status.required) return 'fail';
+    if (isStrictPast) return 'success';
+    return 'unresolved';
+  }
+
+  if (status.actual >= status.required) return 'success';
+  if (isStrictPast) return 'fail';
+  return 'unresolved';
+}
+
+function cadenceGoalStreakForHabit(habit: Habit): number {
+  const entries = entriesByHabit.value[habit.id] || [];
+  const seen = new Set<string>();
+  let cursor = todayKey.value;
+  let streak = 0;
+  let skippingUnresolvedTail = true;
+
+  for (let guard = 0; guard < 365; guard += 1) {
+    if (cursor < habit.startDate) break;
+    const bounds = getHabitPeriodBounds(habit, cursor);
+    const key = `${bounds.start}:${bounds.end}`;
+    if (seen.has(key)) break;
+    seen.add(key);
+
+    const outcome = cadencePeriodOutcome(habit, entries, bounds.end);
+    if (skippingUnresolvedTail && outcome === 'unresolved') {
+      cursor = addDays(bounds.start, -1);
+      continue;
+    }
+    skippingUnresolvedTail = false;
+    if (outcome !== 'success') break;
+    streak += 1;
+    cursor = addDays(bounds.start, -1);
+  }
+
+  return streak;
+}
+
+function windowStreakForHabit(habit: Habit): number {
+  const entries = entriesByHabit.value[habit.id] || [];
+  let cursor = todayKey.value;
+  let streak = 0;
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+
+  for (let guard = 0; guard < 3650; guard += 1) {
+    if (cursor < habit.startDate) break;
+    const entry = byDate.value[cursor]?.[habit.id];
+    const hasReport = hasEntryReport(entry);
+    const status = getHabitPeriodStatus(habit, entries, cursor);
+
+    if (!hasReport) {
+      if (cursor === todayKey.value) {
+        cursor = addDays(cursor, -1);
+        continue;
+      }
+      if (direction === 'at-most' && status.required === 0) {
+        streak += 1;
+        cursor = addDays(cursor, -1);
+        continue;
+      }
+      break;
+    }
+
+    const dayState = getHabitDayTileState(habit, entry, cursor, todayKey.value);
+    if (dayState.color !== 'success') break;
+
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+
+  return streak;
+}
+
+function streakForHabit(habit: Habit): number {
+  if (usesMultiDayCadence(habit)) return cadenceGoalStreakForHabit(habit);
+  return windowStreakForHabit(habit);
+}
+
+function progressLayoutFor(start: string, end: string): HabitProgressLayout {
+  const totalDays = diffDays(start, end) + 1;
+  if (totalDays === 1) return 'single-day';
+  return 'day-tiles';
+}
+
+function progressDisplayForPeriod(
+  habit: Habit,
+  actual: number,
+  required: number | null,
+  start: string,
+  end: string,
+  decision: ReturnType<typeof getPeriodDecisionState>,
+  hasReports = false
+): HabitProgressDisplay {
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const baseRatio = required && required > 0 ? actual / required : 0;
+  const layout = progressLayoutFor(start, end);
+  const periodStatus = {
+    start,
+    end,
+    actual,
+    required,
+    satisfied: decision.successDecided ? true : decision.failureDecided ? false : null
+  } as ReturnType<typeof getHabitPeriodStatus>;
+  const markers = layout === 'single-day' ? [] : buildPeriodMarkers(habit, start, end, periodStatus);
+
+  let tone: HabitCardTone = 'neutral';
+  let ratio = 0;
+  let overRatio = 0;
+  let isOverLimit = false;
+
+  if (required == null || required <= 0) {
+    tone = actual > 0 ? 'success' : 'neutral';
+    ratio = actual > 0 ? 1 : 0;
+  } else if (direction === 'at-most') {
+    if (decision.failureDecided) {
+      tone = 'error';
+      ratio = 1;
+      isOverLimit = true;
+    } else {
+      ratio = clamp01(baseRatio);
+      tone = ratio > 0
+        ? (decision.successDecided ? 'success' : 'warning')
+        : 'neutral';
+    }
+  } else {
+    ratio = clamp01(baseRatio);
+    if (decision.successDecided) {
+      tone = 'success';
+      overRatio = clamp01(baseRatio - 1);
+    } else if (decision.failureDecided) {
+      tone = 'error';
+    } else if (actual > 0) {
+      tone = 'warning';
+    }
+  }
+
+  const singleCheckAvoidSuccess = isSingleCheckHabit(habit)
+    && hasReports
+    && direction === 'at-most'
+    && required != null
+    && actual <= required;
+
+  if (singleCheckAvoidSuccess) {
+    tone = 'success';
+    ratio = 1;
+    overRatio = 0;
+    isOverLimit = false;
+  }
+
+  const ringDisplay = ringDisplayForHabit(habit, actual, required, decision, hasReports);
+
+  return {
+    layout,
+    rangeLabel: formatRangeLabel(start, end),
+    summaryLabel: formatProgressSummary(habit, actual, required),
+    ring: {
+      centerText: ringDisplay.centerText,
+      centerHint: ringDisplay.centerHint,
+      showCheck: ringDisplay.showCheck,
+      textTone: ringDisplay.textTone,
+      ratio,
+      overRatio,
+      tone,
+      excessTone: direction === 'at-least' ? 'success' : 'error',
+      isOverLimit
+    },
+    markers
+  };
+}
+
+function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgressDisplay {
+  const entries = entriesByHabit.value[habit.id] || [];
+  const status = getHabitPeriodStatus(habit, entries, referenceDate);
+  const decision = getPeriodDecisionState(habit, status);
+  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports);
+}
+
+type HabitClassification = {
+  key: HabitStatusKey;
+  label: string;
+  tone: HabitCardTone;
+  sortRank: number;
+  needsAttention: boolean;
+  sectionKey: HabitSectionKey;
+  sectionLabel: string;
+  sectionTone: HabitCardTone;
+  surfaceTone: HabitCardTone;
+};
+
+function classifyHabit(
+  habit: Habit,
+  entries: HabitEntry[],
+  currentStatus: ReturnType<typeof getHabitPeriodStatus>,
+  progress: HabitProgressDisplay
+): HabitClassification {
+  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
+  const isDaily = currentBounds.start === currentBounds.end;
+  const todayEntry = byDate.value[todayKey.value]?.[habit.id];
+  const direction = normalizeDirection(habit.currentConfig?.direction);
+  const hasTodayReport = hasEntryReport(todayEntry);
+  const decision = getPeriodDecisionState(habit, currentStatus);
+  const dueToday = (
+    isHabitScheduledOnDate(habit, todayKey.value)
+    && direction !== 'at-most'
+    && currentStatus.end === todayKey.value
+    && !decision.successDecided
+    && !decision.failureDecided
+  );
+
+  const makeClassification = (
+    key: HabitStatusKey,
+    label: string,
+    tone: HabitCardTone,
+    sectionKey: HabitSectionKey,
+    sectionLabel: string,
+    sectionTone: HabitCardTone
+  ): HabitClassification => ({
+    key,
+    label,
+    tone,
+    sortRank: sectionKey === 'due-today' ? 0 : sectionKey === 'current' ? 1 : 2,
+    needsAttention: sectionKey !== 'current',
+    sectionKey,
+    sectionLabel,
+    sectionTone,
+    surfaceTone: decision.successDecided ? 'success' : sectionKey === 'behind' ? 'error' : sectionKey === 'due-today' ? 'warning' : 'neutral'
+  });
+
+  if (direction === 'at-most') {
+    if (progress.ring.isOverLimit) {
+      return makeClassification('behind-goal', 'Over cap', 'error', 'behind', 'Behind', 'error');
+    }
+
+    if (decision.successDecided) {
+      return makeClassification('under-cap', 'Within limit', 'success', 'current', 'Current', 'neutral');
+    }
+
+    if (currentStatus.actual > 0) {
+      return makeClassification('at-risk', 'In progress', 'warning', 'current', 'Current', 'neutral');
+    }
+
+    return makeClassification('under-cap', isDaily && !hasTodayReport ? 'No entries' : 'No entries', 'neutral', 'current', 'Current', 'neutral');
+  }
+
+  if (decision.failureDecided) {
+    return makeClassification('behind-goal', 'Goal missed', 'error', 'behind', 'Behind', 'error');
+  }
+
+  if (decision.successDecided) {
+    return makeClassification('on-track', 'Goal met', 'success', 'current', 'Current', 'neutral');
+  }
+
+  if (dueToday) {
+    if (currentStatus.actual > 0) {
+      return makeClassification('at-risk', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
+    }
+    return makeClassification('not-logged-today', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
+  }
+
+  if (currentStatus.actual > 0) {
+    return makeClassification('at-risk', 'In progress', 'warning', 'current', 'Current', 'neutral');
+  }
+
+  if (isDaily && !hasTodayReport) {
+    return makeClassification('not-logged-today', 'No entries', 'neutral', 'current', 'Current', 'neutral');
+  }
+
+  return makeClassification('open-period', 'No entries', 'neutral', 'current', 'Current', 'neutral');
+}
+
+function buildHabitCard(habit: Habit): HabitCardSummary {
+  const entries = entriesByHabit.value[habit.id] || [];
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const progress = progressDisplayForPeriod(
+    habit,
+    currentStatus.actual,
+    currentStatus.required,
+    currentStatus.start,
+    currentStatus.end,
+    currentDecision,
+    currentStatus.hasReports
+  );
+  const classification = classifyHabit(habit, entries, currentStatus, progress);
+  // Give "Due today" a visible progress accent even at 0 progress.
+  if (classification.sectionKey === 'due-today' && progress.ring.tone === 'neutral') {
+    progress.ring.tone = 'warning';
+  }
+  const streak = streakForHabit(habit);
+  const historyItems = buildHistory(habit, entries);
+  const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
+  const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
+  const historyVisibleCount = historyItems.length;
+
+  return {
+    habit,
+    title: habit.title,
+    description: habit.description ?? null,
+    cadenceLabel: formatCadenceLabel(habit),
+    streak,
+    streakTone: streak > 0 ? 'warning' : 'neutral',
+    outlineTone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
+    statusKey: classification.key,
+    statusLabel: classification.label,
+    statusTone: classification.tone,
+    sortRank: classification.sortRank,
+    needsAttention: classification.needsAttention,
+    sectionKey: classification.sectionKey,
+    sectionLabel: classification.sectionLabel,
+    sectionTone: classification.sectionTone,
+    surfaceTone: classification.surfaceTone,
+    isBinaryGoal: isBinaryGoalHabit(habit),
+    progress,
+    historyLabel: 'History',
+    historyCountLabel: historyEmpty ? 'No history' : `${historySuccessCount}/${historyVisibleCount}`,
+    historyPeriodLabel: historyEmpty ? '' : historyPeriodLabelForCount(habit, historyVisibleCount),
+    historyEmpty,
+    historyItems,
+    primaryActionLabel: 'Log today'
+  };
+}
+
+const cards = computed(() => {
+  return activeHabits.value.map((habit) => buildHabitCard(habit));
+});
+
+const dueTodayCards = computed(() => cards.value.filter((card) => card.sectionKey === 'due-today'));
+const currentCards = computed(() => cards.value.filter((card) => card.sectionKey === 'current'));
+const behindCards = computed(() => cards.value.filter((card) => card.sectionKey === 'behind'));
+const flatCards = computed(() => cards.value);
+
+const sectionCards = computed(() => ([
+  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, cards: dueTodayCards.value },
+  { key: 'current' as const, title: 'Current', tone: 'neutral' as const, cards: currentCards.value },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
+]).filter((section) => section.cards.length));
+const bannerPills = computed(() => ([
+  { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
+  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
+]));
+
+const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
+const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
+  habitId: habit.id,
+  logged: hasEntryReport(byDate.value[todayKey.value]?.[habit.id])
+})));
+const loggedTodayCount = computed(() => loggedTodayStatuses.value.filter((item) => item.logged).length);
+const loggedTodayTotal = computed(() => loggedTodayStatuses.value.length);
+const loggedTodayDots = computed(() => {
+  const total = loggedTodayTotal.value;
+  const filled = loggedTodayCount.value;
+  return Array.from({ length: total }, (_, index) => index < filled);
+});
+const loggedTodayPercent = computed(() => {
+  if (!loggedTodayTotal.value) return 0;
+  return Math.floor((loggedTodayCount.value / loggedTodayTotal.value) * 100);
+});
+const useLoggedTodayFallback = computed(() => loggedTodayTotal.value > MAX_EXPLICIT_LOGGED_DOTS);
+const loggedTodayPercentageDots = computed(() => Math.max(0, Math.min(10, Math.floor(loggedTodayPercent.value / 10))));
+
+const sectionEnabled = computed(() => habitsSectionCollapse.value);
+const expandedBySection = {
+  'due-today': dueTodayExpanded,
+  current: currentExpanded,
+  behind: behindExpanded
+} as const;
+
+function bannerToneClass(tone: HabitCardTone): string {
+  if (tone === 'success') {
+    return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
+  }
+  if (tone === 'warning') {
+    return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--ui-text)]';
+  }
+  if (tone === 'error') {
+    return 'border-transparent bg-[var(--journal-red-bg)] text-[var(--ui-text)]';
+  }
+  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
+}
+
+function sectionHeaderClass(tone: HabitCardTone): string {
+  if (tone === 'warning') {
+    return 'text-[var(--habit-mark-warning)]';
+  }
+  if (tone === 'error') {
+    return 'text-[var(--habit-mark-error)]';
+  }
+  return 'text-muted';
+}
+
+function sectionAccentClass(tone: HabitCardTone): string {
+  if (tone === 'warning') return 'border-[color:var(--habit-count-warning-border)] bg-[color:var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]';
+  if (tone === 'error') return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
+  return 'border-[color:var(--habit-count-neutral-border)] bg-[color:var(--habit-count-neutral-bg)] text-[var(--habit-count-neutral-text)]';
+}
+
+watch(
+  () => entryPreloadRequests.value.map((request) => request.key).join('|'),
+  async () => {
+    const requests = entryPreloadRequests.value;
+    if (!requests.length) return;
+    await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
+  },
+  { immediate: true }
+);
+
+onMounted(async () => {
+  pageMounted.value = true;
+  const hasCachedHabits = activeHabits.value.length > 0;
+  if (hasCachedHabits) bootstrapped.value = true;
+  if (!hasCachedHabits) initialEntriesReady.value = true;
+
   const refreshPromise = habitsApi.refresh({ silent: hasCachedHabits });
   if (!hasCachedHabits) {
     await refreshPromise;
-  } else {
-    void refreshPromise;
-  }
-
-  // Kick off entries fetch; on first load this is what should keep the
-  // skeleton visible, but on view switches we want instant rendering.
-  void syncEntriesForWindow();
-});
-
-let entriesSyncTimer: ReturnType<typeof setTimeout> | null = null;
-watch(
-  () => [windowStart.value, clampedVisibleCount.value, habits.value.length] as const,
-  () => {
-    if (entriesSyncTimer) clearTimeout(entriesSyncTimer);
-    // Slight debounce so rapid left/right paging doesn't spam the API.
-    entriesSyncTimer = setTimeout(() => {
-      void syncEntriesForWindow();
-    }, 60);
-  },
-  { flush: 'post' }
-);
-
-watch(loading, async (isLoading, wasLoading) => {
-  if (isLoading || !wasLoading) return;
-  await nextTick();
-  const el = timelineRef.value;
-  if (!el) {
-    timelineMeasured.value = true;
+    bootstrapped.value = true;
     return;
   }
-  const width = el.getBoundingClientRect().width;
-  recomputeVisibleCount(width, { force: true });
-}, { flush: 'post' });
+
+  void refreshPromise;
+});
 
 watch(
-  () => [habitsLoading.value, habits.value.length, entriesPrimedForHabits.value, timelineMeasured.value] as const,
-  ([isHabitsLoading, habitCount, primed, measured]) => {
-    if (firstLoadComplete.value) return;
-    if (isHabitsLoading) return;
-    if (!measured) return;
-    if (habitCount === 0) {
-      firstLoadComplete.value = true;
-      return;
-    }
-    if (primed) {
-      firstLoadComplete.value = true;
+  () => [habitsLoading.value, entriesPrimedForHabits.value, activeHabits.value.length] as const,
+  ([isHabitsLoading, entriesPrimed, habitCount]) => {
+    if (!bootstrapped.value && !isHabitsLoading) bootstrapped.value = true;
+    if (activeHabits.value.length === 0 && !isHabitsLoading) bootstrapped.value = true;
+    if (!initialEntriesReady.value && !isHabitsLoading && (habitCount === 0 || entriesPrimed)) {
+      initialEntriesReady.value = true;
     }
   },
   { immediate: true }
 );
 
-onBeforeMount(() => {
-  // For a fresh session (full reload / first visit), pin the window so
-  // that the header row includes today. When navigating away and back
-  // within the same session, preserve the previous windowStart instead.
-  if (timelineInitialised.value) return;
-  ensureWindowPinnedToToday();
-  timelineInitialised.value = true;
-});
-
-watch(
-  () => allDays.value.slice(),
-  async () => {
-    await syncEntriesForWindow();
-    if (timelineRef.value) {
-      recomputeVisibleCount(
-        timelineRef.value.getBoundingClientRect().width,
-        { force: true }
-      );
-    }
-  }
-);
-
-onBeforeUnmount(() => {
-  if (resizeObserver && timelineRef.value) {
-    resizeObserver.unobserve(timelineRef.value);
-  }
-  resizeObserver?.disconnect();
-  resizeObserver = null;
-});
-
-const tileStateFor = (habit: Habit, date: string): HabitTileState => {
-  const entry = byDate.value[date]?.[habit.id];
-  return getHabitDayTileState(habit, entry, date, todayKey.value);
-};
-
-const formatHabitDayTooltip = (habit: Habit, date: string): string | null => {
-  const config = habit.currentConfig;
-  if (!config) return null;
-
-  const entry = byDate.value[date]?.[habit.id];
-  const labelDate = formatDayLabel(date);
-  const hasReport = entry != null && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null);
-  const isPast = date < todayKey.value;
-  const missedIsNotDone = habit.missedEntryMode === 'not-done';
-
-  // Once-per-day boolean habits use done / not done / unreported tooltips.
-  if (config.trackingMode === 'boolean' && config.boolean?.oncePerDay) {
-    if (!hasReport) {
-      if (isPast && missedIsNotDone) return `Not done on ${labelDate}`;
-      return `Unreported on ${labelDate}`;
-    }
-    return (entry.valueCount ?? 0) > 0 ? `Done on ${labelDate}` : `Not done on ${labelDate}`;
-  }
-
-  // For missing entries that should be treated as neutral (or days that are not
-  // yet in the past), prefer an explicit unreported tooltip rather than showing
-  // "0 / goal".
-  if (!hasReport && (!isPast || !missedIsNotDone)) {
-    return `Unreported on ${labelDate}`;
-  }
-
-  // For single-day cadence, show progress vs goal (when available).
-  if (!usesMultiDayCadence(habit)) {
-    const state = getHabitDayTileState(habit, entry, date, todayKey.value);
-    const actual = (() => {
-      if (config.trackingMode === 'boolean' && config.boolean) return entry?.valueCount ?? 0;
-      if (config.trackingMode === 'measured' && config.measured) {
-        const m = config.measured;
-        if (m.category === 'count') return entry?.valueCount ?? 0;
-        if (m.category === 'time') {
-          const fmt = String(m.timeFormat ?? '').toLowerCase();
-          if (fmt === 'minutes' || fmt === 'hours') return (entry?.valueNumber ?? 0) * (fmt === 'minutes' ? 60 : 3600);
-          const parts = entry?.valueParts || {};
-          const hh = (parts as any).hh ?? 0;
-          const mm = (parts as any).mm ?? 0;
-          const ss = (parts as any).ss ?? 0;
-          return hh * 3600 + mm * 60 + ss;
-        }
-        return entry?.valueNumber ?? 0;
-      }
-      return 0;
-    })();
-
-    const required = (() => {
-      if (config.trackingMode === 'boolean' && config.boolean) return config.boolean.count || 1;
-      if (config.trackingMode === 'measured' && config.measured) {
-        const m = config.measured;
-        if (m.category === 'time') {
-          const fmt = String(m.timeFormat ?? '').toLowerCase();
-          if (fmt === 'minutes') return (m.goalValue ?? 0) * 60;
-          if (fmt === 'hours') return (m.goalValue ?? 0) * 3600;
-          if (m.goalParts) {
-            const hh = m.goalParts.hh ?? 0;
-            const mm = m.goalParts.mm ?? 0;
-            const ss = m.goalParts.ss ?? 0;
-            return hh * 3600 + mm * 60 + ss;
-          }
-          return null;
-        }
-        if (m.category === 'count') return m.everyCount ?? null;
-        return m.goalValue ?? null;
-      }
-      return null;
-    })();
-
-    const progress = formatProgressText(config, actual, required);
-    if (progress) return `${progress} on ${labelDate}`;
-    // Fallback to original wording if goal isn't well-defined.
-    if (state && config.trackingMode === 'boolean') {
-      const count = entry?.valueCount ?? 0;
-      const timesLabel = count === 1 ? 'time' : 'times';
-      return `${count} ${timesLabel} on ${labelDate}`;
-    }
-  }
-
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    const count = entry?.valueCount ?? 0;
-    const timesLabel = count === 1 ? 'time' : 'times';
-      return `${count} ${timesLabel} on ${labelDate}`;
-    }
-
-  if (config.trackingMode === 'measured' && config.measured) {
-    const m = config.measured;
-
-    if (m.category === 'time') {
-      const fmt = (m.timeFormat || '').toLowerCase();
-      let valueText: string;
-
-      if (fmt === 'minutes' || fmt === 'hours') {
-        const unit = m.unit || (fmt === 'minutes' ? 'min' : 'hr');
-        const v = entry?.valueNumber ?? 0;
-        valueText = formatTimeValueShort(v, unit);
-      } else {
-        const parts = entry?.valueParts || {};
-        valueText = formatTimePartsSmart(parts, fmt);
-      }
-
-      return `${valueText} on ${labelDate}`;
-    }
-
-    if (m.category === 'count') {
-      const count = entry?.valueCount ?? 0;
-      const singular = m.countLabelSingular || 'time';
-      const plural = m.countLabelPlural || 'times';
-      const label = count === 1 ? singular : plural;
-      return `${count} ${label} on ${labelDate}`;
-    }
-
-    const unit = m.unit || m.goalUnit || '';
-    const v = entry?.valueNumber ?? 0;
-    const unitPart = unit ? ` ${unit}` : '';
-    return `${v}${unitPart} on ${labelDate}`;
-  }
-
-  return null;
-};
-
-const formatHabitPeriodTooltip = (habit: Habit, span: HabitPeriodSpan): string | null => {
-  const cfg = habit.currentConfig;
-  if (!cfg) return null;
-
-  const required = span.required ?? null;
-  const actual = span.actual ?? 0;
-  const progress = formatProgressText(cfg, actual, required);
-  if (!progress) return null;
-  return `${progress} for ${formatRangeLabel(span.start, span.end)}`;
-};
-
-const isMeasureStyleHabit = (habit: Habit): boolean => {
-  const config = habit.currentConfig;
-  if (!config) return false;
-  if (config.trackingMode !== 'measured' || !config.measured) return false;
-  return config.measured.category !== 'count';
-};
-
-const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-
-const countFillFor = (habit: Habit, date: string): number => {
-  const config = habit.currentConfig;
-  if (!config) return 0;
-
-  const entry = byDate.value[date]?.[habit.id];
-  const actual = entry?.valueCount ?? 0;
-
-  const required = (() => {
-    if (config.trackingMode === 'boolean' && config.boolean) return config.boolean.count || 1;
-    if (config.trackingMode === 'measured' && config.measured && config.measured.category === 'count') {
-      return config.measured.everyCount ?? null;
-    }
-    return null;
-  })();
-  if (required == null || required <= 0) return actual > 0 ? 1 : 0;
-
-  const dir = normalizeGoalDirection(config.direction);
-  if (dir === 'at-most') {
-    const ratio = actual / required;
-    return ratio <= 1 ? clamp01(ratio) : clamp01(ratio - 1);
-  }
-  // at-least
-  return clamp01(actual / required);
-};
-
-const countShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
-  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-  if (dir === 'at-least') return color === 'warning';
-  // at-most: show usage progress within the limit, and overage progress when exceeded.
-  return color === 'success' || color === 'error';
-};
-
-const normalizeGoalDirection = (dir: unknown): 'at-least' | 'at-most' => {
-  const raw = String(dir ?? '').toLowerCase().replace(/_/g, '-').trim();
-  return raw.includes('most') ? 'at-most' : 'at-least';
-};
-
-const measureTextClass = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'text-[var(--journal-green-text)]';
-  if (color === 'warning') return 'text-[var(--journal-yellow-text)]';
-  if (color === 'error') return 'text-[var(--journal-red-text)]';
-  return 'text-[var(--journal-neutral-fg)]';
-};
-
-const measureShowsProgress = (habit: Habit, color: HabitTileState['color']): boolean => {
-  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-  if (dir === 'at-least') return color === 'warning';
-  // at-most: show usage progress within the limit, and overage progress when exceeded.
-  return color === 'success' || color === 'error';
-};
-
-const measureBandClass = (habit: Habit, color: HabitTileState['color']) => {
-  void habit;
-  void color;
-  return 'bg-transparent';
-};
-
-const todayRingClass = (isToday: boolean) => (isToday ? '' : '');
-
-type HabitPeriodSpan = {
-  startIndex: number;
-  endIndex: number;
-  start: string;
-  end: string;
-  color: HabitTileState['color'];
-  fill: number;
-  actual: number;
-  required?: number | null;
-  hasReports: boolean;
-  exceeded?: boolean;
-  partialLeft?: boolean;
-  partialRight?: boolean;
-};
-
-const usesMultiDayCadence = (habit: Habit): boolean => {
-  const config = habit.currentConfig;
-  if (!config) return false;
-
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    const interval = config.boolean.interval || 1;
-    const unit = config.boolean.unit || 'day';
-    return unit !== 'day' || interval > 1;
-  }
-
-  if (config.trackingMode === 'measured' && config.measured) {
-    const interval = config.measured.cadenceInterval || 1;
-    const unit = config.measured.cadenceUnit || 'day';
-    return unit !== 'day' || interval > 1;
-  }
-
-  return false;
-};
-
-const habitPeriodSpans = (habit: Habit): HabitPeriodSpan[] => {
-  if (!usesMultiDayCadence(habit)) return [];
-
-  const days = visibleDays.value;
-  if (!days.length) return [];
-
-  const entries = entriesByHabit.value[habit.id] || [];
-  const firstVisible = days[0];
-  const lastVisible = days[days.length - 1];
-  if (!firstVisible || !lastVisible) return [];
-  const spans: HabitPeriodSpan[] = [];
-  const hasReportsCache = new Map<string, boolean>();
-
-  let current: HabitPeriodSpan | null = null;
-
-  for (let idx = 0; idx < days.length; idx++) {
-    const dateKey = days[idx];
-    if (!dateKey) continue;
-
-    // Skip days outside the habit's active window.
-    if (dateKey < habit.startDate || (habit.endDate && dateKey > habit.endDate)) {
-      continue;
-    }
-
-    const visual = getHabitPeriodStackState(habit, entries, dateKey, todayKey.value);
-    const { start, end, color, fill, actual, exceeded, required } = visual;
-
-    const cacheKey = `${start}:${end}`;
-    const hasReports =
-      hasReportsCache.get(cacheKey) ??
-      (() => {
-        const v =
-          entries.some(
-            (e) =>
-              e.entryDate >= start &&
-              e.entryDate <= end &&
-              (e.valueCount != null || e.valueNumber != null || e.valueParts != null)
-          );
-        hasReportsCache.set(cacheKey, v);
-        return v;
-      })();
-
-    if (
-      !current ||
-      current.start !== start ||
-      current.end !== end ||
-      current.color !== color
-    ) {
-      if (current) {
-        spans.push(current);
-      }
-      const partialLeft: boolean = start < firstVisible;
-      const partialRight: boolean = end > lastVisible;
-      current = {
-        startIndex: idx,
-        endIndex: idx,
-        start,
-        end,
-        color,
-        fill,
-        actual,
-        required,
-        hasReports,
-        exceeded,
-        partialLeft,
-        partialRight
-      };
-    } else {
-      current.endIndex = idx;
-    }
-  }
-
-  if (current) {
-    spans.push(current);
-  }
-
-  return spans;
-};
-
-const groupBandClass = (span: HabitPeriodSpan) => {
-  void span;
-  return 'bg-transparent';
-};
-
-const spanForIndex = (habit: Habit, index: number): HabitPeriodSpan | null => {
-  const spans = spansForHabit(habit);
-  if (!spans.length) return null;
-  return spans.find((span) => index >= span.startIndex && index <= span.endIndex) ?? null;
-};
-
-const tileStateForUi = (habit: Habit, date: string, index: number): HabitTileState => {
-  const base = tileStateFor(habit, date);
-  const span = spanForIndex(habit, index);
-  if (!span) return base;
-  if (span.color === 'neutral') return base;
-
-  const entry = byDate.value[date]?.[habit.id];
-  const hasReport =
-    entry != null && (entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null);
-  const shouldImputeZeroBadge =
-    !hasReport && span.actual > 0 && base.badge == null && !isMeasureStyleHabit(habit);
-
-  return {
-    ...base,
-    color: span.color,
-    badge: base.badge ?? (shouldImputeZeroBadge ? '0' : null)
-  };
-};
-
-const RING_RADIUS = 45;
-const RING_CIRC = 2 * Math.PI * RING_RADIUS;
-const ringDashStyle = (fill: number | undefined) => {
-  const f = clamp01(fill ?? 0);
-  return {
-    strokeDasharray: `${RING_CIRC}`,
-    strokeDashoffset: `${RING_CIRC * (1 - f)}`
-  };
-};
-
-// Fill-style progress is rendered as a bottom-to-top fill (more intuitive "fill up"
-// metaphor than a sector slice at this tile size).
-const tileFillClipIdFor = (habitId: string, dateKey: string) =>
-  `habit-tile-fill-${habitId}-${dateKey}`.replace(/[^a-zA-Z0-9_-]/g, '');
-const tileFillClipUrlFor = (habitId: string, dateKey: string) => `url(#${tileFillClipIdFor(habitId, dateKey)})`;
-const tileFillClipY = (fill: number | undefined) => {
-  const f = clamp01(fill ?? 0);
-  return 100 - (f * 100);
-};
-const tileFillClipH = (fill: number | undefined) => {
-  const f = clamp01(fill ?? 0);
-  return f * 100;
-};
-
-const BAND_OVERHANG_PX = 7; // extra width beyond end rings (px per side)
-const BAND_OPEN_OVERHANG_PX = 16; // extra overhang when the band is open-ended (partial/future)
-
-const bandLeftOpen = (span: HabitPeriodSpan): boolean => {
-  if (span.partialLeft) return true;
-  return false;
-};
-
-const bandRightOpen = (span: HabitPeriodSpan): boolean =>
-  !!span.partialRight || span.end > todayKey.value;
-
-const bandOverhangLeftPx = (span: HabitPeriodSpan) => (bandLeftOpen(span) ? BAND_OPEN_OVERHANG_PX : BAND_OVERHANG_PX);
-const bandOverhangRightPx = (span: HabitPeriodSpan) => (bandRightOpen(span) ? BAND_OPEN_OVERHANG_PX : BAND_OVERHANG_PX);
-
-const bandBoxWidthPx = (span: HabitPeriodSpan): number => {
-  const days = Math.max(1, span.endIndex - span.startIndex + 1);
-  const base = days * DAY_WIDTH_PX + Math.max(0, days - 1) * DAY_GAP_PX;
-  return base + bandOverhangLeftPx(span) + bandOverhangRightPx(span);
-};
-
-const bandBoxStyle = (span: HabitPeriodSpan) => {
-  const leftOver = bandOverhangLeftPx(span);
-  const rightOver = bandOverhangRightPx(span);
-  const shiftPx = (rightOver - leftOver) / 2;
-  return {
-    left: shiftPx === 0 ? '50%' : `calc(50% + ${shiftPx}px)`,
-    width: `${bandBoxWidthPx(span)}px`,
-    transform: 'translate(-50%, -50%)'
-  };
-};
-
-const bandOutlineClass = (span: HabitPeriodSpan): string => {
-  const leftOpen = bandLeftOpen(span);
-  const rightOpen = bandRightOpen(span);
-
-  if (leftOpen && rightOpen) return 'border-l-0 border-r-0';
-  if (leftOpen) return 'border-l-0';
-  if (rightOpen) return 'border-r-0';
-  return '';
-};
-
-const bandOutlineStyle = (span: HabitPeriodSpan) => {
-  const outlineColor = (() => {
-    // Use journal card background tokens so band outlines feel consistent.
-    if (span.color === 'success') return 'color-mix(in srgb, var(--journal-green-bg) 65%, transparent)';
-    // Bands are binary (met vs unmet); treat warning like error.
-    if (span.color === 'warning' || span.color === 'error') return 'color-mix(in srgb, var(--journal-red-bg) 65%, transparent)';
-    return 'color-mix(in srgb, var(--journal-neutral-bg) 65%, var(--ui-border))';
-  })();
-
-  return { borderColor: outlineColor };
-};
-
-const tileContributesToBand = (habit: Habit, date: string): boolean =>
-  entryHasPositiveProgress(byDate.value[date]?.[habit.id]);
-
-const bandFillClass = (span: HabitPeriodSpan): string => {
-  const leftOpen = bandLeftOpen(span);
-  const rightOpen = bandRightOpen(span);
-
-  // Match the same edge semantics as the previous band indicator:
-  // open edges stay square so the period reads as continuing off-screen/future.
-  if (leftOpen && rightOpen) return 'rounded-none';
-  if (leftOpen) return 'rounded-r-md rounded-l-none';
-  if (rightOpen) return 'rounded-l-md rounded-r-none';
-  return 'rounded-md';
-};
-
-const bandFillStyle = (span: HabitPeriodSpan) => {
-  // Bands are binary: goal met (green) vs unmet (red). Neutral remains neutral.
-  if (span.color === 'success') return { background: 'var(--habit-period-success-bg)' };
-  if (span.color === 'warning') return { background: 'var(--habit-period-error-bg)' };
-  if (span.color === 'error') return { background: 'var(--habit-period-error-bg)' };
-  return { background: 'color-mix(in srgb, var(--habit-period-neutral) 30%, transparent)' };
-};
-
-const ringFillStroke = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'var(--habit-tile-success-bg)';
-  if (color === 'warning') return 'var(--habit-tile-warning-bg)';
-  if (color === 'error') return 'var(--habit-tile-error-bg)';
-  return 'var(--habit-tile-neutral-bg)';
-};
-
-const ringAltStroke = (color: HabitTileState['color']) => {
-  if (color === 'success') return 'var(--habit-period-success-bg)';
-  if (color === 'warning') return 'var(--habit-period-warning-bg)';
-  if (color === 'error') return 'var(--habit-period-error-bg)';
-  return 'var(--ui-border)';
-};
-
-const isBinaryAtMostGoal = (habit: Habit | null | undefined): boolean => {
-  const cfg = habit?.currentConfig;
-  if (!cfg) return false;
-  if (normalizeGoalDirection(cfg.direction) !== 'at-most') return false;
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) return (cfg.boolean.count || 1) <= 1;
-  if (cfg.trackingMode === 'measured' && cfg.measured && cfg.measured.category === 'count') {
-    return (cfg.measured.everyCount || 1) <= 1;
-  }
-  return false;
-};
-
-const isOncePerDayCompletionHabit = (habit: Habit | null | undefined): boolean => {
-  const cfg = habit?.currentConfig;
-  if (!cfg) return false;
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) return Boolean(cfg.boolean.oncePerDay);
-  return false;
-};
-
-const ringTrackStroke = (habit: Habit | null | undefined, color: HabitTileState['color']) => {
-  if (color === 'neutral') return 'var(--ui-border)';
-  const dir = normalizeGoalDirection(habit?.currentConfig?.direction);
-  if (dir === 'at-most') {
-    // For binary "at-most 1" goals, keep success rings on the primary color
-    // even when the progress fill is 0, avoiding a secondary/alternate track.
-    if (color === 'success' && isBinaryAtMostGoal(habit)) return ringFillStroke(color);
-    if (color === 'success') return 'var(--habit-period-success-bg)';
-    if (color === 'warning') return 'var(--habit-period-warning-bg)';
-    if (color === 'error') return 'var(--habit-period-error-bg)';
-  }
-  if (dir === 'at-least') {
-    // Two-tone for yellow: use the warning background as the "remaining" segment.
-    if (color === 'warning') return 'var(--habit-period-warning-bg)';
-  }
-  return 'var(--ui-border)';
-};
-
-const tileUsesAtMostProgressRing = (habit: Habit, date: string, index: number): boolean => {
-  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-most') return false;
-
-  const color = tileRingColorFor(habit, date, index);
-  if (color !== 'success' && color !== 'error') return false;
-
-  const rawFill = clamp01(tileRingFillFor(habit, date, index));
-  return rawFill > 0 && rawFill < 1;
-};
-
-const tileAtMostSingleDayRatioFor = (habit: Habit, date: string, index: number): number | null => {
-  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-most') return null;
-  if (spanForIndex(habit, index)) return null;
-  const cfg = habit.currentConfig;
-  if (!cfg) return null;
-  if (date < habit.startDate || (habit.endDate && date > habit.endDate)) return null;
-  if (date > todayKey.value) return null;
-
-  const entry = byDate.value[date]?.[habit.id];
-  const hasReport = hasEntryReport(entry);
-  // Don't show "at-most progress rings" for purely neutral/unreported days.
-  // (Prevents the empty two-tone ring appearance across the whole timeline.)
-  if (!hasReport && !(date < todayKey.value && habit.missedEntryMode === 'not-done')) return null;
-
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    if (cfg.boolean.oncePerDay) return null;
-    const required = cfg.boolean.count || 1;
-    if (required <= 0) return null;
-    const actual = entry?.valueCount ?? 0;
-    return actual / required;
-  }
-
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    const m = cfg.measured;
-    if (m.category === 'count') {
-      const required = m.everyCount ?? null;
-      if (!required || required <= 0) return null;
-      const actual = entry?.valueCount ?? 0;
-      return actual / required;
-    }
-
-    const goal = (() => {
-      if (m.category === 'time') {
-        const fmt = String(m.timeFormat ?? '').toLowerCase();
-        if (fmt === 'minutes') return (m.goalValue ?? 0) * 60;
-        if (fmt === 'hours') return (m.goalValue ?? 0) * 3600;
-        const parts = m.goalParts as any;
-        if (!parts) return null;
-        const hh = Number(parts.hh ?? 0);
-        const mm = Number(parts.mm ?? 0);
-        const ss = Number(parts.ss ?? 0);
-        return hh * 3600 + mm * 60 + ss;
-      }
-      return m.goalValue ?? null;
-    })();
-    if (goal == null || goal <= 0) return null;
-
-    const actual = (() => {
-      if (!entry) return 0;
-      if (m.category === 'time') {
-        const fmt = String(m.timeFormat ?? '').toLowerCase();
-        if (fmt === 'minutes') return (entry.valueNumber ?? 0) * 60;
-        if (fmt === 'hours') return (entry.valueNumber ?? 0) * 3600;
-        const parts = entry.valueParts as any;
-        const hh = Number(parts?.hh ?? 0);
-        const mm = Number(parts?.mm ?? 0);
-        const ss = Number(parts?.ss ?? 0);
-        if (!parts && entry.valueNumber != null) return entry.valueNumber;
-        return hh * 3600 + mm * 60 + ss;
-      }
-      return entry.valueNumber ?? 0;
-    })();
-
-    return actual / goal;
-  }
-
-  return null;
-};
-
-const tileAtMostSingleDayShowRing = (habit: Habit, date: string, index: number): boolean => {
-  if (!habitsShowProgressRings.value) return false;
-  return (tileAtMostSingleDayRatioFor(habit, date, index) ?? 0) > 0;
-};
-
-const tileAtMostSingleDayIsExceeded = (habit: Habit, date: string, index: number): boolean => {
-  const ratio = tileAtMostSingleDayRatioFor(habit, date, index);
-  return ratio != null && ratio > 1;
-};
-
-const tileAtMostSingleDayTrackStroke = (habit: Habit, date: string, index: number): string =>
-  tileAtMostSingleDayIsExceeded(habit, date, index)
-    ? 'var(--habit-period-error-bg)'
-    : 'var(--habit-period-success-bg)';
-
-const tileAtMostSingleDayProgressStroke = (habit: Habit, date: string, index: number): string =>
-  tileAtMostSingleDayIsExceeded(habit, date, index)
-    ? 'var(--habit-tile-error-bg)'
-    : 'var(--habit-tile-success-bg)';
-
-const tileAtMostSingleDayProgressFillFor = (habit: Habit, date: string, index: number): number => {
-  const ratio = tileAtMostSingleDayRatioFor(habit, date, index);
-  if (ratio == null) return 0;
-  // Two-tone: progress is primary color, remainder is the alternate track.
-  // When exceeded, show only the 100–200% range.
-  if (!habitsShowProgressRings.value) return 1;
-  return clamp01(ratio > 1 ? ratio - 1 : ratio);
-};
-
-const tileAtLeastSingleDayRatioFor = (habit: Habit, date: string, index: number): number | null => {
-  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-least') return null;
-  if (spanForIndex(habit, index)) return null;
-  const cfg = habit.currentConfig;
-  if (!cfg) return null;
-  if (date < habit.startDate || (habit.endDate && date > habit.endDate)) return null;
-  if (date > todayKey.value) return null;
-
-  const entry = byDate.value[date]?.[habit.id];
-  if (!hasEntryReport(entry)) return null;
-
-  // Count-like (boolean multi-count or measured count)
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    if (cfg.boolean.oncePerDay) return null;
-    const required = cfg.boolean.count || 1;
-    if (required <= 0) return null;
-    const actual = entry?.valueCount ?? 0;
-    return actual / required;
-  }
-
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    const m = cfg.measured;
-    if (m.category === 'count') {
-      const required = m.everyCount ?? null;
-      if (!required || required <= 0) return null;
-      const actual = entry?.valueCount ?? 0;
-      return actual / required;
-    }
-
-    const goal = (() => {
-      if (m.category === 'time') {
-        const fmt = String(m.timeFormat ?? '').toLowerCase();
-        if (fmt === 'minutes') return (m.goalValue ?? 0) * 60;
-        if (fmt === 'hours') return (m.goalValue ?? 0) * 3600;
-        const parts = m.goalParts as any;
-        if (!parts) return null;
-        const hh = Number(parts.hh ?? 0);
-        const mm = Number(parts.mm ?? 0);
-        const ss = Number(parts.ss ?? 0);
-        return hh * 3600 + mm * 60 + ss;
-      }
-      return m.goalValue ?? null;
-    })();
-    if (goal == null || goal <= 0) return null;
-
-    const actual = entryActualForTile(habit, entry);
-    return actual / goal;
-  }
-
-  return null;
-};
-
-const tileAtLeastSingleDayIsExceeded = (habit: Habit, date: string, index: number): boolean => {
-  if (!habitsShowProgressRings.value) return false;
-  const ratio = tileAtLeastSingleDayRatioFor(habit, date, index);
-  return ratio != null && ratio > 1;
-};
-
-const tileAtLeastSingleDayOverFillFor = (habit: Habit, date: string, index: number): number => {
-  const ratio = tileAtLeastSingleDayRatioFor(habit, date, index);
-  if (ratio == null) return 0;
-  return clamp01(Math.max(0, ratio - 1));
-};
-
-const entryActualForTile = (habit: Habit, entry: HabitEntry | undefined | null): number => {
-  if (!entry) return 0;
-  const cfg = habit.currentConfig;
-  if (!cfg) return 0;
-
-  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
-    return entry.valueCount ?? 0;
-  }
-
-  if (cfg.trackingMode === 'measured' && cfg.measured) {
-    const m = cfg.measured;
-    if (m.category === 'count') return entry.valueCount ?? 0;
-    if (m.category === 'time') {
-      const fmt = String(m.timeFormat ?? '').toLowerCase();
-      if (fmt === 'minutes') return (entry.valueNumber ?? 0) * 60;
-      if (fmt === 'hours') return (entry.valueNumber ?? 0) * 3600;
-      const parts = entry.valueParts as any;
-      const hh = Number(parts?.hh ?? 0);
-      const mm = Number(parts?.mm ?? 0);
-      const ss = Number(parts?.ss ?? 0);
-      if (!parts && entry.valueNumber != null) return entry.valueNumber;
-      return hh * 3600 + mm * 60 + ss;
-    }
-    return entry.valueNumber ?? 0;
-  }
-
-  return 0;
-};
-
-type AtMostCadenceTileRing = null | {
-  kind: 'warning' | 'error';
-  fill: number;
-};
-
-const tileAtMostCadenceRingFor = (habit: Habit, date: string, index: number): AtMostCadenceTileRing => {
-  const span = spanForIndex(habit, index);
-  if (!span) return null;
-  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-most') return null;
-  // Once-per-day completion habits should not use yellow cadence progress rings.
-  if (isOncePerDayCompletionHabit(habit)) return null;
-  if (date > todayKey.value) return null;
-
-  const required = span.required ?? null;
-  if (required == null || required <= 0) return null;
-
-  const entry = byDate.value[date]?.[habit.id];
-  const hasReport = hasEntryReport(entry);
-  const actual = hasReport ? entryActualForTile(habit, entry) : 0;
-
-  // Only draw a cadence progress ring on days with a non-zero report.
-  if (!(actual > 0)) return null;
-
-  const ratio = actual / required;
-  const groupFailed = span.color === 'error' || !!span.exceeded;
-
-  // If a single day exceeds the cadence max, always render as 100–200% error.
-  if (ratio > 1) return { kind: 'error', fill: clamp01(ratio - 1) };
-
-  // Within the max: color depends on the cadence outcome.
-  return { kind: groupFailed ? 'error' : 'warning', fill: clamp01(ratio) };
-};
-
-const tileAtMostCadenceShowRing = (habit: Habit, date: string, index: number): boolean =>
-  tileAtMostCadenceRingFor(habit, date, index) != null;
-
-const tileAtMostCadenceTrackStroke = (habit: Habit, date: string, index: number): string => {
-  const ring = tileAtMostCadenceRingFor(habit, date, index);
-  if (!ring) return 'var(--ui-border)';
-  return ring.kind === 'error' ? 'var(--habit-period-error-bg)' : 'var(--habit-period-warning-bg)';
-};
-
-const tileAtMostCadenceProgressStroke = (habit: Habit, date: string, index: number): string => {
-  const ring = tileAtMostCadenceRingFor(habit, date, index);
-  if (!ring) return 'var(--ui-border)';
-  return ring.kind === 'error' ? 'var(--habit-tile-error-bg)' : 'var(--habit-tile-warning-bg)';
-};
-
-const tileAtMostCadenceFillFor = (habit: Habit, date: string, index: number): number =>
-  habitsShowProgressRings.value ? (tileAtMostCadenceRingFor(habit, date, index)?.fill ?? 0) : (tileAtMostCadenceRingFor(habit, date, index) ? 1 : 0);
-
-const tileAtLeastCadenceFillFor = (habit: Habit, date: string, index: number): number => {
-  const span = spanForIndex(habit, index);
-  if (!span) return 0;
-  if (normalizeGoalDirection(habit.currentConfig?.direction) !== 'at-least') return 0;
-  if (date > todayKey.value) return 0;
-
-  const required = span.required ?? null;
-  if (required == null || required <= 0) return 0;
-
-  const entry = byDate.value[date]?.[habit.id];
-  if (!hasEntryReport(entry)) return 0;
-
-  const actual = entryActualForTile(habit, entry);
-  if (!(actual > 0)) return 0;
-
-  return clamp01(actual / required);
-};
-
-const tileRingTrackStroke = (habit: Habit, date: string, index: number) => {
-  const color = tileRingColorFor(habit, date, index);
-  // Special-case: for "at-most 1" binary goals, an error tile can have 0 fill
-  // (no progress segment). In that case, use the primary red so the ring doesn't
-  // look like an alternate "track-only" outline.
-  if (
-    normalizeGoalDirection(habit.currentConfig?.direction) === 'at-most' &&
-    color === 'error' &&
-    isBinaryAtMostGoal(habit) &&
-    clamp01(tileRingFillFor(habit, date, index)) === 0
-  ) {
-    return ringFillStroke(color);
-  }
-  // At-most progress rings swap primary/alternate colors:
-  // track becomes the primary solid color, and progress uses the lighter alt color.
-  if (tileUsesAtMostProgressRing(habit, date, index)) return ringFillStroke(color);
-  return ringTrackStroke(habit, color);
-};
-
-const tileRingProgressStroke = (habit: Habit, date: string, index: number) => {
-  const color = tileRingColorFor(habit, date, index);
-  if (tileUsesAtMostProgressRing(habit, date, index)) return ringAltStroke(color);
-  return ringFillStroke(color);
-};
-
-const ringEffectiveFill = (
-  habit: Habit,
-  color: HabitTileState['color'],
-  rawFill: number | undefined,
-  options: { invertAtMostSuccess?: boolean } = {}
-) => {
-  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-  const f = clamp01(rawFill ?? 0);
-  const invertAtMostSuccess = options.invertAtMostSuccess ?? false;
-  // Optional inversion for at-most success (unused in current UI).
-  if (invertAtMostSuccess && dir === 'at-most' && color === 'success') return clamp01(1 - f);
-  return f;
-};
-
-const missingDayRingColorFor = (
-  habit: Habit,
-  date: string,
-  entry: HabitEntry | undefined | null
-): HabitTileState['color'] | null => {
-  if (hasEntryReport(entry)) return null;
-  if (date >= todayKey.value) return null;
-  if (date < habit.startDate || (habit.endDate && date > habit.endDate)) return null;
-
-  // Neutral-missed mode: keep unreported days visually neutral.
-  if (habit.missedEntryMode !== 'not-done') return 'neutral';
-
-  // Not-done-missed mode: treat missed past days as an implicit failure/success,
-  // depending on goal direction.
-  const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-  if (dir === 'at-most') return 'success';
-  if (dir === 'at-least') return 'error';
-  return 'neutral';
-};
-
-const tileRingColorFor = (habit: Habit, date: string, index: number): HabitTileState['color'] => {
-  const entry = byDate.value[date]?.[habit.id];
-  const span = spanForIndex(habit, index);
-  const spanHasReports = !!span?.hasReports;
-  const hasReport = hasEntryReport(entry);
-  const hasPositive = entryHasPositiveProgress(entry);
-
-  // Cadence rule: if at least one day in the cadence has been reported, then
-  // missing days in that cadence are treated as implicit 0 (never neutral).
-  if (!spanHasReports) {
-    const missingColor = missingDayRingColorFor(habit, date, entry);
-    if (missingColor) return missingColor;
-  }
-
-  if (span) {
-    const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-
-    if (dir === 'at-most') {
-      const hasReportEffective = hasReport || (spanHasReports && date < todayKey.value);
-      const contributed = tileContributesToBand(habit, date);
-      const groupFailed = span.color === 'error' || !!span.exceeded;
-
-      if (groupFailed) {
-        // Cadence violated: render red rings for all past days (including 0/unreported days).
-        // Non-zero days will still show an error via the cadence ring branch.
-        if (date >= todayKey.value) return 'neutral';
-        return hasReportEffective ? 'error' : 'neutral';
-      }
-
-      // Group is met or still progressing:
-      // - Non-zero days use the cadence progress ring branch (yellow), so keep them neutral here.
-      // - 0 days are "good" only when explicitly reported or when missedEntryMode is not-done.
-      if (contributed) {
-        // For once-per-day completion habits, a done day should be green even in cadence.
-        if (isOncePerDayCompletionHabit(habit)) return 'success';
-        return 'neutral';
-      }
-      return hasReportEffective ? 'success' : 'neutral';
-    }
-
-    // at-least cadence:
-    // - If anything in this cadence was reported, unreported past days become implicit 0 (red).
-    // - Explicit reported 0 is red.
-    // - Positive reports are yellow for unresolved/failed cadences, but green ticks once met.
-    if (span.color === 'success') {
-      // Met cadence: contributing days are green ✓, non-contributing days are green rings (no mark).
-      if (hasReport && hasPositive) return 'success';
-      if (hasReport && !hasPositive) return 'success';
-      if (!hasReport && spanHasReports && date < todayKey.value) return 'success';
-      return 'neutral';
-    }
-
-    if (!hasReport && spanHasReports && date < todayKey.value) return 'error';
-    if (hasReport && !hasPositive) return 'error';
-    if (hasReport && hasPositive) {
-      // Once-per-day completion habits should not show yellow progress rings.
-      if (isOncePerDayCompletionHabit(habit)) return 'success';
-      return 'warning';
-    }
-    return 'neutral';
-  }
-  return tileStateForUi(habit, date, index).color;
-};
-
-const tileRingInvertAtMostSuccessFor = (_habit: Habit, _date: string, _index: number): boolean => false;
-
-const tileDisplayMarkFor = (habit: Habit, date: string, index: number): string => {
-  // Marks always align with the ring we actually render:
-  // - green => ✓
-  // - red => ×
-  // - yellow (when progress rings are disabled) => -
-  // - yellow/neutral (when progress rings are enabled) => no mark
-
-  const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
-  if (cadenceRing) {
-    if (cadenceRing.kind === 'error') return '×';
-    return habitsShowProgressRings.value ? '' : '-';
-  }
-
-  if (tileAtMostSingleDayShowRing(habit, date, index)) {
-    return tileAtMostSingleDayIsExceeded(habit, date, index) ? '×' : '✓';
-  }
-
-  const span = spanForIndex(habit, index);
-  if (span) {
-    const entry = byDate.value[date]?.[habit.id];
-    const hasReport = hasEntryReport(entry);
-    const hasPositive = entryHasPositiveProgress(entry);
-    const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-
-    if (dir === 'at-least' && span.color === 'success') {
-      // Met cadence: non-contributing days are green rings without marks.
-      if (hasReport && !hasPositive) return '';
-      if (!hasReport && span.hasReports && date < todayKey.value) return '';
-    }
-
-    if (dir === 'at-most' && (span.color === 'error' || !!span.exceeded)) {
-      // Violated cadence: 0/unreported days are red rings without marks.
-      const contributed = tileContributesToBand(habit, date);
-      if (!contributed && date < todayKey.value) return '';
-    }
-  }
-
-  const color = tileRingColorFor(habit, date, index);
-  if (color === 'success') return '✓';
-  if (color === 'error') return '×';
-  if (color === 'warning') return habitsShowProgressRings.value ? '' : '-';
-  return '';
-};
-
-const tileMarkTextClassFor = (habit: Habit, date: string, index: number): string => {
-  const mark = tileDisplayMarkFor(habit, date, index);
-  if (habitsTileStyle.value === 'fill' && mark) {
-    // Fill tiles can be two-tone (progress wedge + remainder). Use high-contrast
-    // text tokens that remain readable across both sectors in light/dark.
-    if (mark === '✓') return 'text-[var(--journal-green-text)] drop-shadow-sm';
-    if (mark === '-') return 'text-[var(--journal-yellow-text)] drop-shadow-sm';
-    if (mark === '×') return 'text-[var(--journal-red-text)] drop-shadow-sm';
-    return 'text-[var(--journal-neutral-fg)] drop-shadow-sm';
-  }
-  // Use Tailwind arbitrary colors so opacity can be applied via `/60` etc.
-  if (mark === '✓') return 'text-[var(--habit-mark-success)]';
-  if (mark === '-') return 'text-[var(--habit-mark-warning)]';
-  if (mark === '×') return 'text-[var(--habit-mark-error)]';
-  return 'text-[var(--habit-mark-neutral)]';
-};
-
-const tileRingFillFor = (habit: Habit, date: string, index: number): number => {
-  const span = spanForIndex(habit, index);
-  if (span) {
-    const dir = normalizeGoalDirection(habit.currentConfig?.direction);
-    if (dir === 'at-least') {
-      const color = tileRingColorFor(habit, date, index);
-      if (!habitsShowProgressRings.value) return color === 'neutral' ? 0 : 1;
-      if (color === 'warning') return tileAtLeastCadenceFillFor(habit, date, index);
-      if (color === 'neutral') return 0;
-      return 1;
-    }
-    // at-most cadence tiles:
-    // keep neutral days as track-only rings (matches neutral base elsewhere),
-    // while non-neutral days remain full rings unless the dedicated cadence ring branch applies.
-    const color = tileRingColorFor(habit, date, index);
-    if (!habitsShowProgressRings.value) return color === 'neutral' ? 0 : 1;
-    if (color === 'neutral') return 0;
-    return 1;
-  }
-  const entry = byDate.value[date]?.[habit.id];
-  const hasReport = hasEntryReport(entry);
-  const missedIsNotDone = !hasReport && date < todayKey.value && habit.missedEntryMode === 'not-done';
-
-  // If the user treats missed past days as "not done", render the full ring
-  // in the implied color (at-most => success, at-least => error).
-  if (missedIsNotDone) return 1;
-
-  const color = tileRingColorFor(habit, date, index);
-  if (!habitsShowProgressRings.value) return color === 'neutral' ? 0 : 1;
-  if (color === 'neutral') return 0;
-  if (isMeasureStyleHabit(habit)) {
-    return measureShowsProgress(habit, color) ? (tileStateForUi(habit, date, index).fill ?? 0) : 1;
-  }
-  // Count/boolean-style habits use the same progress mapping as before,
-  // but render as full rings when we're not in a progress visualization.
-  return countShowsProgress(habit, color) ? countFillFor(habit, date) : 1;
-};
-
-const tileBgClass = (_habit: Habit, _index: number): string => 'bg-transparent';
-
-const tileTextClassFor = (habit: Habit, date: string, index: number): string => {
-  const span = spanForIndex(habit, index);
-  if (span) {
-    const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
-    if (cadenceRing) return measureTextClass(cadenceRing.kind === 'error' ? 'error' : 'warning');
-    return measureTextClass(tileRingColorFor(habit, date, index));
-  }
-  const cadenceRing = tileAtMostCadenceRingFor(habit, date, index);
-  if (cadenceRing) return measureTextClass(cadenceRing.kind === 'error' ? 'error' : 'warning');
-  if (tileAtMostSingleDayShowRing(habit, date, index)) {
-    return measureTextClass(tileAtMostSingleDayIsExceeded(habit, date, index) ? 'error' : 'success');
-  }
-  return measureTextClass(tileRingColorFor(habit, date, index));
-};
-
-
-const pageLeft = () => {
-  if (!canPageLeft.value) return;
-  const count = clampedVisibleCount.value;
-  if (!count) return;
-  const min = sliderMin.value;
-  const next = Math.max(min, windowStart.value - count);
-  windowStart.value = next;
-  userAdjustedWindow.value = true;
-};
-
-const pageRight = () => {
-  if (!canPageRight.value) return;
-  const count = clampedVisibleCount.value;
-  if (!count) return;
-  const max = sliderMax.value;
-  const next = Math.min(max, windowStart.value + count);
-  windowStart.value = next;
-  userAdjustedWindow.value = true;
-};
-
-const timelineColsStyle = computed(() => {
-  const count = visibleDays.value.length || 0;
-  const base: Record<string, any> = {
-    columnGap: `${DAY_GAP_PX}px`,
-    justifyContent: 'center',
-    ['--habit-day-gap' as any]: `${DAY_GAP_PX}px`
-  };
-  if (!count) return base;
-  return { ...base, gridTemplateColumns: `repeat(${count}, ${DAY_WIDTH_PX}px)` };
-});
-
-
-const habitPeriodSpansById = computed(() => {
-  const map = new Map<string, HabitPeriodSpan[]>();
-  for (const habit of habits.value ?? []) {
-    map.set(habit.id, habitPeriodSpans(habit));
-  }
-  return map;
-});
-
-const spansForHabit = (habit: Habit) => habitPeriodSpansById.value.get(habit.id) ?? [];
-
-const prevDateKey = (key: string) => {
-  const d = keyToDate(key);
-  d.setDate(d.getDate() - 1);
-  return toKey(d);
-};
-
-const hasEntryReport = (entry: HabitEntry | undefined | null): boolean => {
-  if (!entry) return false;
-  return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
-};
-
-const entryHasPositiveProgress = (entry: HabitEntry | undefined | null): boolean => {
-  if (!entry) return false;
-  if (entry.valueCount != null) return entry.valueCount > 0;
-  if (entry.valueNumber != null) return entry.valueNumber > 0;
-  if (entry.valueParts != null) {
-    const parts = entry.valueParts as unknown;
-    if (parts && typeof parts === 'object') {
-      const hh = Number((parts as any).hh ?? 0);
-      const mm = Number((parts as any).mm ?? 0);
-      const ss = Number((parts as any).ss ?? 0);
-      return hh > 0 || mm > 0 || ss > 0;
-    }
-  }
-  return false;
-};
-
-const streakForHabit = (habit: Habit): number => {
-  const config = habit.currentConfig;
-  if (!config) return 0;
-
-  const entries = entriesByHabit.value[habit.id] || [];
-  const today = todayKey.value;
-  const dir = normalizeGoalDirection(config.direction);
-
-  const todayEntry = byDate.value[today]?.[habit.id];
-  let cursor = hasEntryReport(todayEntry) ? today : prevDateKey(today);
-  if (habit.endDate && cursor > habit.endDate) cursor = habit.endDate;
-  if (cursor < habit.startDate) return 0;
-
-  let streak = 0;
-  const cadenceAtCursor = getHabitPeriodStackState(habit, entries, cursor, today);
-  const isSingleDayCadence = cadenceAtCursor.start === cadenceAtCursor.end;
-
-  // Safety cap in case of unexpected date math/config issues.
-  for (let i = 0; i < 5000; i++) {
-    if (cursor < habit.startDate) break;
-    if (habit.endDate && cursor > habit.endDate) {
-      cursor = prevDateKey(cursor);
-      continue;
-    }
-
-    const cadence = getHabitPeriodStackState(habit, entries, cursor, today);
-
-    // Cadence break rules:
-    // - at-least: break once a completed cadence period has failed (warning/error).
-    // - at-most: break as soon as the cadence has been exceeded (error).
-    if (dir === 'at-most') {
-      if (cadence.color === 'error') break;
-    } else {
-      if (cadence.color === 'warning' || cadence.color === 'error') break;
-    }
-
-    const entry = byDate.value[cursor]?.[habit.id];
-    const hasReport = hasEntryReport(entry);
-    const isAtMostZero = dir === 'at-most' && cadence.required === 0;
-
-    if (isSingleDayCadence) {
-      // 1-day cadence: streak is consecutive calendar days where the daily goal is met.
-      // Include today only if it has an explicit report (handled by cursor init above).
-      if (!hasReport) {
-        if (isAtMostZero && cursor < today) {
-          streak += 1;
-          cursor = prevDateKey(cursor);
-          continue;
-        }
-        break;
-      }
-
-      const dayState = getHabitDayTileState(habit, entry, cursor, today);
-      if (dayState.color !== 'success') break;
-      streak += 1;
-      cursor = prevDateKey(cursor);
-      continue;
-    }
-
-    // Multi-day cadence: streak counts days that "count" within a cadence that
-    // is met or still unresolved. Days without a contribution do not add to the
-    // streak, but also do not break it (cadence failure breaks it).
-    if (dir === 'at-least') {
-      if (hasReport && entryHasPositiveProgress(entry)) streak += 1;
-      cursor = prevDateKey(cursor);
-      continue;
-    }
-
-    // at-most: only the 0-goal case has a well-defined day-level streak that
-    // aligns with the cadence definition (abstinence). Count compliant days.
-    if (isAtMostZero) {
-      if (!hasReport || !entryHasPositiveProgress(entry)) streak += 1;
-    } else if (hasReport) {
-      const dayState = getHabitDayTileState(habit, entry, cursor, today);
-      if (dayState.color === 'success') streak += 1;
-    }
-
-    cursor = prevDateKey(cursor);
-  }
-
-  return streak;
-};
-
-const habitStreaksById = computed<Record<string, number>>(() => {
-  const out: Record<string, number> = {};
-  for (const habit of habits.value || []) {
-    out[habit.id] = streakForHabit(habit);
-  }
-  return out;
-});
-
-const streakRows = computed(() => {
-  const list = (habits.value || []).map((h) => ({
-    id: h.id,
-    title: h.title,
-    streak: habitStreaksById.value[h.id] ?? 0
-  }));
-  list.sort((a, b) => b.streak - a.streak || a.title.localeCompare(b.title));
-  return list;
-});
-
-const totalStreakCount = computed(() => streakRows.value.reduce((acc, row) => acc + row.streak, 0));
-
-const handleScrollbarInput = (event: Event) => {
-  const target = event.target as HTMLInputElement | null;
+function sectionRefFor(key: HabitSectionKey) {
+  if (key === 'due-today') return dueTodaySectionEl;
+  if (key === 'behind') return behindSectionEl;
+  return currentSectionEl;
+}
+
+function setSectionEl(key: HabitSectionKey, el: Element | { $el?: Element | null } | null) {
+  const resolved = el instanceof Element ? el : (el?.$el ?? null);
+  sectionRefFor(key).value = resolved as HTMLElement | null;
+}
+
+function scrollToSection(key: HabitSectionKey) {
+  if (!sectionEnabled.value) return;
+  const target = sectionRefFor(key).value;
   if (!target) return;
-  const raw = Number.parseInt(target.value, 10);
-  if (Number.isNaN(raw)) return;
-  sliderValue.value = raw;
-};
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
-function openModal(habit: Habit, date: string) {
+function isSectionExpanded(key: HabitSectionKey) {
+  return expandedBySection[key].value;
+}
+
+function toggleSectionExpanded(key: HabitSectionKey) {
+  if (!sectionEnabled.value) return;
+  expandedBySection[key].value = !expandedBySection[key].value;
+}
+
+function openTodayModal(habitId: string, dateKey = todayKey.value) {
+  const habit = activeHabitsById.value[habitId];
+  if (!habit) return;
   modalHabit.value = habit;
-  modalDate.value = date;
+  modalDate.value = dateKey;
   modalOpen.value = true;
 }
 
-function openChart(habit: Habit) {
+function openChart(habitId: string) {
+  const habit = activeHabitsById.value[habitId];
+  if (!habit) return;
   chartHabit.value = habit;
   chartOpen.value = true;
 }
 
-function handleSaved() {
-  // Entries map is already updated via upsertLocal in HabitDayModal.
-}
-
-function handleEditHabit(habit: Habit) {
+function editHabit(habitId: string) {
+  const habit = activeHabitsById.value[habitId];
   if (!habit) return;
   openEditHabit(habit, { hasEntries: !!habit.hasEntries });
 }
 
-async function handleDeleteHabit(habit: Habit) {
+function queueDelete(habitId: string) {
+  const habit = activeHabitsById.value[habitId];
   if (!habit) return;
   deleteConfirmHabit.value = habit;
   deleteConfirmOpen.value = true;
 }
 
-const confirmDeleteHabit = async (habit: Habit) => {
+async function confirmDeleteHabit(habit: Habit) {
   if (!habit || deletingId.value) return;
   deletingId.value = habit.id;
   try {
     await removeHabit(habit.id);
     deleteConfirmOpen.value = false;
     deleteConfirmHabit.value = null;
-  } catch (e: any) {
-     
-    console.error('[Habits] delete from timeline failed', e);
+  } catch (error) {
+    console.error('[Habits] delete failed', error);
   } finally {
     deletingId.value = null;
   }
-};
+}
+
+function handleSaved() {
+  // HabitDayModal updates the local entries cache directly.
+}
 </script>
 
 <template>
   <section>
-    <ClientOnly>
-      <template #fallback>
-        <div class="px-4 sm:px-6 lg:px-8 py-8">
-          <div class="space-y-4">
-            <div class="flex items-center gap-3">
-              <USkeleton class="h-6 w-36" />
-              <USkeleton class="h-6 w-20" />
-            </div>
-            <USkeleton class="h-24 w-full" />
-            <USkeleton class="h-24 w-full" />
-            <USkeleton class="h-24 w-2/3" />
-          </div>
-        </div>
-      </template>
+    <div class="space-y-6">
+      <div v-if="loading" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <USkeleton
+          v-for="index in skeletonCards"
+          :key="index"
+          class="h-[18rem] w-full rounded-2xl"
+        />
+      </div>
 
+      <div v-else-if="!activeHabits.length">
+        <UCard
+          :ui="{ root: 'rounded-3xl border border-dashed border-default/80 bg-default/70', body: 'p-8 sm:p-10' }"
+        >
+          <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div class="max-w-xl space-y-3">
+              <h2 class="text-2xl font-semibold tracking-tight text-highlighted">
+                No habits yet
+              </h2>
+              <p class="text-sm text-muted sm:text-base">
+                Add a habit to start tracking period progress and recent history from one place.
+              </p>
+            </div>
+
+            <UButton
+              label="Create your first habit"
+              icon="i-lucide-plus"
+              color="primary"
+              variant="solid"
+              @click="openCreate()"
+            />
+          </div>
+        </UCard>
+      </div>
+
+      <template v-else>
+        <div class="flex justify-center pb-4">
+          <UCard
+            :ui="{
+              root: 'w-fit max-w-full overflow-hidden rounded-md border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              body: 'px-4 py-3.5 sm:px-5 sm:py-4'
+            }"
+          >
+            <div class="flex items-stretch gap-4">
+              <div class="flex min-w-10 items-center justify-center px-2 text-center">
+                <span class="flex flex-col items-center text-sm font-semibold uppercase leading-4 tracking-[0.08em] text-highlighted">
+                  <span>Today's</span>
+                  <span>Snapshot</span>
+                </span>
+              </div>
+
+              <div class="w-px self-stretch bg-[color:var(--habit-banner-divider)]" />
+
+              <div class="flex flex-col gap-3">
+                <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15 px-2">
+                  <div class="flex items-center gap-2 text-highlighted">
+                    <span class="flex flex-col pt-1 items-center text-[12px]  font-semibold uppercase tracking-[0.12em] transition duration-150">
+                      Logged Today :
+                    </span>
+                    <span class="text-xl font-semibold leading-none tracking-tight ">
+                      {{ loggedTodayCount }}
+                      <span class="text-xl text-muted">/ {{ loggedTodayTotal }}</span>
+                    </span>
+                  </div>
+
+                  <div class="flex max-w-[14.5rem] flex-wrap items-center justify-center gap-2 ">
+                    <button
+                      v-for="section in bannerPills"
+                      :key="section.key"
+                      type="button"
+                      class="flex h-8 items-center justify-between gap-2 rounded-full border px-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150"
+                      :class="[
+                        bannerToneClass(section.tone),
+                        sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
+                      ]"
+                      :disabled="!sectionEnabled || !section.count"
+                      @click="scrollToSection(section.key)"
+                    >
+                      <span>
+                        {{ section.title }}:
+                      </span>
+                      <span class="tabular-nums text-[14px]">
+                        {{ section.count }}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="border-t border-[color:var(--habit-banner-divider)] pt-4">
+                  <div class="flex items-center justify-center gap-3">
+                    <UTooltip
+                      v-if="useLoggedTodayFallback && loggedTodayTotal"
+                      :text="`${loggedTodayPercent}% logged today`"
+                      :delay-duration="0"
+                      :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                    >
+                      <div
+                        class="grid items-center"
+                        :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.35rem, 0.85vw, 0.8rem)' }"
+                      >
+                        <div
+                          v-for="index in 10"
+                          :key="`logged-fallback-${index}`"
+                          class="relative flex h-2.5 items-center justify-center"
+                        >
+                          <div
+                            v-if="index > 1"
+                            class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                          />
+                          <div
+                            v-if="index < 10"
+                            class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                          />
+                          <div
+                            class="relative size-2.5 rounded-full"
+                            :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                          />
+                        </div>
+                      </div>
+                    </UTooltip>
+
+                    <div
+                      v-else
+                      class="grid items-center"
+                      :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                    >
+                      <div
+                        v-for="(filled, idx) in loggedTodayDots"
+                        :key="`logged-dot-${idx}`"
+                        class="flex items-center justify-center"
+                      >
+                        <div
+                          class="size-2 rounded-full"
+                          :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </UCard>
+        </div>
+
+        <template v-if="!sectionEnabled">
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <HabitSummaryCard
+              v-for="card in flatCards"
+              :key="card.habit.id"
+              :summary="card"
+              :show-history-footer="habitsShowHistoryFooter"
+              :show-streak-pill="habitsShowStreakPill"
+              :use-partial-fill="habitsUsePartialFill"
+              :deleting="deletingId === card.habit.id"
+              @open="openTodayModal"
+              @chart="openChart"
+              @edit="editHabit"
+              @delete="queueDelete"
+            />
+          </div>
+        </template>
+
+        <template v-else>
+          <section
+            v-for="section in sectionCards"
+            :key="section.key"
+            :ref="(el) => setSectionEl(section.key, el)"
+            class="space-y-3 scroll-mt-20"
+          >
+            <div class="flex items-center justify-between gap-4">
+              <button
+                type="button"
+                class="group inline-flex items-center gap-3 py-1 transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                :class="sectionHeaderClass(section.tone)"
+                :aria-expanded="isSectionExpanded(section.key)"
+                @click="toggleSectionExpanded(section.key)"
+              >
+                <span class="text-[1.05rem] font-medium tracking-tight text-highlighted">
+                  {{ section.title }}
+                </span>
+                <span
+                  class="inline-flex items-center justify-center rounded-full text-sm font-semibold tabular-nums py-1.5 min-w-[1.75rem] leading-none"
+                  :class="sectionAccentClass(section.tone)"
+                >
+                  {{ section.cards.length }}
+                </span>
+                <span
+                  class="inline-flex size-7 items-center justify-center rounded-full border border-default/60 bg-[var(--ui-bg)] text-muted transition-transform duration-200"
+                  :class="isSectionExpanded(section.key) ? 'rotate-180' : ''"
+                >
+                  <UIcon name="i-lucide-chevron-down" class="size-4" />
+                </span>
+              </button>
+            </div>
+
+            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <HabitSummaryCard
+                v-for="card in section.cards"
+                :key="card.habit.id"
+                :summary="card"
+                :show-history-footer="habitsShowHistoryFooter"
+                :show-streak-pill="habitsShowStreakPill"
+                :use-partial-fill="habitsUsePartialFill"
+                :deleting="deletingId === card.habit.id"
+                @open="openTodayModal"
+                @chart="openChart"
+                @edit="editHabit"
+                @delete="queueDelete"
+              />
+            </div>
+          </section>
+        </template>
+      </template>
+    </div>
+
+    <ClientOnly>
       <DeleteHabitConfirmModal
         v-model:open="deleteConfirmOpen"
         :habit="deleteConfirmHabit"
@@ -2059,560 +1584,17 @@ const confirmDeleteHabit = async (habit: Habit) => {
         @confirm="confirmDeleteHabit"
       />
 
-      <div class="relative">
-        <div v-if="loading" class="absolute inset-0 z-40 bg-default px-4 sm:px-6 lg:px-8 py-8">
-          <div class="space-y-4">
-            <div class="flex items-center gap-3">
-              <USkeleton class="h-6 w-36" />
-              <USkeleton class="h-6 w-20" />
-            </div>
-            <USkeleton class="h-24 w-full" />
-            <USkeleton class="h-24 w-full" />
-            <USkeleton class="h-24 w-2/3" />
-          </div>
-        </div>
+      <HabitDayModal
+        v-model:open="modalOpen"
+        :habit="modalHabit"
+        :date="modalDate"
+        @saved="handleSaved"
+      />
 
-        <div :class="loading ? 'invisible' : ''">
-          <div class="grid grid-cols-[minmax(12rem,max-content)_minmax(0,1fr)]">
-            <!-- Header row -->
-            <div
-              class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-r border-default/60 max-w-[36rem] w-full"
-            >
-              <div v-if="habitsShowTotalStreak" class="flex h-full w-full items-center justify-center">
-                <div class="flex h-10 items-center justify-center gap-2 select-none">
-                  <div class="flex items-center justify-end text-md tracking-wide font-medium text-default">
-                    Total Streak
-                  </div>
-                  <div
-                    class="flex w-12 justify-center items-center mx-1 flex-1 size-7 rounded-full bg-primary/40 dark:bg-primary/70 text-sm font-semibold text-default tabular-nums tracking-wider"
-                    aria-label="Total streak"
-                  >
-                    {{ totalStreakCount }}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="sticky top-[var(--app-header-h,56px)] z-30 bg-default border-b border-default/40">
-              <div class="grid grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] items-center">
-                <div class="flex items-center justify-center ml-3">
-                  <UButton
-                    icon="i-lucide-chevron-left"
-                    color="primary"
-                    variant="ghost"
-                    size="xs"
-                    :disabled="!canPageLeft"
-                    class="backdrop-blur"
-                    @click="pageLeft"
-                  />
-                </div>
-
-                <div
-                  ref="timelineRef"
-                  class="relative min-w-0 overflow-x-hidden"
-                >
-                  <div class="relative">
-                    <div class="space-y-2 relative">
-                      <!-- Month labels row -->
-                      <div
-                        class="grid gap-0"
-                        :style="timelineColsStyle"
-                      >
-                        <div
-                          v-for="span in monthSpans"
-                          :key="`${span.label}-${span.start}-${span.end}`"
-                          class="flex justify-center"
-                          :style="{ gridColumn: `${span.start + 1} / ${span.end + 2}` }"
-                        >
-                          <span class="text-md tracking-widest uppercase">
-                            {{ span.label }}
-                          </span>
-                        </div>
-                      </div>
-
-                      <!-- Days of week + dates row -->
-                      <div
-                        class="habit-timeline-grid grid"
-                        :style="timelineColsStyle"
-                      >
-                        <div
-                          v-for="(d, idx) in visibleDays"
-                          :key="d"
-                          class="relative text-center"
-                        >
-                          <div
-                            v-if="isMonthBoundaryAt(idx)"
-                            class="absolute -top-full bottom-full left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
-                          />
-                          <div
-                            v-if="isWeekBoundaryAt(idx)"
-                            class="absolute top-0 bottom-0 left-[calc(var(--habit-day-gap)/-2)] -translate-x-1/2 w-[0.9px] rounded-full bg-[var(--ui-color-neutral-500)]"
-                          />
-                          <div class="text-xs text-muted">
-                            {{ new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}
-                          </div>
-                          <div class="text-sm font-semibold text-default">
-                            {{ new Date(d + 'T00:00:00').getDate() }}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-center mr-3">
-                  <UButton
-                    icon="i-lucide-chevron-right"
-                    color="primary"
-                    variant="ghost"
-                    size="xs"
-                    :disabled="!canPageRight"
-                    class="backdrop-blur"
-                    @click="pageRight"
-                  />
-                </div>
-              </div>
-              <div class="px-2">
-                <div class="relative h-6">
-                  <div class="habit-scroll-track" />
-                  <input
-                    type="range"
-                    class="habit-scroll-range"
-                    :min="sliderMin"
-                    :max="sliderMax"
-                    :step="clampedVisibleCount || 1"
-                    :value="sliderValue"
-                    @input="handleScrollbarInput"
-                  >
-                </div>
-              </div>
-            </div>
-
-            <!-- Habits rows -->
-            <template v-for="habit in habits" :key="habit.id">
-              <!-- Info + actions (sticky) -->
-              <div
-                class="border-t border-default/40 sticky z-10 backdrop-blur border-r border-default/60 max-w-[32rem] w-full"
-              >
-                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3" :class="habitInfoPaddingClass">
-                  <div class="grid grid-rows-2 min-w-0" :class="habitInfoTitleGapClass">
-                    <div class="text-sm font-semibold text-default break-words tracking-wide">
-                      <UTooltip
-                        v-if="habit.description?.trim()"
-                        :text="habit.description"
-                        :content="{ side: 'bottom' }"
-                        :ui="{
-                          content: 'z-[9999] text-sm h-auto p-2',
-                          text: 'whitespace-pre-line text-md break-words'
-                        }"
-                      >
-                        <span class="cursor-help">{{ habit.title }}</span>
-                      </UTooltip>
-                      <span v-else>{{ habit.title }}</span>
-                    </div>
-                    <div class="text-xs text-muted/60 flex gap-1.5 tracking-wide">
-                      <template v-if="habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean">
-                        <span>{{ formatBooleanToken(habit.currentConfig.boolean, habit.currentConfig.direction) }}</span>
-                        </template>
-                        <template
-                          v-else-if="habit.currentConfig?.trackingMode === 'measured' && habit.currentConfig.measured"
-                        >
-                          <span>{{ formatMeasuredToken(habit.currentConfig.measured, habit.currentConfig.direction) }}</span>
-                        </template>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-end">
-                    <div class="min-w-[3.5rem] flex items-center justify-start">
-                      <div
-                        v-if="(habitStreaksById[habit.id] ?? 0) > 0"
-                        class="flex justify-center items-center mr-3 flex-1 size-7 rounded-full bg-primary/40 dark:bg-primary/70 text-xs font-semibold tracking-widest"
-                        aria-label="Habit streak"
-                      >
-                        {{ habitStreaksById[habit.id] ?? 0 }}
-                      </div>
-                    </div>
-                    <UDropdownMenu
-                      :items="[[ 
-                        { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => openChart(habit) },
-                        { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => handleEditHabit(habit) },
-                        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: deletingId === habit.id, onSelect: () => handleDeleteHabit(habit) }
-                      ]]"
-                    >
-                      <UButton
-                        icon="i-lucide-more-vertical"
-                        color="neutral"
-                        variant="ghost"
-                        size="xs"
-                        :loading="deletingId === habit.id"
-                        :disabled="deletingId === habit.id"
-                        class="mr-2"
-                      />
-                    </UDropdownMenu>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Tiles -->
-              <div class="grid items-center border-t border-default/60">
-                <div class="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] h-full items-stretch overflow-x-hidden">
-                  <div aria-hidden="true"/>
-                  <div class="relative h-full min-w-0">
-                    <div class="habit-timeline-grid relative grid gap-0 h-full" :style="timelineColsStyle">
-                      <!-- Multi-day period bands -->
-                      <div
-                        v-if="spansForHabit(habit).length"
-                        class="absolute inset-0 grid items-center gap-0"
-                      :style="timelineColsStyle"
-                    >
-                      <div
-                        v-for="span in spansForHabit(habit)"
-                        :key="`${habit.id}-${span.start}-${span.end}`"
-                        class="relative h-full"
-                        :style="{ gridColumn: `${span.startIndex + 1} / ${span.endIndex + 2}` }"
-                      >
-				                        <UTooltip
-				                          :text="formatHabitPeriodTooltip(habit, span) || undefined"
-				                          :content="{ side: 'bottom'}"
-				                          :ui="{ content: 'z-[9999] max-w-xs' }"
-				                        >
-						                          <div
-						                            class="absolute top-1/2 h-[75%] pointer-events-auto border border-default/60"
-						                            :style="[bandBoxStyle(span), bandFillStyle(span), bandOutlineStyle(span)]"
-					                            :class="[
-					                              bandFillClass(span),
-					                              bandOutlineClass(span),
-					                              isMeasureStyleHabit(habit) ? measureBandClass(habit, span.color) : groupBandClass(span)
-					                            ]"
-					                          />
-						                        </UTooltip>
-			                      </div>
-		                    </div>
-
-                    <div
-                      v-for="(d, dIdx) in visibleDays"
-                      :key="`${d}-${habit.id}`"
-                      class="relative flex items-center justify-center"
-                    >
-	                      <UTooltip
-	                        v-if="d >= habit.startDate && (!habit.endDate || d <= habit.endDate)"
-	                        :text="formatHabitDayTooltip(habit, d) || undefined"
-	                        :content="{ side: 'bottom'}"
-	                        :ui="{ content: 'z-[9999] max-w-xs' }"
-	                      >
-		                          <button
-		                            class="relative flex rounded-full box-border cursor-pointer shadow-sm hover:shadow-md items-center justify-center hover:-translate-y-0.5 dark:shadow-sm dark:shadow-black/50 dark:hover:shadow-md dark:hover:shadow-black/50 focus-visible:outline-none transition-shadow transition-transform duration-200 bg-[var(--ui-color-neutral-0)] dark:bg-[var(--ui-color-neutral-900)]"
-		                            :class="[
-		                            tileBgClass(habit, dIdx),
-		                            tileTextClassFor(habit, d, dIdx),
-		                            todayRingClass(d === todayKey),
-		                            'h-9 w-9'
-		                          ]"
-		                          @click="openModal(habit, d)"
-			                        >
-				                          <svg
-				                            v-if="habitsTileStyle !== 'fill'"
-				                            class="absolute inset-0 pointer-events-none"
-				                            viewBox="0 0 100 100"
-				                          >
-				                            <!-- At-most cadence: per-day rings only on non-zero report days -->
-				                            <template v-if="tileAtMostCadenceShowRing(habit, d, dIdx)">
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                :style="{ stroke: tileAtMostCadenceTrackStroke(habit, d, dIdx) }"
-				                              />
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                transform="rotate(-90 50 50)"
-				                                :style="{
-				                                  stroke: tileAtMostCadenceProgressStroke(habit, d, dIdx),
-				                                  ...ringDashStyle(tileAtMostCadenceFillFor(habit, d, dIdx))
-				                                }"
-				                              />
-				                            </template>
-
-				                            <!-- At-most single-day: two-tone (within) or 100–200% (exceeded) -->
-				                            <template v-else-if="tileAtMostSingleDayShowRing(habit, d, dIdx)">
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                :style="{ stroke: tileAtMostSingleDayTrackStroke(habit, d, dIdx) }"
-				                              />
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                transform="rotate(-90 50 50)"
-				                                :style="{
-				                                  stroke: tileAtMostSingleDayProgressStroke(habit, d, dIdx),
-				                                  ...ringDashStyle(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))
-				                                }"
-				                              />
-				                            </template>
-
-				                            <!-- At-least single-day exceeded: show 100–200% as a green two-tone ring -->
-				                            <template v-else-if="tileAtLeastSingleDayIsExceeded(habit, d, dIdx)">
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                :style="{ stroke: 'var(--habit-period-success-bg)' }"
-				                              />
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                transform="rotate(-90 50 50)"
-				                                :style="{
-				                                  stroke: 'var(--habit-tile-success-bg)',
-				                                  ...ringDashStyle(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))
-				                                }"
-				                              />
-				                            </template>
-
-				                            <!-- Default ring rendering -->
-				                            <template v-else>
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                :style="{ stroke: tileRingTrackStroke(habit, d, dIdx) }"
-				                              />
-				                              <circle
-				                                cx="50"
-				                                cy="50"
-				                                r="45"
-				                                fill="none"
-				                                stroke-linecap="round"
-				                                stroke-width="10"
-				                                transform="rotate(-90 50 50)"
-				                                :style="{
-				                                  stroke: tileRingProgressStroke(habit, d, dIdx),
-				                                  ...ringDashStyle(
-				                                    ringEffectiveFill(
-				                                      habit,
-				                                      tileRingColorFor(habit, d, dIdx),
-				                                      tileRingFillFor(habit, d, dIdx),
-				                                      { invertAtMostSuccess: tileRingInvertAtMostSuccessFor(habit, d, dIdx) }
-				                                    )
-				                                  )
-				                                }"
-				                              />
-				                            </template>
-				                          </svg>
-
-					                          <svg
-					                            v-else
-					                            class="absolute inset-0 pointer-events-none"
-					                            viewBox="0 0 100 100"
-					                          >
-					                            <!-- At-most cadence: per-day sectors only on non-zero report days -->
-					                            <template v-if="tileAtMostCadenceShowRing(habit, d, dIdx)">
-					                              <circle
-					                                cx="50"
-					                                cy="50"
-					                                r="50"
-					                                :fill="habitsShowProgressRings ? tileAtMostCadenceTrackStroke(habit, d, dIdx) : tileAtMostCadenceProgressStroke(habit, d, dIdx)"
-					                              />
-					                              <template v-if="habitsShowProgressRings">
-					                                <circle
-					                                  v-if="tileAtMostCadenceFillFor(habit, d, dIdx) >= 1"
-					                                  cx="50"
-					                                  cy="50"
-					                                  r="50"
-					                                  :fill="tileAtMostCadenceProgressStroke(habit, d, dIdx)"
-					                                />
-					                                <template v-else-if="tileAtMostCadenceFillFor(habit, d, dIdx) > 0">
-					                                  <defs>
-					                                    <clipPath :id="tileFillClipIdFor(habit.id, d)">
-					                                      <rect
-					                                        x="0"
-					                                        :y="tileFillClipY(tileAtMostCadenceFillFor(habit, d, dIdx))"
-					                                        width="100"
-					                                        :height="tileFillClipH(tileAtMostCadenceFillFor(habit, d, dIdx))"
-					                                      />
-					                                    </clipPath>
-					                                  </defs>
-					                                  <circle
-					                                    cx="50"
-					                                    cy="50"
-					                                    r="50"
-					                                    :fill="tileAtMostCadenceProgressStroke(habit, d, dIdx)"
-					                                    :clip-path="tileFillClipUrlFor(habit.id, d)"
-					                                  />
-					                                </template>
-					                              </template>
-					                            </template>
-
-					                            <!-- At-most single-day: show 0–100% or 100–200% as a fill -->
-					                            <template v-else-if="tileAtMostSingleDayShowRing(habit, d, dIdx)">
-					                              <circle
-					                                cx="50"
-					                                cy="50"
-					                                r="50"
-					                                :fill="tileAtMostSingleDayTrackStroke(habit, d, dIdx)"
-					                              />
-					                              <circle
-					                                v-if="tileAtMostSingleDayProgressFillFor(habit, d, dIdx) >= 1"
-					                                cx="50"
-					                                cy="50"
-					                                r="50"
-					                                :fill="tileAtMostSingleDayProgressStroke(habit, d, dIdx)"
-					                              />
-					                              <template v-else-if="tileAtMostSingleDayProgressFillFor(habit, d, dIdx) > 0">
-					                                <defs>
-					                                  <clipPath :id="tileFillClipIdFor(habit.id, d)">
-					                                    <rect
-					                                      x="0"
-					                                      :y="tileFillClipY(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))"
-					                                      width="100"
-					                                      :height="tileFillClipH(tileAtMostSingleDayProgressFillFor(habit, d, dIdx))"
-					                                    />
-					                                  </clipPath>
-					                                </defs>
-					                                <circle
-					                                  cx="50"
-					                                  cy="50"
-					                                  r="50"
-					                                  :fill="tileAtMostSingleDayProgressStroke(habit, d, dIdx)"
-					                                  :clip-path="tileFillClipUrlFor(habit.id, d)"
-					                                />
-					                              </template>
-					                            </template>
-
-					                            <!-- At-least single-day exceeded: show 100–200% as a green fill -->
-					                            <template v-else-if="tileAtLeastSingleDayIsExceeded(habit, d, dIdx)">
-					                              <circle
-					                                cx="50"
-					                                cy="50"
-					                                r="50"
-					                                fill="var(--habit-period-success-bg)"
-					                              />
-					                              <circle
-					                                v-if="tileAtLeastSingleDayOverFillFor(habit, d, dIdx) >= 1"
-					                                cx="50"
-					                                cy="50"
-					                                r="50"
-					                                fill="var(--habit-tile-success-bg)"
-					                              />
-					                              <template v-else-if="tileAtLeastSingleDayOverFillFor(habit, d, dIdx) > 0">
-					                                <defs>
-					                                  <clipPath :id="tileFillClipIdFor(habit.id, d)">
-					                                    <rect
-					                                      x="0"
-					                                      :y="tileFillClipY(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))"
-					                                      width="100"
-					                                      :height="tileFillClipH(tileAtLeastSingleDayOverFillFor(habit, d, dIdx))"
-					                                    />
-					                                  </clipPath>
-					                                </defs>
-					                                <circle
-					                                  cx="50"
-					                                  cy="50"
-					                                  r="50"
-					                                  fill="var(--habit-tile-success-bg)"
-					                                  :clip-path="tileFillClipUrlFor(habit.id, d)"
-					                                />
-					                              </template>
-					                            </template>
-
-					                            <!-- Default: solid fill when progress is disabled, otherwise two-tone fill -->
-					                            <template v-else>
-					                              <circle
-					                                cx="50"
-					                                cy="50"
-					                                r="50"
-					                                :fill="habitsShowProgressRings ? tileRingTrackStroke(habit, d, dIdx) : ringFillStroke(tileRingColorFor(habit, d, dIdx))"
-					                              />
-					                              <template v-if="habitsShowProgressRings">
-					                                <circle
-					                                  v-if="ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)) >= 1"
-					                                  cx="50"
-					                                  cy="50"
-					                                  r="50"
-					                                  :fill="tileRingProgressStroke(habit, d, dIdx)"
-					                                />
-					                                <template
-					                                  v-else-if="ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)) > 0"
-					                                >
-					                                  <defs>
-					                                    <clipPath :id="tileFillClipIdFor(habit.id, d)">
-					                                      <rect
-					                                        x="0"
-					                                        :y="tileFillClipY(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))"
-					                                        width="100"
-					                                        :height="tileFillClipH(ringEffectiveFill(habit, tileRingColorFor(habit, d, dIdx), tileRingFillFor(habit, d, dIdx)))"
-					                                      />
-					                                    </clipPath>
-					                                  </defs>
-					                                  <circle
-					                                    cx="50"
-					                                    cy="50"
-					                                    r="50"
-					                                    :fill="tileRingProgressStroke(habit, d, dIdx)"
-					                                    :clip-path="tileFillClipUrlFor(habit.id, d)"
-					                                  />
-					                                </template>
-					                              </template>
-					                            </template>
-					                          </svg>
-                          <span
-                            v-if="tileDisplayMarkFor(habit, d, dIdx)"
-                            class="relative inline-flex items-center justify-center text-md font-black leading-none select-none"
-                            :class="tileMarkTextClassFor(habit, d, dIdx)"
-                          >
-                            {{ tileDisplayMarkFor(habit, d, dIdx) }}
-                          </span>
-                        </button>
-                      </UTooltip>
-                    </div>
-                  </div>
-                  </div>
-                  <div aria-hidden="true"/>
-                </div>
-              </div>
-            </template>
-          </div>
-
-	        <HabitDayModal
-	          v-model:open="modalOpen"
-	          :habit="modalHabit"
-	          :date="modalDate"
-	          @saved="handleSaved"
-	        />
-
-	        <HabitChartModal
-	          v-if="chartOpen"
-	          v-model:open="chartOpen"
-	          :habit="chartHabit"
-	        />
-	      </div>
-      </div>
-	    </ClientOnly>
-	  </section>
+      <HabitChartModal
+        v-model:open="chartOpen"
+        :habit="chartHabit"
+      />
+    </ClientOnly>
+  </section>
 </template>

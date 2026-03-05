@@ -3,6 +3,7 @@
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
+		import { useHabitChartCache } from '~/composables/useHabitChartCache';
 		import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
@@ -77,6 +78,17 @@ const isOncePerDay = computed(() => {
   const cfg = props.habit?.currentConfig;
   return cfg?.trackingMode === 'boolean' && Boolean(cfg.boolean?.oncePerDay);
 });
+const isAvoidOncePerDay = computed(() => isOncePerDay.value && goalDirection.value === 'at-most');
+const oncePerDayUiLabel = computed(() => (
+  isAvoidOncePerDay.value
+    ? (oncePerDayDone.value ? 'Did it' : 'Avoided')
+    : (oncePerDayDone.value ? 'Done' : 'Not done')
+));
+const oncePerDayIcon = computed(() => (
+  isAvoidOncePerDay.value && oncePerDayDone.value
+    ? 'i-lucide-x'
+    : 'i-lucide-check'
+));
 
 const measuredUnit = computed(() => props.habit?.currentConfig?.measured?.goalUnit || props.habit?.currentConfig?.measured?.unit || '');
 const measuredFormat = computed(() => props.habit?.currentConfig?.measured?.timeFormat || null);
@@ -90,6 +102,7 @@ const isTimePartsFormat = computed(() => {
 });
 
 const { map: entriesMap, upsertLocal } = useHabitEntries();
+const { noteEntry: noteChartEntry } = useHabitChartCache();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
 const oncePerDayDone = computed<boolean>({
@@ -163,8 +176,13 @@ const recordedDidText = computed(() => {
 
   if (cfg.trackingMode === 'boolean' && cfg.boolean) {
     if (cfg.boolean.oncePerDay) {
-      if (oncePerDayStatus.value === 'done') return 'Done';
-      if (oncePerDayStatus.value === 'not-done') return 'Not done';
+      if (isAvoidOncePerDay.value) {
+        if (oncePerDayStatus.value === 'done') return 'Did it';
+        if (oncePerDayStatus.value === 'not-done') return 'Avoided';
+      } else {
+        if (oncePerDayStatus.value === 'done') return 'Done';
+        if (oncePerDayStatus.value === 'not-done') return 'Not done';
+      }
     }
     const actual = Math.max(0, Math.round(Number(total.value) || 0));
     const label = actual === 1 ? 'time' : 'times';
@@ -495,9 +513,12 @@ async function confirm() {
   // clobbering a newer save if the modal is reopened quickly.
   const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   const key = `${habitId}:${dateKey}`;
+  const optimisticEntryId = `${habitId}:${dateKey}`;
+  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
   saveTokens.set(key, token);
 
   upsertLocal(optimistic);
+  noteChartEntry(habitId, dateKey);
 
   // Close immediately; persistence continues in background.
   showAnimation.value = false;
@@ -507,7 +528,7 @@ async function confirm() {
   void (async () => {
     try {
       let saved: HabitEntry | null = null;
-      if (existing) {
+      if (hasPersistedExisting && existing) {
         saved = await $fetch<HabitEntry>(`/api/habits/${habitId}/entries/${existing.id}`, {
           method: 'PUT',
           body: basePayload
@@ -613,10 +634,10 @@ async function confirm() {
 	                  
 					            <template v-if="trackingMode === 'boolean'">
 			                    <div v-if="isOncePerDay" class="flex-1 flex items-center justify-center">
-			                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" icon="i-lucide-check">
+			                      <UCheckbox v-model="oncePerDayDone" :ui="habitTickCheckboxUi" :icon="oncePerDayIcon">
 			                        <template #label>
 			                          <span class="text-sm text-default font-medium leading-none">
-			                            {{ oncePerDayDone ? 'Done' : 'Not done' }}
+			                            {{ oncePerDayUiLabel }}
 			                          </span>
 			                        </template>
 			                      </UCheckbox>

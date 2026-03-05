@@ -695,24 +695,24 @@ export function useUserPreferences() {
     state.value = { ...state.value, expandMonthsWithData: value };
   };
 
-  const setHabitsShowTotalStreak = (value: boolean) => {
-    if (state.value.habitsShowTotalStreak === value) return;
-    state.value = { ...state.value, habitsShowTotalStreak: value };
+  const setHabitsShowHistoryFooter = (value: boolean) => {
+    if (state.value.habitsShowHistoryFooter === value) return;
+    state.value = { ...state.value, habitsShowHistoryFooter: value };
   };
 
-  const setHabitsShowProgressRings = (value: boolean) => {
-    if (state.value.habitsShowProgressRings === value) return;
-    state.value = { ...state.value, habitsShowProgressRings: value };
+  const setHabitsSectionCollapse = (value: boolean) => {
+    if (state.value.habitsSectionCollapse === value) return;
+    state.value = { ...state.value, habitsSectionCollapse: value };
   };
 
-  const setHabitsTileStyle = (value: 'ring' | 'fill') => {
-    if (state.value.habitsTileStyle === value) return;
-    state.value = { ...state.value, habitsTileStyle: value };
+  const setHabitsShowStreakPill = (value: boolean) => {
+    if (state.value.habitsShowStreakPill === value) return;
+    state.value = { ...state.value, habitsShowStreakPill: value };
   };
 
-  const setHabitsInfoHeight = (value: 'short' | 'normal' | 'tall') => {
-    if (state.value.habitsInfoHeight === value) return;
-    state.value = { ...state.value, habitsInfoHeight: value };
+  const setHabitsUsePartialFill = (value: boolean) => {
+    if (state.value.habitsUsePartialFill === value) return;
+    state.value = { ...state.value, habitsUsePartialFill: value };
   };
 
   const clampLifespan = (value: number) => {
@@ -886,10 +886,10 @@ export function useUserPreferences() {
     journalLayout: computed(() => state.value.journalLayout),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
-    habitsShowTotalStreak: computed(() => state.value.habitsShowTotalStreak),
-    habitsShowProgressRings: computed(() => state.value.habitsShowProgressRings),
-    habitsTileStyle: computed(() => state.value.habitsTileStyle),
-    habitsInfoHeight: computed(() => state.value.habitsInfoHeight),
+    habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
+    habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
+    habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
+    habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     milestonesBirthDate: computed(() => state.value.milestonesBirthDate),
     milestonesExpectedLifespanYears: computed(() => state.value.milestonesExpectedLifespanYears),
     milestonesShowStats: computed(() => state.value.milestonesShowStats),
@@ -913,10 +913,10 @@ export function useUserPreferences() {
     setSidebarPinned,
     setMonthFlowWeekSeparator,
     setExpandMonthsWithData,
-    setHabitsShowTotalStreak,
-    setHabitsShowProgressRings,
-    setHabitsTileStyle,
-    setHabitsInfoHeight,
+    setHabitsShowHistoryFooter,
+    setHabitsSectionCollapse,
+    setHabitsShowStreakPill,
+    setHabitsUsePartialFill,
     setMilestonesBirthDate,
     setMilestonesExpectedLifespanYears,
     setMilestonesShowStats,

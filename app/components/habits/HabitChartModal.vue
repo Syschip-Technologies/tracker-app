@@ -51,7 +51,7 @@ const isOpen = computed({
 const activeHabit = computed(() => props.habit);
 const today = computed(() => todayKey() as DateKey);
 
-const { map: entriesMap, fetchEntries } = useHabitEntries();
+const { map: entriesMap, fetchEntries, isRangeLoaded } = useHabitEntries();
 const { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded: ensureChartCacheLoaded } = useHabitChartCache();
 
 const meta = computed<ChartMeta | null>(() => {
@@ -102,9 +102,38 @@ const minEntryDateFromCache = computed<DateKey | null>(() => {
 const effectiveConfigFor = (dateKey: DateKey): HabitConfigVersion | null => {
   const list = configs.value;
   if (!list.length) return activeHabit.value?.currentConfig ?? null;
-  // list is sorted desc by effectiveFrom on the server.
-  const found = list.find((c) => (c.effectiveFrom as DateKey) <= dateKey);
-  return found ?? list[list.length - 1] ?? null;
+  const activationKeyFor = (cfg: HabitConfigVersion): DateKey => {
+    const effectiveKey = cfg.effectiveFrom as DateKey;
+    const createdKey = (cfg.createdAt?.slice(0, 10) || effectiveKey) as DateKey;
+    return createdKey > effectiveKey ? createdKey : effectiveKey;
+  };
+
+  let found: HabitConfigVersion | null = null;
+  let foundActivationKey: DateKey | null = null;
+
+  for (const cfg of list) {
+    const effectiveKey = cfg.effectiveFrom as DateKey;
+    const activationKey = activationKeyFor(cfg);
+    if (effectiveKey > dateKey || activationKey > dateKey) continue;
+
+    if (!found) {
+      found = cfg;
+      foundActivationKey = activationKey;
+      continue;
+    }
+
+    const foundEffectiveKey = found.effectiveFrom as DateKey;
+    if (
+      activationKey > (foundActivationKey as DateKey)
+      || (activationKey === foundActivationKey && cfg.createdAt > found.createdAt)
+      || (activationKey === foundActivationKey && cfg.createdAt === found.createdAt && effectiveKey > foundEffectiveKey)
+    ) {
+      found = cfg;
+      foundActivationKey = activationKey;
+    }
+  }
+
+  return found ?? activeHabit.value?.currentConfig ?? list[list.length - 1] ?? null;
 };
 
 const habitWithConfig = (habit: Habit, cfg: HabitConfigVersion | null): Habit => ({
@@ -160,15 +189,6 @@ const parseDateKeyUTC = (key: DateKey): Date => {
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 };
 const isMondayKey = (key: DateKey): boolean => parseDateKeyUTC(key).getUTCDay() === 1;
-const isLastDayOfMonthKey = (key: DateKey): boolean => {
-  const [yStr, mStr, dStr] = key.split('-');
-  const y = Number.parseInt(yStr || '', 10);
-  const m = Number.parseInt(mStr || '', 10);
-  const d = Number.parseInt(dStr || '', 10);
-  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return false;
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); // `m` is 1-indexed here
-  return d === last;
-};
 const daysBetweenInclusive = (from: DateKey, to: DateKey): number => {
   const a = parseDateKeyUTC(from).getTime();
   const b = parseDateKeyUTC(to).getTime();
@@ -374,7 +394,9 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
   if (r.kind === 'recent') {
     if (r.preset === 'all') {
       const from = (meta.value?.minEntryDate ?? (habit.startDate as DateKey));
-      const to = (meta.value?.maxEntryDate ?? t);
+      // "All" should include the current day context, not stop at the last
+      // logged entry date.
+      const to = t;
       const clamped = clampToHabitWindow(habit, from, to);
       return { ...clamped, label: 'All' };
     }
@@ -592,18 +614,50 @@ const bars = computed<ChartBar[]>(() => {
 
 const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
-const X_AXIS_RESERVED_PX = 72;
+const X_AXIS_LABELS_PX = 52;
+const X_AXIS_TITLE_PX = 20;
+const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX;
 const Y_AXIS_GUTTER_PX = 56;
+const PLOT_TOP_PAD_PX = 10;
 const MIN_BAR_GAP_PX = 2;
-const DEFAULT_BAR_GAP_PX = 6;
+const DEFAULT_BAR_GAP_PX = 2;
 const MAX_BAR_GAP_PX = 64;
 
 const barGapPx = ref(DEFAULT_BAR_GAP_PX);
 const barJustify = ref<'start' | 'center'>('center');
+const barWidthPx = ref(12);
+const plotPadPx = ref(12);
 
-const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_RESERVED_PX);
+const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_LABELS_PX);
+
+// During modal open animation, wrapper height changes rapidly and can cause
+// visible reflow/flicker. Lock chart height briefly so we only settle once.
+const layoutLockUntilMs = ref(0);
+
+const scrollCenterX = ref(0);
+const scrollLeftPx = ref(0);
+const updateScrollCenterX = () => {
+  if (!import.meta.client) return;
+  const el = scrollEl.value;
+  if (!el) return;
+  scrollLeftPx.value = el.scrollLeft;
+  scrollCenterX.value = el.scrollLeft + el.clientWidth / 2;
+};
+
+watchEffect((onCleanup) => {
+  if (!import.meta.client) return;
+  const el = scrollEl.value;
+  if (!el) return;
+  const handler = () => updateScrollCenterX();
+  el.addEventListener('scroll', handler, { passive: true });
+  updateScrollCenterX();
+  onCleanup(() => {
+    el.removeEventListener('scroll', handler);
+  });
+});
 
 let chartResizeObserver: ResizeObserver | null = null;
+let chartResizeRaf = 0;
 const attachChartResizeObserver = () => {
   if (!import.meta.client) return;
   const el = chartWrapEl.value;
@@ -614,7 +668,11 @@ const attachChartResizeObserver = () => {
     chartResizeObserver = new ResizeObserver(() => {
       // Keep chart height in sync with the available vertical space,
       // especially during modal open animations / dynamic content changes.
-      recomputeLayout();
+      if (chartResizeRaf) return;
+      chartResizeRaf = requestAnimationFrame(() => {
+        chartResizeRaf = 0;
+        recomputeLayout();
+      });
     });
   }
 
@@ -627,9 +685,54 @@ const attachChartResizeObserver = () => {
 };
 
 const detachChartResizeObserver = () => {
+  if (chartResizeRaf) {
+    cancelAnimationFrame(chartResizeRaf);
+    chartResizeRaf = 0;
+  }
   if (!chartResizeObserver) return;
   try {
     chartResizeObserver.disconnect();
+  } catch {
+    // no-op
+  }
+};
+
+let plotResizeObserver: ResizeObserver | null = null;
+let plotResizeRaf = 0;
+const attachPlotResizeObserver = () => {
+  if (!import.meta.client) return;
+  const el = plotEl.value;
+  if (!el) return;
+  if (!('ResizeObserver' in window)) return;
+
+  if (!plotResizeObserver) {
+    plotResizeObserver = new ResizeObserver(() => {
+      // When responsive vars change (e.g. --bar-w via breakpoints), the plot can
+      // overflow without the wrapper resizing. Recompute gaps when that happens.
+      if (plotResizeRaf) return;
+      plotResizeRaf = requestAnimationFrame(() => {
+        plotResizeRaf = 0;
+        recomputeBarLayout();
+      });
+    });
+  }
+
+  try {
+    plotResizeObserver.disconnect();
+    plotResizeObserver.observe(el);
+  } catch {
+    // no-op
+  }
+};
+
+const detachPlotResizeObserver = () => {
+  if (plotResizeRaf) {
+    cancelAnimationFrame(plotResizeRaf);
+    plotResizeRaf = 0;
+  }
+  if (!plotResizeObserver) return;
+  try {
+    plotResizeObserver.disconnect();
   } catch {
     // no-op
   }
@@ -647,24 +750,55 @@ const recomputeBarLayout = () => {
   }
 
   const cs = getComputedStyle(varsEl);
-  const barW = Number.parseFloat(cs.getPropertyValue('--bar-w')) || 12;
-  const plotPad = Number.parseFloat(cs.getPropertyValue('--plot-pad')) || 12;
-  const available = Math.max(0, viewportEl.clientWidth - 2 * plotPad);
-  const needed = n * barW;
+  const gridEl = varsEl.querySelector('.grid.grid-flow-col') as HTMLElement | null;
+  const gridCs = gridEl ? getComputedStyle(gridEl) : null;
+  const padL = gridCs ? Number.parseFloat(gridCs.paddingLeft) || 0 : 0;
+  const padR = gridCs ? Number.parseFloat(gridCs.paddingRight) || 0 : 0;
+  const plotPad = Math.max(0, padL, padR, Number.parseFloat(cs.getPropertyValue('--plot-pad')) || 0) || 12;
 
-  if (available <= needed) {
-    barGapPx.value = DEFAULT_BAR_GAP_PX;
+  let barW = Number.parseFloat(cs.getPropertyValue('--bar-w')) || 12;
+  const sample = gridEl?.firstElementChild as HTMLElement | null;
+  const measuredW = sample?.getBoundingClientRect().width ?? 0;
+  if (measuredW > 0) barW = measuredW;
+
+  barWidthPx.value = barW;
+  plotPadPx.value = plotPad;
+
+  const available = Math.max(0, viewportEl.clientWidth - padL - padR);
+  const barOnlyWidth = n * barW;
+  const minContentWidth = barOnlyWidth + (Math.max(0, n - 1) * MIN_BAR_GAP_PX);
+
+  if (available < minContentWidth) {
+    barGapPx.value = MIN_BAR_GAP_PX;
     barJustify.value = 'start';
     return;
   }
 
-  const gapFill = (available - needed) / Math.max(1, n - 1);
+  const gapFill = (available - barOnlyWidth) / Math.max(1, n - 1);
   const gap = Math.min(MAX_BAR_GAP_PX, Math.max(MIN_BAR_GAP_PX, Math.floor(gapFill)));
   barGapPx.value = gap;
   barJustify.value = 'center';
+
+  // Guard: if we still overflow after layout (e.g. due to CSS rounding / padding),
+  // clamp to the minimum gap before allowing horizontal scrolling.
+  if (gap > MIN_BAR_GAP_PX) {
+    requestAnimationFrame(() => {
+      const el = scrollEl.value;
+      if (!el) return;
+      const scrollable = el.scrollWidth > el.clientWidth + 1;
+      if (scrollable) {
+        barGapPx.value = MIN_BAR_GAP_PX;
+        barJustify.value = 'start';
+      }
+    });
+  }
 };
 
 const barJustifyClass = computed(() => (barJustify.value === 'start' ? 'justify-start' : 'justify-center'));
+const xAxisTranslateStyle = computed(() => ({
+  transform: `translateX(${-scrollLeftPx.value}px)`,
+  willChange: 'transform'
+}));
 
 const recomputeChartHeight = () => {
   if (!import.meta.client) return;
@@ -672,17 +806,21 @@ const recomputeChartHeight = () => {
   // Use the space available inside the chart wrapper when possible so the
   // chart grows with the near-fullscreen modal.
   const wrapperH = chartWrapEl.value?.clientHeight ?? 0;
-  const available = wrapperH > 0 ? wrapperH : Math.round(viewport * 0.62);
+  const lockActive = Date.now() < layoutLockUntilMs.value;
+  const available = (!lockActive && wrapperH > 0) ? wrapperH : Math.round(viewport * 0.62);
   // Reserve space for x-axis labels + title.
   const h = available - X_AXIS_RESERVED_PX;
   chartHeight.value = Math.max(280, Math.round(h));
 };
 
 const robustMax = (values: number[]) => {
-  const v = values.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
-  if (!v.length) return 1;
-  const p95 = v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] ?? 0;
-  return Math.max(1, p95);
+  // Use the actual max value in-range so the top tick is always above the data.
+  let max = 0;
+  for (const value of values) {
+    if (!Number.isFinite(value) || value < 0) continue;
+    if (value > max) max = value;
+  }
+  return Math.max(1, max);
 };
 
 const numericStep = (max: number, targetTicks = 4) => {
@@ -740,15 +878,69 @@ const isBooleanOncePerDayDaily = computed(() => {
   return unit === 'day' && interval === 1;
 });
 
+const goalRequiredFromConfig = (cfg: HabitConfigVersion | null): number | null => {
+  if (!cfg) return null;
+  if (cfg.trackingMode === 'boolean') {
+    return cfg.boolean?.count ?? 1;
+  }
+  const measured = cfg.measured;
+  if (!measured) return null;
+  if (measured.category === 'count') {
+    return measured.everyCount ?? null;
+  }
+  if (measured.category === 'time') {
+    const format = measured.timeFormat;
+    if (format === 'minutes' || format === 'hours') {
+      return measured.goalValue == null ? null : (
+        format === 'hours'
+          ? measured.goalValue * 3600
+          : measured.goalValue * 60
+      );
+    }
+    if (measured.goalParts) {
+      const hh = measured.goalParts.hh ?? 0;
+      const mm = measured.goalParts.mm ?? 0;
+      const ss = measured.goalParts.ss ?? 0;
+      if (format === 'mm:ss') return (mm * 60) + ss;
+      return (hh * 3600) + (mm * 60) + ss;
+    }
+    return null;
+  }
+  return measured.goalValue ?? null;
+};
+
+const goalLineStateForBar = (bar: ChartBar) => {
+  const habit = activeHabit.value;
+  if (!habit) return null;
+  const isCurrentWindow = bar.start <= today.value && bar.end >= today.value;
+  const startCfg = isCurrentWindow
+    ? (habit.currentConfig ?? effectiveConfigFor(bar.start))
+    : effectiveConfigFor(bar.start);
+  const endCfg = isCurrentWindow
+    ? (habit.currentConfig ?? effectiveConfigFor(bar.end))
+    : effectiveConfigFor(bar.end);
+  const startGoal = goalRequiredFromConfig(startCfg);
+  const endGoal = goalRequiredFromConfig(endCfg);
+  if (startGoal == null || !Number.isFinite(startGoal) || endGoal == null || !Number.isFinite(endGoal)) {
+    return null;
+  }
+  return { startCfg, endCfg, startGoal, endGoal };
+};
+
+const goalLineGoalValues = computed(() => (
+  bars.value.flatMap((bar) => {
+    const state = goalLineStateForBar(bar);
+    return state ? [state.startGoal, state.endGoal] : [];
+  })
+));
+
 const yScale = computed(() => {
-  const v = bars.value.map((b) => b.actual);
-  const maxData = robustMax(v);
-  // Scale the Y axis to the current goal line + observed data, not historical
-  // per-bar required values (which can vary due to config history and cause
-  // post-render axis “jumps”).
-  const goal = goalValue.value;
-  const goalScalar = (goal != null && Number.isFinite(goal) && goal >= 0) ? goal : 0;
-  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, goalScalar)));
+  const maxData = robustMax(bars.value.map((b) => b.actual));
+  const maxGoal = robustMax([
+    ...bars.value.map((b) => b.required ?? 0),
+    ...goalLineGoalValues.value
+  ]);
+  const rawMax = Math.max(1, Math.ceil(Math.max(maxData, maxGoal)));
 
   const habit = activeHabit.value;
   const cfg = habit?.currentConfig ?? null;
@@ -767,9 +959,8 @@ const yScale = computed(() => {
   if (once) {
     const step = rawMax <= 12 ? 1 : numericStep(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    // Add a bit of headroom when the max value is near the top tick so bar
-    // hover labels have space above the tallest bar.
-    if (max - rawMax < step * 0.25) max += step;
+    // Ensure the top tick is strictly above the highest value.
+    if (max === rawMax) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
@@ -778,7 +969,7 @@ const yScale = computed(() => {
   if (isTime) {
     const step = niceTimeStepSeconds(rawMax, 4);
     let max = Math.max(step, Math.ceil(rawMax / step) * step);
-    if (max - rawMax < step * 0.25) max += step;
+    if (max === rawMax) max += step;
     const ticks: number[] = [];
     for (let v = 0; v <= max; v += step) ticks.push(v);
     return { max, ticks };
@@ -786,7 +977,7 @@ const yScale = computed(() => {
 
   const step = numericStep(rawMax, 4);
   let max = Math.max(step, Math.ceil(rawMax / step) * step);
-  if (max - rawMax < step * 0.25) max += step;
+  if (max === rawMax) max += step;
   const ticks: number[] = [];
   for (let v = 0; v <= max; v += step) ticks.push(v);
   return { max, ticks };
@@ -798,16 +989,15 @@ const yTicks = computed(() => yScale.value.ticks);
 const yForValue = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
-  return (1 - clamped / max) * chartHeight.value;
+  const drawable = Math.max(1, chartHeight.value - PLOT_TOP_PAD_PX);
+  return PLOT_TOP_PAD_PX + (1 - clamped / max) * drawable;
 };
-
-const AXIS_TITLE_MARGIN_PX = 22;
-const AXIS_TITLE_GOAL_MIN_GAP_PX = 84;
 
 const barHeight = (value: number) => {
   const max = yMax.value || 1;
   const clamped = Math.max(0, Math.min(max, value));
-  return (clamped / max) * chartHeight.value;
+  const drawable = Math.max(1, chartHeight.value - PLOT_TOP_PAD_PX);
+  return (clamped / max) * drawable;
 };
 
 const goalValue = computed(() => {
@@ -862,32 +1052,129 @@ const goalSummaryText = computed(() => {
   return `${dir === 'at-most' ? 'At most' : 'At least'} ${goalValueText()} ${cadenceFromCfg()}`;
 });
 
-// Tooltip UI is defined inline where used (keep this file easy to scan).
+type GoalLineSegment = {
+  key: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  goalFrom: number;
+  goalTo: number;
+  hoverable: boolean;
+  tooltipText: string;
+  tooltipY: number;
+};
 
-const yAxisTitleShiftPx = computed(() => {
-  const g = goalValue.value;
-  if (g == null) return 0;
+const formatGoalValueForConfig = (cfg: HabitConfigVersion | null, goalValue: number): string => {
+  if (!cfg) return formatNumberTrim(goalValue);
+  if (cfg.trackingMode === 'boolean') {
+    return formatNumberTrim(goalValue);
+  }
+  const measured = cfg.measured;
+  if (!measured) return formatNumberTrim(goalValue);
+  if (measured.category === 'count') {
+    const plural = measured.countLabelPlural || 'times';
+    return `${formatNumberTrim(goalValue)} ${plural}`;
+  }
+  if (measured.category === 'time') {
+    return formatTimeScalarForChart(goalValue, measured);
+  }
+  const unit = measured.goalUnit || measured.unit || '';
+  const n = formatNumberTrim(goalValue);
+  return unit ? `${n} ${unit}` : n;
+};
 
-  const goalY = yForValue(g);
-  const center = chartHeight.value / 2;
-  const dist = goalY - center;
-  const abs = Math.abs(dist);
-  if (abs >= AXIS_TITLE_GOAL_MIN_GAP_PX) return 0;
+const goalSummaryTextForConfig = (cfg: HabitConfigVersion | null, goalValue: number | null): string | null => {
+  if (goalValue == null || !Number.isFinite(goalValue) || !cfg) return null;
+  const dir = (cfg?.direction ?? 'at-least') as 'at-least' | 'at-most';
+  const cadenceUnit = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.unit : cfg?.measured?.cadenceUnit) ?? 'day';
+  const cadenceInterval = (cfg?.trackingMode === 'boolean' ? cfg?.boolean?.interval : cfg?.measured?.cadenceInterval) ?? 1;
+  const cadenceLabel = cadenceInterval === 1 ? `/ ${cadenceUnit}` : `/ ${cadenceInterval} ${cadenceUnit}s`;
+  const summaryValue = formatGoalValueForConfig(cfg, goalValue);
+  return `${dir === 'at-most' ? 'At most' : 'At least'} ${summaryValue} ${cadenceLabel}`;
+};
 
-  const needed = AXIS_TITLE_GOAL_MIN_GAP_PX - abs;
-  const preferredDir = goalY < center ? 1 : -1; // move away from goal badge
+const goalLineSegments = computed<GoalLineSegment[]>(() => {
+  const segments: GoalLineSegment[] = [];
+  let previous: { right: number; y: number; label: string; goal: number } | null = null;
 
-  const clampCenter = (y: number) =>
-    Math.max(AXIS_TITLE_MARGIN_PX, Math.min(chartHeight.value - AXIS_TITLE_MARGIN_PX, y));
+  bars.value.forEach((bar, index) => {
+    const state = goalLineStateForBar(bar);
+    if (!state) return;
+    const { startCfg, endCfg, startGoal, endGoal } = state;
+    const isFirstVisibleBar = index === 0;
+    const displayStartGoal = (isFirstVisibleBar && startGoal !== endGoal) ? endGoal : startGoal;
+    const displayStartCfg = (isFirstVisibleBar && startGoal !== endGoal) ? endCfg : startCfg;
 
-  const candidateA = clampCenter(center + preferredDir * needed);
-  const candidateB = clampCenter(center - preferredDir * needed);
+    const left = plotPadPx.value + (index * (barWidthPx.value + barGapPx.value));
+    const right = left + barWidthPx.value;
+    const startY = yForValue(displayStartGoal);
+    const endY = yForValue(endGoal);
+    const startLabel = goalSummaryTextForConfig(displayStartCfg, displayStartGoal);
+    const endLabel = goalSummaryTextForConfig(endCfg, endGoal);
+    const segmentLabel = startLabel && endLabel
+      ? (startLabel === endLabel ? startLabel : `${startLabel} -> ${endLabel}`)
+      : (startLabel ?? endLabel);
+    if (!segmentLabel) return;
 
-  const distA = Math.abs(goalY - candidateA);
-  const distB = Math.abs(goalY - candidateB);
-  const best = distA >= distB ? candidateA : candidateB;
+    if (previous) {
+      const isFlatBridge = previous.goal === displayStartGoal && previous.label === segmentLabel;
+      segments.push({
+        key: `goal-bridge-${index - 1}-${index}`,
+        x1: previous.right,
+        y1: previous.y,
+        x2: left,
+        y2: startY,
+        goalFrom: previous.goal,
+        goalTo: displayStartGoal,
+        hoverable: isFlatBridge,
+        tooltipText: previous.label === segmentLabel ? segmentLabel : `${previous.label} -> ${segmentLabel}`,
+        tooltipY: (previous.y + startY) / 2
+      });
+    }
 
-  return Math.round(best - center);
+    const hasInBarTransition = startGoal !== endGoal;
+
+    segments.push({
+      key: `goal-bar-${index}`,
+      x1: left,
+      y1: startY,
+      x2: right,
+      y2: endY,
+      goalFrom: startGoal,
+      goalTo: endGoal,
+      hoverable: !hasInBarTransition,
+      tooltipText: segmentLabel,
+      tooltipY: (startY + endY) / 2
+    });
+
+    previous = { right, y: endY, label: segmentLabel, goal: endGoal };
+  });
+
+  return segments;
+});
+
+const goalLineWidthPx = computed(() => {
+  if (!bars.value.length) return 0;
+  return (plotPadPx.value * 2) + (bars.value.length * barWidthPx.value) + (Math.max(0, bars.value.length - 1) * barGapPx.value);
+});
+
+const hoveredGoalLineKey = ref<string | null>(null);
+const hoveredGoalLineSegment = computed(() => (
+  goalLineSegments.value.find((segment) => segment.key === hoveredGoalLineKey.value && segment.hoverable) ?? null
+));
+
+const goalTooltipStyle = computed(() => {
+  const segment = hoveredGoalLineSegment.value;
+  if (!segment) return null;
+  const centerX = Math.min(
+    Math.max(scrollCenterX.value, plotPadPx.value),
+    Math.max(plotPadPx.value, goalLineWidthPx.value - plotPadPx.value)
+  );
+  return {
+    left: `${centerX}px`,
+    top: `${Math.min(chartHeight.value - 8, segment.tooltipY + 8)}px`
+  };
 });
 
 const recomputeLayout = () => {
@@ -909,7 +1196,6 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
   const dayNum = () => String(parseInt(bar.start.slice(8, 10), 10));
   const endDayNum = () => String(parseInt(bar.end.slice(8, 10), 10));
   const isFirstOfMonth = bar.start.slice(8, 10) === '01';
-  const isMonthEnd = isLastDayOfMonthKey(bar.start);
   const isMonday = isMondayKey(bar.start);
   const monthShort = formatMonthShort(bar.start);
   const monthKey = bar.start.slice(0, 7);
@@ -930,7 +1216,8 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
       return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '3m') {
-      if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+      // 3M: show the axis start, month boundaries, and weekly (Mondays) day ticks.
+      if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
       if (isMonday) return { day: dayNum(), month: '' };
       return { day: '', month: '' };
     }
@@ -939,14 +1226,13 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
       return { day: dayNum(), month: '' };
     }
     if (n <= 40) {
-      // Approx monthly: label weekly.
-      if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+      // Approx monthly: label the axis start, month boundaries, and weekly anchors.
+      if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
       if (isMonday) return { day: dayNum(), month: '' };
-      if (bar.index === 0) return { day: '', month: monthShort };
       return { day: '', month: '' };
     }
-    // 3M+ : show sparse ticks: month start/end + Mondays.
-    if (isFirstOfMonth || isMonthEnd) return { day: dayNum(), month: monthShort };
+    // 3M+ : show sparse ticks: axis start, month starts, and Mondays.
+    if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
     if (isMonday) return { day: dayNum(), month: '' };
     return { day: '', month: '' };
   }
@@ -978,7 +1264,7 @@ const xLabelPartsForBar = (bar: ChartBar, i: number): XLabelParts => {
   const base = labelPartsForBar(bar, bars.value[i - 1]);
   if (base.day || base.month) return base;
 
-  if (i === 0 || i === bars.value.length - 1) {
+  if (i === 0) {
     // Match the x-axis two-row convention: day number on first row, month short on second.
     if (bar.start === bar.end) {
       return { day: String(parseInt(bar.start.slice(8, 10), 10)), month: formatMonthShort(bar.start) };
@@ -990,6 +1276,13 @@ const xLabelPartsForBar = (bar: ChartBar, i: number): XLabelParts => {
 };
 
 const xLabels = computed<XLabelParts[]>(() => bars.value.map((bar, i) => xLabelPartsForBar(bar, i)));
+const monthBoundaries = computed(() => {
+  return bars.value.map((bar, i) => {
+    if (i === 0) return false;
+    const prev = bars.value[i - 1];
+    return prev ? prev.start.slice(0, 7) !== bar.start.slice(0, 7) : false;
+  });
+});
 
 const axisTitles = computed(() => {
   const habit = activeHabit.value;
@@ -1140,6 +1433,50 @@ const barHoverText = (bar: ChartBar): string => {
   }
   const cfg = effectiveConfigFor(bar.start);
   return `${formatProgressScalar(bar.actual, cfg)}/${formatProgressScalar(required, cfg)}`;
+};
+
+const hoveredBar = computed<ChartBar | null>(() => {
+  const i = hoveredBarIndex.value;
+  if (i == null) return null;
+  return bars.value[i] ?? null;
+});
+const hoveredBarValueText = computed(() => (hoveredBar.value ? barHoverText(hoveredBar.value) : null));
+const hoveredBarValuePos = ref<{ x: number; y: number } | null>(null);
+const hoveredBarValueStyle = computed(() => {
+  const pos = hoveredBarValuePos.value;
+  if (!pos) return null;
+  return { left: `${pos.x}px`, top: `${pos.y}px` };
+});
+
+const updateHoveredBarValuePos = (i: number, el: HTMLElement | null) => {
+  if (!import.meta.client) return;
+  const plot = plotEl.value;
+  if (!plot || !el) {
+    hoveredBarValuePos.value = null;
+    return;
+  }
+  const inner = plot.querySelector(':scope > div.relative') as HTMLElement | null;
+  const innerRect = inner?.getBoundingClientRect();
+  const barRect = el.getBoundingClientRect();
+  if (!innerRect) {
+    hoveredBarValuePos.value = null;
+    return;
+  }
+  const x = (barRect.left - innerRect.left) + (barRect.width / 2);
+  const bar = bars.value[i];
+  const y = (bar ? yForValue(bar.actual) : 0);
+  hoveredBarValuePos.value = { x, y };
+};
+
+const onBarEnter = (i: number, event: MouseEvent) => {
+  hoveredBarIndex.value = i;
+  // Anchor tooltip to the hovered bar column (not the plot container).
+  updateHoveredBarValuePos(i, event.currentTarget as HTMLElement | null);
+};
+
+const onBarLeave = () => {
+  hoveredBarIndex.value = null;
+  hoveredBarValuePos.value = null;
 };
 
 const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
@@ -1601,6 +1938,17 @@ const statsGroups = computed((): { streak: StatChip[]; best: StatChip[]; summary
 
 const initializing = ref(false);
 
+const ensureWindowEntriesLoaded = async (habit: Habit, window: { from: DateKey; to: DateKey } | null) => {
+  if (!window) return;
+  if (isRangeLoaded(habit.id, { from: window.from, to: window.to })) return;
+  loading.value = true;
+  try {
+    await fetchEntries([habit.id], { from: window.from, to: window.to });
+  } finally {
+    loading.value = false;
+  }
+};
+
 const scrollToEnd = async () => {
   await nextTick();
   const el = scrollEl.value;
@@ -1612,7 +1960,9 @@ watch(
   () => isOpen.value,
   async (open) => {
     if (!open) return;
+    initializing.value = true;
     userTouchedRange.value = false;
+    layoutLockUntilMs.value = Date.now() + 320;
     // Reset range immediately to avoid an in-between state (e.g. showing the
     // previous habit's calendar/rolling selection) while we hydrate meta/cache.
     // This uses the best-available default (falls back to habit.startDate until
@@ -1623,10 +1973,10 @@ watch(
       await nextTick();
       recomputeLayout();
       attachChartResizeObserver();
+      attachPlotResizeObserver();
       if (import.meta.client) {
         window.addEventListener('resize', recomputeLayout, { passive: true });
       }
-      initializing.value = true;
       offset.value = 0;
       error.value = null;
       // The parent sets `habit` and `open` together; on some ticks the modal
@@ -1637,27 +1987,24 @@ watch(
         habit = activeHabit.value;
       }
       if (habit) {
-        loading.value = true;
+        // To avoid first-paint redraws, wait for meta/config hydration so
+        // window bounds and goal lines are computed from final inputs.
         await ensureChartCacheLoaded(habit.id);
         const cachedErr = errorByHabitId.value[habit.id];
         if (cachedErr) error.value = cachedErr;
-        loading.value = false;
       }
-      range.value = { kind: 'recent', preset: pickSelectableRecentPreset() };
-      offset.value = 0;
       normalizeRecentRangeSelection();
       await nextTick();
       recomputeLayout();
-      initializing.value = false;
-      // Fetch entries for the current window in the background; render
-      // immediately using whatever is already cached in useHabitEntries.
       const fetchWin = fetchWindowFromTo.value;
       if (habit && fetchWin) {
-        void fetchEntries([habit.id], { from: fetchWin.from, to: fetchWin.to });
+        await ensureWindowEntriesLoaded(habit, fetchWin);
       }
       await nextTick();
+      attachPlotResizeObserver();
       recomputeBarLayout();
       await scrollToEnd();
+      initializing.value = false;
     } catch (e: any) {
       // If initialization throws (usually due to unexpected data), don't leave
       // the modal overlay trapping the UI.
@@ -1676,6 +2023,7 @@ watch(
   defaultPreset,
   (next) => {
     if (!isOpen.value) return;
+    if (initializing.value) return;
     if (userTouchedRange.value) return;
     if (range.value.kind !== 'recent') return;
     if (range.value.preset === next) return;
@@ -1689,6 +2037,7 @@ watch(
   [() => range.value.kind, () => range.value.preset, defaultPreset, cadenceSpanDays, smallestFullFitPreset],
   () => {
     if (!isOpen.value) return;
+    if (initializing.value) return;
     if (userTouchedRange.value) return;
     normalizeRecentRangeSelection();
   },
@@ -1702,8 +2051,23 @@ watch(
     if (open) return;
     window.removeEventListener('resize', recomputeLayout);
     detachChartResizeObserver();
+    detachPlotResizeObserver();
   }
 );
+
+watchEffect(() => {
+  if (!isOpen.value) return;
+  const habit = activeHabit.value;
+  if (!habit) return;
+  const cachedErr = errorByHabitId.value[habit.id];
+  if (cachedErr) error.value = cachedErr;
+});
+
+watch(goalLineSegments, (segments) => {
+  if (!segments.some((segment) => segment.key === hoveredGoalLineKey.value)) {
+    hoveredGoalLineKey.value = null;
+  }
+});
 
 watch(fetchWindowFromTo, async (next, prev) => {
   if (!isOpen.value) return;
@@ -1712,12 +2076,23 @@ watch(fetchWindowFromTo, async (next, prev) => {
   if (prev && next.from === prev.from && next.to === prev.to) return;
   const habit = activeHabit.value;
   if (habit) {
-    void fetchEntries([habit.id], { from: next.from, to: next.to });
+    await ensureWindowEntriesLoaded(habit, next);
   }
   await nextTick();
   recomputeBarLayout();
   if (offset.value === 0) await scrollToEnd();
 });
+
+watch(
+  () => bars.value.length,
+  async (next, prev) => {
+    if (!isOpen.value) return;
+    if (next === prev) return;
+    await nextTick();
+    recomputeBarLayout();
+  },
+  { flush: 'post' }
+);
 
 // Formatting helpers ---------------------------------------------------------
 function capitalize(s: string): string {
@@ -1758,6 +2133,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
     v-model:open="isOpen"
     :dismissible="true"
     :close="false"
+    :transition="false"
     :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)]' }"
   >
     <template #content>
@@ -1960,46 +2336,39 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
         <div v-if="error" class="rounded-md border border-primary/15 bg-primary/5 p-3 text-sm text-default dark:border-primary/20 dark:bg-primary/10">
           {{ error }}
         </div>
+		<div v-else ref="chartWrapEl" class="relative mt-3 flex flex-col gap-2 min-h-0 flex-1">
+          <div
+            v-if="initializing"
+            class="absolute inset-0 z-40 flex items-center justify-center"
+            aria-live="polite"
+          >
+            <div class="inline-flex items-center gap-2 rounded-full border border-default/60 bg-default/70 px-4 py-2 text-xs text-muted backdrop-blur">
+              <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" />
+              <span>Loading chart</span>
+            </div>
+          </div>
+          <div
+            v-if="loading"
+            class="absolute right-2 top-2 z-30 inline-flex items-center gap-2 rounded-full border border-default/60 bg-default/70 px-3 py-1 text-[11px] text-muted backdrop-blur"
+          >
+            <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
+            <span>Syncing</span>
+          </div>
 
-		<div v-else ref="chartWrapEl" class="mt-3 flex flex-col gap-2 min-h-0 flex-1">
-	          <div
-	            class="grid gap-2 flex-1 min-h-0"
-	            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
-	          >
+          <div
+            class="grid gap-2 flex-1 min-h-0"
+            :class="initializing ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'"
+            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
+          >
 		            <!-- Y axis title gutter -->
 		            <div class="relative" :style="{ height: `${chartTotalHeight}px` }">
 		              <div
 		                class="absolute left-0 right-0 flex items-center justify-left"
-		                :style="{ top: `${chartHeight / 2}px`, transform: `translateY(calc(-50% + ${yAxisTitleShiftPx}px))` }"
+		                :style="{ top: `${chartHeight / 2}px`, transform: 'translateY(-50%)' }"
 		              >
 		                <div class="w-fit text-left text-xs uppercase tracking-widest text-wrap">
 		                  {{ axisTitles.y }}
 		                </div>
-		              </div>
-	
-	              <div
-	                v-if="goalValue != null"
-	                class="absolute left-0 right-0"
-	                :style="{ top: `${yForValue(goalValue)}px`, transform: 'translateY(-50%)' }"
-		              >
-                  <UTooltip
-                    :ui="{
-                      content: 'z-[200] bg-primary text-inverted border-0 shadow-lg px-2 py-1.5 rounded-md',
-                      arrow: 'fill-primary',
-                      text: 'whitespace-nowrap'
-                    }"
-                    :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
-                  >
-                    <template #content>
-                      <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
-                    </template>
-		                <div class="pointer-events-auto flex w-full gap-1 justify-center items-center">
-                      <div class="text-primary text-xs uppercase tracking-widest">
-			                    <span>Goal</span>
-			                  </div>
-                      <UIcon name="i-lucide-arrow-right" class="text-primary text-sm" />
-		                </div>
-                  </UTooltip>
 		              </div>
 		            </div>
 
@@ -2021,19 +2390,21 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	              </div>
 	            </div>
 
-            <!-- Scrollable chart -->
-            <div
-              ref="scrollEl"
-              class="overflow-x-auto overflow-y-hidden"
-              :style="{ height: `${chartTotalHeight}px` }"
-            >
-	              <div class="min-w-full h-full">
-	                <div
-	                  ref="plotEl"
-	                  class="w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
-	                  :style="{ '--bar-gap': `${barGapPx}px` }"
-	                >
-                  <div class="relative shrink-0" :style="{ height: `${chartHeight}px` }">
+            <!-- Plot + x-axis labels (keep scrollbar away from label text) -->
+            <div class="flex h-full flex-col min-w-0" :style="{ height: `${chartTotalHeight}px` }">
+              <!-- Scrollable plot -->
+              <div
+                ref="scrollEl"
+                class="min-w-0 overflow-x-auto overflow-y-hidden"
+                :style="{ height: `${chartHeight}px` }"
+              >
+                <div class="min-w-full h-full">
+                  <div
+                    ref="plotEl"
+                    class="w-fit min-w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
+                    :style="{ '--bar-gap': `${barGapPx}px` }"
+                  >
+                    <div class="relative h-full">
                     <!-- Gridlines -->
 	                    <div
 	                      v-for="tick in yTicks"
@@ -2043,27 +2414,84 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                      :style="{ top: `${yForValue(tick)}px` }"
 	                    />
 
-                      <div v-if="goalValue != null" class="absolute inset-x-0" :style="{ top: `${yForValue(goalValue)}px` }">
-                        <!-- Keep the goal line at the exact y-value; use a separate hover target. -->
-                        <div class="pointer-events-none w-full border-t border-dashed border-primary/70" />
-                        <div class="absolute inset-x-0 top-0 -translate-y-1/2 h-4 z-10 pointer-events-auto">
-                          <UTooltip
-                            :ui="{
-                              content: 'z-[200] bg-primary text-inverted border-0 shadow-lg px-2 py-1.5 rounded-md',
-                              arrow: 'fill-primary',
-                              text: 'whitespace-nowrap'
-                            }"
-                            :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
-                          >
-                            <template #content>
-                              <span class="text-xs font-medium tabular-nums">Goal: {{ goalSummaryText ?? '' }}</span>
-                            </template>
-                            <div class="h-full w-full" />
-                          </UTooltip>
+                      <div
+                        v-if="goalLineSegments.length"
+                        class="pointer-events-none absolute inset-0 z-[2] flex"
+                        :class="barJustifyClass"
+                      >
+                        <svg
+                          class="h-full overflow-visible shrink-0"
+                          :width="goalLineWidthPx"
+                          :height="chartHeight"
+                          :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
+                        >
+                          <template v-for="segment in goalLineSegments" :key="segment.key">
+                            <line
+                              :x1="segment.x1"
+                              :y1="segment.y1"
+                              :x2="segment.x2"
+                              :y2="segment.y2"
+                              stroke="var(--ui-primary)"
+                              stroke-opacity="0.72"
+                              stroke-width="1.5"
+                              stroke-dasharray="4 4"
+                              vector-effect="scaling-stroke"
+                              pointer-events="none"
+                            />
+                          </template>
+                        </svg>
+                      </div>
+
+                      <div
+                        v-if="goalLineSegments.length"
+                        class="pointer-events-none absolute inset-0 z-20 flex"
+                        :class="barJustifyClass"
+                      >
+                        <svg
+                          class="pointer-events-none h-full overflow-visible shrink-0"
+                          :width="goalLineWidthPx"
+                          :height="chartHeight"
+                          :viewBox="`0 0 ${goalLineWidthPx} ${chartHeight}`"
+                        >
+                          <template v-for="segment in goalLineSegments.filter((item) => item.hoverable)" :key="`${segment.key}-hover`">
+                            <line
+                              :x1="segment.x1"
+                              :y1="segment.y1"
+                              :x2="segment.x2"
+                              :y2="segment.y2"
+                              stroke="transparent"
+                              stroke-width="20"
+                              vector-effect="non-scaling-stroke"
+                              pointer-events="stroke"
+                              class="pointer-events-auto cursor-default"
+                              @mouseenter="hoveredGoalLineKey = segment.key"
+                              @mouseleave="hoveredGoalLineKey = null"
+                            />
+                          </template>
+                        </svg>
+                      </div>
+
+                      <div
+                        v-if="hoveredGoalLineSegment && goalTooltipStyle"
+                        class="pointer-events-none absolute z-30 -translate-x-1/2"
+                        :style="goalTooltipStyle"
+                      >
+                        <div class="rounded-md bg-primary px-2 py-1.5 text-xs font-medium tabular-nums text-inverted shadow-lg whitespace-nowrap">
+                          Goal: {{ hoveredGoalLineSegment.tooltipText }}
                         </div>
                       </div>
 
-	                    <div class="h-full flex items-end">
+                      <div
+                        v-if="hoveredBarValueText && hoveredBarValueStyle"
+                        class="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full -mt-1"
+                        :style="hoveredBarValueStyle"
+                      >
+                        <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
+                          <span class="relative -top-px">{{ hoveredBarValueText }}</span>
+                        </div>
+                      </div>
+
+	                    <div class="relative z-10 h-full flex items-end">
 	                      <div class="w-full flex items-end" :class="barJustifyClass">
 	                        <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
 	                          <div
@@ -2071,21 +2499,10 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                            :key="`${bar.start}-${bar.end}`"
 	                            class="w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
 	                          >
-                          <UTooltip
-                            :text="barHoverText(bar)"
-                            :open="hoveredBarIndex === i"
-                            :delay-duration="0"
-                            :content="{ side: 'top', align: 'center', sideOffset: 6 }"
-                            :ui="{
-                              content: 'z-[200] !bg-transparent !shadow-none !border-0 !ring-0 !ring-offset-0 !outline-none p-0',
-                              arrow: 'hidden',
-                              text: 'text-xs font-medium text-primary tabular-nums whitespace-nowrap'
-                            }"
-                          >
                             <div
-                              class="relative w-full"
-                              @mouseenter="hoveredBarIndex = i"
-                              @mouseleave="hoveredBarIndex = null"
+                              class="relative w-full h-full flex items-end"
+                              @mouseenter="onBarEnter(i, $event)"
+                              @mouseleave="onBarLeave()"
                             >
                               <div
                                 class="rounded-t-xs w-full"
@@ -2098,32 +2515,43 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                                 title="Value capped"
                               />
                             </div>
-                          </UTooltip>
 	                          </div>
 	                        </div>
 	                      </div>
 	                    </div>
 	                  </div>
+                  </div>
+                </div>
+              </div>
 
-	                  <!-- X axis labels -->
-	                  <div class="shrink-0 h-full" :style="{ height: `${X_AXIS_RESERVED_PX}px` }">
-	                    <div class="h-full flex flex-col justify-end">
-	                      <div class="mt-0.5">
-	                        <div class="w-full flex" :class="barJustifyClass">
-	                          <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
-		                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
-                                <div
-                                  v-if="hoveredBarIndex === i && barTooltipXAxisText(bar, i)"
-                                  class="pointer-events-none absolute inset-x-0 top-2 flex justify-center z-30"
-                                >
-                                  <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
-                                    <span class="relative -top-px">{{ barTooltipXAxisText(bar, i) }}</span>
-                                  </div>
+              <!-- X axis labels (scroll-linked, no scrollbar overlap) -->
+              <div class="shrink-0 overflow-hidden" :style="{ height: `${X_AXIS_LABELS_PX}px` }">
+                <div class="min-w-full h-full">
+                  <div
+                    class="w-fit min-w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
+                    :style="[{ '--bar-gap': `${barGapPx}px` }, xAxisTranslateStyle]"
+                  >
+                    <div class="h-full flex flex-col justify-end">
+                      <div class="mt-0.5">
+                        <div class="w-full flex" :class="barJustifyClass">
+                          <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
+                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
+                              <div
+                                v-if="monthBoundaries[i]"
+                                class="absolute -left-[calc(var(--bar-gap)/2)] top-0 bottom-0 w-px bg-default/25"
+                              />
+                              <div
+                                v-if="hoveredBarIndex === i && barTooltipXAxisText(bar, i)"
+                                class="pointer-events-none absolute inset-x-0 top-2 flex justify-center z-30"
+                              >
+                                <div class="rounded-xs border border-default/50 bg-default px-1.5 h-5 flex items-center justify-center text-[11px] text-center text-default whitespace-nowrap shadow-sm">
+                                  <span class="relative -top-px">{{ barTooltipXAxisText(bar, i) }}</span>
                                 </div>
-		                              <div
-		                                class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
+                              </div>
+                              <div
+                                class="absolute left-1/2 -translate-x-1/2 top-0 h-1 w-px"
                                 :class="(xLabels[i]?.day || xLabels[i]?.month) ? 'bg-default/35' : 'bg-default/15'"
-		                              />
+                              />
                               <div class="absolute inset-x-0 top-2 flex justify-center">
                                 <span class="text-[11px] text-muted whitespace-nowrap px-0.5">
                                   {{ xLabels[i]?.day ?? '' }}
@@ -2134,18 +2562,22 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                                   {{ xLabels[i]?.month ?? '' }}
                                 </span>
                               </div>
-	                          </div>
-	                          </div>
-	                        </div>
-	                        <div class="flex justify-center items-center text-center text-xs uppercase tracking-widest text-wrap mt-2">
-	                          {{ axisTitles.x }}
-	                        </div>
-	                      </div>
-	                    </div>
-	                  </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          <div
+            class="flex items-center justify-center text-center text-xs uppercase tracking-widest text-wrap"
+            :style="{ height: `${X_AXIS_TITLE_PX}px` }"
+          >
+            {{ axisTitles.x }}
           </div>
         </div>
       </UCard>
