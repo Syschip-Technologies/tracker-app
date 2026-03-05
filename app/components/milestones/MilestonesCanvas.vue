@@ -653,79 +653,87 @@ const yearDrafts = computed<YearDraft[]>(() => {
   });
 });
 
-const packedRowDraftBuckets = computed(() => {
-  const rows: Array<{ items: YearDraft[]; nominalWidth: number; unitSpan: number }> = [];
-  let currentItems: YearDraft[] = [];
-  let currentWidth = 0;
-  let currentUnits = 0;
+type PackedDraftRow = {
+  items: YearDraft[];
+  unitSpan: number;
+  nominalWidth: number;
+  boundaryTickDraft: YearDraft | null;
+  turnYearDraft: YearDraft | null;
+};
 
-  for (const draft of yearDrafts.value) {
-    const requiredUnits = draft.unitSpan;
-    if (currentItems.length > 0 && currentUnits + requiredUnits > rowUnitCapacity.value) {
-      rows.push({ items: currentItems, nominalWidth: currentWidth, unitSpan: currentUnits });
-      currentItems = [];
-      currentWidth = 0;
-      currentUnits = 0;
+const packedDraftRows = computed<PackedDraftRow[]>(() => {
+  const drafts = yearDrafts.value;
+  const capUnits = rowUnitCapacity.value;
+  const rows: PackedDraftRow[] = [];
+
+  let index = 0;
+  while (index < drafts.length) {
+    const items: YearDraft[] = [];
+    let units = 0;
+    let width = 0;
+
+    while (index < drafts.length) {
+      const draft = drafts[index]!;
+      const nextUnits = units + draft.unitSpan;
+      if (items.length > 0 && nextUnits > capUnits) break;
+      items.push(draft);
+      units = nextUnits;
+      width += draft.nominalWidth;
+      index += 1;
     }
-    currentItems.push(draft);
-    currentWidth += draft.nominalWidth;
-    currentUnits += requiredUnits;
-  }
 
-  if (currentItems.length) {
-    rows.push({ items: currentItems, nominalWidth: currentWidth, unitSpan: currentUnits });
+    // Turn model:
+    // - If we have enough remaining years to render another row, dedicate:
+    //   1) a boundary tick year (empty-only) that sits on the row edge (width=0, not consuming row units)
+    //   2) a turn year that lives at the arc midpoint (not consuming row units)
+    // This prevents end-of-row "default track but no ticks" gaps.
+    let boundaryTickDraft: YearDraft | null = null;
+    let turnYearDraft: YearDraft | null = null;
+
+    // Require: boundary + turn + at least one year for the next row.
+    if (index + 2 < drafts.length) {
+      const boundaryCandidate = drafts[index]!;
+      const turnCandidate = drafts[index + 1]!;
+      if (boundaryCandidate.state === 'empty') {
+        boundaryTickDraft = boundaryCandidate;
+        turnYearDraft = turnCandidate;
+        index += 2;
+      }
+    }
+
+    rows.push({
+      items,
+      unitSpan: units,
+      nominalWidth: width,
+      boundaryTickDraft,
+      turnYearDraft
+    });
   }
 
   return rows;
 });
 
 const turnYearDraftByRowIndex = computed(() => {
-  // Option 3: dedicate one year to live in the arc midpoint (not taking row width).
-  // We take the first year that would have started the next row and move it into the turn.
   const out = new Map<number, YearDraft>();
-  const buckets = packedRowDraftBuckets.value.map((bucket) => ({ items: [...bucket.items] }));
-  for (let rowIndex = 0; rowIndex < buckets.length - 1; rowIndex += 1) {
-    const next = buckets[rowIndex + 1];
-    const moved = next.items.shift();
-    if (moved) out.set(rowIndex, moved);
-  }
+  packedDraftRows.value.forEach((row, rowIndex) => {
+    if (row.turnYearDraft) out.set(rowIndex, row.turnYearDraft);
+  });
   return out;
 });
 
-const packedFlowRowDraftBuckets = computed(() => {
-  const buckets = packedRowDraftBuckets.value.map((bucket) => ({ items: [...bucket.items] }));
-  for (let rowIndex = 0; rowIndex < buckets.length - 1; rowIndex += 1) {
-    buckets[rowIndex + 1]!.items.shift();
-  }
-  return buckets.map((bucket) => ({
-    items: bucket.items,
-    nominalWidth: bucket.items.reduce((sum, draft) => sum + draft.nominalWidth, 0),
-    unitSpan: bucket.items.reduce((sum, draft) => sum + draft.unitSpan, 0)
-  }));
-});
-
 const packedRows = computed<RowVisual[]>(() => {
-  return packedFlowRowDraftBuckets.value.map((bucket, rowIndex) => {
+  return packedDraftRows.value.map((bucket, rowIndex) => {
     const direction: 'ltr' | 'rtl' = rowIndex % 2 === 0 ? 'ltr' : 'rtl';
     const top = CANVAS_TOP_PAD_PX + (rowIndex * ROW_PITCH_PX);
     const centerY = top + (ROW_HEIGHT_PX / 2);
-    const lastItemIndex = Math.max(0, bucket.items.length - 1);
-    const hasTurnYear = turnYearDraftByRowIndex.value.has(rowIndex);
     const items: YearVisual[] = [];
     let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
 
     for (const [itemIndex, draft] of bucket.items.entries()) {
-      const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
-      const width = collapseToBoundaryTick ? 0 : draft.nominalWidth;
-      let xStart = direction === 'ltr' ? cursor : cursor - width;
-      let xEnd = direction === 'ltr' ? cursor + width : cursor;
-      if (collapseToBoundaryTick) {
-        const boundaryX = direction === 'ltr' ? flowEndX.value : flowStartX.value;
-        xStart = boundaryX;
-        xEnd = boundaryX;
-      } else {
-        cursor = direction === 'ltr' ? xEnd : xStart;
-      }
+      const width = draft.nominalWidth;
+      const xStart = direction === 'ltr' ? cursor : cursor - width;
+      const xEnd = direction === 'ltr' ? cursor + width : cursor;
+      cursor = direction === 'ltr' ? xEnd : xStart;
       const age = draft.yearData.year - birthYear.value;
 
       const built = buildFlowSlicesForYear({
@@ -851,6 +859,47 @@ const packedRows = computed<RowVisual[]>(() => {
         tickPipeCount,
         capsuleTop,
         capsuleHeight: CAPSULE_HEIGHT_PX
+      });
+    }
+
+    if (bucket.boundaryTickDraft) {
+      const boundaryX = direction === 'ltr' ? flowEndX.value : flowStartX.value;
+      const boundaryDraft = bucket.boundaryTickDraft;
+      const age = boundaryDraft.yearData.year - birthYear.value;
+      const built = buildFlowSlicesForYear({
+        yearData: boundaryDraft.yearData,
+        rowIndex,
+        direction,
+        centerY,
+        xStart: boundaryX,
+        xEnd: boundaryX,
+        width: 0
+      });
+      const { slices, tickPipeCount, activePhases, leadingTickX, segment } = built;
+      items.push({
+        yearData: boundaryDraft.yearData,
+        state: 'empty',
+        rowIndex,
+        direction,
+        top,
+        centerY,
+        segmentStartMs: segment.start.getTime(),
+        segmentEndMs: segment.end.getTime(),
+        xStart: boundaryX,
+        xEnd: boundaryX,
+        width: 0,
+        age,
+        events: boundaryDraft.events,
+        boundaries: boundaryDraft.boundaries,
+        activePhases,
+        capsulePhase: null,
+        monthSlots: [],
+        visibleMonths: [],
+        slices,
+        emptyTickX: leadingTickX,
+        tickPipeCount,
+        capsuleTop: null,
+        capsuleHeight: null
       });
     }
 
@@ -1276,6 +1325,50 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       const turnIds = !isLastRow ? (turnPipeIdsByRowIndex.value.get(rowIndex) ?? [DEFAULT_PIPE_ID]) : [];
       const turnIndex = turnIds.indexOf(phaseId);
       const hasTurnArc = !isLastRow && turnIndex !== -1 && nextRow != null;
+
+      // If a phase only exists inside the turn-year (arc) and does not appear on this row's straight slices,
+      // we still need to paint it on the arc. Without this, the default track is displaced but the phase
+      // stroke never renders, creating a visible "gap" on the curve.
+      if (
+        phaseId !== DEFAULT_PIPE_ID
+        && turnYear
+        && turnMidY != null
+        && turnTickX != null
+        && nextRow != null
+      ) {
+        const rowHasPhase = slices.some((slice) => phaseCenterYForSlice(row, slice, phaseId) != null);
+        const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+        if (!rowHasPhase && turnYearVisual) {
+          const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+          const incomingSlice = nextRowSlices?.[0] ?? null;
+          let prevIds = incomingSlice ? pipeIdsForSlice(incomingSlice) : [DEFAULT_PIPE_ID];
+          let renderedAny = false;
+
+          for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
+            const ids = turnSlice.activePhases.length > 0
+              ? stablePhaseIdOrder(prevIds, turnSlice.activePhases)
+              : [DEFAULT_PIPE_ID];
+            prevIds = ids;
+            const idx = ids.indexOf(phaseId);
+            if (idx === -1) continue;
+
+            const offsets = pipeOffsets(ids.length);
+            const tickY = turnMidY + (offsets[idx] ?? 0);
+            const rowStartY = nextRow.centerY + (offsets[idx] ?? 0);
+            const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
+            const curve = secondHalfTurnCurve(turnTickX, tickY, rowEdgeX, rowStartY);
+            const endY = appendCurveFraction(curve, fractions.start, fractions.end);
+            renderedAny = renderedAny || endY != null;
+          }
+
+          if (renderedAny) {
+            activeRun = false;
+            incomingTurnY = null;
+            carryStartX = null;
+            continue;
+          }
+        }
+      }
 
       carryStartX = null;
 
