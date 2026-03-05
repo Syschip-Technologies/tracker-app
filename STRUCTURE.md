@@ -2,6 +2,18 @@
 
 This is a **small, high‑leverage map** of where things live. Read it **once at the start of a new slot session** (or when you feel lost). Don’t reread every turn.
 
+## Agent workflow (where to look first)
+
+- Rules + working method: `AGENTS.md`
+- Ticket requirements: `tickets/T####__*.md`
+- Slot-specific runtime + end-process checklist (auto-generated when a slot is assigned a ticket): `_ops/codex-home/<wN>/AGENTS.override.md` (refresh via `./scripts/agent init` or `./scripts/agent start <wN> <T####>`)
+- Dev logs:
+  - Integration checkout dev server: `dev_logs.log`
+  - Slot dev servers (written by `./scripts/agent dev <wN>`): `_ops/dev_logs/<wN>.log`
+- Screenshot outputs:
+  - Ticket/slot Playwright artifacts: `_ops/artifacts/<wN>/pw-mcp/<T####>/`
+  - Root-session screenshot archive: `LLM/screenshots/agent-runs/root-dev/`
+
 ## Views (routes → entry files → key components)
 
 ### Auth / public
@@ -92,6 +104,7 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 ## Tooling (agent workflow)
 
 - Slot workflow: `scripts/agent` (init/plan/start/resume/sync/status)
+- Worker instruction sources: ticket file + `_ops/codex-home/<wN>/AGENTS.override.md`
 - Gates:
   - `pnpm -s gate` → `scripts/gate` (lint + typecheck + build)
   - Optional quick UI check: `pnpm -s gate T#### --ui-check --base-url http://127.0.0.1:31XX` → `tools/ui-check.mjs`

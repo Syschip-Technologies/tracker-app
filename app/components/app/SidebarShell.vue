@@ -185,11 +185,11 @@ watch(current, () => {
 const activeView = computed(() => pendingView.value ?? current.value);
 
 const viewButtonClass = (view: string) => {
-  const base = 'justify-start px-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
+  const base = 'aspect-square w-full flex-col justify-center gap-2 rounded-xl border px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
   if (activeView.value === view) {
-    return `${base} hover:bg-primary-600 hover:text-white dark:hover:bg-primary-500`;
+    return `${base} border-primary bg-primary text-inverted shadow-md ring-1 ring-inset ring-primary/25 hover:-translate-y-px hover:bg-primary/90 hover:text-inverted hover:shadow-lg`;
   }
-  return `${base} text-default dark:text-default hover:bg-primary/12 hover:text-primary-900 dark:hover:bg-white/10 dark:hover:text-white`;
+  return `${base} border-default/80 bg-default/70 text-default hover:-translate-y-px hover:border-primary/35 hover:bg-primary/10 hover:text-primary hover:shadow-md dark:hover:border-primary/45 dark:hover:bg-primary/15 dark:hover:text-primary`;
 };
 
 const sidebarStyle = computed(() => {
@@ -347,74 +347,69 @@ watch(sidebarWidth, () => {
     >
       <div class="p-3 space-y-2">
 
-        <!-- Section: Views -->
-        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
-          <div class="h-px flex-1 bg-neutral-600/40" />
-          <span class="px-2 font-semibold">Views</span>
-          <div class="h-px flex-1 bg-neutral-600/40" />
-        </div>
-
         <!-- Views -->
-        <div class="flex flex-col gap-1">
+        <div class="grid grid-cols-2 gap-2 pt-2">
           <UButton
-            :variant="activeView === 'home' ? 'solid' : 'ghost'"
-            :color="activeView === 'home' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('home')"
             size="md"
             to="/app"
+            class="rounded-md"
             @click="pendingView='home'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-home" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-home" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Home</span>
             </span>
-            <span class="truncate">Home</span>
           </UButton>
           <UButton
-            :variant="activeView === 'journal' ? 'solid' : 'ghost'"
-            :color="activeView === 'journal' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('journal')"
             size="md"
             to="/app/journal"
+            class="rounded-md"
             @click="pendingView='journal'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-notebook-pen" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-notebook-pen" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Journal</span>
             </span>
-            <span class="truncate">Journal</span>
           </UButton>
           <UButton
-            :variant="activeView === 'habits' ? 'solid' : 'ghost'"
-            :color="activeView === 'habits' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('habits')"
             size="md"
             to="/app/habits"
+            class="rounded-md"
             @click="pendingView='habits'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-check-square" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-check-square" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Habits</span>
             </span>
-            <span class="truncate">Habits</span>
           </UButton>
           <UButton
-            :variant="activeView === 'milestones' ? 'solid' : 'ghost'"
-            :color="activeView === 'milestones' ? 'primary' : 'neutral'"
+            variant="ghost"
+            color="neutral"
             :class="viewButtonClass('milestones')"
             size="md"
             to="/app/milestones"
+            class="rounded-md"
             @click="pendingView='milestones'"
           >
-            <span class="inline-flex w-5 justify-center">
-              <UIcon name="i-lucide-flag" class="h-4 w-4" />
+            <span class="flex flex-col items-center justify-center gap-2 text-center">
+              <UIcon name="i-lucide-flag" class="h-5 w-5 shrink-0" />
+              <span class="truncate text-sm font-medium leading-tight">Milestones</span>
             </span>
-            <span class="truncate">Milestones</span>
           </UButton>
         </div>
 
         <!-- Section: Options (view-specific) -->
-        <div v-if="activeView === 'journal' || activeView === 'habits'" class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
-          <div class="h-px flex-1 bg-neutral-600/40" />
-          <span class="px-2 font-semibold">Options</span>
-          <div class="h-px flex-1 bg-neutral-600/40" />
+        <div v-if="activeView === 'journal' || activeView === 'habits'" class="px-2 py-3">
+          <div class="h-px bg-neutral-600/40" />
         </div>
 
         <!-- Journal options -->
@@ -602,10 +597,8 @@ watch(sidebarWidth, () => {
         </template>
 
         <!-- Section: App -->
-        <div class="flex items-center px-2 py-2 text-[11px] uppercase tracking-[0.08em] text-muted">
-          <div class="h-px flex-1 bg-neutral-600/40" />
-          <span class="px-2 font-semibold">App</span>
-          <div class="h-px flex-1 bg-neutral-600/40" />
+        <div class="px-2 py-3">
+          <div class="h-px bg-neutral-600/40" />
         </div>
 
         <!-- App options -->
