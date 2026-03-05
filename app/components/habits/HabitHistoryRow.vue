@@ -53,7 +53,7 @@ const tooltipUi = {
           v-for="item in items"
           :key="item.key"
           :delay-duration="0"
-          :content="{ side: 'top', align: 'center', sideOffset: 8 }"
+          :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
           :ui="tooltipUi"
         >
           <template #content>

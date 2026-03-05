@@ -213,6 +213,15 @@ const tooltipUi = {
   content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[28rem]',
   text: 'block whitespace-normal break-words leading-4'
 } as const;
+const markerTooltipContent = { side: 'bottom' as const, align: 'center' as const, sideOffset: 8 };
+
+const markerTooltipText = (marker: HabitPeriodMarker) => {
+  if (!longWindowTiles.value) return marker.tooltip;
+  const [year, month, day] = marker.key.split('-').map((value) => Number.parseInt(value, 10));
+  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
+  const short = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date);
+  return `${short} · ${marker.tooltip}`;
+};
 
 const selectHistory = (key: string) => {
   activeHistoryKey.value = key;
@@ -445,8 +454,9 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 <UTooltip
                   v-for="marker in activeProgress.markers"
                   :key="marker.key"
-                  :text="markerInteractive(marker) ? marker.tooltip : undefined"
+                  :text="markerInteractive(marker) ? markerTooltipText(marker) : undefined"
                   :delay-duration="0"
+                  :content="markerTooltipContent"
                   :ui="tooltipUi"
                 >
                   <button
