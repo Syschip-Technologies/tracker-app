@@ -120,11 +120,61 @@ const titleTextClass = computed(() => {
 const canSelectOlder = computed(() => activeHistoryIndex.value > 0);
 const canSelectNewer = computed(() => activeHistoryIndex.value < historyItems.value.length - 1);
 
-const shortWindowGridClass = computed(() => {
-  const count = activeProgress.value.markers.length;
-  if (count <= 4) return 'grid-cols-4';
-  return 'grid-cols-4';
+const cadenceConfig = computed(() => {
+  const cfg = props.summary.habit.currentConfig;
+  if (!cfg) return null;
+  if (cfg.trackingMode === 'boolean' && cfg.boolean) {
+    return { unit: cfg.boolean.unit, interval: cfg.boolean.interval || 1 };
+  }
+  if (cfg.trackingMode === 'measured' && cfg.measured) {
+    return { unit: cfg.measured.cadenceUnit, interval: cfg.measured.cadenceInterval || 1 };
+  }
+  return null;
 });
+
+const tileCount = computed(() => activeProgress.value.markers.length);
+const longWindowTiles = computed(() =>
+  !isSingleDayLayout.value
+  && activeProgress.value.layout === 'day-tiles'
+  && tileCount.value > 7
+);
+const isSingleMonthWindow = computed(() =>
+  cadenceConfig.value?.unit === 'month' && cadenceConfig.value?.interval === 1
+);
+
+const optimalColumnsForMonth = (count: number) => {
+  if (count <= 1) return 1;
+  const maxCols = Math.min(7, count);
+  const minCols = Math.min(3, maxCols);
+  const aspect = 1.35;
+  let bestCols = maxCols;
+  let bestScore = -1;
+  let bestWaste = Number.POSITIVE_INFINITY;
+
+  for (let cols = minCols; cols <= maxCols; cols += 1) {
+    const rows = Math.ceil(count / cols);
+    const score = Math.min(aspect / cols, 1 / rows);
+    const waste = rows * cols - count;
+    if (score > bestScore || (Math.abs(score - bestScore) < 1e-6 && waste < bestWaste)) {
+      bestCols = cols;
+      bestScore = score;
+      bestWaste = waste;
+    }
+  }
+
+  return bestCols;
+};
+
+const dayTileColumns = computed(() => {
+  const count = tileCount.value;
+  if (count <= 7) return 4;
+  if (isSingleMonthWindow.value) return optimalColumnsForMonth(count);
+  return Math.min(7, count);
+});
+
+const dayTileGridStyle = computed(() => ({
+  gridTemplateColumns: `repeat(${Math.max(1, dayTileColumns.value)}, minmax(0, 1fr))`
+}));
 
 const normalizeFill = (value: number) => {
   const clamped = Math.max(0, Math.min(1, value || 0));
@@ -161,11 +211,6 @@ const dailyMarker = computed<HabitPeriodMarker | null>(() => {
   } as HabitPeriodMarker;
 });
 
-const connectedColumns = computed(() => Math.min(Math.max(activeProgress.value.markers.length, 1), 10));
-const connectedGridStyle = computed(() => ({
-  gridTemplateColumns: `repeat(${connectedColumns.value}, minmax(0, 1fr))`
-}));
-
 const markerShellClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive) return 'border-dashed border-default/70 bg-default/30 text-muted';
   if (marker.tone === 'success') {
@@ -187,15 +232,7 @@ const markerFillClass = (marker: HabitPeriodMarker) => {
   return 'bg-[color-mix(in_srgb,var(--ui-border)_55%,transparent)]';
 };
 
-const markerExcessClass = (marker: HabitPeriodMarker) => {
-  if (marker.tone === 'success') return 'bg-[color-mix(in_srgb,var(--journal-green-bg)_82%,var(--journal-green-fg))]';
-  if (marker.tone === 'error') return 'bg-[var(--journal-red-bg)]';
-  return 'bg-transparent';
-};
-
 const markerInteractive = (marker: HabitPeriodMarker) => !marker.isInactive && !marker.isFuture;
-const isConnectedRowStart = (index: number) => index % connectedColumns.value === 0;
-const isConnectedRowEnd = (index: number) => ((index + 1) % connectedColumns.value === 0) || index === activeProgress.value.markers.length - 1;
 const tooltipUi = {
   content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[28rem]',
   text: 'block whitespace-normal break-words leading-4'
@@ -425,8 +462,9 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
               <div
                 v-if="activeProgress.layout === 'day-tiles'"
-                class="grid max-w-full grid-cols-4 gap-1.5"
-                :class="shortWindowGridClass"
+                class="grid max-w-full gap-1.5"
+                :class="longWindowTiles ? 'auto-rows-[minmax(1.4rem,1fr)]' : ''"
+                :style="dayTileGridStyle"
               >
                 <UTooltip
                   v-for="marker in activeProgress.markers"
@@ -437,14 +475,18 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 >
                   <button
                     type="button"
-                    class="block rounded-[0.8rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="markerInteractive(marker) ? '' : 'pointer-events-none'"
+                    class="block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[
+                      longWindowTiles ? 'rounded-md' : 'rounded-[0.8rem]',
+                      markerInteractive(marker) ? '' : 'pointer-events-none'
+                    ]"
                     :disabled="!markerInteractive(marker)"
                     @click.stop="openMarker(marker)"
                   >
                     <div
-                      class="relative overflow-hidden rounded-md border px-1.5 py-1.5 text-center transition duration-150"
+                      class="relative overflow-hidden border text-center transition duration-150"
                       :class="[
+                        longWindowTiles ? 'rounded-sm px-1 py-1' : 'rounded-md px-1.5 py-1.5',
                         markerShellClass(marker),
                         marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
                         markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]' : ''
@@ -457,65 +499,10 @@ const openMarker = (marker: HabitPeriodMarker) => {
                         :style="{ height: `${Math.max(10, Math.min(marker.fill, 1) * 100)}%` }"
                       />
 
-                      <div
-                        v-if="marker.overFill > 0 && !marker.isInactive"
-                        class="absolute inset-x-0 top-0 h-1"
-                        :class="markerExcessClass(marker)"
-                        :style="{ width: `${Math.max(10, Math.min(marker.overFill, 1) * 100)}%` }"
-                      />
-
-                      <div class="relative flex min-h-[1.9rem] items-center justify-center">
-                        <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
+                      <div class="relative flex items-center justify-center" :class="longWindowTiles ? 'min-h-[1.15rem]' : 'min-h-[1.9rem]'">
+                        <p v-if="!longWindowTiles" class="text-[9px] font-semibold uppercase tracking-[0.14em]">
                           {{ marker.label }}
                         </p>
-                      </div>
-                    </div>
-                  </button>
-                </UTooltip>
-              </div>
-
-              <div
-                v-else-if="activeProgress.layout === 'connected-dots'"
-                class="grid gap-x-1.5 gap-y-1.5"
-                :style="connectedGridStyle"
-              >
-                <UTooltip
-                  v-for="(marker, index) in activeProgress.markers"
-                  :key="marker.key"
-                  :text="markerInteractive(marker) ? marker.tooltip : undefined"
-                  :delay-duration="0"
-                  :ui="tooltipUi"
-                >
-                  <button
-                    type="button"
-                    class="block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="markerInteractive(marker) ? '' : 'pointer-events-none'"
-                    :disabled="!markerInteractive(marker)"
-                    @click.stop="openMarker(marker)"
-                  >
-                    <div class="relative flex h-3.5 items-center justify-center transition duration-150" :class="markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5' : ''">
-                      <div
-                        v-if="!isConnectedRowStart(index)"
-                        class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color-mix(in_srgb,var(--ui-border)_58%,transparent)]"
-                      />
-                      <div
-                        v-if="!isConnectedRowEnd(index)"
-                        class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color-mix(in_srgb,var(--ui-border)_58%,transparent)]"
-                      />
-
-                      <div
-                        class="relative flex size-3 items-center justify-center overflow-hidden rounded-full border bg-[var(--ui-bg)]"
-                        :class="[
-                          markerShellClass(marker),
-                          marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : ''
-                        ]"
-                      >
-                        <div
-                          v-if="marker.fill > 0 && !marker.isInactive"
-                          class="absolute inset-x-0 bottom-0 transition-all"
-                          :class="markerFillClass(marker)"
-                          :style="{ height: `${Math.max(22, Math.min(marker.fill, 1) * 100)}%` }"
-                        />
                       </div>
                     </div>
                   </button>

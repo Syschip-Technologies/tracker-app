@@ -946,8 +946,7 @@ function streakForHabit(habit: Habit): number {
 function progressLayoutFor(start: string, end: string): HabitProgressLayout {
   const totalDays = diffDays(start, end) + 1;
   if (totalDays === 1) return 'single-day';
-  if (totalDays <= 7) return 'day-tiles';
-  return 'connected-dots';
+  return 'day-tiles';
 }
 
 function progressDisplayForPeriod(
