@@ -717,9 +717,15 @@ const packedRows = computed<RowVisual[]>(() => {
     for (const [itemIndex, draft] of bucket.items.entries()) {
       const collapseToBoundaryTick = hasTurnYear && itemIndex === lastItemIndex && draft.state === 'empty';
       const width = collapseToBoundaryTick ? 0 : draft.nominalWidth;
-      const xStart = direction === 'ltr' ? cursor : cursor - width;
-      const xEnd = direction === 'ltr' ? cursor + width : cursor;
-      cursor = direction === 'ltr' ? xEnd : xStart;
+      let xStart = direction === 'ltr' ? cursor : cursor - width;
+      let xEnd = direction === 'ltr' ? cursor + width : cursor;
+      if (collapseToBoundaryTick) {
+        const boundaryX = direction === 'ltr' ? flowEndX.value : flowStartX.value;
+        xStart = boundaryX;
+        xEnd = boundaryX;
+      } else {
+        cursor = direction === 'ltr' ? xEnd : xStart;
+      }
       const age = draft.yearData.year - birthYear.value;
 
       const built = buildFlowSlicesForYear({
