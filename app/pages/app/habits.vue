@@ -1472,7 +1472,7 @@ function handleSaved() {
                       v-if="useLoggedTodayFallback && loggedTodayTotal"
                       :text="`${loggedTodayPercent}% logged today`"
                       :delay-duration="0"
-                      :content="{ side: 'top', align: 'center', sideOffset: 8 }"
+                      :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
                     >
                       <div
                         class="grid items-center"
