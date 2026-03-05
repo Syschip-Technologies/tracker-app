@@ -1278,7 +1278,8 @@ function sliceFractionsWithinVisual(slice: FlowSlice, visual: YearVisual) {
 }
 
 const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
-  const paths: PhaseStrokePath[] = [];
+  const basePaths: PhaseStrokePath[] = [];
+  const continuationOverlayPaths: PhaseStrokePath[] = [];
   const phaseList = props.phases ?? [];
   const paintList: Array<{ id: string; title: string; stroke: string; interactive: boolean }> = [
     {
@@ -1297,6 +1298,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
   const buildPathForPhase = (phaseId: string, phaseTitle: string, stroke: string, interactive: boolean) => {
     const parts: string[] = [];
+    const continuationOverlayParts: string[] = [];
     let activeRun = false;
     let carryStartX: number | null = null;
     let incomingTurnY: number | null = null;
@@ -1491,6 +1493,8 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           parts.push(`L ${endAdj} ${y}`);
           parts.push(`A ${r} ${r} 0 0 ${sweep} ${boundaryX} ${yNext}`);
           parts.push(`L ${nextAdj} ${yNext}`);
+          // Draw continuation elbows in a higher pass so connected phases stay visually on top.
+          continuationOverlayParts.push(`M ${endAdj} ${y} A ${r} ${r} 0 0 ${sweep} ${boundaryX} ${yNext} L ${nextAdj} ${yNext}`);
           carryStartX = nextAdj;
           continue;
         }
@@ -1750,8 +1754,8 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
     }
 
     const d = parts.join(' ');
-    if (!d) return null;
-    return {
+    if (!d) return { base: null, continuationOverlay: null };
+    const base: PhaseStrokePath = {
       id: `phase-${phaseId}`,
       phaseId,
       phaseTitle,
@@ -1762,14 +1766,32 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       tooltipX: 0,
       tooltipY: 0
     } satisfies PhaseStrokePath;
+    const overlayD = continuationOverlayParts.join(' ');
+    const continuationOverlay = overlayD
+      ? ({
+          id: `phase-${phaseId}-continuation-overlay`,
+          phaseId,
+          phaseTitle,
+          d: overlayD,
+          stroke,
+          strokeWidth: PHASE_PIPE_HEIGHT_PX,
+          interactive: false,
+          tooltipX: 0,
+          tooltipY: 0
+        } satisfies PhaseStrokePath)
+      : null;
+    return { base, continuationOverlay };
   };
 
   paintList.forEach((meta) => {
     const built = buildPathForPhase(meta.id, meta.title, meta.stroke, meta.interactive);
-    if (built) paths.push(built);
+    if (built.base) basePaths.push(built.base);
+    if (built.continuationOverlay && meta.id !== DEFAULT_PIPE_ID) {
+      continuationOverlayPaths.push(built.continuationOverlay);
+    }
   });
 
-  return paths;
+  return [...basePaths, ...continuationOverlayPaths];
 });
 
 const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
@@ -2186,6 +2208,7 @@ onBeforeUnmount(() => {
             :stroke-width="path.strokeWidth"
             stroke-linecap="butt"
             stroke-linejoin="round"
+            pointer-events="none"
             class="transition-opacity"
           />
 
