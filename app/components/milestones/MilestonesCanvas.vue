@@ -1253,6 +1253,19 @@ function cubicLengthFractions(curve: CubicBezier, fraction: number) {
   return 1;
 }
 
+function cubicApproxLength(curve: CubicBezier) {
+  const sampleCount = 24;
+  let total = 0;
+  let prev = curve.p0;
+  for (let index = 1; index <= sampleCount; index += 1) {
+    const t = index / sampleCount;
+    const point = cubicPoint(curve, t);
+    total += Math.hypot(point.x - prev.x, point.y - prev.y);
+    prev = point;
+  }
+  return total;
+}
+
 function cubicPath(curve: CubicBezier) {
   return `M ${curve.p0.x} ${curve.p0.y} C ${curve.p1.x} ${curve.p1.y}, ${curve.p2.x} ${curve.p2.y}, ${curve.p3.x} ${curve.p3.y}`;
 }
@@ -1308,18 +1321,24 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
   const buildPathForPhase = (phaseId: string, phaseTitle: string, stroke: string, interactive: boolean) => {
     const parts: string[] = [];
-    const continuationOverlayParts: string[] = [];
-    let activeRun = false;
-    let carryStartX: number | null = null;
-    let incomingTurnY: number | null = null;
-    const appendCurveFraction = (curve: CubicBezier, startFraction: number, endFraction: number) => {
-      const startT = cubicLengthFractions(curve, startFraction);
-      const endT = cubicLengthFractions(curve, endFraction);
-      const subcurve = cubicSubsegment(curve, startT, endT);
-      if (!subcurve) return null;
-      parts.push(cubicPath(subcurve));
-      return subcurve.p3.y;
-    };
+	    const continuationOverlayParts: string[] = [];
+	    let activeRun = false;
+	    let carryStartX: number | null = null;
+	    let incomingTurnY: number | null = null;
+	    let arcPen: BezierPoint | null = null;
+	    const appendCurveFraction = (curve: CubicBezier, startFraction: number, endFraction: number) => {
+	      const startT = cubicLengthFractions(curve, startFraction);
+	      const endT = cubicLengthFractions(curve, endFraction);
+	      const subcurve = cubicSubsegment(curve, startT, endT);
+	      if (!subcurve) return null;
+	      const p0 = subcurve.p0;
+	      if (!arcPen || Math.hypot(arcPen.x - p0.x, arcPen.y - p0.y) > 0.35) {
+	        parts.push(`M ${p0.x} ${p0.y}`);
+	      }
+	      parts.push(`C ${subcurve.p1.x} ${subcurve.p1.y}, ${subcurve.p2.x} ${subcurve.p2.y}, ${subcurve.p3.x} ${subcurve.p3.y}`);
+	      arcPen = subcurve.p3;
+	      return subcurve.p3;
+	    };
 
     for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
       const { row, slices } = rowSlices.value[rowIndex]!;
@@ -1395,72 +1414,181 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
         const arcEntries: ArcEntry[] = [...firstHalfEntries, ...secondHalfEntries];
 
-        // Draw arc slices first, then explicit boundary transitions between adjacent slices.
-        // This handles phase-count changes inside arcs and at the year mark (tick) boundary.
-        for (const entry of arcEntries) {
+	        // Mirror the row transition style in arcs:
+	        // - trim a small window around each boundary
+	        // - bridge the gap with a short symmetric elbow
+	        arcPen = null;
+	        const startTrimByIndex = new Array(arcEntries.length).fill(0) as number[];
+	        const endTrimByIndex = new Array(arcEntries.length).fill(0) as number[];
+	        const boundaryBridges: Array<{
+	          start: BezierPoint;
+	          c1: BezierPoint;
+	          c2: BezierPoint;
+	          end: BezierPoint;
+	          overlay: boolean;
+	        } | null> = new Array(Math.max(0, arcEntries.length - 1)).fill(null);
+
+	        for (let entryIndex = 0; entryIndex < arcEntries.length - 1; entryIndex += 1) {
+	          const leftEntry = arcEntries[entryIndex]!;
+	          const rightEntry = arcEntries[entryIndex + 1]!;
+	          const leftPhaseIndex = leftEntry.ids.indexOf(phaseId);
+	          const rightPhaseIndex = rightEntry.ids.indexOf(phaseId);
+	          if (leftPhaseIndex === -1 && rightPhaseIndex === -1) continue;
+
+	          const leftOffsets = pipeOffsets(leftEntry.ids.length);
+	          const rightOffsets = pipeOffsets(rightEntry.ids.length);
+	          const stepPx = PHASE_PIPE_HEIGHT_PX + PHASE_PIPE_GAP_PX;
+
+	          const isContinuation = leftPhaseIndex !== -1 && rightPhaseIndex !== -1;
+	          const isStart = leftPhaseIndex === -1 && rightPhaseIndex !== -1;
+	          const isEnd = leftPhaseIndex !== -1 && rightPhaseIndex === -1;
+	          if (!isContinuation && !isStart && !isEnd) continue;
+
+	          const sourceOffset = leftPhaseIndex !== -1
+	            ? (leftOffsets[leftPhaseIndex] ?? 0)
+	            : (rightOffsets[rightPhaseIndex] ?? 0);
+	          const targetOffset = rightPhaseIndex !== -1
+	            ? (rightOffsets[rightPhaseIndex] ?? 0)
+	            : (leftOffsets[leftPhaseIndex] ?? 0);
+
+	          // Avoid unnecessary geometry at boundaries (especially the turn-year tick).
+	          if (
+	            isContinuation
+	            && Math.abs(sourceOffset - targetOffset) <= 0.01
+	          ) {
+	            continue;
+	          }
+
+	          const leftCurve = leftEntry.curveForOffset(sourceOffset);
+	          const rightCurve = rightEntry.curveForOffset(targetOffset);
+	          const boundaryFrac = clampNumber((leftEntry.endFrac + rightEntry.startFrac) / 2, 0, 1);
+
+	          const boundaryLeftT = cubicLengthFractions(leftCurve, boundaryFrac);
+	          const boundaryRightT = cubicLengthFractions(rightCurve, boundaryFrac);
+	          const boundaryLeftPoint = cubicPoint(leftCurve, boundaryLeftT);
+	          const boundaryRightPoint = cubicPoint(rightCurve, boundaryRightT);
+	          const boundaryX = isEnd
+	            ? boundaryLeftPoint.x
+	            : (isStart ? boundaryRightPoint.x : (boundaryLeftPoint.x + boundaryRightPoint.x) / 2);
+	          const boundaryY = isEnd
+	            ? boundaryLeftPoint.y
+	            : (isStart ? boundaryRightPoint.y : (boundaryLeftPoint.y + boundaryRightPoint.y) / 2);
+
+          const boundaryDistance = Math.hypot(boundaryRightPoint.x - boundaryLeftPoint.x, boundaryRightPoint.y - boundaryLeftPoint.y);
+          if (boundaryDistance <= 0.05 && (leftPhaseIndex === -1 || rightPhaseIndex === -1)) {
+            continue;
+          }
+
+	          const leftLen = cubicApproxLength(leftCurve);
+	          const rightLen = cubicApproxLength(rightCurve);
+	          const len = Math.max(1, Math.min(leftLen, rightLen));
+	          const localFrac = Math.min(
+	            Math.max(0, leftEntry.endFrac - leftEntry.startFrac),
+	            Math.max(0, rightEntry.endFrac - rightEntry.startFrac)
+	          );
+	          const localLenPx = len * localFrac;
+	          // Match the row elbow visual language: mostly constant transition length,
+	          // shortened when the local slice is very small so the elbow doesn't dominate.
+	          const baseSpanPx = isContinuation
+	            ? (PHASE_PIPE_TRANSITION_PX * 0.58)
+	            : (PHASE_PIPE_TRANSITION_PX * 0.42);
+	          const spanPx = clampNumber(
+	            baseSpanPx,
+	            1.8,
+	            Math.min(PHASE_PIPE_TRANSITION_PX * 0.72, localLenPx * 0.32)
+	          );
+	          const trimFrac = clampNumber(spanPx / len, 0.004, 0.06);
+
+	          const leftEdge = clampNumber(boundaryFrac - trimFrac, leftEntry.startFrac, leftEntry.endFrac);
+	          const rightEdge = clampNumber(boundaryFrac + trimFrac, rightEntry.startFrac, rightEntry.endFrac);
+	          if (!isStart) {
+	            endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, leftEntry.endFrac - leftEdge);
+	          }
+	          if (!isEnd) {
+	            startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, rightEdge - rightEntry.startFrac);
+	          }
+
+	          const leftEdgeT = cubicLengthFractions(leftCurve, leftEdge);
+	          const rightEdgeT = cubicLengthFractions(rightCurve, rightEdge);
+	          const leftPointOnCurve = cubicPoint(leftCurve, leftEdgeT);
+	          const rightPointOnCurve = cubicPoint(rightCurve, rightEdgeT);
+
+	          const leftTangent = cubicTangentUnit(leftCurve, boundaryLeftT);
+	          const rightTangent = cubicTangentUnit(rightCurve, boundaryRightT);
+	          const tangent = isEnd
+	            ? leftTangent
+	            : (isStart
+	                ? rightTangent
+	                : (() => {
+	                    const tangentXRaw = leftTangent.x + rightTangent.x;
+	                    const tangentYRaw = leftTangent.y + rightTangent.y;
+	                    const tangentLen = Math.hypot(tangentXRaw, tangentYRaw);
+	                    return tangentLen > 0.001
+	                      ? { x: tangentXRaw / tangentLen, y: tangentYRaw / tangentLen }
+	                      : leftTangent;
+	                  })());
+	          const normal = { x: -tangent.y, y: tangent.x };
+	          const peelDir = isStart
+	            ? (targetOffset === 0 ? 1 : Math.sign(targetOffset))
+	            : (sourceOffset === 0 ? 1 : Math.sign(sourceOffset));
+	          const peelDistPx = stepPx * 0.78;
+
+	          const leftPoint = isStart
+	            ? {
+	                x: boundaryX - (tangent.x * spanPx) + (normal.x * peelDir * peelDistPx),
+	                y: boundaryY - (tangent.y * spanPx) + (normal.y * peelDir * peelDistPx)
+	              }
+	            : leftPointOnCurve;
+	          const rightPoint = isEnd
+	            ? {
+	                x: boundaryX + (tangent.x * spanPx) + (normal.x * peelDir * peelDistPx),
+	                y: boundaryY + (tangent.y * spanPx) + (normal.y * peelDir * peelDistPx)
+	              }
+	            : rightPointOnCurve;
+
+	          const c1x = boundaryX - (tangent.x * (spanPx * 0.45));
+	          const c1y = boundaryY - (tangent.y * (spanPx * 0.45));
+	          const c2x = boundaryX + (tangent.x * (spanPx * 0.45));
+	          const c2y = boundaryY + (tangent.y * (spanPx * 0.45));
+	          boundaryBridges[entryIndex] = {
+	            start: leftPoint,
+	            c1: { x: c1x, y: c1y },
+	            c2: { x: c2x, y: c2y },
+	            end: rightPoint,
+	            overlay: isContinuation
+	          };
+	        }
+
+        for (let entryIndex = 0; entryIndex < arcEntries.length; entryIndex += 1) {
+          const entry = arcEntries[entryIndex]!;
           const laneIndex = entry.ids.indexOf(phaseId);
           if (laneIndex === -1) continue;
           const offsets = pipeOffsets(entry.ids.length);
           const laneOffset = offsets[laneIndex] ?? 0;
           const curve = entry.curveForOffset(laneOffset);
-          appendCurveFraction(curve, entry.startFrac, entry.endFrac);
-        }
 
-        for (let entryIndex = 0; entryIndex < arcEntries.length - 1; entryIndex += 1) {
-          const leftEntry = arcEntries[entryIndex]!;
-          const rightEntry = arcEntries[entryIndex + 1]!;
-          const leftPhaseIndex = leftEntry.ids.indexOf(phaseId);
-          const rightPhaseIndex = rightEntry.ids.indexOf(phaseId);
-          if (leftPhaseIndex === -1 && rightPhaseIndex === -1) continue;
-
-          let sourceIndex = leftPhaseIndex;
-          let targetIndex = rightPhaseIndex;
-          if (sourceIndex === -1 && targetIndex !== -1) {
-            sourceIndex = clampNumber(targetIndex, 0, Math.max(0, leftEntry.ids.length - 1));
+          const startFrac = clampNumber(entry.startFrac + (startTrimByIndex[entryIndex] ?? 0), entry.startFrac, entry.endFrac);
+          const endFrac = clampNumber(entry.endFrac - (endTrimByIndex[entryIndex] ?? 0), entry.startFrac, entry.endFrac);
+          if (endFrac > startFrac + 0.0005) {
+            appendCurveFraction(curve, startFrac, endFrac);
           }
-          if (sourceIndex !== -1 && targetIndex === -1) {
-            targetIndex = clampNumber(sourceIndex, 0, Math.max(0, rightEntry.ids.length - 1));
-          }
-          if (sourceIndex === -1 || targetIndex === -1) continue;
 
-          const leftOffsets = pipeOffsets(leftEntry.ids.length);
-          const rightOffsets = pipeOffsets(rightEntry.ids.length);
-          const sourceOffset = leftOffsets[sourceIndex] ?? 0;
-          const targetOffset = rightOffsets[targetIndex] ?? 0;
-          const leftCurve = leftEntry.curveForOffset(sourceOffset);
-          const rightCurve = rightEntry.curveForOffset(targetOffset);
-          const leftT = cubicLengthFractions(leftCurve, leftEntry.endFrac);
-          const rightT = cubicLengthFractions(rightCurve, rightEntry.startFrac);
-          const leftPoint = cubicPoint(leftCurve, leftT);
-          const rightPoint = cubicPoint(rightCurve, rightT);
-          const distance = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
-          if (distance <= 0.05) continue;
+	          const bridge = boundaryBridges[entryIndex] ?? null;
+	          if (bridge) {
+	            if (!arcPen || Math.hypot(arcPen.x - bridge.start.x, arcPen.y - bridge.start.y) > 0.35) {
+	              parts.push(`M ${bridge.start.x} ${bridge.start.y}`);
+	            }
+	            parts.push(`C ${bridge.c1.x} ${bridge.c1.y}, ${bridge.c2.x} ${bridge.c2.y}, ${bridge.end.x} ${bridge.end.y}`);
+	            arcPen = bridge.end;
 
-          const leftTangent = cubicTangentUnit(leftCurve, leftT);
-          const rightTangent = cubicTangentUnit(rightCurve, rightT);
-          const tangentXRaw = leftTangent.x + rightTangent.x;
-          const tangentYRaw = leftTangent.y + rightTangent.y;
-          const tangentLen = Math.hypot(tangentXRaw, tangentYRaw);
-          const tangent = tangentLen > 0.001
-            ? { x: tangentXRaw / tangentLen, y: tangentYRaw / tangentLen }
-            : leftTangent;
-          const boundaryX = (leftPoint.x + rightPoint.x) / 2;
-          const boundaryY = (leftPoint.y + rightPoint.y) / 2;
-          // Mirror the row elbow style: controls live on opposite sides of the boundary center.
-          const span = clampNumber(distance * 0.5, 1.9, PHASE_PIPE_TRANSITION_PX * 0.72);
-          const c1x = boundaryX - (tangent.x * (span * 0.45));
-          const c1y = boundaryY - (tangent.y * (span * 0.45));
-          const c2x = boundaryX + (tangent.x * (span * 0.45));
-          const c2y = boundaryY + (tangent.y * (span * 0.45));
-          const transition = `M ${leftPoint.x} ${leftPoint.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${rightPoint.x} ${rightPoint.y}`;
-          parts.push(transition);
-
-          // Continuation transitions are drawn again in overlay pass so continuing lanes sit above ending lanes.
-          if (leftPhaseIndex !== -1 && rightPhaseIndex !== -1) {
-            continuationOverlayParts.push(transition);
-          }
-        }
-      };
+	            if (bridge.overlay) {
+	              continuationOverlayParts.push(
+	                `M ${bridge.start.x} ${bridge.start.y} C ${bridge.c1.x} ${bridge.c1.y}, ${bridge.c2.x} ${bridge.c2.y}, ${bridge.end.x} ${bridge.end.y}`
+	              );
+	            }
+	          }
+	        }
+	      };
 
       carryStartX = null;
 
