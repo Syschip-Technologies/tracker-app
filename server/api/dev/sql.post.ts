@@ -31,6 +31,66 @@ const isWriteKeyword = (kw: string) => {
   ].includes(kw);
 };
 
+const describeSqlExecutionError = (error: unknown): string => {
+  const visited = new Set<unknown>();
+
+  const walk = (value: unknown): string[] => {
+    if (!value || visited.has(value)) {
+      return [];
+    }
+    visited.add(value);
+
+    if (value instanceof Error) {
+      return [
+        value.message,
+        ...walk((value as Error & { cause?: unknown }).cause)
+      ].filter(Boolean);
+    }
+
+    if (typeof value === 'object') {
+      const record = value as {
+        message?: unknown;
+        statusMessage?: unknown;
+        data?: {
+          error?: unknown;
+          message?: unknown;
+          errors?: Array<{ message?: unknown }>;
+        };
+        cause?: unknown;
+      };
+
+      const dataErrors = Array.isArray(record.data?.errors)
+        ? record.data.errors.map((item) => item?.message).filter((message): message is string => typeof message === 'string' && message.trim().length > 0)
+        : [];
+      const direct = [
+        typeof record.message === 'string' ? record.message : null,
+        typeof record.statusMessage === 'string' ? record.statusMessage : null,
+        typeof record.data?.error === 'string' ? record.data.error : null,
+        typeof record.data?.message === 'string' ? record.data.message : null,
+        ...dataErrors
+      ].filter((message): message is string => Boolean(message && message.trim()));
+
+      return [
+        ...direct,
+        ...walk(record.cause)
+      ];
+    }
+
+    if (typeof value === 'string' && value.trim()) {
+      return [value];
+    }
+
+    return [];
+  };
+
+  const messages = walk(error)
+    .map((message) => message.trim())
+    .filter(Boolean);
+
+  const queryMessage = messages.find((message) => !message.startsWith('Failed query:'));
+  return queryMessage || messages[0] || 'SQL execution failed';
+};
+
 export default defineEventHandler(async (event) => {
   // This endpoint is intentionally dev-only; never expose raw SQL execution in
   // preview/prod deployments.
@@ -71,7 +131,16 @@ export default defineEventHandler(async (event) => {
 
   // Heuristic: treat these as result-returning.
   const shouldAll = ['select', 'pragma', 'with', 'explain'].includes(kw);
-  const db = getDb();
-  const res = (await db.run(sqlTag.raw(sql))) as Record<string, unknown>;
-  return { ok: true, kind: shouldAll ? 'all' : 'run', ...res };
+  try {
+    const db = getDb();
+    if (shouldAll) {
+      const results = await db.all(sqlTag.raw(sql));
+      return { ok: true, kind: 'all', results };
+    }
+
+    const res = (await db.run(sqlTag.raw(sql))) as Record<string, unknown>;
+    return { ok: true, kind: 'run', ...res };
+  } catch (error) {
+    throw createError({ statusCode: 400, statusMessage: describeSqlExecutionError(error) });
+  }
 });
