@@ -729,10 +729,6 @@ function buildPeriodMarkers(
   return markers;
 }
 
-function historyPeriodLabelFor(habit: Habit): string {
-  return historyPeriodLabelForCount(habit, 10);
-}
-
 function historyPeriodLabelForCount(habit: Habit, count: number): string {
   const config = habit.currentConfig;
   const safeCount = Math.max(1, count);
@@ -841,15 +837,6 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
 
 function buildHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
   return usesMultiDayCadence(habit) ? buildMultiDayHistory(habit, entries) : buildSingleDayHistory(habit);
-}
-
-function previousCompletedPeriodState(habit: Habit, entries: HabitEntry[]) {
-  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
-  const previousDate = addDays(currentBounds.start, -1);
-  if (previousDate < habit.startDate) return null;
-  const status = getHabitPeriodStatus(habit, entries, previousDate);
-  const visual = getHabitPeriodStackState(habit, entries, previousDate, todayKey.value);
-  return { status, visual };
 }
 
 function cadencePeriodOutcome(
@@ -1201,11 +1188,6 @@ const sectionCards = computed(() => ([
   { key: 'current' as const, title: 'Current', tone: 'neutral' as const, cards: currentCards.value },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
 ]).filter((section) => section.cards.length));
-const sectionPills = computed(() => ([
-  { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, count: dueTodayCards.value.length },
-  { key: 'current' as const, title: 'Current', tone: 'neutral' as const, count: currentCards.value.length },
-  { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
-]));
 const bannerPills = computed(() => ([
   { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
@@ -1310,8 +1292,9 @@ function sectionRefFor(key: HabitSectionKey) {
   return currentSectionEl;
 }
 
-function setSectionEl(key: HabitSectionKey, el: Element | null) {
-  sectionRefFor(key).value = el as HTMLElement | null;
+function setSectionEl(key: HabitSectionKey, el: Element | { $el?: Element | null } | null) {
+  const resolved = el instanceof Element ? el : (el?.$el ?? null);
+  sectionRefFor(key).value = resolved as HTMLElement | null;
 }
 
 function scrollToSection(key: HabitSectionKey) {

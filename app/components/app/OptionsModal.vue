@@ -221,7 +221,7 @@ const open = computed({
               variant="ghost"
               icon="i-lucide-x"
               size="sm"
-              @click="handleClose"
+              @click="() => handleClose()"
             />
           </div>
         </template>

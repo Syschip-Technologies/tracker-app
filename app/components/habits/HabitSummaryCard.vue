@@ -18,13 +18,6 @@ const emit = defineEmits<{
   delete: [habitId: string];
 }>();
 
-const statusBadgeColor = (tone: HabitCardTone) => {
-  if (tone === 'success') return 'success';
-  if (tone === 'warning') return 'warning';
-  if (tone === 'error') return 'error';
-  return 'neutral';
-};
-
 const cardClass = computed(() => {
   return 'border-default/80 bg-[var(--habit-glass-neutral-bg)]';
 });
@@ -78,7 +71,6 @@ const activeHistoryItem = computed<HabitHistoryItem | null>(() => historyItems.v
 const activeProgress = computed(() => activeHistoryItem.value?.progress || props.summary.progress);
 const isSingleDayLayout = computed(() => activeProgress.value.layout === 'single-day');
 const showStreak = computed(() => props.showStreakPill !== false && props.summary.streak > 0);
-const isBinaryCard = computed(() => props.summary.isBinaryGoal && isSingleDayLayout.value);
 const activeHistoryLabel = computed(() => activeHistoryItem.value?.label || activeProgress.value.rangeLabel);
 const activeDateKey = computed(() => {
   const key = activeHistoryItem.value?.key || '';
@@ -98,7 +90,7 @@ const dailyActionLabel = computed(() => {
   if (!isSingleDayLayout.value) return props.summary.primaryActionLabel;
   if (periodContainsToday.value) return props.summary.primaryActionLabel;
   if (!activeDateKey.value) return props.summary.primaryActionLabel;
-  const [year, month, day] = activeDateKey.value.split('-');
+  const [, month, day] = activeDateKey.value.split('-');
   return `Log ${Number(day)}/${Number(month)}`;
 });
 const showPrimaryAction = computed(() => {
