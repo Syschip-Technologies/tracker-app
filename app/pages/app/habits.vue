@@ -638,6 +638,9 @@ function markerVisualForDay(
   let fill = 0;
   let overFill = 0;
   let tone: HabitCardTone = 'neutral';
+  const isPastDay = dateKey < todayKey.value;
+  const isTodayDay = dateKey === todayKey.value;
+  const outcomeCollapsed = decision.successDecided || decision.failureDecided;
 
   if (!isInactive && !isFuture) {
     if (direction === 'at-least' && isCountStyleHabit(habit)) {
@@ -655,7 +658,11 @@ function markerVisualForDay(
       fill = markerFillForUi(ratio);
 
       if (direction === 'at-most') {
-        if (decision.failureDecided) {
+        if (hasReport && actual <= 0) {
+          // Explicit "not done" report for avoid goals should show a solid success fill.
+          fill = markerFillForUi(1);
+          tone = 'success';
+        } else if (decision.failureDecided) {
           tone = 'error';
         } else if (decision.successDecided) {
           tone = 'success';
@@ -680,6 +687,15 @@ function markerVisualForDay(
       const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
       fill = markerFillForUi(dayState.fill ?? 0);
       tone = dayState.color;
+    }
+
+    const noProgressOrFill = actual <= 0 && fill <= 0;
+    if (outcomeCollapsed && noProgressOrFill) {
+      if (isPastDay) {
+        tone = decision.successDecided ? 'success' : 'error';
+      } else if (isTodayDay) {
+        tone = 'neutral';
+      }
     }
   }
 
