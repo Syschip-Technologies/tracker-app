@@ -231,6 +231,7 @@ const {
   setJournalLayout,
   showMonthFlowWeekSeparator,
   setMonthFlowWeekSeparator,
+  weekStartsOn,
   expandMonthsWithData,
   setExpandMonthsWithData,
   theme,
@@ -426,6 +427,7 @@ watch(sidebarWidth, () => {
                 <div class="grid grid-cols-[auto_1.8rem] w-full gap-2 items-stretch">
 		                  <DatePopoverPicker
 		                    v-model="editDayInput"
+		                    :week-starts-on="weekStartsOn"
 		                    size="sm"
 		                    trigger-size="sm"
 		                    trigger-class="w-full justify-center rounded-md"
@@ -610,28 +612,33 @@ watch(sidebarWidth, () => {
               </span>
               <span class="text-sm font-medium text-default leading-none">Theme</span>
             </div>
-	              <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
-	                <UButton
-	                  variant="ghost"
-	                  color="neutral"
-	                  size="xs"
-	                  icon="i-lucide-sun"
-	                  :class="sidebarLightThemeButtonClasses"
-	                  :ui="{ base: 'h-full min-h-0 rounded-none' }"
-	                  aria-label="Light theme"
-	                  @click="setTheme('light')"
-	                />
-	                <UButton
-	                  variant="ghost"
-	                  color="neutral"
-	                  size="xs"
-	                  icon="i-lucide-moon-star"
-	                  :class="sidebarDarkThemeButtonClasses"
-	                  :ui="{ base: 'h-full min-h-0 rounded-none' }"
-	                  aria-label="Dark theme"
-	                  @click="setTheme('dark')"
-	                />
-	              </UFieldGroup>
+              <ClientOnly>
+                <UFieldGroup size="sm" class="rounded-full bg-muted/60 flex items-stretch">
+                  <UButton
+                    variant="ghost"
+                    color="neutral"
+                    size="xs"
+                    icon="i-lucide-sun"
+                    :class="sidebarLightThemeButtonClasses"
+                    :ui="{ base: 'h-full min-h-0 rounded-none' }"
+                    aria-label="Light theme"
+                    @click="setTheme('light')"
+                  />
+                  <UButton
+                    variant="ghost"
+                    color="neutral"
+                    size="xs"
+                    icon="i-lucide-moon-star"
+                    :class="sidebarDarkThemeButtonClasses"
+                    :ui="{ base: 'h-full min-h-0 rounded-none' }"
+                    aria-label="Dark theme"
+                    @click="setTheme('dark')"
+                  />
+                </UFieldGroup>
+                <template #fallback>
+                  <div class="h-6 w-14 rounded-full bg-muted/60" aria-hidden="true" />
+                </template>
+              </ClientOnly>
           </div>
 
           <UButton

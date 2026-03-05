@@ -8,7 +8,8 @@ import {
   type ThemePreference,
   type BodyFont,
   type TitleFont,
-  type NeutralPalette
+  type NeutralPalette,
+  type WeekStartsOn
 } from '~~/lib/domain/userPreferences';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
@@ -23,6 +24,20 @@ const milestonesSetupKeyForUser = (userId: string | null | undefined) => {
 const localCacheKeyForUser = (userId: string) => `${LOCAL_CACHE_KEY_PREFIX}.${userId}`;
 
 const schemaDefaults = userPreferencesSchema.parse({});
+const detectLocaleWeekStartsOn = (): WeekStartsOn => {
+  if (!import.meta.client) return 1;
+  try {
+    const localeCtor = (Intl as unknown as { Locale?: new (tag?: string) => { weekInfo?: { firstDay?: number } } }).Locale;
+    const locale = localeCtor ? new localeCtor(undefined) : null;
+    const firstDay = locale?.weekInfo?.firstDay;
+    // Intl.Locale.weekInfo uses 1..7 (Mon..Sun), normalize to app's 0|1.
+    if (firstDay === 7) return 0;
+    if (firstDay === 1) return 1;
+  } catch {
+    // ignore and fall back
+  }
+  return 1;
+};
 
 const readLocalCache = (
   userId: string | null | undefined
@@ -216,6 +231,7 @@ export function useUserPreferences() {
   const showMonthsCookie = getCookie('tracker-journal-show-months');
   const yearCookie = getCookie('tracker-journal-year');
   const monthCookie = getCookie('tracker-journal-month');
+  const weekStartsOnCookie = getCookie('tracker-week-starts-on');
 
   if (bodyCookie && fontMap[bodyCookie]) {
     cookieDefaults.bodyFont = bodyCookie as BodyFont;
@@ -239,6 +255,11 @@ export function useUserPreferences() {
   if (monthCookie) {
     const m = Number(monthCookie);
     if (Number.isFinite(m)) cookieDefaults.journalMonth = clampMonth(m, cookieDefaults.journalYear ?? clampYear(new Date().getFullYear()));
+  }
+  if (weekStartsOnCookie != null) {
+    const raw = String(weekStartsOnCookie).trim().toLowerCase();
+    if (raw === '0' || raw === 'sun' || raw === 'sunday') cookieDefaults.weekStartsOn = 0;
+    if (raw === '1' || raw === 'mon' || raw === 'monday') cookieDefaults.weekStartsOn = 1;
   }
 
   const state = useState<UserPreferences>('user.preferences.state', () => ({
@@ -494,12 +515,23 @@ export function useUserPreferences() {
         // local state (e.g. milestones DOB set via local cache), persist it instead of
         // overwriting with defaults.
         if (!response.updatedAt) {
+          // Only after hydration/network: if there's no persisted preference yet, allow a
+          // locale-derived week start without risking SSR hydration mismatches.
+          if (import.meta.client && getCookie('tracker-week-starts-on') == null && !localSnapshot?.prefs) {
+            const localeDefault = detectLocaleWeekStartsOn();
+            if (localeDefault !== state.value.weekStartsOn) {
+              state.value = { ...state.value, weekStartsOn: localeDefault };
+              if (!isDemoMode.value) {
+                try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(localeDefault))};path=/;max-age=31536000`; } catch { /* ignore */ }
+              }
+            }
+          }
           const strip = (p: UserPreferences) => {
             // Avoid treating internal demo version as meaningful.
             const { demoInternalVersion: _demo, ...rest } = p as any;
             return rest;
           };
-          const hasMeaningfulLocal = JSON.stringify(strip(state.value)) !== JSON.stringify(strip(baseDefaults));
+          const hasMeaningfulLocal = JSON.stringify(strip(state.value)) !== JSON.stringify(strip(response.prefs));
           if (hasMeaningfulLocal) {
             const stamp = manualUpdatedAt.value ?? new Date().toISOString();
             manualUpdatedAt.value = stamp;
@@ -688,6 +720,16 @@ export function useUserPreferences() {
   const setMonthFlowWeekSeparator = (value: boolean) => {
     if (state.value.showMonthFlowWeekSeparator === value) return;
     state.value = { ...state.value, showMonthFlowWeekSeparator: value };
+  };
+
+  const setWeekStartsOn = (value: WeekStartsOn) => {
+    if (state.value.weekStartsOn === value) return;
+    state.value = { ...state.value, weekStartsOn: value };
+    if (import.meta.client) {
+      if (!isDemoMode.value) {
+        try { document.cookie = `tracker-week-starts-on=${encodeURIComponent(String(value))};path=/;max-age=31536000`; } catch { /* ignore */ }
+      }
+    }
   };
 
   const setExpandMonthsWithData = (value: boolean) => {
@@ -885,6 +927,7 @@ export function useUserPreferences() {
     mode: computed(() => state.value.mode),
     journalLayout: computed(() => state.value.journalLayout),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
+    weekStartsOn: computed(() => state.value.weekStartsOn),
     expandMonthsWithData: computed(() => state.value.expandMonthsWithData),
     habitsShowHistoryFooter: computed(() => state.value.habitsShowHistoryFooter),
     habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
@@ -912,6 +955,7 @@ export function useUserPreferences() {
     setJournalLayout,
     setSidebarPinned,
     setMonthFlowWeekSeparator,
+    setWeekStartsOn,
     setExpandMonthsWithData,
     setHabitsShowHistoryFooter,
     setHabitsSectionCollapse,

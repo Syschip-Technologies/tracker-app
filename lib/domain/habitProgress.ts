@@ -1,4 +1,5 @@
 import type { HabitEntry, HabitGoalDirection, Habit } from './habits';
+import { normalizeWeekStartsOn, startOfWeekDateUTC } from './weekStart';
 
 export type HabitTileColor = 'success' | 'warning' | 'error' | 'neutral';
 
@@ -63,6 +64,10 @@ export type HabitPeriodStackState = {
   actual: number;
   required: number | null;
   exceeded?: boolean;
+};
+
+type HabitPeriodOptions = {
+  weekStartsOn?: number;
 };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -254,7 +259,11 @@ export function getHabitDayTileState(
  * - For boolean habits, we use boolean.interval + boolean.unit.
  * - For measured habits, we use measured.cadenceInterval + cadenceUnit.
  */
-export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: string; end: string } {
+export function getHabitPeriodBounds(
+  habit: Habit,
+  dateKey: string,
+  options: HabitPeriodOptions = {}
+): { start: string; end: string } {
   const config = habit.currentConfig;
   if (!config) {
     return { start: dateKey, end: dateKey };
@@ -290,10 +299,9 @@ export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: st
 
   if (unit === 'week') {
     if (interval === 1) {
-      // Calendar week: Monday–Sunday (ISO-style), independent of habit start.
-      const day = target.getUTCDay(); // 0 = Sun, 1 = Mon, ...
-      const diffToMonday = (day + 6) % 7; // Mon -> 0, Sun -> 6
-      const periodStart = addDays(target, -diffToMonday);
+      // Calendar week (preference-aware), independent of habit start.
+      const weekStartsOn = normalizeWeekStartsOn(options.weekStartsOn);
+      const periodStart = startOfWeekDateUTC(target, weekStartsOn);
       const periodEnd = addDays(periodStart, 6);
       return {
         start: formatDateKey(periodStart),
@@ -350,14 +358,15 @@ export function getHabitPeriodBounds(habit: Habit, dateKey: string): { start: st
 export function getHabitPeriodStatus(
   habit: Habit,
   entries: HabitEntry[],
-  dateKey: string
+  dateKey: string,
+  options: HabitPeriodOptions = {}
 ): HabitPeriodStatus {
   const config = habit.currentConfig;
   if (!config) {
     return { start: dateKey, end: dateKey, actual: 0, required: null, satisfied: null, hasReports: false };
   }
 
-  const { start, end } = getHabitPeriodBounds(habit, dateKey);
+  const { start, end } = getHabitPeriodBounds(habit, dateKey, options);
   const inPeriod = entries.filter((e) => e.entryDate >= start && e.entryDate <= end);
   const reportedInPeriod = inPeriod.filter((e) => hasHabitEntryReport(e));
   const hasReports = reportedInPeriod.length > 0;
@@ -431,10 +440,11 @@ export function getHabitPeriodVisualState(
   habit: Habit,
   entries: HabitEntry[],
   dateKey: string,
-  todayKey: string
+  todayKey: string,
+  options: HabitPeriodOptions = {}
 ): { start: string; end: string; color: HabitTileColor } {
   const config = habit.currentConfig;
-  const base = getHabitPeriodStatus(habit, entries, dateKey);
+  const base = getHabitPeriodStatus(habit, entries, dateKey, options);
   const { start, end, actual, required, hasReports } = base;
 
   if (!config || required == null) {
@@ -500,10 +510,11 @@ export function getHabitPeriodStackState(
   habit: Habit,
   entries: HabitEntry[],
   dateKey: string,
-  todayKey: string
+  todayKey: string,
+  options: HabitPeriodOptions = {}
 ): HabitPeriodStackState {
-  const status = getHabitPeriodStatus(habit, entries, dateKey);
-  const visual = getHabitPeriodVisualState(habit, entries, dateKey, todayKey);
+  const status = getHabitPeriodStatus(habit, entries, dateKey, options);
+  const visual = getHabitPeriodVisualState(habit, entries, dateKey, todayKey, options);
   const config = habit.currentConfig;
   const direction = normalizeDirection(config?.direction as HabitGoalDirection);
 
@@ -540,10 +551,11 @@ export function didHabitPeriodBecomeSatisfied(
   habit: Habit,
   before: HabitEntry[],
   after: HabitEntry[],
-  dateKey: string
+  dateKey: string,
+  options: HabitPeriodOptions = {}
 ): boolean {
-  const prev = getHabitPeriodStatus(habit, before, dateKey);
-  const next = getHabitPeriodStatus(habit, after, dateKey);
+  const prev = getHabitPeriodStatus(habit, before, dateKey, options);
+  const next = getHabitPeriodStatus(habit, after, dateKey, options);
   if (prev.satisfied === null || next.satisfied === null) return false;
   return prev.satisfied === false && next.satisfied === true;
 }

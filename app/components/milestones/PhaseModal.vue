@@ -20,6 +20,7 @@ const open = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value)
 });
+const { weekStartsOn } = useUserPreferences();
 
 const title = ref('');
 const startDate = ref('');
@@ -180,6 +181,7 @@ const handleDelete = () => {
               <div class="text-sm font-medium text-default">Start</div>
               <DatePopoverPicker
                 v-model="startDate"
+                :week-starts-on="weekStartsOn"
                 size="md"
                 trigger-class="w-full"
                 :invalid="startInvalid"
@@ -197,6 +199,7 @@ const handleDelete = () => {
               <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
                 <DatePopoverPicker
                   v-model="endDate"
+                  :week-starts-on="weekStartsOn"
                   size="md"
                   trigger-class="w-full"
                   :invalid="endInvalid"
