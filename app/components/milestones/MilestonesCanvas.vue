@@ -1437,19 +1437,20 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
 	          const leftOffsets = pipeOffsets(leftEntry.ids.length);
 	          const rightOffsets = pipeOffsets(rightEntry.ids.length);
-	          const stepPx = PHASE_PIPE_HEIGHT_PX + PHASE_PIPE_GAP_PX;
 
 	          const isContinuation = leftPhaseIndex !== -1 && rightPhaseIndex !== -1;
 	          const isStart = leftPhaseIndex === -1 && rightPhaseIndex !== -1;
 	          const isEnd = leftPhaseIndex !== -1 && rightPhaseIndex === -1;
 	          if (!isContinuation && !isStart && !isEnd) continue;
 
-	          const sourceOffset = leftPhaseIndex !== -1
-	            ? (leftOffsets[leftPhaseIndex] ?? 0)
-	            : (rightOffsets[rightPhaseIndex] ?? 0);
-	          const targetOffset = rightPhaseIndex !== -1
-	            ? (rightOffsets[rightPhaseIndex] ?? 0)
+	          // For starts/ends, mirror the row logic: the disappearing/appearing lane
+	          // peels from/to the nearest valid lane in the adjacent stack.
+	          const sourceOffset = isStart
+	            ? (leftOffsets[Math.min(Math.max(0, rightPhaseIndex), Math.max(0, leftOffsets.length - 1))] ?? 0)
 	            : (leftOffsets[leftPhaseIndex] ?? 0);
+	          const targetOffset = isEnd
+	            ? (rightOffsets[Math.min(Math.max(0, leftPhaseIndex), Math.max(0, rightOffsets.length - 1))] ?? 0)
+	            : (rightOffsets[rightPhaseIndex] ?? 0);
 
 	          // Avoid unnecessary geometry at boundaries (especially the turn-year tick).
 	          if (
@@ -1499,8 +1500,14 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          );
 	          const trimFrac = clampNumber(spanPx / len, 0.004, 0.06);
 
-	          const leftEdge = clampNumber(boundaryFrac - trimFrac, leftEntry.startFrac, leftEntry.endFrac);
-	          const rightEdge = clampNumber(boundaryFrac + trimFrac, rightEntry.startFrac, rightEntry.endFrac);
+	          // For one-sided boundaries, keep the elbow fully on the side where the phase exists.
+	          // This avoids "bulges" that appear before the true boundary (e.g. at the last pre-arc year tick).
+	          const leftEdge = isStart
+	            ? clampNumber(boundaryFrac, leftEntry.startFrac, leftEntry.endFrac)
+	            : clampNumber(boundaryFrac - trimFrac, leftEntry.startFrac, leftEntry.endFrac);
+	          const rightEdge = isEnd
+	            ? clampNumber(boundaryFrac, rightEntry.startFrac, rightEntry.endFrac)
+	            : clampNumber(boundaryFrac + trimFrac, rightEntry.startFrac, rightEntry.endFrac);
 	          if (!isStart) {
 	            endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, leftEntry.endFrac - leftEdge);
 	          }
@@ -1527,33 +1534,19 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	                      ? { x: tangentXRaw / tangentLen, y: tangentYRaw / tangentLen }
 	                      : leftTangent;
 	                  })());
-	          const normal = { x: -tangent.y, y: tangent.x };
-	          const peelDir = isStart
-	            ? (targetOffset === 0 ? 1 : Math.sign(targetOffset))
-	            : (sourceOffset === 0 ? 1 : Math.sign(sourceOffset));
-	          const peelDistPx = stepPx * 0.78;
+	          const leftPoint = leftPointOnCurve;
+	          const rightPoint = rightPointOnCurve;
 
-	          const leftPoint = isStart
-	            ? {
-	                x: boundaryX - (tangent.x * spanPx) + (normal.x * peelDir * peelDistPx),
-	                y: boundaryY - (tangent.y * spanPx) + (normal.y * peelDir * peelDistPx)
-	              }
-	            : leftPointOnCurve;
-	          const rightPoint = isEnd
-	            ? {
-	                x: boundaryX + (tangent.x * spanPx) + (normal.x * peelDir * peelDistPx),
-	                y: boundaryY + (tangent.y * spanPx) + (normal.y * peelDir * peelDistPx)
-	              }
-	            : rightPointOnCurve;
-
-	          const c1x = boundaryX - (tangent.x * (spanPx * 0.45));
-	          const c1y = boundaryY - (tangent.y * (spanPx * 0.45));
-	          const c2x = boundaryX + (tangent.x * (spanPx * 0.45));
-	          const c2y = boundaryY + (tangent.y * (spanPx * 0.45));
+	          const c1 = isContinuation
+	            ? { x: boundaryX - (tangent.x * (spanPx * 0.45)), y: boundaryY - (tangent.y * (spanPx * 0.45)) }
+	            : { x: leftPoint.x + (tangent.x * (spanPx * 0.28)), y: leftPoint.y + (tangent.y * (spanPx * 0.28)) };
+	          const c2 = isContinuation
+	            ? { x: boundaryX + (tangent.x * (spanPx * 0.45)), y: boundaryY + (tangent.y * (spanPx * 0.45)) }
+	            : { x: rightPoint.x - (tangent.x * (spanPx * 0.28)), y: rightPoint.y - (tangent.y * (spanPx * 0.28)) };
 	          boundaryBridges[entryIndex] = {
 	            start: leftPoint,
-	            c1: { x: c1x, y: c1y },
-	            c2: { x: c2x, y: c2y },
+	            c1,
+	            c2,
 	            end: rightPoint,
 	            overlay: isContinuation
 	          };
@@ -1562,15 +1555,16 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         for (let entryIndex = 0; entryIndex < arcEntries.length; entryIndex += 1) {
           const entry = arcEntries[entryIndex]!;
           const laneIndex = entry.ids.indexOf(phaseId);
-          if (laneIndex === -1) continue;
-          const offsets = pipeOffsets(entry.ids.length);
-          const laneOffset = offsets[laneIndex] ?? 0;
-          const curve = entry.curveForOffset(laneOffset);
+          if (laneIndex !== -1) {
+            const offsets = pipeOffsets(entry.ids.length);
+            const laneOffset = offsets[laneIndex] ?? 0;
+            const curve = entry.curveForOffset(laneOffset);
 
-          const startFrac = clampNumber(entry.startFrac + (startTrimByIndex[entryIndex] ?? 0), entry.startFrac, entry.endFrac);
-          const endFrac = clampNumber(entry.endFrac - (endTrimByIndex[entryIndex] ?? 0), entry.startFrac, entry.endFrac);
-          if (endFrac > startFrac + 0.0005) {
-            appendCurveFraction(curve, startFrac, endFrac);
+            const startFrac = clampNumber(entry.startFrac + (startTrimByIndex[entryIndex] ?? 0), entry.startFrac, entry.endFrac);
+            const endFrac = clampNumber(entry.endFrac - (endTrimByIndex[entryIndex] ?? 0), entry.startFrac, entry.endFrac);
+            if (endFrac > startFrac + 0.0005) {
+              appendCurveFraction(curve, startFrac, endFrac);
+            }
           }
 
 	          const bridge = boundaryBridges[entryIndex] ?? null;
@@ -1739,7 +1733,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           d: overlayD,
           stroke,
           // Slightly larger overlay prevents subpixel peeking from lower layers at transitions.
-          strokeWidth: PHASE_PIPE_HEIGHT_PX + 0.8,
+          strokeWidth: PHASE_PIPE_HEIGHT_PX + 1.4,
           interactive: false,
           tooltipX: 0,
           tooltipY: 0
