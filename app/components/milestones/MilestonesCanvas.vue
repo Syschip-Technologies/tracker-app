@@ -1434,15 +1434,24 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           const leftPoint = cubicPoint(leftCurve, leftT);
           const rightPoint = cubicPoint(rightCurve, rightT);
           const distance = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
-          if (distance <= 0.35) continue;
+          if (distance <= 0.05) continue;
 
           const leftTangent = cubicTangentUnit(leftCurve, leftT);
           const rightTangent = cubicTangentUnit(rightCurve, rightT);
-          const control = clampNumber(distance * 0.55, 2.5, PHASE_PIPE_TRANSITION_PX * 0.9);
-          const c1x = leftPoint.x + (leftTangent.x * control);
-          const c1y = leftPoint.y + (leftTangent.y * control);
-          const c2x = rightPoint.x - (rightTangent.x * control);
-          const c2y = rightPoint.y - (rightTangent.y * control);
+          const tangentXRaw = leftTangent.x + rightTangent.x;
+          const tangentYRaw = leftTangent.y + rightTangent.y;
+          const tangentLen = Math.hypot(tangentXRaw, tangentYRaw);
+          const tangent = tangentLen > 0.001
+            ? { x: tangentXRaw / tangentLen, y: tangentYRaw / tangentLen }
+            : leftTangent;
+          const boundaryX = (leftPoint.x + rightPoint.x) / 2;
+          const boundaryY = (leftPoint.y + rightPoint.y) / 2;
+          // Mirror the row elbow style: controls live on opposite sides of the boundary center.
+          const span = clampNumber(distance * 0.5, 1.9, PHASE_PIPE_TRANSITION_PX * 0.72);
+          const c1x = boundaryX - (tangent.x * (span * 0.45));
+          const c1y = boundaryY - (tangent.y * (span * 0.45));
+          const c2x = boundaryX + (tangent.x * (span * 0.45));
+          const c2y = boundaryY + (tangent.y * (span * 0.45));
           const transition = `M ${leftPoint.x} ${leftPoint.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${rightPoint.x} ${rightPoint.y}`;
           parts.push(transition);
 
@@ -1601,7 +1610,8 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           phaseTitle,
           d: overlayD,
           stroke,
-          strokeWidth: PHASE_PIPE_HEIGHT_PX,
+          // Slightly larger overlay prevents subpixel peeking from lower layers at transitions.
+          strokeWidth: PHASE_PIPE_HEIGHT_PX + 0.8,
           interactive: false,
           tooltipX: 0,
           tooltipY: 0
