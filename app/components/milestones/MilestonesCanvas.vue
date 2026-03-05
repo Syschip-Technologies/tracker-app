@@ -1153,13 +1153,6 @@ function transitionWidthPx(current: FlowSlice, next: FlowSlice) {
   return Math.floor(max);
 }
 
-function elbowSweepFlag(dirSign: number, dy: number) {
-  // dirSign: +1 (moving right), -1 (moving left)
-  // dy > 0 means curve downwards.
-  if (dirSign === 1) return dy > 0 ? 1 : 0;
-  return dy > 0 ? 0 : 1;
-}
-
 const TURN_BEZIER_K = 0.5522847498; // quarter-ellipse approximation (same as quarter-circle kappa)
 
 type BezierPoint = { x: number; y: number };
@@ -1464,14 +1457,12 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const sourceY = row.centerY + (prevOffsets[sourceIndex] ?? 0);
             if (Math.abs(sourceY - y) > 0.25) {
               const boundaryX = xStart;
-              const dyStart = y - sourceY;
-              const rStart = Math.max(0.5, Math.min(Math.abs(dyStart), transitionWidthPx(prevSlice, slice)));
-              const preAdj = boundaryX - (dirSign * rStart);
-              const entryAdj = boundaryX + (dirSign * rStart);
-              const sweepStart = elbowSweepFlag(dirSign, dyStart);
-              parts.push(`L ${preAdj} ${sourceY}`);
-              parts.push(`A ${rStart} ${rStart} 0 0 ${sweepStart} ${boundaryX} ${y}`);
-              parts.push(`L ${entryAdj} ${y}`);
+              const spanStart = Math.max(6, transitionWidthPx(prevSlice, slice) * 1.35);
+              const entryAdj = boundaryX + (dirSign * spanStart);
+              const c1x = boundaryX + (dirSign * (spanStart * 0.18));
+              const c2x = boundaryX + (dirSign * (spanStart * 0.72));
+              parts.push(`L ${boundaryX} ${sourceY}`);
+              parts.push(`C ${c1x} ${sourceY}, ${c2x} ${y}, ${entryAdj} ${y}`);
               startX = entryAdj;
             }
           }
@@ -1485,16 +1476,15 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
         if (yNext != null && Math.abs(yNext - y) > 0.25) {
           const boundaryX = xEnd;
-          const dy = yNext - y;
-          const r = Math.max(0.5, Math.min(Math.abs(dy), transitionWidthPx(slice, nextSlice!)));
-          const endAdj = boundaryX - (dirSign * r);
-          const nextAdj = boundaryX + (dirSign * r);
-          const sweep = elbowSweepFlag(dirSign, dy);
+          const span = Math.max(6, transitionWidthPx(slice, nextSlice!) * 1.35);
+          const endAdj = boundaryX - (dirSign * span);
+          const nextAdj = boundaryX + (dirSign * span);
+          const c1x = boundaryX - (dirSign * (span * 0.45));
+          const c2x = boundaryX + (dirSign * (span * 0.45));
           parts.push(`L ${endAdj} ${y}`);
-          parts.push(`A ${r} ${r} 0 0 ${sweep} ${boundaryX} ${yNext}`);
-          parts.push(`L ${nextAdj} ${yNext}`);
+          parts.push(`C ${c1x} ${y}, ${c2x} ${yNext}, ${nextAdj} ${yNext}`);
           // Draw continuation elbows in a higher pass so connected phases stay visually on top.
-          continuationOverlayParts.push(`M ${endAdj} ${y} A ${r} ${r} 0 0 ${sweep} ${boundaryX} ${yNext} L ${nextAdj} ${yNext}`);
+          continuationOverlayParts.push(`M ${endAdj} ${y} C ${c1x} ${y}, ${c2x} ${yNext}, ${nextAdj} ${yNext}`);
           carryStartX = nextAdj;
           continue;
         }
@@ -1510,14 +1500,13 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const targetY = row.centerY + (afterOffsets[targetIndex] ?? 0);
             if (Math.abs(targetY - y) > 0.25) {
               const boundaryX = xEnd;
-              const dyEnd = targetY - y;
-              const rEnd = Math.max(0.5, Math.min(Math.abs(dyEnd), transitionWidthPx(slice, nextSlice)));
-              const endAdj = boundaryX - (dirSign * rEnd);
-              const postAdj = boundaryX + (dirSign * rEnd);
-              const sweepEnd = elbowSweepFlag(dirSign, dyEnd);
+              const spanEnd = Math.max(6, transitionWidthPx(slice, nextSlice) * 1.35);
+              const endAdj = boundaryX - (dirSign * spanEnd);
+              const postAdj = boundaryX + (dirSign * spanEnd);
+              const c1x = boundaryX - (dirSign * (spanEnd * 0.45));
+              const c2x = boundaryX + (dirSign * (spanEnd * 0.45));
               parts.push(`L ${endAdj} ${y}`);
-              parts.push(`A ${rEnd} ${rEnd} 0 0 ${sweepEnd} ${boundaryX} ${targetY}`);
-              parts.push(`L ${postAdj} ${targetY}`);
+              parts.push(`C ${c1x} ${y}, ${c2x} ${targetY}, ${postAdj} ${targetY}`);
               activeRun = false;
               incomingTurnY = null;
               carryStartX = null;
