@@ -443,6 +443,18 @@ function isBinaryGoalHabit(habit: Habit): boolean {
   return Boolean(config?.trackingMode === 'boolean' && config.boolean?.oncePerDay && (config.boolean.count || 1) === 1);
 }
 
+function isCountStyleHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  if (!config) return false;
+  if (config.trackingMode === 'measured') {
+    return config.measured?.category === 'count';
+  }
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    return !isBinaryGoalHabit(habit);
+  }
+  return false;
+}
+
 function getPeriodDecisionState(
   habit: Habit,
   status: ReturnType<typeof getHabitPeriodStatus>
@@ -628,7 +640,17 @@ function markerVisualForDay(
   let tone: HabitCardTone = 'neutral';
 
   if (!isInactive && !isFuture) {
-    if (periodStatus.required != null && periodStatus.required > 0) {
+    if (direction === 'at-least' && isCountStyleHabit(habit)) {
+      if (actual > 0) {
+        fill = markerFillForUi(1);
+        tone = 'success';
+      } else {
+        fill = 0;
+        tone = decision.successDecided
+          ? 'success'
+          : (decision.failureDecided ? 'error' : 'neutral');
+      }
+    } else if (periodStatus.required != null && periodStatus.required > 0) {
       const ratio = actual / periodStatus.required;
       fill = markerFillForUi(ratio);
 
@@ -1208,7 +1230,7 @@ function bannerToneClass(tone: HabitCardTone): string {
     return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--ui-text)]';
   }
   if (tone === 'error') {
-    return 'border-transparent bg-[var(--habit-glass-error-bg)] text-[var(--ui-text)]';
+    return 'border-transparent bg-[var(--journal-red-bg)] text-[var(--ui-text)]';
   }
   return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
 }
