@@ -133,6 +133,12 @@ const dayTileColumns = computed(() => {
   return 7;
 });
 const dayTileRows = computed(() => Math.max(1, Math.ceil(tileCount.value / dayTileColumns.value)));
+const longWindowTileAreaRem = 5;
+const longWindowMinTileRowRem = 1.15;
+const longWindowRowHeightRem = computed(() => longWindowTileAreaRem / dayTileRows.value);
+const renderLongWindowAsTiles = computed(() =>
+  longWindowTiles.value && longWindowRowHeightRem.value >= longWindowMinTileRowRem
+);
 
 const dayTileGridStyle = computed(() => {
   const style: Record<string, string> = {
@@ -140,6 +146,8 @@ const dayTileGridStyle = computed(() => {
   };
   if (longWindowTiles.value) {
     style.gridTemplateRows = `repeat(${dayTileRows.value}, minmax(0, 1fr))`;
+    style.rowGap = renderLongWindowAsTiles.value ? '0.25rem' : '0.2rem';
+    style.columnGap = renderLongWindowAsTiles.value ? '0.25rem' : '0.2rem';
   }
   return style;
 });
@@ -431,7 +439,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               <div
                 v-if="activeProgress.layout === 'day-tiles'"
                 class="grid max-w-full"
-                :class="longWindowTiles ? 'h-[5rem] gap-1' : 'gap-1.5'"
+                :class="longWindowTiles ? 'h-[5rem]' : 'gap-1.5'"
                 :style="dayTileGridStyle"
               >
                 <UTooltip
@@ -445,7 +453,9 @@ const openMarker = (marker: HabitPeriodMarker) => {
                     type="button"
                     class="block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="[
-                      longWindowTiles ? 'rounded-md' : 'rounded-[0.8rem]',
+                      longWindowTiles
+                        ? (renderLongWindowAsTiles ? 'rounded-md' : 'rounded-sm')
+                        : 'rounded-[0.8rem]',
                       markerInteractive(marker) ? '' : 'pointer-events-none'
                     ]"
                     :disabled="!markerInteractive(marker)"
@@ -454,7 +464,9 @@ const openMarker = (marker: HabitPeriodMarker) => {
                     <div
                       class="relative overflow-hidden border text-center transition duration-150"
                       :class="[
-                        longWindowTiles ? 'rounded-sm px-0.5 py-0' : 'rounded-md px-1.5 py-1.5',
+                        longWindowTiles
+                          ? (renderLongWindowAsTiles ? 'h-full rounded-sm px-0.5 py-0.5' : 'h-full rounded-xs px-0 py-0')
+                          : 'rounded-md px-1.5 py-1.5',
                         markerShellClass(marker),
                         marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
                         markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]' : ''
