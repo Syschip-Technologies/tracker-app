@@ -148,6 +148,7 @@ ensure_playwright_mcp_config() {
   local config_path="$1"
   local user_data_dir="$2"
   local output_dir="${3:-}"
+  local mcp_home_dir=""
 
   [[ -f "$config_path" ]] || return 0
 
@@ -164,6 +165,10 @@ ensure_playwright_mcp_config() {
 
   if [[ -n "$output_dir" ]]; then
     mkdir -p "$output_dir" >/dev/null 2>&1 || true
+    # Ensure any default "Downloads" fallback resolves into the slot/ticket artifact directory.
+    mcp_home_dir="$output_dir/.mcp-home"
+    mkdir -p "$mcp_home_dir" >/dev/null 2>&1 || true
+    ln -snf "$output_dir" "$mcp_home_dir/Downloads" >/dev/null 2>&1 || true
   fi
 
   # Remove any existing [mcp_servers.playwright] / [mcp_servers.playwright.env] blocks.
@@ -190,6 +195,16 @@ ensure_playwright_mcp_config() {
     trace_args=", \"--save-trace\", \"--save-session\", \"--output-dir=$output_dir\""
   fi
 
+  local output_env_lines=""
+  if [[ -n "$output_dir" ]]; then
+    output_env_lines=$(cat <<EOF
+PLAYWRIGHT_MCP_OUTPUT_DIR = "$output_dir"
+PLAYWRIGHT_MCP_OUTPUT_MODE = "file"
+HOME = "$mcp_home_dir"
+EOF
+)
+  fi
+
   cat >> "$tmp_out" <<EOF
 
 [mcp_servers.playwright]
@@ -200,6 +215,7 @@ startup_timeout_sec = 180
 [mcp_servers.playwright.env]
 DISPLAY = "127.0.0.1:0.0"
 LIBGL_ALWAYS_SOFTWARE = "1"
+$output_env_lines
 # Share Playwright browsers across all slots (download once).
 PLAYWRIGHT_BROWSERS_PATH = "$OPS_DIR/playwright-browsers"
 NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
