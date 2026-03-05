@@ -1,3 +1,6 @@
+import { todayKey } from '~/utils/dates';
+import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
+
 export default defineNuxtPlugin(() => {
   if (import.meta.client) {
     // Public phone-upload page should stay minimal and must not trigger app-shell preloads.
@@ -24,10 +27,45 @@ export default defineNuxtPlugin(() => {
   }
 
   // Preload habits list so Habits view and manager open warm
-  const { refresh } = useHabitsApi();
+  const habitsApi = useHabitsApi();
+  const { refresh, items } = habitsApi;
+  const { fetchEntries } = useHabitEntries();
+  const { ensureLoaded: ensureChartCacheLoaded } = useHabitChartCache();
+  const preloadHabitEntries = async () => {
+    const today = todayKey();
+    const activeHabits = (items.value || []).filter((habit) => !habit.archivedAt);
+    const requests = buildHabitEntryPreloadRequests(activeHabits, today);
+    if (!requests.length) return;
+    await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
+  };
+  const preloadHabitChartMeta = async () => {
+    const activeHabits = (items.value || []).filter((habit) => !habit.archivedAt);
+    for (const habit of activeHabits) {
+      try {
+        await ensureChartCacheLoaded(habit.id);
+      } catch {
+        // ignore individual preload failures; modal will surface them if needed
+      }
+    }
+  };
+  const scheduleHabitChartMetaPreload = () => {
+    const run = () => { void preloadHabitChartMeta(); };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      (window as Window & { requestIdleCallback: (callback: () => void) => number }).requestIdleCallback(run);
+      return;
+    }
+    globalThis.setTimeout(run, 250);
+  };
   try {
     // Fire-and-forget; refresh will skip network if data is fresh or already loading
-    refresh({ silent: true });
+    if ((items.value || []).length) {
+      void preloadHabitEntries();
+      scheduleHabitChartMetaPreload();
+    }
+    void refresh({ silent: true }).then(() => {
+      void preloadHabitEntries();
+      scheduleHabitChartMetaPreload();
+    });
   } catch {
     // ignore
   }

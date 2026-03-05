@@ -534,15 +534,19 @@ export function useHabitsApi() {
   const createFromModal = async (modalHabit: ModalHabit) => {
     beginMutation();
     try {
-      const payload = mapModalToCreate(modalHabit);
+      const habitId = globalThis.crypto?.randomUUID?.() ?? `local-habit-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const payload = {
+        ...mapModalToCreate(modalHabit),
+        id: habitId
+      };
       const nowIso = new Date().toISOString();
       const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
-      const tempId = `temp-${tempSuffix}`;
       const nextSortOrder = (items.value || []).reduce((max, h) => Math.max(max, h.sortOrder ?? 0), -1) + 1;
 
-      // Optimistic create: render immediately, then reconcile with server result.
+      // Optimistic create: use the final client-generated id so downstream actions
+      // (entries, charts, etc.) never target a placeholder habit id.
       const optimistic: Habit = {
-        id: tempId,
+        id: habitId,
         title: payload.title,
         description: payload.description ?? null,
         startDate: payload.startDate ?? modalHabit.startDate,
@@ -555,7 +559,7 @@ export function useHabitsApi() {
         hasEntries: false,
         currentConfig: {
           id: `temp-config-${tempSuffix}`,
-          habitId: tempId,
+          habitId,
           effectiveFrom: payload.config.effectiveFrom ?? (payload.startDate ?? modalHabit.startDate),
           trackingMode: payload.config.trackingMode,
           direction: payload.config.direction ?? 'at-least',
@@ -572,13 +576,13 @@ export function useHabitsApi() {
 
       try {
         const created = await $fetch<Habit>('/api/habits', { method: 'POST', body: payload });
-        items.value = (items.value || []).map((h) => (h.id === tempId ? created : h));
+        items.value = (items.value || []).map((h) => (h.id === habitId ? created : h));
         lastFetchedAt.value = Date.now();
         persist();
         return created;
       } catch (err) {
         // Roll back optimistic create (targeted rollback to avoid clobbering other local edits).
-        items.value = (items.value || []).filter((h) => h.id !== tempId);
+        items.value = (items.value || []).filter((h) => h.id !== habitId);
         lastFetchedAt.value = Date.now();
         persist();
         throw err;

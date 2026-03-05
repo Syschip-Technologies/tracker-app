@@ -30,14 +30,14 @@ const {
   setMode,
   theme,
   setTheme,
-  habitsShowTotalStreak,
-  setHabitsShowTotalStreak,
-  habitsShowProgressRings,
-  setHabitsShowProgressRings,
-  habitsTileStyle,
-  setHabitsTileStyle,
-  habitsInfoHeight,
-  setHabitsInfoHeight,
+  habitsShowHistoryFooter,
+  setHabitsShowHistoryFooter,
+  habitsSectionCollapse,
+  setHabitsSectionCollapse,
+  habitsShowStreakPill,
+  setHabitsShowStreakPill,
+  habitsUsePartialFill,
+  setHabitsUsePartialFill,
   milestonesBirthDate,
   setMilestonesBirthDate,
   milestonesExpectedLifespanYears,
@@ -49,7 +49,8 @@ const {
   titleFont,
   setTitleFont,
   neutralPalette,
-  setNeutralPalette
+  setNeutralPalette,
+  persistNow
 } = useUserPreferences();
 
 const bodyFontOptions = [
@@ -182,7 +183,10 @@ const backMilestonesDobEditor = () => {
 };
 
 
-const handleClose = () => {
+const handleClose = (skipPersist = false) => {
+  if (!skipPersist) {
+    void persistNow();
+  }
   emit('update:open', false);
   emit('close');
 };
@@ -195,7 +199,8 @@ const open = computed({
 });
 
 	const handleSignOut = async () => {
-	  handleClose(); // Close modal before signing out
+	  await persistNow();
+	  handleClose(true); // Close modal before signing out
 	  if (isDemoMode.value) {
 	    await exitDemo();
 	  } else {
@@ -216,7 +221,7 @@ const open = computed({
               variant="ghost"
               icon="i-lucide-x"
               size="sm"
-              @click="handleClose"
+              @click="() => handleClose()"
             />
           </div>
         </template>
@@ -321,68 +326,57 @@ const open = computed({
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Tile Style</label>
-                      <UTooltip text="Choose how day tiles are rendered in the Habits view" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <URadioGroup
-                      :model-value="habitsTileStyle"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Fill', value: 'fill' },
-                        { label: 'Ring', value: 'ring' }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
-                      @update:model-value="(val) => setHabitsTileStyle(val as 'ring' | 'fill')"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Info Height</label>
-                      <UTooltip text="Adjust the height of each habit's title/goal row" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <URadioGroup
-                      :model-value="habitsInfoHeight"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Short', value: 'short' },
-                        { label: 'Normal', value: 'normal' },
-                        { label: 'Tall', value: 'tall' }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
-                      @update:model-value="(val) => setHabitsInfoHeight(val as 'short' | 'normal' | 'tall')"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Total Streak</label>
-                      <UTooltip text="Show the total streak in the Habits header" :content="{ side: 'top' }">
+                      <label class="text-sm font-medium">Partial Fill</label>
+                      <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
                     <USwitch
-                      :model-value="habitsShowTotalStreak"
+                      :model-value="habitsUsePartialFill"
                       :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                      @update:model-value="setHabitsShowTotalStreak"
+                      @update:model-value="setHabitsUsePartialFill"
                     />
                   </div>
 
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Show Progress</label>
-                      <UTooltip text="Show partial progress visualization for habits" :content="{ side: 'top' }">
+                      <label class="text-sm font-medium">Streak Pill</label>
+                      <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
                     <USwitch
-                      :model-value="habitsShowProgressRings"
+                      :model-value="habitsShowStreakPill"
                       :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                      @update:model-value="setHabitsShowProgressRings"
+                      @update:model-value="setHabitsShowStreakPill"
+                    />
+                  </div>
+
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Card Footer</label>
+                      <UTooltip text="Show the history footer at the bottom of each habit card" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch
+                      :model-value="habitsShowHistoryFooter"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setHabitsShowHistoryFooter"
+                    />
+                  </div>
+
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Divide Into Sections</label>
+                      <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch
+                      :model-value="habitsSectionCollapse"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      @update:model-value="setHabitsSectionCollapse"
                     />
                   </div>
                 </div>

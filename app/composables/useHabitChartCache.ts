@@ -6,7 +6,7 @@ type ChartMeta = {
   years: number[];
 };
 
-const CHART_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const CHART_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 export function useHabitChartCache() {
   const nuxtApp = useNuxtApp();
@@ -96,5 +96,28 @@ export function useHabitChartCache() {
     configsFetchedAt.value = { ...configsFetchedAt.value, [habitId]: 0 };
   };
 
-  return { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded, invalidate };
+  const noteEntry = (habitId: string, entryDateKey: string) => {
+    if (!habitId) return;
+    if (!entryDateKey) return;
+    const meta = metaByHabitId.value[habitId];
+    if (!meta) return;
+
+    const year = Number.parseInt(entryDateKey.slice(0, 4), 10);
+    const years = Array.isArray(meta.years) ? meta.years.slice() : [];
+    if (Number.isFinite(year) && !years.includes(year)) years.push(year);
+    years.sort((a, b) => a - b);
+
+    const minEntryDate = meta.minEntryDate && meta.minEntryDate < entryDateKey ? meta.minEntryDate : entryDateKey;
+    const maxEntryDate = meta.maxEntryDate && meta.maxEntryDate > entryDateKey ? meta.maxEntryDate : entryDateKey;
+
+    metaByHabitId.value = {
+      ...metaByHabitId.value,
+      [habitId]: { ...meta, minEntryDate, maxEntryDate, years }
+    };
+    // Keep meta fresh for the current session so chart opens don't refetch
+    // immediately after a log event.
+    metaFetchedAt.value = { ...metaFetchedAt.value, [habitId]: Date.now() };
+  };
+
+  return { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded, invalidate, noteEntry };
 }

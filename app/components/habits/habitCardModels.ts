@@ -1,0 +1,86 @@
+import type { Habit } from '~~/lib/domain/habits';
+
+export type HabitCardTone = 'success' | 'warning' | 'error' | 'neutral';
+export type HabitProgressLayout = 'single-day' | 'day-tiles';
+export type HabitSectionKey = 'due-today' | 'current' | 'behind';
+
+export type HabitStatusKey =
+  | 'on-track'
+  | 'at-risk'
+  | 'behind-goal'
+  | 'not-logged-today'
+  | 'under-cap'
+  | 'open-period';
+
+export type HabitProgressRing = {
+  centerText: string | null;
+  centerHint: string | null;
+  showCheck: boolean;
+  textTone?: HabitCardTone;
+  ratio: number;
+  overRatio: number;
+  tone: HabitCardTone;
+  excessTone: HabitCardTone;
+  isOverLimit: boolean;
+};
+
+export type HabitHistoryItem = {
+  key: string;
+  label: string;
+  tooltipTitle: string;
+  tooltipDetail: string;
+  tone: HabitCardTone;
+  progress: HabitProgressDisplay;
+  isCurrent: boolean;
+  isUndecided?: boolean;
+  isPassed: boolean;
+  isInactive?: boolean;
+};
+
+export type HabitPeriodMarker = {
+  key: string;
+  label: string;
+  dateLabel: string;
+  tooltip: string;
+  tone: HabitCardTone;
+  fill: number;
+  overFill: number;
+  isToday: boolean;
+  isFuture: boolean;
+  isInactive?: boolean;
+};
+
+export type HabitProgressDisplay = {
+  layout: HabitProgressLayout;
+  rangeLabel: string;
+  summaryLabel: string;
+  ring: HabitProgressRing;
+  markers: HabitPeriodMarker[];
+};
+
+export type HabitCardSummary = {
+  habit: Habit;
+  title: string;
+  description: string | null;
+  cadenceLabel: string;
+  streak: number;
+  streakTone: HabitCardTone;
+  outlineTone: HabitCardTone;
+  statusKey: HabitStatusKey;
+  statusLabel: string;
+  statusTone: HabitCardTone;
+  sortRank: number;
+  needsAttention: boolean;
+  sectionKey: HabitSectionKey;
+  sectionLabel: string;
+  sectionTone: HabitCardTone;
+  surfaceTone: HabitCardTone;
+  isBinaryGoal: boolean;
+  progress: HabitProgressDisplay;
+  historyLabel: string;
+  historyCountLabel: string;
+  historyPeriodLabel: string;
+  historyEmpty: boolean;
+  historyItems: HabitHistoryItem[];
+  primaryActionLabel: string;
+};
