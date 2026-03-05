@@ -1153,6 +1153,12 @@ function transitionWidthPx(current: FlowSlice, next: FlowSlice) {
   return Math.floor(max);
 }
 
+function transitionSpanPx(current: FlowSlice, next: FlowSlice) {
+  const base = transitionWidthPx(current, next);
+  const local = Math.min(Math.abs(current.right - current.left), Math.abs(next.right - next.left));
+  return Math.max(3, Math.min(base * 0.72, local * 0.16));
+}
+
 const TURN_BEZIER_K = 0.5522847498; // quarter-ellipse approximation (same as quarter-circle kappa)
 
 type BezierPoint = { x: number; y: number };
@@ -1457,7 +1463,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const sourceY = row.centerY + (prevOffsets[sourceIndex] ?? 0);
             if (Math.abs(sourceY - y) > 0.25) {
               const boundaryX = xStart;
-              const spanStart = Math.max(6, transitionWidthPx(prevSlice, slice) * 1.35);
+              const spanStart = transitionSpanPx(prevSlice, slice);
               const entryAdj = boundaryX + (dirSign * spanStart);
               const c1x = boundaryX + (dirSign * (spanStart * 0.18));
               const c2x = boundaryX + (dirSign * (spanStart * 0.72));
@@ -1476,7 +1482,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
         if (yNext != null && Math.abs(yNext - y) > 0.25) {
           const boundaryX = xEnd;
-          const span = Math.max(6, transitionWidthPx(slice, nextSlice!) * 1.35);
+          const span = transitionSpanPx(slice, nextSlice!);
           const endAdj = boundaryX - (dirSign * span);
           const nextAdj = boundaryX + (dirSign * span);
           const c1x = boundaryX - (dirSign * (span * 0.45));
@@ -1500,7 +1506,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const targetY = row.centerY + (afterOffsets[targetIndex] ?? 0);
             if (Math.abs(targetY - y) > 0.25) {
               const boundaryX = xEnd;
-              const spanEnd = Math.max(6, transitionWidthPx(slice, nextSlice) * 1.35);
+              const spanEnd = transitionSpanPx(slice, nextSlice);
               const endAdj = boundaryX - (dirSign * spanEnd);
               const postAdj = boundaryX + (dirSign * spanEnd);
               const c1x = boundaryX - (dirSign * (spanEnd * 0.45));
