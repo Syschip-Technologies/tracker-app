@@ -1183,6 +1183,17 @@ function cubicPoint(curve: CubicBezier, t: number) {
   };
 }
 
+function cubicTangentUnit(curve: CubicBezier, t: number) {
+  const mt = 1 - t;
+  const a = 3 * mt * mt;
+  const b = 6 * mt * t;
+  const c = 3 * t * t;
+  const dx = (curve.p1.x - curve.p0.x) * a + (curve.p2.x - curve.p1.x) * b + (curve.p3.x - curve.p2.x) * c;
+  const dy = (curve.p1.y - curve.p0.y) * a + (curve.p2.y - curve.p1.y) * b + (curve.p3.y - curve.p2.y) * c;
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: dx / len, y: dy / len };
+}
+
 function lerpPoint(left: BezierPoint, right: BezierPoint, t: number): BezierPoint {
   return {
     x: left.x + ((right.x - left.x) * t),
@@ -1331,23 +1342,29 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         if (!boundaryYearVisual || !turnYearVisual) return;
         const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
 
+        type ArcEntry = {
+          ids: string[];
+          startFrac: number;
+          endFrac: number;
+          curveForOffset: (laneOffset: number) => CubicBezier;
+        };
+
         const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
-        for (const boundarySlice of boundarySlices) {
-          const beforeIds = pipeIdsForSlice(boundarySlice);
-          const beforeIndex = beforeIds.indexOf(phaseId);
-          if (beforeIndex === -1) continue;
-          const beforeOffsets = pipeOffsets(beforeIds.length);
-          const laneOffset = beforeOffsets[beforeIndex] ?? 0;
-          // Arc lanes must be offset along the curve normal:
-          // - at row edges: vertical offset
-          // - at arc midpoint: horizontal offset
-          // This keeps adjacent lanes concentric and non-intersecting.
-          const startY = row.centerY + laneOffset;
-          const tickX = turnTickX - (dirSign * laneOffset);
+        const firstHalfEntries: ArcEntry[] = boundarySlices.map((boundarySlice) => {
+          const ids = pipeIdsForSlice(boundarySlice);
           const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
-          const curve = firstHalfTurnCurve(rowEdgeX, startY, tickX, turnMidY);
-          appendCurveFraction(curve, fractions.start, fractions.end);
-        }
+          return {
+            ids,
+            startFrac: fractions.start,
+            endFrac: fractions.end,
+            curveForOffset: (laneOffset: number) => {
+              // Arc lanes are offset along curve normals to keep concentric non-intersecting turns.
+              const startY = row.centerY + laneOffset;
+              const tickX = turnTickX - (dirSign * laneOffset);
+              return firstHalfTurnCurve(rowEdgeX, startY, tickX, turnMidY);
+            }
+          };
+        });
 
         let prevTurnIds = boundarySlices.length
           ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
@@ -1356,21 +1373,83 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
               return incoming.length > 1 ? [...incoming].reverse() : incoming;
             })();
 
+        const secondHalfEntries: ArcEntry[] = [];
         for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
-          const turnIdsLocal = turnSlice.activePhases.length > 0
+          const ids = turnSlice.activePhases.length > 0
             ? stablePhaseIdOrder(prevTurnIds, turnSlice.activePhases)
             : [DEFAULT_PIPE_ID];
-          prevTurnIds = turnIdsLocal;
-          const turnIndexLocal = turnIdsLocal.indexOf(phaseId);
-          if (turnIndexLocal === -1) continue;
-          const turnOffsets = pipeOffsets(turnIdsLocal.length);
-          const laneOffset = turnOffsets[turnIndexLocal] ?? 0;
-          const tickX = turnTickX - (dirSign * laneOffset);
-          // Full turn flips lane stack top<->bottom. Preserve continuity at the next-row edge.
-          const rowStartY = nextRow.centerY - laneOffset;
+          prevTurnIds = ids;
           const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
-          const curve = secondHalfTurnCurve(tickX, turnMidY, rowEdgeX, rowStartY);
-          appendCurveFraction(curve, fractions.start, fractions.end);
+          secondHalfEntries.push({
+            ids,
+            startFrac: fractions.start,
+            endFrac: fractions.end,
+            curveForOffset: (laneOffset: number) => {
+              const tickX = turnTickX - (dirSign * laneOffset);
+              // Full turn flips lane stack top<->bottom at the next row edge.
+              const rowStartY = nextRow.centerY - laneOffset;
+              return secondHalfTurnCurve(tickX, turnMidY, rowEdgeX, rowStartY);
+            }
+          });
+        }
+
+        const arcEntries: ArcEntry[] = [...firstHalfEntries, ...secondHalfEntries];
+
+        // Draw arc slices first, then explicit boundary transitions between adjacent slices.
+        // This handles phase-count changes inside arcs and at the year mark (tick) boundary.
+        for (const entry of arcEntries) {
+          const laneIndex = entry.ids.indexOf(phaseId);
+          if (laneIndex === -1) continue;
+          const offsets = pipeOffsets(entry.ids.length);
+          const laneOffset = offsets[laneIndex] ?? 0;
+          const curve = entry.curveForOffset(laneOffset);
+          appendCurveFraction(curve, entry.startFrac, entry.endFrac);
+        }
+
+        for (let entryIndex = 0; entryIndex < arcEntries.length - 1; entryIndex += 1) {
+          const leftEntry = arcEntries[entryIndex]!;
+          const rightEntry = arcEntries[entryIndex + 1]!;
+          const leftPhaseIndex = leftEntry.ids.indexOf(phaseId);
+          const rightPhaseIndex = rightEntry.ids.indexOf(phaseId);
+          if (leftPhaseIndex === -1 && rightPhaseIndex === -1) continue;
+
+          let sourceIndex = leftPhaseIndex;
+          let targetIndex = rightPhaseIndex;
+          if (sourceIndex === -1 && targetIndex !== -1) {
+            sourceIndex = clampNumber(targetIndex, 0, Math.max(0, leftEntry.ids.length - 1));
+          }
+          if (sourceIndex !== -1 && targetIndex === -1) {
+            targetIndex = clampNumber(sourceIndex, 0, Math.max(0, rightEntry.ids.length - 1));
+          }
+          if (sourceIndex === -1 || targetIndex === -1) continue;
+
+          const leftOffsets = pipeOffsets(leftEntry.ids.length);
+          const rightOffsets = pipeOffsets(rightEntry.ids.length);
+          const sourceOffset = leftOffsets[sourceIndex] ?? 0;
+          const targetOffset = rightOffsets[targetIndex] ?? 0;
+          const leftCurve = leftEntry.curveForOffset(sourceOffset);
+          const rightCurve = rightEntry.curveForOffset(targetOffset);
+          const leftT = cubicLengthFractions(leftCurve, leftEntry.endFrac);
+          const rightT = cubicLengthFractions(rightCurve, rightEntry.startFrac);
+          const leftPoint = cubicPoint(leftCurve, leftT);
+          const rightPoint = cubicPoint(rightCurve, rightT);
+          const distance = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
+          if (distance <= 0.35) continue;
+
+          const leftTangent = cubicTangentUnit(leftCurve, leftT);
+          const rightTangent = cubicTangentUnit(rightCurve, rightT);
+          const control = clampNumber(distance * 0.55, 2.5, PHASE_PIPE_TRANSITION_PX * 0.9);
+          const c1x = leftPoint.x + (leftTangent.x * control);
+          const c1y = leftPoint.y + (leftTangent.y * control);
+          const c2x = rightPoint.x - (rightTangent.x * control);
+          const c2y = rightPoint.y - (rightTangent.y * control);
+          const transition = `M ${leftPoint.x} ${leftPoint.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${rightPoint.x} ${rightPoint.y}`;
+          parts.push(transition);
+
+          // Continuation transitions are drawn again in overlay pass so continuing lanes sit above ending lanes.
+          if (leftPhaseIndex !== -1 && rightPhaseIndex !== -1) {
+            continuationOverlayParts.push(transition);
+          }
         }
       };
 
