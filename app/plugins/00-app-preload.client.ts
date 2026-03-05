@@ -54,7 +54,7 @@ export default defineNuxtPlugin(() => {
       (window as Window & { requestIdleCallback: (callback: () => void) => number }).requestIdleCallback(run);
       return;
     }
-    window.setTimeout(run, 250);
+    globalThis.setTimeout(run, 250);
   };
   try {
     // Fire-and-forget; refresh will skip network if data is fresh or already loading

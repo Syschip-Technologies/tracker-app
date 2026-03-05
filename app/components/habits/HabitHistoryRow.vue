@@ -13,7 +13,6 @@ const emit = defineEmits<{
   select: [key: string];
 }>();
 
-const historyEmpty = computed(() => props.countLabel === 'No history');
 const compactHistory = computed(() => props.items.length < 10);
 
 const toneClassFor = (item: HabitHistoryItem) => {
