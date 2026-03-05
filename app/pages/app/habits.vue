@@ -27,7 +27,7 @@ const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
 
-const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill } = useUserPreferences();
+const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
 
 const todayKey = computed(() => makeTodayKey());
 
@@ -86,7 +86,10 @@ watch(
   { immediate: true }
 );
 
-const entryPreloadRequests = computed(() => buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value));
+const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
+const entryPreloadRequests = computed(() =>
+  buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value, weekStartsOn.value)
+);
 const entriesPrimedForHabits = computed(() => {
   if (!activeHabitIds.value.length) return true;
   return areRangesLoaded(entryPreloadRequests.value);
@@ -623,7 +626,7 @@ function markerVisualForDay(
   const entry = byDate.value[dateKey]?.[habit.id];
   const hasReport = hasEntryReport(entry);
   const direction = normalizeDirection(habit.currentConfig?.direction);
-  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
+  const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
   const canBackfillCurrentCadenceWindow =
     usesMultiDayCadence(habit)
     && direction === 'at-most'
@@ -752,14 +755,14 @@ function historyPeriodLabelForCount(habit: Habit, count: number): string {
 function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const items: HabitHistoryItem[] = [];
   const entries = entriesByHabit.value[habit.id] || [];
-  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   const historyStart = todayKey.value < habit.startDate ? todayKey.value : (addDays(todayKey.value, -9) > habit.startDate ? addDays(todayKey.value, -9) : habit.startDate);
   const visibleDays = diffDays(historyStart, todayKey.value);
 
   for (let offset = visibleDays; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
-    const status = getHabitPeriodStatus(habit, entries, dateKey);
+    const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
     const marker = markerVisualForDay(habit, dateKey, status);
     const isCurrent = marker.isToday;
     const tone = isCurrent
@@ -788,19 +791,19 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
 
 function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
   const items: HabitHistoryItem[] = [];
-  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
+  const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
   let cursor = addDays(currentBounds.start, -1);
   const completedPeriods: Array<{ start: string; end: string }> = [];
 
   while (cursor >= habit.startDate && completedPeriods.length < 9) {
-    const bounds = getHabitPeriodBounds(habit, cursor);
+    const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
     completedPeriods.unshift(bounds);
     cursor = addDays(bounds.start, -1);
   }
 
   for (const bounds of completedPeriods) {
-    const status = getHabitPeriodStatus(habit, entries, bounds.end);
-    const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value);
+    const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
+    const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
     const tone = visual.color === 'warning' ? 'error' : visual.color;
     const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
@@ -816,7 +819,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     });
   }
 
-  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   const currentTooltip = historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required);
 
@@ -844,7 +847,7 @@ function cadencePeriodOutcome(
   entries: HabitEntry[],
   periodEnd: string
 ): 'success' | 'fail' | 'unresolved' {
-  const status = getHabitPeriodStatus(habit, entries, periodEnd);
+  const status = getHabitPeriodStatus(habit, entries, periodEnd, periodOptions.value);
   if (status.required == null) return 'unresolved';
   if (habit.missedEntryMode === 'neutral' && !status.hasReports) return 'unresolved';
 
@@ -871,7 +874,7 @@ function cadenceGoalStreakForHabit(habit: Habit): number {
 
   for (let guard = 0; guard < 365; guard += 1) {
     if (cursor < habit.startDate) break;
-    const bounds = getHabitPeriodBounds(habit, cursor);
+    const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
     const key = `${bounds.start}:${bounds.end}`;
     if (seen.has(key)) break;
     seen.add(key);
@@ -900,7 +903,7 @@ function windowStreakForHabit(habit: Habit): number {
     if (cursor < habit.startDate) break;
     const entry = byDate.value[cursor]?.[habit.id];
     const hasReport = hasEntryReport(entry);
-    const status = getHabitPeriodStatus(habit, entries, cursor);
+    const status = getHabitPeriodStatus(habit, entries, cursor, periodOptions.value);
 
     if (!hasReport) {
       if (cursor === todayKey.value) {
@@ -1024,7 +1027,7 @@ function progressDisplayForPeriod(
 
 function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgressDisplay {
   const entries = entriesByHabit.value[habit.id] || [];
-  const status = getHabitPeriodStatus(habit, entries, referenceDate);
+  const status = getHabitPeriodStatus(habit, entries, referenceDate, periodOptions.value);
   const decision = getPeriodDecisionState(habit, status);
   return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports);
 }
@@ -1047,7 +1050,7 @@ function classifyHabit(
   currentStatus: ReturnType<typeof getHabitPeriodStatus>,
   progress: HabitProgressDisplay
 ): HabitClassification {
-  const currentBounds = getHabitPeriodBounds(habit, todayKey.value);
+  const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
   const isDaily = currentBounds.start === currentBounds.end;
   const todayEntry = byDate.value[todayKey.value]?.[habit.id];
   const direction = normalizeDirection(habit.currentConfig?.direction);
@@ -1124,7 +1127,7 @@ function classifyHabit(
 
 function buildHabitCard(habit: Habit): HabitCardSummary {
   const entries = entriesByHabit.value[habit.id] || [];
-  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value);
+  const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
   const progress = progressDisplayForPeriod(
     habit,

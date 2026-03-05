@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // JournalCard is auto-imported
 import type { DayEntry } from '../../../lib/domain/appData';
+import { weekdayIndexUTC } from '~~/lib/domain/weekStart';
 
 type WeekMeta = {
   id: string;
-  weekNumber: number;
+  weekLabel: string;
   days: string[];
   direction: 'ltr' | 'rtl';
 };
@@ -14,6 +15,7 @@ const props = defineProps<{
   getDay: (dateKey: string) => DayEntry | undefined;
   today: string;
 }>();
+const { weekStartsOn } = useUserPreferences();
 
 const emit = defineEmits<{
   'open-day': [dateKey: string];
@@ -51,16 +53,8 @@ const TEXT_EDGE_BUFFER = 12;
 const DEFAULT_FONT_SPEC = '14px Outfit, sans-serif';
 const DAYS_IN_WEEK = 7; // Always calculate widths as if full week for consistency
 
-// Helpers to determine weekday positions (Mon = 0 .. Sun = 6)
-const parseDateKeyToUTC = (dateKey: string) => {
-  const [y = '1970', m = '1', d = '1'] = dateKey.split('-');
-  return new Date(Date.UTC(Number.parseInt(y, 10), Number.parseInt(m, 10) - 1, Number.parseInt(d, 10)));
-};
-
 const getWeekdayIndex = (dateKey: string) => {
-  const date = parseDateKeyToUTC(dateKey);
-  const day = date.getUTCDay();
-  return (day + 6) % 7;
+  return weekdayIndexUTC(dateKey, weekStartsOn.value);
 };
 
 const getHeaderFontSpec = () => {
@@ -665,7 +659,7 @@ const handleClick = (dateKey: string) => {
 <template>
   <div ref="containerRef" class="grid grid-cols-[3.5rem_auto] -ml-4">
     <div class="flex w-8 flex-shrink-0 items-center justify-center">
-      <span class="text-[11px] uppercase tracking-wide text-muted">W{{ props.week.weekNumber }}</span>
+      <span class="text-[11px] uppercase tracking-wide text-muted">{{ props.week.weekLabel }}</span>
     </div>
     <div
       ref="rowRef"

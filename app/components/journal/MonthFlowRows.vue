@@ -1,5 +1,6 @@
 <script setup lang="ts">
 	import type { DayEntry } from '~~/lib/domain/appData';
+	import { weekdayIndexUTC } from '~~/lib/domain/weekStart';
 
 	type CardItem = { kind: 'card'; dateKey: string; width: number; lines: number };
 	type DividerItem = { kind: 'divider'; width: number; lines: number };
@@ -28,8 +29,8 @@ const TEXT_EDGE_BUFFER = 12;  // small buffer for edges
 const HEADER_PAD = 24;
 const DIVIDER_WIDTH = 10; // visual separator spacing budget (includes line + side padding)
 
-// preference: whether to show week (Mon/Sun) dividers in Month Flow
-const { showMonthFlowWeekSeparator } = useUserPreferences();
+// preference: whether to show week dividers in Month Flow
+const { showMonthFlowWeekSeparator, weekStartsOn } = useUserPreferences();
 
 const containerRef = ref<HTMLDivElement | null>(null);
 let canvas: HTMLCanvasElement | null = null;
@@ -186,29 +187,10 @@ function widthForLines(dateKey: string, text: string, lines: number): number {
 	  return items;
 	}
 
-	function isMonday(dateKey: string): boolean {
-	  const [yStr = '0', mStr = '1', dStr = '1'] = dateKey.split('-');
-	  const y = Number.parseInt(yStr, 10);
-	  const m = Number.parseInt(mStr, 10);
-	  const d = Number.parseInt(dStr, 10);
-	  const date = new Date(y, (m || 1) - 1, d || 1);
-	  // JS: 0=Sun, 1=Mon
-	  return date.getDay() === 1;
-	}
-
-	function isSunday(dateKey: string): boolean {
-	  const [yStr = '0', mStr = '1', dStr = '1'] = dateKey.split('-');
-	  const y = Number.parseInt(yStr, 10);
-	  const m = Number.parseInt(mStr, 10);
-	  const d = Number.parseInt(dStr, 10);
-	  const date = new Date(y, (m || 1) - 1, d || 1);
-	  return date.getDay() === 0;
-	}
-
 function shouldInsertDivider(row: Item[], nextDateKey: string): boolean {
   if (!showMonthFlowWeekSeparator.value) return false;
   if (row.length === 0) return false;
-  if (!isMonday(nextDateKey)) return false;
+  if (weekdayIndexUTC(nextDateKey, weekStartsOn.value) !== 0) return false;
   // Ensure last item isn't already a divider
   const last = row[row.length - 1];
   if (!last || last.kind === 'divider') return false;
@@ -302,7 +284,7 @@ function buildRows() {
 
   if (row.length > 0) out.push(row);
 
-  // Append divider at end of rows that end on Sunday when the next row starts on Monday
+  // Append divider at end of rows that end on week-end when the next row starts a new week.
 	  if (showMonthFlowWeekSeparator.value) {
 	    for (let r = 0; r < out.length - 1; r++) {
 	      const current = out[r];
@@ -313,7 +295,10 @@ function buildRows() {
 	      const firstNextCard = next.find(it => it.kind === 'card');
 	      if (lastIdx >= 0 && firstNextCard?.dateKey) {
 	        const lastCard = current[lastIdx];
-	        if (lastCard?.kind === 'card' && isSunday(lastCard.dateKey) && isMonday(firstNextCard.dateKey)) {
+	        const endsWeek = lastCard?.kind === 'card'
+	          && weekdayIndexUTC(lastCard.dateKey, weekStartsOn.value) === 6;
+	        const startsWeek = weekdayIndexUTC(firstNextCard.dateKey, weekStartsOn.value) === 0;
+	        if (endsWeek && startsWeek) {
 	          const alreadyDivider = current[current.length - 1]?.kind === 'divider';
 	          if (!alreadyDivider) {
 	            current.push({ kind: 'divider', width: DIVIDER_WIDTH, lines: 0 });

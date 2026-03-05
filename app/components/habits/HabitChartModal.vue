@@ -4,6 +4,7 @@ import type { DateKey } from '~~/lib/domain/appData';
 import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
+import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey } from '~~/app/utils/dates';
 import { useHabitEntries } from '~/composables/useHabitEntries';
@@ -50,6 +51,8 @@ const isOpen = computed({
 
 const activeHabit = computed(() => props.habit);
 const today = computed(() => todayKey() as DateKey);
+const { weekStartsOn } = useUserPreferences();
+const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 
 const { map: entriesMap, fetchEntries, isRangeLoaded } = useHabitEntries();
 const { metaByHabitId, configsByHabitId, errorByHabitId, ensureLoaded: ensureChartCacheLoaded } = useHabitChartCache();
@@ -188,30 +191,21 @@ const parseDateKeyUTC = (key: DateKey): Date => {
   const [y = 1970, m = 1, d = 1] = key.split('-').map((p) => Number.parseInt(p, 10));
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
 };
-const isMondayKey = (key: DateKey): boolean => parseDateKeyUTC(key).getUTCDay() === 1;
 const daysBetweenInclusive = (from: DateKey, to: DateKey): number => {
   const a = parseDateKeyUTC(from).getTime();
   const b = parseDateKeyUTC(to).getTime();
   const diff = Math.max(0, Math.round((b - a) / MS_PER_DAY));
   return diff + 1;
 };
-const startOfIsoWeekKey = (key: DateKey): DateKey => {
-  const d = parseDateKeyUTC(key);
-  const day = d.getUTCDay(); // 0=Sun..6=Sat
-  const diffToMonday = (day + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - diffToMonday);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}` as DateKey;
-};
+const isWeekStartKey = (key: DateKey): boolean => isWeekStartKeyUTC(key, weekStartsOn.value);
+const startOfPreferredWeekKey = (key: DateKey): DateKey => startOfWeekKeyUTC(key, weekStartsOn.value) as DateKey;
 
 const cadenceSpanDays = computed(() => {
   const habit = activeHabit.value;
   if (!habit) return 1;
   const cfg = habit.currentConfig ?? null;
   const effective = habitWithConfig(habit, cfg);
-  const bounds = getHabitPeriodBounds(effective, today.value);
+  const bounds = getHabitPeriodBounds(effective, today.value, periodOptions.value);
   return daysBetweenInclusive(bounds.start as DateKey, bounds.end as DateKey);
 });
 
@@ -248,7 +242,7 @@ const windowFromForPreset = (to: DateKey, preset: Exclude<RecentPreset, 'all'>):
   // For weekly cadence, show a single calendar week (to-date) to keep the
   // x-axis interpretable.
   if (cadence.unit === 'week' && cadence.interval === 1) {
-    return startOfIsoWeekKey(to);
+    return startOfPreferredWeekKey(to);
   }
   return windowFromForRecentPreset(to, '1w');
 };
@@ -349,7 +343,7 @@ const smallestFullFitPreset = computed<Exclude<RecentPreset, 'all'> | null>(() =
     if (p === '1w') {
       const cadence = cadenceUnitForToday.value;
       if (cadence.unit === 'week' && cadence.interval === 1) {
-        const weekStart = startOfIsoWeekKey(today.value);
+        const weekStart = startOfPreferredWeekKey(today.value);
         const weekEnd = addDaysKey(weekStart, 6);
         if (weekStart <= start && weekEnd >= to) return p;
         continue;
@@ -409,7 +403,7 @@ const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } 
       const cadence = cadenceUnitForToday.value;
       const ref = addDaysKey(t, -(offset.value * 7));
       if (cadence.unit === 'week' && cadence.interval === 1) {
-        const weekStart = startOfIsoWeekKey(ref);
+        const weekStart = startOfPreferredWeekKey(ref);
         const weekEnd = addDaysKey(weekStart, 6);
         const clamped = clampToHabitWindow(habit, weekStart, weekEnd);
         return { ...clamped, label: fmtRangeLabel(clamped.from, clamped.to) };
@@ -441,8 +435,8 @@ const fetchWindowFromTo = computed((): { from: DateKey; to: DateKey } | null => 
   if (!habit || !win) return null;
   const fromCfg = effectiveConfigFor(win.from);
   const toCfg = effectiveConfigFor(win.to);
-  const fromBounds = getHabitPeriodBounds(habitWithConfig(habit, fromCfg), win.from);
-  const toBounds = getHabitPeriodBounds(habitWithConfig(habit, toCfg), win.to);
+  const fromBounds = getHabitPeriodBounds(habitWithConfig(habit, fromCfg), win.from, periodOptions.value);
+  const toBounds = getHabitPeriodBounds(habitWithConfig(habit, toCfg), win.to, periodOptions.value);
   const clamped = clampToHabitWindow(habit, fromBounds.start as DateKey, toBounds.end as DateKey);
   return clamped;
 });
@@ -488,7 +482,7 @@ const canStepBack = computed(() => {
     // Weekly cadence: 1W is aligned to week boundaries, so the preview window
     // can still overlap the habit start even if `ref` itself is earlier.
     if (cadence.unit === 'week' && cadence.interval === 1) {
-      const weekStart = startOfIsoWeekKey(ref);
+      const weekStart = startOfPreferredWeekKey(ref);
       const weekEnd = addDaysKey(weekStart, 6);
       return weekEnd >= min;
     }
@@ -548,8 +542,8 @@ const bars = computed<ChartBar[]>(() => {
   while (cursor <= fetchWin.to) {
     const cfg = effectiveConfigFor(cursor);
     const effective = habitWithConfig(habit, cfg);
-    const stack = getHabitPeriodStackState(effective, entryList, cursor, t);
-    const status = getHabitPeriodStatus(effective, entryList, cursor);
+    const stack = getHabitPeriodStackState(effective, entryList, cursor, t, periodOptions.value);
+    const status = getHabitPeriodStatus(effective, entryList, cursor, periodOptions.value);
     const start = stack.start as DateKey;
     const end = stack.end as DateKey;
     const isStrictPast = end < t;
@@ -561,7 +555,7 @@ const bars = computed<ChartBar[]>(() => {
     const effectiveForResolution = habitWithConfig(habit, cfgForResolution);
     const cfgDirRaw = (effectiveForResolution.currentConfig?.direction ?? 'at-least').toString().toLowerCase().replace(/_/g, '-').trim();
     const directionForResolution = (cfgDirRaw === 'at-most' || cfgDirRaw === 'most' || cfgDirRaw === 'max' || cfgDirRaw === '<=') ? 'at-most' : 'at-least';
-    const statusForResolution = getHabitPeriodStatus(effectiveForResolution, entryList, cursor);
+    const statusForResolution = getHabitPeriodStatus(effectiveForResolution, entryList, cursor, periodOptions.value);
     const requiredForResolution = statusForResolution.required;
     const satisfiedForResolution = statusForResolution.satisfied;
 
@@ -1011,7 +1005,7 @@ const goalValue = computed(() => {
   const cfg = habit.currentConfig ?? null;
   const effective = habitWithConfig(habit, cfg);
   const all = entriesMap.value[habit.id] ?? [];
-  return getHabitPeriodStatus(effective, all, today.value).required;
+  return getHabitPeriodStatus(effective, all, today.value, periodOptions.value).required;
 });
 
 const goalSummaryText = computed(() => {
@@ -1196,7 +1190,7 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
   const dayNum = () => String(parseInt(bar.start.slice(8, 10), 10));
   const endDayNum = () => String(parseInt(bar.end.slice(8, 10), 10));
   const isFirstOfMonth = bar.start.slice(8, 10) === '01';
-  const isMonday = isMondayKey(bar.start);
+  const isWeekStart = isWeekStartKey(bar.start);
   const monthShort = formatMonthShort(bar.start);
   const monthKey = bar.start.slice(0, 7);
   const prevMonthKey = prev?.start.slice(0, 7);
@@ -1216,9 +1210,9 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
       return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '3m') {
-      // 3M: show the axis start, month boundaries, and weekly (Mondays) day ticks.
+      // 3M: show the axis start, month boundaries, and weekly start-day ticks.
       if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
-      if (isMonday) return { day: dayNum(), month: '' };
+      if (isWeekStart) return { day: dayNum(), month: '' };
       return { day: '', month: '' };
     }
     if (n <= 14) {
@@ -1228,12 +1222,12 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
     if (n <= 40) {
       // Approx monthly: label the axis start, month boundaries, and weekly anchors.
       if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
-      if (isMonday) return { day: dayNum(), month: '' };
+      if (isWeekStart) return { day: dayNum(), month: '' };
       return { day: '', month: '' };
     }
-    // 3M+ : show sparse ticks: axis start, month starts, and Mondays.
+    // 3M+ : show sparse ticks: axis start, month starts, and week starts.
     if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
-    if (isMonday) return { day: dayNum(), month: '' };
+    if (isWeekStart) return { day: dayNum(), month: '' };
     return { day: '', month: '' };
   }
 
@@ -1663,7 +1657,7 @@ const streakWithinWindow = (cursorInit: DateKey, minDate: DateKey): number => {
 
     const cfgAtCursor = effectiveConfigFor(cursor);
     const effective = habitWithConfig(habit, cfgAtCursor);
-    const cadence = getHabitPeriodStackState(effective, habitEntriesAll.value, cursor, t);
+    const cadence = getHabitPeriodStackState(effective, habitEntriesAll.value, cursor, t, periodOptions.value);
 
     // Cadence break rules:
     // - at-least: break once a completed cadence period has failed (warning/error).
@@ -1844,7 +1838,7 @@ const isSingleDayCadence = computed(() => {
   const anchor = win.to;
   const cfg = effectiveConfigFor(anchor);
   const effective = habitWithConfig(habit, cfg);
-  const bounds = getHabitPeriodBounds(effective, anchor);
+  const bounds = getHabitPeriodBounds(effective, anchor, periodOptions.value);
   return bounds.start === bounds.end;
 });
 

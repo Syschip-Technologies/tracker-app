@@ -37,14 +37,19 @@ function diffDays(fromKey: string, toKey: string): number {
   return Math.round((to - from) / (24 * 60 * 60 * 1000));
 }
 
-export function getHabitEntryPreloadWindow(habit: Habit, todayKey: string): { from: string; to: string } {
-  const currentBounds = getHabitPeriodBounds(habit, todayKey);
+export function getHabitEntryPreloadWindow(
+  habit: Habit,
+  todayKey: string,
+  weekStartsOn: number = 1
+): { from: string; to: string } {
+  const periodOpts = { weekStartsOn };
+  const currentBounds = getHabitPeriodBounds(habit, todayKey, periodOpts);
   let lookback = currentBounds.start;
   let cursor = addDays(currentBounds.start, -1);
   let completed = 0;
 
   while (cursor >= habit.startDate && completed < 9) {
-    const bounds = getHabitPeriodBounds(habit, cursor);
+    const bounds = getHabitPeriodBounds(habit, cursor, periodOpts);
     if (bounds.start < lookback) lookback = bounds.start;
     cursor = addDays(bounds.start, -1);
     completed += 1;
@@ -64,12 +69,16 @@ export function getHabitEntryPreloadWindow(habit: Habit, todayKey: string): { fr
   };
 }
 
-export function buildHabitEntryPreloadRequests(habits: Habit[], todayKey: string): HabitEntryRangeRequest[] {
+export function buildHabitEntryPreloadRequests(
+  habits: Habit[],
+  todayKey: string,
+  weekStartsOn: number = 1
+): HabitEntryRangeRequest[] {
   const grouped = new Map<string, HabitEntryRangeRequest>();
 
   for (const habit of habits) {
     if (habit.archivedAt) continue;
-    const { from, to } = getHabitEntryPreloadWindow(habit, todayKey);
+    const { from, to } = getHabitEntryPreloadWindow(habit, todayKey, weekStartsOn);
     const key = `${from}:${to}`;
     const existing = grouped.get(key);
     if (existing) {

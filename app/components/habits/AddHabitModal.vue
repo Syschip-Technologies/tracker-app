@@ -5,6 +5,7 @@ import { z } from 'zod';
 defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
 const { map: habitEntriesMap, fetchEntries } = useHabitEntries();
+const { weekStartsOn } = useUserPreferences();
 
 // Safer modal model: simple mirror
 const modalOpen = computed({
@@ -1412,6 +1413,7 @@ watch(isDailyOncePerDay, (v) => {
 	                    <UFormField label="Start Date">
 	                      <DatePopoverPicker
 	                        v-model="startDate"
+	                        :week-starts-on="weekStartsOn"
 	                        size="md"
 	                        fit-content
 	                        :invalid="showValidation && startDateInvalid"
@@ -1420,6 +1422,7 @@ watch(isDailyOncePerDay, (v) => {
 	                    <UFormField label="End Date (optional)">
 	                      <DatePopoverPicker
 	                        v-model="endDateModel"
+	                        :week-starts-on="weekStartsOn"
 	                        size="md"
 	                        fit-content
 	                        placeholder="Never"
