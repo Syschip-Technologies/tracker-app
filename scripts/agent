@@ -412,6 +412,7 @@ You are a Worker agent running inside worktree slot: $slot
 - Take screenshots whenever useful while implementing UI changes.
 - Mandatory end-of-turn UI verification (for UI tickets / UI changes): take a fresh screenshot of the relevant route(s), inspect it with impartial “new eyes”, and check Playwright console errors/warnings. If anything looks wrong, fix in code and repeat screenshot + inspection until the UI looks clean and matches the ticket.
   - Save screenshots into: \`$pw_out_dir\`
+  - For \`Playwright_screenshot\`, always set \`downloadsDir\` to \`$pw_out_dir\`.
 
  ## End process (run only when the user says the ticket is ready to land)
  1) Sync: \`./scripts/agent sync $slot\`
@@ -898,6 +899,7 @@ Make a clear, complete plan. Implement step by step rigorously to completion. Ti
 Do NOT run \`pnpm -s gate\` yet. Only run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) when the user explicitly asks to land the ticket (end process), or explicitly asks you to run gates.
 
 If this is a UI ticket (or you touch anything under \`app/\`), keep the dev server and a headed Playwright MCP session live while iterating, and take screenshots for visual inspection. At the end of every turn, take a fresh screenshot and check console warnings/errors; if anything looks wrong, fix and repeat until clean.
+For any screenshot call, set \`downloadsDir\` to \`$pw_out_dir\` so files never land in repo root.
 
   Do NOT merge to dev. When the user says the ticket is ready to land, follow the End process from your Worker override:
   - \`./scripts/agent sync <slot>\`
