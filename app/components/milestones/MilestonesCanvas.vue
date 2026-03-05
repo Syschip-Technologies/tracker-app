@@ -1448,6 +1448,33 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           incomingTurnY = null;
         }
 
+        const prevSlice = sliceIndex > 0 ? slices[sliceIndex - 1]! : null;
+        const yPrev = prevSlice ? phaseCenterYForSlice(row, prevSlice, phaseId) : null;
+        if (prevSlice && yPrev == null) {
+          // Phase starts at this slice boundary. Draw a short elbow into the active lane
+          // so starts/ends share the same transition language.
+          const prevIds = pipeIdsForSlice(prevSlice);
+          const currIds = pipeIdsForSlice(slice);
+          const currIndex = currIds.indexOf(phaseId);
+          if (currIndex !== -1) {
+            const prevOffsets = pipeOffsets(prevIds.length);
+            const sourceIndex = clampNumber(currIndex, 0, Math.max(0, prevOffsets.length - 1));
+            const sourceY = row.centerY + (prevOffsets[sourceIndex] ?? 0);
+            if (Math.abs(sourceY - y) > 0.25) {
+              const boundaryX = xStart;
+              const dyStart = y - sourceY;
+              const rStart = Math.max(0.5, Math.min(Math.abs(dyStart), transitionWidthPx(prevSlice, slice)));
+              const preAdj = boundaryX - (dirSign * rStart);
+              const entryAdj = boundaryX + (dirSign * rStart);
+              const sweepStart = elbowSweepFlag(dirSign, dyStart);
+              parts.push(`L ${preAdj} ${sourceY}`);
+              parts.push(`A ${rStart} ${rStart} 0 0 ${sweepStart} ${boundaryX} ${y}`);
+              parts.push(`L ${entryAdj} ${y}`);
+              startX = entryAdj;
+            }
+          }
+        }
+
         parts.push(`L ${startX} ${y}`);
 
         const nextSlice = slices[sliceIndex + 1];
@@ -1466,6 +1493,33 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           parts.push(`L ${nextAdj} ${yNext}`);
           carryStartX = nextAdj;
           continue;
+        }
+
+        if (nextSlice && yNext == null) {
+          // Phase ends at this slice boundary. Mirror the transition elbow on exit.
+          const beforeIds = pipeIdsForSlice(slice);
+          const afterIds = pipeIdsForSlice(nextSlice);
+          const beforeIndex = beforeIds.indexOf(phaseId);
+          if (beforeIndex !== -1) {
+            const afterOffsets = pipeOffsets(afterIds.length);
+            const targetIndex = clampNumber(beforeIndex, 0, Math.max(0, afterOffsets.length - 1));
+            const targetY = row.centerY + (afterOffsets[targetIndex] ?? 0);
+            if (Math.abs(targetY - y) > 0.25) {
+              const boundaryX = xEnd;
+              const dyEnd = targetY - y;
+              const rEnd = Math.max(0.5, Math.min(Math.abs(dyEnd), transitionWidthPx(slice, nextSlice)));
+              const endAdj = boundaryX - (dirSign * rEnd);
+              const postAdj = boundaryX + (dirSign * rEnd);
+              const sweepEnd = elbowSweepFlag(dirSign, dyEnd);
+              parts.push(`L ${endAdj} ${y}`);
+              parts.push(`A ${rEnd} ${rEnd} 0 0 ${sweepEnd} ${boundaryX} ${targetY}`);
+              parts.push(`L ${postAdj} ${targetY}`);
+              activeRun = false;
+              incomingTurnY = null;
+              carryStartX = null;
+              continue;
+            }
+          }
         }
 
         if (isLastSlice && nextRow != null) {
@@ -1800,6 +1854,7 @@ const setYearEl = (visual: YearVisual, el: Element | ComponentPublicInstance | n
 };
 
 const phaseTooltip = ref<PhaseTooltip | null>(null);
+const phasePathElements = new Map<string, SVGPathElement>();
 const mediaHover = ref<MediaHoverState | null>(null);
 const mediaHoverPinned = ref(false);
 const mediaHoverCache = ref<Record<string, { loading: boolean; error: string | null; items: MilestoneEventMediaItem[] }>>({});
@@ -1899,34 +1954,87 @@ function mediaPreviewUrl(item: MilestoneEventMediaItem) {
   return withCacheVersion(item.originalUrl, item.createdAt);
 }
 
-function showPhaseTooltip(evt: MouseEvent, phaseId: string, phaseTitle: string) {
-  const container = innerEl.value;
-  if (!container) return;
-  const containerRect = container.getBoundingClientRect();
+function setPhasePathElement(phaseId: string, el: Element | ComponentPublicInstance | null) {
+  if (el instanceof SVGPathElement) {
+    phasePathElements.set(phaseId, el);
+    return;
+  }
+  phasePathElements.delete(phaseId);
+}
+
+function tooltipSideForLane(count: number, index: number) {
+  if (count <= 1) return 'bottom' as const;
+  if (count === 2) return index === 0 ? ('top' as const) : ('bottom' as const);
+  return index === 0 ? ('top' as const) : ('bottom' as const);
+}
+
+const phaseTooltipSideById = computed(() => {
+  const stats = new Map<string, Map<string, number>>();
+  rowSlices.value.forEach(({ slices }) => {
+    slices.forEach((slice) => {
+      const ids = pipeIdsForSlice(slice);
+      const weight = Math.max(1, Math.abs(slice.right - slice.left));
+      ids.forEach((id, index) => {
+        if (id === DEFAULT_PIPE_ID) return;
+        const key = `${ids.length}:${index}`;
+        const phaseStats = stats.get(id) ?? new Map<string, number>();
+        phaseStats.set(key, (phaseStats.get(key) ?? 0) + weight);
+        stats.set(id, phaseStats);
+      });
+    });
+  });
+
+  const out = new Map<string, 'top' | 'bottom'>();
+  stats.forEach((phaseStats, phaseId) => {
+    let bestKey = '1:0';
+    let bestWeight = -1;
+    phaseStats.forEach((weight, key) => {
+      if (weight > bestWeight) {
+        bestWeight = weight;
+        bestKey = key;
+      }
+    });
+    const [countRaw, indexRaw] = bestKey.split(':');
+    const count = Number.parseInt(countRaw ?? '1', 10) || 1;
+    const index = Number.parseInt(indexRaw ?? '0', 10) || 0;
+    out.set(phaseId, tooltipSideForLane(count, index));
+  });
+  return out;
+});
+
+function resolvePhaseTooltipPosition(phaseId: string, pathEl: SVGPathElement | null) {
+  if (!pathEl) return null;
+  try {
+    const total = pathEl.getTotalLength();
+    if (!Number.isFinite(total) || total <= 0) return null;
+    const midpoint = pathEl.getPointAtLength(total / 2);
+    const side = phaseTooltipSideById.value.get(phaseId) ?? 'bottom';
+    const yOffset = side === 'top' ? -18 : 18;
+    return {
+      x: clampNumber(midpoint.x, 88, Math.max(88, frameWidthPx.value - 88)),
+      y: clampNumber(midpoint.y + yOffset, 16, Math.max(16, canvasHeightPx.value - 16))
+    };
+  } catch {
+    return null;
+  }
+}
+
+function showPhaseTooltip(phaseId: string, phaseTitle: string, pathEl?: SVGPathElement | null) {
+  const resolvedPath = pathEl ?? phasePathElements.get(phaseId) ?? null;
+  const pos = resolvePhaseTooltipPosition(phaseId, resolvedPath);
+  if (!pos) return;
   phaseTooltip.value = {
     phaseId,
     title: phaseTitle,
-    x: evt.clientX - containerRect.left,
-    y: evt.clientY - containerRect.top - 12
+    x: pos.x,
+    y: pos.y
   };
-  emit('hover-phase', phaseId);
-}
-
-function movePhaseTooltip(evt: MouseEvent) {
-  const tooltip = phaseTooltip.value;
-  const container = innerEl.value;
-  if (!tooltip || !container) return;
-  const containerRect = container.getBoundingClientRect();
-  phaseTooltip.value = {
-    ...tooltip,
-    x: evt.clientX - containerRect.left,
-    y: evt.clientY - containerRect.top - 12
-  };
+  if (props.hoveredPhaseId !== phaseId) emit('hover-phase', phaseId);
 }
 
 function clearPhaseTooltip() {
   phaseTooltip.value = null;
-  emit('hover-phase', null);
+  if (props.hoveredPhaseId) emit('hover-phase', null);
 }
 
 const activeMediaItems = computed(() => {
@@ -2018,11 +2126,8 @@ function handleCapsuleRibbonMove(evt: MouseEvent, visual: YearVisual) {
   }
 
   const title = phaseById.value.get(pipeId)?.title ?? 'Phase';
-  if (phaseTooltip.value?.phaseId === pipeId) {
-    movePhaseTooltip(evt);
-    return;
-  }
-  showPhaseTooltip(evt, pipeId, title);
+  if (phaseTooltip.value?.phaseId === pipeId) return;
+  showPhaseTooltip(pipeId, title);
 }
 
 function isHoveredMonth(key: string) {
@@ -2086,6 +2191,7 @@ onBeforeUnmount(() => {
 
           <path
             v-if="path.interactive"
+            :ref="(el) => setPhasePathElement(path.phaseId, el)"
             :d="path.d"
             fill="none"
             stroke="transparent"
@@ -2093,8 +2199,7 @@ onBeforeUnmount(() => {
             stroke-linecap="round"
             stroke-linejoin="round"
             class="cursor-pointer"
-            @mouseenter="showPhaseTooltip($event, path.phaseId, path.phaseTitle)"
-            @mousemove="movePhaseTooltip($event)"
+            @mouseenter="showPhaseTooltip(path.phaseId, path.phaseTitle, $event.currentTarget as SVGPathElement)"
             @mouseleave="clearPhaseTooltip"
           />
         </g>
