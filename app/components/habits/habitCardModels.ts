@@ -1,7 +1,7 @@
 import type { Habit } from '~~/lib/domain/habits';
 
 export type HabitCardTone = 'success' | 'warning' | 'error' | 'neutral';
-export type HabitProgressLayout = 'single-day' | 'day-tiles' | 'connected-dots';
+export type HabitProgressLayout = 'single-day' | 'day-tiles';
 export type HabitSectionKey = 'due-today' | 'current' | 'behind';
 
 export type HabitStatusKey =

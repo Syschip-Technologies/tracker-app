@@ -100,6 +100,7 @@
   --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-500) 80%, transparent);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
+  --habit-ring-success-overflow: var(--color-green-600);
 
   /* Habit tile mark text colors (light) */
   --habit-mark-success: var(--color-green-700);
@@ -208,6 +209,7 @@
   --habit-tile-warning-bg: var(--journal-yellow-opaque-bg);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
+  --habit-ring-success-overflow: var(--color-green-900);
 
   /* Habit tile mark text colors (dark) */
   --habit-mark-success: var(--color-green-200);

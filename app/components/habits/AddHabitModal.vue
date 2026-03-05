@@ -247,8 +247,12 @@ const showInvalidHighlight = (key: string, isInvalid: boolean) =>
 // Dropdown content defaults; per-select can override via composable
 const dropdownContent = { align: 'start' as const, style: { width: 'fit-content', minWidth: 'var(--reka-select-trigger-width)', maxWidth: 'min(90vw, 28rem)' } };
 
-		// Options
-		const intervalOptions = Array.from({ length: 7 }, (_, i) => ({ label: String(i + 1), value: i + 1 }));
+// Options
+const cadenceIntervalMaxFor = (unit: 'day' | 'week' | 'month') => {
+  if (unit === 'day') return 31;
+  if (unit === 'week') return 4;
+  return 1;
+};
 
 	const unitOptions = computed(() => {
 	  const interval = toOptionalInt(frequencyInterval.value) ?? 1;
@@ -265,8 +269,13 @@ const measurementPeriodOptions = computed(() => [
   { label: measurementEveryInterval.value === 1 ? 'month' : 'months', value: 'month' }
 ]);
 
+const measurementIntervalMax = computed(() => cadenceIntervalMaxFor(measurementEveryUnit.value));
+const measurementIntervalOptions = computed(() =>
+  Array.from({ length: measurementIntervalMax.value }, (_, i) => ({ label: String(i + 1), value: i + 1 }))
+);
+
 // Boolean (Log Completion) bounds
-const booleanIntervalMax = computed(() => frequencyUnit.value === 'day' ? 365 : (frequencyUnit.value === 'week' ? 52 : 24));
+const booleanIntervalMax = computed(() => cadenceIntervalMaxFor(frequencyUnit.value));
 
 const isDailyOncePerDay = computed(() => {
   const interval = toOptionalInt(frequencyInterval.value) ?? 1;
@@ -755,17 +764,23 @@ const frequencyCountLabel = computed(() => (toOptionalInt(frequencyCount.value) 
 
 // Zod schemas for final validation (defensive)
 const frequencySchema = z.union([
-  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(365), unit: z.literal('day') }),
-  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(52), unit: z.literal('week') }),
-  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(24), unit: z.literal('month') })
+  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(31), unit: z.literal('day') }),
+  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(4), unit: z.literal('week') }),
+  z.object({ count: z.number().int().min(1).max(100), interval: z.number().int().min(1).max(1), unit: z.literal('month') })
+]);
+
+const cadenceSchema = z.union([
+  z.object({ interval: z.number().int().min(1).max(31), unit: z.literal('day') }),
+  z.object({ interval: z.number().int().min(1).max(4), unit: z.literal('week') }),
+  z.object({ interval: z.number().int().min(1).max(1), unit: z.literal('month') })
 ]);
 
 const timeSchema = z.discriminatedUnion('format', [
-  z.object({ format: z.literal('minutes'), goal: z.object({ value: z.number().int().min(0).max(1440), unit: z.literal('min') }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
-  z.object({ format: z.literal('hours'), goal: z.object({ value: z.number().min(0).max(1000), unit: z.literal('hr') }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
-  z.object({ format: z.literal('mm:ss'), parts: z.object({ mm: z.number().int().min(0).max(9999), ss: z.number().int().min(0).max(59) }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
-  z.object({ format: z.literal('hh:mm'), parts: z.object({ hh: z.number().int().min(0).max(999), mm: z.number().int().min(0).max(59) }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) }),
-  z.object({ format: z.literal('hh:mm:ss'), parts: z.object({ hh: z.number().int().min(0).max(999), mm: z.number().int().min(0).max(59), ss: z.number().int().min(0).max(59) }), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) })
+  z.object({ format: z.literal('minutes'), goal: z.object({ value: z.number().int().min(0).max(1440), unit: z.literal('min') }), cadence: cadenceSchema }),
+  z.object({ format: z.literal('hours'), goal: z.object({ value: z.number().min(0).max(1000), unit: z.literal('hr') }), cadence: cadenceSchema }),
+  z.object({ format: z.literal('mm:ss'), parts: z.object({ mm: z.number().int().min(0).max(9999), ss: z.number().int().min(0).max(59) }), cadence: cadenceSchema }),
+  z.object({ format: z.literal('hh:mm'), parts: z.object({ hh: z.number().int().min(0).max(999), mm: z.number().int().min(0).max(59) }), cadence: cadenceSchema }),
+  z.object({ format: z.literal('hh:mm:ss'), parts: z.object({ hh: z.number().int().min(0).max(999), mm: z.number().int().min(0).max(59), ss: z.number().int().min(0).max(59) }), cadence: cadenceSchema })
 ]);
 
 const measuredGoalSchema = z.object({
@@ -775,9 +790,17 @@ const measuredGoalSchema = z.object({
 });
 
 const measurementSchema = z.union([
-  z.object({ category: z.literal('count'), count: z.object({ amount: z.number().int().min(1).max(1_000_000_000), interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']), labels: z.object({ singular: z.string().min(1), plural: z.string().min(1) }) }) }),
+  z.object({ category: z.literal('count'), count: z.object({ amount: z.number().int().min(1).max(1_000_000_000), interval: z.number().int().min(1).max(31), unit: z.enum(['day','week','month']), labels: z.object({ singular: z.string().min(1), plural: z.string().min(1) }) }).superRefine((value, ctx) => {
+    const max = cadenceIntervalMaxFor(value.unit);
+    if (value.interval > max) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Interval must be <= ${max} for ${value.unit}`
+      });
+    }
+  }) }),
   z.object({ category: z.literal('time') }).and(timeSchema),
-  z.object({ category: z.enum(['distance','volume','weight','energy','money']), goal: measuredGoalSchema, unit: z.string().min(1), cadence: z.object({ interval: z.number().int().min(1).max(10), unit: z.enum(['day','week','month']) }) })
+  z.object({ category: z.enum(['distance','volume','weight','energy','money']), goal: measuredGoalSchema, unit: z.string().min(1), cadence: cadenceSchema })
 ]);
 
 const habitSchema = z.object({
@@ -802,7 +825,7 @@ const habitSchema = z.object({
 	  const n = clamp(parsed, 1, 100);
 	  if (n !== parsed || typeof v === 'string') frequencyCount.value = n;
 	});
-	watch([frequencyUnit, frequencyInterval], () => {
+watch([frequencyUnit, frequencyInterval], () => {
 	  const max = booleanIntervalMax.value;
 	  const raw = frequencyInterval.value;
 	  const parsed = toOptionalInt(raw);
@@ -810,6 +833,14 @@ const habitSchema = z.object({
 	  const n = clamp(parsed, 1, max);
 	  if (n !== parsed || typeof raw === 'string') frequencyInterval.value = n;
 	});
+
+watch([measurementEveryUnit, measurementEveryInterval], () => {
+  const max = measurementIntervalMax.value;
+  const raw = measurementEveryInterval.value;
+  const parsed = Number.isFinite(Number(raw)) ? Math.trunc(Number(raw)) : 1;
+  const next = clamp(parsed, 1, max);
+  if (next !== raw) measurementEveryInterval.value = next;
+});
 
 watch(isDailyOncePerDay, (v) => {
   if (v) frequencyCount.value = 1;
@@ -1249,7 +1280,7 @@ watch(isDailyOncePerDay, (v) => {
                       />
                       <span class="text-sm text-default font-medium shrink-0">{{ countLabelDisplay }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
-                      <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                      <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="measurementIntervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       <USelect v-model="measurementEveryUnit" :disabled="lockedStructure" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                     </template>
                     <template v-else-if="measurementCategory === 'time'">
@@ -1277,7 +1308,7 @@ watch(isDailyOncePerDay, (v) => {
                         />
                       </template>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
-                      <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                      <USelect v-model="measurementEveryInterval" :disabled="lockedStructure" :items="measurementIntervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       <USelect v-model="measurementEveryUnit" :disabled="lockedStructure" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                     </template>
                     <template v-else>
@@ -1315,7 +1346,7 @@ watch(isDailyOncePerDay, (v) => {
                         </template>
                       </USelect>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
-                      <USelect v-model="measurementEveryInterval" :items="intervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
+                      <USelect v-model="measurementEveryInterval" :items="measurementIntervalOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                       <USelect v-model="measurementEveryUnit" :items="measurementPeriodOptions" value-key="value" label-key="label" size="md" :content="dropdownContent" class="w-auto min-w-0" />
                     </template>
                   </div>

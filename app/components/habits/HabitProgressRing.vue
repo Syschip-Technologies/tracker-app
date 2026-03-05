@@ -22,7 +22,7 @@ const progressColor = computed(() => {
 });
 
 const excessColor = computed(() => {
-  if (props.ring.excessTone === 'success') return 'color-mix(in srgb, var(--journal-green-bg) 82%, var(--journal-green-fg))';
+  if (props.ring.excessTone === 'success') return 'var(--habit-ring-success-overflow)';
   if (props.ring.excessTone === 'error') return 'var(--journal-red-bg)';
   if (props.ring.excessTone === 'warning') return 'var(--journal-yellow-bg)';
   return 'var(--ui-border)';
