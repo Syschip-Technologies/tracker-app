@@ -320,7 +320,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch border-t border-default/60">
+        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch">
           <div class="flex items-center justify-center" @click.stop>
             <UButton
               icon="i-lucide-chevron-left"
