@@ -1082,7 +1082,7 @@ function classifyHabit(
 
   if (direction === 'at-most') {
     if (progress.ring.isOverLimit) {
-      return makeClassification('behind-goal', 'Over cap', 'error', 'behind', 'Behind', 'error');
+      return makeClassification('behind-goal', 'Over limit', 'error', 'behind', 'Behind', 'error');
     }
 
     if (decision.successDecided) {
