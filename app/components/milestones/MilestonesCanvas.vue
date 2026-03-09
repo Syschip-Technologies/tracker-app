@@ -204,6 +204,8 @@ const MAX_PHASE_PIPES = 3;
 const PHASE_PIPE_HEIGHT_PX = 7;
 const PHASE_PIPE_GAP_PX = 0;
 const PHASE_PIPE_TRANSITION_PX = 12;
+const PHASE_TRANSITION_MIN_RENDER_PX = 18;
+const PHASE_TRANSITION_VIRTUAL_CAP_PX = 2.2;
 const HOVERCARD_WIDTH_PX = 224;
 const EVENT_PILL_BORDER = 'rgba(71, 85, 105, 0.28)';
 const EVENT_PILL_BG = 'rgba(255, 255, 255, 0.94)';
@@ -1282,11 +1284,28 @@ function cubicPath(curve: CubicBezier) {
   return `M ${curve.p0.x} ${curve.p0.y} C ${curve.p1.x} ${curve.p1.y}, ${curve.p2.x} ${curve.p2.y}, ${curve.p3.x} ${curve.p3.y}`;
 }
 
-function cubicRibbonPatchPath(curve: CubicBezier, width: number) {
+function cubicRibbonPatchPath(curve: CubicBezier, width: number, roundStart = true, roundEnd = true) {
   const half = width / 2;
   const sampleCount = Math.max(6, Math.ceil(cubicApproxLength(curve) / 4));
   const upper: BezierPoint[] = [];
   const lower: BezierPoint[] = [];
+  const startTangent = cubicTangentUnit(curve, 0);
+  const endTangent = cubicTangentUnit(curve, 1);
+  const sampleCap = (center: BezierPoint, normal: BezierPoint, tangent: BezierPoint, startToEnd: boolean) => {
+    const points: BezierPoint[] = [];
+    const steps = 5;
+    for (let index = 1; index < steps; index += 1) {
+      const angle = (Math.PI * index) / steps;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const tangentSign = startToEnd ? 1 : -1;
+      points.push({
+        x: center.x + (normal.x * half * cos) + (tangent.x * half * sin * tangentSign),
+        y: center.y + (normal.y * half * cos) + (tangent.y * half * sin * tangentSign)
+      });
+    }
+    return points;
+  };
   for (let index = 0; index <= sampleCount; index += 1) {
     const t = index / sampleCount;
     const point = cubicPoint(curve, t);
@@ -1299,16 +1318,42 @@ function cubicRibbonPatchPath(curve: CubicBezier, width: number) {
   if (upper.length < 2 || lower.length < 2) return '';
   const head = upper[0]!;
   const upperPath = upper.slice(1).map((point) => `L ${point.x} ${point.y}`).join(' ');
+  const endCap = roundEnd
+    ? sampleCap(curve.p3, { x: -endTangent.y, y: endTangent.x }, endTangent, true)
+        .map((point) => `L ${point.x} ${point.y}`)
+        .join(' ')
+    : '';
   const lowerPath = [...lower].reverse().map((point) => `L ${point.x} ${point.y}`).join(' ');
-  return `M ${head.x} ${head.y} ${upperPath} ${lowerPath} Z`;
+  const startCap = roundStart
+    ? sampleCap(curve.p0, { x: startTangent.y, y: -startTangent.x }, startTangent, false)
+        .map((point) => `L ${point.x} ${point.y}`)
+        .join(' ')
+    : '';
+  return `M ${head.x} ${head.y} ${upperPath} ${endCap} ${lowerPath} ${startCap} Z`;
 }
 
-function lineRibbonPatchPath(startX: number, endX: number, centerY: number, width: number) {
+function lineRibbonPatchPath(startX: number, endX: number, centerY: number, width: number, roundStart = true, roundEnd = true) {
   const half = width / 2;
   const leftX = Math.min(startX, endX);
   const rightX = Math.max(startX, endX);
   if (rightX - leftX <= 0.01) return '';
-  return `M ${leftX} ${centerY - half} L ${rightX} ${centerY - half} L ${rightX} ${centerY + half} L ${leftX} ${centerY + half} Z`;
+  const radius = Math.min(half, (rightX - leftX) / 2);
+  const innerLeft = leftX + (roundStart ? radius : 0);
+  const innerRight = rightX - (roundEnd ? radius : 0);
+  const parts = [`M ${innerLeft} ${centerY - half}`, `L ${innerRight} ${centerY - half}`];
+  if (roundEnd) {
+    parts.push(`A ${radius} ${radius} 0 0 1 ${innerRight} ${centerY + half}`);
+  } else {
+    parts.push(`L ${rightX} ${centerY - half}`, `L ${rightX} ${centerY + half}`);
+  }
+  parts.push(`L ${innerLeft} ${centerY + half}`);
+  if (roundStart) {
+    parts.push(`A ${radius} ${radius} 0 0 1 ${innerLeft} ${centerY - half}`);
+  } else {
+    parts.push(`L ${leftX} ${centerY + half}`, `L ${leftX} ${centerY - half}`);
+  }
+  parts.push('Z');
+  return parts.join(' ');
 }
 
 type BandInterval = {
@@ -1352,6 +1397,19 @@ function bandIntervalsForOrder(order: string[], activeIds: string[]) {
 function intervalsDiffer(left: BandInterval | undefined, right: BandInterval | undefined) {
   if (!left || !right) return true;
   return Math.abs(left.top - right.top) > 0.01 || Math.abs(left.bottom - right.bottom) > 0.01;
+}
+
+function softenedTransitionBand(primary: BandInterval, opposite: BandInterval) {
+  if (primary.thickness > 0) return primary;
+  const center = opposite.thickness > 0
+    ? (opposite.top + opposite.bottom) / 2
+    : 0;
+  const half = PHASE_TRANSITION_VIRTUAL_CAP_PX / 2;
+  return {
+    top: center - half,
+    bottom: center + half,
+    thickness: PHASE_TRANSITION_VIRTUAL_CAP_PX
+  } satisfies BandInterval;
 }
 
 function cubicFromTangents(
@@ -2007,10 +2065,13 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
 const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
   const phaseList = props.phases ?? [];
-  const paintList = phaseList.map((phase) => ({
-    id: phase.id,
-    fill: phaseFill(phase, activePhaseFocusId.value)
-  }));
+  const paintList = [
+    { id: DEFAULT_PIPE_ID, fill: DEFAULT_PIPE_STROKE },
+    ...phaseList.map((phase) => ({
+      id: phase.id,
+      fill: phaseFill(phase, activePhaseFocusId.value)
+    }))
+  ];
 
   const segmentFills: PhaseFillPath[] = [];
   const transitionFills: PhaseFillPath[] = [];
@@ -2136,7 +2197,8 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               Math.max(0, rightEntry.endFrac - rightEntry.startFrac)
             );
             const localLenPx = len * localFrac;
-            const spanPx = clampNumber(PHASE_PIPE_TRANSITION_PX * 0.36, 0.9, Math.min(PHASE_PIPE_TRANSITION_PX * 0.45, localLenPx * 0.2));
+            if (localLenPx < PHASE_TRANSITION_MIN_RENDER_PX) continue;
+            const spanPx = clampNumber(PHASE_PIPE_TRANSITION_PX * 0.48, 1.4, Math.min(PHASE_PIPE_TRANSITION_PX * 0.72, localLenPx * 0.26));
             const trimFrac = clampNumber(spanPx / len, 0.003, 0.06);
             if (leftActual.length > 0) endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, trimFrac);
             if (rightActual.length > 0) startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, trimFrac);
@@ -2154,6 +2216,8 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const entry = arcEntries[entryIndex]!;
             const laneIndex = entry.ids.indexOf(phaseId);
             if (laneIndex === -1) continue;
+            const prevEntry = entryIndex > 0 ? arcEntries[entryIndex - 1] : null;
+            const nextEntry = entryIndex < arcEntries.length - 1 ? arcEntries[entryIndex + 1] : null;
             const segmentFrac = Math.max(0, entry.endFrac - entry.startFrac);
             const totalTrimFrac = (startTrimByIndex[entryIndex] ?? 0) + (endTrimByIndex[entryIndex] ?? 0);
             const maxTrimFrac = Math.max(0, segmentFrac - 0.0008);
@@ -2172,7 +2236,16 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               const endT = cubicLengthFractions(curve, endFrac);
               const subcurve = cubicSubsegment(curve, startT, endT);
               if (subcurve) {
-                pushSegment(phaseId, meta.fill, cubicRibbonPatchPath(subcurve, PHASE_PIPE_HEIGHT_PX), 'arc-segment');
+                const prevIndex = prevEntry?.ids.indexOf(phaseId) ?? -1;
+                const nextIndex = nextEntry?.ids.indexOf(phaseId) ?? -1;
+                const prevOffsets = prevEntry ? pipeOffsets(prevEntry.ids.length) : [];
+                const nextOffsets = nextEntry ? pipeOffsets(nextEntry.ids.length) : [];
+                const laneOffset = offsets[laneIndex] ?? 0;
+                const roundStart = (startTrimByIndex[entryIndex] ?? 0) < 0.0001
+                  && (prevIndex === -1 || Math.abs((prevOffsets[prevIndex] ?? laneOffset) - laneOffset) > 0.01);
+                const roundEnd = (endTrimByIndex[entryIndex] ?? 0) < 0.0001
+                  && (nextIndex === -1 || Math.abs((nextOffsets[nextIndex] ?? laneOffset) - laneOffset) > 0.01);
+                pushSegment(phaseId, meta.fill, cubicRibbonPatchPath(subcurve, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'arc-segment');
               }
             }
           }
@@ -2181,12 +2254,14 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightBand = metaEntry.rightBands.get(phaseId);
             if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
 
+            const softenedLeftBand = softenedTransitionBand(leftBand, rightBand);
+            const softenedRightBand = softenedTransitionBand(rightBand, leftBand);
             const leftFrac = leftBand.thickness > 0
               ? clampNumber(metaEntry.leftEntry.endFrac - (endTrimByIndex[metaEntry.entryIndex] ?? 0), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac)
-              : clampNumber(metaEntry.boundaryFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
+              : clampNumber(metaEntry.boundaryFrac - 0.0001, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
             const rightFrac = rightBand.thickness > 0
               ? clampNumber(metaEntry.rightEntry.startFrac + (startTrimByIndex[metaEntry.entryIndex + 1] ?? 0), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac)
-              : clampNumber(metaEntry.boundaryFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
+              : clampNumber(metaEntry.boundaryFrac + 0.0001, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
 
             const buildEdge = (leftOffset: number, rightOffset: number) => {
               const leftCurve = metaEntry.leftEntry.curveForOffset(leftOffset);
@@ -2198,12 +2273,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               const leftTangent = cubicTangentUnit(leftCurve, leftT);
               const rightTangent = cubicTangentUnit(rightCurve, rightT);
               const travel = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
-              const controlSpan = Math.max(0.2, Math.min(metaEntry.spanPx * 0.55, travel * 0.45));
+              const controlSpan = Math.max(0.28, Math.min(metaEntry.spanPx * 0.82, travel * 0.56));
               return cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
             };
 
-            const topCurve = buildEdge(leftBand.top, rightBand.top);
-            const bottomCurve = buildEdge(leftBand.bottom, rightBand.bottom);
+            const topCurve = buildEdge(softenedLeftBand.top, softenedRightBand.top);
+            const bottomCurve = buildEdge(softenedLeftBand.bottom, softenedRightBand.bottom);
             pushTransition(phaseId, meta.fill, ribbonPatchBetweenCurves(topCurve, bottomCurve), 'arc-transition');
           }
         }
@@ -2233,6 +2308,8 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const rightBands = bandIntervalsForOrder(order, rightActual);
         if (!intervalsDiffer(leftBands.get(phaseId), rightBands.get(phaseId))) continue;
         const spanPx = transitionSpanPx(leftSlice, rightSlice);
+        const localWidthPx = Math.min(Math.abs(leftSlice.right - leftSlice.left), Math.abs(rightSlice.right - rightSlice.left));
+        if (localWidthPx < PHASE_TRANSITION_MIN_RENDER_PX) continue;
         if (leftActual.length > 0) rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, spanPx);
         if (rightActual.length > 0) rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, spanPx);
         rowMetas.push({ sliceIndex, boundaryX, spanPx, leftBands, rightBands });
@@ -2242,6 +2319,8 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const slice = slices[sliceIndex]!;
         const y = yBySliceIndex[sliceIndex] ?? null;
         if (y == null) continue;
+        const prevY = sliceIndex > 0 ? (yBySliceIndex[sliceIndex - 1] ?? null) : null;
+        const nextY = sliceIndex < slices.length - 1 ? (yBySliceIndex[sliceIndex + 1] ?? null) : null;
         const startX = row.direction === 'ltr' ? slice.left : slice.right;
         const endX = row.direction === 'ltr' ? slice.right : slice.left;
         const lenPx = Math.abs(endX - startX);
@@ -2256,7 +2335,9 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const rawEndX = row.direction === 'ltr' ? slice.right : slice.left;
         const actualStartX = rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0));
         const actualEndX = rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0));
-        pushSegment(phaseId, meta.fill, lineRibbonPatchPath(actualStartX, actualEndX, y, PHASE_PIPE_HEIGHT_PX), 'row-segment');
+        const roundStart = (rowStartTrimPx[sliceIndex] ?? 0) < 0.01 && (prevY == null || Math.abs(prevY - y) > 0.25);
+        const roundEnd = (rowEndTrimPx[sliceIndex] ?? 0) < 0.01 && (nextY == null || Math.abs(nextY - y) > 0.25);
+        pushSegment(phaseId, meta.fill, lineRibbonPatchPath(actualStartX, actualEndX, y, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'row-segment');
       }
       for (const rowMeta of rowMetas) {
         const leftTrimPx = rowEndTrimPx[rowMeta.sliceIndex] ?? 0;
@@ -2265,25 +2346,27 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const rightBand = rowMeta.rightBands.get(phaseId);
         if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
 
+        const softenedLeftBand = softenedTransitionBand(leftBand, rightBand);
+        const softenedRightBand = softenedTransitionBand(rightBand, leftBand);
         const leftX = leftBand.thickness > 0
           ? rowMeta.boundaryX - (dirSign * leftTrimPx)
-          : rowMeta.boundaryX;
+          : rowMeta.boundaryX - (dirSign * (PHASE_TRANSITION_VIRTUAL_CAP_PX * 0.35));
         const rightX = rightBand.thickness > 0
           ? rowMeta.boundaryX + (dirSign * rightTrimPx)
-          : rowMeta.boundaryX;
+          : rowMeta.boundaryX + (dirSign * (PHASE_TRANSITION_VIRTUAL_CAP_PX * 0.35));
         const tangent = { x: dirSign, y: 0 };
-        const controlSpan = Math.max(0.16, Math.min(rowMeta.spanPx * 0.58, Math.abs(rightX - leftX) * 0.42));
+        const controlSpan = Math.max(0.22, Math.min(rowMeta.spanPx * 0.8, Math.abs(rightX - leftX) * 0.52));
         const topCurve = cubicFromTangents(
-          { x: leftX, y: row.centerY + leftBand.top },
+          { x: leftX, y: row.centerY + softenedLeftBand.top },
           tangent,
-          { x: rightX, y: row.centerY + rightBand.top },
+          { x: rightX, y: row.centerY + softenedRightBand.top },
           tangent,
           controlSpan
         );
         const bottomCurve = cubicFromTangents(
-          { x: leftX, y: row.centerY + leftBand.bottom },
+          { x: leftX, y: row.centerY + softenedLeftBand.bottom },
           tangent,
-          { x: rightX, y: row.centerY + rightBand.bottom },
+          { x: rightX, y: row.centerY + softenedRightBand.bottom },
           tangent,
           controlSpan
         );
