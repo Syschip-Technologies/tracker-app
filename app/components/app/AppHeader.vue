@@ -2,6 +2,7 @@
 const route = useRoute();
 const sidebar = useSidebarState();
 const pinned = sidebar.pinned;
+const sidebarWidth = sidebar.width;
 const setPinned = sidebar.setPinned;
 const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
@@ -229,40 +230,50 @@ const darkThemeButtonClasses = computed(() => [
   'text-[var(--ui-color-neutral-400)] hover:bg-[var(--ui-color-neutral-700)]',
   resolvedTheme.value === 'dark' ? 'ring-1 ring-[var(--ui-color-neutral-700)] shadow-sm' : ''
 ]);
+
+const journalControlsStyle = computed(() => ({
+  transform: pinned.value ? `translateX(${sidebarWidth.value / 2}px)` : 'translateX(0px)'
+}));
 </script>
 
 <template>
   <header ref="headerEl" class="sticky top-0 z-50 bg-default">
-    <div class="flex h-14 items-center gap-2 px-2">
-      <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
-      <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Unpin sidebar' : 'Pin sidebar'">
-        <UButton
-          variant="ghost"
-          color="neutral"
-          :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'i-lucide-pin' : 'i-lucide-menu')"
-          size="sm"
-          class="rounded-full"
-          @mouseenter="openSidebarPreview"
-          @mouseleave="closeSidebarPreview"
-          @focus="tooltipOpen = false"
-          @blur="tooltipOpen = false"
-          @click="toggleIconClick"
-        />
-      </UTooltip>
+    <div class="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2">
+      <div class="flex min-w-0 items-center gap-2">
+        <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
+        <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Unpin sidebar' : 'Pin sidebar'">
+          <UButton
+            variant="ghost"
+            color="neutral"
+            :icon="pinned ? 'i-lucide-panel-right-open' : (hoverHamburger ? 'i-lucide-pin' : 'i-lucide-menu')"
+            size="sm"
+            class="rounded-full"
+            @mouseenter="openSidebarPreview"
+            @mouseleave="closeSidebarPreview"
+            @focus="tooltipOpen = false"
+            @blur="tooltipOpen = false"
+            @click="toggleIconClick"
+          />
+        </UTooltip>
 
-      <Logo class="h-7 w-7" />
-      <UBreadcrumb
-        :key="route.path"
-        :items="breadcrumbItems"
-        class="font-display text-base leading-tight flex items-center"
-        :ui="{ list: 'flex items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight', linkLabel: 'text-base leading-tight' }"
+        <Logo class="h-7 w-7 flex-none" />
+        <UBreadcrumb
+          :key="route.path"
+          :items="breadcrumbItems"
+          class="min-w-0 font-display text-base leading-tight"
+          :ui="{ root: 'min-w-0', list: 'flex min-w-0 items-center gap-1.5', link: 'flex items-center gap-1 text-base leading-tight min-w-0', linkLabel: 'truncate text-base leading-tight' }"
+        >
+          <template #separator>
+            <UIcon name="i-lucide-chevron-right" class="mx-1 h-3.5 w-3.5 text-muted" />
+          </template>
+        </UBreadcrumb>
+      </div>
+
+      <div
+        v-if="route.path.startsWith('/app/journal')"
+        class="flex items-center justify-self-center transition-transform duration-300 ease-in-out"
+        :style="journalControlsStyle"
       >
-        <template #separator>
-          <UIcon name="i-lucide-chevron-right" class="mx-1 h-3.5 w-3.5 text-muted" />
-        </template>
-      </UBreadcrumb>
-
-      <div v-if="route.path.startsWith('/app/journal')" class="flex flex-1 items-center justify-center">
         <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
           <UButton
             icon="i-lucide-chevron-left"
@@ -272,29 +283,29 @@ const darkThemeButtonClasses = computed(() => [
             :disabled="prevDisabled"
             @click="handlePrev"
           />
-	          <Transition name="fade">
-	            <USelect
-	              v-if="showMonths"
-	              v-model="monthModel"
-	              :items="monthItemsForYear"
-	              placeholder="Month"
-	              size="md"
-	              class="w-fit min-w-0 font-medium text-left"
-	              :ui="{ content: 'min-w-fit' }"
-	              :style="{ '--month-select-extra': '0rem' }"
-	            >
-	              <template #default="{ modelValue, ui }">
-	                <SelectWidestTrigger
-	                  :model-value="modelValue"
-	                  :ui="ui"
-	                  placeholder=""
-	                  :label="monthLabelForModelValue(modelValue)"
-	                  :sizer-text="monthSelectSizerText"
-	                  extra="var(--month-select-extra)"
-	                />
-	              </template>
-	            </USelect>
-	          </Transition>
+          <Transition name="fade">
+            <USelect
+              v-if="showMonths"
+              v-model="monthModel"
+              :items="monthItemsForYear"
+              placeholder="Month"
+              size="md"
+              class="w-fit min-w-0 font-medium text-left"
+              :ui="{ content: 'min-w-fit' }"
+              :style="{ '--month-select-extra': '0rem' }"
+            >
+              <template #default="{ modelValue, ui }">
+                <SelectWidestTrigger
+                  :model-value="modelValue"
+                  :ui="ui"
+                  placeholder=""
+                  :label="monthLabelForModelValue(modelValue)"
+                  :sizer-text="monthSelectSizerText"
+                  extra="var(--month-select-extra)"
+                />
+              </template>
+            </USelect>
+          </Transition>
           <USelect
             v-model="yearModel"
             :items="yearItems"
@@ -319,7 +330,7 @@ const darkThemeButtonClasses = computed(() => [
               :aria-expanded="showMonthsPopover"
             />
             <template #content>
-              <div class="w-fit space-y-3 p-3 mt-2">
+              <div class="w-fit mt-2 space-y-3 p-3">
                 <div class="flex items-center justify-between gap-3">
                   <span class="text-sm font-medium">Show Entire Year</span>
                   <USwitch v-model="showEntireYearModel" />
@@ -330,7 +341,7 @@ const darkThemeButtonClasses = computed(() => [
         </div>
       </div>
 
-      <div class="ml-auto flex items-center gap-2">
+      <div class="flex items-center justify-self-end gap-2">
         <UButton
           v-if="isDemoMode"
           variant="subtle"
