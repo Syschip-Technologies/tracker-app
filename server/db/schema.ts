@@ -186,6 +186,38 @@ export const milestonePlans = sqliteTable('milestone_plans', {
   userStatusIdx: index('idx_milestone_plans_user_status').on(table.userId, table.status)
 }));
 
+export const homeResurfacingDailyCache = sqliteTable('home_resurfacing_daily_cache', {
+  userId: text('user_id').notNull(),
+  forDate: text('for_date').notNull(),
+  sourceKind: text('source_kind'),
+  sourceId: text('source_id'),
+  candidateKey: text('candidate_key'),
+  lookbackKind: text('lookback_kind'),
+  score: real('score'),
+  payloadJson: text('payload_json'),
+  sourceHash: text('source_hash'),
+  empty: integer('empty').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.forDate] }),
+  candidateIdx: index('idx_home_resurfacing_daily_cache_candidate').on(table.userId, table.candidateKey)
+}));
+
+export const homeResurfacingHistory = sqliteTable('home_resurfacing_history', {
+  userId: text('user_id').notNull(),
+  shownDate: text('shown_date').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  sourceId: text('source_id').notNull(),
+  candidateKey: text('candidate_key').notNull(),
+  lookbackKind: text('lookback_kind').notNull(),
+  score: real('score').notNull(),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.shownDate] }),
+  candidateIdx: index('idx_home_resurfacing_history_candidate').on(table.userId, table.candidateKey, table.createdAt)
+}));
+
 // Backward compatibility: older API endpoints still reference "bucket items".
 // TODO: remove once UI + endpoints are fully migrated to plans.
 export const milestoneBucketItems = milestonePlans;
