@@ -327,30 +327,30 @@ const openMarker = (marker: HabitPeriodMarker) => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="size-6 rounded-full -ml-4 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
+              class="size-6 rounded-full -ml-2 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
               :disabled="!canSelectOlder"
               @click="selectRelativeHistory(-1)"
             />
           </div>
 
           <div
-            class="grid min-h-[9.75rem] flex-1 items-center px-2"
-            :class="isSingleDayLayout ? 'grid-cols-[1fr_1fr] gap-3' : 'grid-cols-[2fr_1fr] gap-6'"
+            class=" justify-evenly min-h-[9.75rem] flex px-6 pt-2"
+            :class="isSingleDayLayout ? 'grid-cols-2 gap-6' : 'grid-cols-[2fr_1fr] gap-8'"
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch py-2 " @click.stop>
-                  <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                <div class="flex flex-col min-w-0 self-stretch flex justify-start gap-5 py-1" @click.stop>
+                  <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted ">
                     {{ activeHistoryLabel }}
                   </p>
                   <button
                     type="button"
-                    class="block rounded-lg aspect-square focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="flex rounded-lg justify-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40  "
                     :aria-label="activeHistoryLabel"
                     @click.stop="emit('open', summary.habit.id, activeDateKey)"
                   >
                     <div
-                      class="relative overflow-hidden rounded-md border px-1.5 py-1.5 text-center transition duration-150"
+                      class="flex items-center justify-center h-16 min-h-14 aspect-square relative overflow-hidden rounded-lg border px-1.5 py-1.5 text-center transition duration-150 "
                       :class="[
                         dailyMarker ? markerShellClass(dailyMarker) : 'border-default/80 bg-default/35 text-muted',
                         periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
@@ -372,7 +372,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </button>
                 </div>
 
-                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch pt-1 " @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-start gap-3 self-stretch pt-1 " @click.stop>
                   <HabitProgressRing :ring="activeProgress.ring" :large="false" />
 
                   <UButton
@@ -388,7 +388,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <template v-else>
-                <div class="flex min-w-0 flex-col items-center justify-center gap-1 self-stretch pt-1 " @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-center gap-1 self-stretch pt-1" @click.stop>
                   <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                     {{ activeHistoryLabel }}
                   </p>
@@ -421,7 +421,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </button>
                 </div>
 
-                <div class="flex min-w-0 items-center justify-center self-stretch pt-1 " @click.stop>
+                <div class="flex min-w-0 items-center justify-start self-stretch pt-1 " @click.stop>
                   <HabitProgressRing :ring="activeProgress.ring" :large="false" />
                 </div>
               </template>
@@ -429,13 +429,11 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <div
               v-if="!isSingleDayLayout"
-              class="min-w-0 self-stretch flex flex-col justify-center gap-3 py-1 "
+              class="flex flex-col min-w-0 w-full self-stretch flex flex-col justify-start gap-5 py-1"
             >
-              <div class="space-y-1">
-                <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                  {{ activeProgress.rangeLabel }}
-                </p>
-              </div>
+              <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+                {{ activeProgress.rangeLabel }}
+              </p>
 
               <div
                 v-if="activeProgress.layout === 'day-tiles'"
@@ -453,7 +451,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                 >
                   <button
                     type="button"
-                    class="block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="block w-full border-primary/10 focus:outline-none  focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="[
                       longWindowTiles
                         ? (renderLongWindowAsTiles ? 'rounded-md' : 'rounded-sm')
@@ -494,7 +492,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <div
               v-if="!isSingleDayLayout"
-              class="flex flex-col items-center justify-center gap-4 self-stretch py-1 "
+              class="flex flex-col items-center justify-start gap-4 self-stretch py-1"
               @click.stop
             >
               <HabitProgressRing :ring="activeProgress.ring" :large="false" />
@@ -517,7 +515,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="size-6 rounded-full ml-4 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
+              class="size-6 rounded-full ml-2 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
               :disabled="!canSelectNewer"
               @click="selectRelativeHistory(1)"
             />
@@ -531,7 +529,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
           :count-label="summary.historyCountLabel"
           :period-label="summary.historyPeriodLabel"
           :selected-key="activeHistoryKey"
-          class="-mt-1"
+          class="-mt-1 px-2"
           @select="selectHistory"
         />
       </div>
