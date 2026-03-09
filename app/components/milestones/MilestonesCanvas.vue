@@ -206,6 +206,7 @@ const PHASE_PIPE_GAP_PX = 0;
 const PHASE_PIPE_TRANSITION_PX = 12;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
 const PHASE_TRANSITION_VIRTUAL_CAP_PX = 2.2;
+const PHASE_TRANSITION_ARC_VIRTUAL_CAP_PX = 1.1;
 const HOVERCARD_WIDTH_PX = 224;
 const EVENT_PILL_BORDER = 'rgba(71, 85, 105, 0.28)';
 const EVENT_PILL_BG = 'rgba(255, 255, 255, 0.94)';
@@ -1399,16 +1400,16 @@ function intervalsDiffer(left: BandInterval | undefined, right: BandInterval | u
   return Math.abs(left.top - right.top) > 0.01 || Math.abs(left.bottom - right.bottom) > 0.01;
 }
 
-function softenedTransitionBand(primary: BandInterval, opposite: BandInterval) {
+function softenedTransitionBand(primary: BandInterval, opposite: BandInterval, capPx = PHASE_TRANSITION_VIRTUAL_CAP_PX) {
   if (primary.thickness > 0) return primary;
   const center = opposite.thickness > 0
     ? (opposite.top + opposite.bottom) / 2
     : 0;
-  const half = PHASE_TRANSITION_VIRTUAL_CAP_PX / 2;
+  const half = capPx / 2;
   return {
     top: center - half,
     bottom: center + half,
-    thickness: PHASE_TRANSITION_VIRTUAL_CAP_PX
+    thickness: capPx
   } satisfies BandInterval;
 }
 
@@ -2241,10 +2242,14 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
                 const prevOffsets = prevEntry ? pipeOffsets(prevEntry.ids.length) : [];
                 const nextOffsets = nextEntry ? pipeOffsets(nextEntry.ids.length) : [];
                 const laneOffset = offsets[laneIndex] ?? 0;
-                const roundStart = (startTrimByIndex[entryIndex] ?? 0) < 0.0001
+                let roundStart = (startTrimByIndex[entryIndex] ?? 0) < 0.0001
                   && (prevIndex === -1 || Math.abs((prevOffsets[prevIndex] ?? laneOffset) - laneOffset) > 0.01);
-                const roundEnd = (endTrimByIndex[entryIndex] ?? 0) < 0.0001
+                let roundEnd = (endTrimByIndex[entryIndex] ?? 0) < 0.0001
                   && (nextIndex === -1 || Math.abs((nextOffsets[nextIndex] ?? laneOffset) - laneOffset) > 0.01);
+                if (cubicApproxLength(subcurve) < (PHASE_PIPE_HEIGHT_PX * 1.35)) {
+                  roundStart = false;
+                  roundEnd = false;
+                }
                 pushSegment(phaseId, meta.fill, cubicRibbonPatchPath(subcurve, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'arc-segment');
               }
             }
@@ -2254,8 +2259,9 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightBand = metaEntry.rightBands.get(phaseId);
             if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
 
-            const softenedLeftBand = softenedTransitionBand(leftBand, rightBand);
-            const softenedRightBand = softenedTransitionBand(rightBand, leftBand);
+            const continuation = leftBand.thickness > 0 && rightBand.thickness > 0;
+            const softenedLeftBand = softenedTransitionBand(leftBand, rightBand, PHASE_TRANSITION_ARC_VIRTUAL_CAP_PX);
+            const softenedRightBand = softenedTransitionBand(rightBand, leftBand, PHASE_TRANSITION_ARC_VIRTUAL_CAP_PX);
             const leftFrac = leftBand.thickness > 0
               ? clampNumber(metaEntry.leftEntry.endFrac - (endTrimByIndex[metaEntry.entryIndex] ?? 0), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac)
               : clampNumber(metaEntry.boundaryFrac - 0.0001, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
@@ -2273,7 +2279,9 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               const leftTangent = cubicTangentUnit(leftCurve, leftT);
               const rightTangent = cubicTangentUnit(rightCurve, rightT);
               const travel = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
-              const controlSpan = Math.max(0.28, Math.min(metaEntry.spanPx * 0.82, travel * 0.56));
+              const controlSpan = continuation
+                ? Math.max(0.34, Math.min(metaEntry.spanPx * 1.02, travel * 0.62))
+                : Math.max(0.22, Math.min(metaEntry.spanPx * 0.74, travel * 0.5));
               return cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
             };
 
@@ -2346,6 +2354,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const rightBand = rowMeta.rightBands.get(phaseId);
         if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
 
+        const continuation = leftBand.thickness > 0 && rightBand.thickness > 0;
         const softenedLeftBand = softenedTransitionBand(leftBand, rightBand);
         const softenedRightBand = softenedTransitionBand(rightBand, leftBand);
         const leftX = leftBand.thickness > 0
@@ -2355,7 +2364,9 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
           ? rowMeta.boundaryX + (dirSign * rightTrimPx)
           : rowMeta.boundaryX + (dirSign * (PHASE_TRANSITION_VIRTUAL_CAP_PX * 0.35));
         const tangent = { x: dirSign, y: 0 };
-        const controlSpan = Math.max(0.22, Math.min(rowMeta.spanPx * 0.8, Math.abs(rightX - leftX) * 0.52));
+        const controlSpan = continuation
+          ? Math.max(0.28, Math.min(rowMeta.spanPx * 1.08, Math.abs(rightX - leftX) * 0.66))
+          : Math.max(0.2, Math.min(rowMeta.spanPx * 0.72, Math.abs(rightX - leftX) * 0.46));
         const topCurve = cubicFromTangents(
           { x: leftX, y: row.centerY + softenedLeftBand.top },
           tangent,
