@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AppData, DayEntry } from '~~/lib/domain/appData';
-import { addDaysKeyUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
+import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -445,22 +445,9 @@ const getWeekdayIndex = (dateKey: string) => {
   return weekdayIndexUTC(dateKey, weekStartsOn.value);
 };
 
-const getISOWeekInfo = (dateKey: string) => {
-  const date = parseDateKeyToUTC(dateKey);
-  const day = date.getUTCDay() || 7;
-  date.setUTCDate(date.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  const weekYear = date.getUTCFullYear();
-  return { week, year: weekYear };
-};
-
 const getWeekMetaForDate = (dateKey: string): { id: string; weekLabel: string } => {
   const weekStart = startOfWeekKeyUTC(dateKey, weekStartsOn.value);
-  // Always show week numbers in calendar/week flows, independent of week-start preference.
-  // For Sunday-start weeks, compute ISO week from the Monday within that displayed week.
-  const isoAnchor = weekStartsOn.value === 1 ? weekStart : addDaysKeyUTC(weekStart, 1);
-  const { week } = getISOWeekInfo(isoAnchor);
+  const { week } = getWeekInfoUTC(dateKey, weekStartsOn.value);
   return { id: weekStart, weekLabel: `W${week}` };
 };
 

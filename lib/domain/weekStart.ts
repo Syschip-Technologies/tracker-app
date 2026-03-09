@@ -59,3 +59,37 @@ export function orderWeekdayLabels<T>(labelsSunFirst: readonly [T, T, T, T, T, T
   if (start === 0) return [...labelsSunFirst];
   return [...labelsSunFirst.slice(1), labelsSunFirst[0]];
 }
+
+function getISOWeekInfoFromDateUTC(date: Date): { week: number; year: number } {
+  const isoDate = new Date(date.getTime());
+  const day = isoDate.getUTCDay() || 7;
+  isoDate.setUTCDate(isoDate.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(isoDate.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((isoDate.getTime() - yearStart.getTime()) / MS_PER_DAY + 1) / 7);
+  return { week, year: isoDate.getUTCFullYear() };
+}
+
+function getFirstWeekStartOfYearUTC(year: number, weekStartsOn: WeekStartsOn): Date {
+  const jan1 = new Date(Date.UTC(year, 0, 1));
+  const jan1Day = jan1.getUTCDay();
+  const offset = (weekStartsOn - jan1Day + 7) % 7;
+  return new Date(Date.UTC(year, 0, 1 + offset));
+}
+
+export function getWeekInfoUTC(dateKey: string, weekStartsOn: unknown): { week: number; year: number } {
+  const start = normalizeWeekStartsOn(weekStartsOn);
+  const weekStart = parseDateKeyUTC(startOfWeekKeyUTC(dateKey, start));
+
+  if (start === 1) {
+    return getISOWeekInfoFromDateUTC(weekStart);
+  }
+
+  // For Sunday-start calendars, make the visible Sunday the anchor:
+  // week-year follows the row's Sunday start date and week 1 begins at the
+  // first Sunday inside that year. This matches the rendered grid.
+  const weekYear = weekStart.getUTCFullYear();
+  const firstWeekStart = getFirstWeekStartOfYearUTC(weekYear, start);
+  const diffDays = Math.floor((weekStart.getTime() - firstWeekStart.getTime()) / MS_PER_DAY);
+  const week = Math.floor(diffDays / 7) + 1;
+  return { week, year: weekYear };
+}
