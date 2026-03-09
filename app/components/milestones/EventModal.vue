@@ -116,7 +116,11 @@ const handleDelete = () => {
 </script>
 
 <template>
-  <UModal v-model:open="open">
+  <UModal
+    v-model:open="open"
+    :title="mode === 'edit' ? 'Edit Memory' : 'New Memory'"
+    :description="mode === 'edit' ? 'Update the date, category, phase, and notes for this memory.' : 'Capture a new memory with a date, category, optional phase, and notes.'"
+  >
     <template #content>
       <UCard class="w-full max-w-xl">
         <template #header>

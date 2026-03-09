@@ -14,6 +14,7 @@ import type {
 } from '~/components/habits/habitCardModels';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
@@ -1138,12 +1139,11 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentDecision,
     currentStatus.hasReports
   );
-  const classification = classifyHabit(habit, entries, currentStatus, progress);
+  const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
   // Give "Due today" a visible progress accent even at 0 progress.
-  if (classification.sectionKey === 'due-today' && progress.ring.tone === 'neutral') {
+  if (classification.bucket === 'due-today' && progress.ring.tone === 'neutral') {
     progress.ring.tone = 'warning';
   }
-  const streak = streakForHabit(habit);
   const historyItems = buildHistory(habit, entries);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
@@ -1154,19 +1154,19 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     title: habit.title,
     description: habit.description ?? null,
     cadenceLabel: formatCadenceLabel(habit),
-    streak,
-    streakTone: streak > 0 ? 'warning' : 'neutral',
+    streak: classification.streak,
+    streakTone: classification.streak > 0 ? 'warning' : 'neutral',
     outlineTone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
-    statusKey: classification.key,
-    statusLabel: classification.label,
-    statusTone: classification.tone,
+    statusKey: classification.statusKey,
+    statusLabel: classification.statusLabel,
+    statusTone: classification.statusTone,
     sortRank: classification.sortRank,
     needsAttention: classification.needsAttention,
-    sectionKey: classification.sectionKey,
+    sectionKey: classification.bucket === 'on-track' ? 'current' : classification.bucket,
     sectionLabel: classification.sectionLabel,
     sectionTone: classification.sectionTone,
     surfaceTone: classification.surfaceTone,
-    isBinaryGoal: isBinaryGoalHabit(habit),
+    isBinaryGoal: classification.isBinaryGoal,
     progress,
     historyLabel: 'History',
     historyCountLabel: historyEmpty ? 'No history' : `${historySuccessCount}/${historyVisibleCount}`,
