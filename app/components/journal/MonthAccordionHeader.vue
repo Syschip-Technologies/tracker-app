@@ -70,6 +70,7 @@ const handleClick = () => {
     @click="handleClick"
   >
     <span
+      v-if="!props.disabled"
       class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
       :class="expanded && !props.disabled ? 'rotate-180' : ''"
     >

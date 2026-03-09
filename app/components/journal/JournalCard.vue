@@ -7,6 +7,7 @@ const props = defineProps<{
   isToday: boolean;
   // layout: 'default' | 'fill' (fill is used by calendar grid to allow equal column widths)
   layout?: 'default' | 'fill';
+  disabled?: boolean;
   // whether to show the weekday label in compact/grid view
   showWeekday?: boolean;
   // sizing hints from parent (WeekFlowRow)
@@ -166,21 +167,28 @@ const hasJournalEntry = computed(() => {
 const hasPhotos = computed(() => {
   return (props.entry?.mediaCount ?? 0) > 0;
 });
+
+const handleClick = () => {
+  if (props.disabled) return;
+  emit('click');
+};
 </script>
 
 <template>
   <div
     :style="cardStyle"
     :class="[
-      'journal-card p-3 box-border cursor-pointer transition-all duration-200',
-      'shadow-sm hover:shadow-md hover:-translate-y-1',
-      'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
+      'journal-card p-3 box-border transition-all duration-200',
+      props.disabled ? 'cursor-default' : 'cursor-pointer',
+      props.disabled ? 'shadow-sm' : 'shadow-sm hover:shadow-md hover:-translate-y-1',
+      props.disabled ? 'dark:shadow-lg dark:shadow-black/40' : 'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
       'border border-black/5 dark:border-white/10',
       colorClasses[color],
       todayClasses
     ]"
     style="border-radius: var(--ui-radius)"
-    @click="emit('click')"
+    :aria-disabled="props.disabled ? 'true' : undefined"
+    @click="handleClick"
   >
     <!-- Card header -->
     <div class="flex items-center justify-between gap-2 pb-2">

@@ -16,11 +16,13 @@ export const titleFontSchema = z.preprocess(
   z.enum(['ibm-plex-sans', 'outfit', 'source-sans-3', 'figtree', 'inter', 'geist'])
 );
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
+export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
 
 export const userPreferencesSchema = z.object({
   journalLayout: journalLayoutSchema.default('calendar'),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
+  weekStartsOn: weekStartsOnSchema,
   expandMonthsWithData: z.boolean().default(false),
   habitsShowHistoryFooter: z.boolean().default(true),
   habitsSectionCollapse: z.boolean().default(false),
@@ -50,4 +52,5 @@ export type JournalLayout = z.infer<typeof journalLayoutSchema>;
 export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
+export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;

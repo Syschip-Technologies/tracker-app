@@ -31,10 +31,11 @@ export default defineNuxtPlugin(() => {
   const { refresh, items } = habitsApi;
   const { fetchEntries } = useHabitEntries();
   const { ensureLoaded: ensureChartCacheLoaded } = useHabitChartCache();
+  const { weekStartsOn } = useUserPreferences();
   const preloadHabitEntries = async () => {
     const today = todayKey();
     const activeHabits = (items.value || []).filter((habit) => !habit.archivedAt);
-    const requests = buildHabitEntryPreloadRequests(activeHabits, today);
+    const requests = buildHabitEntryPreloadRequests(activeHabits, today, weekStartsOn.value);
     if (!requests.length) return;
     await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
   };
