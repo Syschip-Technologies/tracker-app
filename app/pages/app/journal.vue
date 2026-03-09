@@ -436,11 +436,6 @@ type WeekMeta = {
   direction: 'ltr' | 'rtl';
 };
 
-const parseDateKeyToUTC = (dateKey: string) => {
-  const [y = '1970', m = '1', d = '1'] = dateKey.split('-');
-  return new Date(Date.UTC(Number.parseInt(y, 10), Number.parseInt(m, 10) - 1, Number.parseInt(d, 10)));
-};
-
 const getWeekdayIndex = (dateKey: string) => {
   return weekdayIndexUTC(dateKey, weekStartsOn.value);
 };
@@ -663,35 +658,39 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
             />
 
             <template v-if="isMonthExpanded(monthSummary.year, monthSummary.month)">
-              <div class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-center gap-x-2 px-1 text-[11px] font-medium uppercase tracking-wide text-muted">
-                <div/>
-                <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
-                  {{ weekday }}
-                </span>
+              <div class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center -ml-4 pr-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+                <div />
+                <div class="grid grid-cols-7 gap-x-2">
+                  <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
+                    {{ weekday }}
+                  </span>
+                </div>
               </div>
 
               <div v-if="monthSummary.weeks.length > 0" class="space-y-3">
                 <div
                   v-for="week in monthSummary.weeks"
                   :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
-                  class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-stretch gap-x-2 px-1"
+                  class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-stretch -ml-4 pr-1"
                 >
-                  <div class="flex h-full items-center justify-center">
+                  <div class="flex w-8 flex-shrink-0 items-center justify-center">
                     <span class="text-[11px] uppercase tracking-wide text-muted">{{ week.weekLabel }}</span>
                   </div>
-                  <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">
-                    <JournalCard
-                      v-if="slot"
-                      class="h-full"
-                      layout="fill"
-                      :show-weekday="false"
-                      :date-key="slot"
-                      :entry="getDay(slot)"
-                      :is-today="slot === today"
-                      @click="handleCardClick(slot)"
-                    />
-                    <div v-else class="h-full" aria-hidden="true" />
-                  </template>
+                  <div class="grid grid-cols-7 gap-x-2">
+                    <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">
+                      <JournalCard
+                        v-if="slot"
+                        class="h-full"
+                        layout="fill"
+                        :show-weekday="false"
+                        :date-key="slot"
+                        :entry="getDay(slot)"
+                        :is-today="slot === today"
+                        @click="handleCardClick(slot)"
+                      />
+                      <div v-else class="h-full" aria-hidden="true" />
+                    </template>
+                  </div>
                 </div>
               </div>
             </template>
