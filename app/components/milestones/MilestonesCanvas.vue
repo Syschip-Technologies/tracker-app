@@ -2129,6 +2129,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
           };
           type ArcTransitionMeta = {
             entryIndex: number;
+            kind: 'continuation' | 'start' | 'end';
             leftEntry: ArcEntry;
             rightEntry: ArcEntry;
             boundaryFrac: number;
@@ -2189,6 +2190,13 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const leftBands = bandIntervalsForOrder(order, leftActual);
             const rightBands = bandIntervalsForOrder(order, rightActual);
             if (!intervalsDiffer(leftBands.get(phaseId), rightBands.get(phaseId))) continue;
+            const leftBand = leftBands.get(phaseId);
+            const rightBand = rightBands.get(phaseId);
+            const leftPresent = (leftBand?.thickness ?? 0) > 0;
+            const rightPresent = (rightBand?.thickness ?? 0) > 0;
+            const kind = leftPresent && rightPresent
+              ? 'continuation'
+              : (leftPresent ? 'end' : 'start');
             const leftCurve = leftEntry.curveForOffset(0);
             const rightCurve = rightEntry.curveForOffset(0);
             const boundaryFrac = clampNumber((leftEntry.endFrac + rightEntry.startFrac) / 2, 0, 1);
@@ -2201,10 +2209,13 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             if (localLenPx < PHASE_TRANSITION_MIN_RENDER_PX) continue;
             const spanPx = clampNumber(PHASE_PIPE_TRANSITION_PX * 0.48, 1.4, Math.min(PHASE_PIPE_TRANSITION_PX * 0.72, localLenPx * 0.26));
             const trimFrac = clampNumber(spanPx / len, 0.003, 0.06);
-            if (leftActual.length > 0) endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, trimFrac);
-            if (rightActual.length > 0) startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, trimFrac);
+            const leftTrimFrac = leftPresent ? Math.max(0.0012, trimFrac * 0.16) : 0;
+            const rightTrimFrac = rightPresent ? trimFrac : 0;
+            if (leftTrimFrac > 0) endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, leftTrimFrac);
+            if (rightTrimFrac > 0) startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, rightTrimFrac);
             metas.push({
               entryIndex,
+              kind,
               boundaryFrac,
               leftEntry,
               rightEntry,
@@ -2259,7 +2270,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightBand = metaEntry.rightBands.get(phaseId);
             if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
 
-            const continuation = leftBand.thickness > 0 && rightBand.thickness > 0;
+            const continuation = metaEntry.kind === 'continuation';
             const softenedLeftBand = softenedTransitionBand(leftBand, rightBand, PHASE_TRANSITION_ARC_VIRTUAL_CAP_PX);
             const softenedRightBand = softenedTransitionBand(rightBand, leftBand, PHASE_TRANSITION_ARC_VIRTUAL_CAP_PX);
             const leftFrac = leftBand.thickness > 0
@@ -2296,6 +2307,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
       const rowEndTrimPx = new Array(slices.length).fill(0) as number[];
       type RowMeta = {
         sliceIndex: number;
+        kind: 'continuation' | 'start' | 'end';
         boundaryX: number;
         spanPx: number;
         leftBands: Map<string, BandInterval>;
@@ -2315,12 +2327,21 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const leftBands = bandIntervalsForOrder(order, leftActual);
         const rightBands = bandIntervalsForOrder(order, rightActual);
         if (!intervalsDiffer(leftBands.get(phaseId), rightBands.get(phaseId))) continue;
+        const leftBand = leftBands.get(phaseId);
+        const rightBand = rightBands.get(phaseId);
+        const leftPresent = (leftBand?.thickness ?? 0) > 0;
+        const rightPresent = (rightBand?.thickness ?? 0) > 0;
+        const kind = leftPresent && rightPresent
+          ? 'continuation'
+          : (leftPresent ? 'end' : 'start');
         const spanPx = transitionSpanPx(leftSlice, rightSlice);
         const localWidthPx = Math.min(Math.abs(leftSlice.right - leftSlice.left), Math.abs(rightSlice.right - rightSlice.left));
         if (localWidthPx < PHASE_TRANSITION_MIN_RENDER_PX) continue;
-        if (leftActual.length > 0) rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, spanPx);
-        if (rightActual.length > 0) rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, spanPx);
-        rowMetas.push({ sliceIndex, boundaryX, spanPx, leftBands, rightBands });
+        const leftTrimPx = leftPresent ? Math.max(0.18, spanPx * 0.16) : 0;
+        const rightTrimPx = rightPresent ? spanPx : 0;
+        if (leftTrimPx > 0) rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, leftTrimPx);
+        if (rightTrimPx > 0) rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, rightTrimPx);
+        rowMetas.push({ sliceIndex, kind, boundaryX, spanPx, leftBands, rightBands });
       }
       const yBySliceIndex = slices.map((slice) => phaseCenterYForSlice(row, slice, phaseId));
       for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
@@ -2354,7 +2375,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const rightBand = rowMeta.rightBands.get(phaseId);
         if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
 
-        const continuation = leftBand.thickness > 0 && rightBand.thickness > 0;
+        const continuation = rowMeta.kind === 'continuation';
         const softenedLeftBand = softenedTransitionBand(leftBand, rightBand);
         const softenedRightBand = softenedTransitionBand(rightBand, leftBand);
         const leftX = leftBand.thickness > 0
