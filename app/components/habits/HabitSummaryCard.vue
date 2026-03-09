@@ -320,7 +320,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch border-t border-default/60">
+        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch">
           <div class="flex items-center justify-center" @click.stop>
             <UButton
               icon="i-lucide-chevron-left"
@@ -334,12 +334,12 @@ const openMarker = (marker: HabitPeriodMarker) => {
           </div>
 
           <div
-            class="grid min-h-[9.75rem] flex-1 items-stretch px-2"
+            class="grid min-h-[9.75rem] flex-1 items-center px-2"
             :class="isSingleDayLayout ? 'grid-cols-[1fr_1fr] gap-3' : 'grid-cols-[2fr_1fr] gap-6'"
           >
             <template v-if="isSingleDayLayout">
               <template v-if="showPrimaryAction">
-                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch" @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch py-2 " @click.stop>
                   <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                     {{ activeHistoryLabel }}
                   </p>
@@ -372,7 +372,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </button>
                 </div>
 
-                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch" @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-center gap-3 self-stretch pt-1 " @click.stop>
                   <HabitProgressRing :ring="activeProgress.ring" :large="false" />
 
                   <UButton
@@ -388,7 +388,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
               </template>
 
               <template v-else>
-                <div class="flex min-w-0 flex-col items-center justify-center gap-1 self-stretch" @click.stop>
+                <div class="flex min-w-0 flex-col items-center justify-center gap-1 self-stretch pt-1 " @click.stop>
                   <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                     {{ activeHistoryLabel }}
                   </p>
@@ -421,7 +421,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
                   </button>
                 </div>
 
-                <div class="flex min-w-0 items-center justify-center self-stretch" @click.stop>
+                <div class="flex min-w-0 items-center justify-center self-stretch pt-1 " @click.stop>
                   <HabitProgressRing :ring="activeProgress.ring" :large="false" />
                 </div>
               </template>
@@ -429,7 +429,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <div
               v-if="!isSingleDayLayout"
-              class="min-w-0 self-stretch flex flex-col justify-center gap-3 pt-1"
+              class="min-w-0 self-stretch flex flex-col justify-center gap-3 py-1 "
             >
               <div class="space-y-1">
                 <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
@@ -494,7 +494,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
             <div
               v-if="!isSingleDayLayout"
-              class="flex flex-col items-center justify-center gap-4 self-stretch"
+              class="flex flex-col items-center justify-center gap-4 self-stretch py-1 "
               @click.stop
             >
               <HabitProgressRing :ring="activeProgress.ring" :large="false" />
@@ -531,6 +531,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
           :count-label="summary.historyCountLabel"
           :period-label="summary.historyPeriodLabel"
           :selected-key="activeHistoryKey"
+          class="-mt-1"
           @select="selectHistory"
         />
       </div>
