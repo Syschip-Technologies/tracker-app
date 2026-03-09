@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppData, DayEntry } from '~~/lib/domain/appData';
+import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
 
@@ -14,7 +15,8 @@ const { setStatus } = useSaveStatus();
 const {
   mode,
   journalLayout,
-  expandMonthsWithData
+  expandMonthsWithData,
+  weekStartsOn
 } = useUserPreferences();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
@@ -423,61 +425,42 @@ watch([year, month], () => {
 });
 
 // Week layout helpers
-const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const WEEKDAY_LABELS_SUN_FIRST = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WEEKDAY_LABELS = computed(() => orderWeekdayLabels(WEEKDAY_LABELS_SUN_FIRST, weekStartsOn.value));
 
 type WeekMeta = {
   id: string;
-  weekNumber: number;
-  weekYear: number;
+  weekLabel: string;
   slots: (string | null)[];
   days: string[];
   direction: 'ltr' | 'rtl';
 };
 
-const parseDateKeyToUTC = (dateKey: string) => {
-  const [y = '1970', m = '1', d = '1'] = dateKey.split('-');
-  return new Date(Date.UTC(Number.parseInt(y, 10), Number.parseInt(m, 10) - 1, Number.parseInt(d, 10)));
-};
-
 const getWeekdayIndex = (dateKey: string) => {
-  const date = parseDateKeyToUTC(dateKey);
-  const day = date.getUTCDay();
-  // Convert to ISO weekday index (Mon = 0, Sun = 6)
-  return (day + 6) % 7;
+  return weekdayIndexUTC(dateKey, weekStartsOn.value);
 };
 
-const getISOWeekInfo = (dateKey: string) => {
-  const date = parseDateKeyToUTC(dateKey);
-  const day = date.getUTCDay() || 7;
-  date.setUTCDate(date.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  const weekYear = date.getUTCFullYear();
-  return { week, year: weekYear };
+const getWeekMetaForDate = (dateKey: string): { id: string; weekLabel: string } => {
+  const weekStart = startOfWeekKeyUTC(dateKey, weekStartsOn.value);
+  const { week } = getWeekInfoUTC(dateKey, weekStartsOn.value);
+  return { id: weekStart, weekLabel: `W${week}` };
 };
 
 const weeksByMonth = computed(() => {
-  const originMap = new Map<string, number>();
   const sourceMonths = visibleMonths.value;
 
-  return sourceMonths.map((month, monthIndex) => {
+  return sourceMonths.map((month) => {
     const weekList: WeekMeta[] = [];
     const weekMap = new Map<string, WeekMeta>();
 
     for (const dateKey of month.visibleDays) {
-      const { week, year } = getISOWeekInfo(dateKey);
-      const id = `${year}-W${week}`;
-
-      if (!originMap.has(id)) {
-        originMap.set(id, monthIndex);
-      }
+      const { id, weekLabel } = getWeekMetaForDate(dateKey);
 
       let weekMeta = weekMap.get(id);
       if (!weekMeta) {
         weekMeta = {
           id,
-          weekNumber: week,
-          weekYear: year,
+          weekLabel,
           slots: Array.from({ length: 7 }, () => null),
           days: [],
           direction: 'ltr'
@@ -493,9 +476,9 @@ const weeksByMonth = computed(() => {
 
     weekList.forEach((weekMeta) => {
       weekMeta.days.sort((a, b) => getWeekdayIndex(a) - getWeekdayIndex(b));
-      const hasMonday = weekMeta.slots[0] !== null;
-      const hasSunday = weekMeta.slots[6] !== null;
-      weekMeta.direction = !hasMonday && hasSunday ? 'rtl' : 'ltr';
+      const hasWeekStart = weekMeta.slots[0] !== null;
+      const hasWeekEnd = weekMeta.slots[6] !== null;
+      weekMeta.direction = !hasWeekStart && hasWeekEnd ? 'rtl' : 'ltr';
     });
 
     return {
@@ -675,35 +658,39 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
             />
 
             <template v-if="isMonthExpanded(monthSummary.year, monthSummary.month)">
-              <div class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-center gap-x-2 px-1 text-[11px] font-medium uppercase tracking-wide text-muted">
-                <div/>
-                <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
-                  {{ weekday }}
-                </span>
+              <div class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center -ml-4 pr-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+                <div />
+                <div class="grid grid-cols-7 gap-x-2">
+                  <span v-for="weekday in WEEKDAY_LABELS" :key="weekday" class="flex items-center justify-center">
+                    {{ weekday }}
+                  </span>
+                </div>
               </div>
 
               <div v-if="monthSummary.weeks.length > 0" class="space-y-3">
                 <div
                   v-for="week in monthSummary.weeks"
                   :key="`${week.id}-${monthSummary.year}-${monthSummary.month}`"
-                  class="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] items-stretch -ml-4 space-x-2"
+                  class="grid grid-cols-[3.5rem_minmax(0,1fr)] items-stretch -ml-4 pr-1"
                 >
-                  <div class="flex w-8 h-full items-center justify-center">
-                    <span class="text-[11px] uppercase tracking-wide text-muted">W{{ week.weekNumber }}</span>
+                  <div class="flex w-8 flex-shrink-0 items-center justify-center">
+                    <span class="text-[11px] uppercase tracking-wide text-muted">{{ week.weekLabel }}</span>
                   </div>
-                  <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">
-                    <JournalCard
-                      v-if="slot"
-                      class="h-full"
-                      layout="fill"
-                      :show-weekday="false"
-                      :date-key="slot"
-                      :entry="getDay(slot)"
-                      :is-today="slot === today"
-                      @click="handleCardClick(slot)"
-                    />
-                    <div v-else class="h-full" aria-hidden="true" />
-                  </template>
+                  <div class="grid grid-cols-7 gap-x-2">
+                    <template v-for="(slot, slotIdx) in week.slots" :key="`${week.id}-${slotIdx}`">
+                      <JournalCard
+                        v-if="slot"
+                        class="h-full"
+                        layout="fill"
+                        :show-weekday="false"
+                        :date-key="slot"
+                        :entry="getDay(slot)"
+                        :is-today="slot === today"
+                        @click="handleCardClick(slot)"
+                      />
+                      <div v-else class="h-full" aria-hidden="true" />
+                    </template>
+                  </div>
                 </div>
               </div>
             </template>

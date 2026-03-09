@@ -20,6 +20,7 @@ const open = computed({
   get: () => props.open,
   set: (value) => emit('update:open', value)
 });
+const { weekStartsOn } = useUserPreferences();
 
 const title = ref('');
 const targetDate = ref<string>('');
@@ -140,6 +141,7 @@ const handleDelete = () => {
               <div class="text-sm font-medium text-default">Target date</div>
               <DatePopoverPicker
                 v-model="targetDate"
+                :week-starts-on="weekStartsOn"
                 size="md"
                 trigger-class="w-full"
                 :invalid="dateInvalid"

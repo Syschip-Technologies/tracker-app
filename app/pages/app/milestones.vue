@@ -11,6 +11,7 @@ const {
   milestonesBirthDate,
   milestonesExpectedLifespanYears,
   milestonesTimeZone,
+  weekStartsOn,
   setMilestonesBirthDate,
   setMilestonesExpectedLifespanYears,
   persistNow,
@@ -283,6 +284,7 @@ const handleConfirm = () => {
                   <div class="text-sm font-medium text-default">Date of Birth</div>
 	                  <DatePopoverPicker
 	                    v-model="formBirthDate"
+	                    :week-starts-on="weekStartsOn"
 	                    size="md"
 	                    trigger-class="w-36"
 	                    :min="minBirthDateIso"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ViewMode, ThemePreference, BodyFont, TitleFont } from '~~/lib/domain/userPreferences';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 
 const props = defineProps<{
@@ -38,6 +38,8 @@ const {
   setHabitsShowStreakPill,
   habitsUsePartialFill,
   setHabitsUsePartialFill,
+  weekStartsOn,
+  setWeekStartsOn,
   milestonesBirthDate,
   setMilestonesBirthDate,
   milestonesExpectedLifespanYears,
@@ -101,6 +103,11 @@ const neutralPaletteModel = computed({
 const milestonesLifespanModel = computed<number>({
   get: () => (milestonesExpectedLifespanYears.value as number) ?? 80,
   set: (val) => setMilestonesExpectedLifespanYears(val)
+});
+
+const weekStartsOnModel = computed<WeekStartsOn>({
+  get: () => weekStartsOn.value as WeekStartsOn,
+  set: (value) => setWeekStartsOn(value)
 });
 
 const todayKey = new Date().toISOString().slice(0, 10);
@@ -210,7 +217,12 @@ const open = computed({
 </script>
 
 <template>
-  <UModal v-model:open="open" :ui="{ content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }">
+  <UModal
+    v-model:open="open"
+    title="Settings"
+    description="Update your tracker preferences."
+    :ui="{ header: 'sr-only', content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }"
+  >
     <template #content>
       <UCard :ui="{ root: 'flex flex-col w-full h-full min-h-0', header: 'p-3', body: 'flex-1 min-h-0 p-0' }">
         <template #header>
@@ -318,6 +330,18 @@ const open = computed({
                       ]"
                       :ui="{ wrapper: 'flex gap-4' }"
                       @update:model-value="(val) => setMode(val as ViewMode)"
+                    />
+                  </div>
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <label class="text-sm font-medium">Week Starts On</label>
+                    <URadioGroup
+                      v-model="weekStartsOnModel"
+                      orientation="horizontal"
+                      :items="[
+                        { label: 'Monday', value: 1 },
+                        { label: 'Sunday', value: 0 }
+                      ]"
+                      :ui="{ wrapper: 'flex gap-4' }"
                     />
                   </div>
                 </div>
