@@ -239,7 +239,7 @@ const journalControlsStyle = computed(() => ({
 <template>
   <header ref="headerEl" class="sticky top-0 z-50 bg-default">
     <div class="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2">
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="col-start-1 flex min-w-0 items-center gap-2">
         <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
         <UTooltip v-model:open="tooltipOpen" :text="pinned ? 'Unpin sidebar' : 'Pin sidebar'">
           <UButton
@@ -271,7 +271,7 @@ const journalControlsStyle = computed(() => ({
 
       <div
         v-if="route.path.startsWith('/app/journal')"
-        class="flex items-center justify-self-center transition-transform duration-300 ease-in-out"
+        class="col-start-2 flex items-center justify-self-center transition-transform duration-300 ease-in-out"
         :style="journalControlsStyle"
       >
         <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
@@ -341,7 +341,7 @@ const journalControlsStyle = computed(() => ({
         </div>
       </div>
 
-      <div class="flex items-center justify-self-end gap-2">
+      <div class="col-start-3 flex items-center justify-self-end gap-2">
         <UButton
           v-if="isDemoMode"
           variant="subtle"
