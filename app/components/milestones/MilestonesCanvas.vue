@@ -1343,6 +1343,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
     for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
       const { row, slices } = rowSlices.value[rowIndex]!;
       const dirSign = row.direction === 'ltr' ? 1 : -1;
+      const rowTerminalX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
       const isLastRow = rowIndex === rowSlices.value.length - 1;
       const nextRowEntry = !isLastRow ? rowSlices.value[rowIndex + 1] : null;
       const nextRow = nextRowEntry?.row ?? null;
@@ -1601,9 +1602,55 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         let startX = carryStartX ?? xStart;
         carryStartX = null;
 
+        const prevSlice = sliceIndex > 0 ? slices[sliceIndex - 1]! : null;
+        const yPrev = prevSlice ? phaseCenterYForSlice(row, prevSlice, phaseId) : null;
+        let startElbow:
+          | {
+              boundaryX: number;
+              sourceY: number;
+              c1x: number;
+              c2x: number;
+              entryAdj: number;
+            }
+          | null = null;
+        if (prevSlice && yPrev == null) {
+          // Phase starts at this slice boundary. Precompute the elbow so a brand-new
+          // subpath can start on the source lane instead of opening on the target lane
+          // and immediately drawing back into it, which creates a visible bump.
+          const prevIds = pipeIdsForSlice(prevSlice);
+          const currIds = pipeIdsForSlice(slice);
+          const currIndex = currIds.indexOf(phaseId);
+          if (currIndex !== -1) {
+            const isTurnHandoff = nextRow != null && Math.abs(xStart - rowTerminalX) <= 0.01;
+            if (isTurnHandoff) {
+              activeRun = false;
+              incomingTurnY = null;
+              carryStartX = null;
+              break;
+            }
+            const prevOffsets = pipeOffsets(prevIds.length);
+            const sourceIndex = clampNumber(currIndex, 0, Math.max(0, prevOffsets.length - 1));
+            const sourceY = row.centerY + (prevOffsets[sourceIndex] ?? 0);
+            if (Math.abs(sourceY - y) > 0.25) {
+              const boundaryX = xStart;
+              const spanStart = transitionSpanPx(prevSlice, slice);
+              startElbow = {
+                boundaryX,
+                sourceY,
+                c1x: boundaryX + (dirSign * (spanStart * 0.18)),
+                c2x: boundaryX + (dirSign * (spanStart * 0.72)),
+                entryAdj: boundaryX + (dirSign * spanStart)
+              };
+            }
+          }
+        }
+
         if (!activeRun) {
           if (incomingTurnY != null) {
             parts.push(`M ${xStart} ${incomingTurnY}`);
+            activeRun = true;
+          } else if (startElbow) {
+            parts.push(`M ${startElbow.boundaryX} ${startElbow.sourceY}`);
             activeRun = true;
           } else {
             parts.push(`M ${startX} ${y}`);
@@ -1625,29 +1672,9 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           incomingTurnY = null;
         }
 
-        const prevSlice = sliceIndex > 0 ? slices[sliceIndex - 1]! : null;
-        const yPrev = prevSlice ? phaseCenterYForSlice(row, prevSlice, phaseId) : null;
-        if (prevSlice && yPrev == null) {
-          // Phase starts at this slice boundary. Draw a short elbow into the active lane
-          // so starts/ends share the same transition language.
-          const prevIds = pipeIdsForSlice(prevSlice);
-          const currIds = pipeIdsForSlice(slice);
-          const currIndex = currIds.indexOf(phaseId);
-          if (currIndex !== -1) {
-            const prevOffsets = pipeOffsets(prevIds.length);
-            const sourceIndex = clampNumber(currIndex, 0, Math.max(0, prevOffsets.length - 1));
-            const sourceY = row.centerY + (prevOffsets[sourceIndex] ?? 0);
-            if (Math.abs(sourceY - y) > 0.25) {
-              const boundaryX = xStart;
-              const spanStart = transitionSpanPx(prevSlice, slice);
-              const entryAdj = boundaryX + (dirSign * spanStart);
-              const c1x = boundaryX + (dirSign * (spanStart * 0.18));
-              const c2x = boundaryX + (dirSign * (spanStart * 0.72));
-              parts.push(`L ${boundaryX} ${sourceY}`);
-              parts.push(`C ${c1x} ${sourceY}, ${c2x} ${y}, ${entryAdj} ${y}`);
-              startX = entryAdj;
-            }
-          }
+        if (startElbow) {
+          parts.push(`C ${startElbow.c1x} ${startElbow.sourceY}, ${startElbow.c2x} ${y}, ${startElbow.entryAdj} ${y}`);
+          startX = startElbow.entryAdj;
         }
 
         parts.push(`L ${startX} ${y}`);
@@ -1658,6 +1685,16 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
         if (yNext != null && Math.abs(yNext - y) > 0.25) {
           const boundaryX = xEnd;
+          const isTurnHandoff = nextRow != null && Math.abs(boundaryX - rowTerminalX) <= 0.01;
+          if (isTurnHandoff) {
+            // The turn renderer owns the lane change at the row edge. If we emit a row elbow
+            // here too, we create a tiny backtrack/bulge right on the last year tick.
+            parts.push(`L ${xEnd} ${y}`);
+            activeRun = false;
+            incomingTurnY = null;
+            carryStartX = null;
+            break;
+          }
           const span = transitionSpanPx(slice, nextSlice!);
           const endAdj = boundaryX - (dirSign * span);
           const nextAdj = boundaryX + (dirSign * span);
@@ -1682,6 +1719,14 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const targetY = row.centerY + (afterOffsets[targetIndex] ?? 0);
             if (Math.abs(targetY - y) > 0.25) {
               const boundaryX = xEnd;
+              const isTurnHandoff = nextRow != null && Math.abs(boundaryX - rowTerminalX) <= 0.01;
+              if (isTurnHandoff) {
+                parts.push(`L ${xEnd} ${y}`);
+                activeRun = false;
+                incomingTurnY = null;
+                carryStartX = null;
+                break;
+              }
               const spanEnd = transitionSpanPx(slice, nextSlice);
               const endAdj = boundaryX - (dirSign * spanEnd);
               const postAdj = boundaryX + (dirSign * spanEnd);
