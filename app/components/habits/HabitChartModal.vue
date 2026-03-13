@@ -1153,10 +1153,15 @@ const goalLineWidthPx = computed(() => {
   return (plotPadPx.value * 2) + (bars.value.length * barWidthPx.value) + (Math.max(0, bars.value.length - 1) * barGapPx.value);
 });
 
+const showGoalLine = ref(true);
 const hoveredGoalLineKey = ref<string | null>(null);
 const hoveredGoalLineSegment = computed(() => (
   goalLineSegments.value.find((segment) => segment.key === hoveredGoalLineKey.value && segment.hoverable) ?? null
 ));
+
+watch(showGoalLine, (enabled) => {
+  if (!enabled) hoveredGoalLineKey.value = null;
+});
 
 const goalTooltipStyle = computed(() => {
   const segment = hoveredGoalLineSegment.value;
@@ -2154,7 +2159,13 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div class="flex items-end justify-start gap-3">
             <div class="flex flex-col items-start gap-2">
-              <div class="text-xs uppercase tracking-widest">Goal</div>
+              <div class="flex items-center gap-3">
+                <div class="text-xs uppercase tracking-widest">Goal</div>
+                <div class="inline-flex items-center gap-2 rounded-full border border-default/60 bg-muted/20 px-2.5 py-1">
+                  <span class="text-[10px] uppercase tracking-[0.12em] text-muted whitespace-nowrap">Show Goal Line</span>
+                  <USwitch v-model="showGoalLine" size="sm" />
+                </div>
+              </div>
               <div class="text-sm font-medium leading-tight tabular-nums">
                 {{ goalSummaryText ?? '—' }}
               </div>
@@ -2409,7 +2420,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	                    />
 
                       <div
-                        v-if="goalLineSegments.length"
+                        v-if="showGoalLine && goalLineSegments.length"
                         class="pointer-events-none absolute inset-0 z-[2] flex"
                         :class="barJustifyClass"
                       >
@@ -2437,7 +2448,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                       </div>
 
                       <div
-                        v-if="goalLineSegments.length"
+                        v-if="showGoalLine && goalLineSegments.length"
                         class="pointer-events-none absolute inset-0 z-20 flex"
                         :class="barJustifyClass"
                       >
@@ -2466,7 +2477,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                       </div>
 
                       <div
-                        v-if="hoveredGoalLineSegment && goalTooltipStyle"
+                        v-if="showGoalLine && hoveredGoalLineSegment && goalTooltipStyle"
                         class="pointer-events-none absolute z-30 -translate-x-1/2"
                         :style="goalTooltipStyle"
                       >
