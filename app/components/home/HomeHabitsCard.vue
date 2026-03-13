@@ -3,6 +3,7 @@ import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home
 
 const props = defineProps<{
   summary: HomeHabitsSummary;
+  wide?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -45,6 +46,8 @@ const statPillClass = (tone: string) => {
   if (tone === 'success') return 'border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
   return 'border-default/70 bg-default/65 text-muted';
 };
+
+const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summary.dueToday.length === 0);
 </script>
 
 <template>
@@ -100,7 +103,12 @@ const statPillClass = (tone: string) => {
           </div>
         </div>
 
-        <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div
+          class="grid gap-2"
+          :class="isOnTrackMode && wide
+            ? 'md:grid-cols-3 xl:grid-cols-4'
+            : 'md:grid-cols-2 xl:grid-cols-3'"
+        >
           <div
             v-for="item in primarySection.items"
             :key="item.habitId"
@@ -127,7 +135,7 @@ const statPillClass = (tone: string) => {
         </div>
       </section>
 
-      <section v-if="summary.behind.length > 0 || (summary.dueToday.length === 0 && summary.onTrack.length > primarySection.items.length)" class="space-y-3">
+      <section v-if="summary.behind.length > 0 || (summary.dueToday.length === 0 && summary.onTrack.length > primarySection.items.length) || summary.dueToday.length > primarySection.items.length" class="space-y-3">
         <div class="flex flex-wrap gap-2">
           <div
             v-if="summary.behind.length > 0"

@@ -78,6 +78,11 @@ const homeGridClass = computed(() => {
     ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.82fr)]'
     : 'lg:grid-cols-[minmax(0,1.52fr)_minmax(17rem,0.72fr)]';
 });
+const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
+const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
+const hasDueTodayHabits = computed(() => (homePayload.value?.habits.dueTodayCount ?? 0) > 0);
+const showBottomHabitsRow = computed(() => hasHabits.value && !hasDueTodayHabits.value);
+const showWideJournal = computed(() => !hasResurfacing.value);
 
 const saveQuickJournalPatch = async (patch: { text?: string; journalEntry?: string | null; color?: DayColor }) => {
   const current = homePayload.value?.journal;
@@ -208,7 +213,62 @@ const openResurfacingSource = async (sourceKind: string) => {
         </button>
       </header>
 
-      <div class="grid items-start gap-4 xl:gap-4" :class="homeGridClass">
+      <div v-if="showWideJournal" class="space-y-4">
+        <HomeJournalCard
+          :journal="homePayload.journal"
+          :summary-draft="summaryDraft"
+          :saving="quickSavePending"
+          wide
+          @update:summary-draft="handleSummaryDraftUpdate"
+          @save-summary="handleSummarySave"
+          @select-mood="handleMoodSelect"
+          @open-photos="journalModalOpen = true"
+          @open-journal="journalModalOpen = true"
+          @go-to-journal="navigateTo('/app/journal')"
+        />
+
+        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
+          <HomeHabitsCard
+            :summary="homePayload.habits"
+            wide
+            @open-habits="navigateTo('/app/habits')"
+          />
+
+          <HomeAddMemoryCard @open="openAddMemory" />
+        </div>
+      </div>
+
+      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.82fr)]">
+        <HomeJournalCard
+          :journal="homePayload.journal"
+          :summary-draft="summaryDraft"
+          :saving="quickSavePending"
+          @update:summary-draft="handleSummaryDraftUpdate"
+          @save-summary="handleSummarySave"
+          @select-mood="handleMoodSelect"
+          @open-photos="journalModalOpen = true"
+          @open-journal="journalModalOpen = true"
+          @go-to-journal="navigateTo('/app/journal')"
+        />
+
+        <div class="space-y-4">
+          <HomeResurfacingCard
+            :card="homePayload.resurfacing!"
+            @open-source="openResurfacingSource"
+          />
+          <HomeAddMemoryCard @open="openAddMemory" />
+        </div>
+
+        <div class="lg:col-span-2">
+          <HomeHabitsCard
+            :summary="homePayload.habits"
+            wide
+            @open-habits="navigateTo('/app/habits')"
+          />
+        </div>
+      </div>
+
+      <div v-else class="grid items-start gap-4 xl:gap-4" :class="homeGridClass">
         <div class="space-y-4">
           <HomeJournalCard
             :journal="homePayload.journal"
