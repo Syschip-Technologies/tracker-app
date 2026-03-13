@@ -613,8 +613,8 @@ const X_AXIS_TITLE_PX = 34;
 const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX;
 const Y_AXIS_GUTTER_PX = 56;
 const PLOT_TOP_PAD_PX = 10;
-const MIN_BAR_GAP_PX = 2;
-const DEFAULT_BAR_GAP_PX = 2;
+const MIN_BAR_GAP_PX = 5;
+const DEFAULT_BAR_GAP_PX = 5;
 const MAX_BAR_GAP_PX = 64;
 
 const barGapPx = ref(DEFAULT_BAR_GAP_PX);
@@ -1192,10 +1192,11 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
   const r = range.value;
   const n = bars.value.length;
 
-  const dayNum = () => String(parseInt(bar.start.slice(8, 10), 10));
+  const dayOfMonth = parseInt(bar.start.slice(8, 10), 10);
+  const dayNum = () => String(dayOfMonth);
   const endDayNum = () => String(parseInt(bar.end.slice(8, 10), 10));
-  const isFirstOfMonth = bar.start.slice(8, 10) === '01';
   const isWeekStart = isWeekStartKey(bar.start);
+  const isFirstMondayOfMonth = isWeekStartKeyUTC(bar.start, 1) && dayOfMonth <= 7;
   const monthShort = formatMonthShort(bar.start);
   const monthKey = bar.start.slice(0, 7);
   const prevMonthKey = prev?.start.slice(0, 7);
@@ -1206,32 +1207,38 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
   if (unit === 'day' && interval === 1) {
     if (r.kind === 'recent' && r.preset === '1w') {
       // Always keep day numbers on the first row; month (when needed) in a second row.
-      if (bar.index === 0 || monthChanged) return { day: dayNum(), month: monthShort };
+      if (bar.index === 0) return { day: dayNum(), month: isFirstMondayOfMonth ? monthShort : '' };
+      if (isFirstMondayOfMonth) return { day: dayNum(), month: monthShort };
       return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '1m') {
       // 1M is still compact enough to label every day.
-      if (bar.index === 0 || monthChanged) return { day: dayNum(), month: monthShort };
+      if (bar.index === 0) return { day: dayNum(), month: isFirstMondayOfMonth ? monthShort : '' };
+      if (isFirstMondayOfMonth) return { day: dayNum(), month: monthShort };
       return { day: dayNum(), month: '' };
     }
     if (r.kind === 'recent' && r.preset === '3m') {
-      // 3M: show the axis start, month boundaries, and weekly start-day ticks.
-      if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
+      // 3M: show the axis start, first Monday-of-month labels, and weekly start-day ticks.
+      if (bar.index === 0) return { day: dayNum(), month: isFirstMondayOfMonth ? monthShort : '' };
+      if (isFirstMondayOfMonth) return { day: dayNum(), month: monthShort };
       if (isWeekStart) return { day: dayNum(), month: '' };
       return { day: '', month: '' };
     }
     if (n <= 14) {
-      if (bar.index === 0 || monthChanged) return { day: dayNum(), month: monthShort };
+      if (bar.index === 0) return { day: dayNum(), month: isFirstMondayOfMonth ? monthShort : '' };
+      if (isFirstMondayOfMonth) return { day: dayNum(), month: monthShort };
       return { day: dayNum(), month: '' };
     }
     if (n <= 40) {
-      // Approx monthly: label the axis start, month boundaries, and weekly anchors.
-      if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
+      // Approx monthly: label the axis start, first Monday-of-month labels, and weekly anchors.
+      if (bar.index === 0) return { day: dayNum(), month: isFirstMondayOfMonth ? monthShort : '' };
+      if (isFirstMondayOfMonth) return { day: dayNum(), month: monthShort };
       if (isWeekStart) return { day: dayNum(), month: '' };
       return { day: '', month: '' };
     }
-    // 3M+ : show sparse ticks: axis start, month starts, and week starts.
-    if (bar.index === 0 || isFirstOfMonth) return { day: dayNum(), month: monthShort };
+    // 3M+ : show sparse ticks: axis start, first Monday-of-month labels, and week starts.
+    if (bar.index === 0) return { day: dayNum(), month: isFirstMondayOfMonth ? monthShort : '' };
+    if (isFirstMondayOfMonth) return { day: dayNum(), month: monthShort };
     if (isWeekStart) return { day: dayNum(), month: '' };
     return { day: '', month: '' };
   }
@@ -1264,9 +1271,11 @@ const xLabelPartsForBar = (bar: ChartBar, i: number): XLabelParts => {
   if (base.day || base.month) return base;
 
   if (i === 0) {
-    // Match the x-axis two-row convention: day number on first row, month short on second.
+    // Match the x-axis two-row convention without forcing month labels onto day 1.
     if (bar.start === bar.end) {
-      return { day: String(parseInt(bar.start.slice(8, 10), 10)), month: formatMonthShort(bar.start) };
+      const dayOfMonth = parseInt(bar.start.slice(8, 10), 10);
+      const isFirstMondayOfMonth = isWeekStartKeyUTC(bar.start, 1) && dayOfMonth <= 7;
+      return { day: String(dayOfMonth), month: isFirstMondayOfMonth ? formatMonthShort(bar.start) : '' };
     }
     return { day: formatDateCompact(bar.start), month: '' };
   }
