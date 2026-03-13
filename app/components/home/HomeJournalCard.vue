@@ -24,32 +24,30 @@ const moodOptions: Array<{ value: DayColor; label: string; activeClass: string }
 ];
 
 const statusText = computed(() => {
-  if (props.saving) return 'Saving…';
-  if (props.journal.mediaCount > 0 && props.journal.hasJournalEntry) return 'Summary, journal entry and photos saved';
-  if (props.journal.mediaCount > 0) return 'Summary and photos saved';
-  if (props.journal.hasJournalEntry) return 'Summary and journal entry saved';
-  if (props.journal.summary.trim().length > 0) return 'Summary saved';
-  return 'Nothing logged yet';
+  if (props.saving) return 'Saving';
+  if (props.journal.mediaCount > 0 && props.journal.hasJournalEntry) return 'Fully logged';
+  if (props.journal.mediaCount > 0 || props.journal.hasJournalEntry || props.journal.summary.trim().length > 0) return 'Saved';
+  return 'Not started';
 });
 </script>
 
 <template>
   <UCard
     :ui="{
-      root: 'rounded-[1.75rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.48))] shadow-sm',
-      header: 'px-6 pt-6 pb-3 sm:px-7',
-      body: 'px-6 pb-6 sm:px-7',
+      root: 'rounded-[1.2rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.48))] shadow-sm',
+      header: 'px-5 pt-5 pb-2.5 sm:px-6',
+      body: 'px-5 pb-5 sm:px-6',
     }"
   >
     <template #header>
-      <div class="flex items-start justify-between gap-4">
-        <div class="space-y-1">
+      <div class="flex items-center justify-between gap-4">
+        <div class="space-y-0.5">
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Journal</div>
           <div class="text-sm text-toned">{{ journal.dateLabel }}</div>
         </div>
 
         <div class="flex items-center gap-2">
-          <div class="rounded-full border border-default/70 bg-default/70 px-3 py-1 text-xs text-muted">
+          <div class="rounded-full border border-default/70 bg-default/70 px-2.5 py-1 text-[11px] font-medium text-muted">
             {{ statusText }}
           </div>
           <UButton
@@ -64,7 +62,7 @@ const statusText = computed(() => {
       </div>
     </template>
 
-    <div class="space-y-5">
+    <div class="space-y-4">
       <div class="flex flex-wrap items-center gap-2">
         <button
           v-for="option in moodOptions"
@@ -80,15 +78,15 @@ const statusText = computed(() => {
         </button>
       </div>
 
-      <div class="space-y-2">
-        <label class="text-sm font-medium text-default" for="home-summary-input">Day Summary</label>
+      <div class="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-3">
+        <label class="text-sm font-medium text-default md:whitespace-nowrap" for="home-summary-input">Day Summary</label>
         <UTextarea
           id="home-summary-input"
           :model-value="summaryDraft"
-          :rows="3"
+          :rows="1"
           autoresize
           placeholder="What mattered today?"
-          :ui="{ base: 'rounded-2xl border-default/80 bg-default/65 px-4 py-3 text-base shadow-none' }"
+          :ui="{ base: 'min-h-[3.6rem] rounded-[0.95rem] border-default/80 bg-default/65 px-4 py-2.5 text-base shadow-none' }"
           @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
           @blur="emit('saveSummary')"
           @keydown.enter.meta.prevent="emit('saveSummary')"
@@ -96,11 +94,11 @@ const statusText = computed(() => {
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <UButton color="neutral" variant="soft" size="lg" @click="emit('openPhotos')">
-          {{ journal.mediaCount > 0 ? `Manage Photos (${journal.mediaCount})` : 'Add Photos' }}
+        <UButton color="neutral" variant="soft" size="sm" @click="emit('openPhotos')">
+          {{ journal.mediaCount > 0 ? `Photos ${journal.mediaCount}` : 'Add Photos' }}
         </UButton>
-        <UButton color="neutral" variant="soft" size="lg" @click="emit('openJournal')">
-          {{ journal.hasJournalEntry ? 'Edit Journal Entry' : 'Add Journal Entry' }}
+        <UButton color="neutral" variant="soft" size="sm" @click="emit('openJournal')">
+          {{ journal.hasJournalEntry ? 'Edit Journal' : 'Add Journal' }}
         </UButton>
       </div>
     </div>

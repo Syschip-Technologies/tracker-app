@@ -75,8 +75,8 @@ const entryForToday = computed<DayEntry | undefined>(() => {
 
 const homeGridClass = computed(() => {
   return homePayload.value?.resurfacing
-    ? 'lg:grid-cols-[minmax(0,1.32fr)_minmax(22rem,0.88fr)]'
-    : 'lg:grid-cols-[minmax(0,1.55fr)_minmax(20rem,0.72fr)]';
+    ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.82fr)]'
+    : 'lg:grid-cols-[minmax(0,1.52fr)_minmax(17rem,0.72fr)]';
 });
 
 const saveQuickJournalPatch = async (patch: { text?: string; journalEntry?: string | null; color?: DayColor }) => {
@@ -189,11 +189,11 @@ const openResurfacingSource = async (sourceKind: string) => {
       </div>
     </div>
 
-    <div v-else class="mx-auto max-w-6xl space-y-5">
-      <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="space-y-2">
+    <div v-else class="mx-auto max-w-6xl space-y-4">
+      <header class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1.5">
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Do today</div>
-          <h1 class="font-display text-[clamp(2rem,4vw,3rem)] leading-none tracking-tight text-highlighted">
+          <h1 class="font-display text-[clamp(1.9rem,3.6vw,2.85rem)] leading-none tracking-tight text-highlighted">
             Good morning, {{ greetingName }}
           </h1>
         </div>
@@ -201,15 +201,15 @@ const openResurfacingSource = async (sourceKind: string) => {
         <button
           v-if="homePayload.activePhase"
           type="button"
-          class="rounded-full border border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_60%,var(--ui-bg))] px-4 py-2 text-sm font-semibold text-[var(--journal-green-text)]"
+          class="rounded-full border border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_60%,var(--ui-bg))] px-3.5 py-2 text-sm font-semibold text-[var(--journal-green-text)]"
           @click="navigateTo('/app/milestones')"
         >
           {{ homePayload.activePhase.title }}
         </button>
       </header>
 
-      <div class="grid gap-4 xl:gap-5" :class="homeGridClass">
-        <div class="space-y-4 xl:space-y-5">
+      <div class="grid items-start gap-4 xl:gap-4" :class="homeGridClass">
+        <div class="space-y-4">
           <HomeJournalCard
             :journal="homePayload.journal"
             :summary-draft="summaryDraft"
@@ -228,7 +228,7 @@ const openResurfacingSource = async (sourceKind: string) => {
           />
         </div>
 
-        <div class="space-y-4 xl:space-y-5">
+        <div class="space-y-4">
           <HomeResurfacingCard
             v-if="homePayload.resurfacing"
             :card="homePayload.resurfacing"
