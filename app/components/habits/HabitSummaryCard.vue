@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import HabitProgressRing from '~/components/habits/HabitProgressRing.vue';
-import type { HabitCardTone, HabitCardSummary, HabitHistoryItem, HabitPeriodMarker } from '~/components/habits/habitCardModels';
+import type { HabitCardSummary, HabitHistoryItem, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -19,20 +19,14 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
+  if (props.summary.sectionKey === 'due-today') {
+    return 'border-[color:var(--habit-count-warning-bg)] bg-[var(--habit-card-neutral-bg)]';
+  }
+  if (props.summary.sectionKey === 'behind') {
+    return 'border-[color:var(--habit-count-error-bg)] bg-[var(--habit-card-neutral-bg)]';
+  }
   return 'border-default/80 bg-[var(--habit-card-neutral-bg)]';
 });
-
-const showStatusPill = computed(() => ['due-today', 'behind'].includes(props.summary.sectionKey));
-
-const statusPillClass = (tone: HabitCardTone) => {
-  if (tone === 'warning') {
-    return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--habit-pill-warning-text)]';
-  }
-  if (tone === 'error') {
-    return 'border-transparent bg-[var(--journal-red-bg)] text-[var(--ui-text)]';
-  }
-  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
-};
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
   { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
@@ -245,16 +239,6 @@ const openMarker = (marker: HabitPeriodMarker) => {
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="relative min-h-[2.75rem]">
-          <div class="absolute left-0 top-1/2 flex min-w-0 -translate-y-1/2 items-center justify-start" @click.stop>
-            <span
-              v-if="showStatusPill"
-              class="inline-flex min-w-[4rem] h-6 items-center justify-center rounded-full border px-2.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
-              :class="statusPillClass(summary.statusTone)"
-            >
-              {{ summary.statusLabel }}
-            </span>
-          </div>
-
           <div class="flex min-h-[2.75rem] items-center justify-center px-[5.5rem] text-center">
             <UTooltip
               v-if="titleInfoRows.length"
