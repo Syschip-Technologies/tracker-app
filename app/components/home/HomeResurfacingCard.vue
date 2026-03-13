@@ -44,16 +44,16 @@ const ctaLabel = computed(() => {
 <template>
   <UCard
     :ui="{
-      root: 'rounded-[1.2rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.4))] shadow-sm',
-      header: 'px-5 pt-5 pb-2',
-      body: 'px-5 pb-5',
+      root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.48))] shadow-[0_1px_0_rgb(255_255_255_/_0.42)]',
+      header: 'border-b border-default/60 px-5 py-4',
+      body: 'px-5 py-4',
     }"
   >
     <template #header>
-      <div class="space-y-2">
+      <div class="space-y-1.5">
         <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">On This Day</div>
         <div class="flex flex-wrap items-center gap-2 text-xs text-toned">
-          <span class="rounded-full border border-default/70 bg-default/65 px-2.5 py-1 font-semibold">{{ card.badge }}</span>
+          <span class="rounded-full border border-default/70 bg-default/60 px-2.5 py-1 font-semibold">{{ card.badge }}</span>
           <span>{{ card.dateLabel }}</span>
         </div>
       </div>
@@ -67,7 +67,7 @@ const ctaLabel = computed(() => {
     >
       <div
         v-if="card.media"
-        class="overflow-hidden rounded-[0.95rem] border border-default/70 bg-default/60"
+        class="overflow-hidden rounded-[0.75rem] border border-default/65 bg-default/60"
         :class="{
           'md:h-full': isSplitLayout,
           'max-h-44': isLandscapeLayout
@@ -83,14 +83,14 @@ const ctaLabel = computed(() => {
 
       <div class="flex min-w-0 flex-col justify-between gap-3">
         <div class="space-y-2">
-          <h2 class="line-clamp-2 font-display text-[1.25rem] leading-tight text-highlighted">{{ card.headline }}</h2>
+          <h2 class="line-clamp-3 font-display text-[1.22rem] leading-tight text-highlighted">{{ card.headline }}</h2>
           <p v-if="detailText" class="line-clamp-3 text-sm leading-6 text-toned">
             {{ detailText }}
           </p>
           <p v-if="supportingText" class="line-clamp-2 text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ supportingText }}</p>
         </div>
 
-        <div class="flex items-center justify-between gap-3 pt-1">
+        <div class="flex items-center justify-between gap-3 border-t border-default/55 pt-3">
           <div class="text-[11px] uppercase tracking-[0.16em] text-muted">Reflect / reward</div>
           <UButton color="neutral" variant="soft" size="sm" @click="emit('openSource', card.sourceKind)">
             {{ ctaLabel }}
