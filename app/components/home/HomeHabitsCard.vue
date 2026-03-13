@@ -29,27 +29,48 @@ const toneClass = (item: HomeHabitSummaryItem) => {
   if (item.statusTone === 'success') return 'border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
   return 'border-default/70 bg-default/65 text-muted';
 };
+
+const statPills = computed(() => {
+  if (props.summary.totalCount === 0) return [];
+  return [
+    { label: 'Due today', value: props.summary.dueTodayCount, tone: 'warning' },
+    { label: 'On track', value: props.summary.onTrackCount, tone: 'success' },
+    { label: 'Behind', value: props.summary.behindCount, tone: 'error' }
+  ].filter((pill) => pill.value > 0);
+});
+
+const statPillClass = (tone: string) => {
+  if (tone === 'warning') return 'border-transparent bg-[color-mix(in_srgb,var(--journal-yellow-bg)_72%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
+  if (tone === 'error') return 'border-transparent bg-[color-mix(in_srgb,var(--journal-red-bg)_72%,var(--ui-bg))] text-[var(--journal-red-text)]';
+  if (tone === 'success') return 'border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
+  return 'border-default/70 bg-default/65 text-muted';
+};
 </script>
 
 <template>
   <UCard
     :ui="{
-      root: 'rounded-[1.75rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.38))] shadow-sm',
-      header: 'px-6 pt-6 pb-3',
-      body: 'px-6 pb-6',
+      root: 'rounded-[1.2rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.38))] shadow-sm',
+      header: 'px-5 pt-5 pb-3',
+      body: 'px-5 pb-5',
     }"
   >
     <template #header>
-      <div class="flex items-center justify-between gap-4">
-        <div class="space-y-1">
+      <div class="flex items-start justify-between gap-4">
+        <div class="space-y-2">
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Habits</div>
-          <div class="text-sm text-toned">
-            <template v-if="summary.totalCount > 0">
-              {{ summary.dueTodayCount }} due today · {{ summary.onTrackCount }} on track · {{ summary.behindCount }} behind
-            </template>
-            <template v-else>
-              No habits yet
-            </template>
+          <div v-if="summary.totalCount > 0" class="flex flex-wrap gap-2">
+            <div
+              v-for="pill in statPills"
+              :key="pill.label"
+              class="rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
+              :class="statPillClass(pill.tone)"
+            >
+              {{ pill.label }} · {{ pill.value }}
+            </div>
+          </div>
+          <div v-else class="text-sm text-toned">
+            No habits yet
           </div>
         </div>
         <UButton
@@ -65,12 +86,12 @@ const toneClass = (item: HomeHabitSummaryItem) => {
 
     <div v-if="summary.totalCount === 0" class="space-y-4">
       <p class="max-w-sm text-sm leading-6 text-toned">
-        Add a few habits to make Home feel alive. Due-today items and streaks will surface here without turning this into a second habits page.
+        Add habits to get a compact due-today board here.
       </p>
       <UButton color="neutral" variant="soft" @click="emit('openHabits')">Set Up Habits</UButton>
     </div>
 
-    <div v-else class="space-y-5">
+    <div v-else class="space-y-4">
       <section class="space-y-3">
         <div class="flex items-center justify-between gap-3">
           <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-muted">{{ primarySection.title }}</h3>
@@ -79,26 +100,28 @@ const toneClass = (item: HomeHabitSummaryItem) => {
           </div>
         </div>
 
-        <div class="space-y-2">
+        <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
           <div
             v-for="item in primarySection.items"
             :key="item.habitId"
-            class="rounded-2xl border border-default/75 bg-default/55 px-4 py-3"
+            class="rounded-[0.95rem] border border-default/75 bg-default/55 px-3.5 py-3"
           >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0 space-y-1">
-                <div class="truncate text-sm font-semibold text-default">{{ item.title }}</div>
-                <div class="text-xs text-toned">{{ item.cadenceLabel }}</div>
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 space-y-1">
+                  <div class="truncate text-sm font-semibold text-default">{{ item.title }}</div>
+                  <div class="line-clamp-1 text-xs text-toned">{{ item.cadenceLabel }}</div>
+                </div>
+                <div
+                  class="shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]"
+                  :class="toneClass(item)"
+                >
+                  {{ item.statusLabel }}
+                </div>
               </div>
-              <div
-                class="shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
-                :class="toneClass(item)"
-              >
-                {{ item.statusLabel }}
+              <div v-if="item.streak > 0" class="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
+                {{ item.streak }} day streak
               </div>
-            </div>
-            <div v-if="item.streak > 0" class="pt-2 text-xs font-medium text-toned">
-              {{ item.streak }}{{ item.streak === 1 ? '-day' : '-day' }} streak
             </div>
           </div>
         </div>
@@ -117,6 +140,12 @@ const toneClass = (item: HomeHabitSummaryItem) => {
             class="rounded-full border border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--journal-green-text)]"
           >
             More on track: {{ summary.onTrack.length - primarySection.items.length }}
+          </div>
+          <div
+            v-if="summary.dueToday.length > primarySection.items.length"
+            class="rounded-full border border-default/70 bg-default/65 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted"
+          >
+            +{{ summary.dueToday.length - primarySection.items.length }} more due
           </div>
         </div>
       </section>
