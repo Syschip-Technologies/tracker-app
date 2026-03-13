@@ -74,6 +74,7 @@
   --habit-warning-accent: var(--journal-yellow-bg);
   --habit-pill-warning-bg: color-mix(in srgb, var(--habit-warning-accent) 58%, var(--ui-bg));
   --habit-pill-warning-text: var(--ui-color-neutral-950);
+  --habit-card-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 58%, var(--ui-bg));
   --habit-glass-neutral-bg: color-mix(in srgb, var(--ui-bg) 92%, rgb(255 255 255 / 0.6));
   --habit-glass-neutral-border: color-mix(in srgb, var(--ui-border) 72%, rgb(255 255 255 / 0.55));
   --habit-glass-success-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--journal-green-bg) 10%);
@@ -183,6 +184,7 @@
   --habit-warning-accent: var(--journal-yellow-bg);
   --habit-pill-warning-bg: color-mix(in srgb, var(--habit-warning-accent) 72%, var(--ui-bg));
   --habit-pill-warning-text: var(--color-neutral-50);
+  --habit-card-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 44%, var(--ui-bg));
   --habit-glass-neutral-bg: color-mix(in srgb, var(--ui-bg) 92%, rgb(255 255 255 / 0.03));
   --habit-glass-neutral-border: color-mix(in srgb, var(--ui-border) 78%, rgb(255 255 255 / 0.04));
   --habit-glass-success-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--journal-green-bg) 10%);

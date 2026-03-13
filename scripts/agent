@@ -874,10 +874,16 @@ cmd_start() {
 
   local port
   port="$(slot_port "$slot")"
-  local base_url artifacts_dir dev_log_file
+  local base_url artifacts_dir dev_log_file slot_home pw_profile_dir pw_out_dir
   base_url="http://127.0.0.1:$port"
   artifacts_dir="$OPS_DIR/artifacts/$slot"
   dev_log_file="$OPS_DIR/dev_logs/$slot.log"
+  slot_home="$CODEX_HOME_ROOT/$slot"
+  pw_profile_dir="$(playwright_mcp_profile_dir "$slot")"
+  pw_out_dir="$OPS_DIR/artifacts/$slot/pw-mcp/${tid:-unknown}"
+  bootstrap_codex_home "$slot_home"
+  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_out_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_profile_dir" "$pw_out_dir"
   echo ""
   echo "Slot ready:"
   echo "  cd \"$wt_path\""
