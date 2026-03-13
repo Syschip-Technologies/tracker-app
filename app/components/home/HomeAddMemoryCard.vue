@@ -7,7 +7,7 @@ const emit = defineEmits<{
 <template>
   <UCard
     :ui="{
-      root: 'rounded-[1.2rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.36))] shadow-sm',
+      root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.44))] shadow-[0_1px_0_rgb(255_255_255_/_0.38)]',
       body: 'px-4 py-4',
     }"
   >
@@ -22,7 +22,7 @@ const emit = defineEmits<{
         </div>
       </div>
 
-      <div class="space-y-2 rounded-[0.95rem] border border-default/70 bg-default/50 p-3">
+      <div class="space-y-2 rounded-[0.75rem] border border-default/65 bg-default/50 p-3">
         <div class="h-2.5 w-24 rounded-full bg-default/80" />
         <div class="h-8 rounded-[0.8rem] border border-default/70 bg-default/70" />
         <div class="flex items-center gap-2">
@@ -31,7 +31,7 @@ const emit = defineEmits<{
         </div>
       </div>
 
-      <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center justify-between gap-3 border-t border-default/55 pt-3">
         <div class="text-xs uppercase tracking-[0.16em] text-muted">Opens full editor</div>
         <UButton color="neutral" variant="soft" @click="emit('open')">Add</UButton>
       </div>

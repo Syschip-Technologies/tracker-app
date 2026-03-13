@@ -53,24 +53,28 @@ const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summa
 <template>
   <UCard
     :ui="{
-      root: 'rounded-[1.2rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.38))] shadow-sm',
-      header: 'px-5 pt-5 pb-3',
-      body: 'px-5 pb-5',
+      root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.46))] shadow-[0_1px_0_rgb(255_255_255_/_0.4)]',
+      header: 'border-b border-default/60 px-5 py-4',
+      body: 'px-5 py-4',
     }"
   >
     <template #header>
       <div class="flex items-start justify-between gap-4">
-        <div class="space-y-2">
+        <div class="space-y-1.5">
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Habits</div>
-          <div v-if="summary.totalCount > 0" class="flex flex-wrap gap-2">
-            <div
+          <div v-if="summary.totalCount > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-toned">
+            <span
               v-for="pill in statPills"
               :key="pill.label"
-              class="rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"
-              :class="statPillClass(pill.tone)"
+              class="text-[11px] font-semibold uppercase tracking-[0.16em]"
+              :class="{
+                'text-[var(--journal-yellow-text)]': pill.tone === 'warning',
+                'text-[var(--journal-green-text)]': pill.tone === 'success',
+                'text-[var(--journal-red-text)]': pill.tone === 'error'
+              }"
             >
               {{ pill.label }} · {{ pill.value }}
-            </div>
+            </span>
           </div>
           <div v-else class="text-sm text-toned">
             No habits yet
@@ -97,8 +101,8 @@ const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summa
     <div v-else class="space-y-4">
       <section class="space-y-3">
         <div class="flex items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold uppercase tracking-[0.12em] text-muted">{{ primarySection.title }}</h3>
-          <div class="rounded-full border border-default/70 bg-default/65 px-2.5 py-1 text-xs text-muted">
+          <h3 class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">{{ primarySection.title }}</h3>
+          <div class="rounded-full border border-default/70 bg-default/60 px-2.5 py-1 text-xs text-muted">
             {{ primarySection.items.length }}
           </div>
         </div>
@@ -112,7 +116,7 @@ const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summa
           <div
             v-for="item in primarySection.items"
             :key="item.habitId"
-            class="rounded-[0.95rem] border border-default/75 bg-default/55 px-3.5 py-3"
+            class="rounded-[0.8rem] border border-default/65 bg-default/50 px-3.5 py-3"
           >
             <div class="space-y-2">
               <div class="flex items-start justify-between gap-3">
@@ -135,7 +139,7 @@ const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summa
         </div>
       </section>
 
-      <section v-if="summary.behind.length > 0 || (summary.dueToday.length === 0 && summary.onTrack.length > primarySection.items.length) || summary.dueToday.length > primarySection.items.length" class="space-y-3">
+      <section v-if="summary.behind.length > 0 || (summary.dueToday.length === 0 && summary.onTrack.length > primarySection.items.length) || summary.dueToday.length > primarySection.items.length" class="space-y-3 border-t border-default/55 pt-3">
         <div class="flex flex-wrap gap-2">
           <div
             v-if="summary.behind.length > 0"
@@ -151,7 +155,7 @@ const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summa
           </div>
           <div
             v-if="summary.dueToday.length > primarySection.items.length"
-            class="rounded-full border border-default/70 bg-default/65 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted"
+            class="rounded-full border border-default/70 bg-default/60 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted"
           >
             +{{ summary.dueToday.length - primarySection.items.length }} more due
           </div>

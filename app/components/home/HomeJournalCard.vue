@@ -30,36 +30,48 @@ const statusText = computed(() => {
   if (props.journal.mediaCount > 0 || props.journal.hasJournalEntry || props.journal.summary.trim().length > 0) return 'Saved';
   return 'Not started';
 });
+
+const actionButtons = computed(() => ([
+  {
+    key: 'journal',
+    label: props.journal.hasJournalEntry ? 'Edit Journal' : 'Add Journal',
+    onClick: () => emit('openJournal')
+  },
+  {
+    key: 'photos',
+    label: props.journal.mediaCount > 0 ? `Photos ${props.journal.mediaCount}` : 'Add Photos',
+    onClick: () => emit('openPhotos')
+  }
+]));
 </script>
 
 <template>
   <UCard
     :ui="{
-      root: 'rounded-[1.2rem] border-default/70 bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.48))] shadow-sm',
-      header: 'px-5 pt-5 pb-2.5 sm:px-6',
-      body: 'px-5 pb-5 sm:px-6',
+      root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.52))] shadow-[0_1px_0_rgb(255_255_255_/_0.45)]',
+      header: 'border-b border-default/60 px-5 py-4 sm:px-6',
+      body: 'px-5 py-4 sm:px-6',
     }"
   >
     <template #header>
       <div class="flex items-center justify-between gap-4">
-        <div class="space-y-0.5">
+        <div class="space-y-1">
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Journal</div>
-          <div class="text-sm text-toned">{{ journal.dateLabel }}</div>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-toned">
+            <span>{{ journal.dateLabel }}</span>
+            <span class="hidden h-3 w-px bg-default/60 sm:block" />
+            <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{{ statusText }}</span>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <div class="rounded-full border border-default/70 bg-default/70 px-2.5 py-1 text-[11px] font-medium text-muted">
-            {{ statusText }}
-          </div>
-          <UButton
-            icon="i-lucide-arrow-up-right"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            aria-label="Open Journal"
-            @click="emit('goToJournal')"
-          />
-        </div>
+        <UButton
+          icon="i-lucide-arrow-up-right"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          aria-label="Open Journal"
+          @click="emit('goToJournal')"
+        />
       </div>
     </template>
 
@@ -80,40 +92,59 @@ const statusText = computed(() => {
       </div>
 
       <div
-        class="grid gap-2 md:gap-3"
+        class="grid gap-3"
         :class="wide
-          ? 'md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:items-center'
-          : 'md:grid-cols-[auto_minmax(0,1fr)] md:items-center'"
+          ? 'lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end'
+          : ''"
       >
-        <label class="text-sm font-medium text-default md:whitespace-nowrap" for="home-summary-input">Day Summary</label>
-        <UTextarea
-          id="home-summary-input"
-          :model-value="summaryDraft"
-          :rows="1"
-          autoresize
-          placeholder="What mattered today?"
-          :ui="{ base: 'min-h-[3.6rem] rounded-[0.95rem] border-default/80 bg-default/65 px-4 py-2.5 text-base shadow-none' }"
-          @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
-          @blur="emit('saveSummary')"
-          @keydown.enter.meta.prevent="emit('saveSummary')"
-        />
-        <template v-if="wide">
-          <UButton color="neutral" variant="soft" size="sm" @click="emit('openJournal')">
-            {{ journal.hasJournalEntry ? 'Edit Journal' : 'Add Journal' }}
+        <div class="space-y-2">
+          <label class="text-xs font-semibold uppercase tracking-[0.16em] text-muted" for="home-summary-input">Day Summary</label>
+          <UTextarea
+            id="home-summary-input"
+            :model-value="summaryDraft"
+            :rows="1"
+            autoresize
+            placeholder="What mattered today?"
+            :ui="{ base: 'min-h-[3.35rem] rounded-[0.8rem] border-default/70 bg-default/55 px-4 py-2.5 text-base shadow-none' }"
+            @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
+            @blur="emit('saveSummary')"
+            @keydown.enter.meta.prevent="emit('saveSummary')"
+          />
+        </div>
+
+        <div
+          v-if="wide"
+          class="flex flex-wrap gap-2"
+          :class="'lg:flex-col lg:items-stretch'"
+        >
+          <UButton
+            v-for="action in actionButtons"
+            :key="action.key"
+            color="neutral"
+            variant="soft"
+            size="sm"
+            class="justify-center"
+            @click="action.onClick"
+          >
+            {{ action.label }}
           </UButton>
-          <UButton color="neutral" variant="soft" size="sm" @click="emit('openPhotos')">
-            {{ journal.mediaCount > 0 ? `Photos ${journal.mediaCount}` : 'Add Photos' }}
-          </UButton>
-        </template>
+        </div>
       </div>
 
-      <div v-if="!wide" class="flex flex-wrap items-center gap-3">
-        <UButton color="neutral" variant="soft" size="sm" @click="emit('openPhotos')">
-          {{ journal.mediaCount > 0 ? `Photos ${journal.mediaCount}` : 'Add Photos' }}
-        </UButton>
-        <UButton color="neutral" variant="soft" size="sm" @click="emit('openJournal')">
-          {{ journal.hasJournalEntry ? 'Edit Journal' : 'Add Journal' }}
-        </UButton>
+      <div v-if="wide" class="flex items-center justify-end">
+        <div class="text-[11px] uppercase tracking-[0.16em] text-muted">Quick capture</div>
+      </div>
+
+      <div v-else class="flex items-center justify-between gap-3 border-t border-default/55 pt-3">
+        <div class="text-[11px] uppercase tracking-[0.16em] text-muted">Quick capture</div>
+        <div class="flex items-center gap-2">
+          <UButton color="neutral" variant="soft" size="sm" @click="emit('openJournal')">
+            {{ actionButtons[0]?.label }}
+          </UButton>
+          <UButton color="neutral" variant="soft" size="sm" @click="emit('openPhotos')">
+            {{ actionButtons[1]?.label }}
+          </UButton>
+        </div>
       </div>
     </div>
   </UCard>
