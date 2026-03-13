@@ -7,7 +7,9 @@ set -euo pipefail
 #   1) If $AGENT exists, use it.
 #   2) Else, prefer slot + ticket identity (for example "w1-T0016") when it can
 #      be inferred from the slot path / branch.
-#   3) Else, assign and persist "AGENT-<5digits>" per terminal (TTY), reusing it
+#   3) Else, prefer the root dev/planner checkout identity when on the main
+#      repo checkout (for example "dev-root").
+#   4) Else, assign and persist "AGENT-<5digits>" per terminal (TTY), reusing it
 #      for all runs from that terminal session.
 
 # --- resolve repo root (so cache lives inside this repo, not globally) ---
@@ -74,6 +76,13 @@ detect_agent() {
   # If only the ticket is known, keep it deterministic rather than random.
   if [[ -n "$ticket_id" ]]; then
     echo "agent-${ticket_id}"
+    return
+  fi
+
+  # Main repo checkout on the dev branch should identify as the root/dev agent
+  # rather than falling back to a random legacy AGENT-xxxxx value.
+  if [[ "$REPO_ROOT" != */_slots/* && "$current_branch" == "dev" ]]; then
+    echo "dev-root"
     return
   fi
 
