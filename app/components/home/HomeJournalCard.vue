@@ -6,6 +6,7 @@ const props = defineProps<{
   journal: HomeJournalCardModel;
   summaryDraft: string;
   saving?: boolean;
+  wide?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -78,7 +79,12 @@ const statusText = computed(() => {
         </button>
       </div>
 
-      <div class="grid gap-2 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-3">
+      <div
+        class="grid gap-2 md:gap-3"
+        :class="wide
+          ? 'md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:items-center'
+          : 'md:grid-cols-[auto_minmax(0,1fr)] md:items-center'"
+      >
         <label class="text-sm font-medium text-default md:whitespace-nowrap" for="home-summary-input">Day Summary</label>
         <UTextarea
           id="home-summary-input"
@@ -91,9 +97,17 @@ const statusText = computed(() => {
           @blur="emit('saveSummary')"
           @keydown.enter.meta.prevent="emit('saveSummary')"
         />
+        <template v-if="wide">
+          <UButton color="neutral" variant="soft" size="sm" @click="emit('openJournal')">
+            {{ journal.hasJournalEntry ? 'Edit Journal' : 'Add Journal' }}
+          </UButton>
+          <UButton color="neutral" variant="soft" size="sm" @click="emit('openPhotos')">
+            {{ journal.mediaCount > 0 ? `Photos ${journal.mediaCount}` : 'Add Photos' }}
+          </UButton>
+        </template>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
+      <div v-if="!wide" class="flex flex-wrap items-center gap-3">
         <UButton color="neutral" variant="soft" size="sm" @click="emit('openPhotos')">
           {{ journal.mediaCount > 0 ? `Photos ${journal.mediaCount}` : 'Add Photos' }}
         </UButton>
