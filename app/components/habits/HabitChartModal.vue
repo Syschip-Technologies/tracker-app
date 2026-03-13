@@ -610,7 +610,7 @@ const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_LABELS_PX = 68;
 const X_AXIS_TITLE_PX = 34;
-const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX;
+const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX - 14;
 const Y_AXIS_GUTTER_PX = 56;
 const PLOT_TOP_PAD_PX = 10;
 const MIN_BAR_GAP_PX = 5;
@@ -1245,6 +1245,13 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
 
   // Weekly cadence: month boundaries are the cleanest.
   if (unit === 'week' && interval === 1) {
+    if (r.kind === 'calendar') {
+      const isFirstWeekOfMonth = dayOfMonth <= 7;
+      if (bar.index === 0) return { day: dayNum(), month: isFirstWeekOfMonth ? monthShort : '' };
+      if (isFirstWeekOfMonth) return { day: dayNum(), month: monthShort };
+      return { day: dayNum(), month: '' };
+    }
+
     // Show explicit week ranges so the x-axis reads as real periods.
     const startMonth = formatMonthShort(bar.start);
     const endMonth = formatMonthShort(bar.end);
