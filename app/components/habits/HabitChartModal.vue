@@ -608,8 +608,8 @@ const bars = computed<ChartBar[]>(() => {
 
 const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
-const X_AXIS_LABELS_PX = 58;
-const X_AXIS_TITLE_PX = 28;
+const X_AXIS_LABELS_PX = 68;
+const X_AXIS_TITLE_PX = 34;
 const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX;
 const Y_AXIS_GUTTER_PX = 56;
 const PLOT_TOP_PAD_PX = 10;
@@ -2158,16 +2158,17 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div class="flex items-end justify-start gap-3">
-            <div class="flex flex-col items-start gap-2">
-              <div class="flex items-start gap-4">
+            <div class="flex items-start gap-5">
+              <div class="flex flex-col items-start gap-2">
                 <div class="text-xs uppercase tracking-widest">Goal</div>
-                <div class="flex flex-col items-start gap-1.5">
-                  <div class="text-xs uppercase tracking-widest text-muted">Show Goal Line</div>
-                  <USwitch v-model="showGoalLine" size="sm" />
+                <div class="text-sm font-medium leading-tight tabular-nums">
+                  {{ goalSummaryText ?? '—' }}
                 </div>
               </div>
-              <div class="text-sm font-medium leading-tight tabular-nums">
-                {{ goalSummaryText ?? '—' }}
+
+              <div class="flex flex-col items-start gap-2">
+                <div class="text-xs uppercase tracking-widest">Show Goal Line</div>
+                <USwitch v-model="showGoalLine" size="sm" />
               </div>
             </div>
           </div>
@@ -2534,13 +2535,13 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                 class="shrink-0 overflow-x-auto overflow-y-hidden"
                 :style="{ height: `${X_AXIS_LABELS_PX}px` }"
               >
-                <div class="min-w-full h-full">
+                <div class="min-w-full h-full pt-2 pb-3">
                   <div
                     class="w-fit min-w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
                     :style="{ '--bar-gap': `${barGapPx}px` }"
                   >
-                    <div class="h-full flex flex-col justify-end">
-                      <div class="mt-1.5">
+                    <div class="h-full flex flex-col">
+                      <div>
                         <div class="w-full flex" :class="barJustifyClass">
                           <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
                             <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
@@ -2582,7 +2583,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
           </div>
 
           <div
-            class="flex items-start justify-center pt-2 text-center text-xs uppercase tracking-widest text-wrap"
+            class="flex items-start justify-center pt-3 text-center text-xs uppercase tracking-widest text-wrap"
             :style="{ height: `${X_AXIS_TITLE_PX}px` }"
           >
             {{ axisTitles.x }}
