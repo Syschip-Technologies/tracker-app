@@ -5,7 +5,9 @@ set -euo pipefail
 # Creates one atomic commit of current changes, respecting .gitignore.
 # Agent identity resolution:
 #   1) If $AGENT exists, use it.
-#   2) Else, assign and persist "AGENT-<5digits>" per terminal (TTY), reusing it
+#   2) Else, prefer slot + ticket identity (for example "w1-T0016") when it can
+#      be inferred from the slot path / branch.
+#   3) Else, assign and persist "AGENT-<5digits>" per terminal (TTY), reusing it
 #      for all runs from that terminal session.
 
 # --- resolve repo root (so cache lives inside this repo, not globally) ---
@@ -37,21 +39,41 @@ detect_agent() {
     return
   fi
 
-  # Prefer a stable, human-meaningful id inside slot paths (e.g. "w1").
+  local slot_name=""
+  local current_branch=""
+  local ticket_id=""
+
+  current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+
+  # Prefer a stable, human-meaningful slot id inside slot paths (e.g. "w1").
   if [[ "$REPO_ROOT" =~ /_slots/(w[0-9]+)$ ]]; then
-    echo "${BASH_REMATCH[1]}"
+    slot_name="${BASH_REMATCH[1]}"
+  fi
+
+  # Fall back to the slot base branch if needed.
+  if [[ -z "$slot_name" && "$current_branch" =~ ^slot-ws/(w[0-9]+)$ ]]; then
+    slot_name="${BASH_REMATCH[1]}"
+  fi
+
+  if [[ "$current_branch" =~ ^agent/(T[0-9]+)$ ]]; then
+    ticket_id="${BASH_REMATCH[1]}"
+  fi
+
+  # Best available deterministic identity: slot + ticket.
+  if [[ -n "$slot_name" && -n "$ticket_id" ]]; then
+    echo "${slot_name}-${ticket_id}"
     return
   fi
 
-  # If not in a slot path, prefer a deterministic branch-derived identity.
-  local current_branch
-  current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-  if [[ "$current_branch" =~ ^slot-ws/(w[0-9]+)$ ]]; then
-    echo "${BASH_REMATCH[1]}"
+  # If only the slot is known, keep that stable human-readable fallback.
+  if [[ -n "$slot_name" ]]; then
+    echo "$slot_name"
     return
   fi
-  if [[ "$current_branch" =~ ^agent/(T[0-9]+)$ ]]; then
-    echo "agent-${BASH_REMATCH[1]}"
+
+  # If only the ticket is known, keep it deterministic rather than random.
+  if [[ -n "$ticket_id" ]]; then
+    echo "agent-${ticket_id}"
     return
   fi
 
