@@ -610,7 +610,7 @@ const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_LABELS_PX = 68;
 const X_AXIS_TITLE_PX = 34;
-const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX - 14;
+const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX - 15;
 const Y_AXIS_GUTTER_PX = 56;
 const PLOT_TOP_PAD_PX = 10;
 const MIN_BAR_GAP_PX = 5;
@@ -2094,7 +2094,7 @@ watch(fetchWindowFromTo, async (next, prev) => {
     await ensureWindowEntriesLoaded(habit, next);
   }
   await nextTick();
-  recomputeBarLayout();
+  recomputeLayout();
   if (offset.value === 0) await scrollToEnd();
 });
 
@@ -2104,7 +2104,7 @@ watch(
     if (!isOpen.value) return;
     if (next === prev) return;
     await nextTick();
-    recomputeBarLayout();
+    recomputeLayout();
   },
   { flush: 'post' }
 );
