@@ -19,7 +19,7 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
-  return 'border-default/80 bg-[var(--habit-glass-neutral-bg)]';
+  return 'border-default/80 bg-[var(--habit-card-neutral-bg)]';
 });
 
 const showStatusPill = computed(() => ['due-today', 'behind'].includes(props.summary.sectionKey));
