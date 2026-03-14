@@ -610,7 +610,7 @@ const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_LABELS_PX = 68;
 const X_AXIS_TITLE_PX = 34;
-const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX - 15;
+const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX - 14;
 const Y_AXIS_GUTTER_PX = 56;
 const PLOT_TOP_PAD_PX = 10;
 const MIN_BAR_GAP_PX = 5;
@@ -630,11 +630,13 @@ const layoutLockUntilMs = ref(0);
 
 const scrollCenterX = ref(0);
 const scrollLeftPx = ref(0);
+const scrollViewportWidthPx = ref(0);
 const updateScrollCenterX = () => {
   if (!import.meta.client) return;
   const el = scrollEl.value;
   if (!el) return;
   scrollLeftPx.value = el.scrollLeft;
+  scrollViewportWidthPx.value = el.clientWidth;
   scrollCenterX.value = el.scrollLeft + el.clientWidth / 2;
 };
 
@@ -740,8 +742,11 @@ const recomputeBarLayout = () => {
   if (!viewportEl || !varsEl || n <= 1) {
     barGapPx.value = DEFAULT_BAR_GAP_PX;
     barJustify.value = 'center';
+    scrollViewportWidthPx.value = viewportEl?.clientWidth ?? 0;
     return;
   }
+
+  scrollViewportWidthPx.value = viewportEl.clientWidth;
 
   const cs = getComputedStyle(varsEl);
   const gridEl = varsEl.querySelector('.grid.grid-flow-col') as HTMLElement | null;
@@ -1151,6 +1156,18 @@ const goalLineSegments = computed<GoalLineSegment[]>(() => {
 const goalLineWidthPx = computed(() => {
   if (!bars.value.length) return 0;
   return (plotPadPx.value * 2) + (bars.value.length * barWidthPx.value) + (Math.max(0, bars.value.length - 1) * barGapPx.value);
+});
+
+const xAxisTitleTrackWidthPx = computed(() => {
+  if (barJustify.value === 'start') {
+    return Math.max(scrollViewportWidthPx.value, 0);
+  }
+  return goalLineWidthPx.value || Math.max(scrollViewportWidthPx.value, 0);
+});
+
+const xAxisTitleTrackStyle = computed(() => {
+  const width = xAxisTitleTrackWidthPx.value;
+  return width > 0 ? { width: `${width}px` } : {};
 });
 
 const showGoalLine = ref(true);
@@ -2599,10 +2616,21 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
           </div>
 
           <div
-            class="flex items-start justify-center pt-3 text-center text-xs uppercase tracking-widest text-wrap"
-            :style="{ height: `${X_AXIS_TITLE_PX}px` }"
+            class="grid items-start gap-2"
+            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
           >
-            {{ axisTitles.x }}
+            <div />
+            <div />
+            <div class="min-w-0 pt-3" :style="{ height: `${X_AXIS_TITLE_PX}px` }">
+              <div class="flex w-full" :class="barJustifyClass">
+                <div
+                  class="shrink-0 text-center text-xs uppercase tracking-widest text-wrap"
+                  :style="xAxisTitleTrackStyle"
+                >
+                  {{ axisTitles.x }}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </UCard>
