@@ -534,14 +534,14 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
 @container (max-width: 420px) {
   .habit-title {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.2rem;
   }
 }
 
 @container (max-width: 360px) {
   .habit-title {
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.15rem;
   }
 }
