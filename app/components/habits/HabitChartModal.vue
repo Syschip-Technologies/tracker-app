@@ -782,6 +782,8 @@ const recomputeBarLayout = () => {
     barGapPx.value = DEFAULT_BAR_GAP_PX;
     barJustify.value = 'center';
     scrollViewportWidthPx.value = viewportEl?.clientWidth ?? 0;
+    if (viewportEl && viewportEl.scrollLeft !== 0) viewportEl.scrollLeft = 0;
+    scrollLeftPx.value = 0;
     return;
   }
 
@@ -809,6 +811,7 @@ const recomputeBarLayout = () => {
   if (available < minContentWidth) {
     barGapPx.value = MIN_BAR_GAP_PX;
     barJustify.value = 'start';
+    updateScrollCenterX();
     return;
   }
 
@@ -816,6 +819,10 @@ const recomputeBarLayout = () => {
   const gap = Math.min(MAX_BAR_GAP_PX, Math.max(MIN_BAR_GAP_PX, Math.floor(gapFill)));
   barGapPx.value = gap;
   barJustify.value = 'center';
+  // Keep the centered mode anchored; stale scrollLeft from previous wide ranges
+  // shifts bars/ticks left while axis title remains centered.
+  if (viewportEl.scrollLeft !== 0) viewportEl.scrollLeft = 0;
+  scrollLeftPx.value = 0;
 
   // Guard: if we still overflow after layout (e.g. due to CSS rounding / padding),
   // clamp to the minimum gap before allowing horizontal scrolling.
@@ -828,8 +835,11 @@ const recomputeBarLayout = () => {
         barGapPx.value = MIN_BAR_GAP_PX;
         barJustify.value = 'start';
       }
+      updateScrollCenterX();
     });
+    return;
   }
+  updateScrollCenterX();
 };
 
 const barJustifyClass = computed(() => (barJustify.value === 'start' ? 'justify-start' : 'justify-center'));
