@@ -78,6 +78,7 @@ const offset = ref(0);
 const scrollEl = ref<HTMLElement | null>(null);
 const xAxisTrackGridEl = ref<HTMLElement | null>(null);
 const plotTrackGridEl = ref<HTMLElement | null>(null);
+const plotColumnEl = ref<HTMLElement | null>(null);
 const plotEl = ref<HTMLElement | null>(null);
 const hoveredBarIndex = ref<number | null>(null);
 
@@ -632,8 +633,9 @@ const layoutLockUntilMs = ref(0);
 
 const scrollLeftPx = ref(0);
 const scrollViewportWidthPx = ref(0);
-const xAxisTrackViewportLeftPx = ref(0);
+const xAxisTrackColumnLeftPx = ref(0);
 const xAxisTrackMeasuredWidthPx = ref(0);
+const plotTrackLeftWithinPlotPx = ref(0);
 const yAxisLabelsEl = ref<HTMLElement | null>(null);
 const yAxisLabelGutterWidthPx = ref(0);
 const updateScrollCenterX = () => {
@@ -646,18 +648,21 @@ const updateScrollCenterX = () => {
 
 const updateXAxisTrackMetrics = () => {
   if (!import.meta.client) return;
-  const viewportEl = scrollEl.value;
   const trackEl = plotTrackGridEl.value ?? xAxisTrackGridEl.value;
-  if (!viewportEl || !trackEl) {
-    xAxisTrackViewportLeftPx.value = 0;
+  const plotColumnRect = plotColumnEl.value?.getBoundingClientRect() ?? null;
+  const plotInner = plotEl.value?.querySelector(':scope > div.relative') as HTMLElement | null;
+  const plotInnerRect = plotInner?.getBoundingClientRect() ?? null;
+  if (!trackEl) {
+    xAxisTrackColumnLeftPx.value = 0;
     xAxisTrackMeasuredWidthPx.value = 0;
+    plotTrackLeftWithinPlotPx.value = 0;
     return;
   }
 
-  const viewportRect = viewportEl.getBoundingClientRect();
   const trackRect = trackEl.getBoundingClientRect();
-  xAxisTrackViewportLeftPx.value = Math.max(0, trackRect.left - viewportRect.left);
+  xAxisTrackColumnLeftPx.value = plotColumnRect ? Math.max(0, trackRect.left - plotColumnRect.left) : 0;
   xAxisTrackMeasuredWidthPx.value = trackRect.width;
+  plotTrackLeftWithinPlotPx.value = plotInnerRect ? Math.max(0, trackRect.left - plotInnerRect.left) : 0;
 };
 
 watchEffect((onCleanup) => {
@@ -1246,7 +1251,7 @@ const goalLineWidthPx = computed(() => {
 const xAxisTrackOffsetPx = computed(() => {
   if (barJustify.value === 'start') return 0;
   return xAxisTrackMeasuredWidthPx.value > 0
-    ? xAxisTrackViewportLeftPx.value
+    ? xAxisTrackColumnLeftPx.value
     : Math.max(0, (scrollViewportWidthPx.value - goalLineWidthPx.value) / 2);
 });
 
@@ -1279,7 +1284,7 @@ watch(showGoalLine, (enabled) => {
 const goalTooltipStyle = computed(() => {
   const segment = hoveredGoalLineSegment.value;
   if (!segment) return null;
-  const trackOffset = xAxisTrackOffsetPx.value;
+  const trackOffset = plotTrackLeftWithinPlotPx.value;
   const segmentCenterX = trackOffset + ((segment.x1 + segment.x2) / 2);
   const visibleLeft = scrollLeftPx.value;
   const visibleRight = scrollLeftPx.value + scrollViewportWidthPx.value;
@@ -2537,7 +2542,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 	            </div>
 
             <!-- Plot + x-axis labels -->
-            <div class="flex h-full flex-col min-w-0" :style="{ height: `${chartTotalHeight}px` }">
+            <div ref="plotColumnEl" class="flex h-full flex-col min-w-0" :style="{ height: `${chartTotalHeight}px` }">
               <!-- Plot (scroll-linked to x-axis scroller below) -->
               <div
                 class="min-w-0 overflow-hidden"
