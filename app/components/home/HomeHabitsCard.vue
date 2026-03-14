@@ -62,18 +62,19 @@ const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summa
       <div class="flex items-start justify-between gap-4">
         <div class="space-y-1.5">
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Habits</div>
-          <div v-if="summary.totalCount > 0" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-toned">
+          <div v-if="summary.totalCount > 0" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-toned">
             <span
               v-for="pill in statPills"
               :key="pill.label"
-              class="text-[11px] font-semibold uppercase tracking-[0.16em]"
+              class="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.15em]"
               :class="{
                 'text-[var(--journal-yellow-text)]': pill.tone === 'warning',
                 'text-[var(--journal-green-text)]': pill.tone === 'success',
                 'text-[var(--journal-red-text)]': pill.tone === 'error'
               }"
             >
-              {{ pill.label }} · {{ pill.value }}
+              <span class="tabular-nums">{{ pill.value }}</span>
+              <span class="opacity-70">{{ pill.label }}</span>
             </span>
           </div>
           <div v-else class="text-sm text-toned">
@@ -121,8 +122,8 @@ const isOnTrackMode = computed(() => props.summary.totalCount > 0 && props.summa
             <div class="space-y-2">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0 space-y-1">
-                  <div class="truncate text-sm font-semibold text-default">{{ item.title }}</div>
-                  <div class="line-clamp-1 text-xs text-toned">{{ item.cadenceLabel }}</div>
+                  <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+                  <div class="text-xs text-toned">{{ item.cadenceLabel }}</div>
                 </div>
                 <div
                   class="shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]"

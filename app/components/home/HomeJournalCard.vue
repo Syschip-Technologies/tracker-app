@@ -18,10 +18,10 @@ const emit = defineEmits<{
   goToJournal: [];
 }>();
 
-const moodOptions: Array<{ value: DayColor; label: string; activeClass: string }> = [
-  { value: 'green', label: 'Great', activeClass: 'border-transparent bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]' },
-  { value: 'yellow', label: 'Okay', activeClass: 'border-transparent bg-[var(--journal-yellow-bg)] text-[var(--journal-yellow-text)]' },
-  { value: 'red', label: 'Challenging', activeClass: 'border-transparent bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]' }
+const moodOptions: Array<{ value: DayColor; label: string; icon: string; activeClass: string }> = [
+  { value: 'green', label: 'Great', icon: '✦', activeClass: 'border-transparent bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]' },
+  { value: 'yellow', label: 'Okay', icon: '◐', activeClass: 'border-transparent bg-[var(--journal-yellow-bg)] text-[var(--journal-yellow-text)]' },
+  { value: 'red', label: 'Challenging', icon: '◈', activeClass: 'border-transparent bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]' }
 ];
 
 const statusText = computed(() => {
@@ -60,7 +60,10 @@ const actionButtons = computed(() => ([
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-toned">
             <span>{{ journal.dateLabel }}</span>
             <span class="hidden h-3 w-px bg-default/60 sm:block" />
-            <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{{ statusText }}</span>
+            <span
+              class="text-[11px] font-semibold uppercase tracking-[0.14em]"
+              :class="statusText === 'Not started' ? 'text-muted/70' : statusText === 'Fully logged' ? 'text-[var(--journal-green-text)]' : 'text-muted'"
+            >{{ statusText }}</span>
           </div>
         </div>
 
@@ -81,12 +84,13 @@ const actionButtons = computed(() => ([
           v-for="option in moodOptions"
           :key="option.value"
           type="button"
-          class="rounded-full border px-3 py-1.5 text-sm font-medium transition"
+          class="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition"
           :class="journal.color === option.value
             ? option.activeClass
             : 'border-default/80 bg-default/70 text-muted hover:border-default hover:text-default'"
           @click="emit('selectMood', option.value)"
         >
+          <span class="text-[10px] leading-none opacity-80">{{ option.icon }}</span>
           {{ option.label }}
         </button>
       </div>
