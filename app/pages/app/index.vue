@@ -198,7 +198,7 @@ const openResurfacingSource = async (sourceKind: string) => {
 </script>
 
 <template>
-  <section class="px-3 pt-7 pb-8 sm:px-8 lg:px-10">
+  <section class="px-3 pt-6 pb-8 sm:px-8 lg:px-10">
     <div v-if="homeError && !homePayload" class="mx-auto max-w-6xl">
       <UAlert color="error" variant="soft" :title="homeError" />
     </div>
@@ -215,18 +215,15 @@ const openResurfacingSource = async (sourceKind: string) => {
     </div>
 
     <div v-else class="mx-auto max-w-6xl space-y-5">
-      <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="space-y-1.5">
-          <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Do today</div>
-          <h1 class="font-display text-[clamp(1.9rem,3.6vw,2.85rem)] leading-none tracking-tight text-highlighted">
-            {{ greetingPhrase }}, {{ greetingName }}
-          </h1>
-        </div>
+      <header class="flex flex-wrap items-end justify-between gap-3 pb-1">
+        <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
+          {{ greetingPhrase }}, {{ greetingName }}
+        </h1>
 
         <button
           v-if="homePayload.activePhase"
           type="button"
-          class="rounded-full border px-3.5 py-2 text-sm font-semibold transition-opacity hover:opacity-80"
+          class="rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
           :style="activePhaseStyle"
           @click="navigateTo('/app/milestones')"
         >
