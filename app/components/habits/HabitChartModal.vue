@@ -1200,6 +1200,12 @@ const goalLineWidthPx = computed(() => {
   return (plotPadPx.value * 2) + (bars.value.length * barWidthPx.value) + (Math.max(0, bars.value.length - 1) * barGapPx.value);
 });
 
+const xAxisTrackOffsetPx = computed(() => (
+  barJustify.value === 'center'
+    ? Math.max(0, (scrollViewportWidthPx.value - goalLineWidthPx.value) / 2)
+    : 0
+));
+
 const xAxisTitleTrackWidthPx = computed(() => {
   if (barJustify.value === 'start') {
     return Math.max(scrollViewportWidthPx.value, 0);
@@ -1209,7 +1215,11 @@ const xAxisTitleTrackWidthPx = computed(() => {
 
 const xAxisTitleTrackStyle = computed(() => {
   const width = xAxisTitleTrackWidthPx.value;
-  return width > 0 ? { width: `${width}px` } : {};
+  if (width <= 0) return {};
+  return {
+    width: `${width}px`,
+    marginLeft: `${xAxisTrackOffsetPx.value}px`
+  };
 });
 
 const showGoalLine = ref(true);
@@ -1225,11 +1235,12 @@ watch(showGoalLine, (enabled) => {
 const goalTooltipStyle = computed(() => {
   const segment = hoveredGoalLineSegment.value;
   if (!segment) return null;
-  const segmentCenterX = (segment.x1 + segment.x2) / 2;
+  const trackOffset = xAxisTrackOffsetPx.value;
+  const segmentCenterX = trackOffset + ((segment.x1 + segment.x2) / 2);
   const visibleLeft = scrollLeftPx.value;
   const visibleRight = scrollLeftPx.value + scrollViewportWidthPx.value;
-  const contentLeft = plotPadPx.value;
-  const contentRight = Math.max(plotPadPx.value, goalLineWidthPx.value - plotPadPx.value);
+  const contentLeft = trackOffset + plotPadPx.value;
+  const contentRight = Math.max(contentLeft, trackOffset + goalLineWidthPx.value - plotPadPx.value);
   const centerX = scrollViewportWidthPx.value > 0
     ? Math.min(
         Math.max(segmentCenterX, Math.max(contentLeft, visibleLeft + 16)),
@@ -2673,7 +2684,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
             <div />
             <div />
             <div class="min-w-0 pt-3" :style="{ height: `${X_AXIS_TITLE_PX}px` }">
-              <div class="flex w-full" :class="barJustifyClass">
+              <div class="w-full">
                 <div
                   class="shrink-0 text-center text-xs uppercase tracking-widest text-wrap"
                   :style="xAxisTitleTrackStyle"
