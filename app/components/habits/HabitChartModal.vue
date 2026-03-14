@@ -628,16 +628,16 @@ const chartTotalHeight = computed(() => chartHeight.value + X_AXIS_LABELS_PX);
 // visible reflow/flicker. Lock chart height briefly so we only settle once.
 const layoutLockUntilMs = ref(0);
 
-const scrollCenterX = ref(0);
 const scrollLeftPx = ref(0);
 const scrollViewportWidthPx = ref(0);
+const yAxisLabelsEl = ref<HTMLElement | null>(null);
+const yAxisLabelGutterWidthPx = ref(0);
 const updateScrollCenterX = () => {
   if (!import.meta.client) return;
   const el = scrollEl.value;
   if (!el) return;
   scrollLeftPx.value = el.scrollLeft;
   scrollViewportWidthPx.value = el.clientWidth;
-  scrollCenterX.value = el.scrollLeft + el.clientWidth / 2;
 };
 
 watchEffect((onCleanup) => {
@@ -734,6 +734,45 @@ const detachPlotResizeObserver = () => {
   }
 };
 
+let yAxisLabelsResizeObserver: ResizeObserver | null = null;
+const updateYAxisLabelGutterWidth = () => {
+  if (!import.meta.client) return;
+  yAxisLabelGutterWidthPx.value = Math.ceil(yAxisLabelsEl.value?.getBoundingClientRect().width ?? 0);
+};
+
+const attachYAxisLabelsResizeObserver = () => {
+  if (!import.meta.client) return;
+  const el = yAxisLabelsEl.value;
+  if (!el) return;
+  if (!('ResizeObserver' in window)) {
+    updateYAxisLabelGutterWidth();
+    return;
+  }
+
+  if (!yAxisLabelsResizeObserver) {
+    yAxisLabelsResizeObserver = new ResizeObserver(() => {
+      updateYAxisLabelGutterWidth();
+    });
+  }
+
+  try {
+    yAxisLabelsResizeObserver.disconnect();
+    yAxisLabelsResizeObserver.observe(el);
+    updateYAxisLabelGutterWidth();
+  } catch {
+    // no-op
+  }
+};
+
+const detachYAxisLabelsResizeObserver = () => {
+  if (!yAxisLabelsResizeObserver) return;
+  try {
+    yAxisLabelsResizeObserver.disconnect();
+  } catch {
+    // no-op
+  }
+};
+
 const recomputeBarLayout = () => {
   if (!import.meta.client) return;
   const viewportEl = scrollEl.value;
@@ -797,6 +836,9 @@ const barJustifyClass = computed(() => (barJustify.value === 'start' ? 'justify-
 const plotTranslateStyle = computed(() => ({
   transform: `translateX(${-scrollLeftPx.value}px)`,
   willChange: 'transform'
+}));
+const axisGridStyle = computed(() => ({
+  gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px ${Math.max(0, yAxisLabelGutterWidthPx.value)}px minmax(0, 1fr)`
 }));
 
 const recomputeChartHeight = () => {
@@ -1183,10 +1225,17 @@ watch(showGoalLine, (enabled) => {
 const goalTooltipStyle = computed(() => {
   const segment = hoveredGoalLineSegment.value;
   if (!segment) return null;
-  const centerX = Math.min(
-    Math.max(scrollCenterX.value, plotPadPx.value),
-    Math.max(plotPadPx.value, goalLineWidthPx.value - plotPadPx.value)
-  );
+  const segmentCenterX = (segment.x1 + segment.x2) / 2;
+  const visibleLeft = scrollLeftPx.value;
+  const visibleRight = scrollLeftPx.value + scrollViewportWidthPx.value;
+  const contentLeft = plotPadPx.value;
+  const contentRight = Math.max(plotPadPx.value, goalLineWidthPx.value - plotPadPx.value);
+  const centerX = scrollViewportWidthPx.value > 0
+    ? Math.min(
+        Math.max(segmentCenterX, Math.max(contentLeft, visibleLeft + 16)),
+        Math.min(contentRight, visibleRight - 16)
+      )
+    : Math.min(Math.max(segmentCenterX, contentLeft), contentRight);
   return {
     left: `${centerX}px`,
     top: `${Math.min(chartHeight.value - 8, segment.tooltipY + 8)}px`
@@ -2006,6 +2055,7 @@ watch(
       recomputeLayout();
       attachChartResizeObserver();
       attachPlotResizeObserver();
+      attachYAxisLabelsResizeObserver();
       if (import.meta.client) {
         window.addEventListener('resize', recomputeLayout, { passive: true });
       }
@@ -2084,6 +2134,7 @@ watch(
     window.removeEventListener('resize', recomputeLayout);
     detachChartResizeObserver();
     detachPlotResizeObserver();
+    detachYAxisLabelsResizeObserver();
   }
 );
 
@@ -2397,7 +2448,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
           <div
             class="grid gap-2 flex-1 min-h-0"
             :class="initializing ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'"
-            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
+            :style="axisGridStyle"
           >
 		            <!-- Y axis title gutter -->
 		            <div class="relative" :style="{ height: `${chartTotalHeight}px` }">
@@ -2412,7 +2463,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 		            </div>
 
 	            <!-- Y axis tick labels -->
-	            <div class="relative pr-2" :style="{ height: `${chartTotalHeight}px` }">
+	            <div ref="yAxisLabelsEl" class="relative pr-2" :style="{ height: `${chartTotalHeight}px` }">
 	              <div class="invisible pointer-events-none select-none text-right text-[11px] text-muted tabular-nums">
 	                <div v-for="tick in yTicks" :key="`y-measure-${tick}`">
 	                  {{ formatAxisValue(tick) }}
@@ -2617,7 +2668,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
           <div
             class="grid items-start gap-2"
-            :style="{ gridTemplateColumns: `${Y_AXIS_GUTTER_PX}px auto 1fr` }"
+            :style="axisGridStyle"
           >
             <div />
             <div />
