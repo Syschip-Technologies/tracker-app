@@ -77,6 +77,7 @@ const offset = ref(0);
 
 const scrollEl = ref<HTMLElement | null>(null);
 const xAxisTrackGridEl = ref<HTMLElement | null>(null);
+const plotTrackGridEl = ref<HTMLElement | null>(null);
 const plotEl = ref<HTMLElement | null>(null);
 const hoveredBarIndex = ref<number | null>(null);
 
@@ -646,7 +647,7 @@ const updateScrollCenterX = () => {
 const updateXAxisTrackMetrics = () => {
   if (!import.meta.client) return;
   const viewportEl = scrollEl.value;
-  const trackEl = xAxisTrackGridEl.value;
+  const trackEl = plotTrackGridEl.value ?? xAxisTrackGridEl.value;
   if (!viewportEl || !trackEl) {
     xAxisTrackViewportLeftPx.value = 0;
     xAxisTrackMeasuredWidthPx.value = 0;
@@ -2637,7 +2638,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
 	                    <div class="relative z-10 h-full flex items-end">
 	                      <div class="w-full flex items-end" :class="barJustifyClass">
-	                        <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
+	                        <div ref="plotTrackGridEl" class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] items-end h-full pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
 	                          <div
 	                            v-for="(bar, i) in bars"
 	                            :key="`${bar.start}-${bar.end}`"
@@ -2723,6 +2724,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
 
           <div
             class="grid items-start gap-2"
+            :class="initializing ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'"
             :style="axisGridStyle"
           >
             <div />
