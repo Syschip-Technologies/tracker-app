@@ -1262,12 +1262,11 @@ const xAxisTitleTrackWidthPx = computed(() => {
   return xAxisTrackMeasuredWidthPx.value || goalLineWidthPx.value || Math.max(scrollViewportWidthPx.value, 0);
 });
 
-const xAxisTitleTrackStyle = computed(() => {
+const xAxisTitleAnchorStyle = computed(() => {
   const width = xAxisTitleTrackWidthPx.value;
-  if (width <= 0) return {};
+  if (width <= 0) return { left: '50%' };
   return {
-    width: `${width}px`,
-    marginLeft: `${xAxisTrackOffsetPx.value}px`
+    left: `${xAxisTrackOffsetPx.value + (width / 2)}px`
   };
 });
 
@@ -2735,10 +2734,10 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
             <div />
             <div />
             <div class="min-w-0 pt-3" :style="{ height: `${X_AXIS_TITLE_PX}px` }">
-              <div class="w-full">
+              <div class="relative h-full w-full">
                 <div
-                  class="shrink-0 text-center text-xs uppercase tracking-widest text-wrap"
-                  :style="xAxisTitleTrackStyle"
+                  class="absolute top-0 -translate-x-1/2 text-center text-xs uppercase tracking-widest whitespace-nowrap"
+                  :style="xAxisTitleAnchorStyle"
                 >
                   {{ axisTitles.x }}
                 </div>
