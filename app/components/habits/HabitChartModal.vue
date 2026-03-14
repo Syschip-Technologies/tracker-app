@@ -76,6 +76,7 @@ const range = ref<ChartRange>({ kind: 'recent', preset: '3m' });
 const offset = ref(0);
 
 const scrollEl = ref<HTMLElement | null>(null);
+const xAxisTrackGridEl = ref<HTMLElement | null>(null);
 const plotEl = ref<HTMLElement | null>(null);
 const hoveredBarIndex = ref<number | null>(null);
 
@@ -630,6 +631,8 @@ const layoutLockUntilMs = ref(0);
 
 const scrollLeftPx = ref(0);
 const scrollViewportWidthPx = ref(0);
+const xAxisTrackViewportLeftPx = ref(0);
+const xAxisTrackMeasuredWidthPx = ref(0);
 const yAxisLabelsEl = ref<HTMLElement | null>(null);
 const yAxisLabelGutterWidthPx = ref(0);
 const updateScrollCenterX = () => {
@@ -640,13 +643,33 @@ const updateScrollCenterX = () => {
   scrollViewportWidthPx.value = el.clientWidth;
 };
 
+const updateXAxisTrackMetrics = () => {
+  if (!import.meta.client) return;
+  const viewportEl = scrollEl.value;
+  const trackEl = xAxisTrackGridEl.value;
+  if (!viewportEl || !trackEl) {
+    xAxisTrackViewportLeftPx.value = 0;
+    xAxisTrackMeasuredWidthPx.value = 0;
+    return;
+  }
+
+  const viewportRect = viewportEl.getBoundingClientRect();
+  const trackRect = trackEl.getBoundingClientRect();
+  xAxisTrackViewportLeftPx.value = Math.max(0, trackRect.left - viewportRect.left);
+  xAxisTrackMeasuredWidthPx.value = trackRect.width;
+};
+
 watchEffect((onCleanup) => {
   if (!import.meta.client) return;
   const el = scrollEl.value;
   if (!el) return;
-  const handler = () => updateScrollCenterX();
+  const handler = () => {
+    updateScrollCenterX();
+    updateXAxisTrackMetrics();
+  };
   el.addEventListener('scroll', handler, { passive: true });
   updateScrollCenterX();
+  updateXAxisTrackMetrics();
   onCleanup(() => {
     el.removeEventListener('scroll', handler);
   });
@@ -1210,17 +1233,18 @@ const goalLineWidthPx = computed(() => {
   return (plotPadPx.value * 2) + (bars.value.length * barWidthPx.value) + (Math.max(0, bars.value.length - 1) * barGapPx.value);
 });
 
-const xAxisTrackOffsetPx = computed(() => (
-  barJustify.value === 'center'
-    ? Math.max(0, (scrollViewportWidthPx.value - goalLineWidthPx.value) / 2)
-    : 0
-));
+const xAxisTrackOffsetPx = computed(() => {
+  if (barJustify.value === 'start') return 0;
+  return xAxisTrackMeasuredWidthPx.value > 0
+    ? xAxisTrackViewportLeftPx.value
+    : Math.max(0, (scrollViewportWidthPx.value - goalLineWidthPx.value) / 2);
+});
 
 const xAxisTitleTrackWidthPx = computed(() => {
   if (barJustify.value === 'start') {
     return Math.max(scrollViewportWidthPx.value, 0);
   }
-  return goalLineWidthPx.value || Math.max(scrollViewportWidthPx.value, 0);
+  return xAxisTrackMeasuredWidthPx.value || goalLineWidthPx.value || Math.max(scrollViewportWidthPx.value, 0);
 });
 
 const xAxisTitleTrackStyle = computed(() => {
@@ -1266,6 +1290,7 @@ const goalTooltipStyle = computed(() => {
 const recomputeLayout = () => {
   recomputeChartHeight();
   recomputeBarLayout();
+  nextTick(() => updateXAxisTrackMetrics());
 };
 
 type XLabelParts = { day: string; month: string };
@@ -2648,7 +2673,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                     <div class="h-full flex flex-col">
                       <div>
                         <div class="w-full flex" :class="barJustifyClass">
-                          <div class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
+                          <div ref="xAxisTrackGridEl" class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
                             <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
                               <div
                                 v-if="monthBoundaries[i]"
