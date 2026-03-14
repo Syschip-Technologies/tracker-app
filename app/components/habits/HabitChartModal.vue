@@ -801,7 +801,7 @@ const recomputeBarLayout = () => {
   const viewportEl = scrollEl.value;
   const varsEl = plotEl.value;
   const n = bars.value.length;
-  if (!viewportEl || !varsEl || n <= 1) {
+  if (!viewportEl || !varsEl) {
     barGapPx.value = DEFAULT_BAR_GAP_PX;
     barJustify.value = 'center';
     scrollViewportWidthPx.value = viewportEl?.clientWidth ?? 0;
@@ -826,6 +826,15 @@ const recomputeBarLayout = () => {
 
   barWidthPx.value = barW;
   plotPadPx.value = plotPad;
+
+  if (n <= 1) {
+    barGapPx.value = DEFAULT_BAR_GAP_PX;
+    barJustify.value = 'center';
+    if (viewportEl.scrollLeft !== 0) viewportEl.scrollLeft = 0;
+    scrollLeftPx.value = 0;
+    updateXAxisTrackMetrics();
+    return;
+  }
 
   const available = Math.max(0, viewportEl.clientWidth - padL - padR);
   const barOnlyWidth = n * barW;
