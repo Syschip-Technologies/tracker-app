@@ -91,7 +91,7 @@ const ctaLabel = computed(() => {
         </div>
 
         <div class="flex items-center justify-between gap-3 border-t border-default/55 pt-3">
-          <div class="text-[11px] uppercase tracking-[0.16em] text-muted">Reflect / reward</div>
+          <div class="text-[11px] uppercase tracking-[0.16em] text-muted">Revisit</div>
           <UButton color="neutral" variant="soft" size="sm" @click="emit('openSource', card.sourceKind)">
             {{ ctaLabel }}
           </UButton>

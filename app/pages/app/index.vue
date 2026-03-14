@@ -56,6 +56,26 @@ const greetingName = computed(() => {
   return 'there';
 });
 
+const greetingPhrase = computed(() => {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+});
+
+const safeColorKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'violet';
+
+const activePhaseStyle = computed(() => {
+  const key = homePayload.value?.activePhase?.colorKey;
+  if (!key) return {};
+  const safe = safeColorKey(key);
+  return {
+    background: `color-mix(in srgb, var(--ui-color-${safe}-500) 18%, var(--ui-bg))`,
+    color: `var(--ui-color-${safe}-400)`,
+    borderColor: `color-mix(in srgb, var(--ui-color-${safe}-500) 35%, transparent)`
+  };
+});
+
 const entryForToday = computed<DayEntry | undefined>(() => {
   const existing = journalData.getDay(todayKey);
   if (existing) return existing;
@@ -178,7 +198,7 @@ const openResurfacingSource = async (sourceKind: string) => {
 </script>
 
 <template>
-  <section class="px-3 py-5 sm:px-8 lg:px-10">
+  <section class="px-3 pt-7 pb-8 sm:px-8 lg:px-10">
     <div v-if="homeError && !homePayload" class="mx-auto max-w-6xl">
       <UAlert color="error" variant="soft" :title="homeError" />
     </div>
@@ -194,19 +214,20 @@ const openResurfacingSource = async (sourceKind: string) => {
       </div>
     </div>
 
-    <div v-else class="mx-auto max-w-6xl space-y-4">
+    <div v-else class="mx-auto max-w-6xl space-y-5">
       <header class="flex flex-wrap items-start justify-between gap-3">
         <div class="space-y-1.5">
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Do today</div>
           <h1 class="font-display text-[clamp(1.9rem,3.6vw,2.85rem)] leading-none tracking-tight text-highlighted">
-            Good morning, {{ greetingName }}
+            {{ greetingPhrase }}, {{ greetingName }}
           </h1>
         </div>
 
         <button
           v-if="homePayload.activePhase"
           type="button"
-          class="rounded-full border border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_60%,var(--ui-bg))] px-3.5 py-2 text-sm font-semibold text-[var(--journal-green-text)]"
+          class="rounded-full border px-3.5 py-2 text-sm font-semibold transition-opacity hover:opacity-80"
+          :style="activePhaseStyle"
           @click="navigateTo('/app/milestones')"
         >
           {{ homePayload.activePhase.title }}
