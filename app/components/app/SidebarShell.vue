@@ -183,14 +183,13 @@ watch(current, () => {
 // (moved declarations above)
 
 const activeView = computed(() => pendingView.value ?? current.value);
-
-const viewButtonClass = (view: string) => {
-  const base = 'aspect-square w-full flex-col justify-center gap-2 rounded-xl border px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
-  if (activeView.value === view) {
-    return `${base} border-primary bg-primary text-inverted shadow-md ring-1 ring-inset ring-primary/25 hover:-translate-y-px hover:bg-primary/90 hover:text-inverted hover:shadow-lg`;
+useHead({
+  htmlAttrs: {
+    'data-app-view': computed(() => activeView.value)
   }
-  return `${base} border-default/80 bg-default/70 text-default hover:-translate-y-px hover:border-primary/35 hover:bg-primary/10 hover:text-primary hover:shadow-md dark:hover:border-primary/45 dark:hover:bg-primary/15 dark:hover:text-primary`;
-};
+});
+
+const viewButtonClass = 'sidebar-view-card aspect-square w-full flex-col justify-center gap-2 rounded-xl border px-3 py-3 text-center shadow-sm transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/60';
 
 const sidebarStyle = computed(() => {
   const width = `${sidebarWidth.value}px`;
@@ -353,10 +352,12 @@ watch(sidebarWidth, () => {
           <UButton
             variant="ghost"
             color="neutral"
-            :class="viewButtonClass('home')"
+            :class="viewButtonClass"
             size="md"
             to="/app"
             class="rounded-md"
+            data-view="home"
+            :data-active="activeView === 'home' ? 'true' : 'false'"
             @click="pendingView='home'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
@@ -367,10 +368,12 @@ watch(sidebarWidth, () => {
           <UButton
             variant="ghost"
             color="neutral"
-            :class="viewButtonClass('journal')"
+            :class="viewButtonClass"
             size="md"
             to="/app/journal"
             class="rounded-md"
+            data-view="journal"
+            :data-active="activeView === 'journal' ? 'true' : 'false'"
             @click="pendingView='journal'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
@@ -381,10 +384,12 @@ watch(sidebarWidth, () => {
           <UButton
             variant="ghost"
             color="neutral"
-            :class="viewButtonClass('habits')"
+            :class="viewButtonClass"
             size="md"
             to="/app/habits"
             class="rounded-md"
+            data-view="habits"
+            :data-active="activeView === 'habits' ? 'true' : 'false'"
             @click="pendingView='habits'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
@@ -395,10 +400,12 @@ watch(sidebarWidth, () => {
           <UButton
             variant="ghost"
             color="neutral"
-            :class="viewButtonClass('milestones')"
+            :class="viewButtonClass"
             size="md"
             to="/app/milestones"
             class="rounded-md"
+            data-view="milestones"
+            :data-active="activeView === 'milestones' ? 'true' : 'false'"
             @click="pendingView='milestones'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">

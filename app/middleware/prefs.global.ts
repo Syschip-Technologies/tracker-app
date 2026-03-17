@@ -24,6 +24,15 @@ function getCookieValue(source: string, name: string): string | null {
   }
 }
 
+function routeViewFromPath(path: string | undefined): 'home' | 'journal' | 'habits' | 'milestones' {
+  const resolved = path || '';
+  if (resolved === '/app' || resolved === '/app/') return 'home';
+  if (resolved.startsWith('/app/journal')) return 'journal';
+  if (resolved.startsWith('/app/habits')) return 'habits';
+  if (resolved.startsWith('/app/milestones')) return 'milestones';
+  return 'home';
+}
+
 export default defineNuxtRouteMiddleware(() => {
   if (!import.meta.server) {
     return;
@@ -41,6 +50,7 @@ export default defineNuxtRouteMiddleware(() => {
   if (neutral) {
     htmlAttrs['data-neutral'] = neutral;
   }
+  htmlAttrs['data-app-view'] = routeViewFromPath(useRequestURL().pathname);
 
   const style: Record<string, string> = {};
 
