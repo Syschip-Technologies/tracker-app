@@ -557,6 +557,45 @@ body {
   transform: translateX(8px);
 }
 
+.sidebar-view-card {
+  border-color: color-mix(in srgb, var(--ui-border) 80%, transparent);
+  background: color-mix(in srgb, var(--ui-bg) 70%, var(--ui-bg-muted));
+  color: var(--ui-text);
+}
+
+.sidebar-view-card:hover {
+  border-color: color-mix(in srgb, var(--ui-primary) 35%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-bg));
+  color: var(--ui-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08);
+}
+
+.dark .sidebar-view-card:hover {
+  border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary) 15%, var(--ui-bg));
+}
+
+.sidebar-view-card[data-active="true"],
+:root[data-app-view="home"] .sidebar-view-card[data-view="home"],
+:root[data-app-view="journal"] .sidebar-view-card[data-view="journal"],
+:root[data-app-view="habits"] .sidebar-view-card[data-view="habits"],
+:root[data-app-view="milestones"] .sidebar-view-card[data-view="milestones"] {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 18%, transparent);
+}
+
+.sidebar-view-card[data-active="true"]:hover,
+:root[data-app-view="home"] .sidebar-view-card[data-view="home"]:hover,
+:root[data-app-view="journal"] .sidebar-view-card[data-view="journal"]:hover,
+:root[data-app-view="habits"] .sidebar-view-card[data-view="habits"]:hover,
+:root[data-app-view="milestones"] .sidebar-view-card[data-view="milestones"]:hover {
+  background: color-mix(in srgb, var(--ui-primary) 90%, black 4%);
+  color: var(--ui-primary-foreground);
+}
+
 /* Utility: prevent wrapping in specific sidebar labels */
 .nowrap {
   white-space: nowrap;
