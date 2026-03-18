@@ -87,7 +87,7 @@ const ctaLabel = computed(() => {
             color="neutral"
             variant="soft"
             size="sm"
-            class="h-10 min-w-[9.75rem] justify-center"
+            class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
             trailing-icon="i-lucide-arrow-up-right"
             @click="emit('openSource', card.sourceKind)"
           >
