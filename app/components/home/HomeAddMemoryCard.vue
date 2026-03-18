@@ -94,7 +94,7 @@ const saveStatus = computed(() => {
           color="primary"
           variant="solid"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
+          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
           :disabled="saving || !titleDraft.trim()"
           @click="emit('save')"
         >
@@ -104,7 +104,7 @@ const saveStatus = computed(() => {
           color="neutral"
           variant="soft"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
+          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('addDetails')"
         >

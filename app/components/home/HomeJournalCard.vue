@@ -123,7 +123,7 @@ const outlineClass = (v: DayColor) => {
             v-for="option in moodOptions"
             :key="option.value"
             type="button"
-            class="min-w-[5.9rem] rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
+            class="inline-flex h-9 min-w-[5.9rem] items-center justify-center rounded-full px-4 text-xs font-semibold transition-colors duration-150"
             :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
             @click="emit('selectMood', option.value)"
           >
@@ -149,7 +149,7 @@ const outlineClass = (v: DayColor) => {
           color="primary"
           variant="solid"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
+          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
           :disabled="saveState === 'saving'"
           @click="emit('save')"
         >
@@ -159,7 +159,7 @@ const outlineClass = (v: DayColor) => {
           color="neutral"
           variant="soft"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
+          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('openDetails')"
         >
