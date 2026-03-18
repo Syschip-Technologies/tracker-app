@@ -44,12 +44,16 @@ const ctaLabel = computed(() => {
     }"
   >
     <template #header>
-      <div class="flex items-center gap-2.5">
-        <!-- Timeframe badge -->
-        <span class="rounded-full border border-default/60 bg-default/50 px-2.5 py-0.5 text-[11px] font-semibold text-toned">
-          {{ card.badge }}
-        </span>
-        <span class="text-xs text-muted">{{ card.dateLabel }}</span>
+      <div class="flex items-start justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="text-sm font-semibold tracking-wide text-default">On This Day</h2>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="rounded-full border border-default/60 bg-default/50 px-2.5 py-0.5 text-[11px] font-semibold text-toned">
+              {{ card.badge }}
+            </span>
+            <span class="text-xs text-muted">{{ card.dateLabel }}</span>
+          </div>
+        </div>
       </div>
     </template>
 
@@ -73,7 +77,7 @@ const ctaLabel = computed(() => {
 
       <div class="flex min-w-0 flex-col justify-between gap-3">
         <div class="space-y-1.5">
-          <h2 class="font-display text-[1.25rem] leading-snug text-highlighted">{{ card.headline }}</h2>
+          <h3 class="font-display text-[1.25rem] leading-snug text-highlighted">{{ card.headline }}</h3>
           <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>

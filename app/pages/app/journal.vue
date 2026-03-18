@@ -21,6 +21,12 @@ const {
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
 const { data, meta, dataReady, loadData, getDay, upsertDay, setData } = useJournalData();
+const route = useRoute();
+const router = useRouter();
+const {
+  journalDetailsDraft,
+  clearJournalDetailsDraft
+} = useHomeComposerDrafts();
 
 const { year, month, showMonths, setAvailableYears } = useJournalScope();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
@@ -29,6 +35,7 @@ const today = todayKey();
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
 const pendingGoToDay = ref<string | null>(null);
+const handledHomeComposeKey = ref<string | null>(null);
 
 // Accordion expansion state keyed by YYYY-MM
 const expandedMonths = ref<Set<string>>(new Set());
@@ -99,6 +106,27 @@ const handleCardClick = (dateKey: string) => {
   selectedEntry.value = dateKey;
   modalOpen.value = true;
 };
+
+const modalEntry = computed<DayEntry | undefined>(() => {
+  if (!selectedEntry.value) return undefined;
+
+  const existing = getDay(selectedEntry.value);
+  const draft = journalDetailsDraft.value;
+  if (!draft || draft.dateKey !== selectedEntry.value) {
+    return existing;
+  }
+
+  return {
+    date: selectedEntry.value,
+    text: draft.text,
+    journalEntry: draft.journalEntry ?? existing?.journalEntry ?? '',
+    color: draft.color,
+    completedHabits: existing?.completedHabits ?? [],
+    mediaCount: existing?.mediaCount ?? 0,
+    createdAt: existing?.createdAt ?? null,
+    updatedAt: existing?.updatedAt ?? null
+  };
+});
 
 const openDayFromSidebar = async (dateKey: string) => {
   const normalized = dateKey.trim();
@@ -501,6 +529,32 @@ onBeforeUnmount(() => {
   }
 });
 
+const clearHomeComposeQuery = async () => {
+  const nextQuery = { ...route.query };
+  delete nextQuery.compose;
+  delete nextQuery.modal;
+  delete nextQuery.date;
+  await router.replace({ query: nextQuery });
+};
+
+watch(
+  () => [route.query.compose, route.query.modal, route.query.date] as const,
+  async ([compose, modal, date]) => {
+    if (compose !== 'home' || modal !== 'journal' || typeof date !== 'string' || !date) {
+      handledHomeComposeKey.value = null;
+      return;
+    }
+
+    const key = `${compose}:${modal}:${date}`;
+    if (handledHomeComposeKey.value === key) return;
+    handledHomeComposeKey.value = key;
+
+    await openDayFromSidebar(date);
+    await clearHomeComposeQuery();
+  },
+  { immediate: true }
+);
+
 // Watch for layout changes and scroll to bottom if mode is 'recent'
 watch(journalLayout, async () => {
   if (mode.value === 'recent') {
@@ -532,6 +586,7 @@ watch(dataReady, async (ready) => {
 
 const handleModalClose = () => {
   modalOpen.value = false;
+  clearJournalDetailsDraft();
 };
 
 const handleModalSave = async (patch: Partial<DayEntry>) => {
@@ -545,6 +600,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   try {
     await upsertDay(dateKey, patch);
     setStatus('Saved');
+    clearJournalDetailsDraft();
   } catch (err) {
     setStatus('Error saving');
     console.error('Failed to save:', err);
@@ -733,7 +789,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
       <JournalModal
         v-model:is-open="modalOpen"
         :date-key="selectedEntry || today"
-        :entry="selectedEntry ? getDay(selectedEntry) : undefined"
+        :entry="modalEntry"
         @close="handleModalClose"
         @save="handleModalSave"
       />

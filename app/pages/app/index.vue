@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DayColor, DayEntry } from '~~/lib/domain/appData';
+import type { DayColor } from '~~/lib/domain/appData';
 
 definePageMeta({ appView: 'home' });
 
@@ -13,38 +13,30 @@ const todayKey = [
 const supabaseUser = useSupabaseUser();
 const {
   payload: homePayload,
-  loading: homeLoading,
   error: homeError,
   refresh: refreshHome,
   patchJournal: patchHomeJournal
 } = useHomeData();
-const journalData = useJournalData();
+const { upsertDay } = useJournalData();
+const { createEvent } = useMilestonesData();
 const {
-  phases: milestonePhases,
-  dataReady: milestonesReady,
-  load: loadMilestones,
-  createEvent
-} = useMilestonesData();
+  setJournalDetailsDraft,
+  setMemoryDetailsDraft
+} = useHomeComposerDrafts();
 
-const journalModalOpen = ref(false);
-const eventModalOpen = ref(false);
-const quickSavePending = ref(false);
+const quickJournalPending = ref(false);
 const summaryDraft = ref('');
-const isEditingSummary = ref(false);
+const moodDraft = ref<DayColor>('neutral');
+const journalDraftInitialized = ref(false);
+const homeClientReady = ref(false);
 
-watch(
-  () => homePayload.value?.journal.summary,
-  (value) => {
-    if (isEditingSummary.value) return;
-    summaryDraft.value = value ?? '';
-  },
-  { immediate: true }
-);
+const quickMemoryPending = ref(false);
+const memoryTitleDraft = ref('');
+const memoryDateDraft = ref(todayKey);
 
 onMounted(() => {
+  homeClientReady.value = true;
   void refreshHome({ force: true }).catch(() => {});
-  void journalData.loadData({ silent: true, range: { from: todayKey, to: todayKey } }).catch(() => {});
-  void loadMilestones({ silent: true }).catch(() => {});
 });
 
 const greetingName = computed(() => {
@@ -63,6 +55,15 @@ const greetingPhrase = computed(() => {
   return 'Good evening';
 });
 
+const headerDateLabel = computed(() => {
+  const date = new Date(`${todayKey}T00:00:00`);
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric'
+  }).format(date);
+});
+
 const safeColorKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'violet';
 
 const activePhaseStyle = computed(() => {
@@ -76,22 +77,27 @@ const activePhaseStyle = computed(() => {
   };
 });
 
-const entryForToday = computed<DayEntry | undefined>(() => {
-  const existing = journalData.getDay(todayKey);
-  if (existing) return existing;
-  const payload = homePayload.value?.journal;
-  if (!payload) return undefined;
-  return {
-    date: todayKey,
-    text: payload.summary,
-    journalEntry: payload.journalEntry,
-    color: payload.color,
-    completedHabits: [],
-    mediaCount: payload.mediaCount,
-    createdAt: null,
-    updatedAt: null
-  };
+const persistedJournalSummary = computed(() => homePayload.value?.journal.summary ?? '');
+const persistedJournalColor = computed<DayColor>(() => homePayload.value?.journal.color ?? 'neutral');
+const isJournalDirty = computed(() =>
+  summaryDraft.value !== persistedJournalSummary.value || moodDraft.value !== persistedJournalColor.value
+);
+const journalSaveState = computed<'saved' | 'unsaved' | 'saving'>(() => {
+  if (quickJournalPending.value) return 'saving';
+  return isJournalDirty.value ? 'unsaved' : 'saved';
 });
+
+watch(
+  () => [persistedJournalSummary.value, persistedJournalColor.value] as const,
+  ([summary, color]) => {
+    if (!journalDraftInitialized.value || !isJournalDirty.value) {
+      summaryDraft.value = summary;
+      moodDraft.value = color;
+      journalDraftInitialized.value = true;
+    }
+  },
+  { immediate: true }
+);
 
 const homeGridClass = computed(() => {
   return homePayload.value?.resurfacing
@@ -104,84 +110,88 @@ const hasDueTodayHabits = computed(() => (homePayload.value?.habits.dueTodayCoun
 const showBottomHabitsRow = computed(() => hasHabits.value && !hasDueTodayHabits.value);
 const showWideJournal = computed(() => !hasResurfacing.value);
 
-const saveQuickJournalPatch = async (patch: { text?: string; journalEntry?: string | null; color?: DayColor }) => {
-  const current = homePayload.value?.journal;
-  if (!current) return;
-
-  const merged = {
-    text: patch.text ?? summaryDraft.value,
-    journalEntry: patch.journalEntry === undefined ? current.journalEntry : patch.journalEntry,
-    color: patch.color ?? current.color
-  };
-
-  quickSavePending.value = true;
-  try {
-    await journalData.upsertDay(todayKey, merged);
-    patchHomeJournal({
-      summary: merged.text,
-      journalEntry: merged.journalEntry,
-      color: merged.color
-    });
-  } finally {
-    quickSavePending.value = false;
-  }
-};
-
 const handleSummaryDraftUpdate = (value: string) => {
-  isEditingSummary.value = true;
   summaryDraft.value = value;
 };
 
-const handleSummarySave = async () => {
-  isEditingSummary.value = false;
-  await saveQuickJournalPatch({ text: summaryDraft.value });
+const handleMoodSelect = (value: DayColor) => {
+  moodDraft.value = value;
 };
 
-const handleMoodSelect = async (value: DayColor) => {
-  await saveQuickJournalPatch({ color: value });
+const handleJournalSave = async () => {
+  const current = homePayload.value?.journal;
+  if (!current) return;
+
+  quickJournalPending.value = true;
+  try {
+    await upsertDay(todayKey, {
+      text: summaryDraft.value,
+      journalEntry: current.journalEntry,
+      color: moodDraft.value
+    });
+    patchHomeJournal({
+      summary: summaryDraft.value,
+      journalEntry: current.journalEntry,
+      color: moodDraft.value
+    });
+  } finally {
+    quickJournalPending.value = false;
+  }
 };
 
-const handleJournalModalSave = async (patch: Partial<DayEntry>) => {
-  await journalData.upsertDay(todayKey, patch);
-  patchHomeJournal({
-    summary: patch.text,
-    journalEntry: patch.journalEntry,
-    color: patch.color,
-    mediaCount: patch.mediaCount
+const openJournalDetails = async () => {
+  setJournalDetailsDraft({
+    dateKey: todayKey,
+    text: summaryDraft.value,
+    color: moodDraft.value,
+    journalEntry: homePayload.value?.journal.journalEntry ?? null
   });
-  await refreshHome({ force: true, silent: true });
+
+  await navigateTo({
+    path: '/app/journal',
+    query: {
+      compose: 'home',
+      modal: 'journal',
+      date: todayKey
+    }
+  });
 };
 
-const handleJournalModalClose = async () => {
-  journalModalOpen.value = false;
-  isEditingSummary.value = false;
-  await Promise.allSettled([
-    journalData.loadData({ silent: true, force: true, range: { from: todayKey, to: todayKey } }),
-    refreshHome({ force: true, silent: true })
-  ]);
+const handleMemorySave = async () => {
+  const title = memoryTitleDraft.value.trim();
+  if (!title || quickMemoryPending.value) return;
+
+  quickMemoryPending.value = true;
+  try {
+    await createEvent({
+      title,
+      eventDate: memoryDateDraft.value || todayKey,
+      colorKey: 'violet',
+      description: null,
+      phaseId: null
+    });
+    memoryTitleDraft.value = '';
+    memoryDateDraft.value = todayKey;
+    await refreshHome({ force: true, silent: true });
+  } finally {
+    quickMemoryPending.value = false;
+  }
 };
 
-const ensureMilestonesLoaded = async () => {
-  if (milestonesReady.value) return;
-  await loadMilestones({ silent: true });
-};
+const openMemoryDetails = async () => {
+  setMemoryDetailsDraft({
+    title: memoryTitleDraft.value.trim(),
+    eventDate: memoryDateDraft.value || todayKey,
+    description: null
+  });
 
-const openAddMemory = async () => {
-  await ensureMilestonesLoaded();
-  eventModalOpen.value = true;
-};
-
-const handleCreateMemory = async (payload: {
-  id?: string;
-  create?: { title: string; eventDate: string; colorKey: string; description: string | null; phaseId: string | null };
-  patch?: { title?: string; eventDate?: string; colorKey?: string; description?: string | null; phaseId?: string | null };
-}) => {
-  if (!payload.create) return;
-  await createEvent(payload.create);
-  await Promise.allSettled([
-    loadMilestones({ silent: true }),
-    refreshHome({ force: true, silent: true })
-  ]);
+  await navigateTo({
+    path: '/app/milestones',
+    query: {
+      compose: 'home',
+      modal: 'event'
+    }
+  });
 };
 
 const openResurfacingSource = async (sourceKind: string) => {
@@ -199,50 +209,53 @@ const openResurfacingSource = async (sourceKind: string) => {
 
 <template>
   <section class="px-3 pt-6 pb-8 sm:px-8 lg:px-10">
-    <div v-if="homeError && !homePayload" class="mx-auto max-w-6xl">
+    <div v-if="homeError && homeClientReady && !homePayload" class="mx-auto max-w-6xl">
       <UAlert color="error" variant="soft" :title="homeError" />
     </div>
 
-    <div v-else-if="!homePayload" class="mx-auto max-w-6xl space-y-4">
+    <div v-else-if="!homeClientReady || !homePayload" class="mx-auto max-w-6xl space-y-4">
       <div class="h-12 w-72 animate-pulse rounded-full bg-default/70" />
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
-        <div class="h-[20rem] animate-pulse rounded-[1.75rem] border border-default/70 bg-default/60" />
+        <div class="h-[20rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
         <div class="space-y-4">
-          <div class="h-[15rem] animate-pulse rounded-[1.75rem] border border-default/70 bg-default/60" />
-          <div class="h-[10rem] animate-pulse rounded-[1.75rem] border border-default/70 bg-default/60" />
+          <div class="h-[15rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
+          <div class="h-[10rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
         </div>
       </div>
     </div>
 
     <div v-else class="mx-auto max-w-6xl space-y-5">
-      <header class="flex flex-wrap items-end justify-between gap-3 pb-1">
-        <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
-          {{ greetingPhrase }}, {{ greetingName }}
-        </h1>
-
-        <button
-          v-if="homePayload.activePhase"
-          type="button"
-          class="rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
-          :style="activePhaseStyle"
-          @click="navigateTo('/app/milestones')"
-        >
-          {{ homePayload.activePhase.title }}
-        </button>
+      <header class="flex flex-wrap items-end justify-between gap-4 pb-1">
+        <div class="space-y-2">
+          <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
+            {{ greetingPhrase }}, {{ greetingName }}
+          </h1>
+          <div class="flex flex-wrap items-center gap-3 text-sm text-toned">
+            <span>{{ headerDateLabel }}</span>
+            <button
+              v-if="homePayload.activePhase"
+              type="button"
+              class="rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
+              :style="activePhaseStyle"
+              @click="navigateTo('/app/milestones')"
+            >
+              {{ homePayload.activePhase.title }}
+            </button>
+          </div>
+        </div>
       </header>
 
       <div v-if="showWideJournal" class="space-y-4">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
-          :saving="quickSavePending"
+          :draft-color="moodDraft"
+          :save-state="journalSaveState"
           wide
           @update:summary-draft="handleSummaryDraftUpdate"
-          @save-summary="handleSummarySave"
           @select-mood="handleMoodSelect"
-          @open-photos="journalModalOpen = true"
-          @open-journal="journalModalOpen = true"
-          @go-to-journal="navigateTo('/app/journal')"
+          @save="handleJournalSave"
+          @open-details="openJournalDetails"
         />
 
         <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
@@ -252,7 +265,15 @@ const openResurfacingSource = async (sourceKind: string) => {
             @open-habits="navigateTo('/app/habits')"
           />
 
-          <HomeAddMemoryCard @open="openAddMemory" />
+          <HomeAddMemoryCard
+            :title-draft="memoryTitleDraft"
+            :date-draft="memoryDateDraft"
+            :saving="quickMemoryPending"
+            @update:title-draft="memoryTitleDraft = $event"
+            @update:date-draft="memoryDateDraft = $event"
+            @save="handleMemorySave"
+            @add-details="openMemoryDetails"
+          />
         </div>
       </div>
 
@@ -260,13 +281,12 @@ const openResurfacingSource = async (sourceKind: string) => {
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
-          :saving="quickSavePending"
+          :draft-color="moodDraft"
+          :save-state="journalSaveState"
           @update:summary-draft="handleSummaryDraftUpdate"
-          @save-summary="handleSummarySave"
           @select-mood="handleMoodSelect"
-          @open-photos="journalModalOpen = true"
-          @open-journal="journalModalOpen = true"
-          @go-to-journal="navigateTo('/app/journal')"
+          @save="handleJournalSave"
+          @open-details="openJournalDetails"
         />
 
         <div class="space-y-4">
@@ -274,7 +294,15 @@ const openResurfacingSource = async (sourceKind: string) => {
             :card="homePayload.resurfacing!"
             @open-source="openResurfacingSource"
           />
-          <HomeAddMemoryCard @open="openAddMemory" />
+          <HomeAddMemoryCard
+            :title-draft="memoryTitleDraft"
+            :date-draft="memoryDateDraft"
+            :saving="quickMemoryPending"
+            @update:title-draft="memoryTitleDraft = $event"
+            @update:date-draft="memoryDateDraft = $event"
+            @save="handleMemorySave"
+            @add-details="openMemoryDetails"
+          />
         </div>
 
         <div class="lg:col-span-2">
@@ -291,13 +319,12 @@ const openResurfacingSource = async (sourceKind: string) => {
           <HomeJournalCard
             :journal="homePayload.journal"
             :summary-draft="summaryDraft"
-            :saving="quickSavePending"
+            :draft-color="moodDraft"
+            :save-state="journalSaveState"
             @update:summary-draft="handleSummaryDraftUpdate"
-            @save-summary="handleSummarySave"
             @select-mood="handleMoodSelect"
-            @open-photos="journalModalOpen = true"
-            @open-journal="journalModalOpen = true"
-            @go-to-journal="navigateTo('/app/journal')"
+            @save="handleJournalSave"
+            @open-details="openJournalDetails"
           />
 
           <HomeHabitsCard
@@ -313,29 +340,17 @@ const openResurfacingSource = async (sourceKind: string) => {
             @open-source="openResurfacingSource"
           />
 
-          <HomeAddMemoryCard @open="openAddMemory" />
+          <HomeAddMemoryCard
+            :title-draft="memoryTitleDraft"
+            :date-draft="memoryDateDraft"
+            :saving="quickMemoryPending"
+            @update:title-draft="memoryTitleDraft = $event"
+            @update:date-draft="memoryDateDraft = $event"
+            @save="handleMemorySave"
+            @add-details="openMemoryDetails"
+          />
         </div>
       </div>
     </div>
-
-    <JournalModal
-      v-if="homePayload"
-      v-model:is-open="journalModalOpen"
-      :date-key="todayKey"
-      :entry="entryForToday"
-      @close="handleJournalModalClose"
-      @save="handleJournalModalSave"
-    />
-
-    <EventModal
-      v-if="homePayload"
-      v-model:open="eventModalOpen"
-      mode="create"
-      :event="null"
-      :phases="milestonePhases"
-      :default-date="todayKey"
-      @save="handleCreateMemory"
-      @delete="() => {}"
-    />
   </section>
 </template>
