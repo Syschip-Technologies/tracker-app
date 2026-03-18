@@ -201,7 +201,10 @@ const EVENT_PILL_GAP_PX = 8;
 const EVENT_GROUP_MIN_WIDTH_PX = 56;
 const EXPANDED_MIN_WIDTH_PX = 140;
 const MAX_PHASE_PIPES = 3;
-const PHASE_PIPE_HEIGHT_PX = 7;
+// Must be an even integer so 1/2/3 stripe stacks land on whole pixels.
+// Odd heights (e.g. 7px) center at half-pixel boundaries, producing visible AA
+// thickness differences (the “middle band looks smaller” issue).
+const PHASE_PIPE_HEIGHT_PX = 6;
 const PHASE_PIPE_GAP_PX = 0;
 const PHASE_PIPE_TRANSITION_PX = 12;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
@@ -2855,11 +2858,7 @@ onBeforeUnmount(() => {
           <path
             :d="path.d"
             :fill="path.fill"
-            :stroke="path.fill"
-            stroke-width="0.8"
-            stroke-linejoin="round"
-            stroke-linecap="round"
-            vector-effect="non-scaling-stroke"
+            stroke="none"
             class="transition-opacity"
           />
         </g>
