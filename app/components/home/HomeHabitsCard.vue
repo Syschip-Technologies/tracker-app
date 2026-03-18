@@ -84,13 +84,13 @@ const pillClass = (key: SectionKey) => {
     }"
   >
     <template #header>
-      <div class="flex items-center justify-between gap-4">
+      <div class="flex items-center gap-1.5">
         <h2 class="text-sm font-semibold tracking-wide text-default">Habits</h2>
         <UButton
           icon="i-lucide-arrow-up-right"
           color="neutral"
           variant="ghost"
-          size="sm"
+          size="xs"
           aria-label="Open Habits"
           @click="emit('openHabits')"
         />
@@ -119,13 +119,13 @@ const pillClass = (key: SectionKey) => {
           v-for="section in sections"
           :key="section.key"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-opacity"
+          class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-opacity"
           :class="pillClass(section.key)"
           :disabled="section.count === 0"
           @click="toggleSection(section.key)"
         >
           <span>{{ section.label }}</span>
-          <span class="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px]">{{ section.count }}</span>
+          <span class="rounded-full bg-black/12 px-2 py-0.5 text-[11px]">{{ section.count }}</span>
         </button>
       </div>
 
@@ -146,7 +146,6 @@ const pillClass = (key: SectionKey) => {
               class="size-4 text-muted transition-transform"
               :class="expanded[section.key] ? 'rotate-180' : ''"
             />
-            <span class="text-[10px] font-semibold text-muted">{{ section.count }}</span>
           </button>
 
           <div v-if="expanded[section.key]" class="pt-0.5">

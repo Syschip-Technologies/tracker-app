@@ -60,8 +60,8 @@ const greetingPhrase = computed(() => {
 const headerDateLabel = computed(() => {
   const date = new Date(`${todayKey}T00:00:00`);
   return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
+    weekday: 'long',
+    month: 'long',
     day: 'numeric',
     year: 'numeric'
   }).format(date);
@@ -309,6 +309,7 @@ const openResurfacingSource = async (sourceKind: string) => {
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
           @open-details="openJournalDetails"
+          @open-page="navigateTo('/app/journal')"
         />
 
         <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
@@ -327,6 +328,7 @@ const openResurfacingSource = async (sourceKind: string) => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
+            @open-page="navigateTo('/app/milestones')"
           />
         </div>
       </div>
@@ -341,6 +343,7 @@ const openResurfacingSource = async (sourceKind: string) => {
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
           @open-details="openJournalDetails"
+          @open-page="navigateTo('/app/journal')"
         />
 
         <div class="space-y-4">
@@ -357,6 +360,7 @@ const openResurfacingSource = async (sourceKind: string) => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
+            @open-page="navigateTo('/app/milestones')"
           />
         </div>
 
@@ -380,6 +384,7 @@ const openResurfacingSource = async (sourceKind: string) => {
             @select-mood="handleMoodSelect"
             @save="handleJournalSave"
             @open-details="openJournalDetails"
+            @open-page="navigateTo('/app/journal')"
           />
 
           <HomeHabitsCard
@@ -404,6 +409,7 @@ const openResurfacingSource = async (sourceKind: string) => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
+            @open-page="navigateTo('/app/milestones')"
           />
         </div>
       </div>

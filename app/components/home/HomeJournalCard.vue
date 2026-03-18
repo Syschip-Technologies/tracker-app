@@ -15,6 +15,7 @@ const emit = defineEmits<{
   selectMood: [value: DayColor];
   save: [];
   openDetails: [];
+  openPage: [];
 }>();
 
 const moodOptions: Array<{
@@ -93,7 +94,17 @@ const outlineClass = (v: DayColor) => {
   >
     <template #header>
       <div class="flex items-center justify-between gap-4">
-        <h2 class="text-sm font-semibold tracking-wide text-default">Journal</h2>
+        <div class="flex items-center gap-1.5">
+          <h2 class="text-sm font-semibold tracking-wide text-default">Journal</h2>
+          <UButton
+            icon="i-lucide-arrow-up-right"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            aria-label="Open Journal page"
+            @click="emit('openPage')"
+          />
+        </div>
         <span
           v-if="saveStatus"
           class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide"
@@ -104,7 +115,7 @@ const outlineClass = (v: DayColor) => {
       </div>
     </template>
 
-    <div class="space-y-4">
+    <div class="space-y-5">
       <div class="flex justify-center">
         <div class="grid w-full max-w-[20rem] grid-cols-3 gap-2">
           <button
@@ -121,8 +132,8 @@ const outlineClass = (v: DayColor) => {
       </div>
 
       <div
-        class="grid gap-3"
-        :class="wide ? 'lg:grid-cols-[minmax(0,1fr)_11rem] lg:items-center' : ''"
+        class="grid gap-4"
+        :class="wide ? 'lg:grid-cols-[minmax(0,1fr)_11rem] lg:items-stretch' : ''"
       >
         <UTextarea
           id="home-summary-input"
@@ -135,12 +146,12 @@ const outlineClass = (v: DayColor) => {
           @keydown.enter.meta.prevent="emit('save')"
         />
 
-        <div v-if="wide" class="flex flex-col justify-center gap-2">
+        <div v-if="wide" class="flex flex-col justify-center gap-2.5">
           <UButton
             color="primary"
             variant="solid"
             size="sm"
-            class="justify-center"
+            class="h-[2.4rem] justify-center"
             :disabled="saveState === 'saving'"
             @click="emit('save')"
           >
@@ -150,7 +161,7 @@ const outlineClass = (v: DayColor) => {
             color="neutral"
             variant="soft"
             size="sm"
-            class="justify-center"
+            class="h-[2.4rem] justify-center"
             trailing-icon="i-lucide-arrow-up-right"
             @click="emit('openDetails')"
           >
@@ -159,7 +170,10 @@ const outlineClass = (v: DayColor) => {
         </div>
       </div>
 
-      <div class="flex items-center justify-between gap-3">
+      <div
+        v-if="journal.mediaCount > 0 || journal.hasJournalEntry || !wide"
+        class="flex items-center justify-between gap-3"
+      >
         <div class="flex items-center gap-2">
           <span
             v-if="journal.mediaCount > 0"

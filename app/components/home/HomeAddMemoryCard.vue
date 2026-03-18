@@ -11,6 +11,7 @@ const emit = defineEmits<{
   'update:dateDraft': [value: string];
   save: [];
   addDetails: [];
+  openPage: [];
 }>();
 
 const { weekStartsOn } = useUserPreferences();
@@ -48,7 +49,17 @@ const saveStatus = computed(() => {
   >
     <template #header>
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-sm font-semibold tracking-wide text-default">Add Memory</h2>
+        <div class="flex items-center gap-1.5">
+          <h2 class="text-sm font-semibold tracking-wide text-default">Add Memory</h2>
+          <UButton
+            icon="i-lucide-arrow-up-right"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            aria-label="Open Milestones page"
+            @click="emit('openPage')"
+          />
+        </div>
         <span
           v-if="saveStatus"
           class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide"
