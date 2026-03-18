@@ -11,7 +11,10 @@ export const homeHabitSummaryItemSchema = z.object({
   streak: z.number().int().nonnegative(),
   statusLabel: z.string().min(1),
   statusTone: homeToneSchema,
-  bucket: homeHabitBucketSchema
+  bucket: homeHabitBucketSchema,
+  progressFill: z.number().min(0).max(1),
+  progressLabel: z.string().min(1),
+  progressTone: homeToneSchema
 });
 
 export const homeHabitsSummarySchema = z.object({

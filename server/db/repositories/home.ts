@@ -673,8 +673,9 @@ function activePhaseForDate(phases: MilestonePhase[], forDate: string): HomeActi
 function buildHomeHabitsSummary(habits: Habit[], entriesByHabitId: Record<string, HabitEntry[]>, forDate: string): HomeHabitsSummary {
   const activeHabits = habits.filter((habit) => !habit.archivedAt);
   const items: HomeHabitSummaryItem[] = activeHabits.map((habit) => {
-    const status = getHomeHabitStatusSummary(habit, entriesByHabitId[habit.id] || [], forDate);
-    return toHomeHabitSummaryItem(habit, formatCadenceLabel(habit), status);
+    const entries = entriesByHabitId[habit.id] || [];
+    const status = getHomeHabitStatusSummary(habit, entries, forDate);
+    return toHomeHabitSummaryItem(habit, entries, forDate, formatCadenceLabel(habit), status);
   });
 
   const dueToday = items.filter((item) => item.bucket === 'due-today');
