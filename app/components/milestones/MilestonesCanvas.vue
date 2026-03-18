@@ -207,6 +207,21 @@ const MAX_PHASE_PIPES = 3;
 const PHASE_PIPE_HEIGHT_PX = 6;
 const PHASE_PIPE_GAP_PX = 0;
 const PHASE_PIPE_TRANSITION_PX = 12;
+// When a phase starts/ends, its band interval collapses to a line at the merge boundary.
+// Collapsing to an exact zero thickness produces AA seams and tiny gaps during 3->2 merges,
+// especially when the ending band disappears before the continuing bands fully re-center.
+const PHASE_TRANSITION_EPS_THICKNESS_PX = 0.8;
+// For start/end transitions, extend slightly into the “other side” of the trim span so the
+// disappearing/appearing band visually merges instead of stopping exactly at the boundary.
+// Use the full opposite-side trim-span so ending/starting bands persist until the
+// continuing lanes finish their re-centering. This avoids a short “hole” where the
+// middle lane has vanished but the outer lanes have not yet rejoined.
+const PHASE_TRANSITION_TAIL_FRACTION = 1;
+// Small overlap to hide AA seams between trimmed segments and transition patches.
+const PHASE_TRANSITION_SEAM_OVERLAP_PX = 0.35;
+// Inflate start/end transition patches slightly (they are drawn under continuations) to
+// guarantee there are no tiny “holes” between adjacent bands during merges.
+const PHASE_TRANSITION_SEAL_OVERLAP_PX = 1.6;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
 const PHASE_TRANSITION_COMPACT_MIN_PX = 7;
 const HOVERCARD_WIDTH_PX = 224;
@@ -1289,14 +1304,16 @@ function cubicPath(curve: CubicBezier) {
 
 function cubicRibbonPatchPath(curve: CubicBezier, width: number, roundStart = true, roundEnd = true) {
   const half = width / 2;
-  const sampleCount = Math.max(6, Math.ceil(cubicApproxLength(curve) / 4));
+  // Higher sampling avoids visible facets (straight “vertical” lines) along rounded caps,
+  // especially in arc segments and short transitions.
+  const sampleCount = Math.max(12, Math.ceil(cubicApproxLength(curve) / 2.5));
   const upper: BezierPoint[] = [];
   const lower: BezierPoint[] = [];
   const startTangent = cubicTangentUnit(curve, 0);
   const endTangent = cubicTangentUnit(curve, 1);
   const sampleCap = (center: BezierPoint, normal: BezierPoint, tangent: BezierPoint, startToEnd: boolean) => {
     const points: BezierPoint[] = [];
-    const steps = 5;
+    const steps = 10;
     for (let index = 1; index < steps; index += 1) {
       const angle = (Math.PI * index) / steps;
       const cos = Math.cos(angle);
@@ -1364,6 +1381,23 @@ type BandInterval = {
   bottom: number;
   thickness: number;
 };
+
+function bandIntervalWithEpsilon(band: BandInterval, epsPx = PHASE_TRANSITION_EPS_THICKNESS_PX): BandInterval {
+  if (band.thickness > 0) return band;
+  const center = band.top;
+  const half = epsPx / 2;
+  return { top: center - half, bottom: center + half, thickness: epsPx };
+}
+
+function inflateBandInterval(band: BandInterval, inflatePx: number): BandInterval {
+  if (inflatePx <= 0) return band;
+  const half = inflatePx / 2;
+  return {
+    top: band.top - half,
+    bottom: band.bottom + half,
+    thickness: band.thickness + inflatePx
+  };
+}
 
 function actualPipeIds(ids: string[]) {
   return ids.filter((id) => id !== DEFAULT_PIPE_ID);
@@ -2268,17 +2302,25 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             }
           }
           for (const metaEntry of metas) {
-            const leftBand = metaEntry.leftBands.get(phaseId);
-            const rightBand = metaEntry.rightBands.get(phaseId);
-            if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
+            const leftBandRaw = metaEntry.leftBands.get(phaseId);
+            const rightBandRaw = metaEntry.rightBands.get(phaseId);
+            if (!leftBandRaw || !rightBandRaw || (leftBandRaw.thickness <= 0 && rightBandRaw.thickness <= 0)) continue;
 
+            // Prevent degenerate zero-thickness transition patches. For starts/ends we keep a tiny
+            // epsilon thickness around the merge-line so the disappearing/appearing band “bends”
+            // inward and also seals AA seams.
             const continuation = metaEntry.kind === 'continuation';
-            const leftFrac = leftBand.thickness > 0
-              ? clampNumber(metaEntry.leftEntry.endFrac - (endTrimByIndex[metaEntry.entryIndex] ?? 0), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac)
-              : metaEntry.boundaryFrac;
-            const rightFrac = rightBand.thickness > 0
-              ? clampNumber(metaEntry.rightEntry.startFrac + (startTrimByIndex[metaEntry.entryIndex + 1] ?? 0), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac)
-              : metaEntry.boundaryFrac;
+            const sealPx = continuation ? 0 : PHASE_TRANSITION_SEAL_OVERLAP_PX;
+            const leftBand = inflateBandInterval(bandIntervalWithEpsilon(leftBandRaw), sealPx);
+            const rightBand = inflateBandInterval(bandIntervalWithEpsilon(rightBandRaw), sealPx);
+            const leftTrimFrac = endTrimByIndex[metaEntry.entryIndex] ?? 0;
+            const rightTrimFrac = startTrimByIndex[metaEntry.entryIndex + 1] ?? 0;
+            const leftFrac = leftBandRaw.thickness > 0
+              ? clampNumber(metaEntry.leftEntry.endFrac - leftTrimFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac)
+              : clampNumber(metaEntry.leftEntry.endFrac - (leftTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
+            const rightFrac = rightBandRaw.thickness > 0
+              ? clampNumber(metaEntry.rightEntry.startFrac + rightTrimFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac)
+              : clampNumber(metaEntry.rightEntry.startFrac + (rightTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
             const buildEdge = (leftOffset: number, rightOffset: number) => {
               const leftCurve = metaEntry.leftEntry.curveForOffset(leftOffset);
               const rightCurve = metaEntry.rightEntry.curveForOffset(rightOffset);
@@ -2389,17 +2431,22 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
       for (const rowMeta of rowMetas) {
         const leftTrimPx = rowEndTrimPx[rowMeta.sliceIndex] ?? 0;
         const rightTrimPx = rowStartTrimPx[rowMeta.sliceIndex + 1] ?? 0;
-        const leftBand = rowMeta.leftBands.get(phaseId);
-        const rightBand = rowMeta.rightBands.get(phaseId);
-        if (!leftBand || !rightBand || (leftBand.thickness <= 0 && rightBand.thickness <= 0)) continue;
+        const leftBandRaw = rowMeta.leftBands.get(phaseId);
+        const rightBandRaw = rowMeta.rightBands.get(phaseId);
+        if (!leftBandRaw || !rightBandRaw || (leftBandRaw.thickness <= 0 && rightBandRaw.thickness <= 0)) continue;
 
         const continuation = rowMeta.kind === 'continuation';
-        const leftX = leftBand.thickness > 0
-          ? rowMeta.boundaryX - (dirSign * leftTrimPx)
-          : rowMeta.boundaryX;
-        const rightX = rightBand.thickness > 0
-          ? rowMeta.boundaryX + (dirSign * rightTrimPx)
-          : rowMeta.boundaryX;
+        const sealPx = continuation ? 0 : PHASE_TRANSITION_SEAL_OVERLAP_PX;
+        const leftBand = inflateBandInterval(bandIntervalWithEpsilon(leftBandRaw), sealPx);
+        const rightBand = inflateBandInterval(bandIntervalWithEpsilon(rightBandRaw), sealPx);
+        const leftSpanPx = leftBandRaw.thickness > 0
+          ? (leftTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX)
+          : ((leftTrimPx * PHASE_TRANSITION_TAIL_FRACTION) + PHASE_TRANSITION_SEAM_OVERLAP_PX);
+        const rightSpanPx = rightBandRaw.thickness > 0
+          ? (rightTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX)
+          : ((rightTrimPx * PHASE_TRANSITION_TAIL_FRACTION) + PHASE_TRANSITION_SEAM_OVERLAP_PX);
+        const leftX = leftSpanPx > 0 ? (rowMeta.boundaryX - (dirSign * leftSpanPx)) : rowMeta.boundaryX;
+        const rightX = rightSpanPx > 0 ? (rowMeta.boundaryX + (dirSign * rightSpanPx)) : rowMeta.boundaryX;
         const tangent = { x: dirSign, y: 0 };
         const controlSpan = rowMeta.compact
           ? Math.max(0.38, Math.min(rowMeta.spanPx * 1.04, Math.abs(rightX - leftX) * 0.62))
