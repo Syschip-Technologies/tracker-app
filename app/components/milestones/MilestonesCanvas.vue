@@ -206,10 +206,13 @@ const MAX_PHASE_PIPES = 3;
 const PHASE_PIPE_HEIGHT_PX = 9;
 const PHASE_PIPE_GAP_PX = 0;
 const PHASE_PIPE_TRANSITION_PX = 18;
+// Overlay a slightly-inset continuous stroke on top of the filled ribbon pieces.
+// This hides occasional AA seams between adjacent fill patches without bleeding into neighboring stripes.
+const PHASE_STROKE_SEAL_INSET_PX = Math.min(1.6, Math.max(0.8, PHASE_PIPE_HEIGHT_PX * 0.18));
 // When a phase starts/ends, its band interval collapses to a line at the merge boundary.
 // Collapsing to an exact zero thickness produces AA seams and tiny gaps during 3->2 merges,
 // especially when the ending band disappears before the continuing bands fully re-center.
-const PHASE_TRANSITION_EPS_THICKNESS_PX = 0.8;
+const PHASE_TRANSITION_EPS_THICKNESS_PX = 1.2;
 // For start/end transitions, extend slightly into the “other side” of the trim span so the
 // disappearing/appearing band visually merges instead of stopping exactly at the boundary.
 // Use the full opposite-side trim-span so ending/starting bands persist until the
@@ -217,10 +220,11 @@ const PHASE_TRANSITION_EPS_THICKNESS_PX = 0.8;
 // middle lane has vanished but the outer lanes have not yet rejoined.
 const PHASE_TRANSITION_TAIL_FRACTION = 1;
 // Small overlap to hide AA seams between trimmed segments and transition patches.
-const PHASE_TRANSITION_SEAM_OVERLAP_PX = 0.35;
+// With thicker ribbons, a ~1px overlap is needed to fully eliminate single-pixel seams.
+  const PHASE_TRANSITION_SEAM_OVERLAP_PX = 1.2;
 // Inflate start/end transition patches slightly (they are drawn under continuations) to
 // guarantee there are no tiny “holes” between adjacent bands during merges.
-const PHASE_TRANSITION_SEAL_OVERLAP_PX = 1.6;
+const PHASE_TRANSITION_SEAL_OVERLAP_PX = 2.4;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
 const PHASE_TRANSITION_COMPACT_MIN_PX = 7;
 const HOVERCARD_WIDTH_PX = 224;
@@ -1463,6 +1467,12 @@ function ribbonPatchBetweenCurves(top: CubicBezier, bottom: CubicBezier) {
   ].join(' ');
 }
 
+function snapHalfPx(value: number) {
+  // SVG anti-alias seams typically show up when adjacent paths land on slightly different
+  // subpixel boundaries. Snapping to a 0.5px grid keeps joins stable across DPRs.
+  return Math.round(value * 2) / 2;
+}
+
 function firstHalfTurnCurve(startX: number, startY: number, tickX: number, tickY: number): CubicBezier {
   const dx = tickX - startX;
   const dy = tickY - startY;
@@ -2346,9 +2356,22 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const overlapLen = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
             const seamOverlapPx = Math.max(PHASE_TRANSITION_SEAM_OVERLAP_PX, 0.85);
             const overlapFrac = clampNumber(seamOverlapPx / overlapLen, 0, 0.06);
+            // Only extend into sides where the phase is actually present. For start/end transitions,
+            // extending into the "absent" side makes the rounded cap visibly bleed into the next band,
+            // especially noticeable in the arc.
+            const leftOverlapFrac = leftBandRaw.thickness > 0 ? overlapFrac : 0;
+            const rightOverlapFrac = rightBandRaw.thickness > 0 ? overlapFrac : 0;
 
-            const leftFracAdj = clampNumber(leftFrac - overlapFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
-            const rightFracAdj = clampNumber(rightFrac + overlapFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
+            const leftFracAdj = clampNumber(
+              leftFrac - leftOverlapFrac,
+              metaEntry.leftEntry.startFrac,
+              metaEntry.leftEntry.endFrac
+            );
+            const rightFracAdj = clampNumber(
+              rightFrac + rightOverlapFrac,
+              metaEntry.rightEntry.startFrac,
+              metaEntry.rightEntry.endFrac
+            );
             const leftT = cubicLengthFractions(leftCurve, leftFracAdj);
             const rightT = cubicLengthFractions(rightCurve, rightFracAdj);
             const leftPoint = cubicPoint(leftCurve, leftT);
@@ -2442,14 +2465,20 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         }
         const rawStartX = row.direction === 'ltr' ? slice.left : slice.right;
         const rawEndX = row.direction === 'ltr' ? slice.right : slice.left;
-        const actualStartX = rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0));
-        const actualEndX = rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0));
-        const roundStart = !hasTransitionStart[sliceIndex]
+        const actualStartX = snapHalfPx(rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0)));
+        const actualEndX = snapHalfPx(rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0)));
+        let roundStart = !hasTransitionStart[sliceIndex]
           && (rowStartTrimPx[sliceIndex] ?? 0) < 0.01
           && (prevY == null || Math.abs(prevY - y) > 0.25);
-        const roundEnd = !hasTransitionEnd[sliceIndex]
+        let roundEnd = !hasTransitionEnd[sliceIndex]
           && (rowEndTrimPx[sliceIndex] ?? 0) < 0.01
           && (nextY == null || Math.abs(nextY - y) > 0.25);
+        // Avoid "dot" caps on ultra-short spans: if the visible segment is shorter than its thickness,
+        // a fully-rounded pill reads as a circular blob glued to the transition.
+        if (Math.abs(actualEndX - actualStartX) < (PHASE_PIPE_HEIGHT_PX * 1.35)) {
+          roundStart = false;
+          roundEnd = false;
+        }
         pushSegment(phaseId, meta.fill, lineRibbonPatchPath(actualStartX, actualEndX, y, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'row-segment');
       }
       for (const rowMeta of rowMetas) {
@@ -2469,8 +2498,8 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const rightSpanPx = rightBandRaw.thickness > 0
           ? (rightTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX)
           : ((rightTrimPx * PHASE_TRANSITION_TAIL_FRACTION) + PHASE_TRANSITION_SEAM_OVERLAP_PX);
-        const leftX = leftSpanPx > 0 ? (rowMeta.boundaryX - (dirSign * leftSpanPx)) : rowMeta.boundaryX;
-        const rightX = rightSpanPx > 0 ? (rowMeta.boundaryX + (dirSign * rightSpanPx)) : rowMeta.boundaryX;
+        const leftX = snapHalfPx(leftSpanPx > 0 ? (rowMeta.boundaryX - (dirSign * leftSpanPx)) : rowMeta.boundaryX);
+        const rightX = snapHalfPx(rightSpanPx > 0 ? (rowMeta.boundaryX + (dirSign * rightSpanPx)) : rowMeta.boundaryX);
         const tangent = { x: dirSign, y: 0 };
         const controlSpan = rowMeta.compact
           ? Math.max(0.38, Math.min(rowMeta.spanPx * 1.04, Math.abs(rightX - leftX) * 0.62))
@@ -2500,7 +2529,11 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
     }
   }
 
-  return [...segmentFills, ...transitionUnderlays, ...transitionOverlays];
+  // Render order matters:
+  // - underlay transitions (phase starts/ends) must be *below* the main segments so they never
+  //   overpaint a continuing band of another phase (most visible in the arc).
+  // - overlay transitions (continuations) are drawn last so the continuing band stays visually continuous.
+  return [...transitionUnderlays, ...segmentFills, ...transitionOverlays];
 });
 
 const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
@@ -2925,19 +2958,32 @@ onBeforeUnmount(() => {
           />
         </g>
 
-        <g v-for="path in phaseTransitionFillPaths" :key="path.id" pointer-events="none">
-          <path
-            :d="path.d"
-            :fill="path.fill"
-            :data-transition="path.id"
-            stroke="none"
-            class="transition-opacity"
-          />
-        </g>
+	        <g v-for="path in phaseTransitionFillPaths" :key="path.id" pointer-events="none">
+	          <path
+	            :d="path.d"
+	            :fill="path.fill"
+	            :data-transition="path.id"
+	            stroke="none"
+	            class="transition-opacity"
+	          />
+	        </g>
 
-        <g
-          v-for="capsule in capsuleRibbonVisuals"
-          :key="capsule.id"
+	        <!-- Seam seal: draw continuous slightly-inset strokes over the filled segments to hide
+	             occasional 1px AA gaps between neighboring fill patches (especially at transitions). -->
+	        <g v-for="path in phaseStrokePaths" :key="`${path.id}-paint`" pointer-events="none">
+	          <path
+	            :d="path.d"
+	            fill="none"
+	            :stroke="path.stroke"
+	            :stroke-width="Math.max(1, path.strokeWidth - PHASE_STROKE_SEAL_INSET_PX)"
+	            stroke-linecap="round"
+	            stroke-linejoin="round"
+	          />
+	        </g>
+
+	        <g
+	          v-for="capsule in capsuleRibbonVisuals"
+	          :key="capsule.id"
           :clip-path="`url(#${capsule.clipId})`"
           class="pointer-events-none"
         >
