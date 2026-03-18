@@ -1349,14 +1349,15 @@ function cubicRibbonPatchPath(curve: CubicBezier, width: number, roundStart = tr
   const half = width / 2;
   // Higher sampling avoids visible facets (straight “vertical” lines) along rounded caps,
   // especially in arc segments and short transitions.
-  const sampleCount = Math.max(12, Math.ceil(cubicApproxLength(curve) / 2.5));
+  const approxLen = cubicApproxLength(curve);
+  const sampleCount = Math.max(20, Math.min(100, Math.ceil(approxLen / 1.4)));
   const upper: BezierPoint[] = [];
   const lower: BezierPoint[] = [];
   const startTangent = cubicTangentUnit(curve, 0);
   const endTangent = cubicTangentUnit(curve, 1);
   const sampleCap = (center: BezierPoint, normal: BezierPoint, tangent: BezierPoint, startToEnd: boolean) => {
     const points: BezierPoint[] = [];
-    const steps = 10;
+    const steps = 18;
     for (let index = 1; index < steps; index += 1) {
       const angle = (Math.PI * index) / steps;
       const cos = Math.cos(angle);
@@ -2556,12 +2557,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               }
             }
           }
-		          for (const edgeMeta of edgeMetas) {
-		            const travel = Math.hypot(edgeMeta.rightPoint.x - edgeMeta.leftPoint.x, edgeMeta.rightPoint.y - edgeMeta.leftPoint.y);
-		            const controlSpan = edgeMeta.compact
-		              ? Math.max(0.38, Math.min(edgeMeta.spanPx * 1.05, travel * 0.62))
-		              : Math.max(0.44, Math.min(edgeMeta.spanPx * 1.15, travel * 0.72));
-		            const connector = cubicFromTangents(edgeMeta.leftPoint, edgeMeta.leftTangent, edgeMeta.rightPoint, edgeMeta.rightTangent, controlSpan);
+			          for (const edgeMeta of edgeMetas) {
+			            const travel = Math.hypot(edgeMeta.rightPoint.x - edgeMeta.leftPoint.x, edgeMeta.rightPoint.y - edgeMeta.leftPoint.y);
+			            const controlSpan = edgeMeta.compact
+			              ? Math.max(0.5, Math.min(edgeMeta.spanPx * 1.6, travel * 0.9))
+			              : Math.max(0.65, Math.min(edgeMeta.spanPx * 1.7, travel * 0.95));
+			            const connector = cubicFromTangents(edgeMeta.leftPoint, edgeMeta.leftTangent, edgeMeta.rightPoint, edgeMeta.rightTangent, controlSpan);
 			            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
 			            const roundStart = capOk && edgeMeta.kind === 'start';
 			            const roundEnd = capOk && edgeMeta.kind === 'end';
@@ -2613,12 +2614,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightPoint = cubicPoint(rightCurve, rightT);
             const leftTangent = cubicTangentUnit(leftCurve, leftT);
             const rightTangent = cubicTangentUnit(rightCurve, rightT);
-            const travel = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
-            const controlSpan = metaEntry.compact
-              ? Math.max(0.38, Math.min(metaEntry.spanPx * 1.05, travel * 0.62))
-              : Math.max(0.44, Math.min(metaEntry.spanPx * 1.15, travel * 0.72));
+	            const travel = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
+	            const controlSpan = metaEntry.compact
+	              ? Math.max(0.5, Math.min(metaEntry.spanPx * 1.6, travel * 0.9))
+	              : Math.max(0.65, Math.min(metaEntry.spanPx * 1.7, travel * 0.95));
 
-	            const connector = cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
+		            const connector = cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
 		            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
 		            const roundStart = capOk && metaEntry.kind === 'start';
 		            const roundEnd = capOk && metaEntry.kind === 'end';
@@ -2789,8 +2790,8 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	        const rightX = snapHalfPx(rowMeta.boundaryX + (dirSign * rightSpanPx));
 	        const tangent = { x: dirSign, y: 0 };
 	        const controlSpan = rowMeta.compact
-	          ? Math.max(0.38, Math.min(rowMeta.spanPx * 1.04, Math.abs(rightX - leftX) * 0.62))
-	          : Math.max(0.44, Math.min(rowMeta.spanPx * 1.12, Math.abs(rightX - leftX) * 0.72));
+	          ? Math.max(0.5, Math.min(rowMeta.spanPx * 1.6, Math.abs(rightX - leftX) * 0.9))
+	          : Math.max(0.65, Math.min(rowMeta.spanPx * 1.7, Math.abs(rightX - leftX) * 0.95));
 	        const connector = cubicFromTangents(
 	          { x: leftX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.leftCenter },
 	          tangent,
