@@ -85,7 +85,7 @@ const pillClass = (key: SectionKey) => {
   >
     <template #header>
       <div class="flex items-center gap-1.5">
-        <h2 class="text-sm font-semibold tracking-wide text-default">Habits</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Habits</h2>
         <UButton
           icon="i-lucide-arrow-up-right"
           color="neutral"
@@ -99,15 +99,15 @@ const pillClass = (key: SectionKey) => {
 
     <div v-if="summary.totalCount === 0" class="space-y-5">
       <div class="flex flex-wrap items-center justify-center gap-2">
-        <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">Due Today 0</span>
-        <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">On Track 0</span>
-        <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">Behind 0</span>
+        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Due Today 0</span>
+        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">On Track 0</span>
+        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Behind 0</span>
       </div>
       <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
         Start with one habit you want visible every day.
       </p>
       <div class="flex justify-center">
-        <UButton color="neutral" variant="soft" size="sm" class="h-9 px-4" @click="emit('openHabits')">
+        <UButton color="neutral" variant="soft" size="sm" class="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none" @click="emit('openHabits')">
           Add Habit
         </UButton>
       </div>
@@ -119,13 +119,13 @@ const pillClass = (key: SectionKey) => {
           v-for="section in sections"
           :key="section.key"
           type="button"
-          class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-opacity"
+          class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold leading-none transition-opacity"
           :class="pillClass(section.key)"
           :disabled="section.count === 0"
           @click="toggleSection(section.key)"
         >
           <span>{{ section.label }}</span>
-          <span class="rounded-full bg-black/12 px-2 py-0.5 text-[11px]">{{ section.count }}</span>
+          <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-black/12 px-1.5 text-[11px] leading-none">{{ section.count }}</span>
         </button>
       </div>
 

@@ -50,7 +50,7 @@ const saveStatus = computed(() => {
     <template #header>
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-1.5">
-          <h2 class="text-sm font-semibold tracking-wide text-default">Add Memory</h2>
+          <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Add Memory</h2>
           <UButton
             icon="i-lucide-arrow-up-right"
             color="neutral"
@@ -94,7 +94,7 @@ const saveStatus = computed(() => {
           color="primary"
           variant="solid"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
+          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
           :disabled="saving || !titleDraft.trim()"
           @click="emit('save')"
         >
@@ -104,7 +104,7 @@ const saveStatus = computed(() => {
           color="neutral"
           variant="soft"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
+          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('addDetails')"
         >

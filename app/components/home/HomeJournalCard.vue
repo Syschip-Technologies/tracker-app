@@ -82,6 +82,10 @@ const outlineClass = (v: DayColor) => {
   if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
   return '';
 };
+
+const canSaveQuickEntry = computed(() => {
+  return props.summaryDraft.trim().length > 0 || props.draftColor !== 'neutral';
+});
 </script>
 
 <template>
@@ -95,7 +99,7 @@ const outlineClass = (v: DayColor) => {
     <template #header>
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-1.5">
-          <h2 class="text-sm font-semibold tracking-wide text-default">Journal</h2>
+          <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
           <UButton
             icon="i-lucide-arrow-up-right"
             color="neutral"
@@ -123,7 +127,7 @@ const outlineClass = (v: DayColor) => {
             v-for="option in moodOptions"
             :key="option.value"
             type="button"
-            class="inline-flex h-9 min-w-[5.9rem] items-center justify-center rounded-full px-4 text-xs font-semibold transition-colors duration-150"
+            class="inline-flex h-9 min-w-[5.9rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none transition-colors duration-150"
             :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
             @click="emit('selectMood', option.value)"
           >
@@ -141,7 +145,7 @@ const outlineClass = (v: DayColor) => {
         placeholder="What mattered today?"
         :ui="{ base: 'w-full min-h-[3.5rem] rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 text-base leading-relaxed shadow-none focus:border-default/80' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
-        @keydown.enter.meta.prevent="emit('save')"
+        @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
 
       <div class="flex justify-end gap-2">
@@ -149,8 +153,8 @@ const outlineClass = (v: DayColor) => {
           color="primary"
           variant="solid"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
-          :disabled="saveState === 'saving'"
+          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
+          :disabled="saveState === 'saving' || !canSaveQuickEntry"
           @click="emit('save')"
         >
           Save
@@ -159,7 +163,7 @@ const outlineClass = (v: DayColor) => {
           color="neutral"
           variant="soft"
           size="sm"
-          class="h-9 w-[5.5rem] justify-center px-4 whitespace-nowrap text-xs sm:w-24"
+          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('openDetails')"
         >
