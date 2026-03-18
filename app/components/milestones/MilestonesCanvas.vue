@@ -183,8 +183,8 @@ const ROW_PITCH_PX = ROW_HEIGHT_PX + ROW_GAP_PX;
 const TURN_RADIUS_PX = ROW_PITCH_PX / 2;
 const CANVAS_TOP_PAD_PX = 18;
 const CANVAS_BOTTOM_PAD_PX = 18;
-const YEAR_TICK_WIDTH_PX = 3;
-const YEAR_TICK_EXTRA_PX = 10;
+const YEAR_TICK_WIDTH_PX = 5;
+const YEAR_TICK_EXTRA_PX = 15;
 const EMPTY_YEAR_BASE_WIDTH_PX = 62;
 // Fixed inter-tick unit. Canvas resizing should add/remove whole units, not stretch this value.
 const INTERTICK_PX = EMPTY_YEAR_BASE_WIDTH_PX;
@@ -201,12 +201,11 @@ const EVENT_PILL_GAP_PX = 8;
 const EVENT_GROUP_MIN_WIDTH_PX = 56;
 const EXPANDED_MIN_WIDTH_PX = 140;
 const MAX_PHASE_PIPES = 3;
-// Must be an even integer so 1/2/3 stripe stacks land on whole pixels.
-// Odd heights (e.g. 7px) center at half-pixel boundaries, producing visible AA
-// thickness differences (the “middle band looks smaller” issue).
-const PHASE_PIPE_HEIGHT_PX = 6;
+// Stripe thickness. A 50% increase helps readability; for odd values we apply a small
+// render nudge so the 3-stripe stack doesn't AA into looking uneven.
+const PHASE_PIPE_HEIGHT_PX = 9;
 const PHASE_PIPE_GAP_PX = 0;
-const PHASE_PIPE_TRANSITION_PX = 12;
+const PHASE_PIPE_TRANSITION_PX = 18;
 // When a phase starts/ends, its band interval collapses to a line at the merge boundary.
 // Collapsing to an exact zero thickness produces AA seams and tiny gaps during 3->2 merges,
 // especially when the ending band disappears before the continuing bands fully re-center.
@@ -235,6 +234,9 @@ const DEFAULT_PIPE_STROKE = 'color-mix(in srgb, var(--ui-bg) 95%, var(--ui-text)
 const DEFAULT_CAPSULE_TRACK = 'color-mix(in srgb, var(--ui-bg) 92%, var(--ui-text) 8%)';
 const CAPSULE_BAND_TRANSITION_PX = 6;
 const TURN_SAFE_RADIUS_PX = TURN_RADIUS_PX + PHASE_PIPE_HEIGHT_PX;
+// For odd pipe thicknesses, some stripe stacks will land on half-pixels. A small nudge helps
+// keep the 3-stripe case crisp and avoids the “middle stripe looks smaller” AA artifact.
+const PIPE_RENDER_NUDGE_PX = PHASE_PIPE_HEIGHT_PX % 2 === 1 ? 0.5 : 0;
 
 const viewportEl = ref<HTMLElement | null>(null);
 const innerEl = ref<HTMLElement | null>(null);
@@ -1157,7 +1159,7 @@ function phaseCenterYForSlice(row: RowVisual, slice: FlowSlice, phaseId: string)
   const index = ids.indexOf(phaseId);
   if (index === -1) return null;
   const offsets = pipeOffsets(ids.length);
-  return row.centerY + (offsets[index] ?? 0);
+  return row.centerY + PIPE_RENDER_NUDGE_PX + (offsets[index] ?? 0);
 }
 
 const turnPipeIdsByRowIndex = computed(() => {
@@ -1565,7 +1567,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             endFrac: fractions.end,
             curveForOffset: (laneOffset: number) => {
               // Arc lanes are offset along curve normals to keep concentric non-intersecting turns.
-              const startY = row.centerY + laneOffset;
+              const startY = row.centerY + PIPE_RENDER_NUDGE_PX + laneOffset;
               const tickX = turnTickX - (dirSign * laneOffset);
               return firstHalfTurnCurve(rowEdgeX, startY, tickX, turnMidY);
             }
@@ -1593,7 +1595,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             curveForOffset: (laneOffset: number) => {
               const tickX = turnTickX - (dirSign * laneOffset);
               // Full turn flips lane stack top<->bottom at the next row edge.
-              const rowStartY = nextRow.centerY - laneOffset;
+              const rowStartY = nextRow.centerY + PIPE_RENDER_NUDGE_PX - laneOffset;
               return secondHalfTurnCurve(tickX, turnMidY, rowEdgeX, rowStartY);
             }
           });
@@ -2172,7 +2174,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               startFrac: fractions.start,
               endFrac: fractions.end,
               curveForOffset: (laneOffset: number) => {
-                const startY = row.centerY + laneOffset;
+                const startY = row.centerY + PIPE_RENDER_NUDGE_PX + laneOffset;
                 const tickX = turnTickX - (dirSign * laneOffset);
                 return firstHalfTurnCurve(rowEdgeX, startY, tickX, turnMidY);
               }
@@ -2197,7 +2199,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               endFrac: fractions.end,
               curveForOffset: (laneOffset: number) => {
                 const tickX = turnTickX - (dirSign * laneOffset);
-                const rowStartY = nextRow.centerY - laneOffset;
+                const rowStartY = nextRow.centerY + PIPE_RENDER_NUDGE_PX - laneOffset;
                 return secondHalfTurnCurve(tickX, turnMidY, rowEdgeX, rowStartY);
               }
             });
@@ -2306,19 +2308,15 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightBandRaw = metaEntry.rightBands.get(phaseId);
             if (!leftBandRaw || !rightBandRaw || (leftBandRaw.thickness <= 0 && rightBandRaw.thickness <= 0)) continue;
 
-            // Prevent degenerate zero-thickness transition patches. For starts/ends we keep a tiny
-            // epsilon thickness around the merge-line so the disappearing/appearing band “bends”
-            // inward and also seals AA seams.
+            // Arc transitions must match row transitions visually. The previous approach built
+            // a patch between two "edge curves" by feeding edge offsets into `curveForOffset`,
+            // which is only valid for lane centerlines. That created arrow-like ends and missing
+            // (flat) starts when a 1->3 split occurred inside the arc. Instead:
+            // - build a connector for the lane CENTERLINE
+            // - expand it into a ribbon via `cubicRibbonPatchPath` (same as arc segments)
             const continuation = metaEntry.kind === 'continuation';
-            const sealPx = continuation ? 0 : PHASE_TRANSITION_SEAL_OVERLAP_PX;
-            const leftBand = inflateBandInterval(bandIntervalWithEpsilon(leftBandRaw), sealPx);
-            const rightBand = inflateBandInterval(bandIntervalWithEpsilon(rightBandRaw), sealPx);
             const leftTrimFrac = endTrimByIndex[metaEntry.entryIndex] ?? 0;
             const rightTrimFrac = startTrimByIndex[metaEntry.entryIndex + 1] ?? 0;
-            // In arc boundaries, the start/end phase needs to visually "persist" far enough into the
-            // opposite side so merges (especially 3->2 where the middle ends) don't leave a tiny hole
-            // before the remaining lanes fully re-center. For starts/ends, borrow the trim span from
-            // the present side as the tail length.
             const leftTailTrimFrac = metaEntry.kind === 'start' ? rightTrimFrac : leftTrimFrac;
             const rightTailTrimFrac = metaEntry.kind === 'end' ? leftTrimFrac : rightTrimFrac;
             const leftFrac = leftBandRaw.thickness > 0
@@ -2327,38 +2325,48 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightFrac = rightBandRaw.thickness > 0
               ? clampNumber(metaEntry.rightEntry.startFrac + rightTrimFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac)
               : clampNumber(metaEntry.rightEntry.startFrac + (rightTailTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
-            const buildEdge = (leftOffset: number, rightOffset: number) => {
-              const leftCurve = metaEntry.leftEntry.curveForOffset(leftOffset);
-              const rightCurve = metaEntry.rightEntry.curveForOffset(rightOffset);
-              // Mirror the row seam-overlap in arcs by slightly extending the transition patch
-              // into the trimmed segments on both sides. This avoids tiny unfilled slits when
-              // the lane stack is re-centering inside the arc.
-              const overlapLen = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
-              // For arcs, the boundary is rarely axis-aligned, so a sub-pixel seam can be more visible.
-              // Use a minimum ~1px overlap (still clamped in fraction-space) to robustly hide AA slits.
-              const seamOverlapPx = Math.max(PHASE_TRANSITION_SEAM_OVERLAP_PX, 0.85);
-              const overlapFrac = clampNumber(seamOverlapPx / overlapLen, 0, 0.06);
-              const leftFracAdj = clampNumber(leftFrac - overlapFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
-              const rightFracAdj = clampNumber(rightFrac + overlapFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
-              const leftT = cubicLengthFractions(leftCurve, leftFracAdj);
-              const rightT = cubicLengthFractions(rightCurve, rightFracAdj);
-              const leftPoint = cubicPoint(leftCurve, leftT);
-              const rightPoint = cubicPoint(rightCurve, rightT);
-              const leftTangent = cubicTangentUnit(leftCurve, leftT);
-              const rightTangent = cubicTangentUnit(rightCurve, rightT);
-              const travel = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
-              const controlSpan = metaEntry.compact
-                ? Math.max(0.38, Math.min(metaEntry.spanPx * 1.04, travel * 0.62))
-                : Math.max(0.44, Math.min(metaEntry.spanPx * 1.12, travel * 0.72));
-              return cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
-            };
 
-            const topCurve = buildEdge(leftBand.top, rightBand.top);
-            const bottomCurve = buildEdge(leftBand.bottom, rightBand.bottom);
+            // When a lane starts/ends, don't originate from a zero-thickness "merge line" (which reads as
+            // a detached blob). Instead, peel from / merge into the nearest real lane in the adjacent stack.
+            const leftIds = actualPipeIds(metaEntry.leftEntry.ids);
+            const rightIds = actualPipeIds(metaEntry.rightEntry.ids);
+            const leftIndex = leftIds.indexOf(phaseId);
+            const rightIndex = rightIds.indexOf(phaseId);
+            const leftOffsets = pipeOffsets(leftIds.length);
+            const rightOffsets = pipeOffsets(rightIds.length);
+            const leftCenter = leftBandRaw.thickness > 0
+              ? (leftBandRaw.top + leftBandRaw.bottom) / 2
+              : (leftOffsets[Math.min(Math.max(0, rightIndex), Math.max(0, leftOffsets.length - 1))] ?? 0);
+            const rightCenter = rightBandRaw.thickness > 0
+              ? (rightBandRaw.top + rightBandRaw.bottom) / 2
+              : (rightOffsets[Math.min(Math.max(0, leftIndex), Math.max(0, rightOffsets.length - 1))] ?? 0);
+
+            const leftCurve = metaEntry.leftEntry.curveForOffset(leftCenter);
+            const rightCurve = metaEntry.rightEntry.curveForOffset(rightCenter);
+            const overlapLen = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
+            const seamOverlapPx = Math.max(PHASE_TRANSITION_SEAM_OVERLAP_PX, 0.85);
+            const overlapFrac = clampNumber(seamOverlapPx / overlapLen, 0, 0.06);
+
+            const leftFracAdj = clampNumber(leftFrac - overlapFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
+            const rightFracAdj = clampNumber(rightFrac + overlapFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
+            const leftT = cubicLengthFractions(leftCurve, leftFracAdj);
+            const rightT = cubicLengthFractions(rightCurve, rightFracAdj);
+            const leftPoint = cubicPoint(leftCurve, leftT);
+            const rightPoint = cubicPoint(rightCurve, rightT);
+            const leftTangent = cubicTangentUnit(leftCurve, leftT);
+            const rightTangent = cubicTangentUnit(rightCurve, rightT);
+            const travel = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
+            const controlSpan = metaEntry.compact
+              ? Math.max(0.38, Math.min(metaEntry.spanPx * 1.05, travel * 0.62))
+              : Math.max(0.44, Math.min(metaEntry.spanPx * 1.15, travel * 0.72));
+
+            const connector = cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
+            const roundStart = metaEntry.kind === 'start';
+            const roundEnd = metaEntry.kind === 'end';
             pushTransition(
               phaseId,
               meta.fill,
-              ribbonPatchBetweenCurves(topCurve, bottomCurve),
+              cubicRibbonPatchPath(connector, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd),
               continuation ? 'arc-transition-continue' : 'arc-transition-edge',
               continuation
             );
