@@ -89,7 +89,7 @@ const outlineClass = (v: DayColor) => {
     :ui="{
       root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.5))] shadow-[0_1px_0_rgb(255_255_255_/_0.42)]',
       header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
-      body: 'px-5 py-4 sm:px-6'
+      body: 'px-5 py-5 sm:px-6'
     }"
   >
     <template #header>
@@ -116,13 +116,14 @@ const outlineClass = (v: DayColor) => {
     </template>
 
     <div class="space-y-5">
-      <div class="flex justify-center">
-        <div class="grid w-full max-w-[20rem] grid-cols-3 gap-2">
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Day Mood:</span>
+        <div class="flex flex-wrap items-center justify-center gap-2">
           <button
             v-for="option in moodOptions"
             :key="option.value"
             type="button"
-            class="rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
+            class="min-w-[5.9rem] rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
             :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
             @click="emit('selectMood', option.value)"
           >
@@ -131,85 +132,57 @@ const outlineClass = (v: DayColor) => {
         </div>
       </div>
 
-      <div
-        class="grid gap-4"
-        :class="wide ? 'lg:grid-cols-[minmax(0,1fr)_11rem] lg:items-stretch' : ''"
-      >
-        <UTextarea
-          id="home-summary-input"
-          :model-value="summaryDraft"
-          :rows="1"
-          autoresize
-          placeholder="What mattered today?"
-          :ui="{ base: 'min-h-[3.55rem] rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 text-base leading-relaxed shadow-none focus:border-default/80' }"
-          @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
-          @keydown.enter.meta.prevent="emit('save')"
-        />
+      <UTextarea
+        id="home-summary-input"
+        :model-value="summaryDraft"
+        :rows="1"
+        autoresize
+        placeholder="What mattered today?"
+        :ui="{ base: 'h-11 min-h-[2.75rem] rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-2.5 text-base leading-6 shadow-none focus:border-default/80' }"
+        @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
+        @keydown.enter.meta.prevent="emit('save')"
+      />
 
-        <div v-if="wide" class="flex flex-col justify-center gap-2.5">
-          <UButton
-            color="primary"
-            variant="solid"
-            size="sm"
-            class="h-[2.4rem] justify-center"
-            :disabled="saveState === 'saving'"
-            @click="emit('save')"
-          >
-            Enter
-          </UButton>
-          <UButton
-            color="neutral"
-            variant="soft"
-            size="sm"
-            class="h-[2.4rem] justify-center"
-            trailing-icon="i-lucide-arrow-up-right"
-            @click="emit('openDetails')"
-          >
-            Add Details
-          </UButton>
-        </div>
+      <div class="mx-auto grid w-full max-w-[22rem] grid-cols-2 gap-2.5">
+        <UButton
+          color="primary"
+          variant="solid"
+          size="sm"
+          class="h-10 w-full justify-center"
+          :disabled="saveState === 'saving'"
+          @click="emit('save')"
+        >
+          Save
+        </UButton>
+        <UButton
+          color="neutral"
+          variant="soft"
+          size="sm"
+          class="h-10 w-full justify-center"
+          trailing-icon="i-lucide-arrow-up-right"
+          @click="emit('openDetails')"
+        >
+          Add Details
+        </UButton>
       </div>
 
       <div
-        v-if="journal.mediaCount > 0 || journal.hasJournalEntry || !wide"
-        class="flex items-center justify-between gap-3"
+        v-if="journal.mediaCount > 0 || journal.hasJournalEntry"
+        class="flex flex-wrap items-center justify-center gap-2"
       >
-        <div class="flex items-center gap-2">
-          <span
-            v-if="journal.mediaCount > 0"
-            class="inline-flex items-center gap-1 rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
-          >
-            <UIcon name="i-lucide-image" class="size-3.5" />
-            {{ journal.mediaCount }}
-          </span>
-          <span
-            v-if="journal.hasJournalEntry"
-            class="inline-flex items-center rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
-          >
-            Long entry
-          </span>
-        </div>
-
-        <div v-if="!wide" class="flex items-center gap-2">
-          <UButton
-            color="primary"
-            variant="solid"
-            size="sm"
-            :disabled="saveState === 'saving'"
-            @click="emit('save')"
-          >
-            Enter
-          </UButton>
-          <UButton
-            color="neutral"
-            variant="soft"
-            size="sm"
-            trailing-icon="i-lucide-arrow-up-right"
-            @click="emit('openDetails')"
-          >
-            Add Details
-          </UButton>
-        </div>
+        <span
+          v-if="journal.mediaCount > 0"
+          class="inline-flex items-center gap-1 rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
+        >
+          <UIcon name="i-lucide-image" class="size-3.5" />
+          {{ journal.mediaCount }}
+        </span>
+        <span
+          v-if="journal.hasJournalEntry"
+          class="inline-flex items-center rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
+        >
+          Long entry
+        </span>
       </div>
     </div>
   </UCard>

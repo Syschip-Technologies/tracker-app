@@ -80,7 +80,7 @@ const pillClass = (key: SectionKey) => {
     :ui="{
       root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.44))] shadow-[0_1px_0_rgb(255_255_255_/_0.38)]',
       header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
-      body: 'px-5 py-4 sm:px-6'
+      body: 'px-5 py-5 sm:px-6'
     }"
   >
     <template #header>
@@ -97,7 +97,7 @@ const pillClass = (key: SectionKey) => {
       </div>
     </template>
 
-    <div v-if="summary.totalCount === 0" class="space-y-4">
+    <div v-if="summary.totalCount === 0" class="space-y-5">
       <div class="flex flex-wrap items-center justify-center gap-2">
         <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">Due Today 0</span>
         <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">On Track 0</span>
@@ -113,7 +113,7 @@ const pillClass = (key: SectionKey) => {
       </div>
     </div>
 
-    <div v-else class="space-y-4">
+    <div v-else class="space-y-5">
       <div class="flex flex-wrap items-center justify-center gap-2">
         <button
           v-for="section in sections"
@@ -129,15 +129,15 @@ const pillClass = (key: SectionKey) => {
         </button>
       </div>
 
-      <div class="space-y-3">
+      <div class="space-y-4 pt-1">
         <section
           v-for="section in visibleSections"
           :key="section.key"
-          class="space-y-2"
+          class="space-y-3"
         >
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 px-0.5 py-1 text-left"
+            class="inline-flex items-center gap-1.5 px-0.5 py-1.5 text-left"
             @click="toggleSection(section.key)"
           >
             <span class="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{{ section.label }}</span>
@@ -148,16 +148,16 @@ const pillClass = (key: SectionKey) => {
             />
           </button>
 
-          <div v-if="expanded[section.key]" class="pt-0.5">
+          <div v-if="expanded[section.key]" class="pt-1">
             <div
-              class="grid gap-2.5"
+              class="grid gap-3"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
             >
               <button
                 v-for="item in section.items"
                 :key="item.habitId"
                 type="button"
-                class="rounded-[0.9rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+                class="rounded-[0.9rem] border p-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5"
                 :class="cardToneClass(item)"
                 @click="emit('openHabits')"
               >

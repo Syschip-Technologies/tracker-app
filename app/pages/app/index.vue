@@ -57,10 +57,25 @@ const greetingPhrase = computed(() => {
   return 'Good evening';
 });
 
+const headerDate = computed(() => new Date(`${todayKey}T00:00:00`));
+
+const headerWeekdayLabel = computed(() => {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'long'
+  }).format(headerDate.value);
+});
+
 const headerDateLabel = computed(() => {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric'
+  }).format(headerDate.value);
+});
+
+const mobileHeaderDateLabel = computed(() => {
   const date = new Date(`${todayKey}T00:00:00`);
   return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric'
@@ -278,10 +293,12 @@ const openResurfacingSource = async (sourceKind: string) => {
     </div>
 
     <div v-else class="mx-auto max-w-6xl space-y-5">
-      <header class="flex flex-wrap items-end justify-between gap-4 pb-1">
-        <div class="space-y-2">
-          <div class="flex flex-wrap items-center gap-3 text-sm text-toned">
-            <span>{{ headerDateLabel }}</span>
+      <header class="flex items-stretch justify-between gap-4 pb-1">
+        <div class="flex min-h-[5rem] flex-1 flex-col justify-between">
+          <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
+            {{ greetingPhrase }}, {{ greetingName }}
+          </h1>
+          <div class="flex flex-wrap items-center gap-3">
             <button
               v-if="homePayload.activePhase"
               type="button"
@@ -291,10 +308,12 @@ const openResurfacingSource = async (sourceKind: string) => {
             >
               {{ homePayload.activePhase.title }}
             </button>
+            <span class="text-sm text-toned sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
           </div>
-          <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
-            {{ greetingPhrase }}, {{ greetingName }}
-          </h1>
+        </div>
+        <div class="hidden min-w-[15rem] self-stretch sm:grid sm:grid-rows-2">
+          <div class="flex items-center justify-end text-sm font-medium text-toned">{{ headerWeekdayLabel }}</div>
+          <div class="flex items-center justify-end text-sm text-muted">{{ headerDateLabel }}</div>
         </div>
       </header>
 
