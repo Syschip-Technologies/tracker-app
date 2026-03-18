@@ -60,18 +60,17 @@ const saveStatus = computed(() => {
     </template>
 
     <div class="space-y-4">
-      <div class="rounded-[0.95rem] border border-default/60 bg-default/35 px-3.5 py-3">
-        <DatePopoverPicker
-          :model-value="dateDraft"
-          :week-starts-on="weekStartsOn"
-          size="md"
-          trigger-class="w-full justify-between"
-          aria-label="Select memory date"
-          @update:model-value="emit('update:dateDraft', String($event ?? ''))"
-        />
-      </div>
+      <DatePopoverPicker
+        :model-value="dateDraft"
+        :week-starts-on="weekStartsOn"
+        size="md"
+        trigger-class="w-full justify-between"
+        aria-label="Select memory date"
+        @update:model-value="emit('update:dateDraft', String($event ?? ''))"
+      />
 
       <UInput
+        class="w-full"
         :model-value="titleDraft"
         placeholder="Title"
         :ui="{ base: 'rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 shadow-none focus:border-default/80' }"
@@ -79,7 +78,7 @@ const saveStatus = computed(() => {
         @keydown.enter.prevent="emit('save')"
       />
 
-      <div class="flex items-center gap-2 rounded-[1rem] border border-default/60 bg-default/30 p-2">
+      <div class="flex items-center gap-2">
         <UButton
           color="primary"
           variant="solid"
