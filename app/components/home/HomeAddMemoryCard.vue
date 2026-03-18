@@ -2,6 +2,7 @@
 const props = defineProps<{
   titleDraft: string;
   dateDraft: string;
+  saveState: 'saved' | 'unsaved' | 'saving' | null;
   saving?: boolean;
 }>();
 
@@ -13,6 +14,28 @@ const emit = defineEmits<{
 }>();
 
 const { weekStartsOn } = useUserPreferences();
+
+const saveStatus = computed(() => {
+  if (!props.saveState) return null;
+  if (props.saveState === 'saving') {
+    return {
+      label: 'Saving',
+      chipClass: 'border-default/60 bg-default/65 text-muted'
+    };
+  }
+  if (props.saveState === 'unsaved') {
+    return {
+      label: 'Unsaved',
+      chipClass:
+        'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_22%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_70%,var(--ui-bg))] text-[var(--journal-yellow-text)]'
+    };
+  }
+  return {
+    label: 'Saved',
+    chipClass:
+      'border-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_76%,var(--ui-bg))] text-[var(--journal-green-text)]'
+  };
+});
 </script>
 
 <template>
@@ -26,41 +49,52 @@ const { weekStartsOn } = useUserPreferences();
     <template #header>
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-sm font-semibold tracking-wide text-default">Add Memory</h2>
+        <span
+          v-if="saveStatus"
+          class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide"
+          :class="saveStatus.chipClass"
+        >
+          {{ saveStatus.label }}
+        </span>
       </div>
     </template>
 
-    <div class="space-y-3.5">
-      <DatePopoverPicker
-        :model-value="dateDraft"
-        :week-starts-on="weekStartsOn"
-        size="sm"
-        trigger-class="w-full"
-        aria-label="Select memory date"
-        @update:model-value="emit('update:dateDraft', String($event ?? ''))"
-      />
+    <div class="space-y-4">
+      <div class="rounded-[0.95rem] border border-default/60 bg-default/35 px-3.5 py-3">
+        <DatePopoverPicker
+          :model-value="dateDraft"
+          :week-starts-on="weekStartsOn"
+          size="md"
+          trigger-class="w-full justify-between"
+          aria-label="Select memory date"
+          @update:model-value="emit('update:dateDraft', String($event ?? ''))"
+        />
+      </div>
 
       <UInput
         :model-value="titleDraft"
         placeholder="Title"
-        :ui="{ base: 'rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-2.5 shadow-none focus:border-default/80' }"
+        :ui="{ base: 'rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 shadow-none focus:border-default/80' }"
         @update:model-value="emit('update:titleDraft', String($event ?? ''))"
         @keydown.enter.prevent="emit('save')"
       />
 
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 rounded-[1rem] border border-default/60 bg-default/30 p-2">
         <UButton
           color="primary"
           variant="solid"
           size="sm"
+          class="flex-1 justify-center"
           :disabled="saving || !titleDraft.trim()"
           @click="emit('save')"
         >
-          {{ saving ? 'Adding…' : 'Add' }}
+          {{ saving ? 'Saving…' : 'Enter' }}
         </UButton>
         <UButton
           color="neutral"
-          variant="ghost"
+          variant="soft"
           size="sm"
+          class="flex-1 justify-center"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('addDetails')"
         >
