@@ -134,21 +134,22 @@ const outlineClass = (v: DayColor) => {
 
       <UTextarea
         id="home-summary-input"
+        class="w-full"
         :model-value="summaryDraft"
-        :rows="1"
+        :rows="2"
         autoresize
         placeholder="What mattered today?"
-        :ui="{ base: 'h-11 min-h-[2.75rem] rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-2.5 text-base leading-6 shadow-none focus:border-default/80' }"
+        :ui="{ base: 'w-full min-h-[3.5rem] rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 text-base leading-relaxed shadow-none focus:border-default/80' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="emit('save')"
       />
 
-      <div class="mx-auto grid w-full max-w-[22rem] grid-cols-2 gap-2.5">
+      <div class="flex justify-end gap-2">
         <UButton
           color="primary"
           variant="solid"
           size="sm"
-          class="h-10 w-full justify-center"
+          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
           :disabled="saveState === 'saving'"
           @click="emit('save')"
         >
@@ -158,7 +159,7 @@ const outlineClass = (v: DayColor) => {
           color="neutral"
           variant="soft"
           size="sm"
-          class="h-10 w-full justify-center"
+          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('openDetails')"
         >

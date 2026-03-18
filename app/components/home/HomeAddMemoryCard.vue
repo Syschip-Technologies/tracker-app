@@ -89,12 +89,12 @@ const saveStatus = computed(() => {
         @keydown.enter.prevent="emit('save')"
       />
 
-      <div class="mx-auto grid w-full max-w-[22rem] grid-cols-2 gap-2.5">
+      <div class="flex justify-end gap-2">
         <UButton
           color="primary"
           variant="solid"
           size="sm"
-          class="h-10 w-full justify-center"
+          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
           :disabled="saving || !titleDraft.trim()"
           @click="emit('save')"
         >
@@ -104,7 +104,7 @@ const saveStatus = computed(() => {
           color="neutral"
           variant="soft"
           size="sm"
-          class="h-10 w-full justify-center"
+          class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('addDetails')"
         >
