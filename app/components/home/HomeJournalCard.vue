@@ -50,21 +50,36 @@ const saveStatus = computed(() => {
   };
 });
 
-const moodButtonClass = (value: DayColor) => {
-  const isSelected = props.draftColor === value;
-  if (value === 'green') {
-    return isSelected
-      ? 'border-transparent bg-[var(--journal-green-badge)] text-[var(--journal-green-fg)] shadow-sm'
-      : 'border-[color:color-mix(in_srgb,var(--journal-green-badge)_60%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
+const selectedClass = (v: DayColor) => {
+  if (v === 'red') {
+    return [
+      'bg-[var(--journal-red-badge)] text-[var(--journal-red-fg)]',
+      'hover:!bg-[var(--journal-red-badge)] focus:!bg-[var(--journal-red-badge)] active:!bg-[var(--journal-red-badge)]',
+      'hover:brightness-95'
+    ].join(' ');
   }
-  if (value === 'yellow') {
-    return isSelected
-      ? 'border-transparent bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)] shadow-sm'
-      : 'border-[color:color-mix(in_srgb,var(--journal-yellow-badge)_60%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_74%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
+  if (v === 'yellow') {
+    return [
+      'bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)]',
+      'hover:!bg-[var(--journal-yellow-badge)] focus:!bg-[var(--journal-yellow-badge)] active:!bg-[var(--journal-yellow-badge)]',
+      'hover:brightness-95'
+    ].join(' ');
   }
-  return isSelected
-    ? 'border-transparent bg-[var(--journal-red-badge)] text-[var(--journal-red-fg)] shadow-sm'
-    : 'border-[color:color-mix(in_srgb,var(--journal-red-badge)_60%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_72%,var(--ui-bg))] text-[var(--journal-red-text)]';
+  if (v === 'green') {
+    return [
+      'bg-[var(--journal-green-badge)] text-[var(--journal-green-fg)]',
+      'hover:!bg-[var(--journal-green-badge)] focus:!bg-[var(--journal-green-badge)] active:!bg-[var(--journal-green-badge)]',
+      'hover:brightness-95'
+    ].join(' ');
+  }
+  return '';
+};
+
+const outlineClass = (v: DayColor) => {
+  if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
+  if (v === 'yellow') return 'text-[var(--journal-yellow-fg)] ring-1 ring-inset ring-[var(--journal-yellow-badge)] bg-transparent';
+  if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
+  return '';
 };
 </script>
 
@@ -91,13 +106,13 @@ const moodButtonClass = (value: DayColor) => {
 
     <div class="space-y-4">
       <div class="flex justify-center">
-        <div class="grid w-full max-w-[24rem] grid-cols-3 gap-2">
+        <div class="grid w-full max-w-[20rem] grid-cols-3 gap-2">
           <button
             v-for="option in moodOptions"
             :key="option.value"
             type="button"
-            class="rounded-[0.9rem] border px-2 py-2.5 text-sm font-semibold transition-all duration-150"
-            :class="moodButtonClass(option.value)"
+            class="rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
+            :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
             @click="emit('selectMood', option.value)"
           >
             {{ option.label }}
@@ -120,10 +135,7 @@ const moodButtonClass = (value: DayColor) => {
           @keydown.enter.meta.prevent="emit('save')"
         />
 
-        <div
-          v-if="wide"
-          class="flex flex-col justify-center gap-2 rounded-[1rem] border border-default/60 bg-default/30 p-2.5"
-        >
+        <div v-if="wide" class="flex flex-col justify-center gap-2">
           <UButton
             color="primary"
             variant="solid"

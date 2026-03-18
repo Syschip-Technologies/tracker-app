@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
 
+type SectionKey = 'due-today' | 'on-track' | 'behind';
+
 const props = defineProps<{
   summary: HomeHabitsSummary;
   wide?: boolean;
@@ -10,30 +12,43 @@ const emit = defineEmits<{
   openHabits: [];
 }>();
 
-const visibleLimit = computed(() => props.wide ? 4 : 3);
+const sections = computed<Array<{
+  key: SectionKey;
+  label: string;
+  count: number;
+  items: HomeHabitSummaryItem[];
+}>>(() => [
+  { key: 'due-today', label: 'Due Today', count: props.summary.dueTodayCount, items: props.summary.dueToday },
+  { key: 'on-track', label: 'On Track', count: props.summary.onTrackCount, items: props.summary.onTrack },
+  { key: 'behind', label: 'Behind', count: props.summary.behindCount, items: props.summary.behind }
+]);
 
-const visibleItems = computed<HomeHabitSummaryItem[]>(() => {
-  const due = props.summary.dueToday.slice(0, visibleLimit.value);
-  if (due.length >= visibleLimit.value) return due;
-
-  const remaining = visibleLimit.value - due.length;
-  const onTrack = props.summary.onTrack.slice(0, remaining);
-  if (due.length + onTrack.length >= visibleLimit.value) return [...due, ...onTrack];
-
-  const behind = props.summary.behind.slice(0, visibleLimit.value - due.length - onTrack.length);
-  return [...due, ...onTrack, ...behind];
+const expanded = ref<Record<SectionKey, boolean>>({
+  'due-today': true,
+  'on-track': false,
+  'behind': false
 });
 
-const overflowCount = computed(() => {
-  const total = props.summary.dueToday.length + props.summary.onTrack.length + props.summary.behind.length;
-  return Math.max(0, total - visibleItems.value.length);
-});
+watch(
+  () => [props.summary.dueTodayCount, props.summary.onTrackCount, props.summary.behindCount] as const,
+  ([due, onTrack, behind]) => {
+    expanded.value = {
+      'due-today': due > 0,
+      'on-track': onTrack > 0,
+      'behind': behind > 0
+    };
+  },
+  { immediate: true }
+);
 
-const primarySectionLabel = computed(() => {
-  if (props.summary.dueTodayCount > 0) return 'Due Today';
-  if (props.summary.onTrackCount > 0) return 'On Track';
-  return 'Behind';
-});
+const toggleSection = (key: SectionKey) => {
+  const section = sections.value.find((s) => s.key === key);
+  if (!section || section.count === 0) return;
+  expanded.value = {
+    ...expanded.value,
+    [key]: !expanded.value[key]
+  };
+};
 
 const cardToneClass = (item: HomeHabitSummaryItem) => {
   if (item.statusTone === 'warning') {
@@ -46,6 +61,16 @@ const cardToneClass = (item: HomeHabitSummaryItem) => {
     return 'border-[color:color-mix(in_srgb,var(--journal-green-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_58%,var(--ui-bg))]';
   }
   return 'border-default/60 bg-default/45';
+};
+
+const pillClass = (key: SectionKey) => {
+  if (key === 'due-today') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_58%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
+  }
+  if (key === 'on-track') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_60%,var(--ui-bg))] text-[var(--journal-green-text)]';
+  }
+  return 'border-[color:color-mix(in_srgb,var(--journal-red-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_56%,var(--ui-bg))] text-[var(--journal-red-text)]';
 };
 </script>
 
@@ -72,66 +97,84 @@ const cardToneClass = (item: HomeHabitSummaryItem) => {
     </template>
 
     <div v-if="summary.totalCount === 0" class="space-y-4">
-      <p class="max-w-[18rem] text-sm leading-relaxed text-toned">
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">Due Today 0</span>
+        <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">On Track 0</span>
+        <span class="rounded-full border border-default/60 bg-default/45 px-3 py-1 text-[11px] text-muted">Behind 0</span>
+      </div>
+      <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
         Start with one habit you want visible every day.
       </p>
-      <UButton color="neutral" variant="soft" size="sm" @click="emit('openHabits')">
-        Add Habit
-      </UButton>
+      <div class="flex justify-center">
+        <UButton color="neutral" variant="soft" size="sm" @click="emit('openHabits')">
+          Add Habit
+        </UButton>
+      </div>
     </div>
 
-    <div v-else class="space-y-3.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          class="rounded-full border px-2.5 py-1 text-[11px] font-medium"
-          style="background: color-mix(in srgb, var(--journal-yellow-bg) 42%, var(--ui-bg)); color: var(--journal-yellow-text); border-color: color-mix(in srgb, var(--journal-yellow-text) 18%, transparent);"
-        >
-          Due Today {{ summary.dueTodayCount }}
-        </span>
-        <span class="rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted">
-          On Track {{ summary.onTrackCount }}
-        </span>
-        <span
-          v-if="summary.behindCount > 0"
-          class="rounded-full px-2.5 py-1 text-[11px]"
-          style="background: color-mix(in srgb, var(--journal-red-bg) 50%, var(--ui-bg)); color: var(--journal-red-text);"
-        >
-          Behind {{ summary.behindCount }}
-        </span>
-      </div>
-
-      <div class="flex items-center justify-between gap-3 border-t border-default/45 pt-3">
-        <div class="text-xs font-medium uppercase tracking-[0.18em] text-muted">{{ primarySectionLabel }}</div>
+    <div v-else class="space-y-4">
+      <div class="flex flex-wrap items-center justify-center gap-2">
         <button
-          v-if="overflowCount > 0"
+          v-for="section in sections"
+          :key="section.key"
           type="button"
-          class="text-[11px] font-medium text-muted transition hover:text-default"
-          @click="emit('openHabits')"
+          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-opacity"
+          :class="pillClass(section.key)"
+          :disabled="section.count === 0"
+          @click="toggleSection(section.key)"
         >
-          +{{ overflowCount }} more
+          <span>{{ section.label }}</span>
+          <span class="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px]">{{ section.count }}</span>
         </button>
       </div>
 
-      <div
-        class="grid gap-2.5"
-        :class="wide ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'"
-      >
-        <button
-          v-for="item in visibleItems"
-          :key="item.habitId"
-          type="button"
-          class="rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
-          :class="cardToneClass(item)"
-          @click="emit('openHabits')"
+      <div class="space-y-2.5">
+        <section
+          v-for="section in sections"
+          :key="section.key"
+          class="rounded-[0.9rem] border border-default/55"
         >
-          <div class="space-y-2">
-            <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
-            <div class="text-[11px] uppercase tracking-wide text-muted">{{ item.cadenceLabel }}</div>
-            <div v-if="item.streak > 0" class="text-xs text-muted">
-              {{ item.streak }}d streak
+          <button
+            type="button"
+            class="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
+            :disabled="section.count === 0"
+            @click="toggleSection(section.key)"
+          >
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{{ section.label }}</span>
+              <span class="rounded-full border border-default/60 bg-default/45 px-1.5 py-0.5 text-[10px] text-muted">{{ section.count }}</span>
+            </div>
+            <UIcon
+              name="i-lucide-chevron-down"
+              class="size-4 text-muted transition-transform"
+              :class="expanded[section.key] ? 'rotate-180' : ''"
+            />
+          </button>
+
+          <div v-if="expanded[section.key] && section.count > 0" class="border-t border-default/45 p-3">
+            <div
+              class="grid gap-2.5"
+              :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
+            >
+              <button
+                v-for="item in section.items"
+                :key="item.habitId"
+                type="button"
+                class="rounded-[0.9rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+                :class="cardToneClass(item)"
+                @click="emit('openHabits')"
+              >
+                <div class="space-y-2">
+                  <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+                  <div class="text-[11px] uppercase tracking-wide text-muted">{{ item.cadenceLabel }}</div>
+                  <div v-if="item.streak > 0" class="text-xs text-muted">
+                    {{ item.streak }}d streak
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
-        </button>
+        </section>
       </div>
     </div>
   </UCard>
