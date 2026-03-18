@@ -22,6 +22,7 @@ const sections = computed<Array<{
   { key: 'on-track', label: 'On Track', count: props.summary.onTrackCount, items: props.summary.onTrack },
   { key: 'behind', label: 'Behind', count: props.summary.behindCount, items: props.summary.behind }
 ]);
+const visibleSections = computed(() => sections.value.filter((section) => section.count > 0));
 
 const expanded = ref<Record<SectionKey, boolean>>({
   'due-today': true,
@@ -31,11 +32,11 @@ const expanded = ref<Record<SectionKey, boolean>>({
 
 watch(
   () => [props.summary.dueTodayCount, props.summary.onTrackCount, props.summary.behindCount] as const,
-  ([due, onTrack, behind]) => {
+  ([due]) => {
     expanded.value = {
       'due-today': due > 0,
-      'on-track': onTrack > 0,
-      'behind': behind > 0
+      'on-track': false,
+      'behind': false
     };
   },
   { immediate: true }
@@ -128,30 +129,27 @@ const pillClass = (key: SectionKey) => {
         </button>
       </div>
 
-      <div class="space-y-2.5">
+      <div class="space-y-3">
         <section
-          v-for="section in sections"
+          v-for="section in visibleSections"
           :key="section.key"
-          class="rounded-[0.9rem] border border-default/55"
+          class="space-y-2"
         >
           <button
             type="button"
-            class="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
-            :disabled="section.count === 0"
+            class="inline-flex items-center gap-1.5 px-0.5 py-1 text-left"
             @click="toggleSection(section.key)"
           >
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{{ section.label }}</span>
-              <span class="rounded-full border border-default/60 bg-default/45 px-1.5 py-0.5 text-[10px] text-muted">{{ section.count }}</span>
-            </div>
+            <span class="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{{ section.label }}</span>
             <UIcon
               name="i-lucide-chevron-down"
               class="size-4 text-muted transition-transform"
               :class="expanded[section.key] ? 'rotate-180' : ''"
             />
+            <span class="text-[10px] font-semibold text-muted">{{ section.count }}</span>
           </button>
 
-          <div v-if="expanded[section.key] && section.count > 0" class="border-t border-default/45 p-3">
+          <div v-if="expanded[section.key]" class="pt-0.5">
             <div
               class="grid gap-2.5"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
