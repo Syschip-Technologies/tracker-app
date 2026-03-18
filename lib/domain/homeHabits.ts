@@ -1,6 +1,7 @@
 import type { Habit, HabitEntry } from './habits';
-import { getHabitPeriodBounds, getHabitPeriodStatus } from './habitProgress';
+import { getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from './habitProgress';
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeTone } from './home';
+import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort } from './timeDisplay';
 
 type PeriodOptions = {
   weekStartsOn?: 'monday' | 'sunday';
@@ -17,6 +18,11 @@ type HabitStatusKey =
 type HabitDecisionState = {
   successDecided: boolean;
   failureDecided: boolean;
+};
+
+type CompactValueToken = {
+  text: string;
+  hint: string | null;
 };
 
 export type HomeHabitStatusSummary = {
@@ -55,6 +61,106 @@ function addDays(dateKey: string, days: number): string {
 function hasEntryReport(entry: HabitEntry | undefined | null): boolean {
   if (!entry) return false;
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
+}
+
+function formatCompactNumber(value: number): string {
+  return formatNumberTrim(value, 1);
+}
+
+function isSingleCheckAvoidHabit(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  return Boolean(
+    config?.trackingMode === 'boolean'
+    && config.boolean
+    && config.boolean.oncePerDay
+    && (config.boolean.count || 1) === 1
+    && (config.boolean.interval || 1) === 1
+    && config.boolean.unit === 'day'
+    && normalizeHabitDirection(config.direction) === 'at-most'
+  );
+}
+
+function compactValueTokenForHabit(habit: Habit, value: number): CompactValueToken {
+  const config = habit.currentConfig;
+  if (!config) {
+    return { text: formatCompactNumber(value), hint: null };
+  }
+
+  if (config.trackingMode === 'boolean' && config.boolean) {
+    return { text: String(Math.max(0, Math.round(value))), hint: null };
+  }
+
+  if (config.trackingMode === 'measured' && config.measured) {
+    const measured = config.measured;
+
+    if (measured.category === 'time') {
+      const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || null);
+      if (preferredUnit === 'm' || preferredUnit === 'h') {
+        const divisor = preferredUnit === 'm' ? 60 : 3600;
+        return {
+          text: formatCompactNumber(value / divisor),
+          hint: preferredUnit
+        };
+      }
+
+      return {
+        text: formatTimeSecondsSmart(value, measured.timeFormat),
+        hint: null
+      };
+    }
+
+    if (measured.category === 'count') {
+      return { text: String(Math.max(0, Math.round(value))), hint: null };
+    }
+
+    return {
+      text: formatCompactNumber(value),
+      hint: measured.goalUnit || measured.unit || null
+    };
+  }
+
+  return { text: formatCompactNumber(value), hint: null };
+}
+
+function formatCompactToken(token: CompactValueToken, includeHint = true): string {
+  const hint = includeHint ? token.hint?.trim() : null;
+  if (!hint) return token.text;
+  return `${token.text}${hint.length <= 1 ? '' : ' '}${hint}`;
+}
+
+function formatHomeProgressLabel(habit: Habit, actual: number, required: number | null): string {
+  const direction = normalizeHabitDirection(habit.currentConfig?.direction);
+
+  if (required == null) {
+    return formatCompactToken(compactValueTokenForHabit(habit, actual));
+  }
+
+  if (direction === 'at-most' && required <= 0) {
+    if (isSingleCheckAvoidHabit(habit)) {
+      return actual > 0 ? 'Logged' : 'Clear';
+    }
+    return formatCompactToken(compactValueTokenForHabit(habit, actual));
+  }
+
+  const actualToken = compactValueTokenForHabit(habit, actual);
+  const requiredToken = compactValueTokenForHabit(habit, required);
+
+  if (actualToken.hint && actualToken.hint === requiredToken.hint) {
+    return `${actualToken.text}/${formatCompactToken(requiredToken)}`;
+  }
+
+  return `${formatCompactToken(actualToken)}/${formatCompactToken(requiredToken)}`;
+}
+
+function progressToneForHabit(
+  habit: Habit,
+  actual: number,
+  tone: 'success' | 'warning' | 'error' | 'neutral'
+): HomeTone {
+  if (normalizeHabitDirection(habit.currentConfig?.direction) === 'at-least' && actual <= 0) {
+    return 'neutral';
+  }
+  return tone;
 }
 
 export function normalizeHabitDirection(direction: unknown): 'at-least' | 'at-most' {
@@ -312,9 +418,13 @@ export function getHomeHabitStatusSummary(
 
 export function toHomeHabitSummaryItem(
   habit: Habit,
+  entries: HabitEntry[],
+  todayKey: string,
   cadenceLabel: string,
-  status: HomeHabitStatusSummary
+  status: HomeHabitStatusSummary,
+  options: PeriodOptions = {}
 ): HomeHabitSummaryItem {
+  const progress = getHabitPeriodStackState(habit, entries, todayKey, todayKey, options);
   return {
     habitId: habit.id,
     title: habit.title,
@@ -322,6 +432,9 @@ export function toHomeHabitSummaryItem(
     streak: status.streak,
     statusLabel: status.statusLabel,
     statusTone: status.statusTone,
-    bucket: status.bucket
+    bucket: status.bucket,
+    progressFill: progress.fill,
+    progressLabel: formatHomeProgressLabel(habit, progress.actual, progress.required),
+    progressTone: progressToneForHabit(habit, progress.actual, progress.color)
   };
 }

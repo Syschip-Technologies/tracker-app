@@ -51,18 +51,25 @@ const toggleSection = (key: SectionKey) => {
   };
 };
 
-const cardToneClass = (item: HomeHabitSummaryItem) => {
-  if (item.statusTone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_52%,var(--ui-bg))]';
-  }
-  if (item.statusTone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_50%,var(--ui-bg))]';
-  }
-  if (item.statusTone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_58%,var(--ui-bg))]';
-  }
-  return 'border-default/60 bg-default/45';
+const tileShellClass = 'border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.34)]';
+
+const progressFillClass = (item: HomeHabitSummaryItem) => {
+  if (item.progressTone === 'success') return 'bg-[var(--journal-green-bg)]';
+  if (item.progressTone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
+  if (item.progressTone === 'error') return 'bg-[var(--journal-red-bg)]';
+  return 'bg-[color-mix(in_srgb,var(--ui-border)_55%,transparent)]';
 };
+
+const progressLabelClass = (item: HomeHabitSummaryItem) => {
+  if (item.progressTone === 'success') return 'text-[var(--journal-green-text)]';
+  if (item.progressTone === 'warning') return 'text-[var(--journal-yellow-text)]';
+  if (item.progressTone === 'error') return 'text-[var(--journal-red-text)]';
+  return 'text-muted';
+};
+
+const progressFillStyle = (item: HomeHabitSummaryItem) => ({
+  width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
+});
 
 const pillClass = (key: SectionKey) => {
   if (key === 'due-today') {
@@ -157,15 +164,32 @@ const pillClass = (key: SectionKey) => {
                 v-for="item in section.items"
                 :key="item.habitId"
                 type="button"
-                class="rounded-[0.9rem] border p-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="cardToneClass(item)"
+                class="group rounded-[0.95rem] border p-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5"
+                :class="tileShellClass"
                 @click="emit('openHabits')"
               >
-                <div class="space-y-2">
-                  <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
-                  <div class="text-[11px] uppercase tracking-wide text-muted">{{ item.cadenceLabel }}</div>
-                  <div v-if="item.streak > 0" class="text-xs text-muted">
-                    {{ item.streak }}d streak
+                <div class="flex min-h-[7.4rem] flex-col justify-between gap-4">
+                  <div class="space-y-2">
+                    <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+                    <div class="line-clamp-1 text-[11px] uppercase tracking-[0.14em] text-muted">{{ item.cadenceLabel }}</div>
+                  </div>
+
+                  <div class="flex items-center gap-3">
+                    <div class="relative h-2 flex-1 overflow-hidden rounded-full bg-default/55">
+                      <div
+                        v-if="item.progressFill > 0"
+                        class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
+                        :class="progressFillClass(item)"
+                        :style="progressFillStyle(item)"
+                      />
+                    </div>
+
+                    <div
+                      class="min-w-[4.75rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
+                      :class="progressLabelClass(item)"
+                    >
+                      {{ item.progressLabel }}
+                    </div>
                   </div>
                 </div>
               </button>
