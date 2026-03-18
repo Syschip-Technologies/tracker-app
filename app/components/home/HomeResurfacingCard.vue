@@ -31,7 +31,7 @@ const isLandscape = computed(() => Boolean(props.card.media && props.card.layout
 const ctaLabel = computed(() => {
   if (props.card.sourceKind === 'habit-milestone') return 'Open Habits';
   if (['milestone-event', 'phase-start', 'phase-end'].includes(props.card.sourceKind)) return 'Open Milestones';
-  return 'Open Journal';
+  return 'Go To Day';
 });
 </script>
 
@@ -40,7 +40,7 @@ const ctaLabel = computed(() => {
     :ui="{
       root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.46))] shadow-[0_1px_0_rgb(255_255_255_/_0.4)]',
       header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
-      body: 'px-5 py-4 sm:px-6',
+      body: 'px-5 py-5 sm:px-6',
     }"
   >
     <template #header>
@@ -87,6 +87,8 @@ const ctaLabel = computed(() => {
             color="neutral"
             variant="soft"
             size="sm"
+            class="h-10 min-w-[9.75rem] justify-center"
+            trailing-icon="i-lucide-arrow-up-right"
             @click="emit('openSource', card.sourceKind)"
           >
             {{ ctaLabel }}

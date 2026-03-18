@@ -44,7 +44,7 @@ const saveStatus = computed(() => {
     :ui="{
       root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.44))] shadow-[0_1px_0_rgb(255_255_255_/_0.38)]',
       header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
-      body: 'px-5 py-4 sm:px-6'
+      body: 'px-5 py-5 sm:px-6'
     }"
   >
     <template #header>
@@ -89,22 +89,22 @@ const saveStatus = computed(() => {
         @keydown.enter.prevent="emit('save')"
       />
 
-      <div class="flex items-center gap-2">
+      <div class="mx-auto grid w-full max-w-[22rem] grid-cols-2 gap-2.5">
         <UButton
           color="primary"
           variant="solid"
           size="sm"
-          class="flex-1 justify-center"
+          class="h-10 w-full justify-center"
           :disabled="saving || !titleDraft.trim()"
           @click="emit('save')"
         >
-          {{ saving ? 'Saving…' : 'Enter' }}
+          {{ saving ? 'Saving…' : 'Save' }}
         </UButton>
         <UButton
           color="neutral"
           variant="soft"
           size="sm"
-          class="flex-1 justify-center"
+          class="h-10 w-full justify-center"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('addDetails')"
         >
