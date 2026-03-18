@@ -293,16 +293,16 @@ const openResurfacingSource = async (sourceKind: string) => {
       </div>
     </div>
 
-    <div v-else class="mx-auto max-w-6xl space-y-1">
-      <header>
-        <div class="flex items-start justify-between gap-4">
-          <div class="flex min-h-[5rem] flex-1 items-center">
-          <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
-            {{ greetingPhrase }}, {{ greetingName }}
-          </h1>
-        </div>
-          <div class="hidden min-w-[12.5rem] self-stretch text-right sm:block">
-            <div class="flex h-full flex-col items-end justify-center gap-1.5">
+    <div v-else class="mx-auto max-w-6xl space-y-1.5">
+      <header class="space-y-1.5">
+        <div class="flex items-end justify-between gap-4 pr-1">
+          <div class="flex h-[5rem] items-end">
+            <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
+              {{ greetingPhrase }}, {{ greetingName }}
+            </h1>
+          </div>
+          <div class="hidden min-w-[12.5rem] self-stretch text-right sm:flex">
+            <div class="flex h-full w-full flex-col justify-between">
               <div class="text-sm font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
               <div class="text-sm leading-none text-muted">{{ headerDateLabel }}</div>
             </div>
