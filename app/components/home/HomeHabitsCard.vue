@@ -29,11 +29,10 @@ const overflowCount = computed(() => {
   return Math.max(0, total - visibleItems.value.length);
 });
 
-const sectionLabel = computed(() => {
-  if (props.summary.totalCount === 0) return 'No habits yet';
-  if (props.summary.dueTodayCount > 0) return `Due Today · ${props.summary.dueTodayCount}`;
-  if (props.summary.onTrackCount > 0) return `On Track · ${props.summary.onTrackCount}`;
-  return `Behind · ${props.summary.behindCount}`;
+const primarySectionLabel = computed(() => {
+  if (props.summary.dueTodayCount > 0) return 'Due Today';
+  if (props.summary.onTrackCount > 0) return 'On Track';
+  return 'Behind';
 });
 
 const cardToneClass = (item: HomeHabitSummaryItem) => {
@@ -60,10 +59,7 @@ const cardToneClass = (item: HomeHabitSummaryItem) => {
   >
     <template #header>
       <div class="flex items-center justify-between gap-4">
-        <div class="space-y-1">
-          <h2 class="text-sm font-semibold tracking-wide text-default">Habits</h2>
-          <p class="text-xs text-muted">{{ sectionLabel }}</p>
-        </div>
+        <h2 class="text-sm font-semibold tracking-wide text-default">Habits</h2>
         <UButton
           icon="i-lucide-arrow-up-right"
           color="neutral"
@@ -85,6 +81,37 @@ const cardToneClass = (item: HomeHabitSummaryItem) => {
     </div>
 
     <div v-else class="space-y-3.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="rounded-full border px-2.5 py-1 text-[11px] font-medium"
+          style="background: color-mix(in srgb, var(--journal-yellow-bg) 42%, var(--ui-bg)); color: var(--journal-yellow-text); border-color: color-mix(in srgb, var(--journal-yellow-text) 18%, transparent);"
+        >
+          Due Today {{ summary.dueTodayCount }}
+        </span>
+        <span class="rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted">
+          On Track {{ summary.onTrackCount }}
+        </span>
+        <span
+          v-if="summary.behindCount > 0"
+          class="rounded-full px-2.5 py-1 text-[11px]"
+          style="background: color-mix(in srgb, var(--journal-red-bg) 50%, var(--ui-bg)); color: var(--journal-red-text);"
+        >
+          Behind {{ summary.behindCount }}
+        </span>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 border-t border-default/45 pt-3">
+        <div class="text-xs font-medium uppercase tracking-[0.18em] text-muted">{{ primarySectionLabel }}</div>
+        <button
+          v-if="overflowCount > 0"
+          type="button"
+          class="text-[11px] font-medium text-muted transition hover:text-default"
+          @click="emit('openHabits')"
+        >
+          +{{ overflowCount }} more
+        </button>
+      </div>
+
       <div
         class="grid gap-2.5"
         :class="wide ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'"
@@ -100,35 +127,10 @@ const cardToneClass = (item: HomeHabitSummaryItem) => {
           <div class="space-y-2">
             <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
             <div class="text-[11px] uppercase tracking-wide text-muted">{{ item.cadenceLabel }}</div>
-            <div class="flex items-center justify-between gap-2 text-xs text-muted">
-              <span>{{ item.statusLabel }}</span>
-              <span v-if="item.streak > 0">{{ item.streak }}d</span>
+            <div v-if="item.streak > 0" class="text-xs text-muted">
+              {{ item.streak }}d streak
             </div>
           </div>
-        </button>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2 border-t border-default/45 pt-3">
-        <span class="rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted">
-          Due {{ summary.dueTodayCount }}
-        </span>
-        <span class="rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted">
-          On Track {{ summary.onTrackCount }}
-        </span>
-        <span
-          v-if="summary.behindCount > 0"
-          class="rounded-full px-2.5 py-1 text-[11px]"
-          style="background: color-mix(in srgb, var(--journal-red-bg) 50%, var(--ui-bg)); color: var(--journal-red-text);"
-        >
-          Behind {{ summary.behindCount }}
-        </span>
-        <button
-          v-if="overflowCount > 0"
-          type="button"
-          class="text-[11px] font-medium text-muted transition hover:text-default"
-          @click="emit('openHabits')"
-        >
-          +{{ overflowCount }} more
         </button>
       </div>
     </div>

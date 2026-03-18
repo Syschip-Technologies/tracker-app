@@ -33,6 +33,8 @@ const homeClientReady = ref(false);
 const quickMemoryPending = ref(false);
 const memoryTitleDraft = ref('');
 const memoryDateDraft = ref(todayKey);
+const memorySavedFeedbackVisible = ref(false);
+let memorySavedFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(() => {
   homeClientReady.value = true;
@@ -58,9 +60,10 @@ const greetingPhrase = computed(() => {
 const headerDateLabel = computed(() => {
   const date = new Date(`${todayKey}T00:00:00`);
   return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric'
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
   }).format(date);
 });
 
@@ -82,10 +85,48 @@ const persistedJournalColor = computed<DayColor>(() => homePayload.value?.journa
 const isJournalDirty = computed(() =>
   summaryDraft.value !== persistedJournalSummary.value || moodDraft.value !== persistedJournalColor.value
 );
-const journalSaveState = computed<'saved' | 'unsaved' | 'saving'>(() => {
+const hasPersistedJournalContent = computed(() => {
+  const journal = homePayload.value?.journal;
+  if (!journal) return false;
+  return Boolean(
+    journal.summary.trim()
+    || journal.color !== 'neutral'
+    || journal.hasJournalEntry
+    || journal.mediaCount > 0
+  );
+});
+
+const journalSaveState = computed<'saved' | 'unsaved' | 'saving' | null>(() => {
   if (quickJournalPending.value) return 'saving';
+  if (!hasPersistedJournalContent.value && !isJournalDirty.value) return null;
   return isJournalDirty.value ? 'unsaved' : 'saved';
 });
+
+const isMemoryDirty = computed(() => {
+  return memoryTitleDraft.value.trim().length > 0 || memoryDateDraft.value !== todayKey;
+});
+
+const memorySaveState = computed<'saved' | 'unsaved' | 'saving' | null>(() => {
+  if (quickMemoryPending.value) return 'saving';
+  if (isMemoryDirty.value) return 'unsaved';
+  return memorySavedFeedbackVisible.value ? 'saved' : null;
+});
+
+const resetMemorySavedFeedbackTimer = () => {
+  if (memorySavedFeedbackTimer) {
+    clearTimeout(memorySavedFeedbackTimer);
+    memorySavedFeedbackTimer = null;
+  }
+};
+
+const showMemorySavedFeedback = () => {
+  resetMemorySavedFeedbackTimer();
+  memorySavedFeedbackVisible.value = true;
+  memorySavedFeedbackTimer = setTimeout(() => {
+    memorySavedFeedbackVisible.value = false;
+    memorySavedFeedbackTimer = null;
+  }, 2200);
+};
 
 watch(
   () => [persistedJournalSummary.value, persistedJournalColor.value] as const,
@@ -172,11 +213,23 @@ const handleMemorySave = async () => {
     });
     memoryTitleDraft.value = '';
     memoryDateDraft.value = todayKey;
+    showMemorySavedFeedback();
     await refreshHome({ force: true, silent: true });
   } finally {
     quickMemoryPending.value = false;
   }
 };
+
+watch([memoryTitleDraft, memoryDateDraft], () => {
+  if (isMemoryDirty.value) {
+    memorySavedFeedbackVisible.value = false;
+    resetMemorySavedFeedbackTimer();
+  }
+});
+
+onBeforeUnmount(() => {
+  resetMemorySavedFeedbackTimer();
+});
 
 const openMemoryDetails = async () => {
   setMemoryDetailsDraft({
@@ -227,9 +280,6 @@ const openResurfacingSource = async (sourceKind: string) => {
     <div v-else class="mx-auto max-w-6xl space-y-5">
       <header class="flex flex-wrap items-end justify-between gap-4 pb-1">
         <div class="space-y-2">
-          <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
-            {{ greetingPhrase }}, {{ greetingName }}
-          </h1>
           <div class="flex flex-wrap items-center gap-3 text-sm text-toned">
             <span>{{ headerDateLabel }}</span>
             <button
@@ -242,6 +292,9 @@ const openResurfacingSource = async (sourceKind: string) => {
               {{ homePayload.activePhase.title }}
             </button>
           </div>
+          <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
+            {{ greetingPhrase }}, {{ greetingName }}
+          </h1>
         </div>
       </header>
 
@@ -268,6 +321,7 @@ const openResurfacingSource = async (sourceKind: string) => {
           <HomeAddMemoryCard
             :title-draft="memoryTitleDraft"
             :date-draft="memoryDateDraft"
+            :save-state="memorySaveState"
             :saving="quickMemoryPending"
             @update:title-draft="memoryTitleDraft = $event"
             @update:date-draft="memoryDateDraft = $event"
@@ -297,6 +351,7 @@ const openResurfacingSource = async (sourceKind: string) => {
           <HomeAddMemoryCard
             :title-draft="memoryTitleDraft"
             :date-draft="memoryDateDraft"
+            :save-state="memorySaveState"
             :saving="quickMemoryPending"
             @update:title-draft="memoryTitleDraft = $event"
             @update:date-draft="memoryDateDraft = $event"
@@ -343,6 +398,7 @@ const openResurfacingSource = async (sourceKind: string) => {
           <HomeAddMemoryCard
             :title-draft="memoryTitleDraft"
             :date-draft="memoryDateDraft"
+            :save-state="memorySaveState"
             :saving="quickMemoryPending"
             @update:title-draft="memoryTitleDraft = $event"
             @update:date-draft="memoryDateDraft = $event"

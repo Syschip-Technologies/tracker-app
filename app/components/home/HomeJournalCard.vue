@@ -6,7 +6,7 @@ const props = defineProps<{
   journal: HomeJournalCardModel;
   summaryDraft: string;
   draftColor: DayColor;
-  saveState: 'saved' | 'unsaved' | 'saving';
+  saveState: 'saved' | 'unsaved' | 'saving' | null;
   wide?: boolean;
 }>();
 
@@ -20,15 +20,14 @@ const emit = defineEmits<{
 const moodOptions: Array<{
   value: DayColor;
   label: string;
-  bg: string;
-  text: string;
 }> = [
-  { value: 'green', label: 'Great', bg: 'bg-[var(--journal-green-bg)]', text: 'text-[var(--journal-green-text)]' },
-  { value: 'yellow', label: 'Okay', bg: 'bg-[var(--journal-yellow-bg)]', text: 'text-[var(--journal-yellow-text)]' },
-  { value: 'red', label: 'Challenging', bg: 'bg-[var(--journal-red-bg)]', text: 'text-[var(--journal-red-text)]' }
+  { value: 'green', label: 'Great' },
+  { value: 'yellow', label: 'Okay' },
+  { value: 'red', label: 'Challenging' }
 ];
 
 const saveStatus = computed(() => {
+  if (!props.saveState) return null;
   if (props.saveState === 'saving') {
     return {
       label: 'Saving',
@@ -50,6 +49,23 @@ const saveStatus = computed(() => {
       'border-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_76%,var(--ui-bg))] text-[var(--journal-green-text)]'
   };
 });
+
+const moodButtonClass = (value: DayColor) => {
+  const isSelected = props.draftColor === value;
+  if (value === 'green') {
+    return isSelected
+      ? 'border-transparent bg-[var(--journal-green-badge)] text-[var(--journal-green-fg)] shadow-sm'
+      : 'border-[color:color-mix(in_srgb,var(--journal-green-badge)_60%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
+  }
+  if (value === 'yellow') {
+    return isSelected
+      ? 'border-transparent bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)] shadow-sm'
+      : 'border-[color:color-mix(in_srgb,var(--journal-yellow-badge)_60%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_74%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
+  }
+  return isSelected
+    ? 'border-transparent bg-[var(--journal-red-badge)] text-[var(--journal-red-fg)] shadow-sm'
+    : 'border-[color:color-mix(in_srgb,var(--journal-red-badge)_60%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_72%,var(--ui-bg))] text-[var(--journal-red-text)]';
+};
 </script>
 
 <template>
@@ -63,7 +79,11 @@ const saveStatus = computed(() => {
     <template #header>
       <div class="flex items-center justify-between gap-4">
         <h2 class="text-sm font-semibold tracking-wide text-default">Journal</h2>
-        <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide" :class="saveStatus.chipClass">
+        <span
+          v-if="saveStatus"
+          class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide"
+          :class="saveStatus.chipClass"
+        >
           {{ saveStatus.label }}
         </span>
       </div>
@@ -77,9 +97,7 @@ const saveStatus = computed(() => {
             :key="option.value"
             type="button"
             class="rounded-[0.9rem] border px-2 py-2.5 text-sm font-semibold transition-all duration-150"
-            :class="draftColor === option.value
-              ? [option.bg, option.text, 'border-transparent shadow-sm']
-              : 'border-default bg-default/65 text-toned hover:bg-default/90 hover:text-default'"
+            :class="moodButtonClass(option.value)"
             @click="emit('selectMood', option.value)"
           >
             {{ option.label }}
@@ -89,7 +107,7 @@ const saveStatus = computed(() => {
 
       <div
         class="grid gap-3"
-        :class="wide ? 'lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end' : ''"
+        :class="wide ? 'lg:grid-cols-[minmax(0,1fr)_11rem] lg:items-center' : ''"
       >
         <UTextarea
           id="home-summary-input"
@@ -102,7 +120,10 @@ const saveStatus = computed(() => {
           @keydown.enter.meta.prevent="emit('save')"
         />
 
-        <div v-if="wide" class="flex flex-col gap-2">
+        <div
+          v-if="wide"
+          class="flex flex-col justify-center gap-2 rounded-[1rem] border border-default/60 bg-default/30 p-2.5"
+        >
           <UButton
             color="primary"
             variant="solid"
@@ -115,7 +136,7 @@ const saveStatus = computed(() => {
           </UButton>
           <UButton
             color="neutral"
-            variant="ghost"
+            variant="soft"
             size="sm"
             class="justify-center"
             trailing-icon="i-lucide-arrow-up-right"
@@ -155,7 +176,7 @@ const saveStatus = computed(() => {
           </UButton>
           <UButton
             color="neutral"
-            variant="ghost"
+            variant="soft"
             size="sm"
             trailing-icon="i-lucide-arrow-up-right"
             @click="emit('openDetails')"
