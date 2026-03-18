@@ -508,6 +508,40 @@ function clampPhaseIds(ids: string[]) {
   return ids.slice(0, MAX_PHASE_PIPES);
 }
 
+function centerlineForPhaseInLayout(order: string[], activeIds: string[], phaseId: string) {
+  // For phases missing on one side of a transition, we still need a stable "target"
+  // centerline so merges/splits look symmetric. We map missing phases to the centerline
+  // *between* their nearest present neighbors in the union `order`.
+  if (activeIds.length === 0) return 0;
+
+  const offsets = pipeOffsets(activeIds.length);
+  const directIndex = activeIds.indexOf(phaseId);
+  if (directIndex !== -1) return offsets[directIndex] ?? 0;
+
+  const orderIndex = order.indexOf(phaseId);
+  if (orderIndex === -1) return offsets[Math.floor(offsets.length / 2)] ?? 0;
+
+  // Present phases in union order.
+  const presentInOrder = order.filter((id) => activeIds.includes(id));
+  if (presentInOrder.length === 0) return offsets[Math.floor(offsets.length / 2)] ?? 0;
+
+  // Insertion point among present lanes (0..presentCount).
+  let insertAt = 0;
+  for (const presentId of presentInOrder) {
+    if (order.indexOf(presentId) < orderIndex) insertAt += 1;
+  }
+
+  const beforeIndex = insertAt - 1;
+  const afterIndex = insertAt;
+  const beforeOffset = beforeIndex >= 0 ? (offsets[beforeIndex] ?? null) : null;
+  const afterOffset = afterIndex < offsets.length ? (offsets[afterIndex] ?? null) : null;
+
+  if (beforeOffset != null && afterOffset != null) return (beforeOffset + afterOffset) / 2;
+  if (beforeOffset != null) return beforeOffset;
+  if (afterOffset != null) return afterOffset;
+  return 0;
+}
+
 function pipeSpanPx(count: number) {
   const clamped = Math.max(1, Math.min(MAX_PHASE_PIPES, Math.floor(count || 0)));
   return (clamped * PHASE_PIPE_HEIGHT_PX) + (Math.max(0, clamped - 1) * PHASE_PIPE_GAP_PX);
@@ -597,6 +631,12 @@ function buildFlowSlicesForYear(args: {
     const activePhases = activePhasesAt(mid);
     const startFrac = (startMs - segment.start.getTime()) / segmentDuration;
     const endFrac = (endMs - segment.start.getTime()) / segmentDuration;
+    // If a segment is too short to resolve at the current zoom (especially for near-simultaneous
+    // phase boundary times), skip it. This avoids 1-2px slivers that can't carry transition geometry
+    // and would otherwise produce abrupt/incorrect-looking joins.
+    const effectiveWidth = width > 0 ? width : INTERTICK_PX;
+    const approxPx = Math.abs((endFrac - startFrac) * effectiveWidth);
+    if (approxPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
     const x0 = xAtFrac(startFrac);
     const x1 = xAtFrac(endFrac);
     slices.push({
@@ -1543,7 +1583,10 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       const nextRowEntry = !isLastRow ? rowSlices.value[rowIndex + 1] : null;
       const nextRow = nextRowEntry?.row ?? null;
       const nextRowSlices = nextRowEntry?.slices ?? null;
-      const turnYearDraft = !isLastRow ? (turnYearDraftByRowIndex.value.get(rowIndex) ?? null) : null;
+      // During HMR/scheduler flushes, computed maps can briefly surface as `undefined`.
+      // Treat that as "no turn" rather than crashing the whole render tree.
+      const turnYearDraftMap = !isLastRow ? turnYearDraftByRowIndex.value : null;
+      const turnYearDraft = !isLastRow ? (turnYearDraftMap?.get?.(rowIndex) ?? null) : null;
       const turnYear = turnYearDraft?.yearData.year ?? null;
       const turnMidY = !isLastRow && nextRow ? (row.centerY + nextRow.centerY) / 2 : null;
       const turnTickX = turnMidY != null
@@ -2108,7 +2151,9 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 
   const segmentFills: PhaseFillPath[] = [];
   const transitionUnderlays: PhaseFillPath[] = [];
-  const transitionOverlays: PhaseFillPath[] = [];
+  const transitionStartOverlays: PhaseFillPath[] = [];
+  const transitionContinuationOverlays: PhaseFillPath[] = [];
+  let transitionSeq = 0;
 
   const pushSegment = (phaseId: string, fill: string, d: string, suffix: string) => {
     if (!d) return;
@@ -2121,11 +2166,20 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
     });
   };
 
-  const pushTransition = (phaseId: string, fill: string, d: string, suffix: string, overlay = false) => {
+  const pushTransition = (
+    phaseId: string,
+    fill: string,
+    d: string,
+    suffix: string,
+    overlay = false,
+    priority: 'start' | 'continuation' = 'continuation'
+  ) => {
     if (!d) return;
-    const target = overlay ? transitionOverlays : transitionUnderlays;
+    const target = overlay
+      ? (priority === 'continuation' ? transitionContinuationOverlays : transitionStartOverlays)
+      : transitionUnderlays;
     target.push({
-      id: `${phaseId}-${suffix}-${transitionUnderlays.length + transitionOverlays.length}`,
+      id: `${phaseId}-${suffix}-${transitionSeq++}`,
       phaseId,
       d,
       fill,
@@ -2152,7 +2206,8 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 
       if (turnYear && turnMidY != null && turnTickX != null && nextRow) {
         const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
-        const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+        const turnYearVisualMap = turnYearVisualByRowIndex.value;
+        const turnYearVisual = turnYearVisualMap?.get?.(rowIndex) ?? null;
         if (boundaryYearVisual && turnYearVisual) {
           const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
           type ArcEntry = {
@@ -2161,17 +2216,20 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             endFrac: number;
             curveForOffset: (laneOffset: number) => CubicBezier;
           };
-          type ArcTransitionMeta = {
-            entryIndex: number;
-            kind: 'continuation' | 'start' | 'end';
-            compact: boolean;
-            leftEntry: ArcEntry;
-            rightEntry: ArcEntry;
-            boundaryFrac: number;
-            spanPx: number;
-            leftBands: Map<string, BandInterval>;
-            rightBands: Map<string, BandInterval>;
-          };
+	          type ArcTransitionMeta = {
+	            entryIndex: number;
+	            kind: 'continuation' | 'start' | 'end';
+	            compact: boolean;
+	            overlay: boolean;
+	            leftPresent: boolean;
+	            rightPresent: boolean;
+	            leftCenter: number;
+	            rightCenter: number;
+	            leftEntry: ArcEntry;
+	            rightEntry: ArcEntry;
+	            boundaryFrac: number;
+	            spanPx: number;
+	          };
           const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
           const firstHalfEntries: ArcEntry[] = boundarySlices.map((boundarySlice) => {
             const ids = pipeIdsForSlice(boundarySlice);
@@ -2212,69 +2270,253 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             });
           }
           const arcEntries: ArcEntry[] = [...firstHalfEntries, ...secondHalfEntries];
-          const startTrimByIndex = new Array(arcEntries.length).fill(0) as number[];
-          const endTrimByIndex = new Array(arcEntries.length).fill(0) as number[];
-          const hasTransitionStart = new Array(arcEntries.length).fill(false) as boolean[];
-          const hasTransitionEnd = new Array(arcEntries.length).fill(false) as boolean[];
-          const metas: ArcTransitionMeta[] = [];
-          for (let entryIndex = 0; entryIndex < arcEntries.length - 1; entryIndex += 1) {
-            const leftEntry = arcEntries[entryIndex]!;
-            const rightEntry = arcEntries[entryIndex + 1]!;
-            const leftActual = actualPipeIds(leftEntry.ids);
-            const rightActual = actualPipeIds(rightEntry.ids);
-            const order = transitionPhaseOrder(leftActual, rightActual);
-            if (!order.includes(phaseId)) continue;
-            const leftBands = bandIntervalsForOrder(order, leftActual);
-            const rightBands = bandIntervalsForOrder(order, rightActual);
-            if (!intervalsDiffer(leftBands.get(phaseId), rightBands.get(phaseId))) continue;
-            const leftBand = leftBands.get(phaseId);
-            const rightBand = rightBands.get(phaseId);
-            const leftPresent = (leftBand?.thickness ?? 0) > 0;
-            const rightPresent = (rightBand?.thickness ?? 0) > 0;
-            const kind = leftPresent && rightPresent
-              ? 'continuation'
-              : (leftPresent ? 'end' : 'start');
-            // For phase starts/ends, the most reliable rendering is to let the segment itself
-            // round at the boundary (full-width cap). Transition patches are only needed for
-            // continuations whose lane/stack position shifts across the boundary.
-            if (kind !== 'continuation') continue;
-            const leftCurve = leftEntry.curveForOffset(0);
-            const rightCurve = rightEntry.curveForOffset(0);
-            const boundaryFrac = clampNumber((leftEntry.endFrac + rightEntry.startFrac) / 2, 0, 1);
-            const len = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
-            const localFrac = Math.min(
-              Math.max(0, leftEntry.endFrac - leftEntry.startFrac),
-              Math.max(0, rightEntry.endFrac - rightEntry.startFrac)
-            );
-            const localLenPx = len * localFrac;
-            if (localLenPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
-            const compactTransition = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
-            const trimSpanPx = compactTransition
-              ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
-              : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, Math.min(PHASE_PIPE_TRANSITION_PX * 0.44, localLenPx * 0.18));
-            const trimFrac = clampNumber(trimSpanPx / len, 0.003, 0.055);
-            const leftTrimFrac = trimFrac;
-            const rightTrimFrac = trimFrac;
-            endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, leftTrimFrac);
-            startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, rightTrimFrac);
-            hasTransitionEnd[entryIndex] = true;
-            hasTransitionStart[entryIndex + 1] = true;
-            metas.push({
-              entryIndex,
-              kind,
-              compact: compactTransition,
-              boundaryFrac,
-              leftEntry,
-              rightEntry,
-              spanPx: trimSpanPx,
-              leftBands,
-              rightBands
-            });
-          }
-          for (let entryIndex = 0; entryIndex < arcEntries.length; entryIndex += 1) {
-            const entry = arcEntries[entryIndex]!;
-            const laneIndex = entry.ids.indexOf(phaseId);
-            if (laneIndex === -1) continue;
+	          const startTrimByIndex = new Array(arcEntries.length).fill(0) as number[];
+	          const endTrimByIndex = new Array(arcEntries.length).fill(0) as number[];
+	          const hasTransitionStart = new Array(arcEntries.length).fill(false) as boolean[];
+	          const hasTransitionEnd = new Array(arcEntries.length).fill(false) as boolean[];
+	          const metas: ArcTransitionMeta[] = [];
+	          type ArcEdgeMeta = {
+	            kind: 'continuation' | 'start' | 'end';
+	            compact: boolean;
+	            overlay: boolean;
+	            spanPx: number;
+	            leftPoint: BezierPoint;
+	            rightPoint: BezierPoint;
+	            leftTangent: BezierPoint;
+	            rightTangent: BezierPoint;
+	          };
+	          const edgeMetas: ArcEdgeMeta[] = [];
+		          for (let entryIndex = 0; entryIndex < arcEntries.length - 1; entryIndex += 1) {
+		            const leftEntry = arcEntries[entryIndex]!;
+		            const rightEntry = arcEntries[entryIndex + 1]!;
+		            const leftActual = actualPipeIds(leftEntry.ids);
+		            const rightActual = actualPipeIds(rightEntry.ids);
+	            const order = transitionPhaseOrder(leftActual, rightActual);
+	            if (!order.includes(phaseId)) continue;
+	            const leftPresent = leftActual.includes(phaseId);
+	            const rightPresent = rightActual.includes(phaseId);
+	            if (!leftPresent && !rightPresent) continue;
+	            const kind = leftPresent && rightPresent
+	              ? 'continuation'
+	              : (leftPresent ? 'end' : 'start');
+	            const leftCenter = centerlineForPhaseInLayout(order, leftActual, phaseId);
+	            const rightCenter = centerlineForPhaseInLayout(order, rightActual, phaseId);
+	            // If the lane center doesn't change and the phase doesn't start/end, no connector needed.
+	            if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) continue;
+
+	            const leftCurve = leftEntry.curveForOffset(leftCenter);
+	            const rightCurve = rightEntry.curveForOffset(rightCenter);
+	            const boundaryFrac = clampNumber((leftEntry.endFrac + rightEntry.startFrac) / 2, 0, 1);
+	            const len = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
+	            const localFrac = Math.min(
+	              Math.max(0, leftEntry.endFrac - leftEntry.startFrac),
+	              Math.max(0, rightEntry.endFrac - rightEntry.startFrac)
+	            );
+	            const localLenPx = len * localFrac;
+	            if (localLenPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
+	            const compactTransition = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
+	            const trimSpanPx = compactTransition
+	              ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
+	              : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, Math.min(PHASE_PIPE_TRANSITION_PX * 0.44, localLenPx * 0.18));
+	            const trimFrac = clampNumber(trimSpanPx / len, 0.003, 0.055);
+	            const leftTrimFrac = leftPresent ? trimFrac : 0;
+	            const rightTrimFrac = rightPresent ? trimFrac : 0;
+	            if (leftTrimFrac > 0) endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, leftTrimFrac);
+	            if (rightTrimFrac > 0) startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, rightTrimFrac);
+	            if (leftTrimFrac > 0) hasTransitionEnd[entryIndex] = true;
+	            if (rightTrimFrac > 0) hasTransitionStart[entryIndex + 1] = true;
+	            metas.push({
+	              entryIndex,
+	              kind,
+	              compact: compactTransition,
+	              overlay: kind !== 'end',
+	              leftPresent,
+	              rightPresent,
+	              leftCenter,
+	              rightCenter,
+	              boundaryFrac,
+	              leftEntry,
+		              rightEntry,
+		              spanPx: trimSpanPx,
+		            });
+		          }
+
+	          // Arc boundary connectors:
+	          // 1) from the last linear slice of the row into the boundary-tick arc year
+	          // 2) from the turn-year arc into the first slice of the next row
+	          const lastNonZeroSlice = (() => {
+	            for (let i = slices.length - 1; i >= 0; i -= 1) {
+	              const slice = slices[i]!;
+	              if (Math.abs(slice.right - slice.left) > 0.35) return slice;
+	            }
+	            return null;
+	          })();
+	          const nextRowFirstSlice = nextRowSlices?.[0] ?? null;
+
+	          const tryPushArcEdge = (args: {
+	            side: 'enter' | 'exit';
+	            leftActual: string[];
+	            rightActual: string[];
+	            leftPoint: BezierPoint;
+	            rightPoint: BezierPoint;
+	            leftTangent: BezierPoint;
+	            rightTangent: BezierPoint;
+	            arcTrimIndex: number;
+	            arcTrimSide: 'start' | 'end';
+	            arcCurve: CubicBezier;
+	            arcPresent: boolean;
+	            spanPx: number;
+	            compact: boolean;
+	          }) => {
+	            const order = transitionPhaseOrder(args.leftActual, args.rightActual);
+	            if (!order.includes(phaseId)) return;
+	            const leftPresent = args.leftActual.includes(phaseId);
+	            const rightPresent = args.rightActual.includes(phaseId);
+	            if (!leftPresent && !rightPresent) return;
+	            const kind = leftPresent && rightPresent ? 'continuation' : (leftPresent ? 'end' : 'start');
+
+	            const leftCenter = centerlineForPhaseInLayout(order, args.leftActual, phaseId);
+	            const rightCenter = centerlineForPhaseInLayout(order, args.rightActual, phaseId);
+	            if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) return;
+
+	            // Trim the arc segment end/start so it doesn't cap underneath the connector.
+	            if (args.arcPresent) {
+	              const len = Math.max(1, cubicApproxLength(args.arcCurve));
+	              const trimFrac = clampNumber(args.spanPx / len, 0.003, 0.055);
+	              if (args.arcTrimSide === 'start') {
+	                startTrimByIndex[args.arcTrimIndex] = Math.max(startTrimByIndex[args.arcTrimIndex] ?? 0, trimFrac);
+	                hasTransitionStart[args.arcTrimIndex] = true;
+	              } else {
+	                endTrimByIndex[args.arcTrimIndex] = Math.max(endTrimByIndex[args.arcTrimIndex] ?? 0, trimFrac);
+	                hasTransitionEnd[args.arcTrimIndex] = true;
+	              }
+	            }
+
+	            edgeMetas.push({
+	              kind,
+	              compact: args.compact,
+	              overlay: kind !== 'end',
+	              spanPx: args.spanPx,
+	              leftPoint: args.leftPoint,
+	              rightPoint: args.rightPoint,
+	              leftTangent: args.leftTangent,
+	              rightTangent: args.rightTangent
+	            });
+	          };
+
+	          // Enter edge (row -> arc)
+	          if (lastNonZeroSlice && arcEntries.length > 0) {
+	            const leftActual = actualPipeIds(pipeIdsForSlice(lastNonZeroSlice));
+	            const rightActual = actualPipeIds(arcEntries[0]!.ids);
+	            const order = transitionPhaseOrder(leftActual, rightActual);
+	            if (order.includes(phaseId) && (leftActual.includes(phaseId) || rightActual.includes(phaseId))) {
+	              const leftCenter = centerlineForPhaseInLayout(order, leftActual, phaseId);
+	              const rightCenter = centerlineForPhaseInLayout(order, rightActual, phaseId);
+	              const leftPresent = leftActual.includes(phaseId);
+	              const rightPresent = rightActual.includes(phaseId);
+	              const needs = leftPresent !== rightPresent || Math.abs(leftCenter - rightCenter) > 0.01;
+	              if (needs) {
+	                const arcCurve = arcEntries[0]!.curveForOffset(rightCenter);
+	                const arcLen = Math.max(1, cubicApproxLength(arcCurve));
+	                const rowLen = Math.max(1, Math.abs(lastNonZeroSlice.right - lastNonZeroSlice.left));
+	                const localLenPx = Math.min(rowLen, arcLen);
+	                if (localLenPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
+	                  const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
+	                  const spanPx = compact
+	                    ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
+	                    : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, 4.6);
+	                  const seam = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+	                  const leftSpanPx = (leftPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (leftPresent ? seam : 0);
+	                  const rightSpanPx = (rightPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (rightPresent ? seam : 0);
+
+	                  const leftX = snapHalfPx(rowEdgeX - (dirSign * leftSpanPx));
+	                  const leftPoint = { x: leftX, y: row.centerY + PIPE_RENDER_NUDGE_PX + leftCenter };
+	                  const leftTangent = { x: dirSign, y: 0 };
+
+	                  const rightFrac = clampNumber(rightSpanPx / arcLen, 0, 0.12);
+	                  const rightT = cubicLengthFractions(arcCurve, rightFrac);
+	                  const rightPoint = cubicPoint(arcCurve, rightT);
+	                  const rightTangent = cubicTangentUnit(arcCurve, rightT);
+
+	                  tryPushArcEdge({
+	                    side: 'enter',
+	                    leftActual,
+	                    rightActual,
+	                    leftPoint,
+	                    rightPoint,
+	                    leftTangent,
+	                    rightTangent,
+	                    arcTrimIndex: 0,
+	                    arcTrimSide: 'start',
+	                    arcCurve,
+	                    arcPresent: rightPresent,
+	                    spanPx,
+	                    compact
+	                  });
+	                }
+	              }
+	            }
+	          }
+
+	          // Exit edge (arc -> next row)
+	          if (nextRowFirstSlice && arcEntries.length > 0) {
+	            const leftActual = actualPipeIds(arcEntries[arcEntries.length - 1]!.ids);
+	            const rightActual = actualPipeIds(pipeIdsForSlice(nextRowFirstSlice));
+	            const order = transitionPhaseOrder(leftActual, rightActual);
+	            if (order.includes(phaseId) && (leftActual.includes(phaseId) || rightActual.includes(phaseId))) {
+	              const leftCenter = centerlineForPhaseInLayout(order, leftActual, phaseId);
+	              const rightCenter = centerlineForPhaseInLayout(order, rightActual, phaseId);
+	              const leftPresent = leftActual.includes(phaseId);
+	              const rightPresent = rightActual.includes(phaseId);
+	              const needs = leftPresent !== rightPresent || Math.abs(leftCenter - rightCenter) > 0.01;
+	              if (needs) {
+	                const arcCurve = arcEntries[arcEntries.length - 1]!.curveForOffset(leftCenter);
+	                const arcLen = Math.max(1, cubicApproxLength(arcCurve));
+	                const rowLen = Math.max(1, Math.abs(nextRowFirstSlice.right - nextRowFirstSlice.left));
+	                const localLenPx = Math.min(rowLen, arcLen);
+	                if (localLenPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
+	                  const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
+	                  const spanPx = compact
+	                    ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
+	                    : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, 4.6);
+	                  const seam = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+	                  const leftSpanPx = (leftPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (leftPresent ? seam : 0);
+	                  const rightSpanPx = (rightPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (rightPresent ? seam : 0);
+
+	                  const leftFrac = clampNumber(1 - (leftSpanPx / arcLen), 0, 1);
+	                  const leftT = cubicLengthFractions(arcCurve, leftFrac);
+	                  const leftPoint = cubicPoint(arcCurve, leftT);
+	                  const leftTangent = cubicTangentUnit(arcCurve, leftT);
+
+	                  const nextDirSign = nextRow.direction === 'ltr' ? 1 : -1;
+	                  const rightX = snapHalfPx(rowEdgeX + (nextDirSign * rightSpanPx));
+	                  const rightPoint = { x: rightX, y: nextRow.centerY + PIPE_RENDER_NUDGE_PX + rightCenter };
+	                  const rightTangent = { x: nextDirSign, y: 0 };
+
+	                  tryPushArcEdge({
+	                    side: 'exit',
+	                    leftActual,
+	                    rightActual,
+	                    leftPoint,
+	                    rightPoint,
+	                    leftTangent,
+	                    rightTangent,
+	                    arcTrimIndex: arcEntries.length - 1,
+	                    arcTrimSide: 'end',
+	                    arcCurve,
+	                    arcPresent: leftPresent,
+	                    spanPx,
+	                    compact
+	                  });
+	                }
+	              }
+	            }
+	          }
+
+	          for (let entryIndex = 0; entryIndex < arcEntries.length; entryIndex += 1) {
+	            const entry = arcEntries[entryIndex]!;
+	            const laneIndex = entry.ids.indexOf(phaseId);
+	            if (laneIndex === -1) continue;
             const prevEntry = entryIndex > 0 ? arcEntries[entryIndex - 1] : null;
             const nextEntry = entryIndex < arcEntries.length - 1 ? arcEntries[entryIndex + 1] : null;
             const segmentFrac = Math.max(0, entry.endFrac - entry.startFrac);
@@ -2314,54 +2556,46 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               }
             }
           }
-          for (const metaEntry of metas) {
-            const leftBandRaw = metaEntry.leftBands.get(phaseId);
-            const rightBandRaw = metaEntry.rightBands.get(phaseId);
-            if (!leftBandRaw || !rightBandRaw || (leftBandRaw.thickness <= 0 && rightBandRaw.thickness <= 0)) continue;
+		          for (const edgeMeta of edgeMetas) {
+		            const travel = Math.hypot(edgeMeta.rightPoint.x - edgeMeta.leftPoint.x, edgeMeta.rightPoint.y - edgeMeta.leftPoint.y);
+		            const controlSpan = edgeMeta.compact
+		              ? Math.max(0.38, Math.min(edgeMeta.spanPx * 1.05, travel * 0.62))
+		              : Math.max(0.44, Math.min(edgeMeta.spanPx * 1.15, travel * 0.72));
+		            const connector = cubicFromTangents(edgeMeta.leftPoint, edgeMeta.leftTangent, edgeMeta.rightPoint, edgeMeta.rightTangent, controlSpan);
+			            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
+			            const roundStart = capOk && edgeMeta.kind === 'start';
+			            const roundEnd = capOk && edgeMeta.kind === 'end';
+			            pushTransition(
+			              phaseId,
+			              meta.fill,
+			              cubicRibbonPatchPath(connector, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd),
+			              edgeMeta.kind === 'continuation' ? 'arc-transition-continue' : 'arc-transition-edge',
+			              edgeMeta.overlay,
+			              edgeMeta.kind === 'continuation' ? 'continuation' : 'start'
+			            );
+		          }
+		          for (const metaEntry of metas) {
+		            // Arc transitions must match row transitions visually: connect lane CENTERLINES and
+		            // expand to a constant-width ribbon via `cubicRibbonPatchPath`.
+		            const continuation = metaEntry.kind === 'continuation';
+	            const leftTrimFrac = endTrimByIndex[metaEntry.entryIndex] ?? 0;
+	            const rightTrimFrac = startTrimByIndex[metaEntry.entryIndex + 1] ?? 0;
+	            const leftTailTrimFrac = metaEntry.kind === 'start' ? rightTrimFrac : leftTrimFrac;
+	            const rightTailTrimFrac = metaEntry.kind === 'end' ? leftTrimFrac : rightTrimFrac;
+	            const leftFrac = metaEntry.leftPresent
+	              ? clampNumber(metaEntry.leftEntry.endFrac - leftTrimFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac)
+	              : clampNumber(metaEntry.leftEntry.endFrac - (leftTailTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
+	            const rightFrac = metaEntry.rightPresent
+	              ? clampNumber(metaEntry.rightEntry.startFrac + rightTrimFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac)
+	              : clampNumber(metaEntry.rightEntry.startFrac + (rightTailTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
 
-            // Arc transitions must match row transitions visually. The previous approach built
-            // a patch between two "edge curves" by feeding edge offsets into `curveForOffset`,
-            // which is only valid for lane centerlines. That created arrow-like ends and missing
-            // (flat) starts when a 1->3 split occurred inside the arc. Instead:
-            // - build a connector for the lane CENTERLINE
-            // - expand it into a ribbon via `cubicRibbonPatchPath` (same as arc segments)
-            const continuation = metaEntry.kind === 'continuation';
-            const leftTrimFrac = endTrimByIndex[metaEntry.entryIndex] ?? 0;
-            const rightTrimFrac = startTrimByIndex[metaEntry.entryIndex + 1] ?? 0;
-            const leftTailTrimFrac = metaEntry.kind === 'start' ? rightTrimFrac : leftTrimFrac;
-            const rightTailTrimFrac = metaEntry.kind === 'end' ? leftTrimFrac : rightTrimFrac;
-            const leftFrac = leftBandRaw.thickness > 0
-              ? clampNumber(metaEntry.leftEntry.endFrac - leftTrimFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac)
-              : clampNumber(metaEntry.leftEntry.endFrac - (leftTailTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
-            const rightFrac = rightBandRaw.thickness > 0
-              ? clampNumber(metaEntry.rightEntry.startFrac + rightTrimFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac)
-              : clampNumber(metaEntry.rightEntry.startFrac + (rightTailTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
-
-            // When a lane starts/ends, don't originate from a zero-thickness "merge line" (which reads as
-            // a detached blob). Instead, peel from / merge into the nearest real lane in the adjacent stack.
-            const leftIds = actualPipeIds(metaEntry.leftEntry.ids);
-            const rightIds = actualPipeIds(metaEntry.rightEntry.ids);
-            const leftIndex = leftIds.indexOf(phaseId);
-            const rightIndex = rightIds.indexOf(phaseId);
-            const leftOffsets = pipeOffsets(leftIds.length);
-            const rightOffsets = pipeOffsets(rightIds.length);
-            const leftCenter = leftBandRaw.thickness > 0
-              ? (leftBandRaw.top + leftBandRaw.bottom) / 2
-              : (leftOffsets[Math.min(Math.max(0, rightIndex), Math.max(0, leftOffsets.length - 1))] ?? 0);
-            const rightCenter = rightBandRaw.thickness > 0
-              ? (rightBandRaw.top + rightBandRaw.bottom) / 2
-              : (rightOffsets[Math.min(Math.max(0, leftIndex), Math.max(0, rightOffsets.length - 1))] ?? 0);
-
-            const leftCurve = metaEntry.leftEntry.curveForOffset(leftCenter);
-            const rightCurve = metaEntry.rightEntry.curveForOffset(rightCenter);
-            const overlapLen = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
-            const seamOverlapPx = Math.max(PHASE_TRANSITION_SEAM_OVERLAP_PX, 0.85);
-            const overlapFrac = clampNumber(seamOverlapPx / overlapLen, 0, 0.06);
-            // Only extend into sides where the phase is actually present. For start/end transitions,
-            // extending into the "absent" side makes the rounded cap visibly bleed into the next band,
-            // especially noticeable in the arc.
-            const leftOverlapFrac = leftBandRaw.thickness > 0 ? overlapFrac : 0;
-            const rightOverlapFrac = rightBandRaw.thickness > 0 ? overlapFrac : 0;
+	            const leftCurve = metaEntry.leftEntry.curveForOffset(metaEntry.leftCenter);
+	            const rightCurve = metaEntry.rightEntry.curveForOffset(metaEntry.rightCenter);
+	            const overlapLen = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
+	            const seamOverlapPx = Math.max(PHASE_TRANSITION_SEAM_OVERLAP_PX, 0.85);
+	            const overlapFrac = clampNumber(seamOverlapPx / overlapLen, 0, 0.06);
+	            const leftOverlapFrac = metaEntry.leftPresent ? overlapFrac : 0;
+	            const rightOverlapFrac = metaEntry.rightPresent ? overlapFrac : 0;
 
             const leftFracAdj = clampNumber(
               leftFrac - leftOverlapFrac,
@@ -2384,21 +2618,19 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               ? Math.max(0.38, Math.min(metaEntry.spanPx * 1.05, travel * 0.62))
               : Math.max(0.44, Math.min(metaEntry.spanPx * 1.15, travel * 0.72));
 
-            const connector = cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
-            // Even for continuations, give the connector rounded caps. With sufficient overlap into the
-            // adjacent segments these caps are hidden, but if a cap edge is ever exposed it reads far
-            // cleaner than a tall straight end-face.
-            const capOk = !metaEntry.compact;
-            const roundStart = capOk && (metaEntry.kind === 'start' || continuation);
-            const roundEnd = capOk && (metaEntry.kind === 'end' || continuation);
-            pushTransition(
-              phaseId,
-              meta.fill,
-              cubicRibbonPatchPath(connector, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd),
-              continuation ? 'arc-transition-continue' : 'arc-transition-edge',
-              continuation
-            );
-          }
+	            const connector = cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
+		            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
+		            const roundStart = capOk && metaEntry.kind === 'start';
+		            const roundEnd = capOk && metaEntry.kind === 'end';
+		            pushTransition(
+		              phaseId,
+		              meta.fill,
+		              cubicRibbonPatchPath(connector, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd),
+		              continuation ? 'arc-transition-continue' : 'arc-transition-edge',
+		              metaEntry.overlay,
+		              continuation ? 'continuation' : 'start'
+		            );
+	          }
         }
       }
 
@@ -2406,52 +2638,106 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
       const rowEndTrimPx = new Array(slices.length).fill(0) as number[];
       const hasTransitionStart = new Array(slices.length).fill(false) as boolean[];
       const hasTransitionEnd = new Array(slices.length).fill(false) as boolean[];
-      type RowMeta = {
-        sliceIndex: number;
-        kind: 'continuation' | 'start' | 'end';
-        compact: boolean;
-        boundaryX: number;
-        spanPx: number;
-        leftBands: Map<string, BandInterval>;
-        rightBands: Map<string, BandInterval>;
-      };
-      const rowMetas: RowMeta[] = [];
-      for (let sliceIndex = 0; sliceIndex < slices.length - 1; sliceIndex += 1) {
-        const leftSlice = slices[sliceIndex]!;
-        const rightSlice = slices[sliceIndex + 1]!;
-        const boundaryX = row.direction === 'ltr' ? leftSlice.right : leftSlice.left;
-        const isTurnHandoff = nextRow != null && Math.abs(boundaryX - rowTerminalX) <= 0.01;
-        if (isTurnHandoff) continue;
-        const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
-        const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
-        const order = transitionPhaseOrder(leftActual, rightActual);
-        if (!order.includes(phaseId)) continue;
-        const leftBands = bandIntervalsForOrder(order, leftActual);
-        const rightBands = bandIntervalsForOrder(order, rightActual);
-        if (!intervalsDiffer(leftBands.get(phaseId), rightBands.get(phaseId))) continue;
-        const leftBand = leftBands.get(phaseId);
-        const rightBand = rightBands.get(phaseId);
-        const leftPresent = (leftBand?.thickness ?? 0) > 0;
-        const rightPresent = (rightBand?.thickness ?? 0) > 0;
-        const kind = leftPresent && rightPresent
-          ? 'continuation'
-          : (leftPresent ? 'end' : 'start');
-        // Phase starts/ends should render as a clean rounded cap at the year boundary by the
-        // segment itself. Transition patches are only needed for continuations whose lane shifts.
-        if (kind !== 'continuation') continue;
-        const spanPx = transitionSpanPx(leftSlice, rightSlice);
-        const localWidthPx = Math.min(Math.abs(leftSlice.right - leftSlice.left), Math.abs(rightSlice.right - rightSlice.left));
-        if (localWidthPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
-        const compactTransition = localWidthPx < PHASE_TRANSITION_MIN_RENDER_PX;
-        const effectiveSpanPx = compactTransition
-          ? clampNumber(localWidthPx * 0.18, 0.8, 2.8)
-          : clampNumber(spanPx * 0.32, 1.15, 4.6);
-        rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, effectiveSpanPx);
-        rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, effectiveSpanPx);
-        hasTransitionEnd[sliceIndex] = true;
-        hasTransitionStart[sliceIndex + 1] = true;
-        rowMetas.push({ sliceIndex, kind, compact: compactTransition, boundaryX, spanPx: effectiveSpanPx, leftBands, rightBands });
-      }
+	      type RowMeta = {
+	        sliceIndex: number;
+	        kind: 'continuation' | 'start' | 'end';
+	        compact: boolean;
+	        overlay: boolean;
+	        leftPresent: boolean;
+	        rightPresent: boolean;
+	        leftCenter: number;
+	        rightCenter: number;
+	        boundaryX: number;
+	        spanPx: number;
+	      };
+	      const rowMetas: RowMeta[] = [];
+		      for (let sliceIndex = 0; sliceIndex < slices.length - 1; sliceIndex += 1) {
+		        const leftSlice = slices[sliceIndex]!;
+		        const rightSlice = slices[sliceIndex + 1]!;
+		        const boundaryX = row.direction === 'ltr' ? leftSlice.right : leftSlice.left;
+		        const isTurnHandoff = nextRow != null && Math.abs(boundaryX - rowTerminalX) <= 0.01;
+		        const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
+		        const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
+		        const order = transitionPhaseOrder(leftActual, rightActual);
+		        if (!order.includes(phaseId)) continue;
+		        const leftPresent = leftActual.includes(phaseId);
+		        const rightPresent = rightActual.includes(phaseId);
+		        if (!leftPresent && !rightPresent) continue;
+		        const kind = leftPresent && rightPresent
+		          ? 'continuation'
+		          : (leftPresent ? 'end' : 'start');
+		        const leftCenter = centerlineForPhaseInLayout(order, leftActual, phaseId);
+		        const rightCenter = centerlineForPhaseInLayout(order, rightActual, phaseId);
+		        if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) continue;
+		        const spanPx = transitionSpanPx(leftSlice, rightSlice);
+		        // The boundary tick slice at the row edge has width=0, but we still need to
+		        // allocate trim at this junction so the row segment doesn't cap/round into the arc.
+		        const localWidthPx = isTurnHandoff
+		          ? Math.max(0, Math.abs(leftSlice.right - leftSlice.left))
+		          : Math.min(Math.abs(leftSlice.right - leftSlice.left), Math.abs(rightSlice.right - rightSlice.left));
+		        if (localWidthPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
+		        const compactTransition = localWidthPx < PHASE_TRANSITION_MIN_RENDER_PX;
+		        const effectiveSpanPx = compactTransition
+		          ? clampNumber(localWidthPx * 0.18, 0.8, 2.8)
+		          : clampNumber(spanPx * 0.32, 1.15, 4.6);
+		        const leftTrimPx = leftPresent ? effectiveSpanPx : 0;
+		        const rightTrimPx = rightPresent ? effectiveSpanPx : 0;
+		        if (leftTrimPx > 0) rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, leftTrimPx);
+		        if (rightTrimPx > 0) rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, rightTrimPx);
+		        if (leftTrimPx > 0) hasTransitionEnd[sliceIndex] = true;
+		        if (rightTrimPx > 0) hasTransitionStart[sliceIndex + 1] = true;
+		        // The connector itself is drawn in the arc region. Here we only reserve space
+		        // and suppress caps to keep continuity clean.
+		        if (isTurnHandoff) continue;
+		        rowMetas.push({
+		          sliceIndex,
+		          kind,
+		          compact: compactTransition,
+		          overlay: kind !== 'end',
+		          leftPresent,
+		          rightPresent,
+		          leftCenter,
+		          rightCenter,
+		          boundaryX,
+		          spanPx: effectiveSpanPx
+		        });
+		      }
+
+	      // If this row is entered via an arc from the previous row, suppress start caps and reserve
+	      // space so the arc connector can blend cleanly into the first slice.
+	      if (rowIndex > 0 && slices.length > 0) {
+	        const incomingTurnVisualMap = turnYearVisualByRowIndex.value;
+	        const incomingTurnVisual = incomingTurnVisualMap?.get?.(rowIndex - 1) ?? null;
+	        const incomingExitSlice = incomingTurnVisual
+	          ? [...incomingTurnVisual.slices].sort((a, b) => a.startMs - b.startMs).at(-1) ?? null
+	          : null;
+	        const firstSlice = slices[0] ?? null;
+	        if (incomingExitSlice && firstSlice) {
+	          const leftActual = actualPipeIds(pipeIdsForSlice(incomingExitSlice));
+	          const rightActual = actualPipeIds(pipeIdsForSlice(firstSlice));
+	          const order = transitionPhaseOrder(leftActual, rightActual);
+	          if (order.includes(phaseId)) {
+	            const leftPresent = leftActual.includes(phaseId);
+	            const rightPresent = rightActual.includes(phaseId);
+	            if (leftPresent || rightPresent) {
+	              const leftCenter = centerlineForPhaseInLayout(order, leftActual, phaseId);
+	              const rightCenter = centerlineForPhaseInLayout(order, rightActual, phaseId);
+	              const needsConnector = leftPresent !== rightPresent || Math.abs(leftCenter - rightCenter) > 0.01;
+	              if (needsConnector && rightPresent) {
+	                const localWidthPx = Math.abs(firstSlice.right - firstSlice.left);
+	                if (localWidthPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
+	                  const compact = localWidthPx < PHASE_TRANSITION_MIN_RENDER_PX;
+	                  const span = compact
+	                    ? clampNumber(localWidthPx * 0.18, 0.8, 2.8)
+	                    : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, 4.6);
+	                  rowStartTrimPx[0] = Math.max(rowStartTrimPx[0] ?? 0, span);
+	                  hasTransitionStart[0] = true;
+	                }
+	              }
+	            }
+	          }
+	        }
+	      }
       const yBySliceIndex = slices.map((slice) => phaseCenterYForSlice(row, slice, phaseId));
       for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
         const slice = slices[sliceIndex]!;
@@ -2487,42 +2773,45 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         }
         pushSegment(phaseId, meta.fill, lineRibbonPatchPath(actualStartX, actualEndX, y, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'row-segment');
       }
-      for (const rowMeta of rowMetas) {
-        const leftTrimPx = rowEndTrimPx[rowMeta.sliceIndex] ?? 0;
-        const rightTrimPx = rowStartTrimPx[rowMeta.sliceIndex + 1] ?? 0;
-        const leftBandRaw = rowMeta.leftBands.get(phaseId);
-        const rightBandRaw = rowMeta.rightBands.get(phaseId);
-        if (!leftBandRaw || !rightBandRaw || (leftBandRaw.thickness <= 0 && rightBandRaw.thickness <= 0)) continue;
-
-        // Continuation: lane index shifts across the boundary. Draw a connector on the band CENTERLINE
-        // and expand to a constant-width ribbon. Starts/ends are handled by segment caps (no edge patch),
-        // which avoids vertical seams and "partial" rounding at boundaries.
-        const leftSpanPx = leftTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX;
-        const rightSpanPx = rightTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX;
-        const leftX = snapHalfPx(rowMeta.boundaryX - (dirSign * leftSpanPx));
-        const rightX = snapHalfPx(rowMeta.boundaryX + (dirSign * rightSpanPx));
-        const tangent = { x: dirSign, y: 0 };
-        const controlSpan = rowMeta.compact
-          ? Math.max(0.38, Math.min(rowMeta.spanPx * 1.04, Math.abs(rightX - leftX) * 0.62))
-          : Math.max(0.44, Math.min(rowMeta.spanPx * 1.12, Math.abs(rightX - leftX) * 0.72));
-        const leftCenter = (leftBandRaw.top + leftBandRaw.bottom) / 2;
-        const rightCenter = (rightBandRaw.top + rightBandRaw.bottom) / 2;
-        const connector = cubicFromTangents(
-          { x: leftX, y: row.centerY + leftCenter },
-          tangent,
-          { x: rightX, y: row.centerY + rightCenter },
-          tangent,
-          controlSpan
-        );
-        const capOk = !rowMeta.compact;
-        pushTransition(
-          phaseId,
-          meta.fill,
-          cubicRibbonPatchPath(connector, PHASE_PIPE_HEIGHT_PX, capOk, capOk),
-          'row-transition-continue',
-          true
-        );
-      }
+	      for (const rowMeta of rowMetas) {
+	        const leftTrimPx = rowEndTrimPx[rowMeta.sliceIndex] ?? 0;
+	        const rightTrimPx = rowStartTrimPx[rowMeta.sliceIndex + 1] ?? 0;
+	        const continuation = rowMeta.kind === 'continuation';
+	        const leftTailTrimPx = rowMeta.kind === 'start' ? rightTrimPx : leftTrimPx;
+	        const rightTailTrimPx = rowMeta.kind === 'end' ? leftTrimPx : rightTrimPx;
+	        const leftSpanPx = rowMeta.leftPresent
+	          ? (leftTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX)
+	          : ((leftTailTrimPx * PHASE_TRANSITION_TAIL_FRACTION) + PHASE_TRANSITION_SEAM_OVERLAP_PX);
+	        const rightSpanPx = rowMeta.rightPresent
+	          ? (rightTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX)
+	          : ((rightTailTrimPx * PHASE_TRANSITION_TAIL_FRACTION) + PHASE_TRANSITION_SEAM_OVERLAP_PX);
+	        const leftX = snapHalfPx(rowMeta.boundaryX - (dirSign * leftSpanPx));
+	        const rightX = snapHalfPx(rowMeta.boundaryX + (dirSign * rightSpanPx));
+	        const tangent = { x: dirSign, y: 0 };
+	        const controlSpan = rowMeta.compact
+	          ? Math.max(0.38, Math.min(rowMeta.spanPx * 1.04, Math.abs(rightX - leftX) * 0.62))
+	          : Math.max(0.44, Math.min(rowMeta.spanPx * 1.12, Math.abs(rightX - leftX) * 0.72));
+	        const connector = cubicFromTangents(
+	          { x: leftX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.leftCenter },
+	          tangent,
+	          { x: rightX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.rightCenter },
+	          tangent,
+	          controlSpan
+	        );
+	        // Allow rounded start/end even in compact transitions when there's enough length
+	        // to avoid "dot" artifacts.
+	        const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
+	        const roundStart = capOk && rowMeta.kind === 'start';
+	        const roundEnd = capOk && rowMeta.kind === 'end';
+	        pushTransition(
+	          phaseId,
+	          meta.fill,
+	          cubicRibbonPatchPath(connector, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd),
+	          continuation ? 'row-transition-continue' : 'row-transition-edge',
+	          rowMeta.overlay,
+	          continuation ? 'continuation' : 'start'
+	        );
+	      }
     }
   }
 
@@ -2530,7 +2819,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
   // - underlay transitions (phase starts/ends) must be *below* the main segments so they never
   //   overpaint a continuing band of another phase (most visible in the arc).
   // - overlay transitions (continuations) are drawn last so the continuing band stays visually continuous.
-  return [...transitionUnderlays, ...segmentFills, ...transitionOverlays];
+  return [
+    ...transitionUnderlays,
+    ...segmentFills,
+    ...transitionStartOverlays,
+    ...transitionContinuationOverlays
+  ];
 });
 
 const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
