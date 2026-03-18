@@ -29,6 +29,7 @@ type HabitEntryInsert = typeof habitEntries.$inferInsert;
 
 const nowIso = () => new Date().toISOString();
 const todayKey = () => new Date().toISOString().slice(0, 10);
+const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
 
 let habitsSortOrderEnsured = false;
 async function ensureHabitsSortOrderColumn() {
@@ -82,6 +83,29 @@ async function ensureHabitsSortOrderColumn() {
   }
 
   habitsSortOrderEnsured = true;
+}
+
+async function assertHabitTitleAvailable(userId: string, title: string, excludeHabitId?: string) {
+  const normalizedTitle = normalizeHabitTitle(title);
+  if (!normalizedTitle) return;
+
+  const db = getDb();
+  const existing = await db
+    .select({ id: habits.id })
+    .from(habits)
+    .where(and(
+      eq(habits.userId, userId),
+      excludeHabitId ? sql`${habits.id} <> ${excludeHabitId}` : sql`1 = 1`,
+      sql`lower(trim(${habits.title})) = ${normalizedTitle}`
+    ))
+    .get();
+
+  if (existing?.id) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: 'A habit with this name already exists'
+    });
+  }
 }
 
 function serializeParts(parts?: Record<string, unknown> | null) {
@@ -279,6 +303,7 @@ export async function getHabit(userId: string, habitId: string) {
 export async function createHabit(userId: string, payload: HabitCreateInput) {
   await ensureHabitsSortOrderColumn();
   const parsed = habitCreateSchema.parse(payload);
+  await assertHabitTitleAvailable(userId, parsed.title);
   const habitId = parsed.id ?? crypto.randomUUID();
   const configId = crypto.randomUUID();
   const now = nowIso();
@@ -362,6 +387,9 @@ export async function updateHabit(userId: string, habitId: string, patch: HabitU
   const parsed = habitUpdateSchema.parse(patch);
   if (Object.keys(parsed).length === 0) {
     return await getHabit(userId, habitId);
+  }
+  if (parsed.title !== undefined) {
+    await assertHabitTitleAvailable(userId, parsed.title, habitId);
   }
 
   const now = nowIso();
