@@ -2315,17 +2315,33 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightBand = inflateBandInterval(bandIntervalWithEpsilon(rightBandRaw), sealPx);
             const leftTrimFrac = endTrimByIndex[metaEntry.entryIndex] ?? 0;
             const rightTrimFrac = startTrimByIndex[metaEntry.entryIndex + 1] ?? 0;
+            // In arc boundaries, the start/end phase needs to visually "persist" far enough into the
+            // opposite side so merges (especially 3->2 where the middle ends) don't leave a tiny hole
+            // before the remaining lanes fully re-center. For starts/ends, borrow the trim span from
+            // the present side as the tail length.
+            const leftTailTrimFrac = metaEntry.kind === 'start' ? rightTrimFrac : leftTrimFrac;
+            const rightTailTrimFrac = metaEntry.kind === 'end' ? leftTrimFrac : rightTrimFrac;
             const leftFrac = leftBandRaw.thickness > 0
               ? clampNumber(metaEntry.leftEntry.endFrac - leftTrimFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac)
-              : clampNumber(metaEntry.leftEntry.endFrac - (leftTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
+              : clampNumber(metaEntry.leftEntry.endFrac - (leftTailTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
             const rightFrac = rightBandRaw.thickness > 0
               ? clampNumber(metaEntry.rightEntry.startFrac + rightTrimFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac)
-              : clampNumber(metaEntry.rightEntry.startFrac + (rightTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
+              : clampNumber(metaEntry.rightEntry.startFrac + (rightTailTrimFrac * PHASE_TRANSITION_TAIL_FRACTION), metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
             const buildEdge = (leftOffset: number, rightOffset: number) => {
               const leftCurve = metaEntry.leftEntry.curveForOffset(leftOffset);
               const rightCurve = metaEntry.rightEntry.curveForOffset(rightOffset);
-              const leftT = cubicLengthFractions(leftCurve, leftFrac);
-              const rightT = cubicLengthFractions(rightCurve, rightFrac);
+              // Mirror the row seam-overlap in arcs by slightly extending the transition patch
+              // into the trimmed segments on both sides. This avoids tiny unfilled slits when
+              // the lane stack is re-centering inside the arc.
+              const overlapLen = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
+              // For arcs, the boundary is rarely axis-aligned, so a sub-pixel seam can be more visible.
+              // Use a minimum ~1px overlap (still clamped in fraction-space) to robustly hide AA slits.
+              const seamOverlapPx = Math.max(PHASE_TRANSITION_SEAM_OVERLAP_PX, 0.85);
+              const overlapFrac = clampNumber(seamOverlapPx / overlapLen, 0, 0.06);
+              const leftFracAdj = clampNumber(leftFrac - overlapFrac, metaEntry.leftEntry.startFrac, metaEntry.leftEntry.endFrac);
+              const rightFracAdj = clampNumber(rightFrac + overlapFrac, metaEntry.rightEntry.startFrac, metaEntry.rightEntry.endFrac);
+              const leftT = cubicLengthFractions(leftCurve, leftFracAdj);
+              const rightT = cubicLengthFractions(rightCurve, rightFracAdj);
               const leftPoint = cubicPoint(leftCurve, leftT);
               const rightPoint = cubicPoint(rightCurve, rightT);
               const leftTangent = cubicTangentUnit(leftCurve, leftT);
@@ -2905,6 +2921,7 @@ onBeforeUnmount(() => {
           <path
             :d="path.d"
             :fill="path.fill"
+            :data-transition="path.id"
             stroke="none"
             class="transition-opacity"
           />
