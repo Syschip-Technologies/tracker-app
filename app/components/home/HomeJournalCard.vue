@@ -123,16 +123,18 @@ const canSaveQuickEntry = computed(() => {
       <div class="flex flex-wrap items-center justify-center gap-3">
         <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Day Mood:</span>
         <div class="flex flex-wrap items-center justify-center gap-2">
-          <button
+          <UButton
             v-for="option in moodOptions"
             :key="option.value"
-            type="button"
-            class="inline-flex h-9 min-w-[5.9rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none transition-colors duration-150"
+            color="neutral"
+            :variant="draftColor === option.value ? 'solid' : 'ghost'"
+            size="sm"
+            class="h-9 min-w-[5.9rem] justify-center rounded-full px-4 text-xs font-semibold leading-none transition-colors"
             :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
             @click="emit('selectMood', option.value)"
           >
             {{ option.label }}
-          </button>
+          </UButton>
         </div>
       </div>
 
