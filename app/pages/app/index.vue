@@ -276,7 +276,7 @@ const openResurfacingSource = async (sourceKind: string) => {
 </script>
 
 <template>
-  <section class="px-3 pt-6 pb-8 sm:px-8 lg:px-10">
+  <section class="px-3 pt-4 pb-5 sm:px-8 lg:px-10">
     <div v-if="homeError && homeClientReady && !homePayload" class="mx-auto max-w-6xl">
       <UAlert color="error" variant="soft" :title="homeError" />
     </div>
@@ -292,8 +292,8 @@ const openResurfacingSource = async (sourceKind: string) => {
       </div>
     </div>
 
-    <div v-else class="mx-auto max-w-6xl space-y-5">
-      <header class="space-y-3 pb-1">
+    <div v-else class="mx-auto max-w-6xl space-y-4">
+      <header class="space-y-2 pb-0.5">
         <div class="flex items-start justify-between gap-4">
           <div class="flex min-h-[5rem] flex-1 items-center">
           <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
