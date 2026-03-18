@@ -206,9 +206,6 @@ const MAX_PHASE_PIPES = 3;
 const PHASE_PIPE_HEIGHT_PX = 9;
 const PHASE_PIPE_GAP_PX = 0;
 const PHASE_PIPE_TRANSITION_PX = 18;
-// Overlay a slightly-inset continuous stroke on top of the filled ribbon pieces.
-// This hides occasional AA seams between adjacent fill patches without bleeding into neighboring stripes.
-const PHASE_STROKE_SEAL_INSET_PX = Math.min(1.6, Math.max(0.8, PHASE_PIPE_HEIGHT_PX * 0.18));
 // When a phase starts/ends, its band interval collapses to a line at the merge boundary.
 // Collapsing to an exact zero thickness produces AA seams and tiny gaps during 3->2 merges,
 // especially when the ending band disappears before the continuing bands fully re-center.
@@ -221,7 +218,7 @@ const PHASE_TRANSITION_EPS_THICKNESS_PX = 1.2;
 const PHASE_TRANSITION_TAIL_FRACTION = 1;
 // Small overlap to hide AA seams between trimmed segments and transition patches.
 // With thicker ribbons, a ~1px overlap is needed to fully eliminate single-pixel seams.
-  const PHASE_TRANSITION_SEAM_OVERLAP_PX = 1.2;
+const PHASE_TRANSITION_SEAM_OVERLAP_PX = 2.0;
 // Inflate start/end transition patches slightly (they are drawn under continuations) to
 // guarantee there are no tiny “holes” between adjacent bands during merges.
 const PHASE_TRANSITION_SEAL_OVERLAP_PX = 2.4;
@@ -2237,6 +2234,10 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const kind = leftPresent && rightPresent
               ? 'continuation'
               : (leftPresent ? 'end' : 'start');
+            // For phase starts/ends, the most reliable rendering is to let the segment itself
+            // round at the boundary (full-width cap). Transition patches are only needed for
+            // continuations whose lane/stack position shifts across the boundary.
+            if (kind !== 'continuation') continue;
             const leftCurve = leftEntry.curveForOffset(0);
             const rightCurve = rightEntry.curveForOffset(0);
             const boundaryFrac = clampNumber((leftEntry.endFrac + rightEntry.startFrac) / 2, 0, 1);
@@ -2252,12 +2253,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
               : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, Math.min(PHASE_PIPE_TRANSITION_PX * 0.44, localLenPx * 0.18));
             const trimFrac = clampNumber(trimSpanPx / len, 0.003, 0.055);
-            const leftTrimFrac = leftPresent ? trimFrac : 0;
-            const rightTrimFrac = rightPresent ? trimFrac : 0;
-            if (leftTrimFrac > 0) endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, leftTrimFrac);
-            if (rightTrimFrac > 0) startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, rightTrimFrac);
-            if (leftPresent) hasTransitionEnd[entryIndex] = true;
-            if (rightPresent) hasTransitionStart[entryIndex + 1] = true;
+            const leftTrimFrac = trimFrac;
+            const rightTrimFrac = trimFrac;
+            endTrimByIndex[entryIndex] = Math.max(endTrimByIndex[entryIndex]!, leftTrimFrac);
+            startTrimByIndex[entryIndex + 1] = Math.max(startTrimByIndex[entryIndex + 1]!, rightTrimFrac);
+            hasTransitionEnd[entryIndex] = true;
+            hasTransitionStart[entryIndex + 1] = true;
             metas.push({
               entryIndex,
               kind,
@@ -2384,8 +2385,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
               : Math.max(0.44, Math.min(metaEntry.spanPx * 1.15, travel * 0.72));
 
             const connector = cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
-            const roundStart = metaEntry.kind === 'start';
-            const roundEnd = metaEntry.kind === 'end';
+            // Even for continuations, give the connector rounded caps. With sufficient overlap into the
+            // adjacent segments these caps are hidden, but if a cap edge is ever exposed it reads far
+            // cleaner than a tall straight end-face.
+            const capOk = !metaEntry.compact;
+            const roundStart = capOk && (metaEntry.kind === 'start' || continuation);
+            const roundEnd = capOk && (metaEntry.kind === 'end' || continuation);
             pushTransition(
               phaseId,
               meta.fill,
@@ -2431,6 +2436,9 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const kind = leftPresent && rightPresent
           ? 'continuation'
           : (leftPresent ? 'end' : 'start');
+        // Phase starts/ends should render as a clean rounded cap at the year boundary by the
+        // segment itself. Transition patches are only needed for continuations whose lane shifts.
+        if (kind !== 'continuation') continue;
         const spanPx = transitionSpanPx(leftSlice, rightSlice);
         const localWidthPx = Math.min(Math.abs(leftSlice.right - leftSlice.left), Math.abs(rightSlice.right - rightSlice.left));
         if (localWidthPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
@@ -2438,12 +2446,10 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const effectiveSpanPx = compactTransition
           ? clampNumber(localWidthPx * 0.18, 0.8, 2.8)
           : clampNumber(spanPx * 0.32, 1.15, 4.6);
-        const leftTrimPx = leftPresent ? effectiveSpanPx : 0;
-        const rightTrimPx = rightPresent ? effectiveSpanPx : 0;
-        if (leftTrimPx > 0) rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, leftTrimPx);
-        if (rightTrimPx > 0) rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, rightTrimPx);
-        if (leftPresent) hasTransitionEnd[sliceIndex] = true;
-        if (rightPresent) hasTransitionStart[sliceIndex + 1] = true;
+        rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, effectiveSpanPx);
+        rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, effectiveSpanPx);
+        hasTransitionEnd[sliceIndex] = true;
+        hasTransitionStart[sliceIndex + 1] = true;
         rowMetas.push({ sliceIndex, kind, compact: compactTransition, boundaryX, spanPx: effectiveSpanPx, leftBands, rightBands });
       }
       const yBySliceIndex = slices.map((slice) => phaseCenterYForSlice(row, slice, phaseId));
@@ -2488,42 +2494,33 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         const rightBandRaw = rowMeta.rightBands.get(phaseId);
         if (!leftBandRaw || !rightBandRaw || (leftBandRaw.thickness <= 0 && rightBandRaw.thickness <= 0)) continue;
 
-        const continuation = rowMeta.kind === 'continuation';
-        const sealPx = continuation ? 0 : PHASE_TRANSITION_SEAL_OVERLAP_PX;
-        const leftBand = inflateBandInterval(bandIntervalWithEpsilon(leftBandRaw), sealPx);
-        const rightBand = inflateBandInterval(bandIntervalWithEpsilon(rightBandRaw), sealPx);
-        const leftSpanPx = leftBandRaw.thickness > 0
-          ? (leftTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX)
-          : ((leftTrimPx * PHASE_TRANSITION_TAIL_FRACTION) + PHASE_TRANSITION_SEAM_OVERLAP_PX);
-        const rightSpanPx = rightBandRaw.thickness > 0
-          ? (rightTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX)
-          : ((rightTrimPx * PHASE_TRANSITION_TAIL_FRACTION) + PHASE_TRANSITION_SEAM_OVERLAP_PX);
-        const leftX = snapHalfPx(leftSpanPx > 0 ? (rowMeta.boundaryX - (dirSign * leftSpanPx)) : rowMeta.boundaryX);
-        const rightX = snapHalfPx(rightSpanPx > 0 ? (rowMeta.boundaryX + (dirSign * rightSpanPx)) : rowMeta.boundaryX);
+        // Continuation: lane index shifts across the boundary. Draw a connector on the band CENTERLINE
+        // and expand to a constant-width ribbon. Starts/ends are handled by segment caps (no edge patch),
+        // which avoids vertical seams and "partial" rounding at boundaries.
+        const leftSpanPx = leftTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX;
+        const rightSpanPx = rightTrimPx + PHASE_TRANSITION_SEAM_OVERLAP_PX;
+        const leftX = snapHalfPx(rowMeta.boundaryX - (dirSign * leftSpanPx));
+        const rightX = snapHalfPx(rowMeta.boundaryX + (dirSign * rightSpanPx));
         const tangent = { x: dirSign, y: 0 };
         const controlSpan = rowMeta.compact
           ? Math.max(0.38, Math.min(rowMeta.spanPx * 1.04, Math.abs(rightX - leftX) * 0.62))
           : Math.max(0.44, Math.min(rowMeta.spanPx * 1.12, Math.abs(rightX - leftX) * 0.72));
-        const topCurve = cubicFromTangents(
-          { x: leftX, y: row.centerY + leftBand.top },
+        const leftCenter = (leftBandRaw.top + leftBandRaw.bottom) / 2;
+        const rightCenter = (rightBandRaw.top + rightBandRaw.bottom) / 2;
+        const connector = cubicFromTangents(
+          { x: leftX, y: row.centerY + leftCenter },
           tangent,
-          { x: rightX, y: row.centerY + rightBand.top },
-          tangent,
-          controlSpan
-        );
-        const bottomCurve = cubicFromTangents(
-          { x: leftX, y: row.centerY + leftBand.bottom },
-          tangent,
-          { x: rightX, y: row.centerY + rightBand.bottom },
+          { x: rightX, y: row.centerY + rightCenter },
           tangent,
           controlSpan
         );
+        const capOk = !rowMeta.compact;
         pushTransition(
           phaseId,
           meta.fill,
-          ribbonPatchBetweenCurves(topCurve, bottomCurve),
-          continuation ? 'row-transition-continue' : 'row-transition-edge',
-          continuation
+          cubicRibbonPatchPath(connector, PHASE_PIPE_HEIGHT_PX, capOk, capOk),
+          'row-transition-continue',
+          true
         );
       }
     }
@@ -2965,19 +2962,6 @@ onBeforeUnmount(() => {
 	            :data-transition="path.id"
 	            stroke="none"
 	            class="transition-opacity"
-	          />
-	        </g>
-
-	        <!-- Seam seal: draw continuous slightly-inset strokes over the filled segments to hide
-	             occasional 1px AA gaps between neighboring fill patches (especially at transitions). -->
-	        <g v-for="path in phaseStrokePaths" :key="`${path.id}-paint`" pointer-events="none">
-	          <path
-	            :d="path.d"
-	            fill="none"
-	            :stroke="path.stroke"
-	            :stroke-width="Math.max(1, path.strokeWidth - PHASE_STROKE_SEAL_INSET_PX)"
-	            stroke-linecap="round"
-	            stroke-linejoin="round"
 	          />
 	        </g>
 
