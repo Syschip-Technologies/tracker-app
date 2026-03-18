@@ -107,7 +107,7 @@ const pillClass = (key: SectionKey) => {
         Start with one habit you want visible every day.
       </p>
       <div class="flex justify-center">
-        <UButton color="neutral" variant="soft" size="sm" @click="emit('openHabits')">
+        <UButton color="neutral" variant="soft" size="sm" class="h-9 px-4" @click="emit('openHabits')">
           Add Habit
         </UButton>
       </div>
@@ -119,7 +119,7 @@ const pillClass = (key: SectionKey) => {
           v-for="section in sections"
           :key="section.key"
           type="button"
-          class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-opacity"
+          class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-opacity"
           :class="pillClass(section.key)"
           :disabled="section.count === 0"
           @click="toggleSection(section.key)"

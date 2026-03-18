@@ -293,27 +293,32 @@ const openResurfacingSource = async (sourceKind: string) => {
     </div>
 
     <div v-else class="mx-auto max-w-6xl space-y-5">
-      <header class="flex items-stretch justify-between gap-4 pb-1">
-        <div class="flex min-h-[5rem] flex-1 flex-col justify-between">
+      <header class="space-y-3 pb-1">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex min-h-[5rem] flex-1 items-center">
           <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
             {{ greetingPhrase }}, {{ greetingName }}
           </h1>
-          <div class="flex flex-wrap items-center gap-3">
-            <button
-              v-if="homePayload.activePhase"
-              type="button"
-              class="rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
-              :style="activePhaseStyle"
-              @click="navigateTo('/app/milestones')"
-            >
-              {{ homePayload.activePhase.title }}
-            </button>
-            <span class="text-sm text-toned sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
+        </div>
+          <div class="hidden min-w-[12.5rem] self-stretch text-right sm:block">
+            <div class="flex h-full flex-col items-end justify-center gap-1.5">
+              <div class="text-sm font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
+              <div class="text-sm leading-none text-muted">{{ headerDateLabel }}</div>
+            </div>
           </div>
         </div>
-        <div class="hidden min-w-[15rem] self-stretch sm:grid sm:grid-rows-2">
-          <div class="flex items-center justify-end text-sm font-medium text-toned">{{ headerWeekdayLabel }}</div>
-          <div class="flex items-center justify-end text-sm text-muted">{{ headerDateLabel }}</div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            v-if="homePayload.activePhase"
+            type="button"
+            class="inline-flex h-9 items-center rounded-full border px-4 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
+            :style="activePhaseStyle"
+            @click="navigateTo('/app/milestones')"
+          >
+            {{ homePayload.activePhase.title }}
+          </button>
+          <span class="text-sm text-toned sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
         </div>
       </header>
 
