@@ -177,6 +177,7 @@ const handleMoodSelect = (value: DayColor) => {
 const handleJournalSave = async () => {
   const current = homePayload.value?.journal;
   if (!current) return;
+  if (!summaryDraft.value.trim() && moodDraft.value === 'neutral') return;
 
   quickJournalPending.value = true;
   try {
@@ -292,8 +293,8 @@ const openResurfacingSource = async (sourceKind: string) => {
       </div>
     </div>
 
-    <div v-else class="mx-auto max-w-6xl space-y-4">
-      <header class="space-y-2 pb-0.5">
+    <div v-else class="mx-auto max-w-6xl space-y-1">
+      <header>
         <div class="flex items-start justify-between gap-4">
           <div class="flex min-h-[5rem] flex-1 items-center">
           <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">

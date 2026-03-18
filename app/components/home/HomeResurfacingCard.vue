@@ -46,7 +46,7 @@ const ctaLabel = computed(() => {
     <template #header>
       <div class="flex items-start justify-between gap-4">
         <div class="space-y-1">
-          <h2 class="text-sm font-semibold tracking-wide text-default">On This Day</h2>
+          <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
           <div class="flex flex-wrap items-center gap-2.5">
             <span class="rounded-full border border-default/60 bg-default/50 px-2.5 py-0.5 text-[11px] font-semibold text-toned">
               {{ card.badge }}
@@ -87,7 +87,7 @@ const ctaLabel = computed(() => {
             color="neutral"
             variant="soft"
             size="sm"
-            class="h-9 w-[5.5rem] justify-center whitespace-nowrap text-xs sm:w-24"
+            class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
             trailing-icon="i-lucide-arrow-up-right"
             @click="emit('openSource', card.sourceKind)"
           >
