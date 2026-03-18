@@ -35,6 +35,12 @@ const {
   updatePlan,
   deletePlan
 } = useMilestonesData();
+const route = useRoute();
+const router = useRouter();
+const {
+  memoryDetailsDraft,
+  clearMemoryDetailsDraft
+} = useHomeComposerDrafts();
 
 const birthDateReady = computed(() => !!milestonesBirthDate.value);
 const birthDateForCanvas = computed(() => milestonesBirthDate.value ?? '1970-01-01');
@@ -60,6 +66,8 @@ const eventModalOpen = ref(false);
 const eventModalMode = ref<'create' | 'edit'>('create');
 const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
+const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
+const handledHomeEventComposeKey = ref<string | null>(null);
 
 const planModalOpen = ref(false);
 const planModalMode = ref<'create' | 'edit'>('create');
@@ -106,8 +114,43 @@ const openEditEvent = (id: string) => {
   editingEventId.value = id;
   eventModalMode.value = 'edit';
   eventModalDefaultDate.value = null;
+  eventModalDraft.value = null;
   eventModalOpen.value = true;
 };
+
+const clearHomeEventComposeQuery = async () => {
+  const nextQuery = { ...route.query };
+  delete nextQuery.compose;
+  delete nextQuery.modal;
+  await router.replace({ query: nextQuery });
+};
+
+watch(
+  () => [route.query.compose, route.query.modal] as const,
+  async ([compose, modal]) => {
+    if (compose !== 'home' || modal !== 'event') {
+      handledHomeEventComposeKey.value = null;
+      return;
+    }
+
+    const key = `${compose}:${modal}`;
+    if (handledHomeEventComposeKey.value === key) return;
+    handledHomeEventComposeKey.value = key;
+
+    eventModalDraft.value = memoryDetailsDraft.value
+      ? {
+          title: memoryDetailsDraft.value.title,
+          eventDate: memoryDetailsDraft.value.eventDate,
+          description: memoryDetailsDraft.value.description ?? null
+        }
+      : {
+          eventDate: todayKey()
+        };
+    openCreateEvent(eventModalDraft.value.eventDate ?? todayKey());
+    await clearHomeEventComposeQuery();
+  },
+  { immediate: true }
+);
 
 const openCreatePlan = (targetDate?: string | null) => {
   editingPlanId.value = null;
@@ -125,15 +168,25 @@ const openEditPlan = (id: string) => {
 const handleSaveEvent = async (payload: any) => {
   if (payload?.id && payload?.patch) {
     await updateEvent(payload.id, payload.patch);
+    clearMemoryDetailsDraft();
+    eventModalDraft.value = null;
     return;
   }
   if (payload?.create) {
     await createEvent(payload.create);
+    clearMemoryDetailsDraft();
+    eventModalDraft.value = null;
   }
 };
 const handleDeleteEvent = async (id: string) => {
   await deleteEvent(id);
 };
+
+watch(eventModalOpen, (isOpen) => {
+  if (isOpen) return;
+  eventModalDraft.value = null;
+  clearMemoryDetailsDraft();
+});
 
 const handleSavePlan = async (payload: any) => {
   if (payload?.id && payload?.patch) {
@@ -395,6 +448,7 @@ const handleConfirm = () => {
         :event="editingEvent"
         :phases="phases"
         :default-date="eventModalDefaultDate"
+        :default-draft="eventModalDraft"
         @save="handleSaveEvent"
         @delete="handleDeleteEvent"
       />

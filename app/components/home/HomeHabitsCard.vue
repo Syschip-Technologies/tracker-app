@@ -10,12 +10,18 @@ const emit = defineEmits<{
   openHabits: [];
 }>();
 
-// Show due-today first (up to 4), then on-track to fill up to 4
+const visibleLimit = computed(() => props.wide ? 4 : 3);
+
 const visibleItems = computed<HomeHabitSummaryItem[]>(() => {
-  const due = props.summary.dueToday.slice(0, 4);
-  if (due.length >= 4) return due;
-  const remaining = 4 - due.length;
-  return [...due, ...props.summary.onTrack.slice(0, remaining)];
+  const due = props.summary.dueToday.slice(0, visibleLimit.value);
+  if (due.length >= visibleLimit.value) return due;
+
+  const remaining = visibleLimit.value - due.length;
+  const onTrack = props.summary.onTrack.slice(0, remaining);
+  if (due.length + onTrack.length >= visibleLimit.value) return [...due, ...onTrack];
+
+  const behind = props.summary.behind.slice(0, visibleLimit.value - due.length - onTrack.length);
+  return [...due, ...onTrack, ...behind];
 });
 
 const overflowCount = computed(() => {
@@ -23,20 +29,25 @@ const overflowCount = computed(() => {
   return Math.max(0, total - visibleItems.value.length);
 });
 
-const dotClass = (item: HomeHabitSummaryItem) => {
-  if (item.statusTone === 'warning') return 'bg-[var(--journal-yellow-badge)]';
-  if (item.statusTone === 'error')   return 'bg-[var(--journal-red-badge)]';
-  if (item.statusTone === 'success') return 'bg-[var(--journal-green-badge)]';
-  return 'bg-default/70';
-};
-
-const statSummary = computed(() => {
-  const parts: string[] = [];
-  if (props.summary.dueTodayCount > 0) parts.push(`${props.summary.dueTodayCount} due today`);
-  if (props.summary.onTrackCount > 0)  parts.push(`${props.summary.onTrackCount} on track`);
-  if (props.summary.behindCount > 0)   parts.push(`${props.summary.behindCount} behind`);
-  return parts.join('  ·  ');
+const sectionLabel = computed(() => {
+  if (props.summary.totalCount === 0) return 'No habits yet';
+  if (props.summary.dueTodayCount > 0) return `Due Today · ${props.summary.dueTodayCount}`;
+  if (props.summary.onTrackCount > 0) return `On Track · ${props.summary.onTrackCount}`;
+  return `Behind · ${props.summary.behindCount}`;
 });
+
+const cardToneClass = (item: HomeHabitSummaryItem) => {
+  if (item.statusTone === 'warning') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_52%,var(--ui-bg))]';
+  }
+  if (item.statusTone === 'error') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_50%,var(--ui-bg))]';
+  }
+  if (item.statusTone === 'success') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_58%,var(--ui-bg))]';
+  }
+  return 'border-default/60 bg-default/45';
+};
 </script>
 
 <template>
@@ -44,14 +55,14 @@ const statSummary = computed(() => {
     :ui="{
       root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.44))] shadow-[0_1px_0_rgb(255_255_255_/_0.38)]',
       header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
-      body: 'px-5 py-3.5 sm:px-6',
+      body: 'px-5 py-4 sm:px-6'
     }"
   >
     <template #header>
       <div class="flex items-center justify-between gap-4">
-        <div class="text-sm text-toned">
-          <span v-if="summary.totalCount > 0">{{ statSummary }}</span>
-          <span v-else class="font-medium text-default">Habits</span>
+        <div class="space-y-1">
+          <h2 class="text-sm font-semibold tracking-wide text-default">Habits</h2>
+          <p class="text-xs text-muted">{{ sectionLabel }}</p>
         </div>
         <UButton
           icon="i-lucide-arrow-up-right"
@@ -64,55 +75,61 @@ const statSummary = computed(() => {
       </div>
     </template>
 
-    <!-- Empty state -->
-    <div v-if="summary.totalCount === 0" class="space-y-3 py-1">
-      <p class="text-sm leading-relaxed text-toned">
-        Add habits to track your progress here.
+    <div v-if="summary.totalCount === 0" class="space-y-4">
+      <p class="max-w-[18rem] text-sm leading-relaxed text-toned">
+        Start with one habit you want visible every day.
       </p>
       <UButton color="neutral" variant="soft" size="sm" @click="emit('openHabits')">
-        Set up habits
+        Add Habit
       </UButton>
     </div>
 
-    <!-- Habit list -->
-    <div v-else class="space-y-0.5">
+    <div v-else class="space-y-3.5">
       <div
-        v-for="item in visibleItems"
-        :key="item.habitId"
-        class="group flex items-center gap-3 rounded-lg px-1 py-2 transition-colors hover:bg-default/40"
+        class="grid gap-2.5"
+        :class="wide ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'"
       >
-        <!-- Status dot -->
-        <div class="size-2 shrink-0 rounded-full" :class="dotClass(item)" />
-
-        <!-- Name -->
-        <span class="min-w-0 flex-1 truncate text-sm font-medium text-default">{{ item.title }}</span>
-
-        <!-- Streak (only if ≥ 7 days — worth showing) -->
-        <span
-          v-if="item.streak >= 7"
-          class="shrink-0 text-[11px] font-medium text-muted"
-        >{{ item.streak }}d</span>
-
-        <!-- Cadence — hidden on narrow, shown on wider -->
-        <span class="hidden shrink-0 text-xs text-muted sm:block">{{ item.cadenceLabel }}</span>
+        <button
+          v-for="item in visibleItems"
+          :key="item.habitId"
+          type="button"
+          class="rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+          :class="cardToneClass(item)"
+          @click="emit('openHabits')"
+        >
+          <div class="space-y-2">
+            <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+            <div class="text-[11px] uppercase tracking-wide text-muted">{{ item.cadenceLabel }}</div>
+            <div class="flex items-center justify-between gap-2 text-xs text-muted">
+              <span>{{ item.statusLabel }}</span>
+              <span v-if="item.streak > 0">{{ item.streak }}d</span>
+            </div>
+          </div>
+        </button>
       </div>
 
-      <!-- Overflow / behind row -->
-      <div
-        v-if="overflowCount > 0 || summary.behindCount > 0"
-        class="flex items-center gap-3 border-t border-default/40 px-1 pt-2.5 mt-1"
-      >
+      <div class="flex flex-wrap items-center gap-2 border-t border-default/45 pt-3">
+        <span class="rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted">
+          Due {{ summary.dueTodayCount }}
+        </span>
+        <span class="rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted">
+          On Track {{ summary.onTrackCount }}
+        </span>
+        <span
+          v-if="summary.behindCount > 0"
+          class="rounded-full px-2.5 py-1 text-[11px]"
+          style="background: color-mix(in srgb, var(--journal-red-bg) 50%, var(--ui-bg)); color: var(--journal-red-text);"
+        >
+          Behind {{ summary.behindCount }}
+        </span>
         <button
           v-if="overflowCount > 0"
           type="button"
-          class="text-xs text-muted transition hover:text-default"
+          class="text-[11px] font-medium text-muted transition hover:text-default"
           @click="emit('openHabits')"
-        >+{{ overflowCount }} more</button>
-        <span
-          v-if="summary.behindCount > 0"
-          class="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-          style="background: color-mix(in srgb, var(--journal-red-bg) 50%, var(--ui-bg)); color: var(--journal-red-text);"
-        >{{ summary.behindCount }} behind</span>
+        >
+          +{{ overflowCount }} more
+        </button>
       </div>
     </div>
   </UCard>

@@ -1,45 +1,70 @@
 <script setup lang="ts">
-const emit = defineEmits<{
-  open: [];
+const props = defineProps<{
+  titleDraft: string;
+  dateDraft: string;
+  saving?: boolean;
 }>();
 
-// Format today's date as a friendly string
-const todayLabel = computed(() => {
-  return new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-});
+const emit = defineEmits<{
+  'update:titleDraft': [value: string];
+  'update:dateDraft': [value: string];
+  save: [];
+  addDetails: [];
+}>();
+
+const { weekStartsOn } = useUserPreferences();
 </script>
 
 <template>
   <UCard
     :ui="{
-      root: 'overflow-hidden rounded-[0.95rem] border-default/50 border-dashed bg-[color-mix(in_srgb,var(--ui-bg)_90%,rgb(255_255_255_/_0.3))]',
-      body: 'px-5 py-4 sm:px-6',
+      root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.44))] shadow-[0_1px_0_rgb(255_255_255_/_0.38)]',
+      header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
+      body: 'px-5 py-4 sm:px-6'
     }"
   >
-    <div class="flex flex-col gap-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="space-y-0.5">
-          <div class="text-xs text-muted">{{ todayLabel }}</div>
-          <h3 class="font-display text-[1.05rem] font-semibold leading-snug text-highlighted">
-            Log a memory
-          </h3>
-        </div>
-        <UIcon name="i-lucide-star" class="mt-0.5 size-4 shrink-0 text-muted/50" />
+    <template #header>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-sm font-semibold tracking-wide text-default">Add Memory</h2>
       </div>
+    </template>
 
-      <p class="text-sm leading-relaxed text-toned">
-        An achievement, milestone, or moment — captured while it's fresh.
-      </p>
+    <div class="space-y-3.5">
+      <DatePopoverPicker
+        :model-value="dateDraft"
+        :week-starts-on="weekStartsOn"
+        size="sm"
+        trigger-class="w-full"
+        aria-label="Select memory date"
+        @update:model-value="emit('update:dateDraft', String($event ?? ''))"
+      />
 
-      <div class="flex justify-end">
+      <UInput
+        :model-value="titleDraft"
+        placeholder="Title"
+        :ui="{ base: 'rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-2.5 shadow-none focus:border-default/80' }"
+        @update:model-value="emit('update:titleDraft', String($event ?? ''))"
+        @keydown.enter.prevent="emit('save')"
+      />
+
+      <div class="flex items-center justify-between gap-2">
+        <UButton
+          color="primary"
+          variant="solid"
+          size="sm"
+          :disabled="saving || !titleDraft.trim()"
+          @click="emit('save')"
+        >
+          {{ saving ? 'Adding…' : 'Add' }}
+        </UButton>
         <UButton
           color="neutral"
-          variant="soft"
+          variant="ghost"
           size="sm"
-          trailing-icon="i-lucide-arrow-right"
-          @click="emit('open')"
+          trailing-icon="i-lucide-arrow-up-right"
+          @click="emit('addDetails')"
         >
-          Add
+          Add Details
         </UButton>
       </div>
     </div>
