@@ -12,6 +12,7 @@ export const homeHabitSummaryItemSchema = z.object({
   statusLabel: z.string().min(1),
   statusTone: homeToneSchema,
   bucket: homeHabitBucketSchema,
+  outlineTone: homeToneSchema,
   progressFill: z.number().min(0).max(1),
   progressLabel: z.string().min(1),
   progressTone: homeToneSchema
