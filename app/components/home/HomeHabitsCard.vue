@@ -53,13 +53,13 @@ const toggleSection = (key: SectionKey) => {
 
 const tileShellClass = (item: HomeHabitSummaryItem) => {
   if (item.outlineTone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-green-bg)_10%,transparent)] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
   }
   if (item.outlineTone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-yellow-bg)_12%,transparent)] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
   }
   if (item.outlineTone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-red-bg)_12%,transparent)] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
   }
   return 'border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.34)]';
 };
@@ -179,13 +179,13 @@ const pillClass = (key: SectionKey) => {
                 :class="tileShellClass(item)"
                 @click="emit('openHabits')"
               >
-                <div class="flex min-h-[6.6rem] flex-col justify-between gap-3">
-                  <div class="space-y-1.5">
+                <div class="flex min-h-[5.4rem] flex-col gap-2">
+                  <div class="space-y-1">
                     <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
                     <div class="line-clamp-1 text-[11px] uppercase tracking-[0.14em] text-muted">{{ item.cadenceLabel }}</div>
                   </div>
 
-                  <div class="flex items-center gap-2.5">
+                  <div class="mt-auto flex items-center gap-1.5">
                     <div class="relative h-2 flex-1 overflow-hidden rounded-full border border-default/60 bg-default/35">
                       <div
                         v-if="item.progressFill > 0"
@@ -196,7 +196,7 @@ const pillClass = (key: SectionKey) => {
                     </div>
 
                     <div
-                      class="min-w-[4.25rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
+                      class="min-w-[3.5rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
                       :class="progressLabelClass(item)"
                     >
                       {{ item.progressLabel }}
