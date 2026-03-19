@@ -51,7 +51,7 @@ const isOpen = computed({
 
 const activeHabit = computed(() => props.habit);
 const today = computed(() => todayKey() as DateKey);
-const { weekStartsOn } = useUserPreferences();
+const { weekStartsOn, habitChartModalByHabitId, setHabitChartModalPreference } = useUserPreferences();
 const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 
 const { map: entriesMap, fetchEntries, isRangeLoaded } = useHabitEntries();
@@ -162,6 +162,12 @@ const yearListDesc = computed(() => {
 });
 
 const userTouchedRange = ref(false);
+
+const savedChartPreference = computed(() => {
+  const habitId = activeHabit.value?.id?.trim();
+  if (!habitId) return null;
+  return habitChartModalByHabitId.value[habitId] ?? null;
+});
 
 const rangeMode = computed<'recent' | 'calendar'>({
   get: () => (range.value.kind === 'recent' ? 'recent' : 'calendar'),
@@ -375,6 +381,54 @@ const defaultPreset = computed<RecentPreset>(() => {
   if (allowed('1y')) return '1y';
   return 'all';
 });
+
+const pickCalendarYearPreference = (preferredYear?: number | null): number => {
+  const curYear = yearFromDateKey(today.value);
+  const years = yearListDesc.value;
+  if (preferredYear && years.includes(preferredYear)) return preferredYear;
+  if (years.includes(curYear)) return curYear;
+  return years[0] ?? curYear;
+};
+
+const applySavedChartPreference = () => {
+  const saved = savedChartPreference.value;
+  showGoalLine.value = saved?.showGoalLine ?? true;
+
+  if (saved?.mode === 'calendar') {
+    range.value = {
+      kind: 'calendar',
+      preset: 'year',
+      year: pickCalendarYearPreference(saved.calendarYear)
+    };
+    offset.value = 0;
+    userTouchedRange.value = true;
+    return;
+  }
+
+  range.value = {
+    kind: 'recent',
+    preset: saved?.recentPreset ?? pickSelectableRecentPreset()
+  };
+  offset.value = 0;
+  userTouchedRange.value = !!saved;
+};
+
+const persistChartPreference = () => {
+  const habitId = activeHabit.value?.id?.trim();
+  if (!habitId) return;
+  const saved = savedChartPreference.value;
+
+  setHabitChartModalPreference(habitId, {
+    mode: range.value.kind === 'calendar' ? 'calendar' : 'recent',
+    recentPreset: range.value.kind === 'recent'
+      ? range.value.preset
+      : (saved?.recentPreset ?? defaultPreset.value),
+    calendarYear: range.value.kind === 'calendar'
+      ? range.value.year
+      : (saved?.calendarYear ?? pickCalendarYearPreference(null)),
+    showGoalLine: showGoalLine.value
+  });
+};
 
 const windowFromTo = computed((): { from: DateKey; to: DateKey; label: string } | null => {
   const habit = activeHabit.value;
@@ -1371,13 +1425,6 @@ const labelPartsForBar = (bar: ChartBar, prev?: ChartBar): XLabelParts => {
 
   // Weekly cadence: month boundaries are the cleanest.
   if (unit === 'week' && interval === 1) {
-    if (r.kind === 'calendar') {
-      const isFirstWeekOfMonth = dayOfMonth <= 7;
-      if (bar.index === 0) return { day: dayNum(), month: isFirstWeekOfMonth ? monthShort : '' };
-      if (isFirstWeekOfMonth) return { day: dayNum(), month: monthShort };
-      return { day: dayNum(), month: '' };
-    }
-
     // Show explicit week ranges so the x-axis reads as real periods.
     const startMonth = formatMonthShort(bar.start);
     const endMonth = formatMonthShort(bar.end);
@@ -2135,6 +2182,7 @@ watch(
         const cachedErr = errorByHabitId.value[habit.id];
         if (cachedErr) error.value = cachedErr;
       }
+      applySavedChartPreference();
       normalizeRecentRangeSelection();
       await nextTick();
       recomputeLayout();
@@ -2147,6 +2195,7 @@ watch(
       recomputeBarLayout();
       await scrollToEnd();
       initializing.value = false;
+      persistChartPreference();
     } catch (e: any) {
       // If initialization throws (usually due to unexpected data), don't leave
       // the modal overlay trapping the UI.
@@ -2211,6 +2260,16 @@ watch(goalLineSegments, (segments) => {
     hoveredGoalLineKey.value = null;
   }
 });
+
+watch(
+  [showGoalLine, () => range.value.kind, () => range.value.preset, () => range.value.kind === 'calendar' ? range.value.year : null],
+  () => {
+    if (!isOpen.value) return;
+    if (initializing.value) return;
+    persistChartPreference();
+  },
+  { flush: 'post' }
+);
 
 watch(fetchWindowFromTo, async (next, prev) => {
   if (!isOpen.value) return;
