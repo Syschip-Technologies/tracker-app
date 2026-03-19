@@ -163,6 +163,10 @@ function progressToneForHabit(
   return tone;
 }
 
+function outlineToneForHabit(status: HomeHabitStatusSummary): HomeTone {
+  return status.surfaceTone;
+}
+
 export function normalizeHabitDirection(direction: unknown): 'at-least' | 'at-most' {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
   return raw.includes('most') ? 'at-most' : 'at-least';
@@ -433,6 +437,7 @@ export function toHomeHabitSummaryItem(
     statusLabel: status.statusLabel,
     statusTone: status.statusTone,
     bucket: status.bucket,
+    outlineTone: outlineToneForHabit(status),
     progressFill: progress.fill,
     progressLabel: formatHomeProgressLabel(habit, progress.actual, progress.required),
     progressTone: progressToneForHabit(habit, progress.actual, progress.color)

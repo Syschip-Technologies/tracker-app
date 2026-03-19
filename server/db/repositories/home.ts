@@ -22,7 +22,6 @@ import {
   type ResurfacingSourceKind
 } from '~~/lib/domain/home';
 import type { MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
-import { formatTimePartsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/milestones';
 import { getDb } from '../client';
@@ -255,48 +254,31 @@ function formatCadenceUnit(unit: string, interval: number): string {
 
 function formatCadenceLabel(habit: Habit): string {
   const config = habit.currentConfig;
-  if (!config) return 'No current goal';
+  if (!config) return 'Flexible';
 
-  const directionLabel = normalizeHabitDirection(config.direction) === 'at-most' ? 'At most' : 'At least';
-
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    if (config.boolean.oncePerDay && (config.boolean.count || 1) === 1 && (config.boolean.interval || 1) === 1 && config.boolean.unit === 'day') {
-      return 'Daily check-in';
+  const cadence = (() => {
+    if (config.trackingMode === 'boolean' && config.boolean) {
+      return {
+        unit: config.boolean.unit || 'day',
+        interval: config.boolean.interval || 1
+      };
     }
 
-    const count = config.boolean.count || 1;
-    return `${directionLabel} ${count} ${count === 1 ? 'time' : 'times'} every ${formatCadenceUnit(config.boolean.unit, config.boolean.interval || 1)}`;
-  }
-
-  if (config.trackingMode === 'measured' && config.measured) {
-    const cadence = `every ${formatCadenceUnit(config.measured.cadenceUnit, config.measured.cadenceInterval || 1)}`;
-
-    if (config.measured.category === 'count') {
-      const goal = config.measured.everyCount || 0;
-      const singular = config.measured.countLabelSingular || 'time';
-      const plural = config.measured.countLabelPlural || 'times';
-      return `${directionLabel} ${goal} ${goal === 1 ? singular : plural} ${cadence}`;
+    if (config.trackingMode === 'measured' && config.measured) {
+      return {
+        unit: config.measured.cadenceUnit || 'day',
+        interval: config.measured.cadenceInterval || 1
+      };
     }
 
-    if (config.measured.category === 'time') {
-      const format = String(config.measured.timeFormat || '').toLowerCase();
-      if ((format === 'minutes' || format === 'hours') && config.measured.goalValue != null) {
-        return `${directionLabel} ${formatTimeValueShort(config.measured.goalValue, config.measured.goalUnit || config.measured.unit)} ${cadence}`;
-      }
-      if (config.measured.goalParts) {
-        return `${directionLabel} ${formatTimePartsSmart(config.measured.goalParts, config.measured.timeFormat)} ${cadence}`;
-      }
-    }
+    return null;
+  })();
 
-    if (config.measured.goalValue != null) {
-      const unit = config.measured.goalUnit || config.measured.unit || '';
-      return `${directionLabel} ${compactNumberFormatter.format(config.measured.goalValue)}${unit ? ` ${unit}` : ''} ${cadence}`;
-    }
-
-    return `${directionLabel} ${config.measured.category} ${cadence}`;
-  }
-
-  return 'No current goal';
+  if (!cadence) return 'Flexible';
+  if (cadence.interval <= 1 && cadence.unit === 'day') return 'Daily';
+  if (cadence.interval <= 1 && cadence.unit === 'week') return 'Weekly';
+  if (cadence.interval <= 1 && cadence.unit === 'month') return 'Monthly';
+  return `Every ${formatCadenceUnit(cadence.unit, cadence.interval)}`;
 }
 
 function isPositiveHabitEntry(entry: HabitEntry): boolean {

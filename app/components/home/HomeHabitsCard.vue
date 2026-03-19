@@ -51,7 +51,18 @@ const toggleSection = (key: SectionKey) => {
   };
 };
 
-const tileShellClass = 'border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.34)]';
+const tileShellClass = (item: HomeHabitSummaryItem) => {
+  if (item.outlineTone === 'success') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-green-bg)_10%,transparent)] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+  }
+  if (item.outlineTone === 'warning') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-yellow-bg)_12%,transparent)] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+  }
+  if (item.outlineTone === 'error') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-red-bg)_12%,transparent)] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+  }
+  return 'border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.34)]';
+};
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
   if (item.progressTone === 'success') return 'bg-[var(--journal-green-bg)]';
@@ -120,7 +131,7 @@ const pillClass = (key: SectionKey) => {
       </div>
     </div>
 
-    <div v-else class="space-y-5">
+    <div v-else class="space-y-4">
       <div class="flex flex-wrap items-center justify-center gap-2">
         <button
           v-for="section in sections"
@@ -136,15 +147,15 @@ const pillClass = (key: SectionKey) => {
         </button>
       </div>
 
-      <div class="space-y-4 pt-1">
+      <div class="space-y-3.5 pt-0.5">
         <section
           v-for="section in visibleSections"
           :key="section.key"
-          class="space-y-3"
+          class="space-y-2.5"
         >
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 px-0.5 py-1.5 text-left"
+            class="inline-flex items-center gap-1.5 px-0.5 py-1 text-left"
             @click="toggleSection(section.key)"
           >
             <span class="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{{ section.label }}</span>
@@ -155,27 +166,27 @@ const pillClass = (key: SectionKey) => {
             />
           </button>
 
-          <div v-if="expanded[section.key]" class="pt-1">
+          <div v-if="expanded[section.key]" class="pt-0.5">
             <div
-              class="grid gap-3"
+              class="grid gap-2.5"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
             >
               <button
                 v-for="item in section.items"
                 :key="item.habitId"
                 type="button"
-                class="group rounded-[0.95rem] border p-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="tileShellClass"
+                class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+                :class="tileShellClass(item)"
                 @click="emit('openHabits')"
               >
-                <div class="flex min-h-[7.4rem] flex-col justify-between gap-4">
-                  <div class="space-y-2">
+                <div class="flex min-h-[6.6rem] flex-col justify-between gap-3">
+                  <div class="space-y-1.5">
                     <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
                     <div class="line-clamp-1 text-[11px] uppercase tracking-[0.14em] text-muted">{{ item.cadenceLabel }}</div>
                   </div>
 
-                  <div class="flex items-center gap-3">
-                    <div class="relative h-2 flex-1 overflow-hidden rounded-full bg-default/55">
+                  <div class="flex items-center gap-2.5">
+                    <div class="relative h-2 flex-1 overflow-hidden rounded-full border border-default/60 bg-default/35">
                       <div
                         v-if="item.progressFill > 0"
                         class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
@@ -185,7 +196,7 @@ const pillClass = (key: SectionKey) => {
                     </div>
 
                     <div
-                      class="min-w-[4.75rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
+                      class="min-w-[4.25rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
                       :class="progressLabelClass(item)"
                     >
                       {{ item.progressLabel }}
