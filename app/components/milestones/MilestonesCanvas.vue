@@ -218,7 +218,7 @@ const PHASE_TRANSITION_EPS_THICKNESS_PX = 1.2;
 const PHASE_TRANSITION_TAIL_FRACTION = 1;
 // Small overlap to hide AA seams between trimmed segments and transition patches.
 // With thicker ribbons, a ~1px overlap is needed to fully eliminate single-pixel seams.
-const PHASE_TRANSITION_SEAM_OVERLAP_PX = 2.0;
+const PHASE_TRANSITION_SEAM_OVERLAP_PX = 2.6;
 // Inflate start/end transition patches slightly (they are drawn under continuations) to
 // guarantee there are no tiny “holes” between adjacent bands during merges.
 const PHASE_TRANSITION_SEAL_OVERLAP_PX = 2.4;
@@ -231,8 +231,9 @@ const EVENT_PILL_TEXT = '#102032';
 const YEAR_MARKER_DEFAULT = 'rgba(63, 68, 79, 0.84)';
 const TRACK_EDGE_SAFE_INSET_PX = GUTTER_PX + Math.ceil(PHASE_PIPE_HEIGHT_PX / 2);
 const DEFAULT_PIPE_ID = '__default_pipe__';
-const DEFAULT_PIPE_STROKE = 'color-mix(in srgb, var(--ui-bg) 95%, var(--ui-text) 5%)';
-const DEFAULT_CAPSULE_TRACK = 'color-mix(in srgb, var(--ui-bg) 92%, var(--ui-text) 8%)';
+// Baseline “time” track: keep it close to the background but visible enough to avoid reading as gaps.
+const DEFAULT_PIPE_STROKE = 'color-mix(in srgb, var(--ui-bg) 84%, var(--ui-text) 16%)';
+const DEFAULT_CAPSULE_TRACK = 'color-mix(in srgb, var(--ui-bg) 82%, var(--ui-text) 18%)';
 const CAPSULE_BAND_TRANSITION_PX = 6;
 const TURN_SAFE_RADIUS_PX = TURN_RADIUS_PX + PHASE_PIPE_HEIGHT_PX;
 // For odd pipe thicknesses, some stripe stacks will land on half-pixels. A small nudge helps
@@ -631,12 +632,8 @@ function buildFlowSlicesForYear(args: {
     const activePhases = activePhasesAt(mid);
     const startFrac = (startMs - segment.start.getTime()) / segmentDuration;
     const endFrac = (endMs - segment.start.getTime()) / segmentDuration;
-    // If a segment is too short to resolve at the current zoom (especially for near-simultaneous
-    // phase boundary times), skip it. This avoids 1-2px slivers that can't carry transition geometry
-    // and would otherwise produce abrupt/incorrect-looking joins.
-    const effectiveWidth = width > 0 ? width : INTERTICK_PX;
-    const approxPx = Math.abs((endFrac - startFrac) * effectiveWidth);
-    if (approxPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
+    // Always keep even tiny slices so short phases remain visible.
+    // We suppress *transition geometry* for ultra-short spans later, but we still paint the span.
     const x0 = xAtFrac(startFrac);
     const x1 = xAtFrac(endFrac);
     slices.push({
@@ -1357,7 +1354,7 @@ function cubicRibbonPatchPath(curve: CubicBezier, width: number, roundStart = tr
   const endTangent = cubicTangentUnit(curve, 1);
   const sampleCap = (center: BezierPoint, normal: BezierPoint, tangent: BezierPoint, startToEnd: boolean) => {
     const points: BezierPoint[] = [];
-    const steps = 18;
+    const steps = 22;
     for (let index = 1; index < steps; index += 1) {
       const angle = (Math.PI * index) / steps;
       const cos = Math.cos(angle);
@@ -1455,6 +1452,25 @@ function transitionPhaseOrder(leftIds: string[], rightIds: string[]) {
   return ordered;
 }
 
+function isSinglePhaseToDefaultTransition(args: {
+  kind: 'continuation' | 'start' | 'end';
+  leftActual: string[];
+  rightActual: string[];
+  phaseId: string;
+}) {
+  if (args.kind === 'end') {
+    return args.leftActual.length === 1
+      && args.leftActual[0] === args.phaseId
+      && args.rightActual.length === 0;
+  }
+  if (args.kind === 'start') {
+    return args.rightActual.length === 1
+      && args.rightActual[0] === args.phaseId
+      && args.leftActual.length === 0;
+  }
+  return false;
+}
+
 function bandIntervalsForOrder(order: string[], activeIds: string[]) {
   const activeSet = new Set(activeIds);
   const totalHeight = activeIds.length * PHASE_PIPE_HEIGHT_PX;
@@ -1493,6 +1509,36 @@ function cubicFromTangents(
     p2: { x: end.x - (endTangent.x * spanPx), y: end.y - (endTangent.y * spanPx) },
     p3: end
   } satisfies CubicBezier;
+}
+
+function normalizeVec(vec: BezierPoint, fallback: BezierPoint = { x: 1, y: 0 }) {
+  const len = Math.hypot(vec.x, vec.y);
+  if (!Number.isFinite(len) || len <= 1e-6) return fallback;
+  return { x: vec.x / len, y: vec.y / len };
+}
+
+function lerpVec(a: BezierPoint, b: BezierPoint, t: number) {
+  const clamped = clampNumber(t, 0, 1);
+  return { x: a.x + ((b.x - a.x) * clamped), y: a.y + ((b.y - a.y) * clamped) };
+}
+
+function transitionConnectorCurve(args: {
+  start: BezierPoint;
+  end: BezierPoint;
+  startTangent: BezierPoint;
+  endTangent: BezierPoint;
+  suggestedSpanPx: number;
+  compact: boolean;
+}) {
+  const chord = normalizeVec({ x: args.end.x - args.start.x, y: args.end.y - args.start.y });
+  const travel = Math.hypot(args.end.x - args.start.x, args.end.y - args.start.y);
+  // Blend tangents toward the chord so curvature is distributed (less “pipe elbow”).
+  const blend = args.compact ? 0.52 : 0.74;
+  const startTangent = normalizeVec(lerpVec(normalizeVec(args.startTangent), chord, blend));
+  const endTangent = normalizeVec(lerpVec(normalizeVec(args.endTangent), chord, blend));
+  // Keep control points ordered along the chord to avoid self-intersections.
+  const spanPx = clampNumber(args.suggestedSpanPx, 0.5, Math.max(0.5, travel * 0.45));
+  return cubicFromTangents(args.start, startTangent, args.end, endTangent, spanPx);
 }
 
 function ribbonPatchBetweenCurves(top: CubicBezier, bottom: CubicBezier) {
@@ -2300,6 +2346,9 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	            const kind = leftPresent && rightPresent
 	              ? 'continuation'
 	              : (leftPresent ? 'end' : 'start');
+              // Same rule as linear sections: for a single-phase <-> baseline transition,
+              // prefer a simple cap rather than connector geometry.
+              if (isSinglePhaseToDefaultTransition({ kind, leftActual, rightActual, phaseId })) continue;
 	            const leftCenter = centerlineForPhaseInLayout(order, leftActual, phaseId);
 	            const rightCenter = centerlineForPhaseInLayout(order, rightActual, phaseId);
 	            // If the lane center doesn't change and the phase doesn't start/end, no connector needed.
@@ -2375,6 +2424,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	            const rightPresent = args.rightActual.includes(phaseId);
 	            if (!leftPresent && !rightPresent) return;
 	            const kind = leftPresent && rightPresent ? 'continuation' : (leftPresent ? 'end' : 'start');
+              if (isSinglePhaseToDefaultTransition({ kind, leftActual: args.leftActual, rightActual: args.rightActual, phaseId })) return;
 
 	            const leftCenter = centerlineForPhaseInLayout(order, args.leftActual, phaseId);
 	            const rightCenter = centerlineForPhaseInLayout(order, args.rightActual, phaseId);
@@ -2553,16 +2603,30 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
                   roundStart = false;
                   roundEnd = false;
                 }
+                // Arc endpoints connect into linear rows even if the phase doesn't change lanes.
+                // Suppress caps at the arc ends when the phase continues so we don't get a
+                // “rounded dot” at the turn boundary.
+                if (entryIndex === 0 && lastNonZeroSlice) {
+                  const incomingActual = actualPipeIds(pipeIdsForSlice(lastNonZeroSlice));
+                  if (incomingActual.includes(phaseId)) roundStart = false;
+                }
+                if (entryIndex === arcEntries.length - 1 && nextRowFirstSlice) {
+                  const outgoingActual = actualPipeIds(pipeIdsForSlice(nextRowFirstSlice));
+                  if (outgoingActual.includes(phaseId)) roundEnd = false;
+                }
                 pushSegment(phaseId, meta.fill, cubicRibbonPatchPath(subcurve, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'arc-segment');
               }
             }
           }
 			          for (const edgeMeta of edgeMetas) {
-			            const travel = Math.hypot(edgeMeta.rightPoint.x - edgeMeta.leftPoint.x, edgeMeta.rightPoint.y - edgeMeta.leftPoint.y);
-			            const controlSpan = edgeMeta.compact
-			              ? Math.max(0.5, Math.min(edgeMeta.spanPx * 1.6, travel * 0.9))
-			              : Math.max(0.65, Math.min(edgeMeta.spanPx * 1.7, travel * 0.95));
-			            const connector = cubicFromTangents(edgeMeta.leftPoint, edgeMeta.leftTangent, edgeMeta.rightPoint, edgeMeta.rightTangent, controlSpan);
+			            const connector = transitionConnectorCurve({
+			              start: edgeMeta.leftPoint,
+			              end: edgeMeta.rightPoint,
+			              startTangent: edgeMeta.leftTangent,
+			              endTangent: edgeMeta.rightTangent,
+			              suggestedSpanPx: edgeMeta.spanPx * (edgeMeta.compact ? 2.05 : 2.55),
+			              compact: edgeMeta.compact
+			            });
 			            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
 			            const roundStart = capOk && edgeMeta.kind === 'start';
 			            const roundEnd = capOk && edgeMeta.kind === 'end';
@@ -2614,12 +2678,14 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
             const rightPoint = cubicPoint(rightCurve, rightT);
             const leftTangent = cubicTangentUnit(leftCurve, leftT);
             const rightTangent = cubicTangentUnit(rightCurve, rightT);
-	            const travel = Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y);
-	            const controlSpan = metaEntry.compact
-	              ? Math.max(0.5, Math.min(metaEntry.spanPx * 1.6, travel * 0.9))
-	              : Math.max(0.65, Math.min(metaEntry.spanPx * 1.7, travel * 0.95));
-
-		            const connector = cubicFromTangents(leftPoint, leftTangent, rightPoint, rightTangent, controlSpan);
+		            const connector = transitionConnectorCurve({
+		              start: leftPoint,
+		              end: rightPoint,
+		              startTangent: leftTangent,
+		              endTangent: rightTangent,
+		              suggestedSpanPx: metaEntry.spanPx * (metaEntry.compact ? 2.05 : 2.55),
+		              compact: metaEntry.compact
+		            });
 		            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
 		            const roundStart = capOk && metaEntry.kind === 'start';
 		            const roundEnd = capOk && metaEntry.kind === 'end';
@@ -2667,6 +2733,10 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 		        const kind = leftPresent && rightPresent
 		          ? 'continuation'
 		          : (leftPresent ? 'end' : 'start');
+            // When transitioning between a single active phase and baseline time (no other phases),
+            // avoid drawing connector geometry. A simple rounded cap is clearer and avoids
+            // tiny AA “trails” into the baseline ribbon.
+            if (isSinglePhaseToDefaultTransition({ kind, leftActual, rightActual, phaseId })) continue;
 		        const leftCenter = centerlineForPhaseInLayout(order, leftActual, phaseId);
 		        const rightCenter = centerlineForPhaseInLayout(order, rightActual, phaseId);
 		        if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) continue;
@@ -2758,8 +2828,18 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
         }
         const rawStartX = row.direction === 'ltr' ? slice.left : slice.right;
         const rawEndX = row.direction === 'ltr' ? slice.right : slice.left;
-        const actualStartX = snapHalfPx(rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0)));
-        const actualEndX = snapHalfPx(rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0)));
+        const trimmedStartX = rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0));
+        const trimmedEndX = rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0));
+        // Half-pixel snapping reduces seams, but for very short spans it can collapse the segment
+        // to ~0px (creating visible gaps). Fall back to the non-snapped span in that case.
+        let actualStartX = snapHalfPx(trimmedStartX);
+        let actualEndX = snapHalfPx(trimmedEndX);
+        const rawSpanPx = Math.abs(trimmedEndX - trimmedStartX);
+        const snappedSpanPx = Math.abs(actualEndX - actualStartX);
+        if (snappedSpanPx < 0.75 && rawSpanPx >= 0.75) {
+          actualStartX = trimmedStartX;
+          actualEndX = trimmedEndX;
+        }
         let roundStart = !hasTransitionStart[sliceIndex]
           && (rowStartTrimPx[sliceIndex] ?? 0) < 0.01
           && (prevY == null || Math.abs(prevY - y) > 0.25);
@@ -2789,16 +2869,14 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	        const leftX = snapHalfPx(rowMeta.boundaryX - (dirSign * leftSpanPx));
 	        const rightX = snapHalfPx(rowMeta.boundaryX + (dirSign * rightSpanPx));
 	        const tangent = { x: dirSign, y: 0 };
-	        const controlSpan = rowMeta.compact
-	          ? Math.max(0.5, Math.min(rowMeta.spanPx * 1.6, Math.abs(rightX - leftX) * 0.9))
-	          : Math.max(0.65, Math.min(rowMeta.spanPx * 1.7, Math.abs(rightX - leftX) * 0.95));
-	        const connector = cubicFromTangents(
-	          { x: leftX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.leftCenter },
-	          tangent,
-	          { x: rightX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.rightCenter },
-	          tangent,
-	          controlSpan
-	        );
+	        const connector = transitionConnectorCurve({
+	          start: { x: leftX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.leftCenter },
+	          end: { x: rightX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.rightCenter },
+	          startTangent: tangent,
+	          endTangent: tangent,
+	          suggestedSpanPx: rowMeta.spanPx * (rowMeta.compact ? 2.05 : 2.55),
+	          compact: rowMeta.compact
+	        });
 	        // Allow rounded start/end even in compact transitions when there's enough length
 	        // to avoid "dot" artifacts.
 	        const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
