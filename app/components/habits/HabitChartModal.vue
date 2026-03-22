@@ -2735,7 +2735,7 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
               <!-- X axis labels + scrollbar -->
               <div
                 ref="scrollEl"
-                class="shrink-0 overflow-x-auto overflow-y-hidden"
+                class="shrink-0 overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable]"
                 :style="{ height: `${X_AXIS_LABELS_PX}px` }"
               >
                 <div class="min-w-full h-full pt-2 pb-3">
