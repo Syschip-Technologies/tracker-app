@@ -71,6 +71,10 @@ const dayMonthPillLabel = computed(() => {
     return '';
   }
 });
+const modalDescription = computed(() => {
+  const label = dayMonthPillLabel.value || 'selected day';
+  return `Update ${habitTitle.value} for ${label}.`;
+});
 
 const goalDirection = computed(() => props.habit?.currentConfig?.direction ?? 'at-least');
 const trackingMode = computed(() => props.habit?.currentConfig?.trackingMode ?? 'boolean');
@@ -566,6 +570,8 @@ async function confirm() {
   <UModal
     :open="props.open"
     :dismissible="true"
+    :title="habitTitle"
+    :description="modalDescription"
     :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
     @update:open="emit('update:open', $event)"
   >
