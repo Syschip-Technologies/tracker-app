@@ -223,7 +223,15 @@ const PHASE_TRANSITION_SEAM_OVERLAP_PX = 2.6;
 // guarantee there are no tiny “holes” between adjacent bands during merges.
 const PHASE_TRANSITION_SEAL_OVERLAP_PX = 2.4;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
-const PHASE_TRANSITION_COMPACT_MIN_PX = 7;
+// Allow rendering connectors even for tight clustered boundaries; the trim logic clamps and
+// the segment loops already scale trims to avoid negative spans.
+const PHASE_TRANSITION_COMPACT_MIN_PX = 4;
+// When multiple phase boundaries happen within a few days, their ideal positions land on ~1px.
+// We slightly expand those internal boundary positions so split/merge transitions have enough
+// horizontal “runway” to look like a flowing curve rather than a pipe elbow.
+// Use a min gap closer to the transition "runway" size, so clustered boundaries (1->2->3 within
+// a few days) still get enough horizontal span for a visibly smooth split/merge.
+const PHASE_BOUNDARY_MIN_GAP_PX = Math.max(6.5, PHASE_PIPE_TRANSITION_PX * 0.55);
 const HOVERCARD_WIDTH_PX = 224;
 const EVENT_PILL_BORDER = 'rgba(71, 85, 105, 0.28)';
 const EVENT_PILL_BG = 'rgba(255, 255, 255, 0.94)';
@@ -576,6 +584,37 @@ function addDaysUTC(date: Date, days: number) {
   return next;
 }
 
+function spreadPositionsWithMinGap(
+  positions: number[],
+  minGapPx: number,
+  startPx: number,
+  endPx: number
+) {
+  if (positions.length <= 2) return positions;
+  if (!Number.isFinite(minGapPx) || minGapPx <= 0) return positions;
+  const out = [...positions];
+  out[0] = startPx;
+  out[out.length - 1] = endPx;
+  // Forward pass: enforce increasing positions with min gap.
+  for (let i = 1; i < out.length; i += 1) {
+    out[i] = Math.max(out[i] ?? 0, (out[i - 1] ?? startPx) + minGapPx);
+  }
+  // Backward pass: pull back so we still end at the fixed endpoint.
+  out[out.length - 1] = endPx;
+  for (let i = out.length - 2; i >= 0; i -= 1) {
+    out[i] = Math.min(out[i] ?? startPx, (out[i + 1] ?? endPx) - minGapPx);
+  }
+  // Re-enforce start and monotonicity (in case backward pass moved the start).
+  out[0] = startPx;
+  for (let i = 1; i < out.length; i += 1) {
+    out[i] = Math.max(out[i] ?? 0, (out[i - 1] ?? startPx) + minGapPx);
+  }
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = clampNumber(out[i] ?? 0, startPx, endPx);
+  }
+  return out;
+}
+
 function yearSegmentBounds(yearData: TimelineYear) {
   const start = yearData.year === birthYear.value ? birthDt.value : new Date(Date.UTC(yearData.year, 0, 1));
   const end = yearData.year === endYear.value ? endDt.value : new Date(Date.UTC(yearData.year + 1, 0, 1));
@@ -605,11 +644,11 @@ function buildFlowSlicesForYear(args: {
   const { yearData, rowIndex, direction, centerY, xStart, xEnd, width } = args;
   const segment = yearSegmentBounds(yearData);
   const segmentDuration = Math.max(1, segment.end.getTime() - segment.start.getTime());
-  const xAtFrac = (frac: number) => {
-    const clamped = clampNumber(frac, 0, 1);
+  const xAtPos = (posPx: number) => {
+    const clamped = clampNumber(posPx, 0, Math.max(0, width));
     return direction === 'ltr'
-      ? (xStart + (width * clamped))
-      : (xEnd - (width * clamped));
+      ? (xStart + clamped)
+      : (xEnd - clamped);
   };
 
   const boundariesMs = new Set<number>();
@@ -622,6 +661,19 @@ function buildFlowSlicesForYear(args: {
     if (e > segment.start.getTime() && e < segment.end.getTime()) boundariesMs.add(e);
   });
   const orderedBoundaries = [...boundariesMs].sort((a, b) => a - b);
+  const orderedFracs = orderedBoundaries.map((ms) => clampNumber((ms - segment.start.getTime()) / segmentDuration, 0, 1));
+
+  // Convert boundaries to ideal pixel offsets within the year span, then expand tightly clustered
+  // boundaries (e.g. multiple starts within a week) so we have enough runway to draw smooth
+  // 1->2->3 split/merge transitions instead of jagged elbows.
+  let boundaryPos = orderedFracs.map((frac) => width * frac);
+  if (width > 0 && boundaryPos.length > 2) {
+    const feasible = width / Math.max(1, boundaryPos.length - 1);
+    const minGap = Math.min(PHASE_BOUNDARY_MIN_GAP_PX, feasible * 0.7);
+    if (minGap > 0.01) {
+      boundaryPos = spreadPositionsWithMinGap(boundaryPos, minGap, 0, width);
+    }
+  }
 
   const slices: FlowSlice[] = [];
   for (let i = 0; i < orderedBoundaries.length - 1; i += 1) {
@@ -630,12 +682,10 @@ function buildFlowSlicesForYear(args: {
     if (endMs <= startMs) continue;
     const mid = new Date(Math.floor((startMs + endMs) / 2));
     const activePhases = activePhasesAt(mid);
-    const startFrac = (startMs - segment.start.getTime()) / segmentDuration;
-    const endFrac = (endMs - segment.start.getTime()) / segmentDuration;
     // Always keep even tiny slices so short phases remain visible.
     // We suppress *transition geometry* for ultra-short spans later, but we still paint the span.
-    const x0 = xAtFrac(startFrac);
-    const x1 = xAtFrac(endFrac);
+    const x0 = xAtPos(boundaryPos[i] ?? 0);
+    const x1 = xAtPos(boundaryPos[i + 1] ?? 0);
     slices.push({
       id: `${yearData.id}-slice-${i}`,
       rowIndex,
@@ -653,7 +703,7 @@ function buildFlowSlicesForYear(args: {
   const beforeTickPhases = activePhasesAt(new Date(segment.start.getTime() - 60_000));
   const tickPipeCount = tickPipeCountForSlices(beforeTickPhases.length, afterTickPhases.length);
   const activePhases = activePhasesAt(new Date(Math.floor((segment.start.getTime() + segment.end.getTime()) / 2)));
-  const leadingTickX = Math.round(xAtFrac(0));
+  const leadingTickX = Math.round(xAtPos(0));
 
   return { slices, tickPipeCount, activePhases, leadingTickX, segment };
 }
@@ -1223,12 +1273,29 @@ function transitionWidthPx(current: FlowSlice, next: FlowSlice) {
 function transitionSpanPx(current: FlowSlice, next: FlowSlice) {
   const base = transitionWidthPx(current, next);
   const local = Math.min(Math.abs(current.right - current.left), Math.abs(next.right - next.left));
-  return Math.max(0.9, Math.min(base * 0.52, local * 0.11));
+  // Keep transitions long enough to read as a flowing curve (not a hard elbow), but still
+  // bounded so short slices aren't dominated by the transition styling.
+  return Math.max(1.15, Math.min(base * 0.88, local * 0.36));
 }
 
 function clampBoundarySpanPx(spanPx: number, availablePx: number, reservePx = 0.35) {
   if (availablePx <= 0) return 0;
   return Math.max(0, Math.min(spanPx, Math.max(0, availablePx - reservePx)));
+}
+
+function transitionTrimSpanPx(args: { localLenPx: number; dyPx: number; compact: boolean }) {
+  const local = Math.max(0, args.localLenPx);
+  if (local <= 0.01) return 0;
+  const maxByLocal = Math.max(0, local * 0.48);
+  if (args.compact) {
+    // Compact transitions: keep a minimal trim that still yields a curved connector,
+    // but avoid over-trimming tiny clustered slices.
+    return clampNumber(Math.max(0.85, local * 0.18), 0.75, Math.min(2.8, maxByLocal));
+  }
+  const dy = Math.abs(args.dyPx);
+  // Longer vertical re-centering needs more runway to feel "flowy".
+  const base = Math.max(1.45, (dy * 0.42) + (local * 0.1) + 0.55);
+  return clampNumber(base, 1.25, Math.min(9.2, maxByLocal));
 }
 
 const TURN_BEZIER_K = 0.5522847498; // quarter-ellipse approximation (same as quarter-circle kappa)
@@ -1532,12 +1599,27 @@ function transitionConnectorCurve(args: {
 }) {
   const chord = normalizeVec({ x: args.end.x - args.start.x, y: args.end.y - args.start.y });
   const travel = Math.hypot(args.end.x - args.start.x, args.end.y - args.start.y);
-  // Blend tangents toward the chord so curvature is distributed (less “pipe elbow”).
-  const blend = args.compact ? 0.52 : 0.74;
-  const startTangent = normalizeVec(lerpVec(normalizeVec(args.startTangent), chord, blend));
-  const endTangent = normalizeVec(lerpVec(normalizeVec(args.endTangent), chord, blend));
-  // Keep control points ordered along the chord to avoid self-intersections.
-  const spanPx = clampNumber(args.suggestedSpanPx, 0.5, Math.max(0.5, travel * 0.45));
+  let startTangent = normalizeVec(args.startTangent, chord);
+  let endTangent = normalizeVec(args.endTangent, chord);
+  // A small blend toward the chord makes split/merge elbows feel more like a flowing “ramp”
+  // than a hard S-step, without turning into a straight diagonal.
+  const chordBlend = args.compact ? 0.18 : 0.34;
+  startTangent = normalizeVec(lerpVec(startTangent, chord, chordBlend), chord);
+  endTangent = normalizeVec(lerpVec(endTangent, chord, chordBlend), chord);
+  // Avoid tangents that point backwards along the travel direction.
+  const startDot = (startTangent.x * chord.x) + (startTangent.y * chord.y);
+  const endDot = (endTangent.x * chord.x) + (endTangent.y * chord.y);
+  if (startDot < 0.12) startTangent = chord;
+  if (endDot < 0.12) endTangent = chord;
+
+  const dy = Math.abs(args.end.y - args.start.y);
+  const minSpan = args.compact ? 0.6 : Math.max(1.2, dy * 0.35);
+  // For smooth “eased” lane changes on nearly-horizontal segments, a good default is to place
+  // control points at ~1/3 of the connector length (classic cubic smoothstep). This avoids the
+  // diagonal/pipe-like look when boundaries cluster tightly.
+  const idealSpan = args.compact ? (travel * 0.28) : (travel / 3);
+  // Allow longer control spans for smoother curvature; clamp to avoid loops on very short travel.
+  const spanPx = clampNumber(Math.max(args.suggestedSpanPx, idealSpan, minSpan), 0.5, Math.max(0.6, travel * 0.62));
   return cubicFromTangents(args.start, startTangent, args.end, endTangent, spanPx);
 }
 
@@ -1791,11 +1873,9 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          const leftLen = cubicApproxLength(leftCurve);
 	          const rightLen = cubicApproxLength(rightCurve);
 	          const len = Math.max(1, Math.min(leftLen, rightLen));
-	          const localFrac = Math.min(
-	            Math.max(0, leftEntry.endFrac - leftEntry.startFrac),
-	            Math.max(0, rightEntry.endFrac - rightEntry.startFrac)
-	          );
-	          const localLenPx = len * localFrac;
+	          const leftFracSpan = Math.max(0, leftEntry.endFrac - leftEntry.startFrac);
+	          const rightFracSpan = Math.max(0, rightEntry.endFrac - rightEntry.startFrac);
+	          const localLenPx = len * Math.min(1, leftFracSpan + rightFracSpan);
 	          // Match the row elbow visual language: mostly constant transition length,
 	          // shortened when the local slice is very small so the elbow doesn't dominate.
 	          const baseSpanPx = isContinuation
@@ -2358,16 +2438,16 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	            const rightCurve = rightEntry.curveForOffset(rightCenter);
 	            const boundaryFrac = clampNumber((leftEntry.endFrac + rightEntry.startFrac) / 2, 0, 1);
 	            const len = Math.max(1, Math.min(cubicApproxLength(leftCurve), cubicApproxLength(rightCurve)));
-	            const localFrac = Math.min(
-	              Math.max(0, leftEntry.endFrac - leftEntry.startFrac),
-	              Math.max(0, rightEntry.endFrac - rightEntry.startFrac)
-	            );
-	            const localLenPx = len * localFrac;
+	            const leftFracSpan = Math.max(0, leftEntry.endFrac - leftEntry.startFrac);
+	            const rightFracSpan = Math.max(0, rightEntry.endFrac - rightEntry.startFrac);
+	            const localLenPx = len * Math.min(1, leftFracSpan + rightFracSpan);
 	            if (localLenPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
 	            const compactTransition = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
-	            const trimSpanPx = compactTransition
-	              ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
-	              : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, Math.min(PHASE_PIPE_TRANSITION_PX * 0.44, localLenPx * 0.18));
+	            const trimSpanPx = transitionTrimSpanPx({
+                localLenPx,
+                dyPx: rightCenter - leftCenter,
+                compact: compactTransition
+              });
 	            const trimFrac = clampNumber(trimSpanPx / len, 0.003, 0.055);
 	            const leftTrimFrac = leftPresent ? trimFrac : 0;
 	            const rightTrimFrac = rightPresent ? trimFrac : 0;
@@ -2473,9 +2553,11 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	                const localLenPx = Math.min(rowLen, arcLen);
 	                if (localLenPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
 	                  const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
-	                  const spanPx = compact
-	                    ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
-	                    : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, 4.6);
+	                  const spanPx = transitionTrimSpanPx({
+                      localLenPx,
+                      dyPx: rightCenter - leftCenter,
+                      compact
+                    });
 	                  const seam = PHASE_TRANSITION_SEAM_OVERLAP_PX;
 	                  const leftSpanPx = (leftPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (leftPresent ? seam : 0);
 	                  const rightSpanPx = (rightPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (rightPresent ? seam : 0);
@@ -2527,9 +2609,11 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	                const localLenPx = Math.min(rowLen, arcLen);
 	                if (localLenPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
 	                  const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
-	                  const spanPx = compact
-	                    ? clampNumber(localLenPx * 0.18, 0.8, 2.8)
-	                    : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, 4.6);
+	                  const spanPx = transitionTrimSpanPx({
+                      localLenPx,
+                      dyPx: rightCenter - leftCenter,
+                      compact
+                    });
 	                  const seam = PHASE_TRANSITION_SEAM_OVERLAP_PX;
 	                  const leftSpanPx = (leftPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (leftPresent ? seam : 0);
 	                  const rightSpanPx = (rightPresent ? spanPx : spanPx * PHASE_TRANSITION_TAIL_FRACTION) + (rightPresent ? seam : 0);
@@ -2624,7 +2708,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 			              end: edgeMeta.rightPoint,
 			              startTangent: edgeMeta.leftTangent,
 			              endTangent: edgeMeta.rightTangent,
-			              suggestedSpanPx: edgeMeta.spanPx * (edgeMeta.compact ? 2.05 : 2.55),
+			              suggestedSpanPx: edgeMeta.spanPx,
 			              compact: edgeMeta.compact
 			            });
 			            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
@@ -2683,7 +2767,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 		              end: rightPoint,
 		              startTangent: leftTangent,
 		              endTangent: rightTangent,
-		              suggestedSpanPx: metaEntry.spanPx * (metaEntry.compact ? 2.05 : 2.55),
+		              suggestedSpanPx: metaEntry.spanPx,
 		              compact: metaEntry.compact
 		            });
 		            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.6);
@@ -2745,12 +2829,17 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 		        // allocate trim at this junction so the row segment doesn't cap/round into the arc.
 		        const localWidthPx = isTurnHandoff
 		          ? Math.max(0, Math.abs(leftSlice.right - leftSlice.left))
-		          : Math.min(Math.abs(leftSlice.right - leftSlice.left), Math.abs(rightSlice.right - rightSlice.left));
+		          : Math.max(
+                0,
+                Math.abs(leftSlice.right - leftSlice.left) + Math.abs(rightSlice.right - rightSlice.left)
+              );
 		        if (localWidthPx < PHASE_TRANSITION_COMPACT_MIN_PX) continue;
 		        const compactTransition = localWidthPx < PHASE_TRANSITION_MIN_RENDER_PX;
-		        const effectiveSpanPx = compactTransition
-		          ? clampNumber(localWidthPx * 0.18, 0.8, 2.8)
-		          : clampNumber(spanPx * 0.32, 1.15, 4.6);
+		        const effectiveSpanPx = transitionTrimSpanPx({
+              localLenPx: localWidthPx,
+              dyPx: rightCenter - leftCenter,
+              compact: compactTransition
+            });
 		        const leftTrimPx = leftPresent ? effectiveSpanPx : 0;
 		        const rightTrimPx = rightPresent ? effectiveSpanPx : 0;
 		        if (leftTrimPx > 0) rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, leftTrimPx);
@@ -2798,9 +2887,11 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	                const localWidthPx = Math.abs(firstSlice.right - firstSlice.left);
 	                if (localWidthPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
 	                  const compact = localWidthPx < PHASE_TRANSITION_MIN_RENDER_PX;
-	                  const span = compact
-	                    ? clampNumber(localWidthPx * 0.18, 0.8, 2.8)
-	                    : clampNumber(PHASE_PIPE_TRANSITION_PX * 0.32, 1.15, 4.6);
+	                  const span = transitionTrimSpanPx({
+                      localLenPx: localWidthPx,
+                      dyPx: rightCenter - leftCenter,
+                      compact
+                    });
 	                  rowStartTrimPx[0] = Math.max(rowStartTrimPx[0] ?? 0, span);
 	                  hasTransitionStart[0] = true;
 	                }
@@ -2874,7 +2965,7 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	          end: { x: rightX, y: row.centerY + PIPE_RENDER_NUDGE_PX + rowMeta.rightCenter },
 	          startTangent: tangent,
 	          endTangent: tangent,
-	          suggestedSpanPx: rowMeta.spanPx * (rowMeta.compact ? 2.05 : 2.55),
+	          suggestedSpanPx: rowMeta.spanPx,
 	          compact: rowMeta.compact
 	        });
 	        // Allow rounded start/end even in compact transitions when there's enough length
