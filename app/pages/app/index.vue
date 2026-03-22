@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { DayColor } from '~~/lib/domain/appData';
 import type { Habit } from '~~/lib/domain/habits';
+import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
+import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 
 definePageMeta({ appView: 'home' });
 
@@ -16,10 +18,12 @@ const {
   payload: homePayload,
   error: homeError,
   refresh: refreshHome,
-  patchJournal: patchHomeJournal
+  patchJournal: patchHomeJournal,
+  patchHabits: patchHomeHabits
 } = useHomeData();
 const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
+const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay } = useJournalData();
 const { createEvent } = useMilestonesData();
 const {
@@ -42,9 +46,9 @@ const habitDayModalOpen = ref(false);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 
+const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
-  Object.fromEntries((habits.value || [])
-    .filter((habit) => !habit.archivedAt)
+  Object.fromEntries(activeHabits.value
     .map((habit) => [habit.id, habit])) as Record<string, Habit>
 );
 
@@ -178,6 +182,89 @@ const hasDueTodayHabits = computed(() => (homePayload.value?.habits.dueTodayCoun
 const showBottomHabitsRow = computed(() => hasHabits.value && !hasDueTodayHabits.value);
 const showWideJournal = computed(() => !hasResurfacing.value);
 
+const formatCadenceUnit = (unit: string, interval: number): string => {
+  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
+  return interval === 1 ? base : `${interval} ${base}s`;
+};
+
+const formatCadenceLabel = (habit: Habit): string => {
+  const config = habit.currentConfig;
+  if (!config) return 'Flexible';
+
+  const cadence = (() => {
+    if (config.trackingMode === 'boolean' && config.boolean) {
+      return {
+        unit: config.boolean.unit || 'day',
+        interval: config.boolean.interval || 1
+      };
+    }
+    if (config.trackingMode === 'measured' && config.measured) {
+      return {
+        unit: config.measured.cadenceUnit || 'day',
+        interval: config.measured.cadenceInterval || 1
+      };
+    }
+    return null;
+  })();
+
+  if (!cadence) return 'Flexible';
+  if (cadence.interval <= 1 && cadence.unit === 'day') return 'Daily';
+  if (cadence.interval <= 1 && cadence.unit === 'week') return 'Weekly';
+  if (cadence.interval <= 1 && cadence.unit === 'month') return 'Monthly';
+  return `Every ${formatCadenceUnit(cadence.unit, cadence.interval)}`;
+};
+
+const splitSummaryByBucket = (items: HomeHabitSummaryItem[]) => {
+  const dueToday = items.filter((item) => item.bucket === 'due-today');
+  const onTrack = items.filter((item) => item.bucket === 'on-track');
+  const behind = items.filter((item) => item.bucket === 'behind');
+  return { dueToday, onTrack, behind };
+};
+
+const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeHabitsSummary): HomeHabitsSummary => {
+  const habit = activeHabitsById.value[habitId];
+  if (!habit) return currentSummary;
+
+  const entries = habitEntriesMap.value[habitId] || [];
+  const status = getHomeHabitStatusSummary(habit, entries, todayKey);
+  const nextItem = toHomeHabitSummaryItem(
+    habit,
+    entries,
+    todayKey,
+    formatCadenceLabel(habit),
+    status
+  );
+
+  const existingItems = [
+    ...currentSummary.dueToday,
+    ...currentSummary.onTrack,
+    ...currentSummary.behind
+  ];
+  const existingOrder = new Map(existingItems.map((item, index) => [item.habitId, index]));
+  const habitOrder = new Map<string, number>();
+  activeHabits.value.forEach((activeHabit, index) => {
+    habitOrder.set(activeHabit.id, index);
+  });
+  const preserved = existingItems.filter((item) => item.habitId !== habitId);
+  const nextItems = [...preserved, nextItem];
+  const byBucket = splitSummaryByBucket(nextItems);
+  const byOrder = (left: HomeHabitSummaryItem, right: HomeHabitSummaryItem) => {
+    const leftOrder = habitOrder.get(left.habitId) ?? existingOrder.get(left.habitId) ?? Number.MAX_SAFE_INTEGER;
+    const rightOrder = habitOrder.get(right.habitId) ?? existingOrder.get(right.habitId) ?? Number.MAX_SAFE_INTEGER;
+    return leftOrder - rightOrder;
+  };
+
+  return {
+    ...currentSummary,
+    dueTodayCount: byBucket.dueToday.length,
+    onTrackCount: byBucket.onTrack.length,
+    behindCount: byBucket.behind.length,
+    dueToday: byBucket.dueToday.sort(byOrder),
+    onTrack: byBucket.onTrack.sort(byOrder),
+    behind: byBucket.behind.sort(byOrder)
+  };
+};
+
 const handleSummaryDraftUpdate = (value: string) => {
   summaryDraft.value = value;
 };
@@ -302,8 +389,14 @@ const openHabitDayForToday = async (habitId: string) => {
   habitDayModalOpen.value = true;
 };
 
-const handleHabitDaySaved = async () => {
-  await refreshHome({ force: true, silent: true });
+const handleHabitDaySaved = () => {
+  const summary = homePayload.value?.habits;
+  const habitId = habitDayModalHabit.value?.id;
+  if (summary && habitId) {
+    patchHomeHabits(buildOptimisticHomeHabitsSummary(habitId, summary));
+  }
+
+  void refreshHome({ force: true, silent: true });
 };
 </script>
 

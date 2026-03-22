@@ -1,5 +1,6 @@
 import { homePayloadSchema, type HomePayload } from '~~/lib/domain/home';
 import type { DayColor } from '~~/lib/domain/appData';
+import type { HomeHabitsSummary } from '~~/lib/domain/home';
 
 type RefreshOptions = {
   force?: boolean;
@@ -73,12 +74,22 @@ export function useHomeData() {
     };
   };
 
+  const patchHabits = (summary: HomeHabitsSummary) => {
+    const current = payload.value;
+    if (!current) return;
+    payload.value = {
+      ...current,
+      habits: summary
+    };
+  };
+
   return {
     payload: computed(() => payload.value),
     loading: computed(() => loading.value),
     error: computed(() => error.value),
     ready: computed(() => ready.value),
     refresh,
-    patchJournal
+    patchJournal,
+    patchHabits
   };
 }

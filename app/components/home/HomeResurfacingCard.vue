@@ -38,21 +38,27 @@ const ctaLabel = computed(() => {
 <template>
   <UCard
     :ui="{
-      root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.46))] shadow-[0_1px_0_rgb(255_255_255_/_0.4)]',
-      header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
+      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
       body: 'px-5 py-5 sm:px-6',
     }"
   >
     <template #header>
-      <div class="flex items-start justify-between gap-4">
-        <div class="space-y-1">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <span class="rounded-full border border-default/60 bg-default/50 px-2.5 py-0.5 text-[11px] font-semibold text-toned">
-              {{ card.badge }}
-            </span>
-            <span class="text-xs text-muted">{{ card.dateLabel }}</span>
-          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 text-[11px] text-muted">
+          <span class="inline-flex items-center gap-1.5 font-semibold text-toned">
+            <UIcon name="i-lucide-history" class="size-3.5 text-[var(--journal-yellow-text)]" />
+            <span>{{ card.badge }}</span>
+          </span>
+          <span aria-hidden="true" class="h-3 w-px bg-default/70" />
+          <span class="inline-flex items-center gap-1.5">
+            <UIcon name="i-lucide-calendar-days" class="size-3.5 text-muted" />
+            <span>{{ card.dateLabel }}</span>
+          </span>
         </div>
       </div>
     </template>

@@ -91,8 +91,8 @@ const canSaveQuickEntry = computed(() => {
 <template>
   <UCard
     :ui="{
-      root: 'overflow-hidden rounded-[0.95rem] border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.5))] shadow-[0_1px_0_rgb(255_255_255_/_0.42)]',
-      header: 'border-b border-default/50 px-5 py-3.5 sm:px-6',
+      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
       body: 'px-5 py-5 sm:px-6'
     }"
   >
