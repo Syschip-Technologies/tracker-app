@@ -51,37 +51,39 @@ const toggleSection = (key: SectionKey) => {
   };
 };
 
+const sectionTone = (item: HomeHabitSummaryItem): 'success' | 'warning' | 'error' => {
+  if (item.bucket === 'due-today') return 'warning';
+  if (item.bucket === 'behind') return 'error';
+  return 'success';
+};
+
 const tileShellClass = (item: HomeHabitSummaryItem) => {
-  if (item.outlineTone === 'success') {
-    return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-success-border)] bg-[var(--habit-glass-neutral-bg)]';
+  const tone = sectionTone(item);
+  if (tone === 'success') {
+    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-green-bg)_58%,var(--ui-border))] bg-[var(--habit-glass-neutral-bg)]';
   }
-  if (item.outlineTone === 'warning') {
-    return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-warning-border)] bg-[var(--habit-glass-neutral-bg)]';
+  if (tone === 'warning') {
+    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-yellow-bg)_72%,var(--ui-border))] bg-[var(--habit-glass-neutral-bg)]';
   }
-  if (item.outlineTone === 'error') {
-    return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-error-border)] bg-[var(--habit-glass-neutral-bg)]';
-  }
-  return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
+  return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-red-bg)_58%,var(--ui-border))] bg-[var(--habit-glass-neutral-bg)]';
 };
 
 const progressTrackClass = (item: HomeHabitSummaryItem) => {
-  if (item.progressTone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-glass-success-border)_72%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-glass-success-border)_14%,var(--ui-bg-muted))]';
+  const tone = sectionTone(item);
+  if (tone === 'success') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_34%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_10%,var(--ui-bg-muted))]';
   }
-  if (item.progressTone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-glass-warning-border)_72%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-glass-warning-border)_14%,var(--ui-bg-muted))]';
+  if (tone === 'warning') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_42%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_12%,var(--ui-bg-muted))]';
   }
-  if (item.progressTone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-glass-error-border)_72%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-glass-error-border)_12%,var(--ui-bg-muted))]';
-  }
-  return 'border-[color:color-mix(in_srgb,var(--habit-glass-neutral-border)_82%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_88%,var(--ui-bg))]';
+  return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_34%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_10%,var(--ui-bg-muted))]';
 };
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
-  if (item.progressTone === 'success') return 'bg-[color:color-mix(in_srgb,var(--journal-green-bg)_88%,var(--ui-text))]';
-  if (item.progressTone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_90%,var(--ui-text))]';
-  if (item.progressTone === 'error') return 'bg-[color:color-mix(in_srgb,var(--journal-red-bg)_88%,var(--ui-text))]';
-  return 'bg-[color:color-mix(in_srgb,var(--ui-text-muted)_34%,var(--ui-border))]';
+  const tone = sectionTone(item);
+  if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--journal-green-bg)_84%,var(--ui-text))]';
+  if (tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-text))]';
+  return 'bg-[color:color-mix(in_srgb,var(--journal-red-bg)_84%,var(--ui-text))]';
 };
 
 const progressLabelClass = (item: HomeHabitSummaryItem) => {
