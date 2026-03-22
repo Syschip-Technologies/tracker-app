@@ -177,10 +177,31 @@ export function isBinaryGoalHabit(habit: Habit): boolean {
   return Boolean(config?.trackingMode === 'boolean' && config.boolean?.oncePerDay && (config.boolean.count || 1) === 1);
 }
 
+function isBoundedAtLeastBinaryGoal(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  if (!config || config.trackingMode !== 'boolean' || !config.boolean) return false;
+  if (!config.boolean.oncePerDay) return false;
+  return normalizeHabitDirection(config.direction) === 'at-least';
+}
+
 export function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
   if (dateKey < habit.startDate) return false;
   if (habit.endDate && dateKey > habit.endDate) return false;
   return true;
+}
+
+function remainingSchedulableDaysInWindow(habit: Habit, todayKey: string, windowStart: string, windowEnd: string): number {
+  const start = todayKey > windowStart ? todayKey : windowStart;
+  if (start > windowEnd) return 0;
+
+  let count = 0;
+  let cursor = start;
+  for (let guard = 0; guard < 400; guard += 1) {
+    if (cursor > windowEnd) break;
+    if (isHabitScheduledOnDate(habit, cursor)) count += 1;
+    cursor = addDays(cursor, 1);
+  }
+  return count;
 }
 
 function usesMultiDayCadence(habit: Habit): boolean {
@@ -398,6 +419,16 @@ export function getHomeHabitStatusSummary(
 
   if (decision.successDecided) {
     return makeSummary('on-track', 'Goal met', 'success', 'on-track');
+  }
+
+  const isIrreversiblyBehindBoundedBinary = (
+    isBoundedAtLeastBinaryGoal(habit)
+    && currentStatus.required != null
+    && currentStatus.required > currentStatus.actual
+    && (currentStatus.required - currentStatus.actual) > remainingSchedulableDaysInWindow(habit, todayKey, currentBounds.start, currentBounds.end)
+  );
+  if (isIrreversiblyBehindBoundedBinary) {
+    return makeSummary('behind-goal', 'Goal no longer reachable', 'error', 'behind');
   }
 
   if (dueToday) {
