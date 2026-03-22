@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openHabits: [];
+  openHabitDay: [habitId: string];
 }>();
 
 const sections = computed<Array<{
@@ -188,7 +189,7 @@ const pillClass = (key: SectionKey) => {
                 type="button"
                 class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
                 :class="tileShellClass()"
-                @click="emit('openHabits')"
+                @click="emit('openHabitDay', item.habitId)"
               >
                 <div class="flex flex-col gap-1.5">
                   <div class="space-y-0.5">

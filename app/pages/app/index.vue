@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DayColor } from '~~/lib/domain/appData';
+import type { Habit } from '~~/lib/domain/habits';
 
 definePageMeta({ appView: 'home' });
 
@@ -17,6 +18,8 @@ const {
   refresh: refreshHome,
   patchJournal: patchHomeJournal
 } = useHomeData();
+const habitsApi = useHabitsApi();
+const { items: habits } = habitsApi;
 const { upsertDay } = useJournalData();
 const { createEvent } = useMilestonesData();
 const {
@@ -35,6 +38,15 @@ const memoryTitleDraft = ref('');
 const memoryDateDraft = ref(todayKey);
 const memorySavedFeedbackVisible = ref(false);
 let memorySavedFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+const habitDayModalOpen = ref(false);
+const habitDayModalHabit = ref<Habit | null>(null);
+const habitDayModalDate = ref<string | null>(null);
+
+const activeHabitsById = computed<Record<string, Habit>>(() =>
+  Object.fromEntries((habits.value || [])
+    .filter((habit) => !habit.archivedAt)
+    .map((habit) => [habit.id, habit])) as Record<string, Habit>
+);
 
 onMounted(() => {
   homeClientReady.value = true;
@@ -274,6 +286,25 @@ const openResurfacingSource = async (sourceKind: string) => {
   }
   await navigateTo('/app/journal');
 };
+
+const openHabitDayForToday = async (habitId: string) => {
+  if (!habitId) return;
+
+  let habit = activeHabitsById.value[habitId] ?? null;
+  if (!habit) {
+    await habitsApi.refresh({ force: true, silent: true });
+    habit = activeHabitsById.value[habitId] ?? null;
+  }
+  if (!habit) return;
+
+  habitDayModalHabit.value = habit;
+  habitDayModalDate.value = todayKey;
+  habitDayModalOpen.value = true;
+};
+
+const handleHabitDaySaved = async () => {
+  await refreshHome({ force: true, silent: true });
+};
 </script>
 
 <template>
@@ -342,6 +373,7 @@ const openResurfacingSource = async (sourceKind: string) => {
             :summary="homePayload.habits"
             wide
             @open-habits="navigateTo('/app/habits')"
+            @open-habit-day="openHabitDayForToday"
           />
 
           <HomeAddMemoryCard
@@ -394,6 +426,7 @@ const openResurfacingSource = async (sourceKind: string) => {
             :summary="homePayload.habits"
             wide
             @open-habits="navigateTo('/app/habits')"
+            @open-habit-day="openHabitDayForToday"
           />
         </div>
       </div>
@@ -415,6 +448,7 @@ const openResurfacingSource = async (sourceKind: string) => {
           <HomeHabitsCard
             :summary="homePayload.habits"
             @open-habits="navigateTo('/app/habits')"
+            @open-habit-day="openHabitDayForToday"
           />
         </div>
 
@@ -438,6 +472,15 @@ const openResurfacingSource = async (sourceKind: string) => {
           />
         </div>
       </div>
+
+      <ClientOnly>
+        <HabitDayModal
+          v-model:open="habitDayModalOpen"
+          :habit="habitDayModalHabit"
+          :date="habitDayModalDate"
+          @saved="handleHabitDaySaved"
+        />
+      </ClientOnly>
     </div>
   </section>
 </template>
