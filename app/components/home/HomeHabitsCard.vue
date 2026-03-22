@@ -53,22 +53,35 @@ const toggleSection = (key: SectionKey) => {
 
 const tileShellClass = (item: HomeHabitSummaryItem) => {
   if (item.outlineTone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+    return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-success-border)] bg-[var(--habit-glass-neutral-bg)]';
   }
   if (item.outlineTone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+    return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-warning-border)] bg-[var(--habit-glass-neutral-bg)]';
   }
   if (item.outlineTone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.28)]';
+    return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-error-border)] bg-[var(--habit-glass-neutral-bg)]';
   }
-  return 'border-default/55 bg-[color-mix(in_srgb,var(--ui-bg)_94%,rgb(255_255_255_/_0.42))] shadow-[0_1px_0_rgb(255_255_255_/_0.34)]';
+  return 'border border-transparent ring-[1.5px] ring-inset ring-[var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
+};
+
+const progressTrackClass = (item: HomeHabitSummaryItem) => {
+  if (item.progressTone === 'success') {
+    return 'border-[color:color-mix(in_srgb,var(--habit-glass-success-border)_72%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-glass-success-border)_14%,var(--ui-bg-muted))]';
+  }
+  if (item.progressTone === 'warning') {
+    return 'border-[color:color-mix(in_srgb,var(--habit-glass-warning-border)_72%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-glass-warning-border)_14%,var(--ui-bg-muted))]';
+  }
+  if (item.progressTone === 'error') {
+    return 'border-[color:color-mix(in_srgb,var(--habit-glass-error-border)_72%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-glass-error-border)_12%,var(--ui-bg-muted))]';
+  }
+  return 'border-[color:color-mix(in_srgb,var(--habit-glass-neutral-border)_82%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_88%,var(--ui-bg))]';
 };
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
-  if (item.progressTone === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (item.progressTone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (item.progressTone === 'error') return 'bg-[var(--journal-red-bg)]';
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_55%,transparent)]';
+  if (item.progressTone === 'success') return 'bg-[color:color-mix(in_srgb,var(--journal-green-bg)_88%,var(--ui-text))]';
+  if (item.progressTone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_90%,var(--ui-text))]';
+  if (item.progressTone === 'error') return 'bg-[color:color-mix(in_srgb,var(--journal-red-bg)_88%,var(--ui-text))]';
+  return 'bg-[color:color-mix(in_srgb,var(--ui-text-muted)_34%,var(--ui-border))]';
 };
 
 const progressLabelClass = (item: HomeHabitSummaryItem) => {
@@ -179,14 +192,14 @@ const pillClass = (key: SectionKey) => {
                 :class="tileShellClass(item)"
                 @click="emit('openHabits')"
               >
-                <div class="flex min-h-[5.4rem] flex-col gap-2">
-                  <div class="space-y-1">
+                <div class="flex flex-col gap-1.5">
+                  <div class="space-y-0.5">
                     <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
                     <div class="line-clamp-1 text-[11px] uppercase tracking-[0.14em] text-muted">{{ item.cadenceLabel }}</div>
                   </div>
 
-                  <div class="mt-auto flex items-center gap-1.5">
-                    <div class="relative h-2 flex-1 overflow-hidden rounded-full border border-default/60 bg-default/35">
+                  <div class="flex items-center gap-1 pt-0.5">
+                    <div class="relative h-2.5 flex-1 overflow-hidden rounded-full border" :class="progressTrackClass(item)">
                       <div
                         v-if="item.progressFill > 0"
                         class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
@@ -196,7 +209,7 @@ const pillClass = (key: SectionKey) => {
                     </div>
 
                     <div
-                      class="min-w-[3.5rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
+                      class="min-w-[3.1rem] shrink-0 text-right text-[11px] font-semibold leading-tight"
                       :class="progressLabelClass(item)"
                     >
                       {{ item.progressLabel }}
