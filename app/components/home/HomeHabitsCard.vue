@@ -192,9 +192,12 @@ const pillClass = (key: SectionKey) => {
                 @click="emit('openHabitDay', item.habitId)"
               >
                 <div class="flex flex-col gap-1.5">
-                  <div class="space-y-0.5">
-                    <div class="line-clamp-2 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
-                    <div class="line-clamp-1 text-[11px] uppercase tracking-[0.14em] text-muted">{{ item.cadenceLabel }}</div>
+                  <div class="flex min-w-0 items-start gap-2">
+                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
+                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
+                    </div>
                   </div>
 
                   <div class="flex items-center gap-1 pt-0.5">
