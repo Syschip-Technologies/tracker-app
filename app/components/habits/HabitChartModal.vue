@@ -667,7 +667,12 @@ const chartHeight = ref(320);
 const chartWrapEl = ref<HTMLElement | null>(null);
 const X_AXIS_LABELS_PX = 68;
 const X_AXIS_TITLE_PX = 34;
-const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX - 14;
+// The chart body uses a separate row for the x-axis title below the x-axis
+// scroller, with a `gap-2` between them (see `chartWrapEl` flex container).
+// If we don't reserve for that gap, the chart grid can overflow downward on
+// range switches, visually collapsing the space between the scrollbar and title.
+const X_AXIS_TITLE_GAP_PX = 8;
+const X_AXIS_RESERVED_PX = X_AXIS_LABELS_PX + X_AXIS_TITLE_PX + X_AXIS_TITLE_GAP_PX - 14;
 const Y_AXIS_GUTTER_PX = 56;
 const PLOT_TOP_PAD_PX = 10;
 const MIN_BAR_GAP_PX = 5;
