@@ -51,39 +51,35 @@ const toggleSection = (key: SectionKey) => {
   };
 };
 
-const sectionTone = (item: HomeHabitSummaryItem): 'success' | 'warning' | 'error' => {
-  if (item.bucket === 'due-today') return 'warning';
-  if (item.bucket === 'behind') return 'error';
-  return 'success';
+const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning' | 'error' | 'neutral' => {
+  if (item.bucket === 'due-today' && item.progressTone === 'neutral') return 'warning';
+  return item.progressTone;
 };
 
-const tileShellClass = (item: HomeHabitSummaryItem) => {
-  const tone = sectionTone(item);
-  if (tone === 'success') {
-    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-green-bg)_58%,var(--ui-border))] bg-[var(--habit-glass-neutral-bg)]';
-  }
-  if (tone === 'warning') {
-    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-yellow-bg)_72%,var(--ui-border))] bg-[var(--habit-glass-neutral-bg)]';
-  }
-  return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-red-bg)_58%,var(--ui-border))] bg-[var(--habit-glass-neutral-bg)]';
+const tileShellClass = () => {
+  return 'border border-transparent ring-2 ring-inset ring-[var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
 };
 
 const progressTrackClass = (item: HomeHabitSummaryItem) => {
-  const tone = sectionTone(item);
+  const tone = effectiveProgressTone(item);
   if (tone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_34%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_10%,var(--ui-bg-muted))]';
+    return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_12%,var(--ui-bg-muted))]';
   }
   if (tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_42%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_12%,var(--ui-bg-muted))]';
+    return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_14%,var(--ui-bg-muted))]';
   }
-  return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_34%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_10%,var(--ui-bg-muted))]';
+  if (tone === 'error') {
+    return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_12%,var(--ui-bg-muted))]';
+  }
+  return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_88%,var(--ui-bg))]';
 };
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
-  const tone = sectionTone(item);
+  const tone = effectiveProgressTone(item);
   if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--journal-green-bg)_84%,var(--ui-text))]';
   if (tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-text))]';
-  return 'bg-[color:color-mix(in_srgb,var(--journal-red-bg)_84%,var(--ui-text))]';
+  if (tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--journal-red-bg)_84%,var(--ui-text))]';
+  return 'bg-[color:color-mix(in_srgb,var(--ui-text-muted)_34%,var(--ui-border))]';
 };
 
 const progressLabelClass = (item: HomeHabitSummaryItem) => {
@@ -191,7 +187,7 @@ const pillClass = (key: SectionKey) => {
                 :key="item.habitId"
                 type="button"
                 class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="tileShellClass(item)"
+                :class="tileShellClass()"
                 @click="emit('openHabits')"
               >
                 <div class="flex flex-col gap-1.5">
