@@ -19,12 +19,24 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
-  return 'border-default/80 bg-[var(--habit-glass-neutral-bg)]';
+  if (props.summary.outlineTone === 'success') {
+    return 'border-transparent ring-2 ring-inset ring-[var(--habit-glass-success-bg)] bg-[var(--habit-glass-neutral-bg)]';
+  }
+  if (props.summary.outlineTone === 'warning') {
+    return 'border-transparent ring-2 ring-inset ring-[var(--habit-pill-warning-bg)] bg-[var(--habit-glass-neutral-bg)]';
+  }
+  if (props.summary.outlineTone === 'error') {
+    return 'border-transparent ring-2 ring-inset ring-[var(--journal-red-bg)] bg-[var(--habit-glass-neutral-bg)]';
+  }
+  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
 });
 
-const showStatusPill = computed(() => ['due-today', 'behind'].includes(props.summary.sectionKey));
+const showStatusPill = computed(() => ['due-today', 'completed', 'behind'].includes(props.summary.sectionKey));
 
 const statusPillClass = (tone: HabitCardTone) => {
+  if (tone === 'success') {
+    return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
+  }
   if (tone === 'warning') {
     return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--habit-pill-warning-text)]';
   }

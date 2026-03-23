@@ -661,16 +661,19 @@ function buildHomeHabitsSummary(habits: Habit[], entriesByHabitId: Record<string
   });
 
   const dueToday = items.filter((item) => item.bucket === 'due-today');
-  const onTrack = items.filter((item) => item.bucket === 'on-track');
+  const inProgress = items.filter((item) => item.bucket === 'in-progress');
+  const completed = items.filter((item) => item.bucket === 'completed');
   const behind = items.filter((item) => item.bucket === 'behind');
 
   return homeHabitsSummarySchema.parse({
     totalCount: activeHabits.length,
     dueTodayCount: dueToday.length,
-    onTrackCount: onTrack.length,
+    inProgressCount: inProgress.length,
+    completedCount: completed.length,
     behindCount: behind.length,
     dueToday,
-    onTrack,
+    inProgress,
+    completed,
     behind
   });
 }
