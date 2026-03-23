@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
 
-type SectionKey = 'due-today' | 'on-track' | 'behind';
+type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
 
 const props = defineProps<{
   summary: HomeHabitsSummary;
@@ -20,31 +20,35 @@ const sections = computed<Array<{
   items: HomeHabitSummaryItem[];
 }>>(() => [
   { key: 'due-today', label: 'Due Today', count: props.summary.dueTodayCount, items: props.summary.dueToday },
-  { key: 'on-track', label: 'On Track', count: props.summary.onTrackCount, items: props.summary.onTrack },
+  { key: 'in-progress', label: 'In Progress', count: props.summary.inProgressCount, items: props.summary.inProgress },
+  { key: 'completed', label: 'Completed', count: props.summary.completedCount, items: props.summary.completed },
   { key: 'behind', label: 'Behind', count: props.summary.behindCount, items: props.summary.behind }
 ]);
 const visibleSections = computed(() => sections.value.filter((section) => section.count > 0));
 
 const expanded = ref<Record<SectionKey, boolean>>({
   'due-today': true,
-  'on-track': false,
+  'in-progress': false,
+  completed: false,
   'behind': false
 });
 
 watch(
-  () => [props.summary.dueTodayCount, props.summary.onTrackCount, props.summary.behindCount] as const,
-  ([dueTodayCount, onTrackCount, behindCount]) => {
+  () => [props.summary.dueTodayCount, props.summary.inProgressCount, props.summary.completedCount, props.summary.behindCount] as const,
+  ([dueTodayCount, inProgressCount, completedCount, behindCount]) => {
     const next: Record<SectionKey, boolean> = {
       ...expanded.value,
       'due-today': dueTodayCount > 0 ? expanded.value['due-today'] : false,
-      'on-track': onTrackCount > 0 ? expanded.value['on-track'] : false,
+      'in-progress': inProgressCount > 0 ? expanded.value['in-progress'] : false,
+      completed: completedCount > 0 ? expanded.value.completed : false,
       'behind': behindCount > 0 ? expanded.value.behind : false
     };
 
-    const anyExpanded = next['due-today'] || next['on-track'] || next.behind;
+    const anyExpanded = next['due-today'] || next['in-progress'] || next.completed || next.behind;
     if (!anyExpanded) {
       if (dueTodayCount > 0) next['due-today'] = true;
-      else if (onTrackCount > 0) next['on-track'] = true;
+      else if (inProgressCount > 0) next['in-progress'] = true;
+      else if (completedCount > 0) next.completed = true;
       else if (behindCount > 0) next.behind = true;
     }
 
@@ -77,10 +81,15 @@ const sectionToneMap: Record<SectionKey, {
     backgroundColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))',
     textColor: 'var(--journal-yellow-text)'
   },
-  'on-track': {
-    borderColor: 'color-mix(in srgb, var(--journal-green-text) 20%, transparent)',
-    backgroundColor: 'color-mix(in srgb, var(--journal-green-bg) 60%, var(--ui-bg))',
-    textColor: 'var(--journal-green-text)'
+  'in-progress': {
+    borderColor: 'var(--habit-glass-neutral-border)',
+    backgroundColor: 'var(--habit-glass-neutral-bg)',
+    textColor: 'var(--ui-text-muted)'
+  },
+  completed: {
+    borderColor: 'transparent',
+    backgroundColor: 'var(--habit-glass-success-bg)',
+    textColor: 'var(--habit-mark-success)'
   },
   behind: {
     borderColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)',
@@ -96,9 +105,11 @@ const tileShellClass = () => {
 const tileShellStyle = (item: HomeHabitSummaryItem) => {
   const key: SectionKey = item.bucket === 'due-today'
     ? 'due-today'
-    : item.bucket === 'behind'
-      ? 'behind'
-      : 'on-track';
+    : item.bucket === 'in-progress'
+      ? 'in-progress'
+      : item.bucket === 'completed'
+        ? 'completed'
+        : 'behind';
   return {
     '--tw-ring-color': sectionToneMap[key].backgroundColor
   } as Record<string, string>;
@@ -162,7 +173,8 @@ const pillStyle = (key: SectionKey) => {
     <div v-if="summary.totalCount === 0" class="space-y-5">
       <div class="flex flex-wrap items-center justify-center gap-2">
         <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Due Today 0</span>
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">On Track 0</span>
+        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">In Progress 0</span>
+        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Completed 0</span>
         <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Behind 0</span>
       </div>
       <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">

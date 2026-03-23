@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { dateKeySchema } from './appData';
 
 export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
-export const homeHabitBucketSchema = z.enum(['due-today', 'on-track', 'behind']);
+export const homeHabitBucketSchema = z.enum(['due-today', 'in-progress', 'completed', 'behind']);
 
 export const homeHabitSummaryItemSchema = z.object({
   habitId: z.string().min(1),
@@ -21,10 +21,12 @@ export const homeHabitSummaryItemSchema = z.object({
 export const homeHabitsSummarySchema = z.object({
   totalCount: z.number().int().nonnegative(),
   dueTodayCount: z.number().int().nonnegative(),
-  onTrackCount: z.number().int().nonnegative(),
+  inProgressCount: z.number().int().nonnegative(),
+  completedCount: z.number().int().nonnegative(),
   behindCount: z.number().int().nonnegative(),
   dueToday: z.array(homeHabitSummaryItemSchema).default([]),
-  onTrack: z.array(homeHabitSummaryItemSchema).default([]),
+  inProgress: z.array(homeHabitSummaryItemSchema).default([]),
+  completed: z.array(homeHabitSummaryItemSchema).default([]),
   behind: z.array(homeHabitSummaryItemSchema).default([])
 });
 

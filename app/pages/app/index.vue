@@ -216,9 +216,10 @@ const formatCadenceLabel = (habit: Habit): string => {
 
 const splitSummaryByBucket = (items: HomeHabitSummaryItem[]) => {
   const dueToday = items.filter((item) => item.bucket === 'due-today');
-  const onTrack = items.filter((item) => item.bucket === 'on-track');
+  const inProgress = items.filter((item) => item.bucket === 'in-progress');
+  const completed = items.filter((item) => item.bucket === 'completed');
   const behind = items.filter((item) => item.bucket === 'behind');
-  return { dueToday, onTrack, behind };
+  return { dueToday, inProgress, completed, behind };
 };
 
 const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeHabitsSummary): HomeHabitsSummary => {
@@ -237,7 +238,8 @@ const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeH
 
   const existingItems = [
     ...currentSummary.dueToday,
-    ...currentSummary.onTrack,
+    ...currentSummary.inProgress,
+    ...currentSummary.completed,
     ...currentSummary.behind
   ];
   const existingOrder = new Map(existingItems.map((item, index) => [item.habitId, index]));
@@ -257,10 +259,12 @@ const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeH
   return {
     ...currentSummary,
     dueTodayCount: byBucket.dueToday.length,
-    onTrackCount: byBucket.onTrack.length,
+    inProgressCount: byBucket.inProgress.length,
+    completedCount: byBucket.completed.length,
     behindCount: byBucket.behind.length,
     dueToday: byBucket.dueToday.sort(byOrder),
-    onTrack: byBucket.onTrack.sort(byOrder),
+    inProgress: byBucket.inProgress.sort(byOrder),
+    completed: byBucket.completed.sort(byOrder),
     behind: byBucket.behind.sort(byOrder)
   };
 };

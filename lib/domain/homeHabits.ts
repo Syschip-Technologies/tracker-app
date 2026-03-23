@@ -8,6 +8,7 @@ type PeriodOptions = {
 };
 
 type HabitStatusKey =
+  | 'completed'
   | 'on-track'
   | 'at-risk'
   | 'behind-goal'
@@ -392,11 +393,17 @@ export function getHomeHabitStatusSummary(
     statusKey,
     statusLabel,
     statusTone,
-    sectionLabel: bucket === 'due-today' ? 'Due Today' : bucket === 'behind' ? 'Behind' : 'Current',
-    sectionTone: bucket === 'due-today' ? 'warning' : bucket === 'behind' ? 'error' : 'neutral',
-    surfaceTone: decision.successDecided ? 'success' : bucket === 'behind' ? 'error' : bucket === 'due-today' ? 'warning' : 'neutral',
-    sortRank: bucket === 'due-today' ? 0 : bucket === 'on-track' ? 1 : 2,
-    needsAttention: bucket !== 'on-track',
+    sectionLabel: bucket === 'due-today'
+      ? 'Due Today'
+      : bucket === 'in-progress'
+        ? 'In Progress'
+        : bucket === 'completed'
+          ? 'Completed'
+          : 'Behind',
+    sectionTone: bucket === 'due-today' ? 'warning' : bucket === 'completed' ? 'success' : bucket === 'behind' ? 'error' : 'neutral',
+    surfaceTone: bucket === 'completed' ? 'success' : bucket === 'behind' ? 'error' : bucket === 'due-today' ? 'warning' : 'neutral',
+    sortRank: bucket === 'due-today' ? 0 : bucket === 'in-progress' ? 1 : bucket === 'completed' ? 2 : 3,
+    needsAttention: bucket === 'due-today' || bucket === 'behind',
     isBinaryGoal: isBinaryGoalHabit(habit)
   });
 
@@ -405,12 +412,12 @@ export function getHomeHabitStatusSummary(
       return makeSummary('behind-goal', 'Over limit', 'error', 'behind');
     }
     if (decision.successDecided) {
-      return makeSummary('under-cap', 'Within limit', 'success', 'on-track');
+      return makeSummary('completed', 'Completed', 'success', 'completed');
     }
     if (currentStatus.actual > 0) {
-      return makeSummary('at-risk', 'In progress', 'warning', 'on-track');
+      return makeSummary('at-risk', 'In progress', 'neutral', 'in-progress');
     }
-    return makeSummary('under-cap', 'No entries', 'neutral', 'on-track');
+    return makeSummary('under-cap', 'No entries', 'neutral', 'in-progress');
   }
 
   if (decision.failureDecided) {
@@ -418,7 +425,7 @@ export function getHomeHabitStatusSummary(
   }
 
   if (decision.successDecided) {
-    return makeSummary('on-track', 'Goal met', 'success', 'on-track');
+    return makeSummary('completed', 'Completed', 'success', 'completed');
   }
 
   const isIrreversiblyBehindBoundedBinary = (
@@ -441,14 +448,14 @@ export function getHomeHabitStatusSummary(
   }
 
   if (currentStatus.actual > 0) {
-    return makeSummary('at-risk', 'In progress', 'warning', 'on-track');
+    return makeSummary('at-risk', 'In progress', 'neutral', 'in-progress');
   }
 
   if (isDaily && !hasTodayReport) {
-    return makeSummary('not-logged-today', 'No entries', 'neutral', 'on-track');
+    return makeSummary('not-logged-today', 'No entries', 'neutral', 'in-progress');
   }
 
-  return makeSummary('open-period', 'No entries', 'neutral', 'on-track');
+  return makeSummary('open-period', 'No entries', 'neutral', 'in-progress');
 }
 
 export function toHomeHabitSummaryItem(
