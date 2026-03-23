@@ -49,20 +49,19 @@ const shortDateLabel = computed(() => {
   <UCard
     :ui="{
       root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
-      body: 'px-5 py-5 sm:px-6',
+      body: '-my-2 -mx-1',
     }"
   >
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-h-6 items-center gap-1.5 self-center">
-          <UIcon name="i-lucide-history" class="size-4 text-primary" />
+          <UIcon name="i-lucide-history" class="size-4 mr-1" />
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
         </div>
 
         <div class="flex min-w-[6.75rem] flex-col items-end justify-center gap-1.5 text-right leading-none">
-          <span class="text-[11px] font-semibold italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
-          <span class="text-[10px] font-medium italic text-muted">{{ shortDateLabel }}</span>
+          <span class="text-sm italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
+          <span class="text-xs text-muted">{{ shortDateLabel }}</span>
         </div>
       </div>
     </template>
@@ -91,20 +90,22 @@ const shortDateLabel = computed(() => {
           <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
-
-        <div class="flex justify-end border-t border-default/45 pt-3">
-          <UButton
-            color="neutral"
-            variant="soft"
-            size="sm"
-            class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
-            trailing-icon="i-lucide-arrow-up-right"
-            @click="emit('openSource', card.sourceKind)"
-          >
-            {{ ctaLabel }}
-          </UButton>
-        </div>
       </div>
     </article>
+
+    <template #footer>
+      <div class="flex mt-2 justify-end">
+        <UButton
+          color="neutral"
+          variant="soft"
+          size="sm"
+          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
+          trailing-icon="i-lucide-arrow-up-right"
+          @click="emit('openSource', card.sourceKind)"
+        >
+          {{ ctaLabel }}
+        </UButton>
+      </div>
+    </template>
   </UCard>
 </template>
