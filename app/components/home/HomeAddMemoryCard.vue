@@ -49,8 +49,8 @@ const saveStatus = computed(() => {
   >
     <template #header>
       <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-1.5">
-          <UIcon name="i-lucide-flag" class="size-4 text-primary" />
+        <div class="flex items-center gap-1">
+          <UIcon name="i-lucide-flag" class="size-4 mr-1" />
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Add Memory</h2>
           <UButton
             icon="i-lucide-arrow-up-right"
