@@ -75,26 +75,31 @@ const sectionToneMap: Record<SectionKey, {
   borderColor: string;
   backgroundColor: string;
   textColor: string;
+  ringColor: string;
 }> = {
   'due-today': {
     borderColor: 'color-mix(in srgb, var(--journal-yellow-text) 20%, transparent)',
     backgroundColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))',
-    textColor: 'var(--journal-yellow-text)'
+    textColor: 'var(--journal-yellow-text)',
+    ringColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))'
   },
   'in-progress': {
-    borderColor: 'var(--habit-glass-neutral-border)',
-    backgroundColor: 'var(--habit-glass-neutral-bg)',
-    textColor: 'var(--ui-text-muted)'
+    borderColor: 'var(--habit-in-progress-border)',
+    backgroundColor: 'var(--habit-in-progress-bg)',
+    textColor: 'var(--habit-in-progress-text)',
+    ringColor: 'var(--habit-in-progress-border)'
   },
   completed: {
     borderColor: 'transparent',
     backgroundColor: 'var(--habit-glass-success-bg)',
-    textColor: 'var(--habit-mark-success)'
+    textColor: 'var(--habit-mark-success)',
+    ringColor: 'var(--habit-glass-success-bg)'
   },
   behind: {
     borderColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)',
     backgroundColor: 'color-mix(in srgb, var(--journal-red-bg) 56%, var(--ui-bg))',
-    textColor: 'var(--journal-red-text)'
+    textColor: 'var(--journal-red-text)',
+    ringColor: 'color-mix(in srgb, var(--journal-red-bg) 56%, var(--ui-bg))'
   }
 };
 
@@ -111,7 +116,7 @@ const tileShellStyle = (item: HomeHabitSummaryItem) => {
         ? 'completed'
         : 'behind';
   return {
-    '--tw-ring-color': sectionToneMap[key].backgroundColor
+    '--tw-ring-color': sectionToneMap[key].ringColor
   } as Record<string, string>;
 };
 

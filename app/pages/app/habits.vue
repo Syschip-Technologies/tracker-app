@@ -1231,15 +1231,15 @@ const expandedBySection = {
 
 function bannerToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
+    return 'border-[color:var(--habit-banner-success-outline)] bg-transparent text-highlighted';
   }
   if (tone === 'warning') {
-    return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--ui-text)]';
+    return 'border-[color:var(--habit-banner-warning-outline)] bg-transparent text-highlighted';
   }
   if (tone === 'error') {
-    return 'border-transparent bg-[var(--journal-red-bg)] text-[var(--ui-text)]';
+    return 'border-[color:var(--habit-banner-error-outline)] bg-transparent text-highlighted';
   }
-  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
+  return 'border-[color:var(--habit-banner-neutral-outline)] bg-transparent text-highlighted';
 }
 
 function sectionHeaderClass(tone: HabitCardTone): string {
@@ -1259,7 +1259,7 @@ function sectionAccentClass(tone: HabitCardTone): string {
   if (tone === 'success') return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
   if (tone === 'warning') return 'border-[color:var(--habit-count-warning-border)] bg-[color:var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]';
   if (tone === 'error') return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
-  return 'border-[color:var(--habit-count-neutral-border)] bg-[color:var(--habit-count-neutral-bg)] text-[var(--habit-count-neutral-text)]';
+  return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
 }
 
 watch(
