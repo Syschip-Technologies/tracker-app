@@ -28,7 +28,7 @@ const cardClass = computed(() => {
   if (props.summary.outlineTone === 'error') {
     return 'border-transparent ring-2 ring-inset ring-[var(--journal-red-bg)] bg-[var(--habit-glass-neutral-bg)]';
   }
-  return 'border-transparent ring-2 ring-inset ring-[var(--habit-in-progress-border)] bg-[var(--habit-glass-neutral-bg)]';
+  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
 });
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[

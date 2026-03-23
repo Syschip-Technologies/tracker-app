@@ -87,7 +87,7 @@ const sectionToneMap: Record<SectionKey, {
     borderColor: 'var(--habit-in-progress-border)',
     backgroundColor: 'var(--habit-in-progress-bg)',
     textColor: 'var(--habit-in-progress-text)',
-    ringColor: 'var(--habit-in-progress-border)'
+    ringColor: 'var(--habit-glass-neutral-border)'
   },
   completed: {
     borderColor: 'transparent',
@@ -103,7 +103,10 @@ const sectionToneMap: Record<SectionKey, {
   }
 };
 
-const tileShellClass = () => {
+const tileShellClass = (item: HomeHabitSummaryItem) => {
+  if (item.bucket === 'in-progress') {
+    return 'border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
+  }
   return 'border border-transparent ring-2 ring-inset bg-[var(--habit-glass-neutral-bg)]';
 };
 
@@ -237,7 +240,7 @@ const pillStyle = (key: SectionKey) => {
                 :key="item.habitId"
                 type="button"
                 class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="tileShellClass()"
+                :class="tileShellClass(item)"
                 :style="tileShellStyle(item)"
                 @click="emit('openHabitDay', item.habitId)"
               >
