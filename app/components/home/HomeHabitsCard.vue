@@ -33,12 +33,22 @@ const expanded = ref<Record<SectionKey, boolean>>({
 
 watch(
   () => [props.summary.dueTodayCount, props.summary.onTrackCount, props.summary.behindCount] as const,
-  ([due]) => {
-    expanded.value = {
-      'due-today': due > 0,
-      'on-track': false,
-      'behind': false
+  ([dueTodayCount, onTrackCount, behindCount]) => {
+    const next: Record<SectionKey, boolean> = {
+      ...expanded.value,
+      'due-today': dueTodayCount > 0 ? expanded.value['due-today'] : false,
+      'on-track': onTrackCount > 0 ? expanded.value['on-track'] : false,
+      'behind': behindCount > 0 ? expanded.value.behind : false
     };
+
+    const anyExpanded = next['due-today'] || next['on-track'] || next.behind;
+    if (!anyExpanded) {
+      if (dueTodayCount > 0) next['due-today'] = true;
+      else if (onTrackCount > 0) next['on-track'] = true;
+      else if (behindCount > 0) next.behind = true;
+    }
+
+    expanded.value = next;
   },
   { immediate: true }
 );
@@ -57,36 +67,33 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
   return item.progressTone;
 };
 
-const tileShellClass = () => {
-  return 'border border-transparent ring-2 ring-inset ring-[var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
+const tileShellClass = (item: HomeHabitSummaryItem) => {
+  if (item.bucket === 'due-today') {
+    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-yellow-text)_20%,transparent)] bg-[var(--habit-glass-neutral-bg)]';
+  }
+  if (item.bucket === 'behind') {
+    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-red-text)_20%,transparent)] bg-[var(--habit-glass-neutral-bg)]';
+  }
+  return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[var(--habit-glass-neutral-bg)]';
 };
 
-const progressTrackClass = (item: HomeHabitSummaryItem) => {
-  const tone = effectiveProgressTone(item);
-  if (tone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_12%,var(--ui-bg-muted))]';
-  }
-  if (tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_14%,var(--ui-bg-muted))]';
-  }
-  if (tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_12%,var(--ui-bg-muted))]';
-  }
-  return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_88%,var(--ui-bg))]';
+const progressTrackClass = () => {
+  return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:var(--habit-count-neutral-bg)]';
 };
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
   const tone = effectiveProgressTone(item);
-  if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--journal-green-bg)_84%,var(--ui-text))]';
-  if (tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-text))]';
-  if (tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--journal-red-bg)_84%,var(--ui-text))]';
-  return 'bg-[color:color-mix(in_srgb,var(--ui-text-muted)_34%,var(--ui-border))]';
+  if (tone === 'success') return 'bg-[var(--journal-green-bg)]';
+  if (tone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
+  if (tone === 'error') return 'bg-[var(--journal-red-bg)]';
+  return 'bg-[var(--ui-border)]';
 };
 
 const progressLabelClass = (item: HomeHabitSummaryItem) => {
-  if (item.progressTone === 'success') return 'text-[var(--journal-green-text)]';
-  if (item.progressTone === 'warning') return 'text-[var(--journal-yellow-text)]';
-  if (item.progressTone === 'error') return 'text-[var(--journal-red-text)]';
+  const tone = effectiveProgressTone(item);
+  if (tone === 'success') return 'text-[var(--journal-green-text)]';
+  if (tone === 'warning') return 'text-[var(--journal-yellow-text)]';
+  if (tone === 'error') return 'text-[var(--journal-red-text)]';
   return 'text-muted';
 };
 
@@ -188,7 +195,7 @@ const pillClass = (key: SectionKey) => {
                 :key="item.habitId"
                 type="button"
                 class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="tileShellClass()"
+                :class="tileShellClass(item)"
                 @click="emit('openHabitDay', item.habitId)"
               >
                 <div class="flex flex-col gap-1.5">
@@ -201,7 +208,7 @@ const pillClass = (key: SectionKey) => {
                   </div>
 
                   <div class="flex items-center gap-1 pt-0.5">
-                    <div class="relative h-2.5 flex-1 overflow-hidden rounded-full border" :class="progressTrackClass(item)">
+                    <div class="relative h-2.5 flex-1 overflow-hidden rounded-full border" :class="progressTrackClass()">
                       <div
                         v-if="item.progressFill > 0"
                         class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
