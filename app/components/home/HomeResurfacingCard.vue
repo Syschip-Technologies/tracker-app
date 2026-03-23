@@ -50,16 +50,9 @@ const ctaLabel = computed(() => {
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
         </div>
 
-        <div class="flex flex-wrap items-center justify-end gap-2 text-[11px] text-muted">
-          <span class="inline-flex items-center gap-1.5 font-semibold text-toned">
-            <UIcon name="i-lucide-history" class="size-3.5 text-[var(--journal-yellow-text)]" />
-            <span>{{ card.badge }}</span>
-          </span>
-          <span aria-hidden="true" class="h-3 w-px bg-default/70" />
-          <span class="inline-flex items-center gap-1.5">
-            <UIcon name="i-lucide-calendar-days" class="size-3.5 text-muted" />
-            <span>{{ card.dateLabel }}</span>
-          </span>
+        <div class="flex min-w-[6.5rem] flex-col items-end text-right leading-tight">
+          <span class="text-[11px] font-semibold tracking-[0.02em] text-toned">{{ card.badge }}</span>
+          <span class="text-[10px] text-muted">{{ card.dateLabel }}</span>
         </div>
       </div>
     </template>

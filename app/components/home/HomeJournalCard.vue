@@ -99,7 +99,7 @@ const canSaveQuickEntry = computed(() => {
     <template #header>
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-1.5">
-          <UIcon name="i-lucide-notebook-pen" class="size-4 text-primary" />
+          <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1" />
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
           <UButton
             icon="i-lucide-arrow-up-right"
