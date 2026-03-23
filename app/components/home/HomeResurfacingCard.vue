@@ -33,6 +33,16 @@ const ctaLabel = computed(() => {
   if (['milestone-event', 'phase-start', 'phase-end'].includes(props.card.sourceKind)) return 'Open Milestones';
   return 'Go To Day';
 });
+
+const shortDateLabel = computed(() => {
+  const [year, month, day] = props.card.sourceDate.split('-').map((value) => Number.parseInt(value, 10));
+  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  }).format(date);
+});
 </script>
 
 <template>
@@ -44,15 +54,15 @@ const ctaLabel = computed(() => {
     }"
   >
     <template #header>
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-h-6 items-center gap-1.5 self-center">
           <UIcon name="i-lucide-history" class="size-4 text-primary" />
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
         </div>
 
-        <div class="flex min-w-[6.5rem] flex-col items-end text-right leading-tight">
-          <span class="text-[11px] font-semibold tracking-[0.02em] text-toned">{{ card.badge }}</span>
-          <span class="text-[10px] text-muted">{{ card.dateLabel }}</span>
+        <div class="flex min-w-[6.75rem] flex-col items-end justify-center gap-1.5 text-right leading-none">
+          <span class="text-[11px] font-semibold italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
+          <span class="text-[10px] font-medium italic text-muted">{{ shortDateLabel }}</span>
         </div>
       </div>
     </template>
