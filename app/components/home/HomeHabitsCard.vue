@@ -67,14 +67,34 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
   return item.progressTone;
 };
 
-const tileShellClass = (item: HomeHabitSummaryItem) => {
-  if (item.bucket === 'due-today') {
-    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-yellow-text)_20%,transparent)] bg-[var(--habit-glass-neutral-bg)]';
+const sectionToneMap: Record<SectionKey, { pillClass: string; ringColor: string }> = {
+  'due-today': {
+    pillClass: 'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_58%,var(--ui-bg))] text-[var(--journal-yellow-text)]',
+    ringColor: 'color-mix(in srgb, var(--journal-yellow-text) 20%, transparent)'
+  },
+  'on-track': {
+    pillClass: 'border-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_60%,var(--ui-bg))] text-[var(--journal-green-text)]',
+    ringColor: 'color-mix(in srgb, var(--journal-green-text) 20%, transparent)'
+  },
+  behind: {
+    pillClass: 'border-[color:color-mix(in_srgb,var(--journal-red-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_56%,var(--ui-bg))] text-[var(--journal-red-text)]',
+    ringColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)'
   }
-  if (item.bucket === 'behind') {
-    return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-red-text)_20%,transparent)] bg-[var(--habit-glass-neutral-bg)]';
-  }
-  return 'border border-transparent ring-2 ring-inset ring-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[var(--habit-glass-neutral-bg)]';
+};
+
+const tileShellClass = () => {
+  return 'border border-transparent ring-2 ring-inset bg-[var(--habit-glass-neutral-bg)]';
+};
+
+const tileShellStyle = (item: HomeHabitSummaryItem) => {
+  const key: SectionKey = item.bucket === 'due-today'
+    ? 'due-today'
+    : item.bucket === 'behind'
+      ? 'behind'
+      : 'on-track';
+  return {
+    '--tw-ring-color': sectionToneMap[key].ringColor
+  } as Record<string, string>;
 };
 
 const progressTrackClass = () => {
@@ -102,13 +122,7 @@ const progressFillStyle = (item: HomeHabitSummaryItem) => ({
 });
 
 const pillClass = (key: SectionKey) => {
-  if (key === 'due-today') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_58%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
-  }
-  if (key === 'on-track') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_60%,var(--ui-bg))] text-[var(--journal-green-text)]';
-  }
-  return 'border-[color:color-mix(in_srgb,var(--journal-red-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_56%,var(--ui-bg))] text-[var(--journal-red-text)]';
+  return sectionToneMap[key].pillClass;
 };
 </script>
 
@@ -195,7 +209,8 @@ const pillClass = (key: SectionKey) => {
                 :key="item.habitId"
                 type="button"
                 class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="tileShellClass(item)"
+                :class="tileShellClass()"
+                :style="tileShellStyle(item)"
                 @click="emit('openHabitDay', item.habitId)"
               >
                 <div class="flex flex-col gap-1.5">
