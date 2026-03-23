@@ -166,6 +166,7 @@ const pillStyle = (key: SectionKey) => {
   >
     <template #header>
       <div class="flex items-center gap-1.5">
+        <UIcon name="i-lucide-check-square" class="size-4 text-primary" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Habits</h2>
         <UButton
           icon="i-lucide-arrow-up-right"
