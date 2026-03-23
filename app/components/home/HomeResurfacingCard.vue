@@ -45,7 +45,8 @@ const ctaLabel = computed(() => {
   >
     <template #header>
       <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div class="flex items-center gap-1.5">
+          <UIcon name="i-lucide-history" class="size-4 text-primary" />
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
         </div>
 
