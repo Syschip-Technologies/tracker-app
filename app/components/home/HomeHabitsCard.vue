@@ -67,18 +67,25 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
   return item.progressTone;
 };
 
-const sectionToneMap: Record<SectionKey, { pillClass: string; ringColor: string }> = {
+const sectionToneMap: Record<SectionKey, {
+  borderColor: string;
+  backgroundColor: string;
+  textColor: string;
+}> = {
   'due-today': {
-    pillClass: 'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_58%,var(--ui-bg))] text-[var(--journal-yellow-text)]',
-    ringColor: 'color-mix(in srgb, var(--journal-yellow-text) 20%, transparent)'
+    borderColor: 'color-mix(in srgb, var(--journal-yellow-text) 20%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))',
+    textColor: 'var(--journal-yellow-text)'
   },
   'on-track': {
-    pillClass: 'border-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_60%,var(--ui-bg))] text-[var(--journal-green-text)]',
-    ringColor: 'color-mix(in srgb, var(--journal-green-text) 20%, transparent)'
+    borderColor: 'color-mix(in srgb, var(--journal-green-text) 20%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--journal-green-bg) 60%, var(--ui-bg))',
+    textColor: 'var(--journal-green-text)'
   },
   behind: {
-    pillClass: 'border-[color:color-mix(in_srgb,var(--journal-red-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_56%,var(--ui-bg))] text-[var(--journal-red-text)]',
-    ringColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)'
+    borderColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--journal-red-bg) 56%, var(--ui-bg))',
+    textColor: 'var(--journal-red-text)'
   }
 };
 
@@ -93,7 +100,7 @@ const tileShellStyle = (item: HomeHabitSummaryItem) => {
       ? 'behind'
       : 'on-track';
   return {
-    '--tw-ring-color': sectionToneMap[key].ringColor
+    '--tw-ring-color': sectionToneMap[key].backgroundColor
   } as Record<string, string>;
 };
 
@@ -121,8 +128,12 @@ const progressFillStyle = (item: HomeHabitSummaryItem) => ({
   width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
 });
 
-const pillClass = (key: SectionKey) => {
-  return sectionToneMap[key].pillClass;
+const pillStyle = (key: SectionKey) => {
+  return {
+    borderColor: sectionToneMap[key].borderColor,
+    backgroundColor: sectionToneMap[key].backgroundColor,
+    color: sectionToneMap[key].textColor
+  };
 };
 </script>
 
@@ -171,7 +182,7 @@ const pillClass = (key: SectionKey) => {
           :key="section.key"
           type="button"
           class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold leading-none transition-opacity"
-          :class="pillClass(section.key)"
+          :style="pillStyle(section.key)"
           :disabled="section.count === 0"
           @click="toggleSection(section.key)"
         >
