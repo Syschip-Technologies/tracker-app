@@ -19,16 +19,17 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
+  const baseSurface = 'bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))]';
   if (props.summary.outlineTone === 'success') {
-    return 'border-transparent ring-2 ring-inset ring-[var(--habit-glass-success-bg)] bg-[var(--habit-glass-neutral-bg)]';
+    return `border-transparent ring-2 ring-inset ring-[var(--habit-glass-success-border)] ${baseSurface}`;
   }
   if (props.summary.outlineTone === 'warning') {
-    return 'border-transparent ring-2 ring-inset ring-[var(--habit-pill-warning-bg)] bg-[var(--habit-glass-neutral-bg)]';
+    return `border-transparent ring-2 ring-inset ring-[var(--habit-glass-warning-border)] ${baseSurface}`;
   }
   if (props.summary.outlineTone === 'error') {
-    return 'border-transparent ring-2 ring-inset ring-[var(--journal-red-bg)] bg-[var(--habit-glass-neutral-bg)]';
+    return `border-transparent ring-2 ring-inset ring-[var(--habit-glass-error-border)] ${baseSurface}`;
   }
-  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
+  return `border-[color:var(--habit-glass-neutral-border)] ${baseSurface}`;
 });
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[

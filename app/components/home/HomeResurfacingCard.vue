@@ -67,7 +67,7 @@ const shortDateLabel = computed(() => {
     </template>
 
     <article
-      class="space-y-3"
+      class="space-y-3 pt-2"
       :class="{ 'grid gap-3 md:grid-cols-[7rem_minmax(0,1fr)] md:items-stretch md:space-y-0': isSplit }"
     >
       <!-- Media -->

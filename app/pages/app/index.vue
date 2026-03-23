@@ -405,12 +405,12 @@ const handleHabitDaySaved = () => {
 </script>
 
 <template>
-  <section class="px-3 pt-4 pb-5 sm:px-8 lg:px-10">
-    <div v-if="homeError && homeClientReady && !homePayload" class="mx-auto max-w-6xl">
+  <section class="px-4 sm:px-6 lg:px-6 py-8">
+    <div v-if="homeError && homeClientReady && !homePayload" class="mx-auto ">
       <UAlert color="error" variant="soft" :title="homeError" />
     </div>
 
-    <div v-else-if="!homeClientReady || !homePayload" class="mx-auto max-w-6xl space-y-4">
+    <div v-else-if="!homeClientReady || !homePayload" class="mx-auto  space-y-4">
       <div class="h-12 w-72 animate-pulse rounded-full bg-default/70" />
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
         <div class="h-[20rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
@@ -421,7 +421,7 @@ const handleHabitDaySaved = () => {
       </div>
     </div>
 
-    <div v-else class="mx-auto max-w-6xl space-y-1.5">
+    <div v-else class="mx-auto  space-y-1.5">
       <header class="flex-1 space-y-1.5">
         <div class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
           <div class="flex min-w-0 items-end">
