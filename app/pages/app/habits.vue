@@ -213,48 +213,27 @@ function formatCadenceUnit(unit: string, interval: number): string {
 
 function formatCadenceLabel(habit: Habit): string {
   const config = habit.currentConfig;
-  if (!config) return 'No current goal';
+  if (!config) return 'Habit';
 
-  const directionLabel = normalizeDirection(config.direction) === 'at-most' ? 'At most' : 'At least';
+  const shortUnit = (unit: string) => (unit === 'week' ? 'w' : unit === 'month' ? 'm' : 'd');
+  const labelFor = (unit: string, interval: number) => {
+    if (interval === 1) {
+      if (unit === 'day') return 'Daily';
+      if (unit === 'week') return 'Weekly';
+      if (unit === 'month') return 'Monthly';
+    }
+    return `Every ${interval}${shortUnit(unit)}`;
+  };
 
   if (config.trackingMode === 'boolean' && config.boolean) {
-    if (config.boolean.oncePerDay && (config.boolean.count || 1) === 1 && (config.boolean.interval || 1) === 1 && config.boolean.unit === 'day') {
-      return 'Daily check-in';
-    }
-
-    const count = config.boolean.count || 1;
-    return `${directionLabel} ${count} ${count === 1 ? 'time' : 'times'} every ${formatCadenceUnit(config.boolean.unit, config.boolean.interval || 1)}`;
+    return labelFor(config.boolean.unit, config.boolean.interval || 1);
   }
 
   if (config.trackingMode === 'measured' && config.measured) {
-    const cadence = `every ${formatCadenceUnit(config.measured.cadenceUnit, config.measured.cadenceInterval || 1)}`;
-
-    if (config.measured.category === 'count') {
-      const goal = config.measured.everyCount || 0;
-      const singular = config.measured.countLabelSingular || 'time';
-      const plural = config.measured.countLabelPlural || 'times';
-      return `${directionLabel} ${goal} ${goal === 1 ? singular : plural} ${cadence}`;
-    }
-
-    if (config.measured.category === 'time') {
-      const format = String(config.measured.timeFormat || '').toLowerCase();
-      if ((format === 'minutes' || format === 'hours') && config.measured.goalValue != null) {
-        return `${directionLabel} ${formatTimeValueShort(config.measured.goalValue, config.measured.goalUnit || config.measured.unit)} ${cadence}`;
-      }
-      if (config.measured.goalParts) {
-        return `${directionLabel} ${formatTimePartsSmart(config.measured.goalParts, config.measured.timeFormat)} ${cadence}`;
-      }
-    }
-
-    if (config.measured.goalValue != null) {
-      const unit = config.measured.goalUnit || config.measured.unit || '';
-      return `${directionLabel} ${formatNumberCompact(config.measured.goalValue)}${unit ? ` ${unit}` : ''} ${cadence}`;
-    }
-
-    return `${directionLabel} ${config.measured.category} ${cadence}`;
+    return labelFor(config.measured.cadenceUnit, config.measured.cadenceInterval || 1);
   }
 
-  return 'No current goal';
+  return 'Habit';
 }
 
 function formatTrackingLabel(habit: Habit): string {
@@ -274,10 +253,8 @@ function formatTrackingLabel(habit: Habit): string {
 }
 
 function historyVisualForHabit(habit: Habit): HabitHistoryVisual {
-  const config = habit.currentConfig;
-  if (!config) return 'dots';
-  if (config.trackingMode !== 'boolean') return 'bars';
-  return (config.boolean?.oncePerDay && (config.boolean.count || 1) === 1) ? 'dots' : 'bars';
+  // Match the card reference: show a compact "pulse" bar history for all habits.
+  return 'bars';
 }
 
 function usesMultiDayCadence(habit: Habit): boolean {
@@ -784,8 +761,9 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
-  const historyStart = todayKey.value < habit.startDate ? todayKey.value : (addDays(todayKey.value, -9) > habit.startDate ? addDays(todayKey.value, -9) : habit.startDate);
-  const visibleDays = diffDays(historyStart, todayKey.value);
+  // Always render a 10-day pulse, padding with inactive slots before the habit start date.
+  const historyStart = addDays(todayKey.value, -9);
+  const visibleDays = 9;
 
   for (let offset = visibleDays; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
@@ -821,18 +799,24 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
   let cursor = addDays(currentBounds.start, -1);
   const completedPeriods: Array<{ start: string; end: string }> = [];
+  let guard = 0;
 
-  while (cursor >= habit.startDate && completedPeriods.length < 9) {
+  // Always render a 10-period pulse, padding with inactive slots before the habit start date.
+  while (completedPeriods.length < 9 && guard < 40) {
     const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
     completedPeriods.unshift(bounds);
     cursor = addDays(bounds.start, -1);
+    guard += 1;
   }
 
   for (const bounds of completedPeriods) {
+    const inactive = bounds.end < habit.startDate;
     const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
-    const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
-    const tone = visual.color === 'warning' ? 'error' : visual.color;
-    const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
+    const visual = inactive ? null : getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
+    const tone = inactive ? 'neutral' : (visual?.color === 'warning' ? 'error' : visual?.color || 'neutral');
+    const tooltip = inactive
+      ? { title: formatRangeLabel(bounds.start, bounds.end), detail: 'Outside schedule' }
+      : historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
@@ -842,7 +826,8 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       tone,
       progress: progressDisplayForDate(habit, bounds.end),
       isCurrent: false,
-      isPassed: tone === 'success'
+      isPassed: tone === 'success',
+      isInactive: inactive
     });
   }
 
