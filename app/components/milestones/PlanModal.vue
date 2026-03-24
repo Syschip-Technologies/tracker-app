@@ -120,7 +120,11 @@ const handleDelete = () => {
 </script>
 
 <template>
-  <UModal v-model:open="open">
+  <UModal
+    v-model:open="open"
+    :title="mode === 'edit' ? 'Edit Plan' : 'New Plan'"
+    :description="mode === 'edit' ? 'Update the target date, status, category, and notes for this plan.' : 'Create a new plan with an optional target date, status, category, and notes.'"
+  >
     <template #content>
       <UCard class="w-full max-w-xl">
         <template #header>

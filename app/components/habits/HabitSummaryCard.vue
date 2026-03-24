@@ -19,13 +19,17 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
-  if (props.summary.sectionKey === 'due-today') {
-    return 'border-[color:var(--habit-count-warning-bg)] bg-[var(--habit-card-neutral-bg)]';
+  const baseSurface = 'bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))]';
+  if (props.summary.outlineTone === 'success') {
+    return `border-transparent ring-2 ring-inset ring-[var(--habit-glass-success-border)] ${baseSurface}`;
   }
-  if (props.summary.sectionKey === 'behind') {
-    return 'border-[color:var(--habit-count-error-bg)] bg-[var(--habit-card-neutral-bg)]';
+  if (props.summary.outlineTone === 'warning') {
+    return `border-transparent ring-2 ring-inset ring-[var(--habit-glass-warning-border)] ${baseSurface}`;
   }
-  return 'border-default/80 bg-[var(--habit-card-neutral-bg)]';
+  if (props.summary.outlineTone === 'error') {
+    return `border-transparent ring-2 ring-inset ring-[var(--habit-glass-error-border)] ${baseSurface}`;
+  }
+  return `border-[color:var(--habit-glass-neutral-border)] ${baseSurface}`;
 });
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
@@ -239,7 +243,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="relative min-h-[2.75rem]">
-          <div class="flex min-h-[2.75rem] items-center justify-center px-[5.5rem] text-center">
+          <div class="flex min-h-[2.75rem] items-center justify-center pl-[4rem] pr-[5.5rem] text-center">
             <UTooltip
               v-if="titleInfoRows.length"
               :delay-duration="0"

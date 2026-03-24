@@ -2,9 +2,10 @@ import type { Habit } from '~~/lib/domain/habits';
 
 export type HabitCardTone = 'success' | 'warning' | 'error' | 'neutral';
 export type HabitProgressLayout = 'single-day' | 'day-tiles';
-export type HabitSectionKey = 'due-today' | 'current' | 'behind';
+export type HabitSectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
 
 export type HabitStatusKey =
+  | 'completed'
   | 'on-track'
   | 'at-risk'
   | 'behind-goal'
