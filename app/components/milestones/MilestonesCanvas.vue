@@ -235,7 +235,8 @@ const PHASE_TRANSITION_EPS_THICKNESS_PX = 1.2;
 // Legacy overlap constants are intentionally zeroed. Transition geometry should meet
 // deterministically at the same boundary point rather than depending on patch inflation.
 const PHASE_TRANSITION_TAIL_FRACTION = 1;
-const PHASE_TRANSITION_SEAM_OVERLAP_PX = 0;
+// Slight overlap between connectors and their neighboring straight segments prevents AA seams.
+const PHASE_TRANSITION_SEAM_OVERLAP_PX = 1;
 const PHASE_TRANSITION_SEAL_OVERLAP_PX = 0;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
 // Allow rendering connectors even for tight clustered boundaries; the trim logic clamps and
@@ -710,7 +711,7 @@ function phaseEndExclusive(phase: MilestonePhase) {
   return addDaysUTC(end, 1);
 }
 
-function buildFlowSlicesForYear(args: {
+function buildLocalFlowSlicesForYear(args: {
   yearData: TimelineYear;
   rowIndex: number;
   direction: 'ltr' | 'rtl';
@@ -781,9 +782,102 @@ function buildFlowSlicesForYear(args: {
   const beforeTickPhases = activePhasesAt(new Date(segment.start.getTime() - 60_000));
   const tickPipeCount = tickPipeCountForSlices(beforeTickPhases.length, afterTickPhases.length);
   const activePhases = activePhasesAt(new Date(Math.floor((segment.start.getTime() + segment.end.getTime()) / 2)));
-  const leadingTickX = Math.round(xAtPos(0));
+  const leadingTickX = snapHalfPx(xAtPos(0));
 
   return { slices, tickPipeCount, activePhases, leadingTickX, segment };
+}
+
+function buildRowFlowSlicesForYear(args: {
+  yearData: TimelineYear;
+  rowIndex: number;
+  direction: 'ltr' | 'rtl';
+  centerY: number;
+  // Unit-space placement within the current row (progressive in flow direction).
+  rowUnitStart: number;
+  rowUnitSpan: number;
+  rowUnitCapacity: number;
+}) {
+  const { yearData, rowIndex, direction, centerY, rowUnitStart, rowUnitSpan, rowUnitCapacity } = args;
+  const segment = yearSegmentBounds(yearData);
+  const segmentDuration = Math.max(1, segment.end.getTime() - segment.start.getTime());
+
+  // Row-normalized progress in [0,1] (in flow direction), then converted to x at the very end.
+  const rowT0 = rowUnitCapacity > 0 ? (rowUnitStart / rowUnitCapacity) : 0;
+  const rowT1 = rowUnitCapacity > 0 ? ((rowUnitStart + rowUnitSpan) / rowUnitCapacity) : 0;
+  const rowSpanPx = usableFlowWidthPx.value;
+  const rowStartX = direction === 'ltr' ? flowStartX.value : flowEndX.value;
+  const dirSign = direction === 'ltr' ? 1 : -1;
+  const xAtRowT = (t: number) => rowStartX + (dirSign * (t * rowSpanPx));
+
+  const localWidthPx = Math.max(0, rowUnitSpan * INTERTICK_PX);
+  const xStart = xAtRowT(rowT0);
+  const xEnd = xAtRowT(rowT1);
+
+  const boundariesMs = new Set<number>();
+  boundariesMs.add(segment.start.getTime());
+  boundariesMs.add(segment.end.getTime());
+  phaseIntervals.value.forEach(({ start, endExclusive }) => {
+    const s = start.getTime();
+    const e = endExclusive.getTime();
+    if (s > segment.start.getTime() && s < segment.end.getTime()) boundariesMs.add(s);
+    if (e > segment.start.getTime() && e < segment.end.getTime()) boundariesMs.add(e);
+  });
+  const orderedBoundaries = [...boundariesMs].sort((a, b) => a - b);
+  const orderedFracs = orderedBoundaries.map((ms) => clampNumber((ms - segment.start.getTime()) / segmentDuration, 0, 1));
+
+  // Local positions within the year span (in px), then (optionally) de-cluster them for
+  // dense boundary runs. Converted to row progress t and finally to x.
+  let boundaryPos = orderedFracs.map((frac) => localWidthPx * frac);
+  if (localWidthPx > 0 && boundaryPos.length > 2) {
+    const feasible = localWidthPx / Math.max(1, boundaryPos.length - 1);
+    const minGap = Math.min(PHASE_BOUNDARY_MIN_GAP_PX, feasible * 0.7);
+    if (minGap > 0.01) {
+      boundaryPos = spreadPositionsWithMinGap(boundaryPos, minGap, 0, localWidthPx);
+    }
+  }
+
+  const slices: FlowSlice[] = [];
+  for (let i = 0; i < orderedBoundaries.length - 1; i += 1) {
+    const startMs = orderedBoundaries[i]!;
+    const endMs = orderedBoundaries[i + 1]!;
+    if (endMs <= startMs) continue;
+    const mid = new Date(Math.floor((startMs + endMs) / 2));
+    const activePhases = activePhasesAt(mid);
+    const p0 = clampNumber((boundaryPos[i] ?? 0) / Math.max(1, localWidthPx), 0, 1);
+    const p1 = clampNumber((boundaryPos[i + 1] ?? 0) / Math.max(1, localWidthPx), 0, 1);
+    const t0 = rowT0 + ((rowT1 - rowT0) * p0);
+    const t1 = rowT0 + ((rowT1 - rowT0) * p1);
+    const x0 = xAtRowT(t0);
+    const x1 = xAtRowT(t1);
+    slices.push({
+      id: `${yearData.id}-slice-${i}`,
+      rowIndex,
+      direction,
+      startMs,
+      endMs,
+      left: Math.min(x0, x1),
+      right: Math.max(x0, x1),
+      centerY,
+      activePhases
+    });
+  }
+
+  const afterTickPhases = activePhasesAt(new Date(segment.start.getTime() + Math.min(60_000, segmentDuration / 10)));
+  const beforeTickPhases = activePhasesAt(new Date(segment.start.getTime() - 60_000));
+  const tickPipeCount = tickPipeCountForSlices(beforeTickPhases.length, afterTickPhases.length);
+  const activePhases = activePhasesAt(new Date(Math.floor((segment.start.getTime() + segment.end.getTime()) / 2)));
+  const leadingTickX = snapHalfPx(xAtRowT(rowT0));
+
+  return {
+    slices,
+    tickPipeCount,
+    activePhases,
+    leadingTickX,
+    segment,
+    xStart: Math.min(xStart, xEnd),
+    xEnd: Math.max(xStart, xEnd),
+    width: Math.abs(xEnd - xStart)
+  };
 }
 
 function internalPhaseBoundaryCountForYear(yearData: TimelineYear) {
@@ -949,25 +1043,24 @@ const packedRows = computed<RowVisual[]>(() => {
     const top = CANVAS_TOP_PAD_PX + (rowIndex * ROW_PITCH_PX);
     const centerY = top + (ROW_HEIGHT_PX / 2);
     const items: YearVisual[] = [];
-    let cursor = direction === 'ltr' ? flowStartX.value : flowEndX.value;
+    const unitsTotal = rowUnitCapacity.value;
+    let cursorUnits = 0;
 
     for (const [itemIndex, draft] of bucket.items.entries()) {
-      const width = draft.nominalWidth;
-      const xStart = direction === 'ltr' ? cursor : cursor - width;
-      const xEnd = direction === 'ltr' ? cursor + width : cursor;
-      cursor = direction === 'ltr' ? xEnd : xStart;
+      const unitStart = cursorUnits;
+      cursorUnits += draft.unitSpan;
       const age = draft.yearData.year - birthYear.value;
 
-      const built = buildFlowSlicesForYear({
+      const built = buildRowFlowSlicesForYear({
         yearData: draft.yearData,
         rowIndex,
         direction,
         centerY,
-        xStart,
-        xEnd,
-        width
+        rowUnitStart: unitStart,
+        rowUnitSpan: draft.unitSpan,
+        rowUnitCapacity: unitsTotal
       });
-      const { slices, tickPipeCount, activePhases, leadingTickX, segment } = built;
+      const { slices, tickPipeCount, activePhases, leadingTickX, segment, xStart, xEnd, width } = built;
 
       if (draft.state === 'empty') {
         items.push({
@@ -1085,19 +1178,19 @@ const packedRows = computed<RowVisual[]>(() => {
     }
 
     if (bucket.boundaryTickDraft) {
-      const boundaryX = direction === 'ltr' ? flowEndX.value : flowStartX.value;
       const boundaryDraft = bucket.boundaryTickDraft;
       const age = boundaryDraft.yearData.year - birthYear.value;
-      const built = buildFlowSlicesForYear({
+      const built = buildRowFlowSlicesForYear({
         yearData: boundaryDraft.yearData,
         rowIndex,
         direction,
         centerY,
-        xStart: boundaryX,
-        xEnd: boundaryX,
-        width: 0
+        rowUnitStart: unitsTotal,
+        rowUnitSpan: 0,
+        rowUnitCapacity: unitsTotal
       });
       const { slices, tickPipeCount, activePhases, leadingTickX, segment } = built;
+      const boundaryX = leadingTickX;
       items.push({
         yearData: boundaryDraft.yearData,
         state: 'empty',
@@ -1226,13 +1319,18 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
     const centerY = (row.centerY + nextRow.centerY) / 2;
 
     const width = draft.nominalWidth;
-    const unclampedXStart = Math.round(centerX - (width / 2));
-    const xStart = Math.round(clampNumber(unclampedXStart, 0, frameWidthPx.value - width));
+    // Keep the arc capsule centered, but clamp only within the same track-safe inset used by the
+    // rest of the serpentine geometry. Avoid clamping against the raw frame edge, which can
+    // introduce width-dependent drift/discontinuities when sidebars change.
+    const unclampedXStart = centerX - (width / 2);
+    const minX = TRACK_EDGE_SAFE_INSET_PX;
+    const maxX = Math.max(minX, frameWidthPx.value - TRACK_EDGE_SAFE_INSET_PX - width);
+    const xStart = snapHalfPx(clampNumber(unclampedXStart, minX, maxX));
     const xEnd = xStart + width;
     const top = Math.round(centerY - (ROW_HEIGHT_PX / 2));
 
     const age = draft.yearData.year - birthYear.value;
-    const built = buildFlowSlicesForYear({
+    const built = buildLocalFlowSlicesForYear({
       yearData: draft.yearData,
       rowIndex,
       direction,
@@ -1267,7 +1365,7 @@ const turnYearVisuals = computed<YearVisual[]>(() => {
         monthSlots: [],
         visibleMonths: [],
         slices: built.slices,
-        emptyTickX: Math.round(centerX),
+        emptyTickX: snapHalfPx(centerX),
         tickPipeCount,
         capsuleTop: null,
         capsuleHeight: null
@@ -2999,12 +3097,34 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
 	        }
 	      }
       const yBySliceIndex = slices.map((slice) => phaseCenterYForSlice(row, slice, phaseId));
+      let runStartX: number | null = null;
+      let runEndX = 0;
+      let runY = 0;
+      let runRoundStart = false;
+
+      const flushRun = (endIndex: number) => {
+        if (runStartX == null) return;
+        const nextPresent = endIndex < slices.length - 1 ? (yBySliceIndex[endIndex + 1] != null) : false;
+        let roundEnd = !nextPresent
+          && !hasTransitionEnd[endIndex]
+          && (rowEndTrimPx[endIndex] ?? 0) < 0.01;
+        let roundStart = runRoundStart;
+        if (Math.abs(runEndX - runStartX) < (PHASE_PIPE_HEIGHT_PX * 0.85)) {
+          roundStart = false;
+          roundEnd = false;
+        }
+        pushSegment(phaseId, meta.fill, lineRibbonPatchPath(runStartX, runEndX, runY, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'row-segment');
+        runStartX = null;
+      };
+
       for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
         const slice = slices[sliceIndex]!;
         const y = yBySliceIndex[sliceIndex] ?? null;
-        if (y == null) continue;
-        const prevY = sliceIndex > 0 ? (yBySliceIndex[sliceIndex - 1] ?? null) : null;
-        const nextY = sliceIndex < slices.length - 1 ? (yBySliceIndex[sliceIndex + 1] ?? null) : null;
+        if (y == null) {
+          flushRun(sliceIndex - 1);
+          continue;
+        }
+
         const startX = row.direction === 'ltr' ? slice.left : slice.right;
         const endX = row.direction === 'ltr' ? slice.right : slice.left;
         const lenPx = Math.abs(endX - startX);
@@ -3015,10 +3135,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
           rowStartTrimPx[sliceIndex] *= scale;
           rowEndTrimPx[sliceIndex] *= scale;
         }
+
         const rawStartX = row.direction === 'ltr' ? slice.left : slice.right;
         const rawEndX = row.direction === 'ltr' ? slice.right : slice.left;
         const trimmedStartX = rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0));
         const trimmedEndX = rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0));
+
         // Half-pixel snapping reduces seams, but for very short spans it can collapse the segment
         // to ~0px (creating visible gaps). Fall back to the non-snapped span in that case.
         let actualStartX = snapHalfPx(trimmedStartX);
@@ -3029,20 +3151,45 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
           actualStartX = trimmedStartX;
           actualEndX = trimmedEndX;
         }
-        let roundStart = !hasTransitionStart[sliceIndex]
-          && (rowStartTrimPx[sliceIndex] ?? 0) < 0.01
-          && (prevY == null || Math.abs(prevY - y) > 0.25);
-        let roundEnd = !hasTransitionEnd[sliceIndex]
-          && (rowEndTrimPx[sliceIndex] ?? 0) < 0.01
-          && (nextY == null || Math.abs(nextY - y) > 0.25);
-        // Avoid "dot" caps on ultra-short spans: if the visible segment is shorter than its thickness,
-        // a fully-rounded pill reads as a circular blob glued to the transition.
-        if (Math.abs(actualEndX - actualStartX) < (PHASE_PIPE_HEIGHT_PX * 0.85)) {
-          roundStart = false;
-          roundEnd = false;
+
+        const prevPresent = sliceIndex > 0 ? (yBySliceIndex[sliceIndex - 1] != null) : false;
+        const nextPresent = sliceIndex < slices.length - 1 ? (yBySliceIndex[sliceIndex + 1] != null) : false;
+        const nextY = sliceIndex < slices.length - 1 ? (yBySliceIndex[sliceIndex + 1] ?? null) : null;
+        const canMerge = nextPresent
+          && nextY != null
+          && Math.abs(nextY - y) <= 0.01
+          && !hasTransitionEnd[sliceIndex]
+          && !hasTransitionStart[sliceIndex + 1];
+
+        if (runStartX == null) {
+          // Only true phase terminals get rounded caps. Internal joins are handled by
+          // continuous runs + explicit connectors (no caps).
+          runRoundStart = !prevPresent
+            && !hasTransitionStart[sliceIndex]
+            && (rowStartTrimPx[sliceIndex] ?? 0) < 0.01;
+          runStartX = actualStartX;
+          runEndX = actualEndX;
+          runY = y;
+        } else if (Math.abs(runY - y) > 0.01) {
+          // Defensive: unexpected lane jumps without connectors.
+          flushRun(sliceIndex - 1);
+          runRoundStart = !prevPresent
+            && !hasTransitionStart[sliceIndex]
+            && (rowStartTrimPx[sliceIndex] ?? 0) < 0.01;
+          runStartX = actualStartX;
+          runEndX = actualEndX;
+          runY = y;
+        } else {
+          runEndX = actualEndX;
         }
-        pushSegment(phaseId, meta.fill, lineRibbonPatchPath(actualStartX, actualEndX, y, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'row-segment');
+
+        if (!canMerge) {
+          flushRun(sliceIndex);
+        }
       }
+
+      // Flush any trailing run.
+      flushRun(slices.length - 1);
 		      for (const rowMeta of rowMetas) {
 		        const leftTrimPx = rowEndTrimPx[rowMeta.sliceIndex] ?? 0;
 		        const rightTrimPx = rowStartTrimPx[rowMeta.sliceIndex + 1] ?? 0;
