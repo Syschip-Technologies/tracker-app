@@ -9,11 +9,11 @@ import type {
   HabitHistoryItem,
   HabitPeriodMarker,
   HabitProgressDisplay,
-  HabitStatusKey,
   HabitSectionKey
 } from '~/components/habits/habitCardModels';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
@@ -43,10 +43,12 @@ const pageMounted = ref(false);
 const bootstrapped = ref(false);
 const initialEntriesReady = ref(false);
 const dueTodaySectionEl = ref<HTMLElement | null>(null);
-const currentSectionEl = ref<HTMLElement | null>(null);
+const inProgressSectionEl = ref<HTMLElement | null>(null);
+const completedSectionEl = ref<HTMLElement | null>(null);
 const behindSectionEl = ref<HTMLElement | null>(null);
 const dueTodayExpanded = useState('habits.section.due-today.expanded', () => true);
-const currentExpanded = useState('habits.section.current.expanded', () => true);
+const inProgressExpanded = useState('habits.section.in-progress.expanded', () => true);
+const completedExpanded = useState('habits.section.completed.expanded', () => true);
 const behindExpanded = useState('habits.section.behind.expanded', () => true);
 
 const dayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
@@ -842,97 +844,6 @@ function buildHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
   return usesMultiDayCadence(habit) ? buildMultiDayHistory(habit, entries) : buildSingleDayHistory(habit);
 }
 
-function cadencePeriodOutcome(
-  habit: Habit,
-  entries: HabitEntry[],
-  periodEnd: string
-): 'success' | 'fail' | 'unresolved' {
-  const status = getHabitPeriodStatus(habit, entries, periodEnd, periodOptions.value);
-  if (status.required == null) return 'unresolved';
-  if (habit.missedEntryMode === 'neutral' && !status.hasReports) return 'unresolved';
-
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-  const isStrictPast = status.end < todayKey.value;
-
-  if (direction === 'at-most') {
-    if (status.actual > status.required) return 'fail';
-    if (isStrictPast) return 'success';
-    return 'unresolved';
-  }
-
-  if (status.actual >= status.required) return 'success';
-  if (isStrictPast) return 'fail';
-  return 'unresolved';
-}
-
-function cadenceGoalStreakForHabit(habit: Habit): number {
-  const entries = entriesByHabit.value[habit.id] || [];
-  const seen = new Set<string>();
-  let cursor = todayKey.value;
-  let streak = 0;
-  let skippingUnresolvedTail = true;
-
-  for (let guard = 0; guard < 365; guard += 1) {
-    if (cursor < habit.startDate) break;
-    const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
-    const key = `${bounds.start}:${bounds.end}`;
-    if (seen.has(key)) break;
-    seen.add(key);
-
-    const outcome = cadencePeriodOutcome(habit, entries, bounds.end);
-    if (skippingUnresolvedTail && outcome === 'unresolved') {
-      cursor = addDays(bounds.start, -1);
-      continue;
-    }
-    skippingUnresolvedTail = false;
-    if (outcome !== 'success') break;
-    streak += 1;
-    cursor = addDays(bounds.start, -1);
-  }
-
-  return streak;
-}
-
-function windowStreakForHabit(habit: Habit): number {
-  const entries = entriesByHabit.value[habit.id] || [];
-  let cursor = todayKey.value;
-  let streak = 0;
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-
-  for (let guard = 0; guard < 3650; guard += 1) {
-    if (cursor < habit.startDate) break;
-    const entry = byDate.value[cursor]?.[habit.id];
-    const hasReport = hasEntryReport(entry);
-    const status = getHabitPeriodStatus(habit, entries, cursor, periodOptions.value);
-
-    if (!hasReport) {
-      if (cursor === todayKey.value) {
-        cursor = addDays(cursor, -1);
-        continue;
-      }
-      if (direction === 'at-most' && status.required === 0) {
-        streak += 1;
-        cursor = addDays(cursor, -1);
-        continue;
-      }
-      break;
-    }
-
-    const dayState = getHabitDayTileState(habit, entry, cursor, todayKey.value);
-    if (dayState.color !== 'success') break;
-
-    streak += 1;
-    cursor = addDays(cursor, -1);
-  }
-
-  return streak;
-}
-
-function streakForHabit(habit: Habit): number {
-  if (usesMultiDayCadence(habit)) return cadenceGoalStreakForHabit(habit);
-  return windowStreakForHabit(habit);
-}
-
 function progressLayoutFor(start: string, end: string): HabitProgressLayout {
   const totalDays = diffDays(start, end) + 1;
   if (totalDays === 1) return 'single-day';
@@ -1032,99 +943,6 @@ function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgr
   return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports);
 }
 
-type HabitClassification = {
-  key: HabitStatusKey;
-  label: string;
-  tone: HabitCardTone;
-  sortRank: number;
-  needsAttention: boolean;
-  sectionKey: HabitSectionKey;
-  sectionLabel: string;
-  sectionTone: HabitCardTone;
-  surfaceTone: HabitCardTone;
-};
-
-function classifyHabit(
-  habit: Habit,
-  entries: HabitEntry[],
-  currentStatus: ReturnType<typeof getHabitPeriodStatus>,
-  progress: HabitProgressDisplay
-): HabitClassification {
-  const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
-  const isDaily = currentBounds.start === currentBounds.end;
-  const todayEntry = byDate.value[todayKey.value]?.[habit.id];
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-  const hasTodayReport = hasEntryReport(todayEntry);
-  const decision = getPeriodDecisionState(habit, currentStatus);
-  const dueToday = (
-    isHabitScheduledOnDate(habit, todayKey.value)
-    && direction !== 'at-most'
-    && currentStatus.end === todayKey.value
-    && !decision.successDecided
-    && !decision.failureDecided
-  );
-
-  const makeClassification = (
-    key: HabitStatusKey,
-    label: string,
-    tone: HabitCardTone,
-    sectionKey: HabitSectionKey,
-    sectionLabel: string,
-    sectionTone: HabitCardTone
-  ): HabitClassification => ({
-    key,
-    label,
-    tone,
-    sortRank: sectionKey === 'due-today' ? 0 : sectionKey === 'current' ? 1 : 2,
-    needsAttention: sectionKey !== 'current',
-    sectionKey,
-    sectionLabel,
-    sectionTone,
-    surfaceTone: decision.successDecided ? 'success' : sectionKey === 'behind' ? 'error' : sectionKey === 'due-today' ? 'warning' : 'neutral'
-  });
-
-  if (direction === 'at-most') {
-    if (progress.ring.isOverLimit) {
-      return makeClassification('behind-goal', 'Over limit', 'error', 'behind', 'Behind', 'error');
-    }
-
-    if (decision.successDecided) {
-      return makeClassification('under-cap', 'Within limit', 'success', 'current', 'Current', 'neutral');
-    }
-
-    if (currentStatus.actual > 0) {
-      return makeClassification('at-risk', 'In progress', 'warning', 'current', 'Current', 'neutral');
-    }
-
-    return makeClassification('under-cap', isDaily && !hasTodayReport ? 'No entries' : 'No entries', 'neutral', 'current', 'Current', 'neutral');
-  }
-
-  if (decision.failureDecided) {
-    return makeClassification('behind-goal', 'Goal missed', 'error', 'behind', 'Behind', 'error');
-  }
-
-  if (decision.successDecided) {
-    return makeClassification('on-track', 'Goal met', 'success', 'current', 'Current', 'neutral');
-  }
-
-  if (dueToday) {
-    if (currentStatus.actual > 0) {
-      return makeClassification('at-risk', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
-    }
-    return makeClassification('not-logged-today', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
-  }
-
-  if (currentStatus.actual > 0) {
-    return makeClassification('at-risk', 'In progress', 'warning', 'current', 'Current', 'neutral');
-  }
-
-  if (isDaily && !hasTodayReport) {
-    return makeClassification('not-logged-today', 'No entries', 'neutral', 'current', 'Current', 'neutral');
-  }
-
-  return makeClassification('open-period', 'No entries', 'neutral', 'current', 'Current', 'neutral');
-}
-
 function buildHabitCard(habit: Habit): HabitCardSummary {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
@@ -1138,12 +956,11 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentDecision,
     currentStatus.hasReports
   );
-  const classification = classifyHabit(habit, entries, currentStatus, progress);
+  const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
   // Give "Due today" a visible progress accent even at 0 progress.
-  if (classification.sectionKey === 'due-today' && progress.ring.tone === 'neutral') {
+  if (classification.bucket === 'due-today' && progress.ring.tone === 'neutral') {
     progress.ring.tone = 'warning';
   }
-  const streak = streakForHabit(habit);
   const historyItems = buildHistory(habit, entries);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
@@ -1154,19 +971,19 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     title: habit.title,
     description: habit.description ?? null,
     cadenceLabel: formatCadenceLabel(habit),
-    streak,
-    streakTone: streak > 0 ? 'warning' : 'neutral',
-    outlineTone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
-    statusKey: classification.key,
-    statusLabel: classification.label,
-    statusTone: classification.tone,
+    streak: classification.streak,
+    streakTone: classification.streak > 0 ? 'warning' : 'neutral',
+    outlineTone: classification.bucket === 'completed' ? 'success' : classification.bucket === 'due-today' ? 'warning' : classification.bucket === 'behind' ? 'error' : 'neutral',
+    statusKey: classification.statusKey,
+    statusLabel: classification.statusLabel,
+    statusTone: classification.statusTone,
     sortRank: classification.sortRank,
     needsAttention: classification.needsAttention,
-    sectionKey: classification.sectionKey,
+    sectionKey: classification.bucket,
     sectionLabel: classification.sectionLabel,
     sectionTone: classification.sectionTone,
     surfaceTone: classification.surfaceTone,
-    isBinaryGoal: isBinaryGoalHabit(habit),
+    isBinaryGoal: classification.isBinaryGoal,
     progress,
     historyLabel: 'History',
     historyCountLabel: historyEmpty ? 'No history' : `${historySuccessCount}/${historyVisibleCount}`,
@@ -1182,17 +999,21 @@ const cards = computed(() => {
 });
 
 const dueTodayCards = computed(() => cards.value.filter((card) => card.sectionKey === 'due-today'));
-const currentCards = computed(() => cards.value.filter((card) => card.sectionKey === 'current'));
+const inProgressCards = computed(() => cards.value.filter((card) => card.sectionKey === 'in-progress'));
+const completedCards = computed(() => cards.value.filter((card) => card.sectionKey === 'completed'));
 const behindCards = computed(() => cards.value.filter((card) => card.sectionKey === 'behind'));
 const flatCards = computed(() => cards.value);
 
 const sectionCards = computed(() => ([
   { key: 'due-today' as const, title: 'Due Today', tone: 'warning' as const, cards: dueTodayCards.value },
-  { key: 'current' as const, title: 'Current', tone: 'neutral' as const, cards: currentCards.value },
+  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, cards: inProgressCards.value },
+  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, cards: completedCards.value },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
 ]).filter((section) => section.cards.length));
 const bannerPills = computed(() => ([
   { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
+  { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: inProgressCards.value.length },
+  { key: 'completed' as const, title: 'Completed', tone: 'success' as const, count: completedCards.value.length },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
 ]));
 
@@ -1218,24 +1039,28 @@ const loggedTodayPercentageDots = computed(() => Math.max(0, Math.min(10, Math.f
 const sectionEnabled = computed(() => habitsSectionCollapse.value);
 const expandedBySection = {
   'due-today': dueTodayExpanded,
-  current: currentExpanded,
+  'in-progress': inProgressExpanded,
+  completed: completedExpanded,
   behind: behindExpanded
 } as const;
 
 function bannerToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
+    return 'border-[color:var(--habit-banner-success-outline)] bg-transparent text-highlighted';
   }
   if (tone === 'warning') {
-    return 'border-transparent bg-[var(--habit-pill-warning-bg)] text-[var(--ui-text)]';
+    return 'border-[color:var(--habit-banner-warning-outline)] bg-transparent text-highlighted';
   }
   if (tone === 'error') {
-    return 'border-transparent bg-[var(--journal-red-bg)] text-[var(--ui-text)]';
+    return 'border-[color:var(--habit-banner-error-outline)] bg-transparent text-highlighted';
   }
-  return 'border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] text-muted';
+  return 'border-[color:var(--habit-banner-neutral-outline)] bg-transparent text-highlighted';
 }
 
 function sectionHeaderClass(tone: HabitCardTone): string {
+  if (tone === 'success') {
+    return 'text-[var(--habit-mark-success)]';
+  }
   if (tone === 'warning') {
     return 'text-[var(--habit-mark-warning)]';
   }
@@ -1246,9 +1071,10 @@ function sectionHeaderClass(tone: HabitCardTone): string {
 }
 
 function sectionAccentClass(tone: HabitCardTone): string {
+  if (tone === 'success') return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
   if (tone === 'warning') return 'border-[color:var(--habit-count-warning-border)] bg-[color:var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]';
   if (tone === 'error') return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
-  return 'border-[color:var(--habit-count-neutral-border)] bg-[color:var(--habit-count-neutral-bg)] text-[var(--habit-count-neutral-text)]';
+  return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
 }
 
 watch(
@@ -1291,8 +1117,10 @@ watch(
 
 function sectionRefFor(key: HabitSectionKey) {
   if (key === 'due-today') return dueTodaySectionEl;
+  if (key === 'in-progress') return inProgressSectionEl;
+  if (key === 'completed') return completedSectionEl;
   if (key === 'behind') return behindSectionEl;
-  return currentSectionEl;
+  return inProgressSectionEl;
 }
 
 function setSectionEl(key: HabitSectionKey, el: Element | { $el?: Element | null } | null) {
@@ -1418,8 +1246,8 @@ function handleSaved() {
               <div class="w-px self-stretch bg-[color:var(--habit-banner-divider)]" />
 
               <div class="flex flex-col gap-3">
-                <div class="flex max-w-[34rem] flex-wrap items-center justify-center gap-15 px-2">
-                  <div class="flex items-center gap-2 text-highlighted">
+                <div class="grid justify-center gap-x-10 gap-y-4 px-2 sm:grid-cols-[auto_auto] sm:items-start">
+                  <div class="flex items-center gap-2 self-center text-highlighted">
                     <span class="flex flex-col pt-1 items-center text-[12px]  font-semibold uppercase tracking-[0.12em] transition duration-150">
                       Logged Today :
                     </span>
@@ -1429,7 +1257,7 @@ function handleSaved() {
                     </span>
                   </div>
 
-                  <div class="flex max-w-[14.5rem] flex-wrap items-center justify-center gap-2 ">
+                  <div class="grid grid-cols-2 items-start justify-start gap-2 self-start">
                     <button
                       v-for="section in bannerPills"
                       :key="section.key"

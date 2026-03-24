@@ -1,0 +1,132 @@
+import { z } from 'zod';
+import { dateKeySchema } from './appData';
+
+export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
+export const homeHabitBucketSchema = z.enum(['due-today', 'in-progress', 'completed', 'behind']);
+
+export const homeHabitSummaryItemSchema = z.object({
+  habitId: z.string().min(1),
+  title: z.string().min(1),
+  cadenceLabel: z.string().min(1),
+  streak: z.number().int().nonnegative(),
+  statusLabel: z.string().min(1),
+  statusTone: homeToneSchema,
+  bucket: homeHabitBucketSchema,
+  outlineTone: homeToneSchema,
+  progressFill: z.number().min(0).max(1),
+  progressLabel: z.string().min(1),
+  progressTone: homeToneSchema
+});
+
+export const homeHabitsSummarySchema = z.object({
+  totalCount: z.number().int().nonnegative(),
+  dueTodayCount: z.number().int().nonnegative(),
+  inProgressCount: z.number().int().nonnegative(),
+  completedCount: z.number().int().nonnegative(),
+  behindCount: z.number().int().nonnegative(),
+  dueToday: z.array(homeHabitSummaryItemSchema).default([]),
+  inProgress: z.array(homeHabitSummaryItemSchema).default([]),
+  completed: z.array(homeHabitSummaryItemSchema).default([]),
+  behind: z.array(homeHabitSummaryItemSchema).default([])
+});
+
+export const homeJournalCardSchema = z.object({
+  date: dateKeySchema,
+  weekdayLabel: z.string().min(1),
+  dateLabel: z.string().min(1),
+  color: z.enum(['red', 'yellow', 'green', 'neutral']),
+  summary: z.string().default(''),
+  journalEntry: z.string().nullable(),
+  mediaCount: z.number().int().nonnegative().default(0),
+  hasJournalEntry: z.boolean().default(false)
+});
+
+export const homeActivePhaseSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  startDate: dateKeySchema,
+  endDate: dateKeySchema.nullable(),
+  colorKey: z.string().min(1),
+  label: z.string().min(1)
+});
+
+export const resurfacingSourceKindSchema = z.enum([
+  'journal-day',
+  'media-day',
+  'milestone-event',
+  'phase-start',
+  'phase-end',
+  'habit-milestone'
+]);
+
+export const resurfacingLookbackKindSchema = z.enum([
+  'exact-year',
+  'exact-half-year',
+  'week-year',
+  'elapsed-anniversary'
+]);
+
+export const resurfacingLayoutKindSchema = z.enum([
+  'landscape-photo-snippet',
+  'portrait-photo-snippet',
+  'portrait-photo-long-text',
+  'long-text-only'
+]);
+
+export const resurfacingMediaSchema = z.object({
+  mediaId: z.string().min(1),
+  originalUrl: z.string().min(1),
+  thumbUrl: z.string().min(1),
+  aspect: z.enum(['portrait', 'landscape', 'square'])
+});
+
+export const resurfacingCardPayloadSchema = z.object({
+  candidateKey: z.string().min(1),
+  sourceKind: resurfacingSourceKindSchema,
+  sourceId: z.string().min(1),
+  sourceDate: dateKeySchema,
+  lookbackKind: resurfacingLookbackKindSchema,
+  dateLabel: z.string().min(1),
+  badge: z.string().min(1),
+  headline: z.string().min(1),
+  snippet: z.string().nullable(),
+  longText: z.string().nullable(),
+  supportingText: z.string().nullable(),
+  layout: resurfacingLayoutKindSchema,
+  media: resurfacingMediaSchema.nullable()
+});
+
+export const resurfacingCandidateSchema = z.object({
+  candidateKey: z.string().min(1),
+  sourceKind: resurfacingSourceKindSchema,
+  sourceId: z.string().min(1),
+  sourceDate: dateKeySchema,
+  exactDate: dateKeySchema.nullable(),
+  lookbackKind: resurfacingLookbackKindSchema,
+  score: z.number(),
+  sourceHash: z.string().min(1),
+  card: resurfacingCardPayloadSchema
+});
+
+export const homePayloadSchema = z.object({
+  forDate: dateKeySchema,
+  greetingName: z.string().nullable(),
+  journal: homeJournalCardSchema,
+  activePhase: homeActivePhaseSchema.nullable(),
+  habits: homeHabitsSummarySchema,
+  resurfacing: resurfacingCardPayloadSchema.nullable()
+});
+
+export type HomeTone = z.infer<typeof homeToneSchema>;
+export type HomeHabitBucket = z.infer<typeof homeHabitBucketSchema>;
+export type HomeHabitSummaryItem = z.infer<typeof homeHabitSummaryItemSchema>;
+export type HomeHabitsSummary = z.infer<typeof homeHabitsSummarySchema>;
+export type HomeJournalCard = z.infer<typeof homeJournalCardSchema>;
+export type HomeActivePhase = z.infer<typeof homeActivePhaseSchema>;
+export type ResurfacingSourceKind = z.infer<typeof resurfacingSourceKindSchema>;
+export type ResurfacingLookbackKind = z.infer<typeof resurfacingLookbackKindSchema>;
+export type ResurfacingLayoutKind = z.infer<typeof resurfacingLayoutKindSchema>;
+export type ResurfacingMedia = z.infer<typeof resurfacingMediaSchema>;
+export type ResurfacingCardPayload = z.infer<typeof resurfacingCardPayloadSchema>;
+export type ResurfacingCandidate = z.infer<typeof resurfacingCandidateSchema>;
+export type HomePayload = z.infer<typeof homePayloadSchema>;

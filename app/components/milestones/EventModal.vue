@@ -9,6 +9,11 @@ const props = defineProps<{
   event?: MilestoneEvent | null;
   phases: MilestonePhase[];
   defaultDate?: string | null;
+  defaultDraft?: {
+    title?: string;
+    eventDate?: string | null;
+    description?: string | null;
+  } | null;
 }>();
 
 const emit = defineEmits<{
@@ -45,7 +50,7 @@ const phaseOptions = computed(() => {
 });
 
 watch(
-  () => [props.open, props.mode, props.event?.id, props.defaultDate] as const,
+  () => [props.open, props.mode, props.event?.id, props.defaultDate, props.defaultDraft?.title, props.defaultDraft?.eventDate, props.defaultDraft?.description] as const,
   ([isOpen]) => {
     if (!isOpen) return;
     didAttemptSubmit.value = false;
@@ -60,10 +65,10 @@ watch(
       return;
     }
 
-    title.value = '';
-    eventDate.value = props.defaultDate ?? '';
+    title.value = props.defaultDraft?.title?.trim() ?? '';
+    eventDate.value = props.defaultDraft?.eventDate ?? props.defaultDate ?? '';
     colorKey.value = 'violet';
-    description.value = '';
+    description.value = props.defaultDraft?.description?.trim() ?? '';
     phaseId.value = null;
   },
   { immediate: true }
@@ -116,7 +121,11 @@ const handleDelete = () => {
 </script>
 
 <template>
-  <UModal v-model:open="open">
+  <UModal
+    v-model:open="open"
+    :title="mode === 'edit' ? 'Edit Memory' : 'New Memory'"
+    :description="mode === 'edit' ? 'Update the date, category, phase, and notes for this memory.' : 'Capture a new memory with a date, category, optional phase, and notes.'"
+  >
     <template #content>
       <UCard class="w-full max-w-xl">
         <template #header>
