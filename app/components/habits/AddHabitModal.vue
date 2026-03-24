@@ -229,6 +229,7 @@ const endDateModel = computed<string>({
 const saving = ref(false);
 const showValidation = ref(false);
 const focusedField = ref<string | null>(null);
+const duplicateTitleError = ref<string | null>(null);
 
 // Numeric helpers
 const clamp = (n: number, min = 0, max = Number.POSITIVE_INFINITY) => Math.min(Math.max(n, min), max);
@@ -692,6 +693,7 @@ watch([goalValue, measurementCategory], ([v]) => {
 	const toast = useToast();
 
 	const titleInvalid = computed(() => !title.value.trim());
+const titleHasError = computed(() => titleInvalid.value || !!duplicateTitleError.value);
 	const booleanCountInvalid = computed(() => {
 	  if (trackingMode.value !== 'boolean') return false;
 	  const count = toOptionalInt(frequencyCount.value);
@@ -847,12 +849,35 @@ watch(isDailyOncePerDay, (v) => {
   if (v) frequencyCount.value = 1;
 });
 
-	const handleSave = async () => {
-	  if (saving.value) return;
-	  showValidation.value = true;
-	  if (!canSave.value) {
-	    if (toast?.add) toast.add({ title: 'Missing required values', description: 'Please fill in the highlighted fields.', color: 'error' });
-	    return;
+watch(title, () => {
+  if (duplicateTitleError.value) duplicateTitleError.value = null;
+});
+
+const getErrorStatus = (error: any) =>
+  Number(error?.response?.status ?? error?.statusCode ?? error?.status ?? 0);
+
+const getErrorMessage = (error: any) => {
+  const rawData = error?.data;
+  if (typeof rawData === 'string' && rawData.trim()) return rawData.trim();
+
+  const responseDataMessage = error?.response?._data?.statusMessage;
+  if (typeof responseDataMessage === 'string' && responseDataMessage.trim()) return responseDataMessage.trim();
+
+  if (typeof error?.statusMessage === 'string' && error.statusMessage.trim()) return error.statusMessage.trim();
+  if (typeof error?.message === 'string' && error.message.trim()) return error.message.trim();
+  return '';
+};
+
+const isDuplicateTitleError = (error: any) =>
+  getErrorStatus(error) === 409 && /already exists/i.test(getErrorMessage(error));
+
+		const handleSave = async () => {
+		  if (saving.value) return;
+      duplicateTitleError.value = null;
+		  showValidation.value = true;
+		  if (!canSave.value) {
+		    if (toast?.add) toast.add({ title: 'Missing required values', description: 'Please fill in the highlighted fields.', color: 'error' });
+		    return;
 	  }
 	  saving.value = true;
 
@@ -948,28 +973,37 @@ watch(isDailyOncePerDay, (v) => {
     return;
   }
 
-  const isEditing = isEditMode.value && !!initialHabit.value;
-  const original = initialHabit.value;
-  const habitId = original?.id;
-  const applyScopeValue = configChangeRequiresScope.value ? applyScope.value : 'future';
+	  const isEditing = isEditMode.value && !!initialHabit.value;
+	  const original = initialHabit.value;
+	  const habitId = original?.id;
+	  const applyScopeValue = configChangeRequiresScope.value ? applyScope.value : 'future';
 
-  // Close immediately; persistence continues in background.
-  close();
-  resetForm();
-  saving.value = false;
-
-  const persistPromise = isEditing && habitId
-    ? updateHabit(habitId, parsed.data, { applyScope: applyScopeValue, original })
-    : persistHabit(parsed.data);
-
-  void persistPromise
-    .then(() => {
-    })
-    .catch((e: any) => {
+    try {
+      if (isEditing && habitId) {
+        await updateHabit(habitId, parsed.data, { applyScope: applyScopeValue, original });
+      } else {
+        await persistHabit(parsed.data);
+      }
+      close();
+      resetForm();
+    } catch (e: any) {
       console.error('[AddHabit] save failed', e);
-      if (toast?.add) toast.add({ title: 'Save failed', description: e?.data ?? e?.message ?? String(e), color: 'error' });
-    });
-};
+      if (isDuplicateTitleError(e)) {
+        duplicateTitleError.value = 'A habit with this name already exists.';
+        focusedField.value = 'title';
+        return;
+      }
+      if (toast?.add) {
+        toast.add({
+          title: 'Save failed',
+          description: getErrorMessage(e) || String(e),
+          color: 'error'
+        });
+      }
+    } finally {
+      saving.value = false;
+    }
+	};
 
 		function resetForm() {
 		  title.value = '';
@@ -996,12 +1030,13 @@ watch(isDailyOncePerDay, (v) => {
 	  endDate.value = null;
 	  applyScope.value = 'future';
 	  initialHabit.value = null;
-  initialMeasuredGoalSignature.value = '';
-  initialBooleanSignature.value = '';
-  initialGoalDirection.value = 'at-least';
-	  showValidation.value = false;
-	  focusedField.value = null;
-	}
+	  initialMeasuredGoalSignature.value = '';
+	  initialBooleanSignature.value = '';
+	  initialGoalDirection.value = 'at-least';
+		  showValidation.value = false;
+		  focusedField.value = null;
+    duplicateTitleError.value = null;
+		}
 </script>
 
 <template>
@@ -1025,23 +1060,26 @@ watch(isDailyOncePerDay, (v) => {
               <section class="pb-4 border-b border-default/20">
                 <div class="space-y-2.5">
                   <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary">Habit Name</div>
-                    <UInput
-                      v-model="title"
-                      size="lg"
-                      maxlength="60"
-                      class="w-full"
-                      :highlight="showInvalidHighlight('title', titleInvalid)"
-                      :color="showInvalidHighlight('title', titleInvalid) ? 'error' : undefined"
-                      autofocus
-                      @focusin="focusedField = 'title'"
-                      @focusout="focusedField = null"
-                    >
-                    <template #trailing>
-                      <span class="text-xs text-muted">{{ title.length }}/60</span>
-                    </template>
-                  </UInput>
+	                    <UInput
+	                      v-model="title"
+	                      size="lg"
+	                      maxlength="60"
+	                      class="w-full"
+	                      :highlight="showInvalidHighlight('title', titleInvalid) || !!duplicateTitleError"
+	                      :color="titleHasError ? 'error' : undefined"
+	                      autofocus
+	                      @focusin="focusedField = 'title'"
+	                      @focusout="focusedField = null"
+	                    >
+	                    <template #trailing>
+	                      <span class="text-xs text-muted">{{ title.length }}/60</span>
+	                    </template>
+	                  </UInput>
+                    <p v-if="duplicateTitleError" class="text-sm text-error">
+                      {{ duplicateTitleError }}
+                    </p>
 
-                  <div class="mt-4 flex flex-col gap-2">
+	                  <div class="mt-4 flex flex-col gap-2">
                     <div class="text-xs font-semibold uppercase tracking-[0.15em] text-primary leading-none">Description</div>
                     <UTextarea
                       v-model="description"

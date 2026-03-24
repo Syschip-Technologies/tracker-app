@@ -17,6 +17,14 @@ export const titleFontSchema = z.preprocess(
 );
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
+export const habitChartRangeModeSchema = z.enum(['recent', 'calendar']);
+export const habitChartRecentPresetSchema = z.enum(['1w', '1m', '3m', '6m', '1y', 'all']);
+export const habitChartModalPreferenceSchema = z.object({
+  mode: habitChartRangeModeSchema.default('recent'),
+  recentPreset: habitChartRecentPresetSchema.default('3m'),
+  calendarYear: z.number().int().min(1900).max(3000).nullable().default(null),
+  showGoalLine: z.boolean().default(true)
+});
 
 export const userPreferencesSchema = z.object({
   journalLayout: journalLayoutSchema.default('calendar'),
@@ -40,6 +48,7 @@ export const userPreferencesSchema = z.object({
   journalYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
   journalMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
   journalShowMonths: z.boolean().default(true),
+  habitChartModalByHabitId: z.record(z.string(), habitChartModalPreferenceSchema).default({}),
   // Internal: used for demo base dataset freshness/versioning; harmless for real users
   demoInternalVersion: z.number().int().default(0)
 });
@@ -53,4 +62,7 @@ export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
+export type HabitChartRangeMode = z.infer<typeof habitChartRangeModeSchema>;
+export type HabitChartRecentPreset = z.infer<typeof habitChartRecentPresetSchema>;
+export type HabitChartModalPreference = z.infer<typeof habitChartModalPreferenceSchema>;
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;

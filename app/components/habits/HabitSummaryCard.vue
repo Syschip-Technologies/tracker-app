@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import HabitProgressRing from '~/components/habits/HabitProgressRing.vue';
-import type { HabitCardTone, HabitCardSummary, HabitHistoryItem, HabitPeriodMarker } from '~/components/habits/habitCardModels';
+import type { HabitCardSummary, HabitHistoryItem, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -243,7 +243,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
     >
       <div class="flex h-full min-h-[13rem] flex-col gap-2">
         <div class="relative min-h-[2.75rem]">
-          <div class="flex min-h-[2.75rem] items-center justify-center px-[4rem] text-center">
+          <div class="flex min-h-[2.75rem] items-center justify-center pl-[4rem] pr-[5.5rem] text-center">
             <UTooltip
               v-if="titleInfoRows.length"
               :delay-duration="0"
@@ -538,14 +538,14 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
 @container (max-width: 420px) {
   .habit-title {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.2rem;
   }
 }
 
 @container (max-width: 360px) {
   .habit-title {
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.15rem;
   }
 }
