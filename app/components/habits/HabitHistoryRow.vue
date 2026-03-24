@@ -43,8 +43,6 @@ const tooltipUi = {
 } as const;
 
 function barTrackClassFor(item: HabitHistoryItem) {
-  if (item.isInactive) return 'bg-default/25';
-  // No neutral track fill per design: bars should read as colored fills only.
   return 'bg-transparent';
 }
 
@@ -82,9 +80,9 @@ const barWidth = computed(() => {
     class="pt-2"
     :class="showDivider ? 'border-t border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)]' : ''"
   >
-    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-      <div class="shrink-0 self-center">
-        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+    <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
+      <div class="shrink-0 self-center text-center">
+        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted leading-none">
           {{ label }}
         </p>
       </div>

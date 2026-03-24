@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
+import { parseDateKey } from '~/utils/dates';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -79,6 +80,8 @@ function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.c
 }
 
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+const dayDateTooltipFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const monthShortFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 
 const currentMarkers = computed<HabitPeriodMarker[]>(() => {
   if (currentProgress.value.layout !== 'single-day') return currentProgress.value.markers;
@@ -98,18 +101,25 @@ const currentMarkers = computed<HabitPeriodMarker[]>(() => {
   }];
 });
 
-const cycleColumns = computed(() => {
-  const count = currentMarkers.value.length;
-  if (count <= 7) return Math.max(count, 1);
-  if (count <= 14) return 7;
-  return 10;
+const currentRangeShort = computed(() => {
+  const markers = currentMarkers.value;
+  if (!markers.length) return '';
+  const startKey = markers[0]?.key;
+  const endKey = markers[markers.length - 1]?.key;
+  if (!startKey || !endKey) return '';
+
+  const start = parseDateKey(startKey);
+  const end = parseDateKey(endKey);
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
+  const endMonth = monthShortFormatter.format(end);
+  const startDay = start.getDate();
+  const endDay = end.getDate();
+
+  if (sameMonth) return `${startDay}-${endDay} ${endMonth}`;
+
+  const startMonth = monthShortFormatter.format(start);
+  return `${startDay} ${startMonth}-${endDay} ${endMonth}`;
 });
-
-const showWeekdayTileLabels = computed(() => currentMarkers.value.length <= 7);
-
-const cycleGridStyle = computed(() => ({
-  gridTemplateColumns: `repeat(${cycleColumns.value}, minmax(0, 1fr))`
-}));
 
 const centerDisplay = computed(() => {
   const config = props.summary.habit.currentConfig;
@@ -211,9 +221,15 @@ const cardFillStyle = computed(() => {
         ? 'var(--journal-red-bg)'
         : 'var(--ui-border)';
 
+  const fillColor = `color-mix(in srgb, ${accent} 34%, transparent)`;
+  const edgeColor = `color-mix(in srgb, ${accent} 62%, transparent)`;
+  const isPartial = heightPercent > 0 && heightPercent < 100;
+
   return {
     height: `${heightPercent}%`,
-    backgroundColor: `color-mix(in srgb, ${accent} 38%, transparent)`
+    backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${accent} 28%, transparent) 0%, ${fillColor} 55%, color-mix(in srgb, ${accent} 40%, transparent) 100%)`,
+    borderTop: isPartial ? `1px solid ${edgeColor}` : '0px',
+    boxShadow: isPartial ? `0 -10px 20px -18px ${edgeColor}` : 'none'
   } as const;
 });
 
@@ -264,6 +280,23 @@ const markerTooltipText = (marker: HabitPeriodMarker) => {
   return marker.dateLabel || marker.label;
 };
 
+const tileTooltipUi = {
+  content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[22rem]',
+  text: 'block whitespace-normal break-words leading-4'
+} as const;
+
+function markerTooltipTitle(marker: HabitPeriodMarker) {
+  try {
+    return dayDateTooltipFormatter.format(parseDateKey(marker.key));
+  } catch {
+    return marker.dateLabel || marker.label;
+  }
+}
+
+function markerTooltipDetail(marker: HabitPeriodMarker) {
+  return marker.tooltip || marker.dateLabel || '';
+}
+
 const markerShellClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive) return 'border-dashed border-default/70 bg-default/30 text-muted';
   if (marker.tone === 'success') {
@@ -309,7 +342,7 @@ const markerFillClass = (marker: HabitPeriodMarker) => {
 
 const cycleTileClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'bg-[color-mix(in srgb,var(--ui-border) 12%,transparent)] text-muted';
+    return 'bg-[color-mix(in srgb,var(--ui-border) 14%,transparent)] text-muted';
   }
   if (marker.tone === 'success') {
     return 'bg-[color-mix(in_srgb,var(--journal-green-bg)_62%,var(--ui-bg))] text-[var(--journal-green-text)]';
@@ -344,17 +377,10 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       :style="cardFillStyle"
     />
 
-    <div
-      v-if="summary.sectionKey === 'due-today'"
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 opacity-90"
-      style="background-image: linear-gradient(90deg, color-mix(in srgb, var(--journal-yellow-bg) 88%, transparent) 0%, transparent 72%);"
-    />
-
     <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
       <header class="flex items-center justify-between gap-3 px-[0.4rem] pb-1.5 pt-[0.4rem]">
         <div class="flex min-w-0 items-center gap-3">
-          <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--ui-bg-muted))]">
+          <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl">
             <UIcon :name="summary.iconName" class="size-5 text-primary" />
           </div>
 
@@ -387,6 +413,19 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           >
             {{ summary.title }}
           </h2>
+
+          <UTooltip
+            v-if="summary.sectionKey === 'due-today'"
+            text="Due today"
+            :delay-duration="0"
+            :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+          >
+            <UIcon
+              name="i-lucide-alarm-clock"
+              class="size-4 shrink-0 text-[var(--habit-mark-warning)]"
+              aria-label="Due today"
+            />
+          </UTooltip>
         </div>
 
         <div class="flex items-center gap-1.5" @click.stop>
@@ -419,69 +458,6 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       </header>
 
       <div class="flex flex-1 flex-col px-[0.45rem] pb-[0.45rem]">
-        <div v-if="currentProgress.layout !== 'single-day'" class="mt-1 flex items-center gap-3">
-          <div class="min-w-0 flex-1">
-            <div
-              v-if="currentMarkers.length <= 7"
-              class="flex items-center justify-center gap-1"
-              >
-                <UTooltip
-                  v-for="marker in currentMarkers"
-                  :key="marker.key"
-                  :text="markerTooltipText(marker)"
-                  :delay-duration="0"
-                  :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-                >
-                  <button
-                    v-if="!marker.isFuture && !marker.isInactive"
-                    type="button"
-                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
-                    @click="emit('open', summary.habit.id, marker.key)"
-                  >
-                    {{ marker.label.slice(0, 1) }}
-                  </button>
-
-                  <div
-                    v-else
-                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] opacity-70"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
-                  >
-                    {{ marker.label.slice(0, 1) }}
-                  </div>
-                </UTooltip>
-            </div>
-
-            <div
-              v-else
-              class="grid grid-rows-2 gap-1"
-              :style="{ gridTemplateColumns: `repeat(${Math.ceil(currentMarkers.length / 2)}, minmax(0, 1fr))` }"
-            >
-              <UTooltip
-                v-for="marker in currentMarkers"
-                :key="marker.key"
-                :text="markerTooltipText(marker)"
-                :delay-duration="0"
-                :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-              >
-                <button
-                  v-if="!marker.isFuture && !marker.isInactive"
-                  type="button"
-                  class="h-[1.05rem] w-full rounded-[0.25rem] ring-1 ring-inset ring-default/45 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                  :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : '']"
-                  @click="emit('open', summary.habit.id, marker.key)"
-                />
-
-                <div
-                  v-else
-                  class="h-[1.05rem] w-full rounded-[0.25rem] ring-1 ring-inset ring-default/45 opacity-70"
-                  :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : '']"
-                />
-              </UTooltip>
-            </div>
-          </div>
-        </div>
-
         <div class="group/status relative flex flex-1 items-center justify-center py-2">
           <div class="text-center transition duration-200 ease-out group-hover/status:opacity-0 group-hover/status:-translate-y-1 group-focus-within/status:opacity-0 group-focus-within/status:-translate-y-1">
             <div class="inline-flex items-end justify-center gap-1">
@@ -511,6 +487,91 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                 Today
               </span>
             </UButton>
+          </div>
+        </div>
+
+        <div v-if="currentProgress.layout !== 'single-day'" class="mt-1">
+          <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
+            <div class="shrink-0 text-center">
+              <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted leading-none">
+                Current
+              </p>
+              <p class="mt-0.5 text-[11px] font-semibold leading-none text-muted tabular-nums">
+                {{ currentRangeShort }}
+              </p>
+            </div>
+
+            <div class="min-w-0">
+              <div
+                v-if="currentMarkers.length <= 7"
+                class="flex min-w-0 items-center justify-end gap-1"
+              >
+                <UTooltip
+                  v-for="marker in currentMarkers"
+                  :key="marker.key"
+                  :text="markerTooltipText(marker)"
+                  :delay-duration="0"
+                  :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                >
+                  <button
+                    v-if="!marker.isFuture && !marker.isInactive"
+                    type="button"
+                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
+                    @click="emit('open', summary.habit.id, marker.key)"
+                  >
+                    {{ marker.label.slice(0, 1) }}
+                  </button>
+
+                  <div
+                    v-else
+                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
+                  >
+                    {{ marker.label.slice(0, 1) }}
+                  </div>
+                </UTooltip>
+              </div>
+
+              <div
+                v-else
+                class="grid min-w-0 grid-rows-2 gap-1"
+                :style="{ gridTemplateColumns: `repeat(${Math.ceil(currentMarkers.length / 2)}, minmax(0, 1fr))` }"
+              >
+                <UTooltip
+                  v-for="marker in currentMarkers"
+                  :key="marker.key"
+                  :delay-duration="0"
+                  :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                  :ui="tileTooltipUi"
+                >
+                  <template #content>
+                    <div class="flex flex-col gap-1 text-xs">
+                      <p class="font-medium text-highlighted">
+                        {{ markerTooltipTitle(marker) }}
+                      </p>
+                      <p class="text-muted">
+                        {{ markerTooltipDetail(marker) }}
+                      </p>
+                    </div>
+                  </template>
+
+                  <button
+                    v-if="!marker.isFuture && !marker.isInactive"
+                    type="button"
+                    class="h-[1.05rem] w-full rounded-[0.25rem] ring-1 ring-inset ring-default/45 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : '']"
+                    @click="emit('open', summary.habit.id, marker.key)"
+                  />
+
+                  <div
+                    v-else
+                    class="h-[1.05rem] w-full rounded-[0.25rem] ring-1 ring-inset ring-default/45 opacity-80"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : '']"
+                  />
+                </UTooltip>
+              </div>
+            </div>
           </div>
         </div>
 
