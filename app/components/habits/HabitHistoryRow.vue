@@ -87,8 +87,7 @@ function selectItem(key: string) {
 
       <div
         v-if="variant === 'bars'"
-        class="flex min-w-0 items-end gap-1.5 pl-1"
-        :class="compactHistory ? 'justify-end' : 'justify-between'"
+        class="flex min-w-0 items-end justify-end gap-[2px] pl-1"
       >
         <UTooltip
           v-for="item in items"
@@ -110,17 +109,17 @@ function selectItem(key: string) {
 
           <button
             type="button"
-            class="flex h-8 w-3 items-end rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="flex h-8 w-[min(14%,0.9rem)] shrink-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
             :aria-label="item.label"
             @click.stop="selectItem(item.key)"
           >
             <div
-              class="relative flex h-full w-full items-end overflow-hidden rounded-full border border-transparent"
+              class="relative flex h-full w-full items-end overflow-hidden rounded-sm border border-transparent"
               :class="[barTrackClassFor(item), selectionClassFor(item)]"
             >
               <div
-                class="w-full rounded-full transition-[height] duration-200"
+                class="w-full rounded-sm transition-[height] duration-200"
                 :class="barFillClassFor(item)"
                 :style="{ height: barHeightFor(item) }"
               />
@@ -154,13 +153,13 @@ function selectItem(key: string) {
 
           <button
             type="button"
-            class="rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
             :aria-label="item.label"
             @click.stop="selectItem(item.key)"
           >
             <div
-              class="flex size-3 items-center justify-center rounded-full border"
+              class="flex h-2.5 w-2.5 items-center justify-center border"
               :class="[toneClassFor(item), selectionClassFor(item)]"
             />
           </button>
