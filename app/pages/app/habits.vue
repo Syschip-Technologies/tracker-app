@@ -1260,7 +1260,7 @@ function handleSaved() {
           <UCard
             :ui="{
               root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
-              body: 'px-4 py-3 sm:px-5 sm:py-3.5'
+              body: 'px-4 py-2.5 sm:px-5 sm:py-3'
             }"
           >
             <div class="space-y-3.5">
@@ -1270,13 +1270,12 @@ function handleSaved() {
                   <span class="text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
                 </div>
 
-                <div class="flex min-h-[3.55rem] shrink-0 items-center gap-2.5 sm:pr-1">
-                  <span class="h-8 w-1 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_72%,transparent)]" />
+                <div class="shrink-0 sm:pr-1">
                   <div class="space-y-0.5">
-                    <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_66%,var(--ui-text-muted))]">Logged Today</span>
+                    <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Logged Today</span>
                     <div class="flex items-baseline gap-1.5">
-                      <span class="text-[1.22rem] font-semibold leading-none tracking-tight text-highlighted">{{ loggedTodayCount }}</span>
-                      <span class="text-[0.95rem] font-medium leading-none text-muted">/ {{ loggedTodayTotal }}</span>
+                      <span class="text-[1.35rem] font-semibold leading-none tracking-tight text-highlighted">{{ loggedTodayCount }}</span>
+                      <span class="text-[1.05rem] font-medium leading-none text-muted">/ {{ loggedTodayTotal }}</span>
                       <span class="text-[11px] font-medium leading-4 text-muted">entries</span>
                     </div>
                   </div>
@@ -1287,7 +1286,7 @@ function handleSaved() {
                     v-for="section in bannerPills"
                     :key="section.key"
                     type="button"
-                    class="flex min-h-[3.65rem] w-full items-center rounded-[1.15rem] border px-2.5 py-1 text-left transition duration-150 sm:w-[7.55rem]"
+                    class="flex w-full items-center rounded-[1.15rem] border px-2.5 py-0.5 text-left transition duration-150 sm:w-[7.55rem]"
                     :class="[
                       bannerCardToneClass(section.tone),
                       sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-85'
@@ -1296,7 +1295,7 @@ function handleSaved() {
                     @click="scrollToSection(section.key)"
                   >
                     <div class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.25">
-                      <span class="max-w-[4.15rem] whitespace-normal text-[10px] font-semibold uppercase leading-[1.0] tracking-[0.14em] text-muted">
+                      <span class="max-w-[4.15rem] whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
                         {{ section.title }}
                       </span>
                       <span class="text-[1.18rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
