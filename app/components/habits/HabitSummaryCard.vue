@@ -231,7 +231,8 @@ const cardFillStyle = computed(() => {
 
   return {
     height: `${heightPercent}%`,
-    backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${accent} 28%, transparent) 0%, ${fillColor} 55%, color-mix(in srgb, ${accent} 40%, transparent) 100%)`,
+    // A subtle highlight band at the top edge makes partial fills read as a "liquid level".
+    backgroundImage: `linear-gradient(180deg, ${edgeColor} 0%, ${fillColor} 18%, color-mix(in srgb, ${accent} 40%, transparent) 100%)`,
     borderTop: isPartial ? `1px solid ${edgeColor}` : '0px',
     boxShadow: isPartial ? `0 -10px 20px -18px ${edgeColor}` : 'none'
   } as const;
@@ -371,7 +372,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `relative overflow-hidden rounded-[1.8rem] border shadow-sm ${cardClass}`,
+      root: `relative aspect-[10/11] overflow-hidden rounded-[1.25rem] border shadow-sm ${cardClass}`,
       body: 'p-0',
     }"
   >
@@ -381,7 +382,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       :style="cardFillStyle"
     />
 
-    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
+    <article class="habit-card relative z-10 flex h-full flex-col">
       <header class="flex items-center justify-between gap-3 px-[0.4rem] pb-1.5 pt-[0.4rem]">
         <div class="flex min-w-0 items-center gap-3">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl">
@@ -424,11 +425,13 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             :delay-duration="0"
             :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
           >
-            <UIcon
-              name="i-lucide-alarm-clock"
-              class="size-4 shrink-0 text-[var(--habit-mark-warning)]"
-              aria-label="Due today"
-            />
+            <span class="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--habit-mark-warning)]">
+              <span aria-hidden="true" class="relative inline-flex size-2">
+                <span class="absolute inset-0 rounded-full bg-[color-mix(in srgb,var(--journal-yellow-bg) 60%,transparent)]" />
+                <span class="absolute inset-0 rounded-full ring-1 ring-inset ring-[color-mix(in srgb,var(--journal-yellow-bg) 88%,transparent)]" />
+              </span>
+              Due
+            </span>
           </UTooltip>
         </div>
 
@@ -461,9 +464,9 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
         </div>
       </header>
 
-      <div class="flex flex-1 flex-col px-[0.45rem] pb-[0.45rem]">
+      <div class="flex flex-1 flex-col px-[0.35rem] pb-[0.35rem]">
         <div class="group/status relative flex flex-1 items-center justify-center py-2">
-          <div class="text-center transition duration-200 ease-out group-hover/status:opacity-0 group-hover/status:-translate-y-1 group-focus-within/status:opacity-0 group-focus-within/status:-translate-y-1">
+          <div class="center-label text-center transition duration-220 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-6 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-6">
             <div class="inline-flex items-end justify-center gap-1">
               <span class="max-w-full whitespace-pre-line text-[2.15rem] font-semibold leading-none tracking-tight" :class="centerToneClass">
                 {{ centerPrimaryParts.main }}
@@ -481,7 +484,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <UButton
               color="primary"
               size="sm"
-              class="pointer-events-auto size-[4.1rem] justify-center rounded-full px-0 py-0 text-center font-semibold shadow-[0_14px_32px_rgba(99,102,241,0.22)] transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
+              class="pointer-events-auto size-[4.1rem] justify-center rounded-full px-0 py-0 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
               @click="emit('open', summary.habit.id)"
             >
               <span class="block text-xs leading-[0.95rem]">
@@ -497,10 +500,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
         <div v-if="currentProgress.layout !== 'single-day'" class="mt-1">
           <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
             <div class="shrink-0 text-center">
-              <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted leading-none">
-                Current
-              </p>
-              <p class="mt-0.5 text-[11px] font-semibold leading-none text-muted tabular-nums">
+              <p class="text-[11px] font-semibold leading-none text-muted tabular-nums">
                 {{ currentRangeShort }}
               </p>
             </div>
@@ -508,7 +508,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <div class="min-w-0">
               <div
                 v-if="currentMarkers.length <= 7"
-                class="flex min-w-0 items-center justify-end gap-1"
+                class="flex min-w-0 items-center justify-start gap-1"
               >
                 <UTooltip
                   v-for="marker in currentMarkers"
@@ -597,6 +597,27 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <style scoped>
 .habit-card {
   container-type: inline-size;
+}
+
+.center-label {
+  animation: habitCenterSlideIn 220ms ease-out both;
+}
+
+/* On hover-out, re-run a slide-in-from-top so the label returns in the same direction (downward). */
+.group\/status:hover .center-label,
+.group\/status:focus-within .center-label {
+  animation: none;
+}
+
+@keyframes habitCenterSlideIn {
+  from {
+    transform: translateY(-0.75rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .habit-title {
