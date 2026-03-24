@@ -1259,26 +1259,26 @@ function handleSaved() {
         <div class="flex justify-center pb-5">
           <UCard
             :ui="{
-              root: 'w-full max-w-[72rem] overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
-              body: 'px-4 py-4 sm:px-5 sm:py-5'
+              root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              body: 'px-4 py-3.5 sm:px-5 sm:py-4'
             }"
           >
-            <div class="space-y-4">
-              <div class="flex flex-col gap-2.5 lg:flex-row lg:items-stretch">
-                <div class="grid min-h-[5.15rem] min-w-[8.5rem] grid-rows-[auto_1fr] rounded-[1.35rem] border border-[color:var(--habit-banner-divider)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_92%,var(--ui-bg))] px-4 py-3">
-                  <span class="border-b border-[color:color-mix(in_srgb,var(--habit-banner-divider)_82%,transparent)] pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Habits</span>
-                  <span class="flex items-center pt-2 text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
+            <div class="space-y-3.5">
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                <div class="flex shrink-0 flex-col justify-center gap-1.5 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:min-w-[9.75rem] sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Habits</span>
+                  <span class="text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
                 </div>
 
-                <div class="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-[minmax(8.75rem,1.05fr)_repeat(4,minmax(6.5rem,1fr))]">
-                  <div class="grid min-h-[5.15rem] grid-rows-[auto_1fr] rounded-[1.35rem] border border-[color:color-mix(in_srgb,var(--ui-primary)_22%,var(--habit-banner-divider))] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_84%,var(--ui-primary)_9%)] px-4 py-3">
-                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_64%,var(--ui-text-muted))]">Logged Today</span>
-                    <div class="flex items-center justify-between gap-3 pt-2">
-                      <div class="text-[1.45rem] font-semibold leading-none tracking-tight text-highlighted">
-                        {{ loggedTodayCount }}
-                        <span class="text-base text-muted">/ {{ loggedTodayTotal }}</span>
-                      </div>
-                      <span class="text-[11px] font-medium leading-4 text-muted">Entries</span>
+                <div class="flex flex-1 flex-wrap items-stretch gap-2">
+                  <div class="flex min-h-[4.1rem] min-w-[8.35rem] items-center justify-between gap-1.5 rounded-[1.15rem] border border-[color:color-mix(in_srgb,var(--ui-primary)_24%,var(--habit-banner-divider))] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--habit-banner-bg)_80%,var(--ui-primary)_11%),color-mix(in_srgb,var(--habit-banner-bg)_92%,var(--ui-bg)))] px-3 py-1.5">
+                    <div class="space-y-1">
+                      <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_66%,var(--ui-text-muted))]">Logged Today</span>
+                      <span class="block text-[11px] font-medium leading-4 text-muted">Entries</span>
+                    </div>
+                    <div class="text-[1.35rem] font-semibold leading-none tracking-tight text-highlighted">
+                      {{ loggedTodayCount }}
+                      <span class="text-base text-muted">/ {{ loggedTodayTotal }}</span>
                     </div>
                   </div>
 
@@ -1286,7 +1286,7 @@ function handleSaved() {
                     v-for="section in bannerPills"
                     :key="section.key"
                     type="button"
-                    class="flex min-h-[5.15rem] items-center rounded-[1.35rem] border px-3.5 py-2.5 text-left transition duration-150"
+                    class="flex min-h-[4.1rem] min-w-[6.25rem] items-center rounded-[1.15rem] border px-2.25 py-1.5 text-left transition duration-150"
                     :class="[
                       bannerCardToneClass(section.tone),
                       sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-85'
@@ -1294,17 +1294,17 @@ function handleSaved() {
                     :disabled="!sectionEnabled || !section.count"
                     @click="scrollToSection(section.key)"
                   >
-                    <div class="flex w-full items-center justify-between gap-3">
-                      <span class="max-w-[4.4rem] whitespace-normal text-[10px] font-semibold uppercase leading-[1.15] tracking-[0.17em] text-muted">
+                    <div class="flex w-full items-center justify-between gap-1.5">
+                      <span class="max-w-[3.25rem] whitespace-normal text-[10px] font-semibold uppercase leading-[1.02] tracking-[0.145em] text-muted">
                         {{ section.title }}
                       </span>
-                      <span class="text-[1.4rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                      <span class="text-[1.22rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
                     </div>
                   </button>
                 </div>
               </div>
 
-              <div class="border-t border-[color:var(--habit-banner-divider)] pt-4">
+              <div class="border-t border-[color:var(--habit-banner-divider)] pt-3">
                 <div class="flex items-center justify-center gap-3">
                   <UTooltip
                     v-if="useLoggedTodayFallback && loggedTodayTotal"
