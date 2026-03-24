@@ -372,7 +372,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `relative overflow-hidden rounded-[1.8rem] border shadow-sm ${cardClass}`,
+      root: `relative overflow-hidden rounded-[1.8rem] border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
       body: 'p-0',
     }"
   >
@@ -425,13 +425,11 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             :delay-duration="0"
             :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
           >
-            <span class="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--habit-mark-warning)]">
-              <span aria-hidden="true" class="relative inline-flex size-2">
-                <span class="absolute inset-0 rounded-full bg-[color-mix(in srgb,var(--journal-yellow-bg) 60%,transparent)]" />
-                <span class="absolute inset-0 rounded-full ring-1 ring-inset ring-[color-mix(in srgb,var(--journal-yellow-bg) 88%,transparent)]" />
-              </span>
-              Due
-            </span>
+            <UIcon
+              name="i-lucide-alarm-clock"
+              class="size-4 shrink-0 text-[var(--habit-mark-warning)]"
+              aria-label="Due today"
+            />
           </UTooltip>
         </div>
 
@@ -466,7 +464,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
       <div class="flex flex-1 flex-col px-[0.35rem] pb-[0.35rem]">
         <div class="group/status relative flex flex-1 items-center justify-center py-2">
-          <div class="center-label text-center transition duration-220 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-6 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-6">
+          <div class="center-label text-center transition duration-350 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-7 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-7">
             <div class="inline-flex items-end justify-center gap-1">
               <span class="max-w-full whitespace-pre-line text-[2.15rem] font-semibold leading-none tracking-tight" :class="centerToneClass">
                 {{ centerPrimaryParts.main }}
@@ -480,7 +478,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             </div>
           </div>
 
-          <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-200 ease-out group-hover/status:opacity-100 group-hover/status:translate-y-0 group-focus-within/status:opacity-100">
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-350 ease-out group-hover/status:opacity-100 group-hover/status:translate-y-0 group-focus-within/status:opacity-100">
             <UButton
               color="primary"
               size="sm"
@@ -508,7 +506,8 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <div class="min-w-0">
               <div
                 v-if="currentMarkers.length <= 7"
-                class="flex min-w-0 items-center justify-start gap-1"
+                class="grid min-w-0 gap-px"
+                :style="{ gridTemplateColumns: `repeat(${Math.max(currentMarkers.length, 1)}, minmax(0, 1fr))` }"
               >
                 <UTooltip
                   v-for="marker in currentMarkers"
@@ -520,7 +519,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
                     @click="emit('open', summary.habit.id, marker.key)"
                   >
@@ -529,7 +528,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
                   <div
                     v-else
-                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
                     :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
                   >
                     {{ marker.label.slice(0, 1) }}
@@ -539,7 +538,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
               <div
                 v-else
-                class="grid min-w-0 grid-rows-2 gap-1"
+                class="grid min-w-0 grid-rows-2 gap-px"
                 :style="{ gridTemplateColumns: `repeat(${Math.ceil(currentMarkers.length / 2)}, minmax(0, 1fr))` }"
               >
                 <UTooltip
@@ -600,7 +599,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 }
 
 .center-label {
-  animation: habitCenterSlideIn 220ms ease-out both;
+  animation: habitCenterSlideIn 350ms ease-out both;
 }
 
 /* On hover-out, re-run a slide-in-from-top so the label returns in the same direction (downward). */

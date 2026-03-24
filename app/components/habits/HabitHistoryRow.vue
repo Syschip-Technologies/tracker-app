@@ -47,6 +47,7 @@ function barTrackClassFor(item: HabitHistoryItem) {
 }
 
 function barFillClassFor(item: HabitHistoryItem) {
+  if (item.isCurrent) return 'bg-transparent';
   if (item.isUndecided) return 'bg-primary';
   if (item.tone === 'success') return 'bg-[var(--journal-green-bg)]';
   if (item.tone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
@@ -56,6 +57,7 @@ function barFillClassFor(item: HabitHistoryItem) {
 }
 
 function barHeightFor(item: HabitHistoryItem) {
+  if (item.isCurrent) return '0%';
   if (item.isInactive) return '12%';
   if (item.isUndecided) return '32%';
   const ring = item.progress.ring;
@@ -64,15 +66,15 @@ function barHeightFor(item: HabitHistoryItem) {
   return `${Math.max(12, Math.round(visible * 100))}%`;
 }
 
+function barShellClassFor(item: HabitHistoryItem) {
+  if (item.isCurrent) return 'border border-primary/70';
+  return '';
+}
+
 function selectItem(key: string) {
   if (!props.interactive) return;
   emit('select', key);
 }
-
-const barWidth = computed(() => {
-  const count = props.items.length || 1;
-  return `calc(100% / ${count})`;
-});
 </script>
 
 <template>
@@ -82,14 +84,14 @@ const barWidth = computed(() => {
   >
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
-        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted leading-none">
+        <p class="text-[11px] font-semibold leading-none text-muted">
           {{ label }}
         </p>
       </div>
 
       <div
         v-if="variant === 'bars'"
-        class="flex min-w-0 items-end justify-end gap-[1px] pl-1"
+        class="flex min-w-0 flex-1 items-end justify-stretch gap-px"
       >
         <UTooltip
           v-for="item in items"
@@ -111,17 +113,17 @@ const barWidth = computed(() => {
 
           <button
             type="button"
-            class="flex h-8 shrink-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="flex h-8 min-w-0 flex-1 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
             :aria-label="item.label"
             @click.stop="selectItem(item.key)"
-            :style="{ width: barWidth }"
           >
             <div
               class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none"
-              :class="[barTrackClassFor(item), selectionClassFor(item)]"
+              :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
             >
               <div
+                v-if="!item.isCurrent"
                 class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
                 :class="barFillClassFor(item)"
                 :style="{ height: barHeightFor(item) }"
