@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
-import { parseDateKey } from '~/utils/dates';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -56,6 +55,11 @@ const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
   return raw.includes('most') ? 'at-most' : 'at-least';
 };
+
+function parseDateKey(dateKey: string): Date {
+  const [year, month, day] = String(dateKey || '').split('-').map((value) => Number.parseInt(value, 10));
+  return new Date(year || 1970, (month || 1) - 1, day || 1);
+}
 
 function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.currentConfig>): string {
   if (config.trackingMode === 'boolean' && config.boolean) {
