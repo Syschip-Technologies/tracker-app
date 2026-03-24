@@ -105,9 +105,9 @@ const sectionToneMap: Record<SectionKey, {
 
 const tileShellClass = (item: HomeHabitSummaryItem) => {
   if (item.bucket === 'in-progress') {
-    return 'border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
+    return 'border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] shadow-[0_14px_28px_-22px_rgb(15_23_42_/_0.16)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_18%,transparent)]';
   }
-  return 'border border-transparent ring-2 ring-inset bg-[var(--habit-glass-neutral-bg)]';
+  return 'border border-transparent ring-1 ring-inset bg-[var(--habit-glass-neutral-bg)] shadow-[0_14px_28px_-22px_rgb(15_23_42_/_0.16)]';
 };
 
 const tileShellStyle = (item: HomeHabitSummaryItem) => {
@@ -240,7 +240,7 @@ const pillStyle = (key: SectionKey) => {
                 v-for="item in section.items"
                 :key="item.habitId"
                 type="button"
-                class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+                class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_18px_34px_-22px_rgb(15_23_42_/_0.20)]"
                 :class="tileShellClass(item)"
                 :style="tileShellStyle(item)"
                 @click="emit('openHabitDay', item.habitId)"
