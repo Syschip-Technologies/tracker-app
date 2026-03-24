@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
-import HabitProgressRing from '~/components/habits/HabitProgressRing.vue';
-import type { HabitCardSummary, HabitHistoryItem, HabitPeriodMarker } from '~/components/habits/habitCardModels';
+import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -19,7 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
-  const baseSurface = 'bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))]';
+  const baseSurface = 'bg-[color:color-mix(in_srgb,var(--ui-bg)_94%,var(--ui-bg-muted))]';
   if (props.summary.outlineTone === 'success') {
     return `border-transparent ring-2 ring-inset ring-[var(--habit-glass-success-border)] ${baseSurface}`;
   }
@@ -44,62 +43,8 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
   }
 ]]);
 
-const historyItems = computed(() => props.summary.historyItems);
-const defaultHistoryKey = computed(() => historyItems.value.find((item) => item.isCurrent)?.key || historyItems.value.at(-1)?.key || '');
-const activeHistoryKey = ref('');
-
-watch(
-  historyItems,
-  (items) => {
-    if (!items.length) {
-      activeHistoryKey.value = '';
-      return;
-    }
-    if (items.some((item) => item.key === activeHistoryKey.value)) return;
-    activeHistoryKey.value = defaultHistoryKey.value;
-  },
-  { immediate: true }
-);
-
-const activeHistoryIndex = computed(() => {
-  const index = historyItems.value.findIndex((item) => item.key === activeHistoryKey.value);
-  return index >= 0 ? index : Math.max(historyItems.value.length - 1, 0);
-});
-const activeHistoryItem = computed<HabitHistoryItem | null>(() => historyItems.value[activeHistoryIndex.value] || null);
-const activeProgress = computed(() => activeHistoryItem.value?.progress || props.summary.progress);
-const isSingleDayLayout = computed(() => activeProgress.value.layout === 'single-day');
 const showStreak = computed(() => props.showStreakPill !== false && props.summary.streak > 0);
-const activeHistoryLabel = computed(() => activeHistoryItem.value?.label || activeProgress.value.rangeLabel);
-const activeDateKey = computed(() => {
-  const key = activeHistoryItem.value?.key || '';
-  return key.includes(':') ? undefined : key;
-});
-const periodContainsToday = computed(() => historyItems.value.some((item) => item.key === activeHistoryKey.value && item.isCurrent));
-const dailyWeekdayLabel = computed(() => {
-  if (!activeDateKey.value) return '';
-  const [y = '1970', m = '1', d = '1'] = activeDateKey.value.split('-');
-  const date = new Date(Date.UTC(Number.parseInt(y, 10), Number.parseInt(m, 10) - 1, Number.parseInt(d, 10)));
-  const day = date.getUTCDay(); // Sun=0..Sat=6
-  const isoIndex = (day + 6) % 7; // Mon=0..Sun=6
-  const labels = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-  return labels[isoIndex] ?? '';
-});
-const dailyActionLabel = computed(() => {
-  if (!isSingleDayLayout.value) return props.summary.primaryActionLabel;
-  if (periodContainsToday.value) return props.summary.primaryActionLabel;
-  if (!activeDateKey.value) return props.summary.primaryActionLabel;
-  const [, month, day] = activeDateKey.value.split('-');
-  return `Log ${Number(day)}/${Number(month)}`;
-});
-const showPrimaryAction = computed(() => {
-  if (isSingleDayLayout.value) return true;
-  return periodContainsToday.value;
-});
-const titleInfoRows = computed(() => {
-  const rows = [props.summary.cadenceLabel];
-  if (props.summary.description) rows.push(`Description: ${props.summary.description}`);
-  return rows.filter(Boolean);
-});
+
 const titleTextClass = computed(() => {
   const length = props.summary.title.trim().length;
   if (length >= 38) return 'habit-title--xs';
@@ -107,40 +52,13 @@ const titleTextClass = computed(() => {
   if (length >= 22) return 'habit-title--md';
   return '';
 });
-const canSelectOlder = computed(() => activeHistoryIndex.value > 0);
-const canSelectNewer = computed(() => activeHistoryIndex.value < historyItems.value.length - 1);
 
-const tileCount = computed(() => activeProgress.value.markers.length);
-const longWindowTiles = computed(() =>
-  !isSingleDayLayout.value
-  && activeProgress.value.layout === 'day-tiles'
-  && tileCount.value > 7
-);
-const dayTileColumns = computed(() => {
-  const count = tileCount.value;
-  if (count <= 7) return 4;
-  // Keep cadence windows compact and predictable: max 7 tiles per row.
-  return 7;
-});
-const dayTileRows = computed(() => Math.max(1, Math.ceil(tileCount.value / dayTileColumns.value)));
-const longWindowTileAreaRem = 5;
-const longWindowMinTileRowRem = 1.15;
-const longWindowRowHeightRem = computed(() => longWindowTileAreaRem / dayTileRows.value);
-const renderLongWindowAsTiles = computed(() =>
-  longWindowTiles.value && longWindowRowHeightRem.value >= longWindowMinTileRowRem
-);
+const currentProgress = computed(() => props.summary.progress);
 
-const dayTileGridStyle = computed(() => {
-  const style: Record<string, string> = {
-    gridTemplateColumns: `repeat(${Math.max(1, dayTileColumns.value)}, minmax(0, 1fr))`
-  };
-  if (longWindowTiles.value) {
-    style.gridTemplateRows = `repeat(${dayTileRows.value}, minmax(0, 1fr))`;
-    style.rowGap = renderLongWindowAsTiles.value ? '0.25rem' : '0.2rem';
-    style.columnGap = renderLongWindowAsTiles.value ? '0.25rem' : '0.2rem';
-  }
-  return style;
-});
+const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
+  const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
+  return raw.includes('most') ? 'at-most' : 'at-least';
+};
 
 const normalizeFill = (value: number) => {
   const clamped = Math.max(0, Math.min(1, value || 0));
@@ -148,47 +66,116 @@ const normalizeFill = (value: number) => {
   return props.usePartialFill === false ? 1 : clamped;
 };
 
-const dailyMarker = computed<HabitPeriodMarker | null>(() => {
-  if (!isSingleDayLayout.value) return null;
-  const key = activeDateKey.value;
-  if (!key) return null;
-  // The habits page only builds markers for multi-day, so synthesize a marker
-  // for single-day so visuals match cadence tiles (tone + partial fill).
-  const list = activeProgress.value.markers;
-  const existing = list.find((m) => m.key === key);
-  if (existing) return existing;
+const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
-  const tone = (activeProgress.value.ring.tone !== 'neutral'
-    ? activeProgress.value.ring.tone
-    : (activeHistoryItem.value?.tone ?? activeProgress.value.ring.tone)) as any;
-  const fill = normalizeFill(activeProgress.value.ring.ratio || 0);
-  const overFill = normalizeFill(activeProgress.value.ring.overRatio || 0);
+const currentMarkers = computed<HabitPeriodMarker[]>(() => {
+  if (currentProgress.value.layout !== 'single-day') return currentProgress.value.markers;
+
+  const now = new Date();
+  const weekday = weekdayLabelFormatter.format(now).slice(0, 2);
+  return [{
+    key: 'current',
+    label: weekday,
+    dateLabel: currentProgress.value.rangeLabel,
+    tooltip: currentProgress.value.summaryLabel,
+    tone: currentProgress.value.ring.tone,
+    fill: normalizeFill(currentProgress.value.ring.ratio || 0),
+    overFill: normalizeFill(currentProgress.value.ring.overRatio || 0),
+    isToday: true,
+    isFuture: false
+  }];
+});
+
+const cycleColumns = computed(() => {
+  const count = currentMarkers.value.length;
+  if (count <= 7) return Math.max(count, 1);
+  if (count <= 14) return 7;
+  return 10;
+});
+
+const cycleRows = computed(() => Math.max(1, Math.ceil(currentMarkers.value.length / cycleColumns.value)));
+const showWeekdayTileLabels = computed(() => currentMarkers.value.length <= 7);
+
+const cycleGridStyle = computed(() => ({
+  gridTemplateColumns: `repeat(${cycleColumns.value}, minmax(0, 1fr))`,
+  gridTemplateRows: `repeat(${cycleRows.value}, minmax(0, 1fr))`
+}));
+
+const centerDisplay = computed(() => {
+  const config = props.summary.habit.currentConfig;
+  const direction = normalizeDirection(config?.direction);
+  const singleCheck = Boolean(
+    config?.trackingMode === 'boolean'
+    && config.boolean?.oncePerDay
+    && (config.boolean.count || 1) === 1
+  );
+
+  if (singleCheck) {
+    if (direction === 'at-most') {
+      if (props.summary.sectionKey === 'behind' || currentProgress.value.ring.isOverLimit) {
+        return { primary: 'Violated', secondary: null, caption: 'Today' };
+      }
+      if (props.summary.sectionKey === 'completed') {
+        return { primary: 'Clear', secondary: null, caption: 'Today' };
+      }
+      return { primary: 'Open', secondary: null, caption: 'Today' };
+    }
+
+    return {
+      primary: props.summary.sectionKey === 'completed' ? 'Done' : 'Not Done',
+      secondary: null,
+      caption: 'Today'
+    };
+  }
 
   return {
-    key,
-    label: dailyWeekdayLabel.value,
-    dateLabel: activeHistoryLabel.value,
-    tooltip: '',
-    tone,
-    fill,
-    overFill,
-    isToday: periodContainsToday.value,
-    isFuture: false
-  } as HabitPeriodMarker;
+    primary: currentProgress.value.ring.centerText || props.summary.statusLabel,
+    secondary: currentProgress.value.ring.centerHint || null,
+    caption: currentProgress.value.summaryLabel
+  };
 });
+
+const centerToneClass = computed(() => {
+  const tone = currentProgress.value.ring.textTone || currentProgress.value.ring.tone;
+  if (tone === 'success') return 'text-[var(--habit-mark-success)]';
+  if (tone === 'warning') return 'text-[var(--habit-mark-warning)]';
+  if (tone === 'error') return 'text-[var(--habit-mark-error)]';
+  return 'text-highlighted';
+});
+
+const centerPanelClass = computed(() => {
+  const tone = currentProgress.value.ring.tone;
+  if (tone === 'success') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_44%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_10%,transparent)]';
+  }
+  if (tone === 'warning') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_44%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_11%,transparent)]';
+  }
+  if (tone === 'error') {
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_44%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_10%,transparent)]';
+  }
+  return 'border-[color:color-mix(in_srgb,var(--ui-border)_90%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)]';
+});
+
+const actionLabel = computed(() => props.summary.primaryActionLabel);
+
+const markerTooltipText = (marker: HabitPeriodMarker) => {
+  if (marker.tooltip) return marker.tooltip;
+  return marker.dateLabel || marker.label;
+};
 
 const markerShellClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive) return 'border-dashed border-default/70 bg-default/30 text-muted';
   if (marker.tone === 'success') {
-    return 'border-transparent bg-[color-mix(in_srgb,var(--journal-green-bg)_16%,transparent)] text-[var(--journal-green-text)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_12%,transparent)] text-[var(--journal-green-text)]';
   }
   if (marker.tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-yellow-bg)_14%,transparent)] text-[var(--journal-yellow-text)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_78%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_14%,transparent)] text-[var(--journal-yellow-text)]';
   }
   if (marker.tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[color-mix(in_srgb,var(--journal-red-bg)_14%,transparent)] text-[var(--journal-red-text)]';
+    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_78%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_14%,transparent)] text-[var(--journal-red-text)]';
   }
-  return 'border-default/80 bg-default/45 text-muted';
+  return 'border-default/80 bg-default/40 text-muted';
 };
 
 const markerFillClass = (marker: HabitPeriodMarker) => {
@@ -198,315 +185,148 @@ const markerFillClass = (marker: HabitPeriodMarker) => {
   return 'bg-[color-mix(in_srgb,var(--ui-border)_55%,transparent)]';
 };
 
-const markerInteractive = (marker: HabitPeriodMarker) => !marker.isInactive && !marker.isFuture;
-const tooltipUi = {
-  content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[28rem]',
-  text: 'block whitespace-normal break-words leading-4'
-} as const;
-const markerTooltipContent = { side: 'bottom' as const, align: 'center' as const, sideOffset: 8 };
-
-const markerTooltipText = (marker: HabitPeriodMarker) => {
-  if (!longWindowTiles.value) return marker.tooltip;
-  const [year, month, day] = marker.key.split('-').map((value) => Number.parseInt(value, 10));
-  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  const short = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date);
-  return `${short} · ${marker.tooltip}`;
-};
-
-const selectHistory = (key: string) => {
-  activeHistoryKey.value = key;
-};
-
-const selectRelativeHistory = (offset: number) => {
-  const nextIndex = activeHistoryIndex.value + offset;
-  if (nextIndex < 0 || nextIndex >= historyItems.value.length) return;
-  const nextItem = historyItems.value[nextIndex];
-  if (!nextItem) return;
-  activeHistoryKey.value = nextItem.key;
-};
-
-const openMarker = (marker: HabitPeriodMarker) => {
-  if (!markerInteractive(marker)) return;
-  emit('open', props.summary.habit.id, marker.key);
+const compactFillStyle = (marker: HabitPeriodMarker) => {
+  const fill = marker.tone === 'error'
+    ? Math.max(marker.fill, marker.overFill, 0.24)
+    : Math.max(marker.fill, marker.overFill, marker.tone === 'neutral' ? 0.08 : 0.14);
+  return { width: `${Math.round(Math.min(fill, 1) * 100)}%` };
 };
 </script>
 
 <template>
   <UCard
     :ui="{
-      root: `rounded-2xl border shadow-sm ${cardClass}`,
+      root: `rounded-[1.8rem] border shadow-sm ${cardClass}`,
       body: 'p-0',
     }"
   >
-    <article
-      class="group habit-card"
-    >
-      <div class="flex h-full min-h-[13rem] flex-col gap-2">
-        <div class="relative min-h-[2.75rem]">
-          <div class="flex min-h-[2.75rem] items-center justify-center pl-[4rem] pr-[5.5rem] text-center">
-            <UTooltip
-              v-if="titleInfoRows.length"
-              :delay-duration="0"
-              :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-              :ui="tooltipUi"
-            >
-              <template #content>
-                <div class="flex flex-col gap-1 text-xs">
-                  <p
-                    v-for="row in titleInfoRows"
-                    :key="row"
-                    class="whitespace-normal leading-4"
-                  >
-                    {{ row }}
-                  </p>
-                </div>
-              </template>
-
-              <span class="inline-flex max-w-full justify-center align-top">
-                <h2 class="habit-title min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted" :class="titleTextClass">
-                  {{ summary.title }}
-                </h2>
-              </span>
-            </UTooltip>
-
-            <h2
-              v-else
-              class="habit-title min-w-[8rem] whitespace-normal text-center font-semibold tracking-tight text-highlighted"
-              :class="titleTextClass"
-            >
-              {{ summary.title }}
-            </h2>
+    <article class="habit-card flex h-full min-h-[20rem] flex-col">
+      <header class="flex items-start justify-between gap-4 px-4 pb-3 pt-4">
+        <div class="flex min-w-0 items-start gap-3">
+          <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-default/70 bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--ui-bg-muted))]">
+            <UIcon :name="summary.iconName" class="size-5 text-primary" />
           </div>
 
-          <div class="absolute right-0 top-1/2 flex min-w-0 -translate-y-1/2 items-center justify-end" @click.stop>
-            <UBadge
-              v-if="showStreak"
-              color="neutral"
-              variant="soft"
-              class="flex h-8 items-center justify-center rounded-full bg-transparent font-semibold uppercase tracking-[0.12em] text-[11px]"
-            >
-              <span class="inline-flex items-center">
-                <span>🔥</span>
-                <span class="tabular-nums">{{ summary.streak }}</span>
-              </span>
-            </UBadge>
-
-            <UDropdownMenu
-              :items="menuItems"
-              :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
-            >
-              <UButton
-                icon="i-lucide-ellipsis-vertical"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="size-7 min-w-[1.75rem] p-0 flex items-center justify-center [&_svg]:mx-auto"
-                :loading="deleting"
-                :disabled="deleting"
-              />
-            </UDropdownMenu>
+          <div class="min-w-0 space-y-1">
+            <h2 class="habit-title whitespace-normal font-semibold tracking-tight text-highlighted" :class="titleTextClass">
+              {{ summary.title }}
+            </h2>
+            <div class="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+              <span>{{ summary.trackingLabel }}</span>
+              <span class="size-1 rounded-full bg-default/80" />
+              <span>{{ summary.cadenceLabel }}</span>
+            </div>
           </div>
         </div>
 
-        <div class="grid flex-1 grid-cols-[0.1rem_minmax(0,1fr)_0.1rem] items-stretch">
-          <div class="flex items-center justify-center" @click.stop>
+        <div class="flex items-center gap-1.5" @click.stop>
+          <UBadge
+            v-if="showStreak"
+            color="neutral"
+            variant="soft"
+            class="flex h-7 items-center justify-center rounded-full bg-transparent px-2.5 font-semibold uppercase tracking-[0.12em] text-[10px]"
+          >
+            <span class="inline-flex items-center gap-1">
+              <span>🔥</span>
+              <span class="tabular-nums">{{ summary.streak }}</span>
+            </span>
+          </UBadge>
+
+          <UDropdownMenu
+            :items="menuItems"
+            :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+          >
             <UButton
-              icon="i-lucide-chevron-left"
+              icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
               size="xs"
-              class="size-6 rounded-full -ml-2 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
-              :disabled="!canSelectOlder"
-              @click="selectRelativeHistory(-1)"
+              class="size-7 min-w-[1.75rem] p-0 [&_svg]:mx-auto"
+              :loading="deleting"
+              :disabled="deleting"
             />
-          </div>
+          </UDropdownMenu>
+        </div>
+      </header>
 
-          <div
-            class=" justify-evenly min-h-[9.75rem] flex px-6 pt-2"
-            :class="isSingleDayLayout ? 'grid-cols-2 gap-6' : 'grid-cols-[2fr_1fr] gap-8'"
+      <div class="mx-4 border-t border-[color:color-mix(in_srgb,var(--ui-border)_76%,transparent)]" />
+
+      <div class="flex flex-1 flex-col px-4 pb-4">
+        <div class="flex flex-1 items-center justify-center py-5">
+          <button
+            type="button"
+            class="group/status relative flex min-h-[6.75rem] w-full max-w-[13rem] items-center justify-center overflow-hidden rounded-[1.4rem] border px-4 py-3 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(15,23,42,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            :class="centerPanelClass"
+            @click="emit('open', summary.habit.id)"
           >
-            <template v-if="isSingleDayLayout">
-              <template v-if="showPrimaryAction">
-                <div class="flex flex-col min-w-0 self-stretch flex justify-start gap-5 py-1" @click.stop>
-                  <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted ">
-                    {{ activeHistoryLabel }}
-                  </p>
-                  <button
-                    type="button"
-                    class="flex rounded-lg justify-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40  "
-                    :aria-label="activeHistoryLabel"
-                    @click.stop="emit('open', summary.habit.id, activeDateKey)"
-                  >
-                    <div
-                      class="flex items-center justify-center h-16 min-h-14 aspect-square relative overflow-hidden rounded-lg border px-1.5 py-1.5 text-center transition duration-150 "
-                      :class="[
-                        dailyMarker ? markerShellClass(dailyMarker) : 'border-default/80 bg-default/35 text-muted',
-                        periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
-                        'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)]'
-                      ]"
-                    >
-                      <div
-                        v-if="dailyMarker && dailyMarker.fill > 0"
-                        class="absolute inset-x-0 bottom-0 transition-all"
-                        :class="markerFillClass(dailyMarker)"
-                        :style="{ height: `${Math.max(10, Math.min(dailyMarker.fill, 1) * 100)}%` }"
-                      />
-                      <div class="relative flex min-h-[1.9rem] items-center justify-center">
-                        <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
-                          {{ dailyWeekdayLabel }}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                </div>
-
-                <div class="flex min-w-0 flex-col items-center justify-start gap-3 self-stretch pt-1 " @click.stop>
-                  <HabitProgressRing :ring="activeProgress.ring" :large="false" />
-
-                  <UButton
-                    :label="dailyActionLabel"
-                    color="primary"
-                    variant="soft"
-                    size="xs"
-                    :aria-label="dailyActionLabel"
-                    class="h-8 justify-center rounded-full px-4 text-center text-xs font-medium whitespace-normal"
-                    @click="emit('open', summary.habit.id, activeDateKey)"
-                  />
-                </div>
-              </template>
-
-              <template v-else>
-                <div class="flex min-w-0 flex-col items-center justify-center gap-1 self-stretch pt-1" @click.stop>
-                  <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                    {{ activeHistoryLabel }}
-                  </p>
-                  <button
-                    type="button"
-                    class="block rounded-[0.9rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :aria-label="activeHistoryLabel"
-                    @click.stop="emit('open', summary.habit.id, activeDateKey)"
-                  >
-                    <div
-                      class="relative overflow-hidden rounded-md border px-1.5 py-1.5 text-center transition duration-150"
-                      :class="[
-                        dailyMarker ? markerShellClass(dailyMarker) : 'border-default/80 bg-default/35 text-muted',
-                        periodContainsToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
-                        'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.14)]'
-                      ]"
-                    >
-                      <div
-                        v-if="dailyMarker && dailyMarker.fill > 0"
-                        class="absolute inset-x-0 bottom-0 transition-all"
-                        :class="markerFillClass(dailyMarker)"
-                        :style="{ height: `${Math.max(10, Math.min(dailyMarker.fill, 1) * 100)}%` }"
-                      />
-                      <div class="relative flex min-h-[1.9rem] items-center justify-center">
-                        <p class="text-[9px] font-semibold uppercase tracking-[0.14em]">
-                          {{ dailyWeekdayLabel }}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                </div>
-
-                <div class="flex min-w-0 items-center justify-start self-stretch pt-1 " @click.stop>
-                  <HabitProgressRing :ring="activeProgress.ring" :large="false" />
-                </div>
-              </template>
-            </template>
-
-            <div
-              v-if="!isSingleDayLayout"
-              class="flex flex-col min-w-0 w-full self-stretch flex flex-col justify-start gap-5 py-1"
-            >
-              <p class="text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                {{ activeProgress.rangeLabel }}
-              </p>
-
-              <div
-                v-if="activeProgress.layout === 'day-tiles'"
-                class="grid max-w-full"
-                :class="longWindowTiles ? 'h-[5rem]' : 'gap-1.5'"
-                :style="dayTileGridStyle"
-              >
-                <UTooltip
-                  v-for="marker in activeProgress.markers"
-                  :key="marker.key"
-                  :text="markerInteractive(marker) ? markerTooltipText(marker) : undefined"
-                  :delay-duration="0"
-                  :content="markerTooltipContent"
-                  :ui="tooltipUi"
-                >
-                  <button
-                    type="button"
-                    class="block w-full border-primary/10 focus:outline-none  focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[
-                      longWindowTiles
-                        ? (renderLongWindowAsTiles ? 'rounded-md' : 'rounded-sm')
-                        : 'rounded-[0.8rem]',
-                      markerInteractive(marker) ? '' : 'pointer-events-none'
-                    ]"
-                    :disabled="!markerInteractive(marker)"
-                    @click.stop="openMarker(marker)"
-                  >
-                    <div
-                      class="relative overflow-hidden border text-center transition duration-150"
-                      :class="[
-                        longWindowTiles
-                          ? (renderLongWindowAsTiles ? 'h-full rounded-sm px-0.5 py-0.5' : 'h-full rounded-xs px-0 py-0')
-                          : 'rounded-md px-1.5 py-1.5',
-                        markerShellClass(marker),
-                        marker.isToday ? 'border-primary/80 ring-1 ring-primary/80' : '',
-                        markerInteractive(marker) ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]' : ''
-                      ]"
-                    >
-                      <div
-                        v-if="marker.fill > 0 && !marker.isInactive"
-                        class="absolute inset-x-0 bottom-0 transition-all"
-                        :class="markerFillClass(marker)"
-                        :style="{ height: `${Math.max(10, Math.min(marker.fill, 1) * 100)}%` }"
-                      />
-
-                      <div class="relative flex items-center justify-center" :class="longWindowTiles ? 'h-full min-h-0' : 'min-h-[1.9rem]'">
-                        <p v-if="!longWindowTiles" class="text-[9px] font-semibold uppercase tracking-[0.14em]">
-                          {{ marker.label }}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                </UTooltip>
+            <div class="flex flex-col items-center transition duration-150 group-hover/status:opacity-0">
+              <div class="max-w-full whitespace-pre-line text-[2rem] font-semibold leading-none tracking-tight" :class="centerToneClass">
+                {{ centerDisplay.primary }}
+              </div>
+              <div v-if="centerDisplay.secondary" class="mt-1 text-base font-semibold leading-none text-muted">
+                {{ centerDisplay.secondary }}
+              </div>
+              <div class="mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+                {{ centerDisplay.caption }}
               </div>
             </div>
 
-            <div
-              v-if="!isSingleDayLayout"
-              class="flex flex-col items-center justify-start gap-4 self-stretch py-1"
-              @click.stop
-            >
-              <HabitProgressRing :ring="activeProgress.ring" :large="false" />
-
-              <UButton
-                v-if="showPrimaryAction"
-                :label="summary.primaryActionLabel"
-                color="primary"
-                variant="soft"
-                size="xs"
-                class="h-8 justify-center rounded-full px-4 text-center text-xs font-medium whitespace-normal"
-                @click="emit('open', summary.habit.id)"
-              />
+            <div class="absolute inset-0 flex items-center justify-center opacity-0 transition duration-150 group-hover/status:opacity-100">
+              <span class="inline-flex min-w-[7.75rem] items-center justify-center rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-[0_14px_32px_rgba(99,102,241,0.32)]">
+                {{ actionLabel }}
+              </span>
             </div>
+          </button>
+        </div>
+
+        <div class="border-t border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] pt-3">
+          <div class="mb-2.5 flex items-center justify-between gap-3">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+              Current Cycle
+            </p>
+            <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+              {{ currentProgress.rangeLabel }}
+            </p>
           </div>
 
-          <div class="flex items-center justify-center" @click.stop>
-            <UButton
-              icon="i-lucide-chevron-right"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              class="size-6 rounded-full ml-2 text-[var(--ui-color-neutral-400)] dark:text-[var(--ui-color-neutral-500)]"
-              :disabled="!canSelectNewer"
-              @click="selectRelativeHistory(1)"
-            />
+          <div class="grid" :class="showWeekdayTileLabels ? 'gap-1.5' : 'gap-1.25'" :style="cycleGridStyle">
+            <UTooltip
+              v-for="marker in currentMarkers"
+              :key="marker.key"
+              :text="markerTooltipText(marker)"
+              :delay-duration="0"
+              :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+            >
+              <div
+                v-if="showWeekdayTileLabels"
+                class="relative overflow-hidden rounded-xl border text-center"
+                :class="[markerShellClass(marker), marker.isToday ? 'ring-1 ring-primary/70' : '']"
+              >
+                <div
+                  v-if="marker.fill > 0 || marker.overFill > 0"
+                  class="absolute inset-x-0 bottom-0 transition-all"
+                  :class="markerFillClass(marker)"
+                  :style="{ height: `${Math.max(16, Math.min(Math.max(marker.fill, marker.overFill), 1) * 100)}%` }"
+                />
+                <div class="relative flex h-9 items-center justify-center px-1">
+                  <span class="text-[9px] font-semibold uppercase tracking-[0.14em]">
+                    {{ marker.label }}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                v-else
+                class="relative h-2.5 overflow-hidden rounded-full border"
+                :class="[markerShellClass(marker), marker.isToday ? 'ring-1 ring-primary/70' : '']"
+              >
+                <div
+                  class="h-full rounded-full transition-[width] duration-200"
+                  :class="markerFillClass(marker)"
+                  :style="compactFillStyle(marker)"
+                />
+              </div>
+            </UTooltip>
           </div>
         </div>
 
@@ -516,9 +336,7 @@ const openMarker = (marker: HabitPeriodMarker) => {
           :label="summary.historyLabel"
           :count-label="summary.historyCountLabel"
           :period-label="summary.historyPeriodLabel"
-          :selected-key="activeHistoryKey"
-          class="-mt-1 px-2"
-          @select="selectHistory"
+          :variant="summary.historyVisual"
         />
       </div>
     </article>
@@ -527,41 +345,33 @@ const openMarker = (marker: HabitPeriodMarker) => {
 
 <style scoped>
 .habit-card {
-  /* Allow container-based typography tweaks so titles shrink before wrapping. */
   container-type: inline-size;
 }
 
 .habit-title {
-  font-size: 16px;
-  line-height: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.2rem;
 }
 
-@container (max-width: 420px) {
+@container (max-width: 430px) {
   .habit-title {
-    font-size: 16px;
-    line-height: 1.2rem;
-  }
-}
-
-@container (max-width: 360px) {
-  .habit-title {
-    font-size: 15px;
-    line-height: 1.15rem;
+    font-size: 0.97rem;
+    line-height: 1.16rem;
   }
 }
 
 .habit-title--md {
-  font-size: 15px;
-  line-height: 1.2rem;
+  font-size: 0.96rem;
+  line-height: 1.14rem;
 }
 
 .habit-title--sm {
-  font-size: 14px;
-  line-height: 1.15rem;
+  font-size: 0.91rem;
+  line-height: 1.08rem;
 }
 
 .habit-title--xs {
-  font-size: 13px;
-  line-height: 1.05rem;
+  font-size: 0.86rem;
+  line-height: 1.02rem;
 }
 </style>
