@@ -1222,7 +1222,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 xl:gap-7">
+      <div v-if="loading" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
@@ -1256,17 +1256,17 @@ function handleSaved() {
       </div>
 
       <template v-else>
-        <div class="flex justify-center pb-5">
+        <div class="flex justify-center p-5">
           <UCard
             :ui="{
-              root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              root: 'w-fit max-w-full overflow-hidden rounded-md border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
               body: 'px-4 py-4 sm:px-5 sm:py-5'
             }"
           >
-            <div class="grid gap-x-3 sm:grid-cols-[minmax(11.25rem,auto)_1fr] sm:grid-rows-[auto_2.35rem]">
-              <div class="flex flex-col justify-between gap-6 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0 justify-center items-center">
-                <div class="space-y-1.5">
-                  <span class="block text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
+            <div class="grid gap-x-3 sm:grid-cols-[minmax(11.25rem,auto)_1fr] sm:grid-rows-[auto_1.5rem]">
+              <div class="flex flex-col justify-between border-b border-[color:var(--habit-banner-divider)] space-y-4 px-6 sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0 justify-center items-center">
+                <div class="space-y-2">
+                  <span class="block text-md font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
                 </div>
 
                 <div class="flex flex-col space-y-0.5 justify-center items-center">
@@ -1277,12 +1277,12 @@ function handleSaved() {
                 </div>
               </div>
 
-              <div class="grid w-full gap-2 sm:w-auto sm:grid-cols-4 sm:content-start">
+              <div class="grid w-full gap-3 sm:w-auto sm:grid-cols-4 sm:content-start px-6 pb-4">
                 <button
                   v-for="section in bannerPills"
                   :key="section.key"
                   type="button"
-                  class="flex w-full items-center rounded-[1.15rem] border px-2.5 py-0.5 text-left transition duration-150 sm:w-[7.55rem]"
+                  class="flex w-full items-center rounded-md border px-3 py-2 text-left transition duration-150 sm:w-[7.55rem]"
                   :class="[
                     bannerCardToneClass(section.tone),
                     sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-85'
@@ -1299,8 +1299,8 @@ function handleSaved() {
                 </button>
               </div>
 
-              <div class="h-full border-t border-[color:var(--habit-banner-divider)]">
-                <div class="flex h-full items-center justify-center gap-3">
+              <div class="flex pt-4 justify-center items-center border-t border-[color:var(--habit-banner-divider)]">
+                <div class="flex items-center justify-center">
                   <UTooltip
                     v-if="useLoggedTodayFallback && loggedTodayTotal"
                     :text="`${loggedTodayPercent}% logged today`"
@@ -1355,7 +1355,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 xl:gap-7">
+          <div class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1405,7 +1405,7 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3 xl:gap-7">
+            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
               <HabitSummaryCard
                 v-for="card in section.cards"
                 :key="card.habit.id"

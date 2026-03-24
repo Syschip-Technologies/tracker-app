@@ -9,9 +9,11 @@ const props = withDefaults(defineProps<{
   selectedKey?: string;
   variant?: HabitHistoryVisual;
   interactive?: boolean;
+  showDivider?: boolean;
 }>(), {
   variant: 'dots',
-  interactive: false
+  interactive: false,
+  showDivider: true
 });
 
 const emit = defineEmits<{
@@ -72,7 +74,10 @@ function selectItem(key: string) {
 </script>
 
 <template>
-  <div class="border-t border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] pt-3">
+  <div
+    class="pt-2"
+    :class="showDivider ? 'border-t border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)]' : ''"
+  >
     <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center">
         <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
