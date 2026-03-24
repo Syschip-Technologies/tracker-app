@@ -1260,33 +1260,34 @@ function handleSaved() {
           <UCard
             :ui="{
               root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
-              body: 'px-4 py-3.5 sm:px-5 sm:py-4'
+              body: 'px-4 py-3 sm:px-5 sm:py-3.5'
             }"
           >
             <div class="space-y-3.5">
-              <div class="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+              <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <div class="flex shrink-0 flex-col justify-center gap-1.5 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:min-w-[9.75rem] sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
                   <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Habits</span>
                   <span class="text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
                 </div>
 
-                <div class="flex flex-1 flex-wrap items-stretch gap-2">
-                  <div class="flex min-h-[4.1rem] min-w-[8.35rem] items-center justify-between gap-1.5 rounded-[1.15rem] border border-[color:color-mix(in_srgb,var(--ui-primary)_24%,var(--habit-banner-divider))] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--habit-banner-bg)_80%,var(--ui-primary)_11%),color-mix(in_srgb,var(--habit-banner-bg)_92%,var(--ui-bg)))] px-3 py-1.5">
-                    <div class="space-y-1">
-                      <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_66%,var(--ui-text-muted))]">Logged Today</span>
-                      <span class="block text-[11px] font-medium leading-4 text-muted">Entries</span>
-                    </div>
-                    <div class="text-[1.35rem] font-semibold leading-none tracking-tight text-highlighted">
-                      {{ loggedTodayCount }}
-                      <span class="text-base text-muted">/ {{ loggedTodayTotal }}</span>
+                <div class="flex min-h-[3.55rem] shrink-0 items-center gap-2.5 sm:pr-1">
+                  <span class="h-8 w-1 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_72%,transparent)]" />
+                  <div class="space-y-0.5">
+                    <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:color-mix(in_srgb,var(--ui-primary)_66%,var(--ui-text-muted))]">Logged Today</span>
+                    <div class="flex items-baseline gap-1.5">
+                      <span class="text-[1.22rem] font-semibold leading-none tracking-tight text-highlighted">{{ loggedTodayCount }}</span>
+                      <span class="text-[0.95rem] font-medium leading-none text-muted">/ {{ loggedTodayTotal }}</span>
+                      <span class="text-[11px] font-medium leading-4 text-muted">entries</span>
                     </div>
                   </div>
+                </div>
 
+                <div class="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-4">
                   <button
                     v-for="section in bannerPills"
                     :key="section.key"
                     type="button"
-                    class="flex min-h-[4.1rem] min-w-[6.25rem] items-center rounded-[1.15rem] border px-2.25 py-1.5 text-left transition duration-150"
+                    class="flex min-h-[3.65rem] w-full items-center rounded-[1.15rem] border px-2.5 py-1 text-left transition duration-150 sm:w-[7.55rem]"
                     :class="[
                       bannerCardToneClass(section.tone),
                       sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-85'
@@ -1294,11 +1295,11 @@ function handleSaved() {
                     :disabled="!sectionEnabled || !section.count"
                     @click="scrollToSection(section.key)"
                   >
-                    <div class="flex w-full items-center justify-between gap-1.5">
-                      <span class="max-w-[3.25rem] whitespace-normal text-[10px] font-semibold uppercase leading-[1.02] tracking-[0.145em] text-muted">
+                    <div class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.25">
+                      <span class="max-w-[4.15rem] whitespace-normal text-[10px] font-semibold uppercase leading-[1.0] tracking-[0.14em] text-muted">
                         {{ section.title }}
                       </span>
-                      <span class="text-[1.22rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                      <span class="text-[1.18rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
                     </div>
                   </button>
                 </div>
