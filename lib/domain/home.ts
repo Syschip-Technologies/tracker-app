@@ -62,6 +62,9 @@ export const resurfacingSourceKindSchema = z.enum([
 export const resurfacingLookbackKindSchema = z.enum([
   'exact-year',
   'exact-half-year',
+  'exact-week-test',
+  'exact-month-test',
+  'exact-quarter-test',
   'week-year',
   'elapsed-anniversary'
 ]);
