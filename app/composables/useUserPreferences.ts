@@ -2,6 +2,7 @@ import { useDebounceFn } from '@vueuse/core';
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
+  habitChartModalPreferenceSchema,
   type UserPreferences,
   type ViewMode,
   type JournalLayout,
@@ -9,7 +10,8 @@ import {
   type BodyFont,
   type TitleFont,
   type NeutralPalette,
-  type WeekStartsOn
+  type WeekStartsOn,
+  type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
@@ -879,6 +881,31 @@ export function useUserPreferences() {
     }
   };
 
+  const setHabitChartModalPreference = (habitId: string, value: HabitChartModalPreference) => {
+    const key = habitId.trim();
+    if (!key) return;
+
+    const nextValue = habitChartModalPreferenceSchema.parse(value);
+    const currentValue = state.value.habitChartModalByHabitId[key];
+    if (
+      currentValue
+      && currentValue.mode === nextValue.mode
+      && currentValue.recentPreset === nextValue.recentPreset
+      && currentValue.calendarYear === nextValue.calendarYear
+      && currentValue.showGoalLine === nextValue.showGoalLine
+    ) {
+      return;
+    }
+
+    state.value = {
+      ...state.value,
+      habitChartModalByHabitId: {
+        ...state.value.habitChartModalByHabitId,
+        [key]: nextValue
+      }
+    };
+  };
+
   const persistNow = async () => {
     if (!import.meta.client) return;
     const uid = authUserId.value;
@@ -945,6 +972,7 @@ export function useUserPreferences() {
     journalYear: computed(() => state.value.journalYear),
     journalMonth: computed(() => state.value.journalMonth),
     journalShowMonths: computed(() => state.value.journalShowMonths),
+    habitChartModalByHabitId: computed(() => state.value.habitChartModalByHabitId),
     // neutralColor removed
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
@@ -971,6 +999,7 @@ export function useUserPreferences() {
     setNeutralPalette,
     setJournalYear,
     setJournalMonth,
-    setJournalShowMonths
+    setJournalShowMonths,
+    setHabitChartModalPreference
   };
 }

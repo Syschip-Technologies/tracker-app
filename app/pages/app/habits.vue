@@ -1379,7 +1379,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div v-if="loading" class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
@@ -1522,7 +1522,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1572,7 +1572,7 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               <HabitSummaryCard
                 v-for="card in section.cards"
                 :key="card.habit.id"

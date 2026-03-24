@@ -6,6 +6,11 @@
 
 - Read `STRUCTURE.md` **once at the start of a new slot session** (or when you feel lost). Don’t reread every turn.
 
+## Planner / branch scope
+
+- Planner-style work should default to planning, strategy, and ticket files under `tickets/`.
+- That planning focus does **not** prohibit work on the main dev/root checkout when the user explicitly asks for a direct code or docs change there.
+
 ## Overview
 
 ### Product
