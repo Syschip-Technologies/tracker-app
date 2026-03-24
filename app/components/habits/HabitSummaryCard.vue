@@ -157,18 +157,40 @@ const centerPanelClass = computed(() => {
   return 'border-[color:color-mix(in_srgb,var(--ui-border)_90%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)]';
 });
 
-const cardFillClass = computed(() => {
+const cardFillRatio = computed(() => {
+  const ring = currentProgress.value.ring;
+  const ratio = Math.max(ring.ratio || 0, ring.overRatio || 0, 0);
+  return Math.max(0, Math.min(1, ratio));
+});
+
+const cardFillStyle = computed(() => {
   const tone = currentProgress.value.ring.tone;
-  if (tone === 'success') {
-    return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-green-bg)_22%,transparent)_0%,color-mix(in_srgb,var(--journal-green-bg)_10%,transparent)_42%,transparent_78%)]';
+  const heightPercent = Math.round(cardFillRatio.value * 100);
+
+  if (heightPercent <= 0) {
+    return { height: '0%' } as const;
   }
-  if (tone === 'warning') {
-    return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-yellow-bg)_22%,transparent)_0%,color-mix(in_srgb,var(--journal-yellow-bg)_11%,transparent)_42%,transparent_78%)]';
-  }
-  if (tone === 'error') {
-    return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-red-bg)_22%,transparent)_0%,color-mix(in_srgb,var(--journal-red-bg)_10%,transparent)_42%,transparent_78%)]';
-  }
-  return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)_0%,transparent_76%)]';
+
+  const strong = tone === 'success'
+    ? 'color-mix(in_srgb,var(--journal-green-bg) 26%, transparent)'
+    : tone === 'warning'
+      ? 'color-mix(in_srgb,var(--journal-yellow-bg) 26%, transparent)'
+      : tone === 'error'
+        ? 'color-mix(in_srgb,var(--journal-red-bg) 26%, transparent)'
+        : 'color-mix(in_srgb,var(--ui-bg-muted) 66%, transparent)';
+
+  const soft = tone === 'success'
+    ? 'color-mix(in_srgb,var(--journal-green-bg) 12%, transparent)'
+    : tone === 'warning'
+      ? 'color-mix(in_srgb,var(--journal-yellow-bg) 12%, transparent)'
+      : tone === 'error'
+        ? 'color-mix(in_srgb,var(--journal-red-bg) 12%, transparent)'
+        : 'color-mix(in_srgb,var(--ui-bg-muted) 52%, transparent)';
+
+  return {
+    height: `${heightPercent}%`,
+    backgroundImage: `linear-gradient(180deg, transparent 0%, ${soft} 55%, ${strong} 100%)`
+  } as const;
 });
 
 const actionLabel = computed(() => props.summary.primaryActionLabel);
@@ -214,7 +236,11 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       body: 'p-0',
     }"
   >
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-100" :class="cardFillClass" />
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-0 bottom-0 opacity-100"
+      :style="cardFillStyle"
+    />
 
     <article class="habit-card relative flex h-full min-h-[20rem] flex-col">
       <header class="flex items-start justify-between gap-4 px-5 pb-4 pt-5">
