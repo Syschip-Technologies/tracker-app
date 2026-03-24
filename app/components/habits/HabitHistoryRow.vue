@@ -44,8 +44,8 @@ const tooltipUi = {
 
 function barTrackClassFor(item: HabitHistoryItem) {
   if (item.isInactive) return 'bg-default/25';
-  // Keep a uniform neutral track so the bottom-up fill height reads clearly.
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_18%,transparent)]';
+  // No neutral track fill per design: bars should read as colored fills only.
+  return 'bg-transparent';
 }
 
 function barFillClassFor(item: HabitHistoryItem) {
@@ -53,7 +53,8 @@ function barFillClassFor(item: HabitHistoryItem) {
   if (item.tone === 'success') return 'bg-[var(--journal-green-bg)]';
   if (item.tone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
   if (item.tone === 'error') return 'bg-[var(--journal-red-bg)]';
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_68%,transparent)]';
+  // No neutral fill: render neutral/inactive as empty slots.
+  return 'bg-transparent';
 }
 
 function barHeightFor(item: HabitHistoryItem) {
@@ -72,10 +73,7 @@ function selectItem(key: string) {
 
 const barWidth = computed(() => {
   const count = props.items.length || 1;
-  // When fewer than 7 bars are shown, cap each to 1/7th so the group does not stretch.
-  // When 7+ bars are shown, fill the full width evenly.
-  const cols = Math.max(count, 7);
-  return `calc(100% / ${cols})`;
+  return `calc(100% / ${count})`;
 });
 </script>
 
@@ -93,7 +91,7 @@ const barWidth = computed(() => {
 
       <div
         v-if="variant === 'bars'"
-        class="flex min-w-0 items-end justify-end gap-px pl-1"
+        class="flex min-w-0 items-end justify-end gap-[1px] pl-1"
       >
         <UTooltip
           v-for="item in items"
@@ -122,11 +120,11 @@ const barWidth = computed(() => {
             :style="{ width: barWidth }"
           >
             <div
-              class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.3rem] rounded-b-none border border-[color:color-mix(in_srgb,var(--ui-border)_55%,transparent)]"
+              class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none"
               :class="[barTrackClassFor(item), selectionClassFor(item)]"
             >
               <div
-                class="w-full rounded-t-[0.3rem] rounded-b-none transition-[height] duration-200"
+                class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
                 :class="barFillClassFor(item)"
                 :style="{ height: barHeightFor(item) }"
               />
