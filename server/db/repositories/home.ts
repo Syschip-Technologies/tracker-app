@@ -43,6 +43,9 @@ const HOME_RESURFACING = {
   score: {
     exactYear: 110,
     exactHalfYear: 98,
+    exactWeekTest: 92,
+    exactMonthTest: 94,
+    exactQuarterTest: 96,
     elapsedAnniversary: 94,
     weekYear: 70,
     journalSummaryBonus: 16,
@@ -53,6 +56,8 @@ const HOME_RESURFACING = {
     habitMilestoneBonus: 10
   }
 } as const;
+
+const HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS = true;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
@@ -143,6 +148,10 @@ function anniversaryInYear(dateKeyValue: string, year: number): string {
   return formatDateKey(date);
 }
 
+function yearsAgoBetween(sourceDate: string, forDate: string): number {
+  return parseDateKey(forDate).getFullYear() - parseDateKey(sourceDate).getFullYear();
+}
+
 function startOfWeek(dateKeyValue: string): string {
   const date = parseDateKey(dateKeyValue);
   const weekday = date.getDay();
@@ -192,13 +201,16 @@ function formatFullDate(dateKeyValue: string): string {
 }
 
 function lookbackBadge(lookbackKind: ResurfacingLookbackKind, sourceDate: string, forDate: string): string {
+  if (lookbackKind === 'exact-week-test') return '1 week ago';
+  if (lookbackKind === 'exact-month-test') return '1 month ago';
+  if (lookbackKind === 'exact-quarter-test') return '3 months ago';
   if (lookbackKind === 'exact-half-year') return '6 months ago';
   if (lookbackKind === 'week-year') {
-    const yearsAgo = Math.max(1, parseDateKey(forDate).getFullYear() - parseDateKey(sourceDate).getFullYear());
+    const yearsAgo = yearsAgoBetween(sourceDate, forDate);
     return `This week, ${yearsAgo} year${yearsAgo === 1 ? '' : 's'} ago`;
   }
 
-  const yearsAgo = Math.max(0, parseDateKey(forDate).getFullYear() - parseDateKey(sourceDate).getFullYear());
+  const yearsAgo = Math.max(0, yearsAgoBetween(sourceDate, forDate));
   if (lookbackKind === 'elapsed-anniversary') {
     return `${yearsAgo} year${yearsAgo === 1 ? '' : 's'} since`;
   }
@@ -226,13 +238,19 @@ function chooseLayout(text: string, hasMedia: boolean): ResurfacingCardPayload['
   return 'landscape-photo-snippet';
 }
 
+function scoreBaseForLookbackKind(lookbackKind: ResurfacingLookbackKind): number {
+  if (lookbackKind === 'week-year') return HOME_RESURFACING.score.weekYear;
+  if (lookbackKind === 'exact-half-year') return HOME_RESURFACING.score.exactHalfYear;
+  if (lookbackKind === 'exact-week-test') return HOME_RESURFACING.score.exactWeekTest;
+  if (lookbackKind === 'exact-month-test') return HOME_RESURFACING.score.exactMonthTest;
+  if (lookbackKind === 'exact-quarter-test') return HOME_RESURFACING.score.exactQuarterTest;
+  if (lookbackKind === 'elapsed-anniversary') return HOME_RESURFACING.score.elapsedAnniversary;
+  return HOME_RESURFACING.score.exactYear;
+}
+
 function scoreDaySource(source: DayMemorySource, lookbackKind: ResurfacingLookbackKind): number {
   const text = preferredJournalText(source.summary, source.journalEntry);
-  let score = lookbackKind === 'week-year'
-    ? HOME_RESURFACING.score.weekYear
-    : lookbackKind === 'exact-half-year'
-      ? HOME_RESURFACING.score.exactHalfYear
-      : HOME_RESURFACING.score.exactYear;
+  let score = scoreBaseForLookbackKind(lookbackKind);
 
   if (hasStrongSummary(source.summary)) score += HOME_RESURFACING.score.journalSummaryBonus;
   else if (trimText(source.journalEntry).length > 0) score += HOME_RESURFACING.score.journalBodyBonus;
@@ -420,11 +438,7 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
 
 function buildEventCandidate(source: EventSource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
   const narrative = trimText(source.description) || source.title;
-  const scoreBase = lookbackKind === 'week-year'
-    ? HOME_RESURFACING.score.weekYear
-    : lookbackKind === 'exact-half-year'
-      ? HOME_RESURFACING.score.exactHalfYear
-      : HOME_RESURFACING.score.elapsedAnniversary;
+  const scoreBase = scoreBaseForLookbackKind(lookbackKind);
 
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
@@ -481,7 +495,7 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
     lookbackKind,
-    score: (lookbackKind === 'week-year' ? HOME_RESURFACING.score.weekYear : HOME_RESURFACING.score.elapsedAnniversary) + HOME_RESURFACING.score.phaseBoundaryBonus,
+    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.phaseBoundaryBonus,
     sourceHash: source.sourceHash,
     card,
     exactness
@@ -512,7 +526,7 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
     lookbackKind,
-    score: (lookbackKind === 'week-year' ? HOME_RESURFACING.score.weekYear : HOME_RESURFACING.score.elapsedAnniversary) + HOME_RESURFACING.score.habitMilestoneBonus,
+    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.habitMilestoneBonus,
     sourceHash: source.sourceHash,
     card,
     exactness
@@ -684,7 +698,17 @@ function exactLookbacksForSource(sourceDate: string, forDate: string): Resurfaci
   return result;
 }
 
+function temporaryTestLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
+  if (!HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS) return [];
+  const result: ResurfacingLookbackKind[] = [];
+  if (sourceDate === addDays(forDate, -7)) result.push('exact-week-test');
+  if (sourceDate === addMonths(forDate, -1)) result.push('exact-month-test');
+  if (sourceDate === addMonths(forDate, -3)) result.push('exact-quarter-test');
+  return result;
+}
+
 function shouldBuildWeekYearCandidate(sourceDate: string, forDate: string): boolean {
+  if (yearsAgoBetween(sourceDate, forDate) < 1) return false;
   const exactDate = anniversaryInYear(sourceDate, parseDateKey(forDate).getFullYear());
   if (exactDate === forDate) return false;
   return isWithinInclusiveRange(exactDate, startOfWeek(forDate), endOfWeek(forDate));
@@ -853,6 +877,10 @@ async function selectResurfacingCard(
       const candidate = buildJournalCandidate(source, forDate, lookbackKind, 'exact');
       if (candidate) candidates.push(candidate);
     }
+    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+      const candidate = buildJournalCandidate(source, forDate, lookbackKind, 'exact');
+      if (candidate) candidates.push(candidate);
+    }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       const candidate = buildJournalCandidate(source, forDate, 'week-year', 'non-exact');
       if (candidate) candidates.push(candidate);
@@ -863,6 +891,9 @@ async function selectResurfacingCard(
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
       candidates.push(buildEventCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
     }
+    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+      candidates.push(buildEventCandidate(source, forDate, lookbackKind, 'exact'));
+    }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       candidates.push(buildEventCandidate(source, forDate, 'week-year', 'non-exact'));
     }
@@ -872,6 +903,9 @@ async function selectResurfacingCard(
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
       candidates.push(buildPhaseCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
     }
+    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+      candidates.push(buildPhaseCandidate(source, forDate, lookbackKind, 'exact'));
+    }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       candidates.push(buildPhaseCandidate(source, forDate, 'week-year', 'non-exact'));
     }
@@ -880,6 +914,9 @@ async function selectResurfacingCard(
   for (const source of habitMilestones) {
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
       candidates.push(buildHabitCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
+    }
+    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+      candidates.push(buildHabitCandidate(source, forDate, lookbackKind, 'exact'));
     }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       candidates.push(buildHabitCandidate(source, forDate, 'week-year', 'non-exact'));
