@@ -43,11 +43,9 @@ const tooltipUi = {
 } as const;
 
 function barTrackClassFor(item: HabitHistoryItem) {
-  if (item.isInactive) return 'bg-default/35';
-  if (item.tone === 'success') return 'bg-[color-mix(in_srgb,var(--journal-green-bg)_14%,var(--ui-bg))]';
-  if (item.tone === 'warning') return 'bg-[color-mix(in_srgb,var(--journal-yellow-bg)_16%,var(--ui-bg))]';
-  if (item.tone === 'error') return 'bg-[color-mix(in_srgb,var(--journal-red-bg)_16%,var(--ui-bg))]';
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_32%,transparent)]';
+  if (item.isInactive) return 'bg-default/25';
+  // Keep a uniform neutral track so the bottom-up fill height reads clearly.
+  return 'bg-[color-mix(in_srgb,var(--ui-border)_18%,transparent)]';
 }
 
 function barFillClassFor(item: HabitHistoryItem) {
@@ -71,6 +69,14 @@ function selectItem(key: string) {
   if (!props.interactive) return;
   emit('select', key);
 }
+
+const barWidth = computed(() => {
+  const count = props.items.length || 1;
+  // When fewer than 7 bars are shown, cap each to 1/7th so the group does not stretch.
+  // When 7+ bars are shown, fill the full width evenly.
+  const cols = Math.max(count, 7);
+  return `calc(100% / ${cols})`;
+});
 </script>
 
 <template>
@@ -87,7 +93,7 @@ function selectItem(key: string) {
 
       <div
         v-if="variant === 'bars'"
-        class="flex min-w-0 items-end justify-end gap-[2px] pl-1"
+        class="flex min-w-0 items-end justify-end gap-px pl-1"
       >
         <UTooltip
           v-for="item in items"
@@ -109,17 +115,18 @@ function selectItem(key: string) {
 
           <button
             type="button"
-            class="flex h-8 w-[min(14%,0.9rem)] shrink-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="flex h-8 shrink-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
             :aria-label="item.label"
             @click.stop="selectItem(item.key)"
+            :style="{ width: barWidth }"
           >
             <div
-              class="relative flex h-full w-full items-end overflow-hidden rounded-sm border border-transparent"
+              class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.3rem] rounded-b-none border border-[color:color-mix(in_srgb,var(--ui-border)_55%,transparent)]"
               :class="[barTrackClassFor(item), selectionClassFor(item)]"
             >
               <div
-                class="w-full rounded-sm transition-[height] duration-200"
+                class="w-full rounded-t-[0.3rem] rounded-b-none transition-[height] duration-200"
                 :class="barFillClassFor(item)"
                 :style="{ height: barHeightFor(item) }"
               />

@@ -60,12 +60,6 @@ const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
   return raw.includes('most') ? 'at-most' : 'at-least';
 };
 
-const normalizeFill = (value: number) => {
-  const clamped = Math.max(0, Math.min(1, value || 0));
-  if (clamped <= 0) return 0;
-  return props.usePartialFill === false ? 1 : clamped;
-};
-
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 const currentMarkers = computed<HabitPeriodMarker[]>(() => {
@@ -79,8 +73,8 @@ const currentMarkers = computed<HabitPeriodMarker[]>(() => {
     dateLabel: currentProgress.value.rangeLabel,
     tooltip: currentProgress.value.summaryLabel,
     tone: currentProgress.value.ring.tone,
-    fill: normalizeFill(currentProgress.value.ring.ratio || 0),
-    overFill: normalizeFill(currentProgress.value.ring.overRatio || 0),
+    fill: 1,
+    overFill: 0,
     isToday: true,
     isFuture: false
   }];
@@ -111,60 +105,48 @@ const centerDisplay = computed(() => {
   if (singleCheck) {
     if (direction === 'at-most') {
       if (props.summary.sectionKey === 'behind' || currentProgress.value.ring.isOverLimit) {
-        return { primary: 'Violated', secondary: null, caption: 'Today' };
+        return { primary: 'Violated', secondary: null };
       }
       if (props.summary.sectionKey === 'completed') {
-        return { primary: 'Clear', secondary: null, caption: 'Today' };
+        return { primary: 'Clear', secondary: null };
       }
-      return { primary: 'Open', secondary: null, caption: 'Today' };
+      return { primary: 'Open', secondary: null };
     }
 
     return {
       primary: props.summary.sectionKey === 'completed' ? 'Done' : 'Not Done',
-      secondary: null,
-      caption: 'Today'
+      secondary: null
     };
   }
 
   return {
     primary: currentProgress.value.ring.centerText || props.summary.statusLabel,
-    secondary: currentProgress.value.ring.centerHint || null,
-    caption: currentProgress.value.summaryLabel
+    secondary: currentProgress.value.ring.centerHint || null
   };
-});
-
-const centerUnitLabel = computed(() => {
-  const config = props.summary.habit.currentConfig;
-  if (!config) return '';
-
-  if (config.trackingMode === 'boolean') return '';
-
-  const measured = config.measured;
-  if (!measured) return props.summary.trackingLabel;
-
-  if (measured.category === 'time') {
-    const fmt = measured.timeFormat;
-    if (fmt === 'hours') return 'Hrs';
-    if (fmt === 'minutes') return 'Min';
-    return 'Time';
-  }
-
-  if (measured.category === 'count') {
-    const label = measured.countLabelPlural || measured.countLabelSingular || measured.unit || 'Count';
-    return label;
-  }
-
-  return measured.unit || measured.goalUnit || measured.category;
 });
 
 const centerPrimaryParts = computed(() => {
-  const primary = String(centerDisplay.value.primary ?? '').trim();
-  const slashIndex = primary.indexOf('/');
-  if (slashIndex === -1) return { main: primary, denom: null as string | null };
-  return {
-    main: primary.slice(0, slashIndex).trim(),
-    denom: primary.slice(slashIndex).trim()
-  };
+  const rawPrimary = String(centerDisplay.value.primary ?? '').trim();
+  const rawHint = String(centerDisplay.value.secondary ?? '').trim();
+
+  // If the ring provides a compact "actual/" + "requiredUnit" split, render it as "actual /requiredUnit".
+  const slashIndex = rawPrimary.indexOf('/');
+  if (slashIndex !== -1) {
+    const main = rawPrimary.slice(0, slashIndex).trim();
+    const afterSlash = rawPrimary.slice(slashIndex + 1).trim();
+    const denomValue = afterSlash || rawHint;
+    return {
+      main,
+      denom: denomValue ? `/${denomValue}` : null
+    };
+  }
+
+  // Required-less measured values sometimes come with a hint (e.g. "20" + "m") which should stay inline.
+  if (rawHint) {
+    return { main: `${rawPrimary}${rawHint}`, denom: null as string | null };
+  }
+
+  return { main: rawPrimary, denom: null as string | null };
 });
 
 const centerToneClass = computed(() => {
@@ -209,18 +191,56 @@ const cardFillStyle = computed(() => {
       ? 'var(--journal-yellow-bg)'
       : tone === 'error'
         ? 'var(--journal-red-bg)'
-        : 'var(--ui-bg-muted)';
-
-  const strong = `color-mix(in_srgb, ${accent} 18%, transparent)`;
-  const soft = `color-mix(in_srgb, ${accent} 10%, transparent)`;
+        : 'var(--ui-border)';
 
   return {
     height: `${heightPercent}%`,
-    backgroundImage: `linear-gradient(180deg, transparent 0%, ${soft} 35%, ${strong} 100%)`
+    backgroundColor: `color-mix(in srgb, ${accent} 38%, transparent)`
   } as const;
 });
 
 const actionLabel = computed(() => props.summary.primaryActionLabel);
+
+const titleTooltip = computed(() => {
+  const config = props.summary.habit.currentConfig;
+  if (!config) return null;
+
+  const direction = normalizeDirection(config.direction);
+  const prefix = direction === 'at-most' ? 'At most' : 'At least';
+
+  const goal = (() => {
+    if (config.trackingMode === 'boolean' && config.boolean) {
+      const count = config.boolean.count || 1;
+      if (config.boolean.oncePerDay && count === 1) return `${prefix} once`;
+      return `${prefix} ${count}`;
+    }
+
+    if (config.trackingMode === 'measured' && config.measured) {
+      const measured = config.measured;
+      if (measured.category === 'time') {
+        const value = measured.goalValue ?? 0;
+        const unit = measured.goalUnit || measured.unit || measured.timeFormat || 'time';
+        return `${prefix} ${value} ${String(unit).toLowerCase()}`;
+      }
+      if (measured.category === 'count') {
+        const value = measured.everyCount ?? measured.goalValue ?? 0;
+        const unit = measured.countLabelPlural || measured.countLabelSingular || measured.unit || '';
+        return `${prefix} ${value}${unit ? ` ${unit}` : ''}`;
+      }
+      const unit = measured.goalUnit || measured.unit || '';
+      return `${prefix} ${measured.goalValue ?? 0}${unit ? ` ${unit}` : ''}`;
+    }
+
+    return null;
+  })();
+
+  const description = (props.summary.description || '').trim() || null;
+  if (!goal && !description) return null;
+  return {
+    goal: goal ? `Goal: ${goal}` : null,
+    description
+  };
+});
 
 const markerTooltipText = (marker: HabitPeriodMarker) => {
   if (marker.tooltip) return marker.tooltip;
@@ -303,25 +323,60 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
   >
     <div
       aria-hidden="true"
-      class="pointer-events-none absolute inset-x-0 bottom-0 opacity-100"
+      class="pointer-events-none absolute inset-x-0 bottom-0 z-0 opacity-100"
       :style="cardFillStyle"
     />
 
-    <article class="habit-card relative flex h-full min-h-[14.5rem] flex-col">
-      <header class="flex items-start justify-between gap-4 px-[0.6rem] pb-2 pt-[0.6rem]">
-        <div class="flex min-w-0 items-start gap-3">
+    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
+      <header class="flex items-center justify-between gap-4 px-[0.55rem] pb-2 pt-[0.55rem]">
+        <div class="flex min-w-0 items-center gap-3">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-default/70 bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--ui-bg-muted))]">
             <UIcon :name="summary.iconName" class="size-5 text-primary" />
           </div>
 
-          <div class="min-w-0 space-y-0.5">
-            <h2 class="habit-title whitespace-normal font-semibold tracking-tight text-highlighted" :class="titleTextClass">
+          <UTooltip
+            v-if="titleTooltip"
+            :delay-duration="0"
+            :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
+            :ui="{ content: 'max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal break-words rounded-lg px-3 py-2' }"
+          >
+            <template #content>
+              <div class="flex flex-col gap-1 text-xs">
+                <p v-if="titleTooltip.goal" class="font-medium text-highlighted">
+                  {{ titleTooltip.goal }}
+                </p>
+                <p v-if="titleTooltip.description" class="text-muted">
+                  {{ titleTooltip.description }}
+                </p>
+              </div>
+            </template>
+
+            <h2 class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.12] tracking-tight text-highlighted" :class="titleTextClass">
               {{ summary.title }}
             </h2>
-          </div>
+          </UTooltip>
+
+          <h2
+            v-else
+            class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.12] tracking-tight text-highlighted"
+            :class="titleTextClass"
+          >
+            {{ summary.title }}
+          </h2>
         </div>
 
         <div class="flex items-center gap-1.5" @click.stop>
+          <div
+            v-if="showStreak"
+            class="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted"
+            aria-label="Streak"
+          >
+            <span class="inline-flex items-center gap-1">
+              <span aria-hidden="true">🔥</span>
+              <span class="tabular-nums">{{ summary.streak }}d</span>
+            </span>
+          </div>
+
           <UDropdownMenu
             :items="menuItems"
             :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
@@ -353,9 +408,6 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                 {{ centerPrimaryParts.denom }}
               </span>
             </div>
-            <div v-if="centerUnitLabel" class="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
-              {{ centerUnitLabel }}
-            </div>
           </div>
 
           <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-150 group-hover/status:opacity-100 group-focus-within/status:opacity-100">
@@ -374,8 +426,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           <div class="min-w-0 flex-1">
             <div
               v-if="currentMarkers.length <= 7"
-              class="grid gap-1"
-              :style="{ gridTemplateColumns: `repeat(${Math.max(currentMarkers.length, 1)}, minmax(0, 1fr))` }"
+              class="flex items-center justify-center gap-1"
               >
                 <UTooltip
                   v-for="marker in currentMarkers"
@@ -387,7 +438,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="flex h-6 items-center justify-center rounded-sm ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
                     @click="emit('open', summary.habit.id, marker.key)"
                   >
@@ -396,7 +447,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
                   <div
                     v-else
-                    class="flex h-6 items-center justify-center rounded-sm ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] opacity-60"
+                    class="flex h-8 w-7 items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] opacity-60"
                     :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
                   >
                     {{ marker.label.slice(0, 1) }}
@@ -406,8 +457,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
             <div
               v-else
-              class="grid grid-rows-2 gap-1"
-              :style="{ gridTemplateColumns: `repeat(${Math.ceil(currentMarkers.length / 2)}, minmax(0, 1fr))` }"
+              class="grid grid-flow-col auto-cols-[0.95rem] grid-rows-2 justify-center gap-1"
             >
               <UTooltip
                 v-for="marker in currentMarkers"
@@ -419,28 +469,18 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                 <button
                   v-if="!marker.isFuture && !marker.isInactive"
                   type="button"
-                  class="h-3.5 rounded-sm transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  class="h-[1.1rem] w-full rounded-[0.25rem] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   :class="[cycleTileClass(marker), marker.isToday ? 'ring-1 ring-primary/60' : '']"
                   @click="emit('open', summary.habit.id, marker.key)"
                 />
 
                 <div
                   v-else
-                  class="h-3.5 rounded-sm opacity-60"
+                  class="h-[1.1rem] w-full rounded-[0.25rem] opacity-60"
                   :class="[cycleTileClass(marker), marker.isToday ? 'ring-1 ring-primary/60' : '']"
                 />
               </UTooltip>
             </div>
-          </div>
-
-          <div
-            v-if="showStreak"
-            class="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted"
-          >
-            <span class="inline-flex items-center gap-1">
-              <span aria-hidden="true">🔥</span>
-              <span class="tabular-nums">{{ summary.streak }}d</span>
-            </span>
           </div>
         </div>
 
