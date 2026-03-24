@@ -45,6 +45,7 @@ let memorySavedFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
 const habitDayModalOpen = ref(false);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
+const goTo = (path: string) => navigateTo(path);
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
@@ -443,7 +444,7 @@ const handleHabitDaySaved = () => {
             type="button"
             class="inline-flex h-9 items-center rounded-full border px-4 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
             :style="activePhaseStyle"
-            @click="navigateTo('/app/milestones')"
+            @click="goTo('/app/milestones')"
           >
             {{ homePayload.activePhase.title }}
           </button>
@@ -462,14 +463,14 @@ const handleHabitDaySaved = () => {
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
           @open-details="openJournalDetails"
-          @open-page="navigateTo('/app/journal')"
+          @open-page="goTo('/app/journal')"
         />
 
         <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
           <HomeHabitsCard
             :summary="homePayload.habits"
             wide
-            @open-habits="navigateTo('/app/habits')"
+            @open-habits="goTo('/app/habits')"
             @open-habit-day="openHabitDayForToday"
           />
 
@@ -482,7 +483,7 @@ const handleHabitDaySaved = () => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
-            @open-page="navigateTo('/app/milestones')"
+            @open-page="goTo('/app/milestones')"
           />
         </div>
       </div>
@@ -497,7 +498,7 @@ const handleHabitDaySaved = () => {
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
           @open-details="openJournalDetails"
-          @open-page="navigateTo('/app/journal')"
+          @open-page="goTo('/app/journal')"
         />
 
         <div class="space-y-4">
@@ -514,7 +515,7 @@ const handleHabitDaySaved = () => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
-            @open-page="navigateTo('/app/milestones')"
+            @open-page="goTo('/app/milestones')"
           />
         </div>
 
@@ -522,7 +523,7 @@ const handleHabitDaySaved = () => {
           <HomeHabitsCard
             :summary="homePayload.habits"
             wide
-            @open-habits="navigateTo('/app/habits')"
+            @open-habits="goTo('/app/habits')"
             @open-habit-day="openHabitDayForToday"
           />
         </div>
@@ -539,12 +540,12 @@ const handleHabitDaySaved = () => {
             @select-mood="handleMoodSelect"
             @save="handleJournalSave"
             @open-details="openJournalDetails"
-            @open-page="navigateTo('/app/journal')"
+            @open-page="goTo('/app/journal')"
           />
 
           <HomeHabitsCard
             :summary="homePayload.habits"
-            @open-habits="navigateTo('/app/habits')"
+            @open-habits="goTo('/app/habits')"
             @open-habit-day="openHabitDayForToday"
           />
         </div>
@@ -565,7 +566,7 @@ const handleHabitDaySaved = () => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
-            @open-page="navigateTo('/app/milestones')"
+            @open-page="goTo('/app/milestones')"
           />
         </div>
       </div>

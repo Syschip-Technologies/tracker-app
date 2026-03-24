@@ -1,6 +1,5 @@
-import { homePayloadSchema, type HomePayload } from '~~/lib/domain/home';
+import { homePayloadSchema, type HomeHabitsSummary, type HomePayload } from '~~/lib/domain/home';
 import type { DayColor } from '~~/lib/domain/appData';
-import type { HomeHabitsSummary } from '~~/lib/domain/home';
 
 type RefreshOptions = {
   force?: boolean;

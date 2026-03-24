@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
-import { getHomeHabitStatusSummary, normalizeHabitDirection, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
+import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 import {
   homePayloadSchema,
   homeHabitsSummarySchema,
@@ -15,11 +15,9 @@ import {
   type HomeHabitsSummary,
   type HomeJournalCard,
   type HomePayload,
-  type HomeTone,
   type ResurfacingCardPayload,
   type ResurfacingCandidate,
-  type ResurfacingLookbackKind,
-  type ResurfacingSourceKind
+  type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
 import type { MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
@@ -28,7 +26,6 @@ import { getDb } from '../client';
 import {
   dayMedia,
   days,
-  habits as habitsTable,
   homeResurfacingDailyCache,
   homeResurfacingHistory,
   media
@@ -59,9 +56,6 @@ const HOME_RESURFACING = {
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
-type DayRow = InferSelectModel<typeof days>;
-type MediaRow = InferSelectModel<typeof media>;
-
 type DayMemorySource = {
   sourceId: string;
   sourceKind: 'journal-day' | 'media-day';
