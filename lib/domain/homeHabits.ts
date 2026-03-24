@@ -4,7 +4,7 @@ import type { HomeHabitBucket, HomeHabitSummaryItem, HomeTone } from './home';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort } from './timeDisplay';
 
 type PeriodOptions = {
-  weekStartsOn?: 'monday' | 'sunday';
+  weekStartsOn?: number;
 };
 
 type HabitStatusKey =

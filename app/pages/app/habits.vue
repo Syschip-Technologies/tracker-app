@@ -9,7 +9,6 @@ import type {
   HabitHistoryItem,
   HabitPeriodMarker,
   HabitProgressDisplay,
-  HabitStatusKey,
   HabitSectionKey
 } from '~/components/habits/habitCardModels';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
@@ -845,97 +844,6 @@ function buildHistory(habit: Habit, entries: HabitEntry[]): HabitHistoryItem[] {
   return usesMultiDayCadence(habit) ? buildMultiDayHistory(habit, entries) : buildSingleDayHistory(habit);
 }
 
-function cadencePeriodOutcome(
-  habit: Habit,
-  entries: HabitEntry[],
-  periodEnd: string
-): 'success' | 'fail' | 'unresolved' {
-  const status = getHabitPeriodStatus(habit, entries, periodEnd, periodOptions.value);
-  if (status.required == null) return 'unresolved';
-  if (habit.missedEntryMode === 'neutral' && !status.hasReports) return 'unresolved';
-
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-  const isStrictPast = status.end < todayKey.value;
-
-  if (direction === 'at-most') {
-    if (status.actual > status.required) return 'fail';
-    if (isStrictPast) return 'success';
-    return 'unresolved';
-  }
-
-  if (status.actual >= status.required) return 'success';
-  if (isStrictPast) return 'fail';
-  return 'unresolved';
-}
-
-function cadenceGoalStreakForHabit(habit: Habit): number {
-  const entries = entriesByHabit.value[habit.id] || [];
-  const seen = new Set<string>();
-  let cursor = todayKey.value;
-  let streak = 0;
-  let skippingUnresolvedTail = true;
-
-  for (let guard = 0; guard < 365; guard += 1) {
-    if (cursor < habit.startDate) break;
-    const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
-    const key = `${bounds.start}:${bounds.end}`;
-    if (seen.has(key)) break;
-    seen.add(key);
-
-    const outcome = cadencePeriodOutcome(habit, entries, bounds.end);
-    if (skippingUnresolvedTail && outcome === 'unresolved') {
-      cursor = addDays(bounds.start, -1);
-      continue;
-    }
-    skippingUnresolvedTail = false;
-    if (outcome !== 'success') break;
-    streak += 1;
-    cursor = addDays(bounds.start, -1);
-  }
-
-  return streak;
-}
-
-function windowStreakForHabit(habit: Habit): number {
-  const entries = entriesByHabit.value[habit.id] || [];
-  let cursor = todayKey.value;
-  let streak = 0;
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-
-  for (let guard = 0; guard < 3650; guard += 1) {
-    if (cursor < habit.startDate) break;
-    const entry = byDate.value[cursor]?.[habit.id];
-    const hasReport = hasEntryReport(entry);
-    const status = getHabitPeriodStatus(habit, entries, cursor, periodOptions.value);
-
-    if (!hasReport) {
-      if (cursor === todayKey.value) {
-        cursor = addDays(cursor, -1);
-        continue;
-      }
-      if (direction === 'at-most' && status.required === 0) {
-        streak += 1;
-        cursor = addDays(cursor, -1);
-        continue;
-      }
-      break;
-    }
-
-    const dayState = getHabitDayTileState(habit, entry, cursor, todayKey.value);
-    if (dayState.color !== 'success') break;
-
-    streak += 1;
-    cursor = addDays(cursor, -1);
-  }
-
-  return streak;
-}
-
-function streakForHabit(habit: Habit): number {
-  if (usesMultiDayCadence(habit)) return cadenceGoalStreakForHabit(habit);
-  return windowStreakForHabit(habit);
-}
-
 function progressLayoutFor(start: string, end: string): HabitProgressLayout {
   const totalDays = diffDays(start, end) + 1;
   if (totalDays === 1) return 'single-day';
@@ -1035,99 +943,6 @@ function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgr
   return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports);
 }
 
-type HabitClassification = {
-  key: HabitStatusKey;
-  label: string;
-  tone: HabitCardTone;
-  sortRank: number;
-  needsAttention: boolean;
-  sectionKey: HabitSectionKey;
-  sectionLabel: string;
-  sectionTone: HabitCardTone;
-  surfaceTone: HabitCardTone;
-};
-
-function classifyHabit(
-  habit: Habit,
-  entries: HabitEntry[],
-  currentStatus: ReturnType<typeof getHabitPeriodStatus>,
-  progress: HabitProgressDisplay
-): HabitClassification {
-  const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
-  const isDaily = currentBounds.start === currentBounds.end;
-  const todayEntry = byDate.value[todayKey.value]?.[habit.id];
-  const direction = normalizeDirection(habit.currentConfig?.direction);
-  const hasTodayReport = hasEntryReport(todayEntry);
-  const decision = getPeriodDecisionState(habit, currentStatus);
-  const dueToday = (
-    isHabitScheduledOnDate(habit, todayKey.value)
-    && direction !== 'at-most'
-    && currentStatus.end === todayKey.value
-    && !decision.successDecided
-    && !decision.failureDecided
-  );
-
-  const makeClassification = (
-    key: HabitStatusKey,
-    label: string,
-    tone: HabitCardTone,
-    sectionKey: HabitSectionKey,
-    sectionLabel: string,
-    sectionTone: HabitCardTone
-  ): HabitClassification => ({
-    key,
-    label,
-    tone,
-    sortRank: sectionKey === 'due-today' ? 0 : sectionKey === 'in-progress' ? 1 : sectionKey === 'completed' ? 2 : 3,
-    needsAttention: sectionKey === 'due-today' || sectionKey === 'behind',
-    sectionKey,
-    sectionLabel,
-    sectionTone,
-    surfaceTone: sectionKey === 'completed' ? 'success' : sectionKey === 'behind' ? 'error' : sectionKey === 'due-today' ? 'warning' : 'neutral'
-  });
-
-  if (direction === 'at-most') {
-    if (progress.ring.isOverLimit) {
-      return makeClassification('behind-goal', 'Over limit', 'error', 'behind', 'Behind', 'error');
-    }
-
-    if (decision.successDecided) {
-      return makeClassification('completed', 'Completed', 'success', 'completed', 'Completed', 'success');
-    }
-
-    if (currentStatus.actual > 0) {
-      return makeClassification('at-risk', 'In progress', 'neutral', 'in-progress', 'In Progress', 'neutral');
-    }
-
-    return makeClassification('under-cap', 'No entries', 'neutral', 'in-progress', 'In Progress', 'neutral');
-  }
-
-  if (decision.failureDecided) {
-    return makeClassification('behind-goal', 'Goal missed', 'error', 'behind', 'Behind', 'error');
-  }
-
-  if (decision.successDecided) {
-    return makeClassification('completed', 'Completed', 'success', 'completed', 'Completed', 'success');
-  }
-
-  if (dueToday) {
-    if (currentStatus.actual > 0) {
-      return makeClassification('at-risk', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
-    }
-    return makeClassification('not-logged-today', 'Due today', 'warning', 'due-today', 'Due Today', 'warning');
-  }
-
-  if (currentStatus.actual > 0) {
-    return makeClassification('at-risk', 'In progress', 'neutral', 'in-progress', 'In Progress', 'neutral');
-  }
-
-  if (isDaily && !hasTodayReport) {
-    return makeClassification('not-logged-today', 'No entries', 'neutral', 'in-progress', 'In Progress', 'neutral');
-  }
-
-  return makeClassification('open-period', 'No entries', 'neutral', 'in-progress', 'In Progress', 'neutral');
-}
-
 function buildHabitCard(habit: Habit): HabitCardSummary {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
@@ -1158,7 +973,7 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     cadenceLabel: formatCadenceLabel(habit),
     streak: classification.streak,
     streakTone: classification.streak > 0 ? 'warning' : 'neutral',
-    outlineTone: classification.sectionKey === 'completed' ? 'success' : classification.sectionKey === 'due-today' ? 'warning' : classification.sectionKey === 'behind' ? 'error' : 'neutral',
+    outlineTone: classification.bucket === 'completed' ? 'success' : classification.bucket === 'due-today' ? 'warning' : classification.bucket === 'behind' ? 'error' : 'neutral',
     statusKey: classification.statusKey,
     statusLabel: classification.statusLabel,
     statusTone: classification.statusTone,
