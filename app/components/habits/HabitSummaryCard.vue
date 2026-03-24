@@ -157,6 +157,20 @@ const centerPanelClass = computed(() => {
   return 'border-[color:color-mix(in_srgb,var(--ui-border)_90%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)]';
 });
 
+const cardFillClass = computed(() => {
+  const tone = currentProgress.value.ring.tone;
+  if (tone === 'success') {
+    return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-green-bg)_22%,transparent)_0%,color-mix(in_srgb,var(--journal-green-bg)_10%,transparent)_42%,transparent_78%)]';
+  }
+  if (tone === 'warning') {
+    return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-yellow-bg)_22%,transparent)_0%,color-mix(in_srgb,var(--journal-yellow-bg)_11%,transparent)_42%,transparent_78%)]';
+  }
+  if (tone === 'error') {
+    return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--journal-red-bg)_22%,transparent)_0%,color-mix(in_srgb,var(--journal-red-bg)_10%,transparent)_42%,transparent_78%)]';
+  }
+  return 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)_0%,transparent_76%)]';
+});
+
 const actionLabel = computed(() => props.summary.primaryActionLabel);
 
 const markerTooltipText = (marker: HabitPeriodMarker) => {
@@ -196,12 +210,14 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `rounded-[1.8rem] border shadow-sm ${cardClass}`,
+      root: `relative overflow-hidden rounded-[1.8rem] border shadow-sm ${cardClass}`,
       body: 'p-0',
     }"
   >
-    <article class="habit-card flex h-full min-h-[20rem] flex-col">
-      <header class="flex items-start justify-between gap-4 px-4 pb-3 pt-4">
+    <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-100" :class="cardFillClass" />
+
+    <article class="habit-card relative flex h-full min-h-[20rem] flex-col">
+      <header class="flex items-start justify-between gap-4 px-5 pb-4 pt-5">
         <div class="flex min-w-0 items-start gap-3">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-default/70 bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--ui-bg-muted))]">
             <UIcon :name="summary.iconName" class="size-5 text-primary" />
@@ -249,10 +265,10 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
         </div>
       </header>
 
-      <div class="mx-4 border-t border-[color:color-mix(in_srgb,var(--ui-border)_76%,transparent)]" />
+      <div class="mx-5 border-t border-[color:color-mix(in_srgb,var(--ui-border)_76%,transparent)]" />
 
-      <div class="flex flex-1 flex-col px-4 pb-4">
-        <div class="flex flex-1 items-center justify-center py-5">
+      <div class="flex flex-1 flex-col px-5 pb-5">
+        <div class="flex flex-1 items-center justify-center py-4">
           <button
             type="button"
             class="group/status relative flex min-h-[6.75rem] w-full max-w-[13rem] items-center justify-center overflow-hidden rounded-[1.4rem] border px-4 py-3 text-center transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(15,23,42,0.08)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"

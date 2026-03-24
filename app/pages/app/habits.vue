@@ -1263,10 +1263,9 @@ function handleSaved() {
               body: 'px-4 py-2.5 sm:px-5 sm:py-3'
             }"
           >
-            <div class="grid gap-x-5 gap-y-0 sm:grid-cols-[minmax(11.25rem,auto)_1fr]">
+            <div class="grid gap-x-5 gap-y-2 sm:grid-cols-[minmax(11.25rem,auto)_1fr]">
               <div class="flex flex-col justify-between gap-3 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
                 <div class="space-y-1.5">
-                  <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Habits</span>
                   <span class="block text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
                 </div>
 
