@@ -372,7 +372,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `relative aspect-[10/11] overflow-hidden rounded-[1.25rem] border shadow-sm ${cardClass}`,
+      root: `relative overflow-hidden rounded-[1.8rem] border shadow-sm ${cardClass}`,
       body: 'p-0',
     }"
   >
@@ -382,7 +382,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       :style="cardFillStyle"
     />
 
-    <article class="habit-card relative z-10 flex h-full flex-col">
+    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
       <header class="flex items-center justify-between gap-3 px-[0.4rem] pb-1.5 pt-[0.4rem]">
         <div class="flex min-w-0 items-center gap-3">
           <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl">
