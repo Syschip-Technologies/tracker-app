@@ -1264,24 +1264,22 @@ function handleSaved() {
             }"
           >
             <div class="space-y-3.5">
-              <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                <div class="flex shrink-0 flex-col justify-center gap-1.5 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:min-w-[9.75rem] sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-                  <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Habits</span>
-                  <span class="text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
-                </div>
+              <div class="grid gap-2.5 sm:grid-cols-[minmax(11.25rem,auto)_1fr] sm:items-stretch">
+                <div class="flex flex-col justify-between gap-3 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+                  <div class="space-y-1.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Habits</span>
+                    <span class="block text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
+                  </div>
 
-                <div class="shrink-0 sm:pr-1">
                   <div class="space-y-0.5">
-                    <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Logged Today</span>
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="text-[1.35rem] font-semibold leading-none tracking-tight text-highlighted">{{ loggedTodayCount }}</span>
-                      <span class="text-[1.05rem] font-medium leading-none text-muted">/ {{ loggedTodayTotal }}</span>
-                      <span class="text-[11px] font-medium leading-4 text-muted">entries</span>
-                    </div>
+                    <span class="block text-[1.35rem] font-semibold leading-none tracking-tight text-highlighted">
+                      {{ loggedTodayCount }}/{{ loggedTodayTotal }}
+                    </span>
+                    <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Done Today</span>
                   </div>
                 </div>
 
-                <div class="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-4">
+                <div class="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-4 sm:content-start">
                   <button
                     v-for="section in bannerPills"
                     :key="section.key"
