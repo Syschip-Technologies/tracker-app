@@ -761,8 +761,8 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
-  // Always render a 7-day pulse, padding with inactive slots before the habit start date.
-  const visibleDays = 6;
+  // Always render a 10-day pulse, padding with inactive slots before the habit start date.
+  const visibleDays = 9;
 
   for (let offset = visibleDays; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
@@ -800,8 +800,8 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   const completedPeriods: Array<{ start: string; end: string }> = [];
   let guard = 0;
 
-  // Always render a 7-period pulse, padding with inactive slots before the habit start date.
-  while (completedPeriods.length < 6 && guard < 30) {
+  // Always render a 10-period pulse, padding with inactive slots before the habit start date.
+  while (completedPeriods.length < 9 && guard < 40) {
     const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
     completedPeriods.unshift(bounds);
     cursor = addDays(bounds.start, -1);
