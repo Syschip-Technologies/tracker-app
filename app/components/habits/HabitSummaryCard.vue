@@ -134,6 +134,35 @@ const activeSingleDayIsCurrent = computed(() => {
   return true;
 });
 
+const activeReferenceDateKey = computed(() => {
+  const selectedKey = activeHistoryItem.value?.key;
+  if (!selectedKey) {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  }
+  if (selectedKey.startsWith('current:')) {
+    const [, start, end] = selectedKey.split(':');
+    return end || start || selectedKey;
+  }
+  if (selectedKey.includes(':')) {
+    const [, end] = selectedKey.split(':');
+    return end || selectedKey;
+  }
+  return selectedKey;
+});
+
+const actionDateIsToday = computed(() => {
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return activeReferenceDateKey.value === todayKey;
+});
+
+const actionDateLabel = computed(() => {
+  if (actionDateIsToday.value) return 'Today';
+  const date = parseDateKey(activeReferenceDateKey.value);
+  return `${date.getDate()} ${monthShortFormatter.format(date)}`;
+});
+
 const currentRangeShort = computed(() => {
   const markers = currentMarkers.value;
   if (!markers.length) return '';
@@ -260,6 +289,37 @@ const cardFillStyle = computed(() => {
     backgroundImage: `linear-gradient(180deg, ${accentEdge} 0%, ${accentFill} 18%, ${accentFill} 100%)`,
     borderTop: isPartial ? `1px solid ${accentEdge}` : '0px',
     boxShadow: isPartial ? `0 -8px 18px -16px ${accentEdge}` : 'none'
+  } as const;
+});
+
+const showFillWave = computed(() => {
+  const pct = Math.round(cardFillRatio.value * 100);
+  return pct > 0 && pct < 100;
+});
+
+const fillWaveStyle = computed(() => {
+  if (!showFillWave.value) return {};
+  const tone = activeProgress.value.ring.tone;
+  const edgeColor = tone === 'success'
+    ? 'var(--habit-fill-success-edge)'
+    : tone === 'warning'
+      ? 'var(--habit-fill-warning-edge)'
+      : tone === 'error'
+        ? 'var(--habit-fill-error-edge)'
+        : 'var(--habit-fill-neutral-edge)';
+  const pct = Math.round(cardFillRatio.value * 100);
+  const mask = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 10' preserveAspectRatio='none'><path d='M0 6 C4 3 8 3 12 6 C16 9 20 9 24 6 C28 3 32 3 36 6 L36 10 L0 10 Z' fill='black'/></svg>")`;
+  return {
+    bottom: `calc(${pct}% - 0.45rem)`,
+    backgroundColor: edgeColor,
+    maskImage: mask,
+    WebkitMaskImage: mask,
+    maskRepeat: 'repeat-x',
+    WebkitMaskRepeat: 'repeat-x',
+    maskSize: '2.25rem 0.55rem',
+    WebkitMaskSize: '2.25rem 0.55rem',
+    maskPosition: 'center top',
+    WebkitMaskPosition: 'center top'
   } as const;
 });
 
@@ -390,6 +450,10 @@ function selectHistory(key: string) {
   selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
 }
 
+function openActiveDate() {
+  emit('open', summary.habit.id, activeReferenceDateKey.value);
+}
+
 const compactFillStyle = (marker: HabitPeriodMarker) => {
   const fill = marker.tone === 'error'
     ? Math.max(marker.fill, marker.overFill, 0.24)
@@ -401,7 +465,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `relative overflow-hidden rounded-[1.8rem] border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
+      root: `relative overflow-hidden rounded-[1.25rem] border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
       body: 'p-0',
     }"
   >
@@ -410,11 +474,17 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       class="pointer-events-none absolute inset-x-0 bottom-0 z-0 opacity-100"
       :style="cardFillStyle"
     />
+    <div
+      v-if="showFillWave"
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-0 z-[1] h-[0.55rem] opacity-80"
+      :style="fillWaveStyle"
+    />
 
     <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
-      <header class="flex items-center justify-between gap-3 px-[0.4rem] pb-1.5 pt-[0.4rem]">
-        <div class="flex min-w-0 items-center gap-3">
-          <div class="flex size-10 shrink-0 items-center justify-center rounded-2xl">
+      <header class="flex min-h-10 items-center justify-between gap-3 px-[0.4rem] pb-1.5 pt-[0.4rem]">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
             <UIcon :name="summary.iconName" class="size-5 text-primary" />
           </div>
 
@@ -435,14 +505,14 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
               </div>
             </template>
 
-            <h2 class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.12] tracking-tight text-highlighted" :class="titleTextClass">
+            <h2 class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.08] tracking-tight text-highlighted" :class="titleTextClass">
               {{ summary.title }}
             </h2>
           </UTooltip>
 
           <h2
             v-else
-            class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.12] tracking-tight text-highlighted"
+            class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.08] tracking-tight text-highlighted"
             :class="titleTextClass"
           >
             {{ summary.title }}
@@ -462,7 +532,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           </UTooltip>
         </div>
 
-        <div class="flex items-center gap-1.5" @click.stop>
+        <div class="flex h-9 items-center gap-1.5 self-center" @click.stop>
           <div
             v-if="showStreak"
             class="shrink-0"
@@ -519,14 +589,14 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <UButton
               color="primary"
               size="sm"
-              class="pointer-events-auto size-[4.1rem] justify-center rounded-full px-0 py-0 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
-              @click="emit('open', summary.habit.id)"
+              class="pointer-events-auto size-[4.35rem] justify-center rounded-full bg-primary/95 px-0 py-0 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_24%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-primary active:scale-[0.98]"
+              @click="openActiveDate"
             >
               <span class="block text-xs leading-[0.95rem]">
                 Log
               </span>
               <span class="block text-[10px] font-semibold leading-[0.95rem] opacity-95">
-                Today
+                {{ actionDateLabel }}
               </span>
             </UButton>
           </div>
@@ -544,7 +614,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
         <div v-else class="mt-1">
           <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
             <div class="shrink-0 text-center">
-              <p class="text-[11px] font-semibold leading-none text-muted tabular-nums">
+              <p class="text-[11px] font-semibold leading-none text-muted tabular-nums capitalize">
                 {{ currentRangeShort }}
               </p>
             </div>
@@ -565,8 +635,8 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
+                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : 'border-default/55']"
                     @click="emit('open', summary.habit.id, marker.key)"
                   >
                     {{ marker.label.slice(0, 1) }}
@@ -574,8 +644,8 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
                   <div
                     v-else
-                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] ring-1 ring-inset text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : 'ring-default/55']"
+                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : 'border-default/55']"
                   >
                     {{ marker.label.slice(0, 1) }}
                   </div>
@@ -608,15 +678,15 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="h-[1.05rem] w-full rounded-[0.25rem] ring-1 ring-inset ring-default/45 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : '']"
+                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/45 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : '']"
                     @click="emit('open', summary.habit.id, marker.key)"
                   />
 
                   <div
                     v-else
-                    class="h-[1.05rem] w-full rounded-[0.25rem] ring-1 ring-inset ring-default/45 opacity-80"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'ring-primary/60' : '']"
+                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/45 opacity-80"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : '']"
                   />
                 </UTooltip>
               </div>
