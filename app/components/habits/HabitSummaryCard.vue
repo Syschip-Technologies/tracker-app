@@ -244,7 +244,21 @@ const centerPrimaryParts = computed(() => {
 });
 
 const centerToneClass = computed(() => {
-  const tone = activeProgress.value.ring.textTone || activeProgress.value.ring.tone;
+  const ring = activeProgress.value.ring;
+  let tone = ring.textTone || ring.tone;
+
+  // "Due today" should be conveyed via the alarm icon, not by tinting the central label.
+  // If the only reason we're in warning is the due-today bucket (and progress is still 0),
+  // keep the center label neutral.
+  if (
+    props.summary.sectionKey === 'due-today'
+    && !ring.textTone
+    && ring.tone === 'warning'
+    && (ring.ratio || 0) <= 0
+    && (ring.overRatio || 0) <= 0
+  ) {
+    tone = 'neutral';
+  }
   if (tone === 'success') return 'text-[var(--habit-mark-success)]';
   if (tone === 'warning') return 'text-[var(--habit-mark-warning)]';
   if (tone === 'error') return 'text-[var(--habit-mark-error)]';
@@ -505,7 +519,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
   <UCard
     :ui="{
       root: `relative overflow-hidden rounded-lg border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
-      body: 'p-0',
+      body: 'p-0 -m-1',
     }"
   >
     <div
@@ -521,7 +535,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
     />
 
     <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
-      <header class="flex min-h-10 items-center justify-between gap-3 px-[0.4rem] pb-1.5 pt-[0.4rem]">
+      <header class="flex min-h-10 items-center justify-between gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
         <div class="flex min-w-0 items-center gap-2.5">
           <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
             <UIcon :name="summary.iconName" class="size-5 text-primary" />
@@ -573,14 +587,14 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div class="flex h-9 border items-center gap-1.5 self-center" @click.stop>
+        <div class="flex h-full justify-center items-center gap-1.5 self-center" @click.stop>
           <div
             v-if="showStreak"
-            class="shrink-0"
+            class="flex"
             aria-label="Streak"
           >
-            <span class="inline-flex items-center gap-1.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="i-lucide-flame" class="size-[1.05rem]" />
+            <span class="inline-flex items-center gap-0.5 text-[var(--habit-mark-warning)]">
+              <UIcon name="i-lucide-flame" class="size-[1.05rem] text-red-400" />
               <span class="text-[0.98rem] font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
@@ -630,11 +644,11 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <UButton
               color="primary"
               size="sm"
-              class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-0.5 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] p-1 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,black_34%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_74%,black_30%)]"
+              class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] p-1 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,black_34%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_74%,black_30%)]"
               @click="openActiveDate"
             >
               <span class="block text-[0.95rem] leading-none">
-                log
+                Log
               </span>
               <span class="block text-[11px] font-semibold leading-none opacity-95 tabular-nums">
                 {{ actionDateLabel }}
@@ -643,7 +657,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div v-if="activeProgress.layout === 'single-day'" class="mt-1 flex justify-center">
+        <div v-if="activeProgress.layout === 'single-day'" class="py-2 flex justify-center">
           <div
             class="inline-flex h-8 min-w-[3.55rem] items-center justify-center rounded-[0.45rem] px-3 text-[11px] font-semibold leading-none tabular-nums"
             :class="activeSingleDayIsCurrent ? 'ring-1 ring-inset ring-primary/75 bg-[color:color-mix(in_srgb,var(--ui-primary)_8%,transparent)] text-highlighted' : 'bg-[color:color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted'"
@@ -652,7 +666,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div v-else class="mt-1">
+        <div v-else class="py-2">
           <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
             <div class="shrink-0 text-center">
               <p class="text-[11px] font-semibold leading-none text-muted tabular-nums capitalize">
