@@ -403,6 +403,14 @@ const handleHabitDaySaved = () => {
 
   void refreshHome({ force: true, silent: true });
 };
+
+const handleHabitDayOptimistic = () => {
+  const summary = homePayload.value?.habits;
+  const habitId = habitDayModalHabit.value?.id;
+  if (summary && habitId) {
+    patchHomeHabits(buildOptimisticHomeHabitsSummary(habitId, summary));
+  }
+};
 </script>
 
 <template>
@@ -576,6 +584,7 @@ const handleHabitDaySaved = () => {
           v-model:open="habitDayModalOpen"
           :habit="habitDayModalHabit"
           :date="habitDayModalDate"
+          @optimistic="handleHabitDayOptimistic"
           @saved="handleHabitDaySaved"
         />
       </ClientOnly>
