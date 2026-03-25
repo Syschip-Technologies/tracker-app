@@ -591,7 +591,7 @@ function ringDisplayForHabit(
   const textTone: HabitCardTone | undefined = decision.successDecided
     ? 'success'
     : decision.failureDecided
-      ? 'error'
+      ? (direction === 'at-least' && actual > 0 ? 'warning' : 'error')
       : undefined;
 
   if (isSingleCheckHabit(habit) && required != null) {
@@ -788,7 +788,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     const isCurrent = marker.isToday;
     const tone = isCurrent
       ? (currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral')
-      : (marker.tone === 'warning' ? 'error' : marker.tone);
+      : marker.tone;
     const tooltip = marker.isInactive
       ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
       : historySummaryForDay(habit, dateKey, byDate.value[dateKey]?.[habit.id]);
@@ -829,7 +829,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     const inactive = bounds.end < habit.startDate;
     const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
     const visual = inactive ? null : getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
-    const tone = inactive ? 'neutral' : (visual?.color === 'warning' ? 'error' : visual?.color || 'neutral');
+    const tone = inactive ? 'neutral' : (visual?.color || 'neutral');
     const tooltip = inactive
       ? { title: formatRangeLabel(bounds.start, bounds.end), detail: 'Outside schedule' }
       : historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
@@ -856,7 +856,11 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     label: formatRangeLabel(currentBounds.start, currentBounds.end),
     tooltipTitle: currentTooltip.title,
     tooltipDetail: currentTooltip.detail,
-    tone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
+    tone: currentDecision.successDecided
+      ? 'success'
+      : currentDecision.failureDecided
+        ? (normalizeDirection(habit.currentConfig?.direction) === 'at-least' && currentStatus.actual > 0 ? 'warning' : 'error')
+        : 'neutral',
     progress: progressDisplayForDate(habit, todayKey.value),
     isCurrent: true,
     isUndecided: currentDecision.undecided,
@@ -922,7 +926,7 @@ function progressDisplayForPeriod(
       tone = 'success';
       overRatio = clamp01(baseRatio - 1);
     } else if (decision.failureDecided) {
-      tone = 'error';
+      tone = actual > 0 ? 'warning' : 'error';
     } else if (actual > 0) {
       tone = 'warning';
     }
