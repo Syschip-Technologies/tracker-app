@@ -473,7 +473,7 @@ function selectHistory(key: string) {
 }
 
 function openActiveDate() {
-  emit('open', summary.habit.id, activeReferenceDateKey.value);
+  emit('open', props.summary.habit.id, activeReferenceDateKey.value);
 }
 
 function clamp01(value: number) {
