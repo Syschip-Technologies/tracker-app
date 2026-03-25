@@ -65,9 +65,13 @@ function barHeightFor(item: HabitHistoryItem) {
 }
 
 function barShellClassFor(item: HabitHistoryItem) {
+  return '';
+}
+
+function currentBarOutlineClassFor(item: HabitHistoryItem) {
   if (!item.isCurrent) return '';
-  // Dotted primary border without changing bar sizing; fill still reflects current progress/tone.
-  return "after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-dotted after:border-primary/70 after:content-['']";
+  // Outline should match the filled bar height, so it lives on the fill element.
+  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-dotted after:border-primary/70 after:content-['']";
 }
 
 function selectItem(key: string) {
@@ -124,7 +128,7 @@ function selectItem(key: string) {
               >
                 <div
                   class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
-                  :class="barFillClassFor(item)"
+                  :class="[barFillClassFor(item), currentBarOutlineClassFor(item)]"
                   :style="{ height: barHeightFor(item) }"
                 />
               </div>
