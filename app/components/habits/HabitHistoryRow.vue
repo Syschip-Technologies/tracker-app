@@ -94,7 +94,7 @@ function selectItem(key: string) {
 
       <div
         v-if="variant === 'bars'"
-        class="flex min-w-0 flex-1 items-end justify-stretch gap-px"
+        class="grid min-w-0 grid-cols-10 items-end gap-px"
       >
         <UTooltip
           v-for="item in items"
@@ -116,7 +116,7 @@ function selectItem(key: string) {
 
           <button
             type="button"
-            class="flex h-8 min-w-0 flex-1 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="flex h-8 w-full min-w-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
             :aria-label="item.label"
             @click.stop="selectItem(item.key)"
