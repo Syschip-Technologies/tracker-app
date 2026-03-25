@@ -183,6 +183,23 @@ function hasEntryReport(entry: HabitEntry | undefined | null): boolean {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 }
 
+function countsAsLoggedToday(habit: Habit, entry: HabitEntry | undefined | null): boolean {
+  if (!entry) return false;
+
+  const config = habit.currentConfig;
+  if (config?.trackingMode === 'boolean' && config.boolean?.oncePerDay) {
+    return entry.valueCount != null;
+  }
+
+  if (entry.valueCount != null) return entry.valueCount > 0;
+  if (entry.valueNumber != null) return entry.valueNumber > 0;
+  if (entry.valueParts) {
+    return Object.values(entry.valueParts).some((value) => (value ?? 0) > 0);
+  }
+
+  return false;
+}
+
 function normalizeDirection(direction: unknown): 'at-least' | 'at-most' {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
   return raw.includes('most') ? 'at-most' : 'at-least';
@@ -1033,7 +1050,7 @@ const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) =>
 
 const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
   habitId: habit.id,
-  logged: hasEntryReport(byDate.value[todayKey.value]?.[habit.id])
+  logged: countsAsLoggedToday(habit, byDate.value[todayKey.value]?.[habit.id])
 })));
 const loggedTodayCount = computed(() => loggedTodayStatuses.value.filter((item) => item.logged).length);
 const loggedTodayTotal = computed(() => loggedTodayStatuses.value.length);
