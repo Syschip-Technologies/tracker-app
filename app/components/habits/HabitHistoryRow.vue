@@ -50,7 +50,7 @@ const toneClassFor = (item: HabitHistoryItem) => {
 
 const selectionClassFor = (item: HabitHistoryItem) => (
   props.selectedKey === item.key
-    ? 'border-primary/80'
+    ? (props.variant === 'bars' ? '' : 'border-primary/80')
     : ''
 );
 
@@ -95,9 +95,10 @@ function barShellClassFor(item: HabitHistoryItem) {
 }
 
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
-  if (!item.isCurrent) return '';
-  // Outline should match the filled bar height, so it lives on the fill element.
-  return "rounded-t-[0.25rem] rounded-b-none border-2 border-primary/45 dark:border-primary";
+  const markerKey = props.selectedKey || props.items.find((candidate) => candidate.isCurrent)?.key || null;
+  if (!markerKey || item.key !== markerKey) return '';
+  // Marker should match the filled bar height (this class is applied to the fill element).
+  return 'border border-dashed border-primary/70';
 }
 
 function selectItem(key: string) {
