@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const { dayDate } = BodySchema.parse(body ?? {});
 
-  const { token, expiresAt } = createMediaUploadSession(userId, dayDate);
+  const { token, expiresAt } = await createMediaUploadSession(userId, dayDate);
 
   disableCache(event);
   return {
@@ -20,4 +20,3 @@ export default defineEventHandler(async (event) => {
     expiresAt
   };
 });
-

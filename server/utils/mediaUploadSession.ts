@@ -1,9 +1,9 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createError } from 'h3';
 
 const MEDIA_UPLOAD_SECRET = process.env.MEDIA_UPLOAD_SESSION_SECRET || 'dev-media-upload-secret';
 const MEDIA_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const MEDIA_UPLOAD_VERSION = 1;
+const textEncoder = new TextEncoder();
 
 export type MediaUploadSession = {
   userId: string;
@@ -12,24 +12,37 @@ export type MediaUploadSession = {
   version: number;
 };
 
-function signPayload(payload: string) {
-  const hmac = createHmac('sha256', MEDIA_UPLOAD_SECRET);
-  hmac.update(payload);
-  return hmac.digest('base64url');
+function encodeBase64UrlUtf8(value: string) {
+  return Buffer.from(value, 'utf8').toString('base64url');
+}
+
+function decodeBase64UrlUtf8(value: string) {
+  return Buffer.from(value, 'base64url').toString('utf8');
+}
+
+async function signPayload(payload: string) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    textEncoder.encode(MEDIA_UPLOAD_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+
+  const signature = await crypto.subtle.sign('HMAC', key, textEncoder.encode(payload));
+  return Buffer.from(signature).toString('base64url');
 }
 
 function safeEqual(a: string, b: string) {
-  try {
-    const aBuf = Buffer.from(a);
-    const bBuf = Buffer.from(b);
-    if (aBuf.length !== bBuf.length) return false;
-    return timingSafeEqual(aBuf, bBuf);
-  } catch {
-    return false;
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < a.length; index += 1) {
+    mismatch |= a.charCodeAt(index) ^ b.charCodeAt(index);
   }
+  return mismatch === 0;
 }
 
-export function createMediaUploadSession(userId: string, dayDate: string, now = Date.now()) {
+export async function createMediaUploadSession(userId: string, dayDate: string, now = Date.now()) {
   const session: MediaUploadSession = {
     userId,
     dayDate,
@@ -37,21 +50,21 @@ export function createMediaUploadSession(userId: string, dayDate: string, now = 
     version: MEDIA_UPLOAD_VERSION
   };
 
-  const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
-  const sig = signPayload(payload);
+  const payload = encodeBase64UrlUtf8(JSON.stringify(session));
+  const sig = await signPayload(payload);
   return { token: `${payload}.${sig}`, expiresAt: session.expiresAt };
 }
 
-export function verifyMediaUploadToken(token: string | null | undefined, now = Date.now()): MediaUploadSession | null {
+export async function verifyMediaUploadToken(token: string | null | undefined, now = Date.now()): Promise<MediaUploadSession | null> {
   if (!token) return null;
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return null;
 
-  const expected = signPayload(payload);
+  const expected = await signPayload(payload);
   if (!safeEqual(expected, sig)) return null;
 
   try {
-    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as MediaUploadSession;
+    const decoded = JSON.parse(decodeBase64UrlUtf8(payload)) as MediaUploadSession;
     if (!decoded?.userId || typeof decoded.userId !== 'string') return null;
     if (!decoded?.dayDate || typeof decoded.dayDate !== 'string') return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(decoded.dayDate)) return null;
@@ -63,11 +76,10 @@ export function verifyMediaUploadToken(token: string | null | undefined, now = D
   }
 }
 
-export function requireValidMediaUploadToken(token: string | null | undefined, now = Date.now()): MediaUploadSession {
-  const session = verifyMediaUploadToken(token, now);
+export async function requireValidMediaUploadToken(token: string | null | undefined, now = Date.now()): Promise<MediaUploadSession> {
+  const session = await verifyMediaUploadToken(token, now);
   if (!session) {
     throw createError({ statusCode: 410, statusMessage: 'Upload link expired or invalid' });
   }
   return session;
 }
-
