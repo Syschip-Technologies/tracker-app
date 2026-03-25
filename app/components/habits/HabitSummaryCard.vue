@@ -443,10 +443,8 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
   }
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
   if (noProgressUnmet) {
-    if (marker.tone === 'warning') {
-      return 'bg-[color-mix(in_srgb,var(--journal-yellow-bg)_10%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
-    }
-    return 'bg-[color-mix(in_srgb,var(--journal-red-bg)_10%,var(--ui-bg))] text-[var(--journal-red-text)]';
+    // When showing partial progress for a cadence, "no contribution" days should stay neutral.
+    return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted';
   }
   if (marker.tone === 'success') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--journal-green-text)]';
   if (marker.tone === 'warning') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--journal-yellow-text)]';

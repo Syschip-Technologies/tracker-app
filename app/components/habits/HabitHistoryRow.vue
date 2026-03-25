@@ -47,17 +47,15 @@ function barTrackClassFor(item: HabitHistoryItem) {
 }
 
 function barFillClassFor(item: HabitHistoryItem) {
-  if (item.isCurrent) return 'bg-transparent';
-  if (item.isUndecided) return 'bg-primary';
-  if (item.tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
-  if (item.tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
-  if (item.tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
+  const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
+  if (tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }
 
 function barHeightFor(item: HabitHistoryItem) {
-  if (item.isCurrent) return '0%';
   if (item.isInactive) return '12%';
   if (item.isUndecided) return '32%';
   const ring = item.progress.ring;
@@ -67,8 +65,9 @@ function barHeightFor(item: HabitHistoryItem) {
 }
 
 function barShellClassFor(item: HabitHistoryItem) {
-  if (item.isCurrent) return '';
-  return '';
+  if (!item.isCurrent) return '';
+  // Dotted primary border without changing bar sizing; fill still reflects current progress/tone.
+  return "after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-dotted after:border-primary/70 after:content-['']";
 }
 
 function selectItem(key: string) {
@@ -120,13 +119,6 @@ function selectItem(key: string) {
           >
             <div class="relative flex h-full w-full items-end overflow-visible">
               <div
-                v-if="item.isCurrent"
-                class="w-full rounded-t-[0.18rem] rounded-b-none border border-dashed border-primary/75 bg-transparent transition-all duration-200"
-                :style="{ height: '16%' }"
-              />
-
-              <div
-                v-else
                 class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none border border-transparent"
                 :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
               >
