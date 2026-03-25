@@ -534,6 +534,20 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       :style="fillWaveStyle"
     />
 
+    <UTooltip
+      v-if="summary.sectionKey === 'due-today'"
+      text="Due today"
+      :delay-duration="0"
+      :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
+    >
+      <div
+        class="absolute left-0 top-0 z-20 flex size-7 items-center justify-center rounded-br-full bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
+        aria-label="Due today"
+      >
+        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
+      </div>
+    </UTooltip>
+
     <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
       <header class="flex min-h-10 items-center justify-between gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
         <div class="flex min-w-0 items-center gap-2.5">
@@ -571,19 +585,6 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             >
               {{ summary.title }}
             </h2>
-
-            <UTooltip
-              v-if="summary.sectionKey === 'due-today'"
-              text="Due today"
-              :delay-duration="0"
-              :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-            >
-              <UIcon
-                name="i-lucide-alarm-clock"
-                class="size-4 shrink-0 self-center text-[var(--habit-mark-warning)]"
-                aria-label="Due today"
-              />
-            </UTooltip>
           </div>
         </div>
 
