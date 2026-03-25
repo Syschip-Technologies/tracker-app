@@ -21,6 +21,23 @@ const emit = defineEmits<{
 }>();
 
 const compactHistory = computed(() => props.items.length < 10);
+const MAX_BARS = 10;
+
+const barItems = computed(() => {
+  if (props.variant !== 'bars') return [];
+  const items = props.items || [];
+  return items.length > MAX_BARS ? items.slice(items.length - MAX_BARS) : items;
+});
+
+const barSlots = computed<(HabitHistoryItem | null)[]>(() => {
+  if (props.variant !== 'bars') return [];
+  const items = barItems.value;
+  const pad = Math.max(0, MAX_BARS - items.length);
+  return [
+    ...Array.from({ length: pad }, () => null),
+    ...items
+  ];
+});
 
 const toneClassFor = (item: HabitHistoryItem) => {
   if (item.isInactive) return 'border-default/70 bg-default/35';
@@ -96,45 +113,48 @@ function selectItem(key: string) {
         v-if="variant === 'bars'"
         class="grid min-w-0 grid-cols-10 items-end gap-px"
       >
-        <UTooltip
-          v-for="item in items"
-          :key="item.key"
-          :delay-duration="0"
-          :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-          :ui="tooltipUi"
-        >
-          <template #content>
-            <div class="flex flex-col gap-1 text-xs">
-              <p class="font-medium text-highlighted">
-                {{ item.tooltipTitle }}
-              </p>
-              <p class="text-muted">
-                {{ item.tooltipDetail }}
-              </p>
-            </div>
-          </template>
+        <template v-for="(item, idx) in barSlots" :key="item?.key ?? `empty-${idx}`">
+          <div v-if="!item" aria-hidden="true" class="h-8 w-full" />
 
-          <button
-            type="button"
-            class="flex h-8 w-full min-w-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
-            :aria-label="item.label"
-            @click.stop="selectItem(item.key)"
+          <UTooltip
+            v-else
+            :delay-duration="0"
+            :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+            :ui="tooltipUi"
           >
-            <div class="relative flex h-full w-full items-end overflow-visible">
-              <div
-                class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none border border-transparent"
-                :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
-              >
-                <div
-                  class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
-                  :class="[barFillClassFor(item), currentBarOutlineClassFor(item)]"
-                  :style="{ height: barHeightFor(item) }"
-                />
+            <template #content>
+              <div class="flex flex-col gap-1 text-xs">
+                <p class="font-medium text-highlighted">
+                  {{ item.tooltipTitle }}
+                </p>
+                <p class="text-muted">
+                  {{ item.tooltipDetail }}
+                </p>
               </div>
-            </div>
-          </button>
-        </UTooltip>
+            </template>
+
+            <button
+              type="button"
+              class="flex h-8 w-full min-w-0 items-end transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              :class="props.interactive ? 'cursor-pointer' : 'cursor-default'"
+              :aria-label="item.label"
+              @click.stop="selectItem(item.key)"
+            >
+              <div class="relative flex h-full w-full items-end overflow-visible">
+                <div
+                  class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none border border-transparent"
+                  :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
+                >
+                  <div
+                    class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
+                    :class="[barFillClassFor(item), currentBarOutlineClassFor(item)]"
+                    :style="{ height: barHeightFor(item) }"
+                  />
+                </div>
+              </div>
+            </button>
+          </UTooltip>
+        </template>
       </div>
 
       <div
