@@ -20,6 +20,7 @@ const emit = defineEmits<{
   'update:isOpen': [value: boolean];
   close: [];
   save: [patch: Partial<DayEntry>];
+  'media-count-change': [count: number];
 }>();
 
 const summary = ref('');
@@ -104,6 +105,8 @@ const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
+const modalScrollEl = ref<HTMLElement | null>(null);
+const photoGridColumns = ref<2 | 3>(2);
 
 const hasPhotos = computed(() => mediaItems.value.length > 0);
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
@@ -335,6 +338,21 @@ function normalizePhoneBaseUrl(base: string) {
   }
 }
 
+async function recomputePhotoGridColumns() {
+  if (!import.meta.client || !open.value || !hasPhotos.value) {
+    photoGridColumns.value = 2;
+    return;
+  }
+
+  photoGridColumns.value = 2;
+  await nextTick();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  const scrollEl = modalScrollEl.value;
+  if (!scrollEl) return;
+  photoGridColumns.value = scrollEl.scrollHeight > scrollEl.clientHeight + 4 ? 3 : 2;
+}
+
 function withCacheVersion(url: string, version: string) {
   if (!version) return url;
   const tag = encodeURIComponent(version);
@@ -379,6 +397,8 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     const items = res.items ?? [];
     mediaItems.value = items;
     upsertMediaCache(props.dateKey, items);
+    emit('media-count-change', items.length);
+    void recomputePhotoGridColumns();
   } catch (err: any) {
     if (!silent) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load photos';
@@ -881,6 +901,7 @@ watch(
   async ([openNow]) => {
     if (!openNow) return;
     await refreshMedia();
+    await recomputePhotoGridColumns();
   }
 );
 
@@ -900,6 +921,8 @@ watch(
 watch(
   () => mediaItems.value.length,
   (len) => {
+    emit('media-count-change', len);
+    void recomputePhotoGridColumns();
     if (len <= 0) {
       slideshowOpen.value = false;
       slideshowIndex.value = 0;
@@ -947,6 +970,20 @@ watch(
     clearSlideshowPreloadCache();
   }
 );
+
+function handleWindowResize() {
+  void recomputePhotoGridColumns();
+}
+
+onMounted(() => {
+  if (!import.meta.client) return;
+  window.addEventListener('resize', handleWindowResize);
+});
+
+onBeforeUnmount(() => {
+  if (!import.meta.client) return;
+  window.removeEventListener('resize', handleWindowResize);
+});
 </script>
 
 <template>
@@ -958,7 +995,7 @@ watch(
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
-      <div class="w-full max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
+      <div ref="modalScrollEl" class="w-full max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
         <div
           class="p-0 pb-3"
           :class="hasPhotos ? 'md:grid md:grid-cols-2 md:gap-3' : ''"
@@ -1099,7 +1136,11 @@ watch(
               <div v-if="mediaLoading && mediaItems.length === 0" class="text-xs text-muted">Loading photos…</div>
               <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
-              <div v-if="mediaItems.length > 0" class="grid grid-cols-3 gap-2">
+              <div
+                v-if="mediaItems.length > 0"
+                class="grid gap-2"
+                :class="photoGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'"
+              >
                 <div v-for="(m, index) in mediaItems" :key="m.id" class="relative group">
                   <button
                     type="button"
