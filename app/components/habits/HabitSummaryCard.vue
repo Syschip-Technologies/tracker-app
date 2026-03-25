@@ -550,10 +550,10 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
 		      <header class="relative flex min-h-10 items-center justify-center gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
-		        <div class="flex w-full min-w-0 max-w-[min(30rem,calc(100%-7.5rem))] flex-row items-center justify-center gap-0.5">
-	          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
-	            <UIcon :name="summary.iconName" class="size-5 text-primary" />
-	          </div>
+		        <div class="flex w-full min-w-0 max-w-[min(30rem,calc(100%-7.5rem))] -translate-x-[1.1875rem] flex-row items-center justify-center gap-0.5">
+		          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
+		            <UIcon :name="summary.iconName" class="size-5 text-primary" />
+		          </div>
 
           <div class="flex min-w-0 items-center gap-2">
             <UTooltip
