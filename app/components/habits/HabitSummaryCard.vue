@@ -541,19 +541,19 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
     >
       <div
-        class="absolute left-0 top-0 z-20 flex size-7 items-center justify-center rounded-br-full bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
+        class="absolute left-0 top-0 z-20 flex size-8 items-left justify-start p-2 rounded-br-sm bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
         aria-label="Due today"
       >
         <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
       </div>
     </UTooltip>
 
-    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
-      <header class="flex min-h-10 items-center justify-between gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
-        <div class="flex min-w-0 items-center gap-2.5">
-          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
-            <UIcon :name="summary.iconName" class="size-5 text-primary" />
-          </div>
+	    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
+	      <header class="grid min-h-10 grid-cols-[1fr_minmax(0,30rem)_1fr] items-center gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
+	        <div class="col-start-2 flex w-full min-w-0 flex-row items-center justify-center gap-0.5">
+	          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
+	            <UIcon :name="summary.iconName" class="size-5 text-primary" />
+	          </div>
 
           <div class="flex min-w-0 items-center gap-2">
             <UTooltip
@@ -585,15 +585,15 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             >
               {{ summary.title }}
             </h2>
-          </div>
-        </div>
-
-        <div class="flex h-full justify-center items-center gap-1.5 self-center" @click.stop>
-          <div
-            v-if="showStreak"
-            class="flex"
-            aria-label="Streak"
-          >
+	          </div>
+	        </div>
+	
+	        <div class="col-start-3 flex h-full items-center justify-end gap-1.5 self-center" @click.stop>
+	          <div
+	            v-if="showStreak"
+	            class="flex"
+	            aria-label="Streak"
+	          >
             <span class="inline-flex items-center gap-0.5 text-[var(--habit-mark-warning)]">
               <UIcon name="i-lucide-flame" class="size-[1.05rem] text-red-400" />
               <span class="text-[0.98rem] font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
