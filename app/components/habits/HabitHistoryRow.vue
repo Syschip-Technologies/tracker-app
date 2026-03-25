@@ -71,7 +71,10 @@ function barShellClassFor(item: HabitHistoryItem) {
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
   if (!item.isCurrent) return '';
   // Outline should match the filled bar height, so it lives on the fill element.
-  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-dotted after:border-primary/70 after:content-['']";
+  // Use a double inset stroke so it stays readable on any fill tone:
+  // - inner separator: subtle ui-bg mix to avoid blending into the fill
+  // - outer stroke: primary
+  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ui-bg)_78%,transparent),inset_0_0_0_3px_color-mix(in_srgb,var(--ui-primary)_86%,transparent)] after:content-['']";
 }
 
 function selectItem(key: string) {
