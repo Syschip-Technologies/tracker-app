@@ -2460,15 +2460,130 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
   return basePaths;
 });
 
-const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
+// Neutral rail: continuous base track across the entire serpentine (rows + arcs).
+// This is *not* treated like a phase. Colored phases are drawn as overlays on top.
+// Keeping the rail continuous prevents gaps and avoids “new default phase” rounded caps
+// at the end of colored phases.
+const trackRailFillD = computed(() => {
+  const parts: string[] = [];
+  const laneCountForIds = (ids: string[]) => Math.max(1, actualPipeIds(ids).length);
+
+  for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
+    const { row, slices } = rowSlices.value[rowIndex]!;
+    if (!slices.length) continue;
+
+    const isFirstRow = rowIndex === 0;
+    const isLastRow = rowIndex === rowSlices.value.length - 1;
+
+    // Linear spans (per-slice, so stripe-count changes are reflected in rail thickness).
+    for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
+      const slice = slices[sliceIndex]!;
+      const ids = pipeIdsForSlice(slice);
+      const laneCount = laneCountForIds(ids);
+      const thickness = Math.max(PHASE_PIPE_HEIGHT_PX, laneCount * PHASE_PIPE_HEIGHT_PX);
+      const startX = row.direction === 'ltr' ? slice.left : slice.right;
+      const endX = row.direction === 'ltr' ? slice.right : slice.left;
+      const d = lineRibbonPatchPath(
+        snapHalfPx(startX),
+        snapHalfPx(endX),
+        row.centerY + PIPE_RENDER_NUDGE_PX,
+        thickness,
+        isFirstRow && sliceIndex === 0,
+        isLastRow && sliceIndex === slices.length - 1
+      );
+      if (d) parts.push(d);
+    }
+
+    // Arc spans (turn year): same rail thickness logic along the U-turn.
+    if (isLastRow) continue;
+    const nextRowEntry = rowSlices.value[rowIndex + 1] ?? null;
+    const nextRow = nextRowEntry?.row ?? null;
+    const nextRowSlices = nextRowEntry?.slices ?? null;
+    const turnYearDraft = turnYearDraftByRowIndex.value.get(rowIndex) ?? null;
+    const turnYear = turnYearDraft?.yearData.year ?? null;
+    if (!turnYear || !nextRow || !nextRowSlices?.length) continue;
+
+    const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
+    const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+    if (!boundaryYearVisual || !turnYearVisual) continue;
+
+    const dirSign = row.direction === 'ltr' ? 1 : -1;
+    const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+    const turnMidY = (row.centerY + nextRow.centerY) / 2;
+    const turnTickX = rowEdgeX + (dirSign * TURN_RADIUS_PX);
+
+    type ArcEntry = {
+      ids: string[];
+      startFrac: number;
+      endFrac: number;
+      curveForOffset: (laneOffset: number) => CubicBezier;
+    };
+
+    const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
+    const firstHalfEntries: ArcEntry[] = boundarySlices.map((boundarySlice) => {
+      const ids = pipeIdsForSlice(boundarySlice);
+      const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
+      return {
+        ids,
+        startFrac: fractions.start,
+        endFrac: fractions.end,
+        curveForOffset: (laneOffset: number) => {
+          const startY = row.centerY + PIPE_RENDER_NUDGE_PX + laneOffset;
+          const tickX = turnTickX - (dirSign * laneOffset);
+          return firstHalfTurnCurve(rowEdgeX, startY, tickX, turnMidY);
+        }
+      };
+    });
+
+    let prevTurnIds = boundarySlices.length
+      ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
+      : (() => {
+          const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
+          return incoming.length > 1 ? [...incoming].reverse() : incoming;
+        })();
+
+    const secondHalfEntries: ArcEntry[] = [];
+    for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
+      const ids = turnSlice.activePhases.length > 0
+        ? stablePhaseIdOrder(prevTurnIds, turnSlice.activePhases)
+        : [DEFAULT_PIPE_ID];
+      prevTurnIds = ids;
+      const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
+      secondHalfEntries.push({
+        ids,
+        startFrac: fractions.start,
+        endFrac: fractions.end,
+        curveForOffset: (laneOffset: number) => {
+          const tickX = turnTickX - (dirSign * laneOffset);
+          const rowStartY = nextRow.centerY + PIPE_RENDER_NUDGE_PX - laneOffset;
+          return secondHalfTurnCurve(tickX, turnMidY, rowEdgeX, rowStartY);
+        }
+      });
+    }
+
+    const arcEntries: ArcEntry[] = [...firstHalfEntries, ...secondHalfEntries];
+    for (const entry of arcEntries) {
+      const laneCount = laneCountForIds(entry.ids);
+      const thickness = Math.max(PHASE_PIPE_HEIGHT_PX, laneCount * PHASE_PIPE_HEIGHT_PX);
+      const curve = entry.curveForOffset(0);
+      const startT = cubicLengthFractions(curve, entry.startFrac);
+      const endT = cubicLengthFractions(curve, entry.endFrac);
+      const subcurve = cubicSubsegment(curve, startT, endT);
+      if (!subcurve) continue;
+      const d = cubicRibbonPatchPath(subcurve, thickness, false, false);
+      if (d) parts.push(d);
+    }
+  }
+
+  return parts.join(' ');
+});
+
+const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
   const phaseList = props.phases ?? [];
-  const paintList = [
-    { id: DEFAULT_PIPE_ID, fill: DEFAULT_PIPE_STROKE },
-    ...phaseList.map((phase) => ({
-      id: phase.id,
-      fill: phaseFill(phase, activePhaseFocusId.value)
-    }))
-  ];
+  const paintList = phaseList.map((phase) => ({
+    id: phase.id,
+    fill: phaseFill(phase, activePhaseFocusId.value)
+  }));
 
   const segmentFills: PhaseFillPath[] = [];
   const transitionUnderlays: PhaseFillPath[] = [];
@@ -3112,7 +3227,12 @@ const phaseTransitionFillPaths = computed<PhaseFillPath[]>(() => {
           roundStart = false;
           roundEnd = false;
         }
-        pushSegment(phaseId, meta.fill, lineRibbonPatchPath(runStartX, runEndX, runY, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd), 'row-segment');
+        pushSegment(
+          phaseId,
+          meta.fill,
+          lineRibbonPatchPath(snapHalfPx(runStartX), snapHalfPx(runEndX), runY, PHASE_PIPE_HEIGHT_PX, roundStart, roundEnd),
+          'row-segment'
+        );
         runStartX = null;
       };
 
@@ -3644,13 +3764,22 @@ onBeforeUnmount(() => {
               :ry="capsule.clipRadius"
             />
           </clipPath>
+          <!-- Clip all phase overlays to the exact neutral rail silhouette to prevent bleed/spikes. -->
+          <clipPath id="milestones-track-clip" clipPathUnits="userSpaceOnUse">
+            <path :d="trackRailFillD" />
+          </clipPath>
         </defs>
-        <!-- Visual ribbon: render centerline-derived ribbon fills with explicit under/main/overlay order. -->
-        <g v-for="path in phaseTransitionFillPaths" :key="`vis-${path.id}`" pointer-events="none">
-          <path
-            :d="path.d"
-            :fill="path.fill"
-          />
+        <!-- Neutral rail (base time track) -->
+        <path :d="trackRailFillD" :fill="DEFAULT_PIPE_STROKE" pointer-events="none" />
+
+        <!-- Phase overlays (clipped to the rail silhouette) -->
+        <g :clip-path="`url(#milestones-track-clip)`" pointer-events="none">
+          <g v-for="path in phaseOverlayFillPaths" :key="`vis-${path.id}`">
+            <path
+              :d="path.d"
+              :fill="path.fill"
+            />
+          </g>
         </g>
 
         <!-- Interaction hit targets -->
