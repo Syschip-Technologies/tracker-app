@@ -603,7 +603,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       </header>
 
       <div class="flex flex-1 flex-col px-[0.35rem] pb-[0.35rem]">
-        <div class="group/status relative flex flex-1 items-center justify-center py-2">
+        <div class="group/status relative flex flex-1 items-center justify-center py-2 -translate-y-0.5">
           <div class="center-label text-center transition duration-350 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-7 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-7">
             <div class="inline-flex items-end justify-center gap-1">
               <span
@@ -630,13 +630,13 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <UButton
               color="primary"
               size="sm"
-              class="pointer-events-auto size-[4.35rem] justify-center rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] px-0 py-0 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_78%,black_22%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_82%,black_18%)]"
+              class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-0.5 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] p-1 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,black_34%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_74%,black_30%)]"
               @click="openActiveDate"
             >
-              <span class="block text-xs leading-[0.95rem]">
+              <span class="block text-[0.95rem] leading-none">
                 log
               </span>
-              <span class="block text-[10px] font-semibold leading-[0.95rem] opacity-95">
+              <span class="block text-[11px] font-semibold leading-none opacity-95 tabular-nums">
                 {{ actionDateLabel }}
               </span>
             </UButton>
