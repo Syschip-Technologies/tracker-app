@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
+import { watch } from 'vue';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -40,6 +41,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
 ]]);
 
 const showStreak = computed(() => props.showStreakPill !== false && props.summary.streak > 0);
+const selectedHistoryKey = ref<string | null>(null);
 
 const titleTextClass = computed(() => {
   const length = props.summary.title.trim().length;
@@ -49,7 +51,20 @@ const titleTextClass = computed(() => {
   return '';
 });
 
-const currentProgress = computed(() => props.summary.progress);
+watch(
+  () => `${props.summary.habit.id}:${props.summary.historyItems.map((item) => item.key).join('|')}`,
+  () => {
+    selectedHistoryKey.value = null;
+  }
+);
+
+const activeHistoryItem = computed(() => (
+  selectedHistoryKey.value
+    ? props.summary.historyItems.find((item) => item.key === selectedHistoryKey.value) ?? null
+    : null
+));
+
+const activeProgress = computed(() => activeHistoryItem.value?.progress ?? props.summary.progress);
 
 const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
@@ -86,23 +101,37 @@ function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.c
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 const dayDateTooltipFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const monthShortFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
-
 const currentMarkers = computed<HabitPeriodMarker[]>(() => {
-  if (currentProgress.value.layout !== 'single-day') return currentProgress.value.markers;
+  if (activeProgress.value.layout !== 'single-day') return activeProgress.value.markers;
 
-  const now = new Date();
+  const key = activeHistoryItem.value?.key
+    ?? props.summary.historyItems.find((item) => item.isCurrent)?.key
+    ?? '';
+  const now = key ? parseDateKey(key) : new Date();
   const weekday = weekdayLabelFormatter.format(now).slice(0, 2);
   return [{
-    key: 'current',
+    key: key || 'current',
     label: weekday,
-    dateLabel: currentProgress.value.rangeLabel,
-    tooltip: currentProgress.value.summaryLabel,
-    tone: currentProgress.value.ring.tone,
+    dateLabel: activeProgress.value.rangeLabel,
+    tooltip: activeProgress.value.summaryLabel,
+    tone: activeProgress.value.ring.tone,
     fill: 1,
     overFill: 0,
-    isToday: true,
+    isToday: !activeHistoryItem.value || !!activeHistoryItem.value.isCurrent,
     isFuture: false
   }];
+});
+
+const activeSingleDayLabel = computed(() => {
+  const key = currentMarkers.value[0]?.key;
+  if (!key || key === 'current') return '';
+  const date = parseDateKey(key);
+  return `${date.getDate()}/${date.getMonth() + 1}`;
+});
+
+const activeSingleDayIsCurrent = computed(() => {
+  if (activeHistoryItem.value) return !!activeHistoryItem.value.isCurrent;
+  return true;
 });
 
 const currentRangeShort = computed(() => {
@@ -136,24 +165,28 @@ const centerDisplay = computed(() => {
 
   if (singleCheck) {
     if (direction === 'at-most') {
-      if (props.summary.sectionKey === 'behind' || currentProgress.value.ring.isOverLimit) {
-        return { primary: 'Violated', secondary: null };
+      if (activeProgress.value.ring.isOverLimit || activeProgress.value.ring.tone === 'error') {
+        return { primary: 'Violated', secondary: null, compact: true };
       }
-      if (props.summary.sectionKey === 'completed') {
-        return { primary: 'Clear', secondary: null };
+      if (activeProgress.value.ring.tone === 'success') {
+        return { primary: 'Clear', secondary: null, compact: true };
       }
-      return { primary: 'Open', secondary: null };
+      return { primary: 'Open', secondary: null, compact: true };
     }
 
-    return {
-      primary: props.summary.sectionKey === 'completed' ? 'Done' : 'Not Done',
-      secondary: null
-    };
+    if (activeProgress.value.ring.tone === 'success') {
+      return { primary: 'Done', secondary: null, compact: true };
+    }
+    if (activeHistoryItem.value && activeProgress.value.ring.tone === 'error') {
+      return { primary: 'Missed', secondary: null, compact: true };
+    }
+    return { primary: 'Pending', secondary: null, compact: true };
   }
 
   return {
-    primary: currentProgress.value.ring.centerText || props.summary.statusLabel,
-    secondary: currentProgress.value.ring.centerHint || null
+    primary: activeProgress.value.ring.centerText || props.summary.statusLabel,
+    secondary: activeProgress.value.ring.centerHint || null,
+    compact: false
   };
 });
 
@@ -182,59 +215,51 @@ const centerPrimaryParts = computed(() => {
 });
 
 const centerToneClass = computed(() => {
-  const tone = currentProgress.value.ring.textTone || currentProgress.value.ring.tone;
+  const tone = activeProgress.value.ring.textTone || activeProgress.value.ring.tone;
   if (tone === 'success') return 'text-[var(--habit-mark-success)]';
   if (tone === 'warning') return 'text-[var(--habit-mark-warning)]';
   if (tone === 'error') return 'text-[var(--habit-mark-error)]';
   return 'text-highlighted';
 });
 
-const centerPanelClass = computed(() => {
-  const tone = currentProgress.value.ring.tone;
-  if (tone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_44%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_10%,transparent)]';
-  }
-  if (tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_44%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_11%,transparent)]';
-  }
-  if (tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_44%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_10%,transparent)]';
-  }
-  return 'border-[color:color-mix(in_srgb,var(--ui-border)_90%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_72%,transparent)]';
-});
+const centerIsLabelOnly = computed(() => !!centerDisplay.value.compact);
 
 const cardFillRatio = computed(() => {
-  const ring = currentProgress.value.ring;
+  const ring = activeProgress.value.ring;
   const ratio = Math.max(ring.ratio || 0, ring.overRatio || 0, 0);
   return Math.max(0, Math.min(1, ratio));
 });
 
 const cardFillStyle = computed(() => {
-  const tone = currentProgress.value.ring.tone;
+  const tone = activeProgress.value.ring.tone;
   const heightPercent = Math.round(cardFillRatio.value * 100);
 
   if (heightPercent <= 0) {
     return { height: '0%' } as const;
   }
 
-  const accent = tone === 'success'
-    ? 'var(--journal-green-bg)'
+  const accentFill = tone === 'success'
+    ? 'var(--habit-fill-success-bg)'
     : tone === 'warning'
-      ? 'var(--journal-yellow-bg)'
+      ? 'var(--habit-fill-warning-bg)'
       : tone === 'error'
-        ? 'var(--journal-red-bg)'
-        : 'var(--ui-border)';
+        ? 'var(--habit-fill-error-bg)'
+        : 'var(--habit-fill-neutral-bg)';
+  const accentEdge = tone === 'success'
+    ? 'var(--habit-fill-success-edge)'
+    : tone === 'warning'
+      ? 'var(--habit-fill-warning-edge)'
+      : tone === 'error'
+        ? 'var(--habit-fill-error-edge)'
+        : 'var(--habit-fill-neutral-edge)';
 
-  const fillColor = `color-mix(in srgb, ${accent} 34%, transparent)`;
-  const edgeColor = `color-mix(in srgb, ${accent} 62%, transparent)`;
   const isPartial = heightPercent > 0 && heightPercent < 100;
 
   return {
     height: `${heightPercent}%`,
-    // A subtle highlight band at the top edge makes partial fills read as a "liquid level".
-    backgroundImage: `linear-gradient(180deg, ${edgeColor} 0%, ${fillColor} 18%, color-mix(in srgb, ${accent} 40%, transparent) 100%)`,
-    borderTop: isPartial ? `1px solid ${edgeColor}` : '0px',
-    boxShadow: isPartial ? `0 -10px 20px -18px ${edgeColor}` : 'none'
+    backgroundImage: `linear-gradient(180deg, ${accentEdge} 0%, ${accentFill} 18%, ${accentFill} 100%)`,
+    borderTop: isPartial ? `1px solid ${accentEdge}` : '0px',
+    boxShadow: isPartial ? `0 -8px 18px -16px ${accentEdge}` : 'none'
   } as const;
 });
 
@@ -350,16 +375,20 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
     return 'bg-[color-mix(in srgb,var(--ui-border) 14%,transparent)] text-muted';
   }
   if (marker.tone === 'success') {
-    return 'bg-[color-mix(in_srgb,var(--journal-green-bg)_62%,var(--ui-bg))] text-[var(--journal-green-text)]';
+    return 'bg-[var(--habit-tile-success-bg)] text-[var(--habit-mark-success)]';
   }
   if (marker.tone === 'warning') {
-    return 'bg-[color-mix(in_srgb,var(--journal-yellow-bg)_64%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
+    return 'bg-[var(--habit-tile-warning-bg)] text-[var(--habit-mark-warning)]';
   }
   if (marker.tone === 'error') {
-    return 'bg-[color-mix(in_srgb,var(--journal-red-bg)_62%,var(--ui-bg))] text-[var(--journal-red-text)]';
+    return 'bg-[var(--habit-tile-error-bg)] text-[var(--habit-mark-error)]';
   }
   return 'bg-[color-mix(in_srgb,var(--ui-border)_18%,transparent)] text-muted';
 };
+
+function selectHistory(key: string) {
+  selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
+}
 
 const compactFillStyle = (marker: HabitPeriodMarker) => {
   const fill = marker.tone === 'error'
@@ -436,12 +465,12 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
         <div class="flex items-center gap-1.5" @click.stop>
           <div
             v-if="showStreak"
-            class="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted"
+            class="shrink-0"
             aria-label="Streak"
           >
-            <span class="inline-flex items-center gap-1">
-              <span aria-hidden="true">🔥</span>
-              <span class="tabular-nums">{{ summary.streak }}</span>
+            <span class="inline-flex items-center gap-1.5 text-[var(--habit-mark-warning)]">
+              <UIcon name="i-lucide-flame" class="size-[1.05rem]" />
+              <span class="text-[0.98rem] font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
 
@@ -466,7 +495,15 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
         <div class="group/status relative flex flex-1 items-center justify-center py-2">
           <div class="center-label text-center transition duration-350 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-7 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-7">
             <div class="inline-flex items-end justify-center gap-1">
-              <span class="max-w-full whitespace-pre-line text-[2.15rem] font-semibold leading-none tracking-tight" :class="centerToneClass">
+              <span
+                class="max-w-full whitespace-pre-line font-semibold leading-none"
+                :class="[
+                  centerToneClass,
+                  centerIsLabelOnly
+                    ? 'text-[1.18rem] uppercase tracking-[0.16em]'
+                    : 'text-[2.15rem] tracking-tight'
+                ]"
+              >
                 {{ centerPrimaryParts.main }}
               </span>
               <span
@@ -495,7 +532,16 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div v-if="currentProgress.layout !== 'single-day'" class="mt-1">
+        <div v-if="activeProgress.layout === 'single-day'" class="mt-1 flex justify-center">
+          <div
+            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center rounded-[0.45rem] px-3 text-[11px] font-semibold leading-none tabular-nums"
+            :class="activeSingleDayIsCurrent ? 'ring-1 ring-inset ring-primary/75 bg-[color:color-mix(in_srgb,var(--ui-primary)_8%,transparent)] text-highlighted' : 'bg-[color:color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted'"
+          >
+            {{ activeSingleDayLabel }}
+          </div>
+        </div>
+
+        <div v-else class="mt-1">
           <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
             <div class="shrink-0 text-center">
               <p class="text-[11px] font-semibold leading-none text-muted tabular-nums">
@@ -585,8 +631,11 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           :label="summary.historyLabel"
           :count-label="summary.historyCountLabel"
           :period-label="summary.historyPeriodLabel"
+          :selected-key="selectedHistoryKey ?? undefined"
           :variant="summary.historyVisual"
+          interactive
           :show-divider="false"
+          @select="selectHistory"
         />
       </div>
     </article>

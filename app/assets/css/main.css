@@ -108,6 +108,14 @@
   --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-500) 80%, transparent);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
+  --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 16%, transparent);
+  --habit-fill-success-edge: color-mix(in srgb, var(--habit-tile-success-bg) 34%, var(--ui-border));
+  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 16%, transparent);
+  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 36%, var(--ui-border));
+  --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 15%, transparent);
+  --habit-fill-error-edge: color-mix(in srgb, var(--habit-tile-error-bg) 34%, var(--ui-border));
+  --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
+  --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-border) 24%, transparent);
   --habit-ring-success-overflow: var(--color-green-600);
 
   /* Habit tile mark text colors (light) */
@@ -225,6 +233,14 @@
   --habit-tile-warning-bg: var(--journal-yellow-opaque-bg);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
+  --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 18%, transparent);
+  --habit-fill-success-edge: color-mix(in srgb, var(--habit-tile-success-bg) 38%, var(--ui-border));
+  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 18%, transparent);
+  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 40%, var(--ui-border));
+  --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 18%, transparent);
+  --habit-fill-error-edge: color-mix(in srgb, var(--habit-tile-error-bg) 40%, var(--ui-border));
+  --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);
+  --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-color-neutral-300) 24%, var(--ui-border));
   --habit-ring-success-overflow: var(--color-green-900);
 
   /* Habit tile mark text colors (dark) */
