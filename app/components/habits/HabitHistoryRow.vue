@@ -25,9 +25,9 @@ const compactHistory = computed(() => props.items.length < 10);
 const toneClassFor = (item: HabitHistoryItem) => {
   if (item.isInactive) return 'border-default/70 bg-default/35';
   if (item.isUndecided) return 'border-primary/70 bg-primary';
-  if (item.tone === 'success') return 'border-transparent bg-[var(--journal-green-bg)]';
-  if (item.tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_86%,var(--ui-border))] bg-[var(--journal-yellow-bg)]';
-  if (item.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_86%,var(--ui-border))] bg-[var(--journal-red-bg)]';
+  if (item.tone === 'success') return 'border-transparent bg-[var(--habit-tile-success-bg)]';
+  if (item.tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--habit-tile-warning-bg)_86%,var(--ui-border))] bg-[var(--habit-tile-warning-bg)]';
+  if (item.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_86%,var(--ui-border))] bg-[var(--habit-tile-error-bg)]';
   return 'border-default/80 bg-default/45';
 };
 
@@ -49,9 +49,9 @@ function barTrackClassFor(item: HabitHistoryItem) {
 function barFillClassFor(item: HabitHistoryItem) {
   if (item.isCurrent) return 'bg-transparent';
   if (item.isUndecided) return 'bg-primary';
-  if (item.tone === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (item.tone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (item.tone === 'error') return 'bg-[var(--journal-red-bg)]';
+  if (item.tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (item.tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (item.tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }
@@ -67,7 +67,7 @@ function barHeightFor(item: HabitHistoryItem) {
 }
 
 function barShellClassFor(item: HabitHistoryItem) {
-  if (item.isCurrent) return 'border border-primary/70';
+  if (item.isCurrent) return '';
   return '';
 }
 
@@ -118,16 +118,25 @@ function selectItem(key: string) {
             :aria-label="item.label"
             @click.stop="selectItem(item.key)"
           >
-            <div
-              class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none"
-              :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
-            >
+            <div class="relative flex h-full w-full items-end overflow-visible">
               <div
-                v-if="!item.isCurrent"
-                class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
-                :class="barFillClassFor(item)"
-                :style="{ height: barHeightFor(item) }"
+                v-if="item.isCurrent"
+                class="w-full rounded-t-[0.18rem] rounded-b-none border border-dashed border-primary/75 bg-transparent transition-all duration-200"
+                :class="selectionClassFor(item)"
+                :style="{ height: '16%' }"
               />
+
+              <div
+                v-else
+                class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none"
+                :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
+              >
+                <div
+                  class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
+                  :class="barFillClassFor(item)"
+                  :style="{ height: barHeightFor(item) }"
+                />
+              </div>
             </div>
           </button>
         </UTooltip>
