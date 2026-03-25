@@ -549,8 +549,8 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
     </UTooltip>
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
-	      <header class="grid min-h-10 grid-cols-[1fr_minmax(0,30rem)_1fr] items-center gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
-	        <div class="col-start-2 flex w-full min-w-0 flex-row items-center justify-center gap-0.5">
+		      <header class="relative flex min-h-10 items-center justify-center gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
+		        <div class="flex w-full min-w-0 max-w-[min(30rem,calc(100%-7.5rem))] flex-row items-center justify-center gap-0.5">
 	          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
 	            <UIcon :name="summary.iconName" class="size-5 text-primary" />
 	          </div>
@@ -588,7 +588,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 	          </div>
 	        </div>
 	
-	        <div class="col-start-3 flex h-full items-center justify-end gap-1.5 self-center" @click.stop>
+		        <div class="absolute right-[0.4rem] top-1/2 flex -translate-y-1/2 items-center justify-end gap-1.5" @click.stop>
 	          <div
 	            v-if="showStreak"
 	            class="flex"
