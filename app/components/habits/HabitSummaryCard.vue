@@ -435,16 +435,12 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
     return 'bg-[color-mix(in_srgb,var(--ui-border)_14%,transparent)] text-muted';
   }
-  if (marker.tone === 'success') {
-    return 'bg-[color-mix(in_srgb,var(--journal-green-bg)_62%,var(--ui-bg))] text-[var(--journal-green-text)]';
-  }
-  if (marker.tone === 'warning') {
-    return 'bg-[color-mix(in_srgb,var(--journal-yellow-bg)_64%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
-  }
-  if (marker.tone === 'error') {
-    return 'bg-[color-mix(in_srgb,var(--journal-red-bg)_62%,var(--ui-bg))] text-[var(--journal-red-text)]';
-  }
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_18%,transparent)] text-muted';
+  // When using bottom-to-top fills, keep the base surface neutral.
+  // The fill overlay carries the tone + progress (and matches history bars).
+  if (marker.tone === 'success') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--journal-green-text)]';
+  if (marker.tone === 'warning') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--journal-yellow-text)]';
+  if (marker.tone === 'error') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--journal-red-text)]';
+  return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted';
 };
 
 function selectHistory(key: string) {
@@ -461,14 +457,27 @@ function clamp01(value: number) {
 }
 
 const cycleTileFillClass = (marker: HabitPeriodMarker) => {
-  if (marker.tone === 'success') return 'bg-[color-mix(in_srgb,var(--habit-tile-success-bg)_44%,transparent)]';
-  if (marker.tone === 'warning') return 'bg-[color-mix(in_srgb,var(--habit-tile-warning-bg)_44%,transparent)]';
-  if (marker.tone === 'error') return 'bg-[color-mix(in_srgb,var(--habit-tile-error-bg)_44%,transparent)]';
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_18%,transparent)]';
+  // Match history bar shades exactly.
+  const passiveSuccess = marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0;
+  if (passiveSuccess) return 'bg-[var(--habit-fill-success-bg)]';
+  if (marker.tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (marker.tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (marker.tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
+  return 'bg-transparent';
 };
 
 const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
-  const pct = Math.round(clamp01(marker.fill) * 100);
+  if (marker.isInactive || marker.isFuture) return { height: '0%' };
+  // Ensure missed/at-risk states still read as "colored" even when fill is 0.
+  const passiveSuccess = marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0;
+  const visibleFill = marker.tone === 'error'
+    ? Math.max(marker.fill, marker.overFill, 0.22)
+    : marker.tone === 'warning'
+      ? Math.max(marker.fill, marker.overFill, 0.16)
+      : marker.tone === 'success'
+        ? (passiveSuccess ? 0.12 : Math.max(marker.fill, marker.overFill, marker.fill > 0 ? 0 : 0.18))
+        : Math.max(marker.fill, marker.overFill, 0);
+  const pct = Math.round(clamp01(visibleFill) * 100);
   return pct <= 0 ? { height: '0%' } : { height: `${pct}%` };
 };
 
