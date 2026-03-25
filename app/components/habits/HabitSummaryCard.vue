@@ -573,7 +573,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div class="flex h-full items-center gap-1.5 self-center" @click.stop>
+        <div class="flex h-9 border items-center gap-1.5 self-center" @click.stop>
           <div
             v-if="showStreak"
             class="shrink-0"
