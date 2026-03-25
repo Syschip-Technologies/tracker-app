@@ -541,7 +541,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
     >
       <div
-        class="absolute left-0 top-0 z-20 flex size-8 items-left justify-start p-2 rounded-br-sm bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
+        class="absolute left-0 top-0 z-20 flex size-7 items-center justify-center rounded-br-full bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
         aria-label="Due today"
       >
         <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />

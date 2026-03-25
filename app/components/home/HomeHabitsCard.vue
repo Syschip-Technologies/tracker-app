@@ -129,9 +129,10 @@ const progressTrackClass = () => {
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
   const tone = effectiveProgressTone(item);
-  if (tone === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (tone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (tone === 'error') return 'bg-[var(--journal-red-bg)]';
+  // Match Habits page tile shades.
+  if (tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
   return 'bg-[var(--ui-border)]';
 };
 
@@ -236,18 +237,32 @@ const pillStyle = (key: SectionKey) => {
               class="grid gap-2.5"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
             >
-              <button
-                v-for="item in section.items"
-                :key="item.habitId"
-                type="button"
-                class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_18px_34px_-22px_rgb(15_23_42_/_0.20)]"
-                :class="tileShellClass(item)"
-                :style="tileShellStyle(item)"
-                @click="emit('openHabitDay', item.habitId)"
-              >
-                <div class="flex flex-col gap-1.5">
-                  <div class="flex min-w-0 items-start gap-2">
-                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+	              <button
+	                v-for="item in section.items"
+	                :key="item.habitId"
+	                type="button"
+	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_18px_34px_-22px_rgb(15_23_42_/_0.20)]"
+	                :class="tileShellClass(item)"
+	                :style="tileShellStyle(item)"
+	                @click="emit('openHabitDay', item.habitId)"
+	              >
+	                <UTooltip
+	                  v-if="item.bucket === 'due-today'"
+	                  text="Due today"
+	                  :delay-duration="0"
+	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
+	                >
+	                  <div
+	                    class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-full bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
+	                    aria-label="Due today"
+	                  >
+	                    <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
+	                  </div>
+	                </UTooltip>
+
+	                <div class="flex flex-col gap-1.5">
+	                  <div class="flex min-w-0 items-start gap-2">
+	                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
                     <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
                       <span aria-hidden="true" class="h-3 w-px bg-default/65" />
                       <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
