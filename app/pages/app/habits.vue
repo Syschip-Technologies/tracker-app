@@ -1029,8 +1029,7 @@ const bannerPills = computed(() => ([
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, count: behindCards.value.length }
 ]));
 
-const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
-const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
+const loggedTodayStatuses = computed(() => activeHabits.value.map((habit) => ({
   habitId: habit.id,
   logged: hasEntryReport(byDate.value[todayKey.value]?.[habit.id])
 })));
