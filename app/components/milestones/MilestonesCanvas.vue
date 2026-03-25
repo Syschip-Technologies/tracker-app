@@ -880,22 +880,6 @@ function buildRowFlowSlicesForYear(args: {
   };
 }
 
-function internalPhaseBoundaryCountForYear(yearData: TimelineYear) {
-  const segment = yearSegmentBounds(yearData);
-  const startMs = segment.start.getTime();
-  const endMs = segment.end.getTime();
-  let count = 0;
-  for (const phase of props.phases ?? []) {
-    const start = parseDateKeyToUTC(phase.startDate).getTime();
-    if (start > startMs && start < endMs) count += 1;
-    if (phase.endDate) {
-      const end = parseDateKeyToUTC(phase.endDate).getTime();
-      if (end > startMs && end < endMs) count += 1;
-    }
-  }
-  return count;
-}
-
 const yearDrafts = computed<YearDraft[]>(() => {
   return years.value.map((yearData) => {
     const events = [...(rowEventMap.value.get(yearData.year) ?? [])];
@@ -913,15 +897,10 @@ const yearDrafts = computed<YearDraft[]>(() => {
     const capsulePhase = attributedPhaseForYear(events, activePhases);
 
     if (state === 'empty') {
-      // Empty years are normally 1 unit wide. When multiple internal phase boundaries exist,
-      // give the year whole extra inter-tick units so tight 1->2->3->1 transitions have
-      // real runway instead of being forced into a visually noisy micro-cluster.
-      const internalBoundaryCount = internalPhaseBoundaryCountForYear(yearData);
-      const boundaryUnitBoost = Math.max(0, internalBoundaryCount - 1);
-      const unitCount = Math.min(
-        rowUnitCapacity.value,
-        Math.max(1, Math.ceil(baseYearWidthPx.value / INTERTICK_PX), 1 + boundaryUnitBoost)
-      );
+      // Empty years are always exactly 1 inter-tick unit wide.
+      // Even when many phase boundaries occur within a year, we render them by compressing
+      // transition geometry inside the fixed year span rather than expanding the year width.
+      const unitCount = 1;
       return {
         yearData,
         state,
