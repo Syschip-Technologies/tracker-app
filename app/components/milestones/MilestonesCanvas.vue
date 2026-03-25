@@ -1816,39 +1816,39 @@ function movePointAlong(point: BezierPoint, tangent: BezierPoint, distance: numb
   };
 }
 
-function transitionConnectorCurve(args: {
-  start: BezierPoint;
-  end: BezierPoint;
-  startTangent: BezierPoint;
-  endTangent: BezierPoint;
-  suggestedSpanPx: number;
-  compact: boolean;
-}) {
-  const chord = normalizeVec({ x: args.end.x - args.start.x, y: args.end.y - args.start.y });
-  const travel = Math.hypot(args.end.x - args.start.x, args.end.y - args.start.y);
-  let startTangent = normalizeVec(args.startTangent, chord);
-  let endTangent = normalizeVec(args.endTangent, chord);
-  // A small blend toward the chord makes split/merge elbows feel more like a flowing “ramp”
-  // than a hard S-step, without turning into a straight diagonal.
-  const chordBlend = args.compact ? 0.18 : 0.34;
-  startTangent = normalizeVec(lerpVec(startTangent, chord, chordBlend), chord);
-  endTangent = normalizeVec(lerpVec(endTangent, chord, chordBlend), chord);
+	function transitionConnectorCurve(args: {
+	  start: BezierPoint;
+	  end: BezierPoint;
+	  startTangent: BezierPoint;
+	  endTangent: BezierPoint;
+	  suggestedSpanPx: number;
+	  compact: boolean;
+	}) {
+	  const chord = normalizeVec({ x: args.end.x - args.start.x, y: args.end.y - args.start.y });
+	  const travel = Math.hypot(args.end.x - args.start.x, args.end.y - args.start.y);
+	  let startTangent = normalizeVec(args.startTangent, chord);
+	  let endTangent = normalizeVec(args.endTangent, chord);
+	  // A small blend toward the chord makes split/merge elbows feel more like a flowing “ramp”
+	  // than a hard S-step, without turning into a straight diagonal.
+	  const chordBlend = args.compact ? 0.18 : 0.5;
+	  startTangent = normalizeVec(lerpVec(startTangent, chord, chordBlend), chord);
+	  endTangent = normalizeVec(lerpVec(endTangent, chord, chordBlend), chord);
   // Avoid tangents that point backwards along the travel direction.
   const startDot = (startTangent.x * chord.x) + (startTangent.y * chord.y);
   const endDot = (endTangent.x * chord.x) + (endTangent.y * chord.y);
   if (startDot < 0.12) startTangent = chord;
   if (endDot < 0.12) endTangent = chord;
 
-  const dy = Math.abs(args.end.y - args.start.y);
-  const minSpan = args.compact ? 0.6 : Math.max(1.2, dy * 0.35);
-  // For smooth “eased” lane changes on nearly-horizontal segments, a good default is to place
-  // control points at ~1/3 of the connector length (classic cubic smoothstep). This avoids the
-  // diagonal/pipe-like look when boundaries cluster tightly.
-  const idealSpan = args.compact ? (travel * 0.28) : (travel / 3);
-  // Allow longer control spans for smoother curvature; clamp to avoid loops on very short travel.
-  const spanPx = clampNumber(Math.max(args.suggestedSpanPx, idealSpan, minSpan), 0.5, Math.max(0.6, travel * 0.62));
-  return cubicFromTangents(args.start, startTangent, args.end, endTangent, spanPx);
-}
+	  const dy = Math.abs(args.end.y - args.start.y);
+	  const minSpan = args.compact ? 0.6 : Math.max(1.2, dy * 0.35);
+	  // For smooth “eased” lane changes on nearly-horizontal segments, a good default is to place
+	  // control points at ~1/3 of the connector length (classic cubic smoothstep). This avoids the
+	  // diagonal/pipe-like look when boundaries cluster tightly.
+	  const idealSpan = args.compact ? (travel * 0.28) : (travel * 0.45);
+	  // Allow longer control spans for smoother curvature; clamp to avoid loops on very short travel.
+	  const spanPx = clampNumber(Math.max(args.suggestedSpanPx, idealSpan, minSpan), 0.5, Math.max(0.6, travel * 0.75));
+	  return cubicFromTangents(args.start, startTangent, args.end, endTangent, spanPx);
+	}
 
 function buildCenterlineTransition(
   leftPoint: BezierPoint,
@@ -2395,32 +2395,35 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 		            ? (rowBoundaryBridges[sliceIndex - 1]?.continuesAfter ?? false)
 		            : false;
 		          const hasOutgoingBridge = rowBoundaryBridges[sliceIndex] != null;
-		          const rawStartX = row.direction === 'ltr' ? slice.left : slice.right;
-		          const rawEndX = row.direction === 'ltr' ? slice.right : slice.left;
-		          let actualStartX = rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0));
-		          let actualEndX = rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0));
-		          if (!hasIncomingBridge && prevY == null) {
-		            actualStartX += dirSign * PHASE_CAP_INSET_PX;
+			          const rawStartX = row.direction === 'ltr' ? slice.left : slice.right;
+			          const rawEndX = row.direction === 'ltr' ? slice.right : slice.left;
+			          let actualStartX = rawStartX + (dirSign * (rowStartTrimPx[sliceIndex] ?? 0));
+			          let actualEndX = rawEndX - (dirSign * (rowEndTrimPx[sliceIndex] ?? 0));
+			          if (!hasIncomingBridge && prevY == null) {
+			            actualStartX += dirSign * PHASE_CAP_INSET_PX;
+			          }
+			          if (!hasOutgoingBridge && nextY == null) {
+			            actualEndX -= dirSign * PHASE_CAP_INSET_PX;
+			          }
+			          const startX = snapHalfPx(actualStartX);
+			          const endX = snapHalfPx(actualEndX);
+			          const snappedY = snapHalfPx(y);
+			          const spanPx = Math.abs(endX - startX);
+			          if (spanPx > 0.01) {
+			            const startPoint = { x: startX, y: snappedY };
+		            if (!rowPen || Math.hypot(rowPen.x - startPoint.x, rowPen.y - startPoint.y) > 0.35) {
+		              parts.push(`M ${startPoint.x} ${startPoint.y}`);
+		            } else if (Math.hypot(rowPen.x - startPoint.x, rowPen.y - startPoint.y) > 0.01) {
+		              parts.push(`L ${startPoint.x} ${startPoint.y}`);
+		            }
+		            parts.push(`L ${endX} ${snappedY}`);
+		            rowPen = { x: endX, y: snappedY };
+		          } else if (rowPen && Math.hypot(rowPen.x - startX, rowPen.y - snappedY) <= 0.35) {
+		            rowPen = { x: startX, y: snappedY };
 		          }
-		          if (!hasOutgoingBridge && nextY == null) {
-		            actualEndX -= dirSign * PHASE_CAP_INSET_PX;
-		          }
-		          const spanPx = Math.abs(actualEndX - actualStartX);
-		          if (spanPx > 0.01) {
-		            const startPoint = { x: actualStartX, y };
-	            if (!rowPen || Math.hypot(rowPen.x - startPoint.x, rowPen.y - startPoint.y) > 0.35) {
-	              parts.push(`M ${startPoint.x} ${startPoint.y}`);
-	            } else if (Math.hypot(rowPen.x - startPoint.x, rowPen.y - startPoint.y) > 0.01) {
-	              parts.push(`L ${startPoint.x} ${startPoint.y}`);
-	            }
-	            parts.push(`L ${actualEndX} ${y}`);
-	            rowPen = { x: actualEndX, y };
-	          } else if (rowPen && Math.hypot(rowPen.x - actualStartX, rowPen.y - y) <= 0.35) {
-	            rowPen = { x: actualStartX, y };
-	          }
-	        } else {
-	          rowPen = null;
-	        }
+		        } else {
+		          rowPen = null;
+		        }
 
 	        const bridge = rowBoundaryBridges[sliceIndex] ?? null;
 	        if (!bridge) continue;
@@ -2460,125 +2463,202 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
   return basePaths;
 });
 
-// Neutral rail: continuous base track across the entire serpentine (rows + arcs).
-// This is *not* treated like a phase. Colored phases are drawn as overlays on top.
-// Keeping the rail continuous prevents gaps and avoids “new default phase” rounded caps
-// at the end of colored phases.
-const trackRailFillD = computed(() => {
-  const parts: string[] = [];
-  const laneCountForIds = (ids: string[]) => Math.max(1, actualPipeIds(ids).length);
+const coloredPhaseStrokePaths = computed(() => {
+  return phaseStrokePaths.value.filter((path) => path.phaseId !== DEFAULT_PIPE_ID);
+});
 
-  for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
-    const { row, slices } = rowSlices.value[rowIndex]!;
-    if (!slices.length) continue;
+function laneOffsetsForLaneCount(count: number) {
+  const laneCount = clampNumber(Math.floor(count), 1, MAX_PHASE_PIPES);
+  const centers = getLaneCenters(Array.from({ length: laneCount }, (_, index) => `lane-${index}`));
+  if (laneCount === 1) return [0, 0, 0];
+  if (laneCount === 2) {
+    // Keep a continuous 3-lane system without introducing new “rail starts”.
+    // Duplicate the TOP lane so the bottom lane stays stable as lane-2 across 3->2 merges.
+    return [centers[0] ?? 0, centers[0] ?? 0, centers[1] ?? 0];
+  }
+  return [centers[0] ?? 0, centers[1] ?? 0, centers[2] ?? 0];
+}
 
-    const isFirstRow = rowIndex === 0;
-    const isLastRow = rowIndex === rowSlices.value.length - 1;
+type LaneRailPath = {
+  laneIndex: number;
+  d: string;
+};
 
-    // Linear spans (per-slice, so stripe-count changes are reflected in rail thickness).
-    for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
-      const slice = slices[sliceIndex]!;
-      const ids = pipeIdsForSlice(slice);
-      const laneCount = laneCountForIds(ids);
-      const thickness = Math.max(PHASE_PIPE_HEIGHT_PX, laneCount * PHASE_PIPE_HEIGHT_PX);
-      const startX = row.direction === 'ltr' ? slice.left : slice.right;
-      const endX = row.direction === 'ltr' ? slice.right : slice.left;
-      const d = lineRibbonPatchPath(
-        snapHalfPx(startX),
-        snapHalfPx(endX),
-        row.centerY + PIPE_RENDER_NUDGE_PX,
-        thickness,
-        isFirstRow && sliceIndex === 0,
-        isLastRow && sliceIndex === slices.length - 1
-      );
-      if (d) parts.push(d);
+// Centerline-based neutral rails (3 global lanes, collapsing when fewer lanes are active).
+// This avoids composing the neutral track from many rounded filled patches.
+const laneRailPaths = computed<LaneRailPath[]>(() => {
+  const paths: LaneRailPath[] = [];
+
+  const eps = 0.45;
+
+  const appendLine = (parts: string[], pen: BezierPoint | null, start: BezierPoint, end: BezierPoint) => {
+    if (!pen || Math.hypot(pen.x - start.x, pen.y - start.y) > eps) {
+      parts.push(`M ${start.x} ${start.y}`);
+    } else if (Math.hypot(pen.x - start.x, pen.y - start.y) > 0.01) {
+      parts.push(`L ${start.x} ${start.y}`);
     }
+    parts.push(`L ${end.x} ${end.y}`);
+    return end;
+  };
 
-    // Arc spans (turn year): same rail thickness logic along the U-turn.
-    if (isLastRow) continue;
-    const nextRowEntry = rowSlices.value[rowIndex + 1] ?? null;
-    const nextRow = nextRowEntry?.row ?? null;
-    const nextRowSlices = nextRowEntry?.slices ?? null;
-    const turnYearDraft = turnYearDraftByRowIndex.value.get(rowIndex) ?? null;
-    const turnYear = turnYearDraft?.yearData.year ?? null;
-    if (!turnYear || !nextRow || !nextRowSlices?.length) continue;
+  const appendCubic = (parts: string[], pen: BezierPoint | null, curve: CubicBezier) => {
+    const start = curve.p0;
+    if (!pen || Math.hypot(pen.x - start.x, pen.y - start.y) > eps) {
+      parts.push(`M ${start.x} ${start.y}`);
+    } else if (Math.hypot(pen.x - start.x, pen.y - start.y) > 0.01) {
+      parts.push(`L ${start.x} ${start.y}`);
+    }
+    parts.push(`C ${curve.p1.x} ${curve.p1.y}, ${curve.p2.x} ${curve.p2.y}, ${curve.p3.x} ${curve.p3.y}`);
+    return curve.p3;
+  };
 
-    const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
-    const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
-    if (!boundaryYearVisual || !turnYearVisual) continue;
-
-    const dirSign = row.direction === 'ltr' ? 1 : -1;
-    const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
-    const turnMidY = (row.centerY + nextRow.centerY) / 2;
-    const turnTickX = rowEdgeX + (dirSign * TURN_RADIUS_PX);
-
-    type ArcEntry = {
-      ids: string[];
-      startFrac: number;
-      endFrac: number;
-      curveForOffset: (laneOffset: number) => CubicBezier;
-    };
-
-    const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
-    const firstHalfEntries: ArcEntry[] = boundarySlices.map((boundarySlice) => {
-      const ids = pipeIdsForSlice(boundarySlice);
-      const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
-      return {
-        ids,
-        startFrac: fractions.start,
-        endFrac: fractions.end,
-        curveForOffset: (laneOffset: number) => {
-          const startY = row.centerY + PIPE_RENDER_NUDGE_PX + laneOffset;
-          const tickX = turnTickX - (dirSign * laneOffset);
-          return firstHalfTurnCurve(rowEdgeX, startY, tickX, turnMidY);
-        }
-      };
+  const connectorBetween = (from: BezierPoint, to: BezierPoint, fromTangent: BezierPoint, toTangent: BezierPoint) => {
+    const travel = Math.hypot(to.x - from.x, to.y - from.y);
+    const compact = travel < PHASE_TRANSITION_MIN_RENDER_PX;
+    return transitionConnectorCurve({
+      start: from,
+      end: to,
+      startTangent: fromTangent,
+      endTangent: toTangent,
+      suggestedSpanPx: PHASE_PIPE_TRANSITION_PX,
+      compact
     });
+  };
 
-    let prevTurnIds = boundarySlices.length
-      ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
-      : (() => {
-          const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
-          return incoming.length > 1 ? [...incoming].reverse() : incoming;
-        })();
+  for (let laneIndex = 0; laneIndex < MAX_PHASE_PIPES; laneIndex += 1) {
+    const parts: string[] = [];
+    let pen: BezierPoint | null = null;
+    let penTangent: BezierPoint = { x: 1, y: 0 };
 
-    const secondHalfEntries: ArcEntry[] = [];
-    for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
-      const ids = turnSlice.activePhases.length > 0
-        ? stablePhaseIdOrder(prevTurnIds, turnSlice.activePhases)
-        : [DEFAULT_PIPE_ID];
-      prevTurnIds = ids;
-      const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
-      secondHalfEntries.push({
-        ids,
-        startFrac: fractions.start,
-        endFrac: fractions.end,
-        curveForOffset: (laneOffset: number) => {
-          const tickX = turnTickX - (dirSign * laneOffset);
-          const rowStartY = nextRow.centerY + PIPE_RENDER_NUDGE_PX - laneOffset;
-          return secondHalfTurnCurve(tickX, turnMidY, rowEdgeX, rowStartY);
+    for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
+      const { row, slices } = rowSlices.value[rowIndex]!;
+      if (!slices.length) continue;
+
+      const dirSign = row.direction === 'ltr' ? 1 : -1;
+      const baseY = row.centerY + PIPE_RENDER_NUDGE_PX;
+
+      for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
+        const slice = slices[sliceIndex]!;
+        const startX = row.direction === 'ltr' ? slice.left : slice.right;
+        const endX = row.direction === 'ltr' ? slice.right : slice.left;
+        if (Math.abs(endX - startX) <= 0.35) continue;
+
+        const order = actualPipeIds(pipeIdsForSlice(slice));
+        const laneCount = Math.max(1, order.length);
+        const offsets = laneOffsetsForLaneCount(laneCount);
+        const y = snapHalfPx(baseY + (offsets[laneIndex] ?? 0));
+        const start = { x: snapHalfPx(startX), y };
+        const end = { x: snapHalfPx(endX), y };
+        const tangent = { x: dirSign, y: 0 };
+
+        if (pen && Math.hypot(pen.x - start.x, pen.y - start.y) > eps) {
+          const curve = connectorBetween(pen, start, penTangent, tangent);
+          pen = appendCubic(parts, pen, curve);
         }
+
+        pen = appendLine(parts, pen, start, end);
+        penTangent = tangent;
+      }
+
+      const isLastRow = rowIndex === rowSlices.value.length - 1;
+      if (isLastRow) continue;
+
+      const nextRowEntry = rowSlices.value[rowIndex + 1] ?? null;
+      const nextRow = nextRowEntry?.row ?? null;
+      const nextRowSlices = nextRowEntry?.slices ?? null;
+      if (!nextRow || !nextRowSlices?.length) continue;
+
+      const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
+      const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+      const turnYearDraft = turnYearDraftByRowIndex.value.get(rowIndex) ?? null;
+      if (!boundaryYearVisual || !turnYearVisual || !turnYearDraft) continue;
+
+      const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+      const turnMidY = (row.centerY + nextRow.centerY) / 2;
+      const turnTickX = rowEdgeX + (dirSign * TURN_RADIUS_PX);
+
+      type ArcEntry = {
+        ids: string[];
+        startFrac: number;
+        endFrac: number;
+        curveForOffset: (laneOffset: number) => CubicBezier;
+      };
+
+      const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
+      const firstHalfEntries: ArcEntry[] = boundarySlices.map((boundarySlice) => {
+        const ids = actualPipeIds(pipeIdsForSlice(boundarySlice));
+        const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
+        return {
+          ids,
+          startFrac: fractions.start,
+          endFrac: fractions.end,
+          curveForOffset: (laneOffset: number) => {
+            const startY = row.centerY + PIPE_RENDER_NUDGE_PX + laneOffset;
+            const tickX = turnTickX - (dirSign * laneOffset);
+            return firstHalfTurnCurve(rowEdgeX, startY, tickX, turnMidY);
+          }
+        };
       });
+
+      let prevTurnIds = boundarySlices.length
+        ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
+        : (() => {
+            const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
+            return incoming.length > 1 ? [...incoming].reverse() : incoming;
+          })();
+
+      const secondHalfEntries: ArcEntry[] = [];
+      for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
+        const ids = turnSlice.activePhases.length > 0
+          ? stablePhaseIdOrder(prevTurnIds, turnSlice.activePhases)
+          : [DEFAULT_PIPE_ID];
+        prevTurnIds = ids;
+        const actual = actualPipeIds(ids);
+        const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
+        secondHalfEntries.push({
+          ids: actual,
+          startFrac: fractions.start,
+          endFrac: fractions.end,
+          curveForOffset: (laneOffset: number) => {
+            const tickX = turnTickX - (dirSign * laneOffset);
+            const rowStartY = nextRow.centerY + PIPE_RENDER_NUDGE_PX - laneOffset;
+            return secondHalfTurnCurve(tickX, turnMidY, rowEdgeX, rowStartY);
+          }
+        });
+      }
+
+      const arcEntries: ArcEntry[] = [...firstHalfEntries, ...secondHalfEntries];
+      for (const entry of arcEntries) {
+        const laneCount = Math.max(1, entry.ids.length);
+        const offsets = laneOffsetsForLaneCount(laneCount);
+        const laneOffset = offsets[laneIndex] ?? 0;
+        const curve = entry.curveForOffset(laneOffset);
+        const startT = cubicLengthFractions(curve, entry.startFrac);
+        const endT = cubicLengthFractions(curve, entry.endFrac);
+        const subcurve = cubicSubsegment(curve, startT, endT);
+        if (!subcurve) continue;
+
+        const tangentStart = cubicTangentUnit(subcurve, 0);
+        if (pen && Math.hypot(pen.x - subcurve.p0.x, pen.y - subcurve.p0.y) > eps) {
+          const connector = connectorBetween(pen, subcurve.p0, penTangent, tangentStart);
+          pen = appendCubic(parts, pen, connector);
+        }
+
+        pen = appendCubic(parts, pen, subcurve);
+        penTangent = cubicTangentUnit(subcurve, 1);
+      }
     }
 
-    const arcEntries: ArcEntry[] = [...firstHalfEntries, ...secondHalfEntries];
-    for (const entry of arcEntries) {
-      const laneCount = laneCountForIds(entry.ids);
-      const thickness = Math.max(PHASE_PIPE_HEIGHT_PX, laneCount * PHASE_PIPE_HEIGHT_PX);
-      const curve = entry.curveForOffset(0);
-      const startT = cubicLengthFractions(curve, entry.startFrac);
-      const endT = cubicLengthFractions(curve, entry.endFrac);
-      const subcurve = cubicSubsegment(curve, startT, endT);
-      if (!subcurve) continue;
-      const d = cubicRibbonPatchPath(subcurve, thickness, false, false);
-      if (d) parts.push(d);
-    }
+    paths.push({ laneIndex, d: parts.join(' ') });
   }
 
-  return parts.join(' ');
+  return paths;
 });
 
 const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
+  // Legacy filled-patch renderer is disabled; stroked centerline renderer is source of truth.
+  return [];
+  /*
   const phaseList = props.phases ?? [];
   const paintList = phaseList.map((phase) => ({
     id: phase.id,
@@ -3351,12 +3431,13 @@ const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
   // - underlay transitions (phase starts/ends) must be *below* the main segments so they never
   //   overpaint a continuing band of another phase (most visible in the arc).
   // - overlay transitions (continuations) are drawn last so the continuing band stays visually continuous.
-  return [
-    ...transitionUnderlays,
-    ...segmentFills,
-    ...transitionStartOverlays,
-    ...transitionContinuationOverlays
-  ];
+	  return [
+	    ...transitionUnderlays,
+	    ...segmentFills,
+	    ...transitionStartOverlays,
+	    ...transitionContinuationOverlays
+	  ];
+*/
 });
 
 const capsuleRibbonVisuals = computed<CapsuleRibbonVisual[]>(() => {
@@ -3764,26 +3845,51 @@ onBeforeUnmount(() => {
               :ry="capsule.clipRadius"
             />
           </clipPath>
-          <!-- Clip all phase overlays to the exact neutral rail silhouette to prevent bleed/spikes. -->
-          <clipPath id="milestones-track-clip" clipPathUnits="userSpaceOnUse">
-            <path :d="trackRailFillD" />
-          </clipPath>
-        </defs>
-        <!-- Neutral rail (base time track) -->
-        <path :d="trackRailFillD" :fill="DEFAULT_PIPE_STROKE" pointer-events="none" />
-
-        <!-- Phase overlays (clipped to the rail silhouette) -->
-        <g :clip-path="`url(#milestones-track-clip)`" pointer-events="none">
-          <g v-for="path in phaseOverlayFillPaths" :key="`vis-${path.id}`">
+          <!-- Mask colored overlays to the union silhouette of the lane rails (prevents bleed/spikes). -->
+          <mask id="milestones-track-mask" maskUnits="userSpaceOnUse">
+            <rect x="0" y="0" :width="frameWidthPx" :height="canvasHeightPx" fill="black" />
+            <!-- Union silhouette of all lane centerlines (default + phases). -->
             <path
+              v-for="path in phaseStrokePaths"
+              :key="`mask-stroke-${path.phaseId}`"
               :d="path.d"
-              :fill="path.fill"
+              stroke="white"
+              :stroke-width="path.strokeWidth"
+              fill="none"
+              stroke-linecap="butt"
+              stroke-linejoin="round"
             />
-          </g>
+          </mask>
+        </defs>
+        <!-- Pass A: neutral base rails (stroked centerlines, no local rounding) -->
+        <path
+          v-for="path in phaseStrokePaths"
+          :key="`rail-${path.phaseId}`"
+          :d="path.d"
+          fill="none"
+          :stroke="DEFAULT_PIPE_STROKE"
+          :stroke-width="path.strokeWidth"
+          stroke-linecap="butt"
+          stroke-linejoin="round"
+          pointer-events="none"
+        />
+
+        <!-- Pass B/C: colored phase overlays, masked to the rail silhouette -->
+        <g :mask="`url(#milestones-track-mask)`" pointer-events="none">
+          <path
+            v-for="path in coloredPhaseStrokePaths"
+            :key="`phase-stroke-${path.phaseId}`"
+            :d="path.d"
+            fill="none"
+            :stroke="path.stroke"
+            :stroke-width="path.strokeWidth"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
         </g>
 
         <!-- Interaction hit targets -->
-        <g v-for="path in phaseStrokePaths" :key="path.id">
+        <g v-for="path in coloredPhaseStrokePaths" :key="path.id">
           <path
             v-if="path.interactive"
             :ref="(el) => setPhasePathElement(path.phaseId, el)"
