@@ -33,7 +33,7 @@ const toneClassFor = (item: HabitHistoryItem) => {
 
 const selectionClassFor = (item: HabitHistoryItem) => (
   props.selectedKey === item.key
-    ? 'ring-1 ring-primary/80 ring-offset-2 ring-offset-[var(--ui-bg)]'
+    ? 'outline outline-1 -outline-offset-1 outline-primary/80'
     : ''
 );
 
@@ -84,7 +84,7 @@ function selectItem(key: string) {
   >
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
-        <p class="text-[11px] font-semibold leading-none text-muted">
+        <p class="text-[11px] font-semibold leading-none text-muted capitalize">
           {{ label }}
         </p>
       </div>
