@@ -559,7 +559,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                 </div>
               </template>
 
-              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-tight text-highlighted" :class="titleTextClass">
+              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap leading-[1.08] tracking-widest text-highlighted" :class="titleTextClass">
                 {{ summary.title }}
               </h2>
             </UTooltip>
@@ -608,7 +608,6 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
               color="neutral"
               variant="ghost"
               size="xs"
-              class="size-7 min-w-[1.75rem] p-0 [&_svg]:mx-auto"
               :loading="deleting"
               :disabled="deleting"
             />
@@ -657,13 +656,15 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
           </div>
         </div>
 
-        <div v-if="activeProgress.layout === 'single-day'" class="py-2 flex justify-center">
-          <div
-            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center rounded-[0.45rem] px-3 text-[11px] font-semibold leading-none tabular-nums"
-            :class="activeSingleDayIsCurrent ? 'ring-1 ring-inset ring-primary/75 bg-[color:color-mix(in_srgb,var(--ui-primary)_8%,transparent)] text-highlighted' : 'bg-[color:color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted'"
+        <div v-if="activeProgress.layout === 'single-day'" class="flex justify-center py-2">
+          <button
+            type="button"
+            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            :class="activeSingleDayIsCurrent ? 'border-primary/70 bg-[color:color-mix(in_srgb,var(--ui-primary)_8%,transparent)] text-highlighted' : 'bg-[color:color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted'"
+            @click="openActiveDate"
           >
             {{ activeSingleDayLabel }}
-          </div>
+          </button>
         </div>
 
         <div v-else class="py-2">
