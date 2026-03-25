@@ -90,10 +90,10 @@ const sectionToneMap: Record<SectionKey, {
     ringColor: 'var(--habit-glass-neutral-border)'
   },
   completed: {
-    borderColor: 'transparent',
+    borderColor: 'var(--habit-glass-success-border)',
     backgroundColor: 'var(--habit-glass-success-bg)',
     textColor: 'var(--habit-mark-success)',
-    ringColor: 'var(--habit-glass-success-bg)'
+    ringColor: 'var(--habit-glass-success-border)'
   },
   behind: {
     borderColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)',
@@ -119,7 +119,8 @@ const tileShellStyle = (item: HomeHabitSummaryItem) => {
         ? 'completed'
         : 'behind';
   return {
-    '--tw-ring-color': sectionToneMap[key].ringColor
+    '--tw-ring-color': sectionToneMap[key].ringColor,
+    ...(key === 'completed' ? { borderColor: sectionToneMap[key].borderColor } : {})
   } as Record<string, string>;
 };
 
