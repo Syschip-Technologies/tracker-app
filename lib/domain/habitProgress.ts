@@ -91,6 +91,22 @@ function addDays(base: Date, days: number): Date {
   return new Date(base.getTime() + days * MS_PER_DAY);
 }
 
+function daysInMonthUTC(year: number, monthIndex: number): number {
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+function addMonthsClampedUTC(base: Date, months: number): Date {
+  const baseYear = base.getUTCFullYear();
+  const baseMonth = base.getUTCMonth();
+  const baseDay = base.getUTCDate();
+
+  const rawMonth = baseMonth + months;
+  const year = baseYear + Math.floor(rawMonth / 12);
+  const month = ((rawMonth % 12) + 12) % 12;
+  const day = Math.min(baseDay, daysInMonthUTC(year, month));
+  return new Date(Date.UTC(year, month, day));
+}
+
 function clampFill(value: number | undefined): number | undefined {
   if (value == null || Number.isNaN(value)) return undefined;
   if (value <= 0) return 0;
@@ -339,10 +355,16 @@ export function getHabitPeriodBounds(
   const startYear = startDate.getUTCFullYear();
   const startMonth = startDate.getUTCMonth();
   const monthsDiff = (targetYear - startYear) * 12 + (targetMonth - startMonth);
-  const periodIndex = Math.max(0, Math.floor(monthsDiff / interval));
+  let periodIndex = Math.max(0, Math.floor(monthsDiff / interval));
 
-  const periodStart = new Date(Date.UTC(startYear, startMonth + periodIndex * interval, startDate.getUTCDate()));
-  const nextPeriodStart = new Date(Date.UTC(startYear, startMonth + (periodIndex + 1) * interval, startDate.getUTCDate()));
+  let periodStart = addMonthsClampedUTC(startDate, periodIndex * interval);
+  // If we're early in a month relative to the anchored start day (e.g. start=31st),
+  // the rough month diff can point at the next window; step back to the correct one.
+  if (periodIndex > 0 && target.getTime() < periodStart.getTime()) {
+    periodIndex -= 1;
+    periodStart = addMonthsClampedUTC(startDate, periodIndex * interval);
+  }
+  const nextPeriodStart = addMonthsClampedUTC(startDate, (periodIndex + 1) * interval);
   const periodEnd = addDays(nextPeriodStart, -1);
 
   return {
