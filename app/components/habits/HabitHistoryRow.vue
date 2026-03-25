@@ -71,7 +71,7 @@ function barShellClassFor(item: HabitHistoryItem) {
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
   if (!item.isCurrent) return '';
   // Outline should match the filled bar height, so it lives on the fill element.
-  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-dashed after:border-primary/75 after:content-['']";
+  return "rounded-t-[0.25rem] rounded-b-none border-2 border-primary/45 dark:border-primary";
 }
 
 function selectItem(key: string) {

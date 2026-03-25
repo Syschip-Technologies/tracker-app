@@ -783,6 +783,8 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
 
   for (let offset = visibleDays; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
+    if (dateKey < habit.startDate) continue;
+    if (habit.endDate && dateKey > habit.endDate) continue;
     const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
     const marker = markerVisualForDay(habit, dateKey, status);
     const isCurrent = marker.isToday;
@@ -817,22 +819,27 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   const completedPeriods: Array<{ start: string; end: string }> = [];
   let guard = 0;
 
-  // Always render a 10-period pulse, padding with inactive slots before the habit start date.
-  while (completedPeriods.length < 9 && guard < 40) {
+  // Render up to 9 completed cadence windows that overlap the habit schedule.
+  while (completedPeriods.length < 9 && guard < 60) {
     const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
+    if (habit.endDate && bounds.start > habit.endDate) {
+      cursor = addDays(bounds.start, -1);
+      guard += 1;
+      continue;
+    }
+    if (bounds.end < habit.startDate) break;
     completedPeriods.unshift(bounds);
     cursor = addDays(bounds.start, -1);
     guard += 1;
   }
 
   for (const bounds of completedPeriods) {
-    const inactive = bounds.end < habit.startDate;
+    if (bounds.end < habit.startDate) continue;
+    if (habit.endDate && bounds.start > habit.endDate) continue;
     const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
-    const visual = inactive ? null : getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
-    const tone = inactive ? 'neutral' : (visual?.color || 'neutral');
-    const tooltip = inactive
-      ? { title: formatRangeLabel(bounds.start, bounds.end), detail: 'Outside schedule' }
-      : historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
+    const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
+    const tone = visual?.color || 'neutral';
+    const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
       key: `${bounds.start}:${bounds.end}`,
@@ -843,7 +850,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       progress: progressDisplayForDate(habit, bounds.end),
       isCurrent: false,
       isPassed: tone === 'success',
-      isInactive: inactive
+      isInactive: false
     });
   }
 

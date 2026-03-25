@@ -99,7 +99,7 @@ function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.c
 }
 
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-const dayDateTooltipFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const dayDateTooltipFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const monthShortFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const currentMarkers = computed<HabitPeriodMarker[]>(() => {
   if (activeProgress.value.layout !== 'single-day') return activeProgress.value.markers;
@@ -378,14 +378,16 @@ const tileTooltipUi = {
 
 function markerTooltipTitle(marker: HabitPeriodMarker) {
   try {
-    return dayDateTooltipFormatter.format(parseDateKey(marker.key));
+    // Force "25 Mar" ordering regardless of locale default.
+    const d = parseDateKey(marker.key);
+    return `${d.getDate()} ${monthShortFormatter.format(d)}`;
   } catch {
     return marker.dateLabel || marker.label;
   }
 }
 
 function markerTooltipDetail(marker: HabitPeriodMarker) {
-  return marker.tooltip || marker.dateLabel || '';
+  return marker.tooltip || '';
 }
 
 const markerShellClass = (marker: HabitPeriodMarker) => {
@@ -628,11 +630,11 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <UButton
               color="primary"
               size="sm"
-              class="pointer-events-auto size-[4.35rem] justify-center rounded-full bg-primary px-0 py-0 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] active:scale-[0.98]"
+              class="pointer-events-auto size-[4.35rem] justify-center rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] px-0 py-0 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_78%,black_22%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_82%,black_18%)]"
               @click="openActiveDate"
             >
               <span class="block text-xs leading-[0.95rem]">
-                Log
+                log
               </span>
               <span class="block text-[10px] font-semibold leading-[0.95rem] opacity-95">
                 {{ actionDateLabel }}
@@ -667,17 +669,28 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                 <UTooltip
                   v-for="marker in currentMarkers"
                   :key="marker.key"
-                  :text="markerTooltipText(marker)"
                   :delay-duration="0"
                   :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                  :ui="tileTooltipUi"
                 >
-	                  <button
-	                    v-if="!marker.isFuture && !marker.isInactive"
-	                    type="button"
-	                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-	                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
-	                    @click="emit('open', summary.habit.id, marker.key)"
-	                  >
+                  <template #content>
+                    <div class="flex flex-col gap-1 text-xs">
+                      <p class="font-medium text-highlighted">
+                        {{ markerTooltipTitle(marker) }}
+                      </p>
+                      <p v-if="markerTooltipDetail(marker)" class="text-muted">
+                        {{ markerTooltipDetail(marker) }}
+                      </p>
+                    </div>
+                  </template>
+
+                  <button
+                    v-if="!marker.isFuture && !marker.isInactive"
+                    type="button"
+                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
+                    @click="emit('open', summary.habit.id, marker.key)"
+                  >
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
                       aria-hidden="true"
