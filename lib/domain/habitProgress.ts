@@ -487,15 +487,19 @@ export function getHabitPeriodVisualState(
       return { start, end, color: 'error' };
     }
 
-    // Don't decide until the period is fully behind today.
+    // For avoid goals, an explicit in-range report is already "safe" and should
+    // read as success even before the period fully closes.
+    if (hasReports) {
+      return { start, end, color: 'success' };
+    }
+
+    // Without an explicit report, keep the current/future period neutral until
+    // the window fully closes.
     if (!isStrictPast) {
       return { start, end, color: 'neutral' };
     }
 
-    if (!hasReports) {
-      return { start, end, color: habit.missedEntryMode === 'not-done' ? 'success' : 'neutral' };
-    }
-    return { start, end, color: 'success' };
+    return { start, end, color: habit.missedEntryMode === 'not-done' ? 'success' : 'neutral' };
   }
 
   // direction === 'at-least'
