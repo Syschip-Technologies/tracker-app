@@ -607,6 +607,57 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 };
 
+const handleModalMediaCountChange = (count: number) => {
+  if (!selectedEntry.value) {
+    return;
+  }
+
+  const dateKey = selectedEntry.value;
+  const existing = getDay(dateKey);
+  const now = new Date().toISOString();
+
+  if (!existing) {
+    if (count <= 0) return;
+
+    setData({
+      ...data.value,
+      days: [
+        ...data.value.days,
+        {
+          date: dateKey,
+          text: '',
+          journalEntry: null,
+          color: 'neutral',
+          completedHabits: [],
+          mediaCount: count,
+          createdAt: now,
+          updatedAt: now
+        }
+      ]
+    });
+    return;
+  }
+
+  const hasOtherContent =
+    (existing.text ?? '').trim().length > 0 ||
+    (existing.journalEntry ?? '').trim().length > 0 ||
+    existing.completedHabits.length > 0 ||
+    existing.color !== 'neutral';
+
+  if (count <= 0 && !hasOtherContent) {
+    setData({
+      ...data.value,
+      days: data.value.days.filter((day) => day.date !== dateKey)
+    });
+    return;
+  }
+
+  setData({
+    ...data.value,
+    days: data.value.days.map((day) => day.date === dateKey ? { ...day, mediaCount: count } : day)
+  });
+};
+
 // Dedicated journal page; no tab state needed here
 </script>
 
@@ -791,6 +842,7 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
         :date-key="selectedEntry || today"
         :entry="modalEntry"
         @close="handleModalClose"
+        @media-count-change="handleModalMediaCountChange"
         @save="handleModalSave"
       />
 
