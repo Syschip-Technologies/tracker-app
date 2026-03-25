@@ -33,7 +33,7 @@ const toneClassFor = (item: HabitHistoryItem) => {
 
 const selectionClassFor = (item: HabitHistoryItem) => (
   props.selectedKey === item.key
-    ? 'outline outline-1 -outline-offset-1 outline-primary/80'
+    ? 'border-primary/80'
     : ''
 );
 
@@ -122,13 +122,12 @@ function selectItem(key: string) {
               <div
                 v-if="item.isCurrent"
                 class="w-full rounded-t-[0.18rem] rounded-b-none border border-dashed border-primary/75 bg-transparent transition-all duration-200"
-                :class="selectionClassFor(item)"
                 :style="{ height: '16%' }"
               />
 
               <div
                 v-else
-                class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none"
+                class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none border border-transparent"
                 :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
               >
                 <div

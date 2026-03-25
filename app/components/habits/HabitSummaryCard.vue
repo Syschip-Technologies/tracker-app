@@ -141,8 +141,8 @@ const activeReferenceDateKey = computed(() => {
     return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   }
   if (selectedKey.startsWith('current:')) {
-    const [, start, end] = selectedKey.split(':');
-    return end || start || selectedKey;
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   }
   if (selectedKey.includes(':')) {
     const [, end] = selectedKey.split(':');
@@ -297,6 +297,8 @@ const showFillWave = computed(() => {
   return pct > 0 && pct < 100;
 });
 
+const fillWaveMask = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2036%2010%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%206%20C4%203%208%203%2012%206%20C16%209%2020%209%2024%206%20C28%203%2032%203%2036%206%20L36%2010%20L0%2010%20Z%27%20fill%3D%27black%27/%3E%3C/svg%3E")';
+
 const fillWaveStyle = computed(() => {
   if (!showFillWave.value) return {};
   const tone = activeProgress.value.ring.tone;
@@ -308,12 +310,11 @@ const fillWaveStyle = computed(() => {
         ? 'var(--habit-fill-error-edge)'
         : 'var(--habit-fill-neutral-edge)';
   const pct = Math.round(cardFillRatio.value * 100);
-  const mask = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 10' preserveAspectRatio='none'><path d='M0 6 C4 3 8 3 12 6 C16 9 20 9 24 6 C28 3 32 3 36 6 L36 10 L0 10 Z' fill='black'/></svg>")`;
   return {
-    bottom: `calc(${pct}% - 0.45rem)`,
-    backgroundColor: edgeColor,
-    maskImage: mask,
-    WebkitMaskImage: mask,
+    bottom: `max(0px, calc(${pct}% - 0.4rem))`,
+    backgroundColor: `color-mix(in srgb, ${edgeColor} 72%, transparent)`,
+    maskImage: fillWaveMask,
+    WebkitMaskImage: fillWaveMask,
     maskRepeat: 'repeat-x',
     WebkitMaskRepeat: 'repeat-x',
     maskSize: '2.25rem 0.55rem',
@@ -465,7 +466,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `relative overflow-hidden rounded-[1.25rem] border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
+      root: `relative overflow-hidden rounded-2xl border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
       body: 'p-0',
     }"
   >
@@ -488,48 +489,50 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <UIcon :name="summary.iconName" class="size-5 text-primary" />
           </div>
 
-          <UTooltip
-            v-if="titleTooltip"
-            :delay-duration="0"
-            :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
-            :ui="{ content: 'max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal break-words rounded-lg px-3 py-2' }"
-          >
-            <template #content>
-              <div class="flex flex-col gap-1 text-xs">
-                <p v-if="titleTooltip.goal" class="font-medium text-highlighted">
-                  {{ titleTooltip.goal }}
-                </p>
-                <p v-if="titleTooltip.description" class="text-muted">
-                  {{ titleTooltip.description }}
-                </p>
-              </div>
-            </template>
+          <div class="flex min-w-0 items-center gap-2">
+            <UTooltip
+              v-if="titleTooltip"
+              :delay-duration="0"
+              :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
+              :ui="{ content: 'max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal break-words rounded-lg px-3 py-2' }"
+            >
+              <template #content>
+                <div class="flex flex-col gap-1 text-xs">
+                  <p v-if="titleTooltip.goal" class="font-medium text-highlighted">
+                    {{ titleTooltip.goal }}
+                  </p>
+                  <p v-if="titleTooltip.description" class="text-muted">
+                    {{ titleTooltip.description }}
+                  </p>
+                </div>
+              </template>
 
-            <h2 class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.08] tracking-tight text-highlighted" :class="titleTextClass">
+              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-tight text-highlighted" :class="titleTextClass">
+                {{ summary.title }}
+              </h2>
+            </UTooltip>
+
+            <h2
+              v-else
+              class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-tight text-highlighted"
+              :class="titleTextClass"
+            >
               {{ summary.title }}
             </h2>
-          </UTooltip>
 
-          <h2
-            v-else
-            class="habit-title min-w-0 whitespace-normal font-semibold leading-[1.08] tracking-tight text-highlighted"
-            :class="titleTextClass"
-          >
-            {{ summary.title }}
-          </h2>
-
-          <UTooltip
-            v-if="summary.sectionKey === 'due-today'"
-            text="Due today"
-            :delay-duration="0"
-            :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-          >
-            <UIcon
-              name="i-lucide-alarm-clock"
-              class="size-4 shrink-0 text-[var(--habit-mark-warning)]"
-              aria-label="Due today"
-            />
-          </UTooltip>
+            <UTooltip
+              v-if="summary.sectionKey === 'due-today'"
+              text="Due today"
+              :delay-duration="0"
+              :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+            >
+              <UIcon
+                name="i-lucide-alarm-clock"
+                class="size-4 shrink-0 self-center text-[var(--habit-mark-warning)]"
+                aria-label="Due today"
+              />
+            </UTooltip>
+          </div>
         </div>
 
         <div class="flex h-9 items-center gap-1.5 self-center" @click.stop>
@@ -589,7 +592,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
             <UButton
               color="primary"
               size="sm"
-              class="pointer-events-auto size-[4.35rem] justify-center rounded-full bg-primary/95 px-0 py-0 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_24%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-primary active:scale-[0.98]"
+              class="pointer-events-auto size-[4.35rem] justify-center rounded-full bg-primary px-0 py-0 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] active:scale-[0.98]"
               @click="openActiveDate"
             >
               <span class="block text-xs leading-[0.95rem]">
@@ -635,8 +638,8 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : 'border-default/55']"
+                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border border-default/65 text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
                     @click="emit('open', summary.habit.id, marker.key)"
                   >
                     {{ marker.label.slice(0, 1) }}
@@ -644,8 +647,8 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
                   <div
                     v-else
-                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : 'border-default/55']"
+                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border border-default/65 text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
                   >
                     {{ marker.label.slice(0, 1) }}
                   </div>
@@ -678,15 +681,15 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/45 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : '']"
+                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/60 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
                     @click="emit('open', summary.habit.id, marker.key)"
                   />
 
                   <div
                     v-else
-                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/45 opacity-80"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/60' : '']"
+                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/60 opacity-80"
+                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
                   />
                 </UTooltip>
               </div>
