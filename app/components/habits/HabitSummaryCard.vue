@@ -433,16 +433,16 @@ const markerFillClass = (marker: HabitPeriodMarker) => {
 
 const cycleTileClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'bg-[color-mix(in srgb,var(--ui-border) 14%,transparent)] text-muted';
+    return 'bg-[color-mix(in_srgb,var(--ui-border)_14%,transparent)] text-muted';
   }
   if (marker.tone === 'success') {
-    return 'bg-[var(--habit-tile-success-bg)] text-[var(--habit-mark-success)]';
+    return 'bg-[color-mix(in_srgb,var(--journal-green-bg)_62%,var(--ui-bg))] text-[var(--journal-green-text)]';
   }
   if (marker.tone === 'warning') {
-    return 'bg-[var(--habit-tile-warning-bg)] text-[var(--habit-mark-warning)]';
+    return 'bg-[color-mix(in_srgb,var(--journal-yellow-bg)_64%,var(--ui-bg))] text-[var(--journal-yellow-text)]';
   }
   if (marker.tone === 'error') {
-    return 'bg-[var(--habit-tile-error-bg)] text-[var(--habit-mark-error)]';
+    return 'bg-[color-mix(in_srgb,var(--journal-red-bg)_62%,var(--ui-bg))] text-[var(--journal-red-text)]';
   }
   return 'bg-[color-mix(in_srgb,var(--ui-border)_18%,transparent)] text-muted';
 };
@@ -455,6 +455,23 @@ function openActiveDate() {
   emit('open', summary.habit.id, activeReferenceDateKey.value);
 }
 
+function clamp01(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(value, 1));
+}
+
+const cycleTileFillClass = (marker: HabitPeriodMarker) => {
+  if (marker.tone === 'success') return 'bg-[color-mix(in_srgb,var(--habit-tile-success-bg)_44%,transparent)]';
+  if (marker.tone === 'warning') return 'bg-[color-mix(in_srgb,var(--habit-tile-warning-bg)_44%,transparent)]';
+  if (marker.tone === 'error') return 'bg-[color-mix(in_srgb,var(--habit-tile-error-bg)_44%,transparent)]';
+  return 'bg-[color-mix(in_srgb,var(--ui-border)_18%,transparent)]';
+};
+
+const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
+  const pct = Math.round(clamp01(marker.fill) * 100);
+  return pct <= 0 ? { height: '0%' } : { height: `${pct}%` };
+};
+
 const compactFillStyle = (marker: HabitPeriodMarker) => {
   const fill = marker.tone === 'error'
     ? Math.max(marker.fill, marker.overFill, 0.24)
@@ -466,7 +483,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `relative overflow-hidden rounded-2xl border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
+      root: `relative overflow-hidden rounded-lg border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
       body: 'p-0',
     }"
   >
@@ -638,19 +655,31 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border border-default/65 text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] border border-default/65 text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
                     @click="emit('open', summary.habit.id, marker.key)"
                   >
-                    {{ marker.label.slice(0, 1) }}
+                    <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      :class="cycleTileFillClass(marker)"
+                      :style="cycleTileFillStyle(marker)"
+                    />
+                    <span class="relative z-10">{{ marker.label.slice(0, 1) }}</span>
                   </button>
 
                   <div
                     v-else
-                    class="flex h-8 w-full items-center justify-center rounded-[0.35rem] border border-default/65 text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] border border-default/65 text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
                     :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
                   >
-                    {{ marker.label.slice(0, 1) }}
+                    <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      :class="cycleTileFillClass(marker)"
+                      :style="cycleTileFillStyle(marker)"
+                    />
+                    <span class="relative z-10">{{ marker.label.slice(0, 1) }}</span>
                   </div>
                 </UTooltip>
               </div>
@@ -681,16 +710,30 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/60 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] border border-default/60 transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
                     @click="emit('open', summary.habit.id, marker.key)"
-                  />
+                  >
+                    <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      :class="cycleTileFillClass(marker)"
+                      :style="cycleTileFillStyle(marker)"
+                    />
+                  </button>
 
                   <div
                     v-else
-                    class="h-[1.05rem] w-full rounded-[0.25rem] border border-default/60 opacity-80"
+                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] border border-default/60 opacity-80"
                     :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
-                  />
+                  >
+                    <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      :class="cycleTileFillClass(marker)"
+                      :style="cycleTileFillStyle(marker)"
+                    />
+                  </div>
                 </UTooltip>
               </div>
             </div>
