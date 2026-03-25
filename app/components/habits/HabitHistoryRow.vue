@@ -72,6 +72,15 @@ function barFillClassFor(item: HabitHistoryItem) {
   return 'bg-transparent';
 }
 
+function neutralBarOutlineClassFor(item: HabitHistoryItem) {
+  if (item.isCurrent) return '';
+  if (item.isInactive) return '';
+  if (item.isUndecided) return '';
+  if (item.tone !== 'neutral') return '';
+  // Show "exists but not reported/undecided" without introducing a neutral fill.
+  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-[color:color-mix(in_srgb,var(--ui-border)_85%,transparent)] after:content-['']";
+}
+
 function barHeightFor(item: HabitHistoryItem) {
   if (item.isInactive) return '12%';
   if (item.isUndecided) return '32%';
@@ -147,7 +156,7 @@ function selectItem(key: string) {
                 >
                   <div
                     class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
-                    :class="[barFillClassFor(item), currentBarOutlineClassFor(item)]"
+                    :class="[barFillClassFor(item), currentBarOutlineClassFor(item), neutralBarOutlineClassFor(item)]"
                     :style="{ height: barHeightFor(item) }"
                   />
                 </div>
