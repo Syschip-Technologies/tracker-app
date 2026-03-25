@@ -691,7 +691,7 @@ function markerVisualForDay(
         } else if (decision.successDecided) {
           tone = 'success';
         } else if (hasReport) {
-          tone = actual > 0 ? 'warning' : 'success';
+          tone = 'success';
         } else {
           tone = 'neutral';
         }
@@ -923,9 +923,7 @@ function progressDisplayForPeriod(
       isOverLimit = true;
     } else {
       ratio = clamp01(baseRatio);
-      tone = ratio > 0
-        ? (decision.successDecided ? 'success' : 'warning')
-        : 'neutral';
+      tone = (decision.successDecided || hasReports) ? 'success' : 'neutral';
     }
   } else {
     ratio = clamp01(baseRatio);
