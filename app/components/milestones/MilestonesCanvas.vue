@@ -1000,22 +1000,42 @@ const packedDraftRows = computed<PackedDraftRow[]>(() => {
     // - If we have enough remaining years to render another row, dedicate:
     //   1) a boundary tick year (empty-only) that sits on the row edge (width=0, not consuming row units)
     //   2) a turn year that lives at the arc midpoint (not consuming row units)
-    // This prevents end-of-row "default track but no ticks" gaps.
+    //
+    // Critical: the serpentine track must stay continuous when the canvas width changes.
+    // Row packing changes on resize, so the "next year" at a row boundary can shift. If the
+    // next year is not empty, we should backtrack the row break until we land on an empty
+    // boundary year rather than dropping the entire turn (which breaks the path).
     let boundaryTickDraft: YearDraft | null = null;
     let turnYearDraft: YearDraft | null = null;
 
-	    // Require: boundary + turn + at least one year for the next row.
-	    if (index + 2 < drafts.length) {
-	      const boundaryCandidate = drafts[index]!;
-	      const turnCandidate = drafts[index + 1]!;
-	      // Boundary tick year must be a true "single unit" empty year; expanded empty years
-	      // (widened to accommodate internal phase boundaries) cannot be collapsed to width=0.
-	      if (boundaryCandidate.state === 'empty' && boundaryCandidate.unitSpan === 1) {
-	        boundaryTickDraft = boundaryCandidate;
-	        turnYearDraft = turnCandidate;
-	        index += 2;
-	      }
-	    }
+    // Require: boundary + turn + at least one year for the next row.
+    if (index + 2 < drafts.length) {
+      // Ensure the boundary candidate is an empty year. If it isn't, move the row break
+      // backwards until it is (or until the row would become empty).
+      while (index + 2 < drafts.length && items.length > 1) {
+        const boundaryCandidate = drafts[index]!;
+        if (boundaryCandidate.state === 'empty') break;
+        const removed = items.pop();
+        if (!removed) break;
+        index -= 1;
+        units -= removed.unitSpan;
+        width -= removed.nominalWidth;
+      }
+
+      const boundaryCandidate = drafts[index]!;
+      const turnCandidate = drafts[index + 1]!;
+      // Boundary tick year must be a "no events" year so we don't hide an event capsule by
+      // collapsing it to a 0-width tick at the row edge. Note: some empty years are widened
+      // (unitSpan > 1) to provide extra runway for dense phase boundaries. When such a year
+      // lands on a row turn (more likely after a resize), we still need a deterministic turn
+      // to keep the serpentine track continuous. Collapsing that year to the boundary tick is
+      // acceptable here because the turn arc provides the full 1-year time span.
+      if (boundaryCandidate.state === 'empty') {
+        boundaryTickDraft = boundaryCandidate;
+        turnYearDraft = turnCandidate;
+        index += 2;
+      }
+    }
 
     rows.push({
       items,
