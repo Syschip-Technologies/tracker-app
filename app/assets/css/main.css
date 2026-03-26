@@ -123,6 +123,11 @@
   --habit-mark-warning: var(--color-orange-700);
   --habit-mark-error: var(--color-red-700);
   --habit-mark-neutral: var(--ui-color-neutral-600);
+  --tracker-card-bg: color-mix(in srgb, white 92%, var(--ui-bg-muted) 8%);
+  --tracker-card-tile-bg: color-mix(in srgb, white 96%, var(--ui-bg-muted) 4%);
+  --tracker-card-shadow: 0 18px 36px -30px rgb(15 23 42 / 0.18), 0 10px 18px -20px rgb(15 23 42 / 0.08);
+  --tracker-card-tile-shadow: 0 14px 28px -24px rgb(15 23 42 / 0.16), 0 8px 14px -16px rgb(15 23 42 / 0.07);
+  --tracker-card-highlight: color-mix(in srgb, white 78%, transparent);
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
@@ -248,6 +253,11 @@
   --habit-mark-warning: var(--color-orange-200);
   --habit-mark-error: var(--color-red-200);
   --habit-mark-neutral: var(--ui-color-neutral-300);
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg) 82%, white 18%);
+  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 86%, white 14%);
+  --tracker-card-shadow: 0 24px 44px -30px rgb(0 0 0 / 0.62), 0 14px 20px -18px rgb(0 0 0 / 0.34);
+  --tracker-card-tile-shadow: 0 18px 32px -26px rgb(0 0 0 / 0.48), 0 10px 16px -14px rgb(0 0 0 / 0.28);
+  --tracker-card-highlight: color-mix(in srgb, white 14%, transparent);
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
@@ -624,6 +634,18 @@ body {
 :root[data-app-view="milestones"] .sidebar-view-card[data-view="milestones"]:hover {
   background: color-mix(in srgb, var(--ui-primary) 90%, black 4%);
   color: var(--ui-primary-foreground);
+}
+
+.tracker-card-surface {
+  border-color: transparent;
+  background: var(--tracker-card-bg);
+  box-shadow: var(--tracker-card-shadow), inset 0 1px 0 var(--tracker-card-highlight);
+}
+
+.tracker-card-tile {
+  border-color: transparent;
+  background: var(--tracker-card-tile-bg);
+  box-shadow: var(--tracker-card-tile-shadow), inset 0 1px 0 var(--tracker-card-highlight);
 }
 
 /* Utility: prevent wrapping in specific sidebar labels */

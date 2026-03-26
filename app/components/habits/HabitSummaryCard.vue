@@ -19,13 +19,7 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
-  // Status is primarily conveyed via the card surface tint (not rings).
-  const baseBorder = 'border-[color:var(--habit-glass-neutral-border)]';
-  if (props.summary.sectionKey === 'completed') return `${baseBorder} bg-[var(--habit-glass-success-bg)]`;
-  if (props.summary.sectionKey === 'behind') return `${baseBorder} bg-[var(--habit-glass-error-bg)]`;
-  if (props.summary.sectionKey === 'in-progress') return `${baseBorder} bg-[var(--habit-glass-neutral-bg)]`;
-  // Due-today: keep neutral surface, add a subtle header accent (rendered in template).
-  return `${baseBorder} bg-[var(--habit-glass-neutral-bg)]`;
+  return 'tracker-card-surface';
 });
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
@@ -558,7 +552,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 <template>
   <UCard
     :ui="{
-      root: `relative overflow-hidden rounded-lg border ${cardClass} shadow-[0_18px_40px_-30px_rgb(15_23_42_/_0.18)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_20%,transparent)]`,
+      root: `relative overflow-hidden rounded-lg border border-transparent ${cardClass} ring-0 shadow-none`,
       body: 'p-0 -m-1',
     }"
   >
