@@ -1385,53 +1385,51 @@ onBeforeUnmount(() => {
   <UModal
     v-model:open="slideshowOpen"
     :close="false"
-    :ui="{ content: 'p-0 overflow-hidden bg-black/90 w-[96vw] max-w-[96vw] sm:w-[92vw] sm:max-w-[92vw]', body: 'p-0 overflow-hidden', header: 'hidden' }"
+    :ui="{ content: 'p-0 overflow-hidden bg-black/95 w-screen max-w-none h-screen max-h-screen rounded-none', body: 'p-0 overflow-hidden', header: 'hidden' }"
   >
     <template #body>
-      <div class="relative w-full h-[88dvh] max-h-[88dvh] overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
+      <div class="relative h-screen w-screen overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
-        <div class="absolute inset-[var(--slideshow-inset)] z-20 pointer-events-none flex flex-col">
-          <div class="flex items-start justify-between">
-            <div class="pointer-events-auto h-10 rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm flex items-center">
-              {{ slideshowIndex + 1 }} / {{ mediaItems.length }}
-            </div>
-
-            <button
-              type="button"
-              class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-              aria-label="Close slideshow"
-              @click="closeSlideshow"
-            >
-              <UIcon name="i-lucide-x" class="h-5 w-5" />
-            </button>
+        <div class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3">
+          <div class="pointer-events-auto flex h-10 items-center rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm">
+            {{ slideshowIndex + 1 }} / {{ mediaItems.length }}
           </div>
 
-          <div class="flex-1 flex items-center justify-between">
-            <button
-              v-if="mediaItems.length > 1"
-              type="button"
-              class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-              aria-label="Previous photo"
-              @click="slideshowPrev"
-            >
-              <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
-            </button>
-            <span v-else />
-
-            <button
-              v-if="mediaItems.length > 1"
-              type="button"
-              class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-              aria-label="Next photo"
-              @click="slideshowNext"
-            >
-              <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            aria-label="Close slideshow"
+            @click="closeSlideshow"
+          >
+            <UIcon name="i-lucide-x" class="h-5 w-5" />
+          </button>
         </div>
 
-        <div class="h-full w-full overflow-hidden flex items-center justify-center px-5 py-14 sm:px-8 sm:py-16">
+        <div
+          v-if="mediaItems.length > 1"
+          class="pointer-events-none absolute inset-y-0 left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] z-20 flex items-center justify-between"
+        >
+          <button
+            type="button"
+            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            aria-label="Previous photo"
+            @click="slideshowPrev"
+          >
+            <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            aria-label="Next photo"
+            @click="slideshowNext"
+          >
+            <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
+          </button>
+        </div>
+
+        <div class="flex h-full w-full items-center justify-center overflow-hidden p-3 sm:p-5 md:p-8">
           <img
             v-if="slideshowActiveItem"
             :src="slideshowActiveUrl"
