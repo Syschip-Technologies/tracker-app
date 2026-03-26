@@ -90,10 +90,10 @@ const sectionToneMap: Record<SectionKey, {
     ringColor: 'var(--habit-glass-neutral-border)'
   },
   completed: {
-    borderColor: 'transparent',
+    borderColor: 'var(--habit-glass-success-border)',
     backgroundColor: 'var(--habit-glass-success-bg)',
     textColor: 'var(--habit-mark-success)',
-    ringColor: 'var(--habit-glass-success-bg)'
+    ringColor: 'var(--habit-glass-success-border)'
   },
   behind: {
     borderColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)',
@@ -103,24 +103,12 @@ const sectionToneMap: Record<SectionKey, {
   }
 };
 
-const tileShellClass = (item: HomeHabitSummaryItem) => {
-  if (item.bucket === 'in-progress') {
-    return 'border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
-  }
-  return 'border border-transparent ring-2 ring-inset bg-[var(--habit-glass-neutral-bg)]';
+const tileShellClass = (_item: HomeHabitSummaryItem) => {
+  return 'tracker-card-tile border border-transparent ring-0';
 };
 
-const tileShellStyle = (item: HomeHabitSummaryItem) => {
-  const key: SectionKey = item.bucket === 'due-today'
-    ? 'due-today'
-    : item.bucket === 'in-progress'
-      ? 'in-progress'
-      : item.bucket === 'completed'
-        ? 'completed'
-        : 'behind';
-  return {
-    '--tw-ring-color': sectionToneMap[key].ringColor
-  } as Record<string, string>;
+const tileShellStyle = (_item: HomeHabitSummaryItem) => {
+  return {} as Record<string, string>;
 };
 
 const progressTrackClass = () => {
@@ -129,9 +117,10 @@ const progressTrackClass = () => {
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
   const tone = effectiveProgressTone(item);
-  if (tone === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (tone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (tone === 'error') return 'bg-[var(--journal-red-bg)]';
+  // Match Habits page tile shades.
+  if (tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
   return 'bg-[var(--ui-border)]';
 };
 
@@ -159,7 +148,7 @@ const pillStyle = (key: SectionKey) => {
 <template>
   <UCard
     :ui="{
-      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
+      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
@@ -236,21 +225,35 @@ const pillStyle = (key: SectionKey) => {
               class="grid gap-2.5"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
             >
-              <button
-                v-for="item in section.items"
-                :key="item.habitId"
-                type="button"
-                class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="tileShellClass(item)"
-                :style="tileShellStyle(item)"
-                @click="emit('openHabitDay', item.habitId)"
-              >
-                <div class="flex flex-col gap-1.5">
-                  <div class="flex min-w-0 items-start gap-2">
-                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
-                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
-                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
-                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
+	              <button
+	                v-for="item in section.items"
+	                :key="item.habitId"
+	                type="button"
+	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[var(--tracker-card-shadow)]"
+	                :class="tileShellClass(item)"
+	                :style="tileShellStyle(item)"
+	                @click="emit('openHabitDay', item.habitId)"
+	              >
+	                <UTooltip
+	                  v-if="item.bucket === 'due-today'"
+	                  text="Due today"
+	                  :delay-duration="0"
+	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
+		                >
+		                  <div
+		                    class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
+		                    aria-label="Due today"
+		                  >
+		                    <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
+		                  </div>
+		                </UTooltip>
+
+		                <div class="flex flex-col gap-1.5">
+		                  <div class="flex min-w-0 items-start gap-2" :class="item.bucket === 'due-today' ? 'pl-6' : ''">
+		                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+	                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
+	                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
                     </div>
                   </div>
 
