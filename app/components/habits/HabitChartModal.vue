@@ -867,6 +867,7 @@ const detachYAxisLabelsResizeObserver = () => {
 const recomputeBarLayout = () => {
   if (!import.meta.client) return;
   const viewportEl = scrollEl.value;
+  const plotColumnWidth = plotColumnEl.value?.clientWidth ?? 0;
   const varsEl = plotEl.value;
   const n = bars.value.length;
   if (!viewportEl || !varsEl) {
@@ -879,6 +880,7 @@ const recomputeBarLayout = () => {
   }
 
   scrollViewportWidthPx.value = viewportEl.clientWidth;
+  const layoutViewportWidth = Math.max(viewportEl.clientWidth, plotColumnWidth);
 
   const cs = getComputedStyle(varsEl);
   const gridEl = varsEl.querySelector('.grid.grid-flow-col') as HTMLElement | null;
@@ -904,7 +906,7 @@ const recomputeBarLayout = () => {
     return;
   }
 
-  const available = Math.max(0, viewportEl.clientWidth - padL - padR);
+  const available = Math.max(0, layoutViewportWidth - padL - padR);
   const barOnlyWidth = n * barW;
   const minContentWidth = barOnlyWidth + (Math.max(0, n - 1) * MIN_BAR_GAP_PX);
 
@@ -930,7 +932,8 @@ const recomputeBarLayout = () => {
     requestAnimationFrame(() => {
       const el = scrollEl.value;
       if (!el) return;
-      const scrollable = el.scrollWidth > el.clientWidth + 1;
+      const effectiveWidth = Math.max(el.clientWidth, plotColumnEl.value?.clientWidth ?? 0);
+      const scrollable = el.scrollWidth > effectiveWidth + 1;
       if (scrollable) {
         barGapPx.value = MIN_BAR_GAP_PX;
         barJustify.value = 'start';
