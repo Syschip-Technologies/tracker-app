@@ -3,6 +3,7 @@ import type { DayEntry, DayColor } from '../../../lib/domain/appData';
 import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
+const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_FILES_PER_BATCH = 12;
 const MAX_UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_BASE_DELAY_MS = 450;
@@ -106,9 +107,14 @@ const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 const modalScrollEl = ref<HTMLElement | null>(null);
+const photoPanelEl = ref<HTMLElement | null>(null);
 const photoGridColumns = ref<2 | 3>(2);
+let photoGridObserver: ResizeObserver | null = null;
+let photoGridRaf = 0;
 
-const hasPhotos = computed(() => mediaItems.value.length > 0);
+const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
+const hasPhotos = computed(() => expectedMediaCount.value > 0);
+const photoSkeletonCount = computed(() => Math.max(4, Math.min(6, expectedMediaCount.value || 4)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
 const slideshowActiveUrl = computed(() => {
   const item = slideshowActiveItem.value;
@@ -349,8 +355,54 @@ async function recomputePhotoGridColumns() {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
   const scrollEl = modalScrollEl.value;
-  if (!scrollEl) return;
-  photoGridColumns.value = scrollEl.scrollHeight > scrollEl.clientHeight + 4 ? 3 : 2;
+  const photoPanel = photoPanelEl.value;
+  if (!scrollEl || !photoPanel) return;
+
+  const availableHeight = Math.max(0, scrollEl.clientHeight - photoPanel.offsetTop - 12);
+  const needsThreeColumns = photoPanel.offsetHeight > availableHeight + 4;
+  photoGridColumns.value = needsThreeColumns ? 3 : 2;
+}
+
+function schedulePhotoGridRecompute() {
+  if (!import.meta.client) return;
+  if (photoGridRaf) cancelAnimationFrame(photoGridRaf);
+  photoGridRaf = requestAnimationFrame(() => {
+    photoGridRaf = 0;
+    void recomputePhotoGridColumns();
+  });
+}
+
+function resetPhotoGridObserver() {
+  if (!import.meta.client) return;
+  if (photoGridObserver) {
+    photoGridObserver.disconnect();
+    photoGridObserver = null;
+  }
+  if (!open.value || !hasPhotos.value) return;
+  const scrollEl = modalScrollEl.value;
+  const photoPanel = photoPanelEl.value;
+  if (!scrollEl || !photoPanel) return;
+
+  photoGridObserver = new ResizeObserver(() => {
+    schedulePhotoGridRecompute();
+  });
+  photoGridObserver.observe(scrollEl);
+  photoGridObserver.observe(photoPanel);
+}
+
+function primeMediaStateForOpen() {
+  if (!props.isOpen) return;
+
+  mediaError.value = null;
+  const cached = mediaCacheEntry(props.dateKey);
+  if (cached) {
+    mediaItems.value = cached.items;
+    mediaLoading.value = false;
+    return;
+  }
+
+  mediaItems.value = [];
+  mediaLoading.value = (props.entry?.mediaCount ?? 0) > 0;
 }
 
 function withCacheVersion(url: string, version: string) {
@@ -689,13 +741,17 @@ async function removeMedia(id: string) {
 
 function startPhonePolling() {
   if (phonePollTimer) clearInterval(phonePollTimer);
+  void refreshMedia({ silent: true, force: true });
   phonePollTimer = setInterval(() => {
     phoneNowTick.value = Date.now();
     const s = phoneSession.value;
-    if (!s || !props.isOpen || !phoneDialogOpen.value) return;
-    if (Date.now() >= s.expiresAt) return;
+    if (!s || !props.isOpen) return;
+    if (Date.now() >= s.expiresAt) {
+      stopPhonePolling();
+      return;
+    }
     void refreshMedia({ silent: true, force: true });
-  }, 6000);
+  }, PHONE_POLL_INTERVAL_MS);
 }
 
 function stopPhonePolling() {
@@ -908,32 +964,47 @@ watch(
 );
 
 watch(
+  [() => props.isOpen, () => props.dateKey, () => props.entry?.mediaCount],
+  ([openNow]) => {
+    if (!openNow) return;
+    primeMediaStateForOpen();
+  },
+  { immediate: true, flush: 'sync' }
+);
+
+watch(
   [() => props.isOpen, () => props.dateKey],
   async ([openNow]) => {
     if (!openNow) return;
     await refreshMedia();
-    await recomputePhotoGridColumns();
+    schedulePhotoGridRecompute();
   }
 );
 
 watch(
   () => phoneDialogOpen.value,
   (isOpen) => {
-    if (!isOpen) {
-      stopPhonePolling();
+    if (isOpen && phoneSession.value && !phoneSessionExpired.value) startPhonePolling();
+  }
+);
+
+watch(
+  [() => props.isOpen, () => phoneSession.value?.token ?? null, () => phoneSessionExpired.value],
+  ([isOpen, token, expired]) => {
+    if (isOpen && token && !expired) {
+      startPhonePolling();
       return;
     }
-    if (phoneSession.value && !phoneSessionExpired.value) {
-      startPhonePolling();
-    }
-  }
+    stopPhonePolling();
+  },
+  { immediate: true }
 );
 
 watch(
   () => mediaItems.value.length,
   (len) => {
     emit('media-count-change', len);
-    void recomputePhotoGridColumns();
+    schedulePhotoGridRecompute();
     if (len <= 0) {
       slideshowOpen.value = false;
       slideshowIndex.value = 0;
@@ -967,6 +1038,10 @@ watch(
   (isOpen, wasOpen) => {
     if (isOpen) {
       suppressCloseSave.value = false;
+      nextTick(() => {
+        resetPhotoGridObserver();
+        schedulePhotoGridRecompute();
+      });
       return;
     }
 
@@ -979,11 +1054,19 @@ watch(
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
+    if (photoGridObserver) {
+      photoGridObserver.disconnect();
+      photoGridObserver = null;
+    }
+    if (photoGridRaf) {
+      cancelAnimationFrame(photoGridRaf);
+      photoGridRaf = 0;
+    }
   }
 );
 
 function handleWindowResize() {
-  void recomputePhotoGridColumns();
+  schedulePhotoGridRecompute();
 }
 
 onMounted(() => {
@@ -994,6 +1077,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (!import.meta.client) return;
   window.removeEventListener('resize', handleWindowResize);
+  if (photoGridObserver) {
+    photoGridObserver.disconnect();
+    photoGridObserver = null;
+  }
+  if (photoGridRaf) {
+    cancelAnimationFrame(photoGridRaf);
+    photoGridRaf = 0;
+  }
 });
 </script>
 
@@ -1138,13 +1229,22 @@ onBeforeUnmount(() => {
           </div>
 
           <aside v-if="hasPhotos" class="pt-0">
-            <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
+            <div ref="photoPanelEl" class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
               <div class="flex items-center justify-between">
                 <div class="text-sm font-medium text-default">Photos</div>
-                <div class="text-xs text-muted">{{ mediaItems.length }}</div>
+                <div class="text-xs text-muted">{{ expectedMediaCount }}</div>
               </div>
 
-              <div v-if="mediaLoading && mediaItems.length === 0" class="text-xs text-muted">Loading photos…</div>
+              <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
+                <div class="text-xs text-muted">Loading photos…</div>
+                <div class="grid gap-2" :class="photoGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'">
+                  <div
+                    v-for="index in photoSkeletonCount"
+                    :key="`photo-skeleton-${index}`"
+                    class="aspect-square rounded-lg border border-default bg-muted/20 animate-pulse"
+                  />
+                </div>
+              </div>
               <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
               <div
