@@ -300,9 +300,14 @@ const cardFillStyle = computed(() => {
 
   return {
     height: `${heightPercent}%`,
-    backgroundImage: `linear-gradient(180deg, ${accentEdge} 0%, ${accentFill} 18%, ${accentFill} 100%)`,
-    borderTop: isPartial ? `1px solid ${accentEdge}` : '0px',
-    boxShadow: isPartial ? `0 -8px 18px -16px ${accentEdge}` : 'none'
+    backgroundImage: [
+      `radial-gradient(140% 58% at 50% 0%, color-mix(in srgb, white 30%, ${accentEdge}) 0%, transparent 68%)`,
+      `linear-gradient(180deg, color-mix(in srgb, ${accentEdge} 72%, transparent) 0%, color-mix(in srgb, ${accentFill} 96%, white 4%) 18%, ${accentFill} 72%, color-mix(in srgb, ${accentFill} 88%, var(--ui-bg)) 100%)`
+    ].join(', '),
+    borderTop: isPartial ? `1px solid color-mix(in srgb, ${accentEdge} 72%, transparent)` : '0px',
+    boxShadow: isPartial
+      ? `inset 0 1px 0 color-mix(in srgb, white 18%, transparent), 0 -10px 20px -18px color-mix(in srgb, ${accentEdge} 44%, transparent)`
+      : 'inset 0 1px 0 color-mix(in srgb, white 14%, transparent)'
   } as const;
 });
 
