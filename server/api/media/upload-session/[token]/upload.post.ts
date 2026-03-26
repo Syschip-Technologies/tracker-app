@@ -18,7 +18,7 @@ function extForType(type: string) {
 
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token');
-  const session = requireValidMediaUploadToken(token);
+  const session = await requireValidMediaUploadToken(token);
 
   const parts = await readMultipartFormData(event);
   const original = parts?.find((p) => p.name === 'original') ?? null;
@@ -87,4 +87,3 @@ export default defineEventHandler(async (event) => {
   event.node.res.statusCode = 201;
   return { ok: true, mediaId };
 });
-
