@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DayColor } from '~~/lib/domain/appData';
 import type { Habit } from '~~/lib/domain/habits';
-import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
+import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 
 definePageMeta({ appView: 'home' });
@@ -367,16 +367,23 @@ const openMemoryDetails = async () => {
   });
 };
 
-const openResurfacingSource = async (sourceKind: string) => {
-  if (sourceKind === 'habit-milestone') {
+const openResurfacingSource = async (card: ResurfacingCardPayload) => {
+  if (card.sourceKind === 'habit-milestone') {
     await navigateTo('/app/habits');
     return;
   }
-  if (sourceKind === 'milestone-event' || sourceKind === 'phase-start' || sourceKind === 'phase-end') {
+  if (card.sourceKind === 'milestone-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
     await navigateTo('/app/milestones');
     return;
   }
-  await navigateTo('/app/journal');
+  await navigateTo({
+    path: '/app/journal',
+    query: {
+      compose: 'home',
+      modal: 'journal',
+      date: card.sourceDate
+    }
+  });
 };
 
 const openHabitDayForToday = async (habitId: string) => {
