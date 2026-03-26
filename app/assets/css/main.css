@@ -123,12 +123,12 @@
   --habit-mark-warning: var(--color-orange-700);
   --habit-mark-error: var(--color-red-700);
   --habit-mark-neutral: var(--ui-color-neutral-600);
-  --tracker-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 74%, white 26%);
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 82%, white 18%);
   --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg-muted) 86%, white 14%);
   --tracker-card-shadow: 0 20px 42px -32px rgb(15 23 42 / 0.2), 0 12px 18px -18px rgb(148 163 184 / 0.22);
   --tracker-card-tile-shadow: 0 16px 30px -26px rgb(15 23 42 / 0.16), 0 8px 14px -16px rgb(148 163 184 / 0.18);
   --tracker-card-highlight: color-mix(in srgb, white 86%, transparent);
-  --tracker-card-top-wash: color-mix(in srgb, white 58%, transparent);
+  --tracker-card-top-wash: color-mix(in srgb, white 42%, transparent);
   --tracker-card-tile-top-wash: color-mix(in srgb, white 64%, transparent);
 
   /* Milestones canvas (light) */
