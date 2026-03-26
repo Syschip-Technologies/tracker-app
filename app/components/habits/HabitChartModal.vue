@@ -695,6 +695,7 @@ const scrollViewportWidthPx = ref(0);
 const xAxisTrackColumnLeftPx = ref(0);
 const xAxisTrackMeasuredWidthPx = ref(0);
 const plotTrackLeftWithinPlotPx = ref(0);
+const plotColumnWidthPx = ref(0);
 const yAxisLabelsEl = ref<HTMLElement | null>(null);
 const yAxisLabelGutterWidthPx = ref(0);
 const updateScrollCenterX = () => {
@@ -715,10 +716,12 @@ const updateXAxisTrackMetrics = () => {
     xAxisTrackColumnLeftPx.value = 0;
     xAxisTrackMeasuredWidthPx.value = 0;
     plotTrackLeftWithinPlotPx.value = 0;
+    plotColumnWidthPx.value = plotColumnRect?.width ?? 0;
     return;
   }
 
   const trackRect = trackEl.getBoundingClientRect();
+  plotColumnWidthPx.value = plotColumnRect?.width ?? 0;
   xAxisTrackColumnLeftPx.value = plotColumnRect ? Math.max(0, trackRect.left - plotColumnRect.left) : 0;
   xAxisTrackMeasuredWidthPx.value = trackRect.width;
   plotTrackLeftWithinPlotPx.value = plotInnerRect ? Math.max(0, trackRect.left - plotInnerRect.left) : 0;
@@ -2743,7 +2746,10 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                 class="shrink-0 overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable]"
                 :style="{ height: `${X_AXIS_LABELS_PX}px` }"
               >
-                <div class="min-w-full h-full pt-2 pb-3">
+                <div
+                  class="min-w-full h-full pt-2 pb-3"
+                  :style="plotColumnWidthPx > 0 ? { minWidth: `${plotColumnWidthPx}px` } : undefined"
+                >
                   <div
                     class="w-fit min-w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
                     :style="{ '--bar-gap': `${barGapPx}px` }"
