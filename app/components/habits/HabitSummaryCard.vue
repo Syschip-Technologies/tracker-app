@@ -486,25 +486,38 @@ const markerFillClass = (marker: HabitPeriodMarker) => {
 };
 
 const cycleTileClass = (marker: HabitPeriodMarker) => {
+  if (marker.isInactive || marker.isFuture) return 'text-muted';
+  const passiveSuccess = marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0;
+  if (passiveSuccess) return 'text-[var(--habit-mark-success)]';
+  const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
+  if (noProgressUnmet) return 'text-muted';
+  if (marker.tone === 'success') return 'text-[var(--habit-mark-success)]';
+  if (marker.tone === 'warning') return 'text-[var(--habit-mark-warning)]';
+  if (marker.tone === 'error') return 'text-[var(--habit-mark-error)]';
+  return 'text-muted';
+};
+
+const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_76%,var(--ui-bg))] text-muted';
+    return 'border-dashed border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_76%,var(--ui-bg))]';
   }
-  // When using bottom-to-top fills, keep the base surface neutral.
-  // The fill overlay carries the tone + progress (and matches history bars).
+
   const passiveSuccess = marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0;
   if (passiveSuccess) {
-    return 'bg-[color:color-mix(in_srgb,var(--habit-tile-success-bg)_14%,var(--ui-bg))] text-[var(--habit-mark-success)]';
+    return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_48%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_18%,var(--ui-bg))]';
   }
+
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
-  if (noProgressUnmet) {
-    // When showing partial progress for a cadence, "no contribution" days should stay neutral.
-    return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_62%,var(--ui-bg))] text-muted';
+  if (noProgressUnmet || marker.tone === 'neutral') {
+    return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_74%,transparent)]';
   }
-  if (marker.tone === 'success') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-success)]';
-  if (marker.tone === 'warning') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-warning)]';
-  if (marker.tone === 'error') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-error)]';
-  return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_62%,var(--ui-bg))] text-muted';
+
+  return 'border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] bg-transparent';
 };
+
+const cycleTileTodayClass = (marker: HabitPeriodMarker) => (
+  marker.isToday ? 'border-primary/70' : ''
+);
 
 function selectHistory(key: string) {
   selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
@@ -738,14 +751,19 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
                   <button
                     v-if="!marker.isFuture && !marker.isInactive"
                     type="button"
-                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
+                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    :class="cycleTileClass(marker)"
                     @click="emit('open', summary.habit.id, marker.key)"
                   >
                     <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
+                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                    />
+                    <div
                       v-if="!isPassiveSuccessTile(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.35rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
@@ -754,13 +772,18 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
 	                  <div
 	                    v-else
-	                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
-	                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
+	                    class="relative flex h-8 w-full items-center justify-center overflow-hidden rounded-[0.35rem] text-[10px] font-semibold uppercase tracking-[0.12em] opacity-80"
+	                    :class="cycleTileClass(marker)"
 	                  >
+                    <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
+                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                    />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.35rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
@@ -795,14 +818,19 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 	                  <button
 	                    v-if="!marker.isFuture && !marker.isInactive"
 	                    type="button"
-	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-	                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
+	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+	                    :class="cycleTileClass(marker)"
 	                    @click="emit('open', summary.habit.id, marker.key)"
 	                  >
                     <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
+                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                    />
+                    <div
                       v-if="!isPassiveSuccessTile(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
@@ -810,13 +838,18 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 
 	                  <div
 	                    v-else
-	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] opacity-80"
-	                    :class="[cycleTileClass(marker), marker.isToday ? 'border-primary/70' : '']"
+	                    class="relative h-[1.05rem] w-full overflow-hidden rounded-[0.25rem] opacity-80"
+	                    :class="cycleTileClass(marker)"
 	                  >
+                    <div
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
+                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                    />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-x-0 bottom-0"
+                      class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />

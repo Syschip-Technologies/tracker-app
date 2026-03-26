@@ -71,9 +71,6 @@ const tooltipUi = {
 } as const;
 
 function barTrackClassFor(item: HabitHistoryItem) {
-  if (item.isInactive || item.tone === 'neutral') {
-    return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_68%,transparent)]';
-  }
   return 'bg-transparent';
 }
 
