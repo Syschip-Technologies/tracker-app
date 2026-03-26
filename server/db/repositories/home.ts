@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
@@ -156,7 +155,19 @@ function endOfWeek(dateKeyValue: string): string {
 }
 
 function hashValue(payload: unknown): string {
-  return createHash('sha1').update(JSON.stringify(payload)).digest('hex');
+  const text = JSON.stringify(payload);
+  let hashA = 0x811c9dc5;
+  let hashB = 0x9e3779b1;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    hashA = Math.imul(hashA ^ code, 0x01000193);
+    hashB = Math.imul(hashB ^ code, 0x85ebca6b);
+  }
+
+  const partA = (hashA >>> 0).toString(16).padStart(8, '0');
+  const partB = (hashB >>> 0).toString(16).padStart(8, '0');
+  return `${partA}${partB}`;
 }
 
 function trimText(value: string | null | undefined): string {
