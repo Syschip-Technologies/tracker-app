@@ -5,7 +5,7 @@ import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
-import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey } from '~~/app/utils/dates';
 import { useHabitEntries } from '~/composables/useHabitEntries';
 import { useHabitChartCache } from '~/composables/useHabitChartCache';
@@ -1557,7 +1557,7 @@ const formatSummaryValue = (value: number): string => {
     return `${formatNumberTrim(value, 0)} ${plural}`;
   }
   if (m.category === 'time') {
-    return formatTimeScalarForChart(value, m);
+    return formatTimeSummaryScalarForChart(value, m);
   }
   const unit = m.goalUnit || m.unit || '';
   const n = formatNumberTrim(value, measuredSummaryDecimals(m));
@@ -2351,6 +2351,20 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
   const unit = cfg.goalUnit || cfg.unit || '';
   if (fmt === 'minutes') return formatTimeValueShort(valueSeconds / 60, unit || 'm');
   if (fmt === 'hours') return formatTimeValueShort(valueSeconds / 3600, unit || 'h');
+  return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
+}
+
+function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<HabitConfigVersion['measured']>): string {
+  const fmt = String(cfg.timeFormat ?? '').toLowerCase();
+  const unit = formatTimeUnitShort(cfg.goalUnit || cfg.unit || '');
+  if (fmt === 'minutes') {
+    const value = formatNumberTrim(valueSeconds / 60, 0);
+    return unit ? `${value}${unit}` : value;
+  }
+  if (fmt === 'hours') {
+    const value = formatNumberTrim(valueSeconds / 3600, 1);
+    return unit ? `${value}${unit}` : value;
+  }
   return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
 }
 </script>
