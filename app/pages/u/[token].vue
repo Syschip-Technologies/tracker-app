@@ -6,7 +6,9 @@ definePageMeta({
 });
 
 type SessionInfo = {
+  scope: 'journal';
   dayDate: string;
+  maxDayDate: string;
   expiresAt: number;
 };
 
@@ -16,6 +18,7 @@ type UploadItem = {
   id: string;
   file: File;
   name: string;
+  targetDayDate: string;
   status: UploadStatus;
   progress: number;
   error: string | null;
@@ -40,6 +43,13 @@ const uploads = ref<UploadItem[]>([]);
 const queueRunning = ref(false);
 const banner = ref<string | null>(null);
 const uploadsAnchor = ref<HTMLElement | null>(null);
+const selectedDayDate = ref('');
+
+function formatLongDate(dateKey: string) {
+  const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
+  const date = new Date(year || 1970, (month || 1) - 1, day || 1);
+  return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(date);
+}
 
 function makeId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -98,6 +108,7 @@ function onPicked(e: Event) {
         id: makeId(),
         file,
         name: file.name || 'photo',
+        targetDayDate: selectedDayDate.value || session.value?.dayDate || '',
         status: 'queued',
         progress: 0,
         error: null,
@@ -208,15 +219,19 @@ async function uploadOne(item: UploadItem) {
 
     try {
       const form = new FormData();
+      form.append('dayDate', item.targetDayDate);
       form.append('original', original, original.name);
       form.append('thumb', thumb, thumb.name);
 
-      const res = await postFormDataWithProgress<{ ok: boolean; error?: string }>(url, form, (p) => (item.progress = p));
+      const res = await postFormDataWithProgress<{ ok: boolean; error?: string; dayDate?: string }>(url, form, (p) => (item.progress = p));
 
       if (!res?.ok) {
         throw new Error(res?.error || 'Upload failed');
       }
 
+      if (res.dayDate) {
+        item.targetDayDate = res.dayDate;
+      }
       item.status = 'done';
       item.progress = 100;
       item.error = null;
@@ -297,6 +312,17 @@ const expiresLabel = computed(() => {
   if (!s) return '';
   return new Date(s.expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 });
+
+const selectedDateLabel = computed(() => selectedDayDate.value ? formatLongDate(selectedDayDate.value) : '');
+
+watch(
+  () => session.value,
+  (value) => {
+    if (!value) return;
+    selectedDayDate.value = value.dayDate;
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -305,7 +331,7 @@ const expiresLabel = computed(() => {
       <div class="space-y-1">
         <div class="text-xl font-semibold">Upload photos</div>
         <div v-if="session?.dayDate" class="text-sm text-muted">
-          For {{ session.dayDate }} • Link expires at {{ expiresLabel }}
+          Journal upload • Link expires at {{ expiresLabel }}
         </div>
       </div>
 
@@ -320,6 +346,23 @@ const expiresLabel = computed(() => {
         </div>
 
         <div v-else class="space-y-4">
+          <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3">
+            <div class="space-y-1">
+              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to</div>
+              <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
+              <div class="text-xs text-muted">Choose the journal date before selecting photos. Future dates are disabled.</div>
+            </div>
+
+            <DatePopoverPicker
+              v-if="session"
+              v-model="selectedDayDate"
+              size="md"
+              trigger-class="w-full"
+              :max="session.maxDayDate"
+              aria-label="Select upload date"
+            />
+          </div>
+
           <p class="text-sm text-muted">
             Choose photos and keep this tab open until uploads finish.
           </p>
@@ -352,16 +395,17 @@ const expiresLabel = computed(() => {
             <div v-for="u in uploads" :key="u.id" class="p-3 rounded-lg border border-default">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
-            <div class="text-sm truncate">{{ u.name }}</div>
-            <div class="text-xs text-muted mt-0.5">
-              <span v-if="u.status === 'queued'">Queued</span>
-              <span v-else-if="u.status === 'preparing'">Preparing…</span>
-              <span v-else-if="u.status === 'ready'">Ready</span>
-              <span v-else-if="u.status === 'uploading'">Uploading…</span>
-              <span v-else-if="u.status === 'done'">Done</span>
-              <span v-else>Failed</span>
-            </div>
-          </div>
+                  <div class="text-sm truncate">{{ u.name }}</div>
+                  <div class="mt-0.5 text-xs text-muted">
+                    <span v-if="u.status === 'queued'">Queued</span>
+                    <span v-else-if="u.status === 'preparing'">Preparing…</span>
+                    <span v-else-if="u.status === 'ready'">Ready</span>
+                    <span v-else-if="u.status === 'uploading'">Uploading…</span>
+                    <span v-else-if="u.status === 'done'">Done</span>
+                    <span v-else>Failed</span>
+                    <span> • {{ formatLongDate(u.targetDayDate) }}</span>
+                  </div>
+                </div>
                 <button
                   v-if="u.status === 'failed'"
                   class="px-2 py-1 rounded-md border border-default text-xs"

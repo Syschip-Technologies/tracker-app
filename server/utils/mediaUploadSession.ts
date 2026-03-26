@@ -7,7 +7,9 @@ const textEncoder = new TextEncoder();
 
 export type MediaUploadSession = {
   userId: string;
+  scope: 'journal';
   dayDate: string; // YYYY-MM-DD
+  maxDayDate: string; // YYYY-MM-DD
   expiresAt: number; // epoch ms
   version: number;
 };
@@ -42,10 +44,12 @@ function safeEqual(a: string, b: string) {
   return mismatch === 0;
 }
 
-export async function createMediaUploadSession(userId: string, dayDate: string, now = Date.now()) {
+export async function createMediaUploadSession(userId: string, dayDate: string, maxDayDate: string, now = Date.now()) {
   const session: MediaUploadSession = {
     userId,
+    scope: 'journal',
     dayDate,
+    maxDayDate,
     expiresAt: now + MEDIA_UPLOAD_TTL_MS,
     version: MEDIA_UPLOAD_VERSION
   };
@@ -66,8 +70,11 @@ export async function verifyMediaUploadToken(token: string | null | undefined, n
   try {
     const decoded = JSON.parse(decodeBase64UrlUtf8(payload)) as MediaUploadSession;
     if (!decoded?.userId || typeof decoded.userId !== 'string') return null;
+    if (decoded.scope !== 'journal') return null;
     if (!decoded?.dayDate || typeof decoded.dayDate !== 'string') return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(decoded.dayDate)) return null;
+    if (!decoded?.maxDayDate || typeof decoded.maxDayDate !== 'string') return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(decoded.maxDayDate)) return null;
     if (decoded.version !== MEDIA_UPLOAD_VERSION) return null;
     if (typeof decoded.expiresAt !== 'number' || decoded.expiresAt <= now) return null;
     return decoded;

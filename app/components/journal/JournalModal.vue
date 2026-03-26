@@ -714,9 +714,20 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
   phoneSessionCreating.value = true;
   try {
+    const localNow = new Date();
+    const localToday = [
+      localNow.getFullYear(),
+      String(localNow.getMonth() + 1).padStart(2, '0'),
+      String(localNow.getDate()).padStart(2, '0')
+    ].join('-');
+
     const res = await $fetch<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
-      body: { dayDate: props.dateKey }
+      body: {
+        scope: 'journal',
+        dayDate: props.dateKey,
+        maxDayDate: localToday
+      }
     });
 
     const cfg = useRuntimeConfig();
