@@ -2041,7 +2041,7 @@ function ribbonPatchBetweenCurves(top: CubicBezier, bottom: CubicBezier) {
 
 function snapHalfPx(value: number) {
   // SVG anti-alias seams typically show up when adjacent paths land on slightly different
-  // subpixel boundaries. Snapping to a 0.5px grid keeps joins stable across DPRs.
+  // subpixel boundaries. Snapping to a 0.5px grid keeps joins stable across device pixel ratios.
   return Math.round(value * 2) / 2;
 }
 
@@ -2406,9 +2406,8 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             : (leftPresent ? 'end' : 'start');
           if (isSinglePhaseToDefaultTransition({ kind, leftActual: args.leftActual, rightActual: args.rightActual, phaseId })) return;
 
-          const leftCenter = centerlineForPhaseInLayout(order, args.leftActual, phaseId);
-          const rightCenter = centerlineForPhaseInLayout(order, args.rightActual, phaseId);
-          if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) return;
+          const leftCenter = getPhaseCenter('left', phaseId, order, args.leftActual, 0);
+          const rightCenter = getPhaseCenter('right', phaseId, order, args.rightActual, 0);
 
           if (args.arcPresent) {
             const curveLen = Math.max(1, cubicApproxLength(args.arcCurve));
@@ -2420,12 +2419,20 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             }
           }
 
+          const sameCenterContinuation = kind === 'continuation' && Math.abs(leftCenter - rightCenter) <= 0.01;
+          const leftTangent = sameCenterContinuation
+            ? normalizeVec(lerpVec(args.leftTangent, { x: args.leftTangent.x, y: 0 }, 0.65), args.leftTangent)
+            : args.leftTangent;
+          const rightTangent = sameCenterContinuation
+            ? normalizeVec(lerpVec(args.rightTangent, { x: args.rightTangent.x, y: 0 }, 0.65), args.rightTangent)
+            : args.rightTangent;
+
           arcEdgeBridges.push({
             curve: buildCenterlineTransition(
               args.leftPoint,
               args.rightPoint,
-              args.leftTangent,
-              args.rightTangent,
+              leftTangent,
+              rightTangent,
               args.spanPx,
               args.compact
             ),
