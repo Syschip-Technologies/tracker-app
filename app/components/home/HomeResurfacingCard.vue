@@ -6,7 +6,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  openSource: [sourceKind: ResurfacingCardPayload['sourceKind']];
+  openSource: [card: ResurfacingCardPayload];
 }>();
 
 const bodyText = computed(() => {
@@ -26,12 +26,6 @@ const supportingText = computed(() => {
 });
 
 const isSplit = computed(() => Boolean(props.card.media && props.card.layout.startsWith('portrait-photo')));
-
-const ctaLabel = computed(() => {
-  if (props.card.sourceKind === 'habit-milestone') return 'Open Habits';
-  if (['milestone-event', 'phase-start', 'phase-end'].includes(props.card.sourceKind)) return 'Open Milestones';
-  return 'Go To Day';
-});
 
 const shortDateLabel = computed(() => {
   const [year, month, day] = props.card.sourceDate.split('-').map((value) => Number.parseInt(value, 10));
@@ -56,6 +50,14 @@ const shortDateLabel = computed(() => {
         <div class="flex min-h-6 items-center gap-1.5 self-center">
           <UIcon name="i-lucide-history" class="size-4 mr-1" />
           <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
+          <UButton
+            icon="i-lucide-arrow-up-right"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            aria-label="Open resurfacing source"
+            @click="emit('openSource', card)"
+          />
         </div>
 
         <div class="flex min-w-[6.75rem] flex-col items-end justify-center gap-1.5 text-right leading-none">
@@ -92,19 +94,5 @@ const shortDateLabel = computed(() => {
       </div>
     </article>
 
-    <template #footer>
-      <div class="flex mt-2 justify-end">
-        <UButton
-          color="neutral"
-          variant="soft"
-          size="sm"
-          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
-          trailing-icon="i-lucide-arrow-up-right"
-          @click="emit('openSource', card.sourceKind)"
-        >
-          {{ ctaLabel }}
-        </UButton>
-      </div>
-    </template>
   </UCard>
 </template>
