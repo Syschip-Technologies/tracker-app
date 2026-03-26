@@ -104,24 +104,11 @@ const sectionToneMap: Record<SectionKey, {
 };
 
 const tileShellClass = (item: HomeHabitSummaryItem) => {
-  if (item.bucket === 'in-progress') {
-    return 'border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)] shadow-[0_14px_28px_-22px_rgb(15_23_42_/_0.16)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--ui-border)_18%,transparent)]';
-  }
-  return 'border border-transparent ring-1 ring-inset bg-[var(--habit-glass-neutral-bg)] shadow-[0_14px_28px_-22px_rgb(15_23_42_/_0.16)]';
+  return 'tracker-card-tile border border-transparent ring-0';
 };
 
 const tileShellStyle = (item: HomeHabitSummaryItem) => {
-  const key: SectionKey = item.bucket === 'due-today'
-    ? 'due-today'
-    : item.bucket === 'in-progress'
-      ? 'in-progress'
-      : item.bucket === 'completed'
-        ? 'completed'
-        : 'behind';
-  return {
-    '--tw-ring-color': sectionToneMap[key].ringColor,
-    ...(key === 'completed' ? { borderColor: sectionToneMap[key].borderColor } : {})
-  } as Record<string, string>;
+  return {} as Record<string, string>;
 };
 
 const progressTrackClass = () => {
@@ -161,7 +148,7 @@ const pillStyle = (key: SectionKey) => {
 <template>
   <UCard
     :ui="{
-      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
+      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
@@ -242,7 +229,7 @@ const pillStyle = (key: SectionKey) => {
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_18px_34px_-22px_rgb(15_23_42_/_0.20)]"
+	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[var(--tracker-card-shadow)]"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
