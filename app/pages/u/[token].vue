@@ -27,6 +27,10 @@ type UploadItem = {
   preparedThumb: File | null;
 };
 
+const PREPARE_CONCURRENCY = 2;
+const UPLOAD_CONCURRENCY = 2;
+const EXPIRED_LINK_BANNER = 'This upload link expired. Go back to your desktop to generate a new link.';
+
 const route = useRoute();
 const token = computed(() => String(route.params.token || ''));
 
@@ -57,6 +61,24 @@ function makeId() {
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runWithConcurrency<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>
+) {
+  if (!items.length) return;
+  let nextIndex = 0;
+  const runnerCount = Math.max(1, Math.min(concurrency, items.length));
+  await Promise.all(Array.from({ length: runnerCount }, async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      const item = items[index];
+      if (item === undefined) return;
+      await worker(item, index);
+    }
+  }));
 }
 
 async function waitForOnline() {
@@ -242,7 +264,7 @@ async function uploadOne(item: UploadItem) {
 
       // Token invalid/expired should stop the batch immediately.
       if (status === 410 || String(message).toLowerCase().includes('expired')) {
-        banner.value = 'This upload link expired. Go back to your desktop to generate a new link.';
+        banner.value = EXPIRED_LINK_BANNER;
         item.status = 'failed';
         item.error = message;
         return;
@@ -274,9 +296,9 @@ async function runQueue() {
       const queued = uploads.value.filter((u) => u.status === 'queued');
       if (queued.length > 0) {
         // Preflight all selected photos first (convert + thumbnail) before uploading anything.
-        for (const item of queued) {
+        await runWithConcurrency(queued, PREPARE_CONCURRENCY, async (item) => {
           await prepareOne(item);
-        }
+        });
 
         const anyPrepFailed = queued.some((u) => u.status === 'failed');
         if (anyPrepFailed) {
@@ -285,9 +307,12 @@ async function runQueue() {
         }
       }
 
-      const nextReady = uploads.value.find((u) => u.status === 'ready');
-      if (!nextReady) break;
-      await uploadOne(nextReady);
+      const ready = uploads.value.filter((u) => u.status === 'ready');
+      if (!ready.length) break;
+      await runWithConcurrency(ready, UPLOAD_CONCURRENCY, async (item) => {
+        await uploadOne(item);
+      });
+      if (banner.value === EXPIRED_LINK_BANNER) return;
     }
   } finally {
     queueRunning.value = false;
