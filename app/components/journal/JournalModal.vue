@@ -1385,10 +1385,11 @@ onBeforeUnmount(() => {
   <UModal
     v-model:open="slideshowOpen"
     :close="false"
-    :ui="{ content: 'p-0 overflow-hidden bg-black/95 w-screen max-w-none h-screen max-h-screen rounded-none', body: 'p-0 overflow-hidden', header: 'hidden' }"
+    :transition="false"
+    :ui="{ overlay: 'z-[90] p-0', content: 'z-[95] m-0 w-[100vw] max-w-[100vw] h-[100dvh] max-h-[100dvh] rounded-none border-0 shadow-none bg-black/95 overflow-hidden', header: 'hidden', body: 'p-0 overflow-hidden' }"
   >
-    <template #body>
-      <div class="relative h-screen w-screen overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">
+    <template #content>
+      <div class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
         <div class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3">
@@ -1429,12 +1430,12 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="flex h-full w-full items-center justify-center overflow-hidden p-3 sm:p-5 md:p-8">
+        <div class="flex h-full w-full items-center justify-center overflow-hidden">
           <img
             v-if="slideshowActiveItem"
             :src="slideshowActiveUrl"
             alt=""
-            class="max-h-full max-w-full object-contain"
+            class="h-full w-full object-contain"
             loading="eager"
             decoding="async"
           >
