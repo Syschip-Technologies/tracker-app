@@ -801,6 +801,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       tooltipTitle: tooltip.title,
       tooltipDetail: tooltip.detail,
       tone,
+      actualValue: status.actual,
       progress: progressDisplayForDate(habit, dateKey),
       isCurrent,
       isUndecided: isCurrent && currentDecision.undecided,
@@ -847,6 +848,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       tooltipTitle: tooltip.title,
       tooltipDetail: tooltip.detail,
       tone,
+      actualValue: status.actual,
       progress: progressDisplayForDate(habit, bounds.end),
       isCurrent: false,
       isPassed: tone === 'success',
@@ -868,6 +870,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       : currentDecision.failureDecided
         ? (normalizeDirection(habit.currentConfig?.direction) === 'at-least' && currentStatus.actual > 0 ? 'warning' : 'error')
         : 'neutral',
+    actualValue: currentStatus.actual,
     progress: progressDisplayForDate(habit, todayKey.value),
     isCurrent: true,
     isUndecided: currentDecision.undecided,

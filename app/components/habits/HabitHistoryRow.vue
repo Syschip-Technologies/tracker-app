@@ -39,6 +39,15 @@ const barSlots = computed<(HabitHistoryItem | null)[]>(() => {
   ];
 });
 
+const maxVisibleActualValue = computed(() => {
+  const values = barItems.value
+    .filter((item) => !item.isInactive)
+    .map((item) => item.actualValue)
+    .filter((value) => Number.isFinite(value) && value > 0);
+
+  return values.length ? Math.max(...values) : 0;
+});
+
 const toneClassFor = (item: HabitHistoryItem) => {
   if (item.isInactive) return 'border-default/70 bg-default/35';
   if (item.isUndecided) return 'border-primary/70 bg-primary';
@@ -60,14 +69,18 @@ const tooltipUi = {
 } as const;
 
 function barTrackClassFor(item: HabitHistoryItem) {
+  const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
+  if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_16%,var(--ui-bg))]';
+  if (tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_14%,var(--ui-bg))]';
+  if (tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_12%,var(--ui-bg))]';
   return 'bg-transparent';
 }
 
 function barFillClassFor(item: HabitHistoryItem) {
   const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
-  if (tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
-  if (tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
-  if (tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
+  if (tone === 'success') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_54%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_72%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_20%,transparent)]';
+  if (tone === 'warning') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_52%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_66%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_18%,transparent)]';
+  if (tone === 'error') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_48%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_62%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_16%,transparent)]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }
@@ -82,12 +95,18 @@ function neutralBarOutlineClassFor(item: HabitHistoryItem) {
 }
 
 function barHeightFor(item: HabitHistoryItem) {
-  if (item.isInactive) return '12%';
-  if (item.isUndecided) return '32%';
-  const ring = item.progress.ring;
-  const base = ring.isOverLimit ? 1 : Math.max(0, Math.min(ring.ratio || 0, 1));
-  const visible = item.tone === 'neutral' ? Math.max(base, 0.14) : Math.max(base, 0.2);
-  return `${Math.max(12, Math.round(visible * 100))}%`;
+  if (item.isInactive) return '0%';
+
+  const maxActual = maxVisibleActualValue.value;
+  if (item.actualValue > 0 && maxActual > 0) {
+    const scaled = Math.max(0.14, Math.min(1, item.actualValue / maxActual));
+    return `${Math.round(scaled * 100)}%`;
+  }
+
+  if (item.isUndecided) return '30%';
+  if (item.tone === 'success') return '20%';
+  if (item.tone === 'warning' || item.tone === 'error') return '18%';
+  return '0%';
 }
 
 function barShellClassFor(item: HabitHistoryItem) {
@@ -114,7 +133,7 @@ function selectItem(key: string) {
   >
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
-        <p class="text-[11px] font-semibold leading-none text-muted capitalize">
+        <p class="text-[11px] font-semibold leading-none tracking-[0.08em] text-muted">
           {{ label }}
         </p>
       </div>
@@ -128,6 +147,7 @@ function selectItem(key: string) {
 
           <UTooltip
             v-else
+            :disabled="item.isInactive"
             :delay-duration="0"
             :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
             :ui="tooltipUi"
