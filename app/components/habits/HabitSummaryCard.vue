@@ -282,19 +282,19 @@ const cardFillStyle = computed(() => {
   }
 
   const accentFill = tone === 'success'
-    ? 'var(--habit-fill-success-bg)'
+    ? 'color-mix(in srgb, var(--habit-fill-success-bg) 78%, var(--ui-bg))'
     : tone === 'warning'
-      ? 'var(--habit-fill-warning-bg)'
+      ? 'color-mix(in srgb, var(--habit-fill-warning-bg) 76%, var(--ui-bg))'
       : tone === 'error'
-        ? 'var(--habit-fill-error-bg)'
-        : 'var(--habit-fill-neutral-bg)';
+        ? 'color-mix(in srgb, var(--habit-fill-error-bg) 74%, var(--ui-bg))'
+        : 'color-mix(in srgb, var(--habit-fill-neutral-bg) 72%, var(--ui-bg))';
   const accentEdge = tone === 'success'
-    ? 'var(--habit-fill-success-edge)'
+    ? 'color-mix(in srgb, var(--habit-fill-success-edge) 86%, var(--ui-bg))'
     : tone === 'warning'
-      ? 'var(--habit-fill-warning-edge)'
+      ? 'color-mix(in srgb, var(--habit-fill-warning-edge) 84%, var(--ui-bg))'
       : tone === 'error'
-        ? 'var(--habit-fill-error-edge)'
-        : 'var(--habit-fill-neutral-edge)';
+        ? 'color-mix(in srgb, var(--habit-fill-error-edge) 82%, var(--ui-bg))'
+        : 'color-mix(in srgb, var(--habit-fill-neutral-edge) 78%, var(--ui-bg))';
 
   const isPartial = heightPercent > 0 && heightPercent < 100;
 
@@ -421,13 +421,13 @@ const markerShellClass = (marker: HabitPeriodMarker) => {
 const markerOutlineClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive) return 'border-dashed border-default/70 bg-default/15';
   if (marker.tone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_46%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_10%,transparent)]';
+    return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_62%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_14%,transparent)]';
   }
   if (marker.tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_46%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_10%,transparent)]';
+    return 'border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_60%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_14%,transparent)]';
   }
   if (marker.tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_42%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_10%,transparent)]';
+    return 'border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_56%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_14%,transparent)]';
   }
   return 'border-default/80 bg-default/10';
 };
@@ -462,9 +462,9 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
     // When showing partial progress for a cadence, "no contribution" days should stay neutral.
     return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted';
   }
-  if (marker.tone === 'success') return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_34%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-success)]';
-  if (marker.tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_34%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-warning)]';
-  if (marker.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_30%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-error)]';
+  if (marker.tone === 'success') return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_42%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-success)]';
+  if (marker.tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_48%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-warning)]';
+  if (marker.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_44%,var(--ui-border))] bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-error)]';
   return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted';
 };
 
@@ -488,9 +488,9 @@ const isPassiveSuccessTile = (marker: HabitPeriodMarker) => (
 const cycleTileFillClass = (marker: HabitPeriodMarker) => {
   // Match history bar shades exactly.
   if (isPassiveSuccessTile(marker)) return 'bg-transparent';
-  if (marker.tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_72%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_20%,transparent)]';
-  if (marker.tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_66%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_18%,transparent)]';
-  if (marker.tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_62%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_16%,transparent)]';
+  if (marker.tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_88%,var(--ui-bg))]';
+  if (marker.tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_84%,var(--ui-bg))]';
+  if (marker.tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_80%,var(--ui-bg))]';
   return 'bg-transparent';
 };
 
