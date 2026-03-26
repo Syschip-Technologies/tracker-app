@@ -31,6 +31,7 @@ export type HabitHistoryItem = {
   tooltipTitle: string;
   tooltipDetail: string;
   tone: HabitCardTone;
+  actualValue: number;
   progress: HabitProgressDisplay;
   isCurrent: boolean;
   isUndecided?: boolean;
@@ -59,10 +60,14 @@ export type HabitProgressDisplay = {
   markers: HabitPeriodMarker[];
 };
 
+export type HabitHistoryVisual = 'dots' | 'bars';
+
 export type HabitCardSummary = {
   habit: Habit;
   title: string;
   description: string | null;
+  iconName: string;
+  trackingLabel: string;
   cadenceLabel: string;
   streak: number;
   streakTone: HabitCardTone;
@@ -82,6 +87,7 @@ export type HabitCardSummary = {
   historyCountLabel: string;
   historyPeriodLabel: string;
   historyEmpty: boolean;
+  historyVisual: HabitHistoryVisual;
   historyItems: HabitHistoryItem[];
   primaryActionLabel: string;
 };

@@ -105,9 +105,17 @@
 
   /* Habits tile fills (keep opaque so band progress doesn't bleed through). */
   --habit-tile-success-bg: var(--journal-green-bg);
-  --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-500) 80%, transparent);
+  --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-300) 88%, var(--ui-bg));
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
+  --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 16%, transparent);
+  --habit-fill-success-edge: color-mix(in srgb, var(--habit-tile-success-bg) 34%, var(--ui-border));
+  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 16%, transparent);
+  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 36%, var(--ui-border));
+  --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 15%, transparent);
+  --habit-fill-error-edge: color-mix(in srgb, var(--habit-tile-error-bg) 34%, var(--ui-border));
+  --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
+  --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-border) 24%, transparent);
   --habit-ring-success-overflow: var(--color-green-600);
 
   /* Habit tile mark text colors (light) */
@@ -115,6 +123,13 @@
   --habit-mark-warning: var(--color-orange-700);
   --habit-mark-error: var(--color-red-700);
   --habit-mark-neutral: var(--ui-color-neutral-600);
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 58%, white 42%);
+  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg-muted) 70%, white 30%);
+  --tracker-card-shadow: 0 20px 42px -32px rgb(15 23 42 / 0.2), 0 12px 18px -18px rgb(148 163 184 / 0.22);
+  --tracker-card-tile-shadow: 0 16px 30px -26px rgb(15 23 42 / 0.16), 0 8px 14px -16px rgb(148 163 184 / 0.18);
+  --tracker-card-highlight: color-mix(in srgb, white 86%, transparent);
+  --tracker-card-top-wash: color-mix(in srgb, white 58%, transparent);
+  --tracker-card-tile-top-wash: color-mix(in srgb, white 64%, transparent);
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
@@ -225,6 +240,14 @@
   --habit-tile-warning-bg: var(--journal-yellow-opaque-bg);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
+  --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 18%, transparent);
+  --habit-fill-success-edge: color-mix(in srgb, var(--habit-tile-success-bg) 38%, var(--ui-border));
+  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 18%, transparent);
+  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 40%, var(--ui-border));
+  --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 18%, transparent);
+  --habit-fill-error-edge: color-mix(in srgb, var(--habit-tile-error-bg) 40%, var(--ui-border));
+  --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);
+  --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-color-neutral-300) 24%, var(--ui-border));
   --habit-ring-success-overflow: var(--color-green-900);
 
   /* Habit tile mark text colors (dark) */
@@ -232,6 +255,13 @@
   --habit-mark-warning: var(--color-orange-200);
   --habit-mark-error: var(--color-red-200);
   --habit-mark-neutral: var(--ui-color-neutral-300);
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg) 88%, var(--ui-color-neutral-700) 12%);
+  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 91%, var(--ui-color-neutral-700) 9%);
+  --tracker-card-shadow: 0 24px 44px -30px rgb(0 0 0 / 0.6), 0 14px 20px -18px rgb(0 0 0 / 0.32);
+  --tracker-card-tile-shadow: 0 18px 32px -26px rgb(0 0 0 / 0.46), 0 10px 16px -14px rgb(0 0 0 / 0.26);
+  --tracker-card-highlight: color-mix(in srgb, white 10%, transparent);
+  --tracker-card-top-wash: color-mix(in srgb, white 7%, transparent);
+  --tracker-card-tile-top-wash: color-mix(in srgb, white 6%, transparent);
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
@@ -608,6 +638,18 @@ body {
 :root[data-app-view="milestones"] .sidebar-view-card[data-view="milestones"]:hover {
   background: color-mix(in srgb, var(--ui-primary) 90%, black 4%);
   color: var(--ui-primary-foreground);
+}
+
+.tracker-card-surface {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 24%, var(--tracker-card-bg) 100%);
+  box-shadow: var(--tracker-card-shadow), inset 0 1px 0 var(--tracker-card-highlight);
+}
+
+.tracker-card-tile {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--tracker-card-tile-top-wash) 0%, var(--tracker-card-tile-bg) 22%, var(--tracker-card-tile-bg) 100%);
+  box-shadow: var(--tracker-card-tile-shadow), inset 0 1px 0 var(--tracker-card-highlight);
 }
 
 /* Utility: prevent wrapping in specific sidebar labels */

@@ -14,7 +14,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
-  (e: 'saved'): void
+  (e: 'optimistic' | 'saved'): void
 }>();
 
 const saving = ref(false);
@@ -427,6 +427,7 @@ async function resetDayToDefaults() {
   // Optimistic remove + reset UI.
   entriesMap.value = { ...entriesMap.value, [habitId]: nextList };
   initDefaults();
+  emit('optimistic');
 
   try {
     await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
@@ -436,6 +437,7 @@ async function resetDayToDefaults() {
     if (saveTokens.get(key) !== token) return;
     entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
     initDefaults();
+    emit('optimistic');
     console.error('[HabitDayModal] failed to reset entry', err);
     toast?.add?.({ title: 'Reset failed', description: 'Could not reset this day. Your previous entry was restored.', color: 'error' });
   } finally {
@@ -523,6 +525,7 @@ async function confirm() {
 
   upsertLocal(optimistic);
   noteChartEntry(habitId, dateKey);
+  emit('optimistic');
 
   // Close immediately; persistence continues in background.
   showAnimation.value = false;
@@ -557,6 +560,7 @@ async function confirm() {
       if (saveTokens.get(key) !== token) return;
 
       entriesMap.value = { ...entriesMap.value, [habitId]: beforeEntries };
+      emit('optimistic');
       console.error('[HabitDayModal] failed to save entry', err);
       toast?.add?.({ title: 'Save failed', description: 'Could not save this entry. Your change was reverted.', color: 'error' });
     } finally {

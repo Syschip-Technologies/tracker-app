@@ -7,6 +7,7 @@ import type {
   HabitProgressLayout,
   HabitCardTone,
   HabitHistoryItem,
+  HabitHistoryVisual,
   HabitPeriodMarker,
   HabitProgressDisplay,
   HabitSectionKey
@@ -14,7 +15,8 @@ import type {
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
-import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
+import { formatTimeSecondsSmart, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
@@ -181,6 +183,23 @@ function hasEntryReport(entry: HabitEntry | undefined | null): boolean {
   return entry.valueCount != null || entry.valueNumber != null || entry.valueParts != null;
 }
 
+function countsAsLoggedToday(habit: Habit, entry: HabitEntry | undefined | null): boolean {
+  if (!entry) return false;
+
+  const config = habit.currentConfig;
+  if (config?.trackingMode === 'boolean' && config.boolean?.oncePerDay) {
+    return entry.valueCount != null;
+  }
+
+  if (entry.valueCount != null) return entry.valueCount > 0;
+  if (entry.valueNumber != null) return entry.valueNumber > 0;
+  if (entry.valueParts) {
+    return Object.values(entry.valueParts).some((value) => (value ?? 0) > 0);
+  }
+
+  return false;
+}
+
 function normalizeDirection(direction: unknown): 'at-least' | 'at-most' {
   const raw = String(direction || '').toLowerCase().replace(/_/g, '-').trim();
   return raw.includes('most') ? 'at-most' : 'at-least';
@@ -204,55 +223,50 @@ function weekdayShortLabel(dateKey: string): string {
   return raw.slice(0, 2);
 }
 
-function formatCadenceUnit(unit: string, interval: number): string {
-  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
-  return interval === 1 ? base : `${interval} ${base}s`;
-}
-
 function formatCadenceLabel(habit: Habit): string {
   const config = habit.currentConfig;
-  if (!config) return 'No current goal';
+  if (!config) return 'Habit';
 
-  const directionLabel = normalizeDirection(config.direction) === 'at-most' ? 'At most' : 'At least';
+  const shortUnit = (unit: string) => (unit === 'week' ? 'w' : unit === 'month' ? 'm' : 'd');
+  const labelFor = (unit: string, interval: number) => {
+    if (interval === 1) {
+      if (unit === 'day') return 'Daily';
+      if (unit === 'week') return 'Weekly';
+      if (unit === 'month') return 'Monthly';
+    }
+    return `Every ${interval}${shortUnit(unit)}`;
+  };
 
   if (config.trackingMode === 'boolean' && config.boolean) {
-    if (config.boolean.oncePerDay && (config.boolean.count || 1) === 1 && (config.boolean.interval || 1) === 1 && config.boolean.unit === 'day') {
-      return 'Daily check-in';
-    }
-
-    const count = config.boolean.count || 1;
-    return `${directionLabel} ${count} ${count === 1 ? 'time' : 'times'} every ${formatCadenceUnit(config.boolean.unit, config.boolean.interval || 1)}`;
+    return labelFor(config.boolean.unit, config.boolean.interval || 1);
   }
 
   if (config.trackingMode === 'measured' && config.measured) {
-    const cadence = `every ${formatCadenceUnit(config.measured.cadenceUnit, config.measured.cadenceInterval || 1)}`;
-
-    if (config.measured.category === 'count') {
-      const goal = config.measured.everyCount || 0;
-      const singular = config.measured.countLabelSingular || 'time';
-      const plural = config.measured.countLabelPlural || 'times';
-      return `${directionLabel} ${goal} ${goal === 1 ? singular : plural} ${cadence}`;
-    }
-
-    if (config.measured.category === 'time') {
-      const format = String(config.measured.timeFormat || '').toLowerCase();
-      if ((format === 'minutes' || format === 'hours') && config.measured.goalValue != null) {
-        return `${directionLabel} ${formatTimeValueShort(config.measured.goalValue, config.measured.goalUnit || config.measured.unit)} ${cadence}`;
-      }
-      if (config.measured.goalParts) {
-        return `${directionLabel} ${formatTimePartsSmart(config.measured.goalParts, config.measured.timeFormat)} ${cadence}`;
-      }
-    }
-
-    if (config.measured.goalValue != null) {
-      const unit = config.measured.goalUnit || config.measured.unit || '';
-      return `${directionLabel} ${formatNumberCompact(config.measured.goalValue)}${unit ? ` ${unit}` : ''} ${cadence}`;
-    }
-
-    return `${directionLabel} ${config.measured.category} ${cadence}`;
+    return labelFor(config.measured.cadenceUnit, config.measured.cadenceInterval || 1);
   }
 
-  return 'No current goal';
+  return 'Habit';
+}
+
+function formatTrackingLabel(habit: Habit): string {
+  const config = habit.currentConfig;
+  if (!config) return 'Habit';
+  if (config.trackingMode === 'boolean') {
+    return (config.boolean?.oncePerDay && (config.boolean.count || 1) === 1) ? 'Check' : 'Count';
+  }
+  if (config.measured?.category === 'time') return 'Time';
+  if (config.measured?.category === 'count') return 'Count';
+  if (config.measured?.category === 'distance') return 'Distance';
+  if (config.measured?.category === 'weight') return 'Weight';
+  if (config.measured?.category === 'volume') return 'Volume';
+  if (config.measured?.category === 'energy') return 'Energy';
+  if (config.measured?.category === 'money') return 'Money';
+  return 'Measure';
+}
+
+function historyVisualForHabit(_habit: Habit): HabitHistoryVisual {
+  // Match the card reference: show a compact "pulse" bar history for all habits.
+  return 'bars';
 }
 
 function usesMultiDayCadence(habit: Habit): boolean {
@@ -572,7 +586,7 @@ function ringDisplayForHabit(
   const textTone: HabitCardTone | undefined = decision.successDecided
     ? 'success'
     : decision.failureDecided
-      ? 'error'
+      ? (direction === 'at-least' && actual > 0 ? 'warning' : 'error')
       : undefined;
 
   if (isSingleCheckHabit(habit) && required != null) {
@@ -672,7 +686,7 @@ function markerVisualForDay(
         } else if (decision.successDecided) {
           tone = 'success';
         } else if (hasReport) {
-          tone = actual > 0 ? 'warning' : 'success';
+          tone = 'success';
         } else {
           tone = 'neutral';
         }
@@ -759,17 +773,19 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
-  const historyStart = todayKey.value < habit.startDate ? todayKey.value : (addDays(todayKey.value, -9) > habit.startDate ? addDays(todayKey.value, -9) : habit.startDate);
-  const visibleDays = diffDays(historyStart, todayKey.value);
+  // Always render a 10-day pulse, padding with inactive slots before the habit start date.
+  const visibleDays = 9;
 
   for (let offset = visibleDays; offset >= 0; offset -= 1) {
     const dateKey = addDays(todayKey.value, -offset);
+    if (dateKey < habit.startDate) continue;
+    if (habit.endDate && dateKey > habit.endDate) continue;
     const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
     const marker = markerVisualForDay(habit, dateKey, status);
     const isCurrent = marker.isToday;
     const tone = isCurrent
       ? (currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral')
-      : (marker.tone === 'warning' ? 'error' : marker.tone);
+      : marker.tone;
     const tooltip = marker.isInactive
       ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
       : historySummaryForDay(habit, dateKey, byDate.value[dateKey]?.[habit.id]);
@@ -780,6 +796,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       tooltipTitle: tooltip.title,
       tooltipDetail: tooltip.detail,
       tone,
+      actualValue: status.actual,
       progress: progressDisplayForDate(habit, dateKey),
       isCurrent,
       isUndecided: isCurrent && currentDecision.undecided,
@@ -796,17 +813,29 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
   const currentBounds = getHabitPeriodBounds(habit, todayKey.value, periodOptions.value);
   let cursor = addDays(currentBounds.start, -1);
   const completedPeriods: Array<{ start: string; end: string }> = [];
+  let guard = 0;
 
-  while (cursor >= habit.startDate && completedPeriods.length < 9) {
+  // Render up to 9 completed cadence windows that overlap the habit schedule.
+  while (completedPeriods.length < 9 && guard < 60) {
+    if (cursor < habit.startDate) break;
     const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
+    if (habit.endDate && bounds.start > habit.endDate) {
+      cursor = addDays(bounds.start, -1);
+      guard += 1;
+      continue;
+    }
+    if (bounds.end < habit.startDate) break;
     completedPeriods.unshift(bounds);
     cursor = addDays(bounds.start, -1);
+    guard += 1;
   }
 
   for (const bounds of completedPeriods) {
+    if (bounds.end < habit.startDate) continue;
+    if (habit.endDate && bounds.start > habit.endDate) continue;
     const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
     const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
-    const tone = visual.color === 'warning' ? 'error' : visual.color;
+    const tone = visual?.color || 'neutral';
     const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
@@ -815,9 +844,11 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       tooltipTitle: tooltip.title,
       tooltipDetail: tooltip.detail,
       tone,
+      actualValue: status.actual,
       progress: progressDisplayForDate(habit, bounds.end),
       isCurrent: false,
-      isPassed: tone === 'success'
+      isPassed: tone === 'success',
+      isInactive: false
     });
   }
 
@@ -830,7 +861,12 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     label: formatRangeLabel(currentBounds.start, currentBounds.end),
     tooltipTitle: currentTooltip.title,
     tooltipDetail: currentTooltip.detail,
-    tone: currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral',
+    tone: currentDecision.successDecided
+      ? 'success'
+      : currentDecision.failureDecided
+        ? (normalizeDirection(habit.currentConfig?.direction) === 'at-least' && currentStatus.actual > 0 ? 'warning' : 'error')
+        : 'neutral',
+    actualValue: currentStatus.actual,
     progress: progressDisplayForDate(habit, todayKey.value),
     isCurrent: true,
     isUndecided: currentDecision.undecided,
@@ -886,9 +922,7 @@ function progressDisplayForPeriod(
       isOverLimit = true;
     } else {
       ratio = clamp01(baseRatio);
-      tone = ratio > 0
-        ? (decision.successDecided ? 'success' : 'warning')
-        : 'neutral';
+      tone = (decision.successDecided || hasReports) ? 'success' : 'neutral';
     }
   } else {
     ratio = clamp01(baseRatio);
@@ -896,7 +930,7 @@ function progressDisplayForPeriod(
       tone = 'success';
       overRatio = clamp01(baseRatio - 1);
     } else if (decision.failureDecided) {
-      tone = 'error';
+      tone = actual > 0 ? 'warning' : 'error';
     } else if (actual > 0) {
       tone = 'warning';
     }
@@ -970,6 +1004,8 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     habit,
     title: habit.title,
     description: habit.description ?? null,
+    iconName: resolveHabitIcon(habit.title, habit.description),
+    trackingLabel: formatTrackingLabel(habit),
     cadenceLabel: formatCadenceLabel(habit),
     streak: classification.streak,
     streakTone: classification.streak > 0 ? 'warning' : 'neutral',
@@ -989,8 +1025,9 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     historyCountLabel: historyEmpty ? 'No history' : `${historySuccessCount}/${historyVisibleCount}`,
     historyPeriodLabel: historyEmpty ? '' : historyPeriodLabelForCount(habit, historyVisibleCount),
     historyEmpty,
+    historyVisual: historyVisualForHabit(habit),
     historyItems,
-    primaryActionLabel: 'Log today'
+    primaryActionLabel: 'Log'
   };
 }
 
@@ -1018,9 +1055,10 @@ const bannerPills = computed(() => ([
 ]));
 
 const habitsScheduledToday = computed(() => activeHabits.value.filter((habit) => isHabitScheduledOnDate(habit, todayKey.value)));
+
 const loggedTodayStatuses = computed(() => habitsScheduledToday.value.map((habit) => ({
   habitId: habit.id,
-  logged: hasEntryReport(byDate.value[todayKey.value]?.[habit.id])
+  logged: countsAsLoggedToday(habit, byDate.value[todayKey.value]?.[habit.id])
 })));
 const loggedTodayCount = computed(() => loggedTodayStatuses.value.filter((item) => item.logged).length);
 const loggedTodayTotal = computed(() => loggedTodayStatuses.value.length);
@@ -1044,17 +1082,17 @@ const expandedBySection = {
   behind: behindExpanded
 } as const;
 
-function bannerToneClass(tone: HabitCardTone): string {
+function bannerCardToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-[color:var(--habit-banner-success-outline)] bg-transparent text-highlighted';
+    return 'border-[color:var(--habit-banner-success-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_80%,var(--journal-green-bg)_10%)]';
   }
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-banner-warning-outline)] bg-transparent text-highlighted';
+    return 'border-[color:var(--habit-banner-warning-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_78%,var(--journal-yellow-bg)_14%)]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-banner-error-outline)] bg-transparent text-highlighted';
+    return 'border-[color:var(--habit-banner-error-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_78%,var(--journal-red-bg)_12%)]';
   }
-  return 'border-[color:var(--habit-banner-neutral-outline)] bg-transparent text-highlighted';
+  return 'border-[color:var(--habit-banner-neutral-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_90%,var(--ui-bg))]';
 }
 
 function sectionHeaderClass(tone: HabitCardTone): string {
@@ -1194,7 +1232,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div v-if="loading" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
@@ -1228,106 +1266,96 @@ function handleSaved() {
       </div>
 
       <template v-else>
-        <div class="flex justify-center pb-4">
+        <div class="flex justify-center pb-5">
           <UCard
             :ui="{
-              root: 'w-fit max-w-full overflow-hidden rounded-md border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
-              body: 'px-4 py-3.5 sm:px-5 sm:py-4'
+              root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              body: 'px-4 py-4 sm:px-3 sm:py-5'
             }"
           >
-            <div class="flex items-stretch gap-4">
-              <div class="flex min-w-10 items-center justify-center px-2 text-center">
-                <span class="flex flex-col items-center text-sm font-semibold uppercase leading-4 tracking-[0.08em] text-highlighted">
-                  <span>Today's</span>
-                  <span>Snapshot</span>
-                </span>
-              </div>
-
-              <div class="w-px self-stretch bg-[color:var(--habit-banner-divider)]" />
-
-              <div class="flex flex-col gap-3">
-                <div class="grid justify-center gap-x-10 gap-y-4 px-2 sm:grid-cols-[auto_auto] sm:items-start">
-                  <div class="flex items-center gap-2 self-center text-highlighted">
-                    <span class="flex flex-col pt-1 items-center text-[12px]  font-semibold uppercase tracking-[0.12em] transition duration-150">
-                      Logged Today :
-                    </span>
-                    <span class="text-xl font-semibold leading-none tracking-tight ">
-                      {{ loggedTodayCount }}
-                      <span class="text-xl text-muted">/ {{ loggedTodayTotal }}</span>
-                    </span>
-                  </div>
-
-                  <div class="grid grid-cols-2 items-start justify-start gap-2 self-start">
-                    <button
-                      v-for="section in bannerPills"
-                      :key="section.key"
-                      type="button"
-                      class="flex h-8 items-center justify-between gap-2 rounded-full border px-2.5 text-left text-[10px] font-semibold uppercase tracking-[0.12em] transition duration-150"
-                      :class="[
-                        bannerToneClass(section.tone),
-                        sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-80'
-                      ]"
-                      :disabled="!sectionEnabled || !section.count"
-                      @click="scrollToSection(section.key)"
-                    >
-                      <span>
-                        {{ section.title }}:
-                      </span>
-                      <span class="tabular-nums text-[14px]">
-                        {{ section.count }}
-                      </span>
-                    </button>
-                  </div>
+            <div class="grid gap-x-4 sm:grid-cols-[minmax(11.25rem,auto)_1fr] sm:grid-rows-[auto_1.2rem]">
+              <div class="flex flex-col px-5 justify-between gap-6 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0 justify-center items-center">
+                <div class="space-y-1.5">
+                  <span class="block text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
                 </div>
 
-                <div class="border-t border-[color:var(--habit-banner-divider)] pt-4">
-                  <div class="flex items-center justify-center gap-3">
-                    <UTooltip
-                      v-if="useLoggedTodayFallback && loggedTodayTotal"
-                      :text="`${loggedTodayPercent}% logged today`"
-                      :delay-duration="0"
-                      :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-                    >
-                      <div
-                        class="grid items-center"
-                        :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.35rem, 0.85vw, 0.8rem)' }"
-                      >
-                        <div
-                          v-for="index in 10"
-                          :key="`logged-fallback-${index}`"
-                          class="relative flex h-2.5 items-center justify-center"
-                        >
-                          <div
-                            v-if="index > 1"
-                            class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
-                          />
-                          <div
-                            v-if="index < 10"
-                            class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
-                          />
-                          <div
-                            class="relative size-2.5 rounded-full"
-                            :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
-                          />
-                        </div>
-                      </div>
-                    </UTooltip>
+                <div class="flex flex-col space-y-0.5 justify-center items-center">
+                  <span class="flex text-[1.35rem] font-semibold leading-none tracking-[0.18em] text-highlighted">
+                    {{ loggedTodayCount }}/{{ loggedTodayTotal }}
+                  </span>
+                  <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Logged Today</span>
+                </div>
+              </div>
 
+              <div class="grid w-full px-2 gap-3 pb-4 sm:w-auto sm:grid-cols-4 sm:content-start">
+                <button
+                  v-for="section in bannerPills"
+                  :key="section.key"
+                  type="button"
+                  class="flex w-full items-center rounded-md border px-2.5 py-0.5 text-left transition duration-150 sm:w-[7.55rem]"
+                  :class="[
+                    bannerCardToneClass(section.tone),
+                    sectionEnabled && section.count ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(15,23,42,0.08)]' : 'cursor-default opacity-85'
+                  ]"
+                  :disabled="!sectionEnabled || !section.count"
+                  @click="scrollToSection(section.key)"
+                >
+                  <div class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.25 py-1.5 px-1">
+                    <span class="flex whitespace-normal text-[10px] font-semibold uppercase leading-[1.28] tracking-[0.14em] text-muted">
+                      {{ section.title }}
+                    </span>
+                    <span class="text-[1.18rem] font-semibold leading-none tracking-tight text-highlighted">{{ section.count }}</span>
+                  </div>
+                </button>
+              </div>
+
+              <div class="h-full pt-4 border-t border-[color:var(--habit-banner-divider)]">
+                <div class="flex h-full items-center justify-center gap-3">
+                  <UTooltip
+                    v-if="useLoggedTodayFallback && loggedTodayTotal"
+                    :text="`${loggedTodayPercent}% logged today`"
+                    :delay-duration="0"
+                    :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                  >
                     <div
-                      v-else
                       class="grid items-center"
-                      :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                      :style="{ gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', columnGap: 'clamp(0.35rem, 0.85vw, 0.8rem)' }"
                     >
                       <div
-                        v-for="(filled, idx) in loggedTodayDots"
-                        :key="`logged-dot-${idx}`"
-                        class="flex items-center justify-center"
+                        v-for="index in 10"
+                        :key="`logged-fallback-${index}`"
+                        class="relative flex h-2.5 items-center justify-center"
                       >
                         <div
-                          class="size-2 rounded-full"
-                          :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                          v-if="index > 1"
+                          class="absolute left-0 right-1/2 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                        />
+                        <div
+                          v-if="index < 10"
+                          class="absolute left-1/2 right-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--habit-banner-connector)]"
+                        />
+                        <div
+                          class="relative size-2.5 rounded-full"
+                          :class="index <= loggedTodayPercentageDots ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
                         />
                       </div>
+                    </div>
+                  </UTooltip>
+
+                  <div
+                    v-else
+                    class="grid items-center"
+                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                  >
+                    <div
+                      v-for="(filled, idx) in loggedTodayDots"
+                      :key="`logged-dot-${idx}`"
+                      class="flex items-center justify-center"
+                    >
+                      <div
+                        class="size-2 rounded-full"
+                        :class="filled ? 'bg-[var(--journal-green-bg)]' : 'bg-[var(--ui-bg)]'"
+                      />
                     </div>
                   </div>
                 </div>
@@ -1337,7 +1365,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1387,7 +1415,7 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
               <HabitSummaryCard
                 v-for="card in section.cards"
                 :key="card.habit.id"
