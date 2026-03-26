@@ -822,6 +822,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
 
   // Render up to 9 completed cadence windows that overlap the habit schedule.
   while (completedPeriods.length < 9 && guard < 60) {
+    if (cursor < habit.startDate) break;
     const bounds = getHabitPeriodBounds(habit, cursor, periodOptions.value);
     if (habit.endDate && bounds.start > habit.endDate) {
       cursor = addDays(bounds.start, -1);
