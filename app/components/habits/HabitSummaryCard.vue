@@ -285,40 +285,40 @@ const cardFillStyle = computed(() => {
   const accentFill = tone === 'success'
     ? byTheme(
         'color-mix(in srgb, var(--habit-fill-success-bg) 80%, var(--ui-bg))',
-        'color-mix(in srgb, var(--habit-fill-success-bg) 72%, white 4%)'
+        'color-mix(in srgb, var(--habit-fill-success-bg) 78%, black 8%)'
       )
     : tone === 'warning'
       ? byTheme(
           'color-mix(in srgb, var(--habit-fill-warning-bg) 78%, var(--ui-bg))',
-          'color-mix(in srgb, var(--habit-fill-warning-bg) 70%, white 4%)'
+          'color-mix(in srgb, var(--habit-fill-warning-bg) 76%, black 8%)'
         )
       : tone === 'error'
         ? byTheme(
             'color-mix(in srgb, var(--habit-fill-error-bg) 76%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-error-bg) 68%, white 4%)'
+            'color-mix(in srgb, var(--habit-fill-error-bg) 74%, black 8%)'
           )
         : byTheme(
             'color-mix(in srgb, var(--habit-fill-neutral-bg) 74%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-neutral-bg) 64%, white 4%)'
+            'color-mix(in srgb, var(--habit-fill-neutral-bg) 70%, black 8%)'
           );
   const accentEdge = tone === 'success'
     ? byTheme(
         'color-mix(in srgb, var(--habit-fill-success-edge) 82%, var(--ui-bg))',
-        'color-mix(in srgb, var(--habit-fill-success-edge) 76%, white 6%)'
+        'color-mix(in srgb, var(--habit-fill-success-edge) 88%, white 10%)'
       )
     : tone === 'warning'
       ? byTheme(
           'color-mix(in srgb, var(--habit-fill-warning-edge) 80%, var(--ui-bg))',
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 74%, white 6%)'
+          'color-mix(in srgb, var(--habit-fill-warning-edge) 86%, white 10%)'
         )
       : tone === 'error'
         ? byTheme(
             'color-mix(in srgb, var(--habit-fill-error-edge) 78%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-error-edge) 72%, white 6%)'
+            'color-mix(in srgb, var(--habit-fill-error-edge) 84%, white 10%)'
           )
         : byTheme(
             'color-mix(in srgb, var(--habit-fill-neutral-edge) 76%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 68%, white 6%)'
+            'color-mix(in srgb, var(--habit-fill-neutral-edge) 80%, white 10%)'
           );
 
   const isPartial = heightPercent > 0 && heightPercent < 100;
