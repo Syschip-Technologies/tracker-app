@@ -123,11 +123,13 @@
   --habit-mark-warning: var(--color-orange-700);
   --habit-mark-error: var(--color-red-700);
   --habit-mark-neutral: var(--ui-color-neutral-600);
-  --tracker-card-bg: color-mix(in srgb, white 92%, var(--ui-bg-muted) 8%);
-  --tracker-card-tile-bg: color-mix(in srgb, white 96%, var(--ui-bg-muted) 4%);
-  --tracker-card-shadow: 0 18px 36px -30px rgb(15 23 42 / 0.18), 0 10px 18px -20px rgb(15 23 42 / 0.08);
-  --tracker-card-tile-shadow: 0 14px 28px -24px rgb(15 23 42 / 0.16), 0 8px 14px -16px rgb(15 23 42 / 0.07);
-  --tracker-card-highlight: color-mix(in srgb, white 78%, transparent);
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 58%, white 42%);
+  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg-muted) 70%, white 30%);
+  --tracker-card-shadow: 0 20px 42px -32px rgb(15 23 42 / 0.2), 0 12px 18px -18px rgb(148 163 184 / 0.22);
+  --tracker-card-tile-shadow: 0 16px 30px -26px rgb(15 23 42 / 0.16), 0 8px 14px -16px rgb(148 163 184 / 0.18);
+  --tracker-card-highlight: color-mix(in srgb, white 86%, transparent);
+  --tracker-card-top-wash: color-mix(in srgb, white 58%, transparent);
+  --tracker-card-tile-top-wash: color-mix(in srgb, white 64%, transparent);
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
@@ -253,11 +255,13 @@
   --habit-mark-warning: var(--color-orange-200);
   --habit-mark-error: var(--color-red-200);
   --habit-mark-neutral: var(--ui-color-neutral-300);
-  --tracker-card-bg: color-mix(in srgb, var(--ui-bg) 82%, white 18%);
-  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 86%, white 14%);
-  --tracker-card-shadow: 0 24px 44px -30px rgb(0 0 0 / 0.62), 0 14px 20px -18px rgb(0 0 0 / 0.34);
-  --tracker-card-tile-shadow: 0 18px 32px -26px rgb(0 0 0 / 0.48), 0 10px 16px -14px rgb(0 0 0 / 0.28);
-  --tracker-card-highlight: color-mix(in srgb, white 14%, transparent);
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg) 88%, var(--ui-color-neutral-700) 12%);
+  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 91%, var(--ui-color-neutral-700) 9%);
+  --tracker-card-shadow: 0 24px 44px -30px rgb(0 0 0 / 0.6), 0 14px 20px -18px rgb(0 0 0 / 0.32);
+  --tracker-card-tile-shadow: 0 18px 32px -26px rgb(0 0 0 / 0.46), 0 10px 16px -14px rgb(0 0 0 / 0.26);
+  --tracker-card-highlight: color-mix(in srgb, white 10%, transparent);
+  --tracker-card-top-wash: color-mix(in srgb, white 7%, transparent);
+  --tracker-card-tile-top-wash: color-mix(in srgb, white 6%, transparent);
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
@@ -638,13 +642,13 @@ body {
 
 .tracker-card-surface {
   border-color: transparent;
-  background: var(--tracker-card-bg);
+  background: linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 24%, var(--tracker-card-bg) 100%);
   box-shadow: var(--tracker-card-shadow), inset 0 1px 0 var(--tracker-card-highlight);
 }
 
 .tracker-card-tile {
   border-color: transparent;
-  background: var(--tracker-card-tile-bg);
+  background: linear-gradient(180deg, var(--tracker-card-tile-top-wash) 0%, var(--tracker-card-tile-bg) 22%, var(--tracker-card-tile-bg) 100%);
   box-shadow: var(--tracker-card-tile-shadow), inset 0 1px 0 var(--tracker-card-highlight);
 }
 
