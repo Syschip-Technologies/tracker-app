@@ -1531,22 +1531,36 @@ const formatAxisValue = (value: number): string => {
   return formatNumberTrim(value);
 };
 
+const decimalPlaces = (value: number | null | undefined): number => {
+  if (value == null || !Number.isFinite(value)) return 0;
+  const text = String(value);
+  if (!text.includes('.')) return 0;
+  return Math.min(2, text.replace(/0+$/, '').split('.')[1]?.length ?? 0);
+};
+
+const measuredSummaryDecimals = (measured: NonNullable<HabitConfigVersion['measured']>): number => {
+  const goalDecimals = decimalPlaces(measured.goalValue);
+  if (goalDecimals > 0) return goalDecimals;
+  if (measured.category === 'count' || measured.category === 'energy') return 0;
+  return 1;
+};
+
 const formatSummaryValue = (value: number): string => {
   const habit = activeHabit.value;
   if (!habit) return formatNumberTrim(value);
   const cfg = habit.currentConfig;
-  if (cfg?.trackingMode === 'boolean') return formatNumberTrim(value);
+  if (cfg?.trackingMode === 'boolean') return formatNumberTrim(value, 0);
   const m = cfg?.measured;
   if (!m) return formatNumberTrim(value);
   if (m.category === 'count') {
     const plural = m.countLabelPlural || 'times';
-    return `${formatNumberTrim(value)} ${plural}`;
+    return `${formatNumberTrim(value, 0)} ${plural}`;
   }
   if (m.category === 'time') {
     return formatTimeScalarForChart(value, m);
   }
   const unit = m.goalUnit || m.unit || '';
-  const n = formatNumberTrim(value);
+  const n = formatNumberTrim(value, measuredSummaryDecimals(m));
   return unit ? `${n} ${unit}` : n;
 };
 
