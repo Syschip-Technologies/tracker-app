@@ -281,20 +281,45 @@ const cardFillStyle = computed(() => {
     return { height: '0%' } as const;
   }
 
+  const byTheme = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
   const accentFill = tone === 'success'
-    ? 'color-mix(in srgb, var(--habit-fill-success-bg) 72%, var(--ui-bg))'
+    ? byTheme(
+        'color-mix(in srgb, var(--habit-fill-success-bg) 80%, var(--ui-bg))',
+        'color-mix(in srgb, var(--habit-fill-success-bg) 54%, white 16%)'
+      )
     : tone === 'warning'
-      ? 'color-mix(in srgb, var(--habit-fill-warning-bg) 70%, var(--ui-bg))'
+      ? byTheme(
+          'color-mix(in srgb, var(--habit-fill-warning-bg) 78%, var(--ui-bg))',
+          'color-mix(in srgb, var(--habit-fill-warning-bg) 52%, white 15%)'
+        )
       : tone === 'error'
-        ? 'color-mix(in srgb, var(--habit-fill-error-bg) 68%, var(--ui-bg))'
-        : 'color-mix(in srgb, var(--habit-fill-neutral-bg) 68%, var(--ui-bg))';
+        ? byTheme(
+            'color-mix(in srgb, var(--habit-fill-error-bg) 76%, var(--ui-bg))',
+            'color-mix(in srgb, var(--habit-fill-error-bg) 50%, white 14%)'
+          )
+        : byTheme(
+            'color-mix(in srgb, var(--habit-fill-neutral-bg) 74%, var(--ui-bg))',
+            'color-mix(in srgb, var(--habit-fill-neutral-bg) 48%, white 12%)'
+          );
   const accentEdge = tone === 'success'
-    ? 'color-mix(in srgb, var(--habit-fill-success-edge) 78%, var(--ui-bg))'
+    ? byTheme(
+        'color-mix(in srgb, var(--habit-fill-success-edge) 82%, var(--ui-bg))',
+        'color-mix(in srgb, var(--habit-fill-success-edge) 60%, white 18%)'
+      )
     : tone === 'warning'
-      ? 'color-mix(in srgb, var(--habit-fill-warning-edge) 76%, var(--ui-bg))'
+      ? byTheme(
+          'color-mix(in srgb, var(--habit-fill-warning-edge) 80%, var(--ui-bg))',
+          'color-mix(in srgb, var(--habit-fill-warning-edge) 58%, white 16%)'
+        )
       : tone === 'error'
-        ? 'color-mix(in srgb, var(--habit-fill-error-edge) 74%, var(--ui-bg))'
-        : 'color-mix(in srgb, var(--habit-fill-neutral-edge) 72%, var(--ui-bg))';
+        ? byTheme(
+            'color-mix(in srgb, var(--habit-fill-error-edge) 78%, var(--ui-bg))',
+            'color-mix(in srgb, var(--habit-fill-error-edge) 56%, white 15%)'
+          )
+        : byTheme(
+            'color-mix(in srgb, var(--habit-fill-neutral-edge) 76%, var(--ui-bg))',
+            'color-mix(in srgb, var(--habit-fill-neutral-edge) 52%, white 14%)'
+          );
 
   const isPartial = heightPercent > 0 && heightPercent < 100;
   const waveMask = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 9 C 4 6.5, 8 6.5, 12 9 S 20 11.5, 24 9 S 32 6.5, 36 9 S 44 11.5, 48 9 S 56 6.5, 60 9 S 68 11.5, 72 9 S 80 6.5, 84 9 S 92 11.5, 96 9 S 98 8.2, 100 9 L100 100 L0 100 Z%27 fill=%27black%27/%3E%3C/svg%3E")';
