@@ -69,18 +69,14 @@ const tooltipUi = {
 } as const;
 
 function barTrackClassFor(item: HabitHistoryItem) {
-  const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
-  if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_16%,var(--ui-bg))]';
-  if (tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_14%,var(--ui-bg))]';
-  if (tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_12%,var(--ui-bg))]';
   return 'bg-transparent';
 }
 
 function barFillClassFor(item: HabitHistoryItem) {
   const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
-  if (tone === 'success') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_54%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_72%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_20%,transparent)]';
-  if (tone === 'warning') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_52%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_66%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_18%,transparent)]';
-  if (tone === 'error') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_48%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_62%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_16%,transparent)]';
+  if (tone === 'success') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_68%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_88%,var(--ui-bg))]';
+  if (tone === 'warning') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_66%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_84%,var(--ui-bg))]';
+  if (tone === 'error') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_62%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_80%,var(--ui-bg))]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }
