@@ -58,6 +58,7 @@ const HOME_RESURFACING = {
 } as const;
 
 const HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS = true;
+const HOME_RESURFACING_MAX_SOURCE_MEDIA = 4;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
@@ -77,6 +78,7 @@ type EventSource = {
   date: string;
   title: string;
   description: string | null;
+  media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
 
@@ -86,16 +88,20 @@ type PhaseBoundarySource = {
   title: string;
   description: string | null;
   kind: 'phase-start' | 'phase-end';
+  media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
 
 type HabitMilestoneSource = {
   sourceId: string;
   date: string;
-  title: string;
+  headline: string;
+  metricLabel: string;
   supportingText: string | null;
   sourceHash: string;
 };
+
+type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
 
 type InternalCandidate = ResurfacingCandidate & {
   exactness: 'exact' | 'non-exact';
@@ -230,12 +236,37 @@ function isFutureExactReservation(sourceDate: string, forDate: string): boolean 
   return exactHalfYearDate > forDate && isWithinInclusiveRange(exactHalfYearDate, forDate, nextWindowEnd);
 }
 
-function chooseLayout(text: string, hasMedia: boolean): ResurfacingCardPayload['layout'] {
-  const length = trimText(text).length;
-  if (!hasMedia) return 'long-text-only';
-  if (length > 180) return 'portrait-photo-long-text';
-  if (length > 110) return 'portrait-photo-snippet';
-  return 'landscape-photo-snippet';
+function chooseDayLayout(source: DayMemorySource): ResurfacingCardPayload['layout'] {
+  if (source.media.length >= 2) return 'photo-duo';
+  if (source.media.length === 1) return 'photo-full-caption';
+  return 'text-feature';
+}
+
+function chooseMilestoneLayout(mediaItems: ResurfacingCardPayload['media']): ResurfacingCardPayload['layout'] {
+  if (mediaItems.length >= 2) return 'photo-duo';
+  if (mediaItems.length === 1) return 'photo-full-caption';
+  return 'milestone-feature';
+}
+
+function buildResurfacingMediaItem(mediaId: string): ResurfacingMediaItem {
+  return {
+    mediaId,
+    originalUrl: `/api/media/${mediaId}`,
+    thumbUrl: `/api/media/${mediaId}/thumb`,
+    aspect: 'landscape'
+  };
+}
+
+function appendMediaItem(
+  bucket: Map<string, ResurfacingCardPayload['media']>,
+  key: string,
+  item: ResurfacingMediaItem
+) {
+  const items = bucket.get(key) ?? [];
+  if (items.some((existing) => existing.mediaId === item.mediaId)) return;
+  if (items.length >= HOME_RESURFACING_MAX_SOURCE_MEDIA) return;
+  items.push(item);
+  bucket.set(key, items);
 }
 
 function scoreBaseForLookbackKind(lookbackKind: ResurfacingLookbackKind): number {
@@ -254,7 +285,7 @@ function scoreDaySource(source: DayMemorySource, lookbackKind: ResurfacingLookba
 
   if (hasStrongSummary(source.summary)) score += HOME_RESURFACING.score.journalSummaryBonus;
   else if (trimText(source.journalEntry).length > 0) score += HOME_RESURFACING.score.journalBodyBonus;
-  if (source.media) score += HOME_RESURFACING.score.mediaBonus;
+  if (source.media.length > 0) score += HOME_RESURFACING.score.mediaBonus;
   if (!text) score -= 24;
   return score;
 }
@@ -363,8 +394,9 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
         results.push({
           sourceId: `habit:${habit.id}:completions:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
-          title: `You hit ${threshold} ${threshold === 1 ? 'completion' : 'completions'} for ${habit.title}`,
-          supportingText: null,
+          headline: compactNumberFormatter.format(threshold),
+          metricLabel: threshold === 1 ? 'completion' : 'completions',
+          supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'completions', threshold, entry.entryDate, completionCount])
         });
         completionThresholdIndex += 1;
@@ -375,8 +407,9 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
         results.push({
           sourceId: `habit:${habit.id}:streak:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
-          title: `You hit a ${threshold}-day ${habit.title} streak`,
-          supportingText: null,
+          headline: compactNumberFormatter.format(threshold),
+          metricLabel: 'day streak',
+          supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'streak', threshold, entry.entryDate, streak])
         });
         streakThresholdIndex += 1;
@@ -387,8 +420,9 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
         results.push({
           sourceId: `habit:${habit.id}:total:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
-          title: `You reached ${compactNumberFormatter.format(threshold)} ${measuredUnit} in ${habit.title}`,
-          supportingText: null,
+          headline: compactNumberFormatter.format(threshold),
+          metricLabel: measuredUnit,
+          supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'total', threshold, entry.entryDate, totalScalar])
         });
         totalThresholdIndex += 1;
@@ -405,7 +439,9 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
   const preferredText = preferredJournalText(source.summary, source.journalEntry);
   if (!preferredText) return null;
 
-  const layout = chooseLayout(preferredText, !!source.media);
+  const layout = chooseDayLayout(source);
+  const headline = source.media.length > 0 ? formatFullDate(source.date) : cleanSnippet(preferredText, 88);
+  const snippet = cleanSnippet(preferredText, 140);
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     sourceKind: source.sourceKind,
@@ -414,12 +450,12 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
     lookbackKind,
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
-    headline: source.media ? formatFullDate(source.date) : cleanSnippet(preferredText, 90),
-    snippet: layout === 'long-text-only' ? null : cleanSnippet(preferredText, 140),
-    longText: layout === 'long-text-only' || layout === 'portrait-photo-long-text' ? cleanSnippet(preferredText, 320) : null,
+    headline,
+    snippet: layout === 'text-feature' ? cleanSnippet(preferredText, 180) : snippet,
+    longText: null,
     supportingText: null,
     layout,
-    media: source.media ?? null
+    media: source.media
   });
 
   return {
@@ -439,6 +475,7 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
 function buildEventCandidate(source: EventSource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
   const narrative = trimText(source.description) || source.title;
   const scoreBase = scoreBaseForLookbackKind(lookbackKind);
+  const layout = chooseMilestoneLayout(source.media);
 
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
@@ -450,10 +487,10 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
     snippet: cleanSnippet(narrative, 140),
-    longText: narrative.length > 140 ? cleanSnippet(narrative, 320) : null,
+    longText: null,
     supportingText: null,
-    layout: 'long-text-only',
-    media: null
+    layout,
+    media: source.media
   });
 
   return {
@@ -472,6 +509,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
 
 function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
   const narrative = trimText(source.description) || source.title;
+  const layout = chooseMilestoneLayout(source.media);
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     sourceKind: source.kind,
@@ -482,10 +520,10 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
     snippet: cleanSnippet(narrative, 140),
-    longText: narrative.length > 140 ? cleanSnippet(narrative, 320) : null,
+    longText: null,
     supportingText: null,
-    layout: 'long-text-only',
-    media: null
+    layout,
+    media: source.media
   });
 
   return {
@@ -511,12 +549,12 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
     lookbackKind,
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
-    headline: source.title,
-    snippet: source.supportingText,
+    headline: source.headline,
+    snippet: source.metricLabel,
     longText: null,
     supportingText: source.supportingText,
-    layout: 'long-text-only',
-    media: null
+    layout: 'habit-metric',
+    media: []
   });
 
   return {
@@ -558,12 +596,10 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
       mediaCount: number;
     }>;
 
-  const firstMediaRows = await db
+  const mediaRows = await db
     .select({
       dayDate: dayMedia.dayDate,
-      mediaId: media.id,
-      originalContentType: media.originalContentType,
-      thumbContentType: media.thumbContentType
+      mediaId: media.id
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -572,31 +608,30 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     .all() as Array<{
       dayDate: string;
       mediaId: string;
-      originalContentType: string;
-      thumbContentType: string;
     }>;
 
-  const firstMediaByDay = new Map<string, ResurfacingCardPayload['media']>();
-  for (const row of firstMediaRows) {
-    if (firstMediaByDay.has(row.dayDate)) continue;
-    firstMediaByDay.set(row.dayDate, {
-      mediaId: row.mediaId,
-      originalUrl: `/api/media/${row.mediaId}`,
-      thumbUrl: `/api/media/${row.mediaId}/thumb`,
-      aspect: 'landscape'
-    });
+  const mediaByDay = new Map<string, ResurfacingCardPayload['media']>();
+  for (const row of mediaRows) {
+    appendMediaItem(mediaByDay, row.dayDate, buildResurfacingMediaItem(row.mediaId));
   }
 
   const sources: DayMemorySource[] = [];
   for (const row of dayRows) {
     const text = preferredJournalText(row.text, row.journalEntry);
-    const mediaForDay = firstMediaByDay.get(row.date) ?? null;
-    if (!text && !mediaForDay) continue;
+    const mediaForDay = mediaByDay.get(row.date) ?? [];
+    if (!text && mediaForDay.length === 0) continue;
 
-    const sourceHash = hashValue([row.date, row.updatedAt, row.text, row.journalEntry, row.mediaCount]);
+    const sourceHash = hashValue([
+      row.date,
+      row.updatedAt,
+      row.text,
+      row.journalEntry,
+      row.mediaCount,
+      mediaForDay.map((item) => item.mediaId)
+    ]);
     sources.push({
       sourceId: `day:${row.date}`,
-      sourceKind: mediaForDay ? 'media-day' : 'journal-day',
+      sourceKind: mediaForDay.length > 0 ? 'media-day' : 'journal-day',
       date: row.date,
       summary: row.text,
       journalEntry: row.journalEntry,
@@ -607,6 +642,41 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
   }
 
   return sources;
+}
+
+async function loadMilestoneEventMedia(userId: string, forDate: string): Promise<Map<string, ResurfacingCardPayload['media']>> {
+  const db = getDb();
+  const tableRows = await db.all(sql`
+    SELECT name
+    FROM sqlite_master
+    WHERE type = 'table' AND name = 'milestone_event_media'
+    LIMIT 1
+  `) as Array<{ name: string }>;
+
+  if (!tableRows.length) return new Map();
+
+  const rows = await db.all(sql`
+    SELECT
+      mem.event_id as eventId,
+      mem.media_id as mediaId
+    FROM milestone_event_media mem
+    INNER JOIN milestone_events e
+      ON e.user_id = mem.user_id
+     AND e.id = mem.event_id
+    WHERE mem.user_id = ${userId}
+      AND e.event_date < ${forDate}
+    ORDER BY e.event_date DESC, mem.sort_order ASC, mem.created_at ASC
+  `) as Array<{
+    eventId: string;
+    mediaId: string;
+  }>;
+
+  const mediaByEventId = new Map<string, ResurfacingCardPayload['media']>();
+  for (const row of rows) {
+    appendMediaItem(mediaByEventId, row.eventId, buildResurfacingMediaItem(row.mediaId));
+  }
+
+  return mediaByEventId;
 }
 
 async function loadTodayJournalCard(userId: string, forDate: string): Promise<HomeJournalCard> {
@@ -828,6 +898,7 @@ async function selectResurfacingCard(
   habits: Habit[],
   entriesByHabitId: Record<string, HabitEntry[]>
 ): Promise<ResurfacingCardPayload | null> {
+  const eventMediaById = await loadMilestoneEventMedia(userId, forDate);
   const eventSources: EventSource[] = events
     .filter((event) => event.eventDate < forDate)
     .map((event) => ({
@@ -835,7 +906,15 @@ async function selectResurfacingCard(
       date: event.eventDate,
       title: event.title,
       description: event.description ?? null,
-      sourceHash: hashValue([event.id, event.eventDate, event.title, event.description, event.updatedAt])
+      media: eventMediaById.get(event.id) ?? [],
+      sourceHash: hashValue([
+        event.id,
+        event.eventDate,
+        event.title,
+        event.description,
+        event.updatedAt,
+        (eventMediaById.get(event.id) ?? []).map((item) => item.mediaId)
+      ])
     }));
 
   const phaseSources: PhaseBoundarySource[] = phases.flatMap((phase) => {
@@ -847,6 +926,7 @@ async function selectResurfacingCard(
         title: `Start of ${phase.title}`,
         description: phase.description ?? null,
         kind: 'phase-start',
+        media: [],
         sourceHash: hashValue([phase.id, 'start', phase.startDate, phase.description, phase.updatedAt])
       });
     }
@@ -857,6 +937,7 @@ async function selectResurfacingCard(
         title: `End of ${phase.title}`,
         description: phase.description ?? null,
         kind: 'phase-end',
+        media: [],
         sourceHash: hashValue([phase.id, 'end', phase.endDate, phase.description, phase.updatedAt])
       });
     }
