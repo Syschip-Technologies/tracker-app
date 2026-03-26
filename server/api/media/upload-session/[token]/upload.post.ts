@@ -21,11 +21,25 @@ export default defineEventHandler(async (event) => {
   const session = await requireValidMediaUploadToken(token);
 
   const parts = await readMultipartFormData(event);
+  const dayDatePart = parts?.find((p) => p.name === 'dayDate') ?? null;
   const original = parts?.find((p) => p.name === 'original') ?? null;
   const thumb = parts?.find((p) => p.name === 'thumb') ?? null;
 
   if (!original || !thumb) {
     throw createError({ statusCode: 400, statusMessage: 'Missing files' });
+  }
+
+  const requestedDayDateRaw = typeof dayDatePart?.data === 'string'
+    ? dayDatePart.data
+    : Buffer.isBuffer(dayDatePart?.data)
+      ? dayDatePart.data.toString('utf8')
+      : '';
+  const requestedDayDate = requestedDayDateRaw.trim() || session.dayDate;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDayDate)) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid upload date' });
+  }
+  if (requestedDayDate > session.maxDayDate) {
+    throw createError({ statusCode: 400, statusMessage: 'Future dates are not allowed' });
   }
 
   const originalType = original.type ?? '';
@@ -69,7 +83,7 @@ export default defineEventHandler(async (event) => {
     return { ok: false, error: 'Upload failed' };
   }
 
-  await attachMediaToDay(session.userId, session.dayDate, {
+  await attachMediaToDay(session.userId, requestedDayDate, {
     mediaId,
     originalPathname,
     thumbPathname,
@@ -85,5 +99,5 @@ export default defineEventHandler(async (event) => {
   invalidateJournalMetaCache(session.userId);
   disableCache(event);
   event.node.res.statusCode = 201;
-  return { ok: true, mediaId };
+  return { ok: true, mediaId, dayDate: requestedDayDate };
 });
