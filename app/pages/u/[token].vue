@@ -350,7 +350,6 @@ watch(
             <div class="space-y-1">
               <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to</div>
               <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
-              <div class="text-xs text-muted">Choose the journal date before selecting photos. Future dates are disabled.</div>
             </div>
 
             <DatePopoverPicker
