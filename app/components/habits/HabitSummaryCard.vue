@@ -259,10 +259,42 @@ const centerToneClass = computed(() => {
   ) {
     tone = 'neutral';
   }
-  if (tone === 'success') return 'text-[var(--habit-mark-success)]';
-  if (tone === 'warning') return 'text-[var(--habit-mark-warning)]';
-  if (tone === 'error') return 'text-[var(--habit-mark-error)]';
   return 'text-highlighted';
+});
+
+const centerToneStyle = computed(() => {
+  const ring = activeProgress.value.ring;
+  let tone = ring.textTone || ring.tone;
+
+  if (
+    props.summary.sectionKey === 'due-today'
+    && !ring.textTone
+    && ring.tone === 'warning'
+    && (ring.ratio || 0) <= 0
+    && (ring.overRatio || 0) <= 0
+  ) {
+    tone = 'neutral';
+  }
+
+  if (tone === 'success') {
+    return {
+      color: 'light-dark(color-mix(in srgb, var(--color-green-800) 88%, black), var(--habit-mark-success))'
+    } as const;
+  }
+
+  if (tone === 'warning') {
+    return {
+      color: 'light-dark(color-mix(in srgb, var(--color-yellow-700) 72%, var(--color-orange-800)), var(--habit-mark-warning))'
+    } as const;
+  }
+
+  if (tone === 'error') {
+    return {
+      color: 'light-dark(color-mix(in srgb, var(--color-red-700) 90%, black), var(--habit-mark-error))'
+    } as const;
+  }
+
+  return undefined;
 });
 
 const centerIsLabelOnly = computed(() => !!centerDisplay.value.compact);
@@ -289,7 +321,7 @@ const cardFillStyle = computed(() => {
       )
     : tone === 'warning'
       ? byTheme(
-          'color-mix(in srgb, var(--habit-fill-warning-bg) 78%, var(--ui-bg))',
+          'color-mix(in srgb, var(--habit-tile-warning-bg) 24%, var(--ui-bg))',
           'color-mix(in srgb, var(--habit-fill-warning-edge) 18%, var(--habit-fill-warning-bg) 82%)'
         )
       : tone === 'error'
@@ -308,7 +340,7 @@ const cardFillStyle = computed(() => {
       )
     : tone === 'warning'
       ? byTheme(
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 80%, var(--ui-bg))',
+          'color-mix(in srgb, var(--habit-tile-warning-bg) 42%, var(--color-yellow-500))',
           'color-mix(in srgb, var(--habit-fill-warning-edge) 90%, white 6%)'
         )
       : tone === 'error'
@@ -631,6 +663,7 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
 	                      ? 'text-[1.18rem] uppercase tracking-[0.16em]'
 	                      : 'text-[2.15rem] tracking-tight'
 	                  ]"
+                    :style="centerToneStyle"
 	                >
 	                  {{ centerPrimaryParts.main }}
 	                </span>
