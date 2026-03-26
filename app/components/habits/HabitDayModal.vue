@@ -14,8 +14,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
-  (e: 'optimistic'): void
-  (e: 'saved'): void
+  (e: 'optimistic' | 'saved'): void
 }>();
 
 const saving = ref(false);

@@ -93,7 +93,6 @@ function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.c
 }
 
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-const dayDateTooltipFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const monthShortFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const currentMarkers = computed<HabitPeriodMarker[]>(() => {
   if (activeProgress.value.layout !== 'single-day') return activeProgress.value.markers;
@@ -238,21 +237,6 @@ const centerPrimaryParts = computed(() => {
 });
 
 const centerToneClass = computed(() => {
-  const ring = activeProgress.value.ring;
-  let tone = ring.textTone || ring.tone;
-
-  // "Due today" should be conveyed via the alarm icon, not by tinting the central label.
-  // If the only reason we're in warning is the due-today bucket (and progress is still 0),
-  // keep the center label neutral.
-  if (
-    props.summary.sectionKey === 'due-today'
-    && !ring.textTone
-    && ring.tone === 'warning'
-    && (ring.ratio || 0) <= 0
-    && (ring.overRatio || 0) <= 0
-  ) {
-    tone = 'neutral';
-  }
   return 'text-highlighted';
 });
 
@@ -414,11 +398,6 @@ const titleTooltip = computed(() => {
   };
 });
 
-const markerTooltipText = (marker: HabitPeriodMarker) => {
-  if (marker.tooltip) return marker.tooltip;
-  return marker.dateLabel || marker.label;
-};
-
 const tileTooltipUi = {
   content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[22rem]',
   text: 'block whitespace-normal break-words leading-4'
@@ -437,53 +416,6 @@ function markerTooltipTitle(marker: HabitPeriodMarker) {
 function markerTooltipDetail(marker: HabitPeriodMarker) {
   return marker.tooltip || '';
 }
-
-const markerShellClass = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive) {
-    return 'border-dashed border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_78%,var(--ui-bg))] text-muted';
-  }
-  if (marker.tone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_12%,transparent)] text-[var(--journal-green-text)]';
-  }
-  if (marker.tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-yellow-bg)_78%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_14%,transparent)] text-[var(--journal-yellow-text)]';
-  }
-  if (marker.tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_78%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_14%,transparent)] text-[var(--journal-red-text)]';
-  }
-  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_26%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_72%,var(--ui-bg))] text-muted';
-};
-
-const markerOutlineClass = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive) {
-    return 'border-dashed border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_68%,transparent)]';
-  }
-  if (marker.tone === 'success') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_62%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_14%,transparent)]';
-  }
-  if (marker.tone === 'warning') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_60%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_14%,transparent)]';
-  }
-  if (marker.tone === 'error') {
-    return 'border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_56%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_14%,transparent)]';
-  }
-  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_26%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_56%,transparent)]';
-};
-
-const markerTrackClass = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive) return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_80%,var(--ui-bg))]';
-  if (marker.tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_22%,var(--ui-bg))]';
-  if (marker.tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_20%,var(--ui-bg))]';
-  if (marker.tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_18%,var(--ui-bg))]';
-  return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_72%,var(--ui-bg))]';
-};
-
-const markerFillClass = (marker: HabitPeriodMarker) => {
-  if (marker.tone === 'success') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_54%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_72%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_20%,transparent)]';
-  if (marker.tone === 'warning') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_52%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_66%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_18%,transparent)]';
-  if (marker.tone === 'error') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_48%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_62%,var(--ui-bg))] shadow-[inset_0_1px_0_color-mix(in_srgb,white_16%,transparent)]';
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_55%,transparent)]';
-};
 
 const cycleTileClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) return 'text-muted';
@@ -558,12 +490,6 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
   return pct <= 0 ? { height: '0%' } : { height: `${pct}%` };
 };
 
-const compactFillStyle = (marker: HabitPeriodMarker) => {
-  const fill = marker.tone === 'error'
-    ? Math.max(marker.fill, marker.overFill, 0.24)
-    : Math.max(marker.fill, marker.overFill, marker.tone === 'neutral' ? 0.08 : 0.14);
-  return { width: `${Math.round(Math.min(fill, 1) * 100)}%` };
-};
 </script>
 
 <template>
