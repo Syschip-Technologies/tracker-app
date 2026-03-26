@@ -641,9 +641,12 @@ body {
 }
 
 .tracker-card-surface {
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--ui-border) 78%, transparent);
   background: linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 24%, var(--tracker-card-bg) 100%);
-  box-shadow: var(--tracker-card-shadow), inset 0 1px 0 var(--tracker-card-highlight);
+  box-shadow:
+    var(--tracker-card-shadow),
+    inset 0 1px 0 var(--tracker-card-highlight),
+    inset 0 0 0 1px color-mix(in srgb, var(--ui-border) 22%, transparent);
 }
 
 .tracker-card-tile {
