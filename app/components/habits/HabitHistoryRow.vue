@@ -49,12 +49,14 @@ const maxVisibleActualValue = computed(() => {
 });
 
 const toneClassFor = (item: HabitHistoryItem) => {
-  if (item.isInactive) return 'border-default/70 bg-default/35';
+  if (item.isInactive) {
+    return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_78%,var(--ui-bg))]';
+  }
   if (item.isUndecided) return 'border-primary/70 bg-primary';
   if (item.tone === 'success') return 'border-transparent bg-[var(--habit-tile-success-bg)]';
   if (item.tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--habit-tile-warning-bg)_86%,var(--ui-border))] bg-[var(--habit-tile-warning-bg)]';
   if (item.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_86%,var(--ui-border))] bg-[var(--habit-tile-error-bg)]';
-  return 'border-default/80 bg-default/45';
+  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_26%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_74%,var(--ui-bg))]';
 };
 
 const selectionClassFor = (item: HabitHistoryItem) => (
@@ -69,6 +71,9 @@ const tooltipUi = {
 } as const;
 
 function barTrackClassFor(item: HabitHistoryItem) {
+  if (item.isInactive || item.tone === 'neutral') {
+    return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_68%,transparent)]';
+  }
   return 'bg-transparent';
 }
 
@@ -87,7 +92,7 @@ function neutralBarOutlineClassFor(item: HabitHistoryItem) {
   if (item.isUndecided) return '';
   if (item.tone !== 'neutral') return '';
   // Show "exists but not reported/undecided" without introducing a neutral fill.
-  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-[color:color-mix(in_srgb,var(--ui-border)_85%,transparent)] after:content-['']";
+  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,var(--ui-border))] after:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_72%,transparent)] after:content-['']";
 }
 
 function barHeightFor(item: HabitHistoryItem) {

@@ -439,7 +439,9 @@ function markerTooltipDetail(marker: HabitPeriodMarker) {
 }
 
 const markerShellClass = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive) return 'border-dashed border-default/70 bg-default/30 text-muted';
+  if (marker.isInactive) {
+    return 'border-dashed border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_78%,var(--ui-bg))] text-muted';
+  }
   if (marker.tone === 'success') {
     return 'border-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_12%,transparent)] text-[var(--journal-green-text)]';
   }
@@ -449,11 +451,13 @@ const markerShellClass = (marker: HabitPeriodMarker) => {
   if (marker.tone === 'error') {
     return 'border-[color:color-mix(in_srgb,var(--journal-red-bg)_78%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--journal-red-bg)_14%,transparent)] text-[var(--journal-red-text)]';
   }
-  return 'border-default/80 bg-default/40 text-muted';
+  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_26%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_72%,var(--ui-bg))] text-muted';
 };
 
 const markerOutlineClass = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive) return 'border-dashed border-default/70 bg-default/15';
+  if (marker.isInactive) {
+    return 'border-dashed border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_68%,transparent)]';
+  }
   if (marker.tone === 'success') {
     return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_62%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_14%,transparent)]';
   }
@@ -463,15 +467,15 @@ const markerOutlineClass = (marker: HabitPeriodMarker) => {
   if (marker.tone === 'error') {
     return 'border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_56%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_14%,transparent)]';
   }
-  return 'border-default/80 bg-default/10';
+  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_26%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_56%,transparent)]';
 };
 
 const markerTrackClass = (marker: HabitPeriodMarker) => {
-  if (marker.isInactive) return 'bg-default/25';
+  if (marker.isInactive) return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_80%,var(--ui-bg))]';
   if (marker.tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_22%,var(--ui-bg))]';
   if (marker.tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_20%,var(--ui-bg))]';
   if (marker.tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_18%,var(--ui-bg))]';
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_26%,transparent)]';
+  return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_72%,var(--ui-bg))]';
 };
 
 const markerFillClass = (marker: HabitPeriodMarker) => {
@@ -483,7 +487,7 @@ const markerFillClass = (marker: HabitPeriodMarker) => {
 
 const cycleTileClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'bg-[color-mix(in_srgb,var(--ui-border)_14%,transparent)] text-muted';
+    return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_76%,var(--ui-bg))] text-muted';
   }
   // When using bottom-to-top fills, keep the base surface neutral.
   // The fill overlay carries the tone + progress (and matches history bars).
@@ -494,12 +498,12 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
   if (noProgressUnmet) {
     // When showing partial progress for a cadence, "no contribution" days should stay neutral.
-    return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted';
+    return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_62%,var(--ui-bg))] text-muted';
   }
   if (marker.tone === 'success') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-success)]';
   if (marker.tone === 'warning') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-warning)]';
   if (marker.tone === 'error') return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-[var(--habit-mark-error)]';
-  return 'bg-[color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted';
+  return 'bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_62%,var(--ui-bg))] text-muted';
 };
 
 function selectHistory(key: string) {
