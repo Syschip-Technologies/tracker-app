@@ -499,7 +499,7 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
 
 const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'border-dashed border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_76%,var(--ui-bg))]';
+    return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_22%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_82%,var(--ui-bg))]';
   }
 
   const passiveSuccess = marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0;
