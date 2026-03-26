@@ -297,47 +297,25 @@ const cardFillStyle = computed(() => {
         : 'color-mix(in srgb, var(--habit-fill-neutral-edge) 72%, var(--ui-bg))';
 
   const isPartial = heightPercent > 0 && heightPercent < 100;
+  const waveMask = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 12 C 8 5, 18 5, 26 12 S 44 19, 52 12 S 70 5, 78 12 S 92 19, 100 12 L100 100 L0 100 Z%27 fill=%27black%27/%3E%3C/svg%3E")';
 
   return {
     height: `${heightPercent}%`,
     backgroundImage: [
-      `radial-gradient(140% 58% at 50% 0%, color-mix(in srgb, white 30%, ${accentEdge}) 0%, transparent 68%)`,
-      `linear-gradient(180deg, color-mix(in srgb, ${accentEdge} 72%, transparent) 0%, color-mix(in srgb, ${accentFill} 96%, white 4%) 18%, ${accentFill} 72%, color-mix(in srgb, ${accentFill} 88%, var(--ui-bg)) 100%)`
+      `radial-gradient(140% 54% at 50% 0%, color-mix(in srgb, white 24%, ${accentEdge}) 0%, transparent 64%)`,
+      `linear-gradient(180deg, color-mix(in srgb, white 16%, ${accentFill}) 0%, color-mix(in srgb, ${accentFill} 94%, white 6%) 24%, color-mix(in srgb, ${accentFill} 90%, ${accentEdge}) 72%, color-mix(in srgb, ${accentFill} 84%, var(--ui-bg)) 100%)`
     ].join(', '),
-    borderTop: isPartial ? `1px solid color-mix(in srgb, ${accentEdge} 72%, transparent)` : '0px',
+    borderTop: '0px',
     boxShadow: isPartial
-      ? `inset 0 1px 0 color-mix(in srgb, white 18%, transparent), 0 -10px 20px -18px color-mix(in srgb, ${accentEdge} 44%, transparent)`
+      ? `inset 0 1px 0 color-mix(in srgb, white 14%, transparent), 0 -12px 24px -22px color-mix(in srgb, ${accentEdge} 38%, transparent)`
       : 'inset 0 1px 0 color-mix(in srgb, white 14%, transparent)'
-  } as const;
-});
-
-const showFillWave = computed(() => {
-  const pct = Math.round(cardFillRatio.value * 100);
-  return pct > 0 && pct < 100;
-});
-
-const fillWaveMask = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2036%2010%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%206%20C4%203%208%203%2012%206%20C16%209%2020%209%2024%206%20C28%203%2032%203%2036%206%20L36%2010%20L0%2010%20Z%27%20fill%3D%27black%27/%3E%3C/svg%3E")';
-
-const fillWaveStyle = computed(() => {
-  if (!showFillWave.value) return {};
-  const tone = activeProgress.value.ring.tone;
-  const edgeColor = tone === 'success'
-    ? 'var(--habit-fill-success-edge)'
-    : tone === 'warning'
-      ? 'var(--habit-fill-warning-edge)'
-      : tone === 'error'
-        ? 'var(--habit-fill-error-edge)'
-        : 'var(--habit-fill-neutral-edge)';
-  const pct = Math.round(cardFillRatio.value * 100);
-  return {
-    bottom: `max(0px, calc(${pct}% - 0.4rem))`,
-    backgroundColor: `color-mix(in srgb, ${edgeColor} 72%, transparent)`,
-    maskImage: fillWaveMask,
-    WebkitMaskImage: fillWaveMask,
-    maskRepeat: 'repeat-x',
-    WebkitMaskRepeat: 'repeat-x',
-    maskSize: '2.25rem 0.55rem',
-    WebkitMaskSize: '2.25rem 0.55rem',
+    ,
+    maskImage: isPartial ? waveMask : 'none',
+    WebkitMaskImage: isPartial ? waveMask : 'none',
+    maskRepeat: 'no-repeat',
+    WebkitMaskRepeat: 'no-repeat',
+    maskSize: '100% 100%',
+    WebkitMaskSize: '100% 100%',
     maskPosition: 'center top',
     WebkitMaskPosition: 'center top'
   } as const;
@@ -531,12 +509,6 @@ const compactFillStyle = (marker: HabitPeriodMarker) => {
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 bottom-0 z-0 opacity-100"
       :style="cardFillStyle"
-    />
-    <div
-      v-if="showFillWave"
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-x-0 z-[1] h-[0.55rem] opacity-80"
-      :style="fillWaveStyle"
     />
 
     <UTooltip
