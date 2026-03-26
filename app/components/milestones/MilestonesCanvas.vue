@@ -221,6 +221,9 @@ const MAX_PHASE_PIPES = 3;
 // render nudge so the 3-stripe stack doesn't AA into looking uneven.
 const PHASE_PIPE_HEIGHT_PX = 9;
 const PHASE_PIPE_GAP_PX = 0;
+// Phase overlays use square caps so arc/linear joins remain visually continuous.
+// (The neutral rail underneath can remain rounded.)
+const PHASE_OVERLAY_LINECAP: 'butt' | 'round' = 'butt';
 // SVG round caps extend by half the stroke width. We trim centerlines by this amount at
 // true phase boundaries so rounded ends land exactly on the boundary without overshooting.
 const PHASE_CAP_INSET_PX = PHASE_PIPE_HEIGHT_PX / 2;
@@ -241,7 +244,7 @@ const PHASE_TRANSITION_SEAM_OVERLAP_PX = 1;
 const PHASE_TRANSITION_SEAL_OVERLAP_PX = 0;
 // Colored overlays can show a hairline background seam where adjacent bands only just touch.
 // Paint them slightly wider than the neutral rail and rely on the rail mask to clip overflow.
-const PHASE_COLOR_OVERDRAW_PX = 1.8;
+const PHASE_COLOR_OVERDRAW_PX = 0.8;
 const PHASE_COLOR_MASK_OVERDRAW_PX = 1.1;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
 // Allow rendering connectors even for tight clustered boundaries; the trim logic clamps and
@@ -1493,16 +1496,27 @@ const slicePipeOrderById = computed(() => {
   const out = new Map<string, string[]>();
   let prev: string[] = [];
   rowSlices.value.forEach(({ row, slices }) => {
-    if (row.rowIndex > 0 && prev.length > 1) {
+    const isRowStartAfterTurn = row.rowIndex > 0;
+    if (isRowStartAfterTurn && prev.length > 1) {
       // Twist: across serpentine turns, the stripe stack reverses so top becomes bottom.
       prev = [...prev].reverse();
     }
     slices.forEach((slice) => {
-      const order = slice.activePhases.length > 0
+      let order = slice.activePhases.length > 0
         ? stablePhaseIdOrder(prev, slice.activePhases)
         : [DEFAULT_PIPE_ID];
+
+      // If we entered a new row from a single-lane state but immediately have a multi-lane
+      // configuration (common when a new phase starts within the turn year), we still need
+      // the serpentine flip. Reverse once so arc inner/outer ordering matches the linear lanes.
+      if (isRowStartAfterTurn && prev.length <= 1 && order.length > 1) {
+        order = [...order].reverse();
+      }
       out.set(slice.id, order);
-      prev = order;
+      // Default-only slices (no active phases) should not wipe ordering context. If they do,
+      // turns that land on an "empty" boundary slice can lose their lane orientation and the
+      // arc->linear ordering becomes arbitrary.
+      if (slice.activePhases.length > 0) prev = order;
     });
   });
   return out;
@@ -2073,6 +2087,8 @@ function arcTerminalTrimPx(args: {
   side: 'start' | 'end';
   capInsetPx: number;
 }) {
+  // With square caps we shouldn't trim arc endpoints, otherwise we create visible gaps.
+  if (args.capInsetPx <= 0.01) return 0;
   const t = cubicLengthFractions(args.curve, clampNumber(args.fraction, 0, 1));
   const tangent = cubicTangentUnit(args.curve, t);
   const horizontalBias = clampNumber(1 - Math.abs(tangent.y), 0, 1);
@@ -2114,8 +2130,11 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       main: { parts: [], pen: null },
       overlay: { parts: [], pen: null }
     };
+    // Slightly larger join tolerance so tiny float drift at arc/bridge seams doesn't force a new
+    // subpath (which creates visible caps/gaps at the join).
+    const JOIN_EPS = 1.25;
     const strokeWidth = interactive ? (PHASE_PIPE_HEIGHT_PX + PHASE_COLOR_OVERDRAW_PX) : PHASE_PIPE_HEIGHT_PX;
-    const terminalCapInsetPx = strokeWidth / 2;
+    const terminalCapInsetPx = PHASE_OVERLAY_LINECAP === 'round' ? (strokeWidth / 2) : 0;
 
     const appendLineToLayer = (
       layer: CenterlinePrimitiveLayer,
@@ -2123,7 +2142,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       endPoint: BezierPoint
     ) => {
       const state = layerState[layer];
-      if (!state.pen || Math.hypot(state.pen.x - startPoint.x, state.pen.y - startPoint.y) > 0.35) {
+      if (!state.pen || Math.hypot(state.pen.x - startPoint.x, state.pen.y - startPoint.y) > JOIN_EPS) {
         state.parts.push(`M ${startPoint.x} ${startPoint.y}`);
       } else if (Math.hypot(state.pen.x - startPoint.x, state.pen.y - startPoint.y) > 0.01) {
         state.parts.push(`L ${startPoint.x} ${startPoint.y}`);
@@ -2137,15 +2156,16 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       curve: CubicBezier,
       options: { roundStart?: boolean; roundEnd?: boolean } = {}
     ) => {
+      const capInset = PHASE_OVERLAY_LINECAP === 'round' ? (strokeWidth / 2) : 0;
       const trimmed = trimCurveEndpoints(
         curve,
-        options.roundStart ? (strokeWidth / 2) : 0,
-        options.roundEnd ? (strokeWidth / 2) : 0
+        options.roundStart ? capInset : 0,
+        options.roundEnd ? capInset : 0
       );
       if (!trimmed) return;
       const state = layerState[layer];
       const startPoint = trimmed.p0;
-      if (!state.pen || Math.hypot(state.pen.x - startPoint.x, state.pen.y - startPoint.y) > 0.35) {
+      if (!state.pen || Math.hypot(state.pen.x - startPoint.x, state.pen.y - startPoint.y) > JOIN_EPS) {
         state.parts.push(`M ${startPoint.x} ${startPoint.y}`);
       } else if (Math.hypot(state.pen.x - startPoint.x, state.pen.y - startPoint.y) > 0.01) {
         state.parts.push(`L ${startPoint.x} ${startPoint.y}`);
@@ -2217,12 +2237,27 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           };
         });
 
+        const rowTailSlice = (() => {
+          for (let index = slices.length - 1; index >= 0; index -= 1) {
+            const slice = slices[index]!;
+            if (Math.abs(slice.right - slice.left) > 0.35) return slice;
+          }
+          return null;
+        })();
+        const rowTailIds = rowTailSlice ? pipeIdsForSlice(rowTailSlice) : [DEFAULT_PIPE_ID];
+
         let prevTurnIds = boundarySlices.length
           ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
           : (() => {
               const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
               return incoming.length > 1 ? [...incoming].reverse() : incoming;
             })();
+        // If the boundary tick year is default-only, don't let it wipe the lane ordering coming
+        // into the turn. Otherwise multi-lane arcs can become arbitrarily ordered relative to
+        // the linear lanes and produce visible bulges/kinks at the split point.
+        if (actualPipeIds(prevTurnIds).length === 0 && actualPipeIds(rowTailIds).length > 0) {
+          prevTurnIds = rowTailIds;
+        }
 
         const secondHalfEntries: ArcEntry[] = [];
         for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
@@ -2380,66 +2415,53 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         })();
         const nextRowFirstSlice = nextRowSlices?.[0] ?? null;
 
-        const pushArcEdgeBridge = (args: {
-          leftActual: string[];
-          rightActual: string[];
-          leftPoint: BezierPoint;
-          rightPoint: BezierPoint;
-          leftTangent: BezierPoint;
-          rightTangent: BezierPoint;
-          arcTrimIndex: number;
-          arcTrimSide: 'start' | 'end';
-          arcCurve: CubicBezier;
-          arcPresent: boolean;
-          spanPx: number;
-          compact: boolean;
-        }) => {
-          const order = transitionPhaseOrder(args.leftActual, args.rightActual);
-          if (!order.includes(phaseId)) return;
+	        const pushArcEdgeBridge = (args: {
+	          leftActual: string[];
+	          rightActual: string[];
+	          leftPoint: BezierPoint;
+	          rightPoint: BezierPoint;
+	          leftTangent: BezierPoint;
+	          rightTangent: BezierPoint;
+	          arcTrimIndex: number;
+	          arcTrimSide: 'start' | 'end';
+	          arcCurve: CubicBezier;
+	          arcPresent: boolean;
+	          spanPx: number;
+	          compact: boolean;
+	        }) => {
+	          const order = transitionPhaseOrder(args.leftActual, args.rightActual);
+	          if (!order.includes(phaseId)) return;
 
-          const leftPresent = args.leftActual.includes(phaseId);
-          const rightPresent = args.rightActual.includes(phaseId);
-          if (!leftPresent && !rightPresent) return;
+	          const leftPresent = args.leftActual.includes(phaseId);
+	          const rightPresent = args.rightActual.includes(phaseId);
+	          if (!leftPresent && !rightPresent) return;
 
-          const kind = leftPresent && rightPresent
-            ? 'continuation'
-            : (leftPresent ? 'end' : 'start');
-          if (isSinglePhaseToDefaultTransition({ kind, leftActual: args.leftActual, rightActual: args.rightActual, phaseId })) return;
+	          const kind = leftPresent && rightPresent
+	            ? 'continuation'
+	            : (leftPresent ? 'end' : 'start');
+	          if (isSinglePhaseToDefaultTransition({ kind, leftActual: args.leftActual, rightActual: args.rightActual, phaseId })) return;
 
-          const leftCenter = getPhaseCenter('left', phaseId, order, args.leftActual, 0);
-          const rightCenter = getPhaseCenter('right', phaseId, order, args.rightActual, 0);
+	          const leftCenter = getPhaseCenter('left', phaseId, order, args.leftActual, 0);
+	          const rightCenter = getPhaseCenter('right', phaseId, order, args.rightActual, 0);
+	          // Only generate explicit edge connectors when the phase actually starts/ends or
+	          // changes lanes. When the centerline stays in the same lane, the arc/row segments
+	          // meet directly (especially with square caps), and a connector introduces bumps.
+	          const needsBridge = leftPresent !== rightPresent || Math.abs(leftCenter - rightCenter) > 0.01;
+	          if (!needsBridge) return;
 
-          if (args.arcPresent) {
-            const curveLen = Math.max(1, cubicApproxLength(args.arcCurve));
-            const trimFrac = clampNumber(args.spanPx / curveLen, 0.003, 0.055);
-            if (args.arcTrimSide === 'start') {
-              startTrimByIndex[args.arcTrimIndex] = Math.max(startTrimByIndex[args.arcTrimIndex] ?? 0, trimFrac);
-            } else {
-              endTrimByIndex[args.arcTrimIndex] = Math.max(endTrimByIndex[args.arcTrimIndex] ?? 0, trimFrac);
-            }
-          }
-
-          const sameCenterContinuation = kind === 'continuation' && Math.abs(leftCenter - rightCenter) <= 0.01;
-          const leftTangent = sameCenterContinuation
-            ? normalizeVec(lerpVec(args.leftTangent, { x: args.leftTangent.x, y: 0 }, 0.65), args.leftTangent)
-            : args.leftTangent;
-          const rightTangent = sameCenterContinuation
-            ? normalizeVec(lerpVec(args.rightTangent, { x: args.rightTangent.x, y: 0 }, 0.65), args.rightTangent)
-            : args.rightTangent;
-
-          arcEdgeBridges.push({
-            curve: buildCenterlineTransition(
-              args.leftPoint,
-              args.rightPoint,
-              leftTangent,
-              rightTangent,
-              args.spanPx,
-              args.compact
-            ),
-            overlay: kind === 'continuation',
-            kind
-          });
-        };
+	          arcEdgeBridges.push({
+	            curve: buildCenterlineTransition(
+	              args.leftPoint,
+	              args.rightPoint,
+	              args.leftTangent,
+	              args.rightTangent,
+	              args.spanPx,
+	              args.compact
+	            ),
+	            overlay: kind === 'continuation',
+	            kind
+	          });
+	        };
 
         if (lastNonZeroSlice && arcEntries.length > 0) {
           const leftActual = actualPipeIds(pipeIdsForSlice(lastNonZeroSlice));
@@ -2461,11 +2483,14 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
                 dyPx: rightCenter - leftCenter,
                 compact
               });
-              const seam = PHASE_TRANSITION_SEAM_OVERLAP_PX;
-              const leftSpanPx = leftPresent ? (spanPx + seam) : 0;
+              // Edge transitions are visually sensitive in the arc. Keep seam overlap minimal
+              // so we don't get small triangular wedges where adjacent lanes touch.
+              const seam = 0.25;
               const rightSpanPx = rightPresent ? (spanPx + seam) : 0;
-              const leftX = snapHalfPx(rowEdgeX - (dirSign * leftSpanPx));
-              const leftPoint = { x: leftX, y: row.centerY + PIPE_RENDER_NUDGE_PX + leftCenter };
+              // Keep split/merge transitions out of the linear section at the row edge. The arc
+              // itself provides the necessary runway, and starting the elbow inside the row
+              // creates visible wedges (e.g. amber "blob" appearing before the arc).
+              const leftPoint = { x: snapHalfPx(rowEdgeX), y: row.centerY + PIPE_RENDER_NUDGE_PX + leftCenter };
               const rightFrac = clampNumber(rightSpanPx / arcLen, 0, 0.12);
               const rightT = cubicLengthFractions(arcCurve, rightFrac);
               const rightPoint = cubicPoint(arcCurve, rightT);
@@ -2514,16 +2539,15 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
                 dyPx: rightCenter - leftCenter,
                 compact
               });
-              const seam = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+              const seam = 0.25;
               const leftSpanPx = leftPresent ? (spanPx + seam) : 0;
-              const rightSpanPx = rightPresent ? (spanPx + seam) : 0;
               const leftFrac = clampNumber(1 - (leftSpanPx / arcLen), 0, 1);
               const leftT = cubicLengthFractions(arcCurve, leftFrac);
               const leftPoint = cubicPoint(arcCurve, leftT);
               const leftTangent = cubicTangentUnit(arcCurve, leftT);
               const nextDirSign = nextRow.direction === 'ltr' ? 1 : -1;
-              const rightX = snapHalfPx(rowEdgeX + (nextDirSign * rightSpanPx));
-              const rightPoint = { x: rightX, y: nextRow.centerY + PIPE_RENDER_NUDGE_PX + rightCenter };
+              // Mirror the enter rule: terminate at the row edge so arc-runway contains the elbow.
+              const rightPoint = { x: snapHalfPx(rowEdgeX), y: nextRow.centerY + PIPE_RENDER_NUDGE_PX + rightCenter };
               const needsBridge = leftPresent !== rightPresent
                 || Math.abs(leftCenter - rightCenter) > 0.01
                 || Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y) > 0.35;
@@ -2559,8 +2583,6 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	            boundaryFrac,
 	            leftCurve,
 	            rightCurve,
-	            leftTangent,
-	            rightTangent,
 	            spanPx,
 	            compact
 	          } = meta;
@@ -2585,6 +2607,10 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          if (Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y) <= 0.05) {
 	            continue;
 	          }
+	          // Use tangents at the trimmed join points so the bridge meets the arc segments
+	          // with a smooth C1 join (prevents wedges/dents at split points).
+	          const leftTangent = cubicTangentUnit(leftCurve, leftEdgeT);
+	          const rightTangent = cubicTangentUnit(rightCurve, rightEdgeT);
           boundaryBridges[entryIndex] = {
             curve: buildCenterlineTransition(leftPoint, rightPoint, leftTangent, rightTangent, spanPx, compact),
             overlay: kind === 'continuation',
@@ -4283,7 +4309,7 @@ onBeforeUnmount(() => {
             fill="none"
             :stroke="path.stroke"
             :stroke-width="path.strokeWidth"
-            stroke-linecap="round"
+            :stroke-linecap="PHASE_OVERLAY_LINECAP"
             stroke-linejoin="round"
           />
           <path
@@ -4293,7 +4319,7 @@ onBeforeUnmount(() => {
             fill="none"
             :stroke="path.stroke"
             :stroke-width="path.strokeWidth"
-            stroke-linecap="round"
+            :stroke-linecap="PHASE_OVERLAY_LINECAP"
             stroke-linejoin="round"
           />
           <path
@@ -4303,7 +4329,7 @@ onBeforeUnmount(() => {
             fill="none"
             :stroke="path.stroke"
             :stroke-width="path.strokeWidth"
-            stroke-linecap="round"
+            :stroke-linecap="PHASE_OVERLAY_LINECAP"
             stroke-linejoin="round"
           />
         </g>
@@ -4317,7 +4343,7 @@ onBeforeUnmount(() => {
             fill="none"
             stroke="transparent"
             :stroke-width="path.strokeWidth + 14"
-            stroke-linecap="round"
+            :stroke-linecap="PHASE_OVERLAY_LINECAP"
             stroke-linejoin="round"
             class="cursor-pointer"
             @mouseenter="showPhaseTooltip(path.phaseId, path.phaseTitle, $event.currentTarget as SVGPathElement)"
