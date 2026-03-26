@@ -123,8 +123,8 @@
   --habit-mark-warning: var(--color-orange-700);
   --habit-mark-error: var(--color-red-700);
   --habit-mark-neutral: var(--ui-color-neutral-600);
-  --tracker-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 58%, white 42%);
-  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg-muted) 70%, white 30%);
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 74%, white 26%);
+  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg-muted) 86%, white 14%);
   --tracker-card-shadow: 0 20px 42px -32px rgb(15 23 42 / 0.2), 0 12px 18px -18px rgb(148 163 184 / 0.22);
   --tracker-card-tile-shadow: 0 16px 30px -26px rgb(15 23 42 / 0.16), 0 8px 14px -16px rgb(148 163 184 / 0.18);
   --tracker-card-highlight: color-mix(in srgb, white 86%, transparent);
@@ -648,7 +648,7 @@ body {
 
 .tracker-card-tile {
   border-color: transparent;
-  background: linear-gradient(180deg, var(--tracker-card-tile-top-wash) 0%, var(--tracker-card-tile-bg) 22%, var(--tracker-card-tile-bg) 100%);
+  background: var(--tracker-card-tile-bg);
   box-shadow: var(--tracker-card-tile-shadow), inset 0 1px 0 var(--tracker-card-highlight);
 }
 
