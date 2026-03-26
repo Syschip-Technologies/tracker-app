@@ -25,8 +25,7 @@ const supportingText = computed(() => {
   return v;
 });
 
-const isSplit     = computed(() => Boolean(props.card.media && props.card.layout.startsWith('portrait-photo')));
-const isLandscape = computed(() => Boolean(props.card.media && props.card.layout === 'landscape-photo-snippet'));
+const isSplit = computed(() => Boolean(props.card.media && props.card.layout.startsWith('portrait-photo')));
 
 const ctaLabel = computed(() => {
   if (props.card.sourceKind === 'habit-milestone') return 'Open Habits';
@@ -74,13 +73,13 @@ const shortDateLabel = computed(() => {
       <div
         v-if="card.media"
         class="overflow-hidden rounded-xl border border-default/55 bg-default/50"
-        :class="{ 'md:h-full': isSplit, 'max-h-40': isLandscape }"
       >
         <img
-          :src="card.media.thumbUrl"
+          :src="card.media.originalUrl"
           alt=""
-          class="h-full w-full object-cover"
-          :class="card.layout === 'portrait-photo-long-text' || card.layout === 'portrait-photo-snippet' ? 'aspect-[4/5]' : 'aspect-[16/10]'"
+          class="block h-auto w-full"
+          loading="lazy"
+          decoding="async"
         >
       </div>
 
