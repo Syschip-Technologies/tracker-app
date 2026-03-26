@@ -74,9 +74,9 @@ function barTrackClassFor(item: HabitHistoryItem) {
 
 function barFillClassFor(item: HabitHistoryItem) {
   const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
-  if (tone === 'success') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_68%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_88%,var(--ui-bg))]';
-  if (tone === 'warning') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-warning-edge)_66%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-warning-bg)_84%,var(--ui-bg))]';
-  if (tone === 'error') return 'border border-[color:color-mix(in_srgb,var(--habit-fill-error-edge)_62%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-error-bg)_80%,var(--ui-bg))]';
+  if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-success-bg)_92%,var(--ui-bg))]';
+  if (tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-warning-bg)_90%,var(--ui-bg))]';
+  if (tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_88%,var(--ui-bg))]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }
