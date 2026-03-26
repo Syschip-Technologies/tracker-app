@@ -29,6 +29,8 @@ type UploadItem = {
 
 const PREPARE_CONCURRENCY = 2;
 const UPLOAD_CONCURRENCY = 2;
+const BANNER_AUTO_CLEAR_MS = 4000;
+const DONE_DISMISS_MS = 1800;
 const EXPIRED_LINK_BANNER = 'This upload link expired. Go back to your desktop to generate a new link.';
 
 const route = useRoute();
@@ -48,6 +50,8 @@ const queueRunning = ref(false);
 const banner = ref<string | null>(null);
 const uploadsAnchor = ref<HTMLElement | null>(null);
 const selectedDayDate = ref('');
+let bannerTimer: ReturnType<typeof setTimeout> | null = null;
+const dismissTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function formatLongDate(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -61,6 +65,43 @@ function makeId() {
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function clearBannerTimer() {
+  if (!bannerTimer) return;
+  clearTimeout(bannerTimer);
+  bannerTimer = null;
+}
+
+function setBannerMessage(message: string | null, opts: { persistent?: boolean } = {}) {
+  clearBannerTimer();
+  banner.value = message;
+  if (!message || opts.persistent) return;
+  bannerTimer = setTimeout(() => {
+    if (banner.value === message) {
+      banner.value = null;
+    }
+    bannerTimer = null;
+  }, BANNER_AUTO_CLEAR_MS);
+}
+
+function clearDismissTimer(id: string) {
+  const timer = dismissTimers.get(id);
+  if (!timer) return;
+  clearTimeout(timer);
+  dismissTimers.delete(id);
+}
+
+function removeUploadById(id: string) {
+  clearDismissTimer(id);
+  uploads.value = uploads.value.filter((item) => item.id !== id);
+}
+
+function scheduleDoneDismiss(item: UploadItem) {
+  clearDismissTimer(item.id);
+  dismissTimers.set(item.id, setTimeout(() => {
+    removeUploadById(item.id);
+  }, DONE_DISMISS_MS));
 }
 
 async function runWithConcurrency<T>(
@@ -84,7 +125,7 @@ async function runWithConcurrency<T>(
 async function waitForOnline() {
   if (!import.meta.client) return;
   if (navigator.onLine) return;
-  banner.value = 'You appear to be offline. Waiting to resume uploads…';
+  setBannerMessage('You appear to be offline. Waiting to resume uploads…', { persistent: true });
   await new Promise<void>((resolve) => {
     const onOnline = () => {
       window.removeEventListener('online', onOnline);
@@ -92,7 +133,7 @@ async function waitForOnline() {
     };
     window.addEventListener('online', onOnline, { once: true });
   });
-  banner.value = null;
+  setBannerMessage(null);
 }
 
 function openPicker() {
@@ -113,7 +154,7 @@ function retrySessionLink() {
 
 function onPicked(e: Event) {
   try {
-    banner.value = null;
+    setBannerMessage(null);
     const input = e.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = '';
@@ -122,7 +163,7 @@ function onPicked(e: Event) {
     const MAX_FILES = 12;
     const slice = files.slice(0, MAX_FILES);
     if (files.length > slice.length) {
-      banner.value = `Only the first ${MAX_FILES} photos were queued.`;
+      setBannerMessage(`Only the first ${MAX_FILES} photos were queued.`);
     }
 
     for (const file of slice) {
@@ -145,7 +186,7 @@ function onPicked(e: Event) {
     });
     void runQueue();
   } catch (err: any) {
-    banner.value = err?.message ?? 'Could not queue files.';
+    setBannerMessage(err?.message ?? 'Could not queue files.');
   }
 }
 
@@ -257,6 +298,7 @@ async function uploadOne(item: UploadItem) {
       item.status = 'done';
       item.progress = 100;
       item.error = null;
+      scheduleDoneDismiss(item);
       return;
     } catch (err: any) {
       const status = err?.status as number | undefined;
@@ -264,7 +306,7 @@ async function uploadOne(item: UploadItem) {
 
       // Token invalid/expired should stop the batch immediately.
       if (status === 410 || String(message).toLowerCase().includes('expired')) {
-        banner.value = EXPIRED_LINK_BANNER;
+        setBannerMessage(EXPIRED_LINK_BANNER, { persistent: true });
         item.status = 'failed';
         item.error = message;
         return;
@@ -290,7 +332,7 @@ async function runQueue() {
   if (queueRunning.value) return;
   queueRunning.value = true;
   try {
-    banner.value = null;
+    setBannerMessage(null);
 
     while (true) {
       const queued = uploads.value.filter((u) => u.status === 'queued');
@@ -302,7 +344,7 @@ async function runQueue() {
 
         const anyPrepFailed = queued.some((u) => u.status === 'failed');
         if (anyPrepFailed) {
-          banner.value = 'Some photos could not be prepared. Fix failed items and retry; nothing was uploaded yet.';
+          setBannerMessage('Some photos could not be prepared. Fix failed items and retry; nothing was uploaded yet.', { persistent: true });
           return;
         }
       }
@@ -321,6 +363,7 @@ async function runQueue() {
 
 function retry(item: UploadItem) {
   if (item.status !== 'failed') return;
+  clearDismissTimer(item.id);
   item.error = null;
   item.progress = 0;
   item.attempts = 0;
@@ -348,6 +391,14 @@ watch(
   },
   { immediate: true }
 );
+
+onBeforeUnmount(() => {
+  clearBannerTimer();
+  for (const timer of dismissTimers.values()) {
+    clearTimeout(timer);
+  }
+  dismissTimers.clear();
+});
 </script>
 
 <template>
@@ -430,14 +481,26 @@ watch(
                     <span> • {{ formatLongDate(u.targetDayDate) }}</span>
                   </div>
                 </div>
-                <button
-                  v-if="u.status === 'failed'"
-                  class="px-2 py-1 rounded-md border border-default text-xs"
-                  type="button"
-                  @click="retry(u)"
-                >
-                  Retry
-                </button>
+                <div class="flex h-7 w-7 shrink-0 items-center justify-center">
+                  <UIcon
+                    v-if="u.status === 'preparing' || u.status === 'uploading'"
+                    name="i-lucide-loader-2"
+                    class="h-4 w-4 animate-spin text-primary"
+                  />
+                  <UIcon
+                    v-else-if="u.status === 'done'"
+                    name="i-lucide-check-circle"
+                    class="h-4 w-4 text-green-600 dark:text-green-400"
+                  />
+                  <button
+                    v-else-if="u.status === 'failed'"
+                    class="px-2 py-1 rounded-md border border-default text-xs"
+                    type="button"
+                    @click="retry(u)"
+                  >
+                    Retry
+                  </button>
+                </div>
               </div>
 
               <div class="mt-2">
