@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { makeJpegThumbnail, normalizeOriginalImage } from '~~/app/utils/mediaClient';
+import { IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage } from '~~/app/utils/mediaClient';
 
 definePageMeta({
   layout: false
@@ -374,7 +374,7 @@ watch(
               ref="picker"
               type="file"
               class="sr-only"
-              accept="image/*"
+              :accept="IMAGE_UPLOAD_ACCEPT"
               multiple
               @change="onPicked"
             >

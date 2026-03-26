@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DayEntry, DayColor } from '../../../lib/domain/appData';
-import { extForType, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
+import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
 const MAX_FILES_PER_BATCH = 12;
@@ -1027,7 +1027,7 @@ onBeforeUnmount(() => {
             <input
               ref="desktopPicker"
               type="file"
-              accept="image/*"
+              :accept="IMAGE_UPLOAD_ACCEPT"
               multiple
               tabindex="-1"
               aria-hidden="true"

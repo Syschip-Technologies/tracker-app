@@ -1,5 +1,7 @@
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
 export type AllowedImageType = typeof ALLOWED_TYPES[number];
+export const IMAGE_UPLOAD_ACCEPT = 'image/*,.heic,.heif,image/heic,image/heif,image/heic-sequence,image/heif-sequence';
 
 export function isAllowedImageType(type: string): type is AllowedImageType {
   return (ALLOWED_TYPES as readonly string[]).includes(type);
@@ -7,7 +9,7 @@ export function isAllowedImageType(type: string): type is AllowedImageType {
 
 export function isLikelyHeic(file: File) {
   const t = (file.type || '').toLowerCase();
-  if (t === 'image/heic' || t === 'image/heif') return true;
+  if (HEIF_FAMILY_TYPE_PATTERN.test(t)) return true;
   const name = (file.name || '').toLowerCase();
   return name.endsWith('.heic') || name.endsWith('.heif');
 }
@@ -65,7 +67,7 @@ export async function normalizeOriginalImage(file: File) {
   }
   if (!file.type) return file;
   if (isAllowedImageType(file.type)) return file;
-  throw new Error('Unsupported file type (JPEG/PNG/WebP only)');
+  throw new Error('Unsupported file type (JPEG/PNG/WebP/HEIC/HEIF only)');
 }
 
 export async function makeJpegThumbnail(file: Blob, opts: { maxDim?: number; quality?: number } = {}) {
