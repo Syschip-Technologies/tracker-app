@@ -14,6 +14,8 @@ const mediaFrame = ref<HTMLElement | null>(null);
 const mediaHeightPx = ref<number | null>(null);
 const mediaWidthPx = ref<number | null>(null);
 const mediaRatios = ref<Record<string, number>>({});
+const slideshowOpen = ref(false);
+const slideshowIndex = ref(0);
 
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
 const MIN_DUO_MEDIA_HEIGHT_PX = 220;
@@ -55,6 +57,19 @@ const shortDateLabel = computed(() => {
     day: 'numeric',
     year: 'numeric'
   }).format(date);
+});
+
+const captionHeadline = computed(() => {
+  const headline = props.card.headline.trim();
+  if (!headline) return '';
+
+  const normalisedHeadline = headline.toLowerCase();
+  const sourceDateLabels = [props.card.dateLabel, shortDateLabel.value]
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (sourceDateLabels.includes(normalisedHeadline)) return '';
+  return headline;
 });
 
 const mediaFrameStyle = computed(() => {
@@ -173,6 +188,9 @@ const renderedMediaItems = computed(() => {
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
 
+const isPhotoCaptionOnly = computed(() => hasMedia.value && !captionHeadline.value && Boolean(bodyText.value));
+const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowIndex.value] ?? null);
+
 const duoGridClass = computed(() => {
   if (bestPhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
   if (bestPhotoPresentation.value.mode === 'duo-feature-left') return 'grid-cols-[1.24fr_0.76fr]';
@@ -212,6 +230,29 @@ const handleMediaLoad = (mediaId: string, event: Event) => {
   syncMediaHeight();
 };
 
+const openSlideshow = (index: number) => {
+  if (!renderedMediaItems.value.length) return;
+  const maxIndex = renderedMediaItems.value.length - 1;
+  slideshowIndex.value = Math.min(maxIndex, Math.max(0, index));
+  slideshowOpen.value = true;
+};
+
+const closeSlideshow = () => {
+  slideshowOpen.value = false;
+};
+
+const slideshowPrev = () => {
+  const total = renderedMediaItems.value.length;
+  if (total <= 1) return;
+  slideshowIndex.value = (slideshowIndex.value - 1 + total) % total;
+};
+
+const slideshowNext = () => {
+  const total = renderedMediaItems.value.length;
+  if (total <= 1) return;
+  slideshowIndex.value = (slideshowIndex.value + 1) % total;
+};
+
 let resizeObserver: ResizeObserver | null = null;
 
 onMounted(() => {
@@ -245,6 +286,18 @@ watch(
   },
   { immediate: true }
 );
+
+watch(renderedMediaItems, (items) => {
+  if (!items.length) {
+    slideshowOpen.value = false;
+    slideshowIndex.value = 0;
+    return;
+  }
+
+  if (slideshowIndex.value >= items.length) {
+    slideshowIndex.value = items.length - 1;
+  }
+});
 </script>
 
 <template>
@@ -270,9 +323,9 @@ watch(
             />
           </div>
 
-          <div class="flex min-w-[6.75rem] flex-col items-end justify-center gap-1.5 text-right leading-none">
+          <div class="flex min-w-[8.75rem] flex-col items-end justify-center gap-1 text-right">
             <span class="text-sm italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
-            <span class="text-xs text-muted">{{ shortDateLabel }}</span>
+            <span class="text-base font-semibold leading-tight text-highlighted md:text-lg">{{ shortDateLabel }}</span>
           </div>
         </div>
       </template>
@@ -281,7 +334,7 @@ watch(
         <div
           v-if="hasMedia"
           ref="mediaFrame"
-          class="overflow-hidden rounded-xl border border-default/55 bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_82%,black)]"
+          class="overflow-hidden rounded-lg border border-default/55 bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_82%,black)]"
           :style="mediaFrameStyle"
         >
           <div
@@ -292,28 +345,42 @@ watch(
             <div
               v-for="item in renderedMediaItems"
               :key="item.mediaId"
-              class="min-h-0 overflow-hidden rounded-[0.85rem] bg-black/15"
+              class="min-h-0 overflow-hidden rounded-sm"
             >
-              <img
-                :src="item.originalUrl"
-                alt=""
-                class="block h-full w-full object-cover"
-                loading="lazy"
-                decoding="async"
-                @load="handleMediaLoad(item.mediaId, $event)"
+              <button
+                type="button"
+                class="block h-full w-full cursor-zoom-in"
+                :aria-label="`Open photo ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
+                @click="openSlideshow(renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId))"
               >
+                <img
+                  :src="item.originalUrl"
+                  alt=""
+                  class="block h-full w-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                  @load="handleMediaLoad(item.mediaId, $event)"
+                >
+              </button>
             </div>
           </div>
 
-          <img
+          <button
             v-else-if="primaryMediaItem"
-            :src="primaryMediaItem.originalUrl"
-            alt=""
-            class="block h-full w-full object-cover"
-            loading="lazy"
-            decoding="async"
-            @load="handleMediaLoad(primaryMediaItem.mediaId, $event)"
+            type="button"
+            class="block h-full w-full cursor-zoom-in"
+            aria-label="Open photo slideshow"
+            @click="openSlideshow(0)"
           >
+            <img
+              :src="primaryMediaItem.originalUrl"
+              alt=""
+              class="block h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+              @load="handleMediaLoad(primaryMediaItem.mediaId, $event)"
+            >
+          </button>
         </div>
 
         <div
@@ -332,17 +399,87 @@ watch(
         </div>
 
         <div v-else-if="isTextFeature" class="space-y-1.5">
-          <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
+          <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline || card.headline }}</h3>
           <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
 
-        <div v-else class="space-y-1.5">
-          <h3 class="line-clamp-2 text-[1.35rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
-          <p v-if="bodyText" class="line-clamp-2 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
+        <div v-else-if="isPhotoCaptionOnly" class="space-y-1.5 text-center">
+          <p class="line-clamp-3 text-[1.18rem] font-medium leading-snug text-highlighted">{{ bodyText }}</p>
+          <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
+        </div>
+
+        <div v-else class="space-y-1.5 text-center">
+          <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.35rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
+          <p v-if="bodyText" class="line-clamp-3 text-base leading-relaxed text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
       </article>
     </UCard>
+
+    <UModal
+      v-model:open="slideshowOpen"
+      :close="false"
+      title="Resurfacing photos"
+      description="Browse the photos shown on this On This Day card."
+      :ui="{ content: 'p-0 overflow-hidden bg-black/90 w-[96vw] max-w-[96vw] sm:w-[92vw] sm:max-w-[92vw]', body: 'p-0 overflow-hidden', header: 'hidden' }"
+    >
+      <template #body>
+        <div class="relative h-[88dvh] max-h-[88dvh] w-full overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
+          <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
+
+          <div class="absolute inset-[var(--slideshow-inset)] z-20 pointer-events-none flex flex-col">
+            <div class="flex items-start justify-between">
+              <div class="pointer-events-auto flex h-10 items-center rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm">
+                {{ slideshowIndex + 1 }} / {{ renderedMediaItems.length }}
+              </div>
+
+              <button
+                type="button"
+                class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+                aria-label="Close slideshow"
+                @click="closeSlideshow"
+              >
+                <UIcon name="i-lucide-x" class="h-5 w-5" />
+              </button>
+            </div>
+
+            <div class="flex flex-1 items-center justify-between">
+              <button
+                v-if="renderedMediaItems.length > 1"
+                type="button"
+                class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+                aria-label="Previous photo"
+                @click="slideshowPrev"
+              >
+                <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
+              </button>
+              <span v-else />
+
+              <button
+                v-if="renderedMediaItems.length > 1"
+                type="button"
+                class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+                aria-label="Next photo"
+                @click="slideshowNext"
+              >
+                <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          <div class="flex h-full w-full items-center justify-center overflow-hidden px-5 py-14 sm:px-8 sm:py-16">
+            <img
+              v-if="slideshowActiveItem"
+              :src="slideshowActiveItem.originalUrl"
+              alt=""
+              class="max-h-full max-w-full object-contain"
+              loading="eager"
+              decoding="async"
+            >
+          </div>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>

@@ -174,7 +174,7 @@ watch(
 
 const homeGridClass = computed(() => {
   return homePayload.value?.resurfacing
-    ? 'lg:grid-cols-[minmax(0,0.9fr)_minmax(30rem,1.18fr)] xl:grid-cols-[minmax(0,0.82fr)_minmax(34rem,1.28fr)]'
+    ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
     : 'lg:grid-cols-[minmax(0,1.52fr)_minmax(17rem,0.72fr)]';
 });
 const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
@@ -495,7 +495,7 @@ const handleHabitDaySaved = () => {
         </div>
       </div>
 
-      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(30rem,1.18fr)] xl:grid-cols-[minmax(0,0.82fr)_minmax(34rem,1.28fr)]">
+      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
