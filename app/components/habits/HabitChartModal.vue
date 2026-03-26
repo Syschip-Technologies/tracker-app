@@ -2752,7 +2752,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                       <div>
                         <div class="w-full flex" :class="barJustifyClass">
                           <div ref="xAxisTrackGridEl" class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
-                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
+                            <div
+                              v-for="(bar, i) in bars"
+                              :key="`x-${bar.start}-${bar.end}`"
+                              class="relative h-10 w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
+                            >
                               <div
                                 v-if="monthBoundaries[i]"
                                 class="absolute -left-[calc(var(--bar-gap)/2)] top-0 bottom-0 w-px bg-default/25"
