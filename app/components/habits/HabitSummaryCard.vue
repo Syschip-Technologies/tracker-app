@@ -297,18 +297,18 @@ const cardFillStyle = computed(() => {
         : 'color-mix(in srgb, var(--habit-fill-neutral-edge) 72%, var(--ui-bg))';
 
   const isPartial = heightPercent > 0 && heightPercent < 100;
-  const waveMask = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 12 C 8 5, 18 5, 26 12 S 44 19, 52 12 S 70 5, 78 12 S 92 19, 100 12 L100 100 L0 100 Z%27 fill=%27black%27/%3E%3C/svg%3E")';
+  const waveMask = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 9 C 4 6.5, 8 6.5, 12 9 S 20 11.5, 24 9 S 32 6.5, 36 9 S 44 11.5, 48 9 S 56 6.5, 60 9 S 68 11.5, 72 9 S 80 6.5, 84 9 S 92 11.5, 96 9 S 98 8.2, 100 9 L100 100 L0 100 Z%27 fill=%27black%27/%3E%3C/svg%3E")';
 
   return {
     height: `${heightPercent}%`,
     backgroundImage: [
-      `radial-gradient(140% 54% at 50% 0%, color-mix(in srgb, white 24%, ${accentEdge}) 0%, transparent 64%)`,
-      `linear-gradient(180deg, color-mix(in srgb, white 16%, ${accentFill}) 0%, color-mix(in srgb, ${accentFill} 94%, white 6%) 24%, color-mix(in srgb, ${accentFill} 90%, ${accentEdge}) 72%, color-mix(in srgb, ${accentFill} 84%, var(--ui-bg)) 100%)`
+      `radial-gradient(140% 46% at 50% 0%, color-mix(in srgb, white 14%, ${accentEdge}) 0%, transparent 60%)`,
+      `linear-gradient(180deg, color-mix(in srgb, white 7%, ${accentFill}) 0%, color-mix(in srgb, ${accentFill} 97%, white 3%) 26%, color-mix(in srgb, ${accentFill} 95%, ${accentEdge}) 78%, color-mix(in srgb, ${accentFill} 92%, var(--ui-bg)) 100%)`
     ].join(', '),
     borderTop: '0px',
     boxShadow: isPartial
-      ? `inset 0 1px 0 color-mix(in srgb, white 14%, transparent), 0 -12px 24px -22px color-mix(in srgb, ${accentEdge} 38%, transparent)`
-      : 'inset 0 1px 0 color-mix(in srgb, white 14%, transparent)'
+      ? `inset 0 1px 0 color-mix(in srgb, white 10%, transparent), 0 -10px 18px -22px color-mix(in srgb, ${accentEdge} 24%, transparent)`
+      : 'inset 0 1px 0 color-mix(in srgb, white 10%, transparent)'
     ,
     maskImage: isPartial ? waveMask : 'none',
     WebkitMaskImage: isPartial ? waveMask : 'none',
