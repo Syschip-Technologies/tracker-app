@@ -100,6 +100,7 @@ function barHeightFor(item: HabitHistoryItem) {
   }
 
   if (item.isUndecided) return '30%';
+  if (!item.isCurrent && item.tone === 'neutral') return '16%';
   if (item.tone === 'success') return '20%';
   if (item.tone === 'warning' || item.tone === 'error') return '18%';
   return '0%';
