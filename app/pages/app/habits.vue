@@ -16,7 +16,7 @@ import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
-import { formatTimePartsSmart, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+import { formatTimeSecondsSmart, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
 import { todayKey as makeTodayKey } from '~/utils/dates';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
@@ -223,11 +223,6 @@ function weekdayShortLabel(dateKey: string): string {
   return raw.slice(0, 2);
 }
 
-function formatCadenceUnit(unit: string, interval: number): string {
-  const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
-  return interval === 1 ? base : `${interval} ${base}s`;
-}
-
 function formatCadenceLabel(habit: Habit): string {
   const config = habit.currentConfig;
   if (!config) return 'Habit';
@@ -269,7 +264,7 @@ function formatTrackingLabel(habit: Habit): string {
   return 'Measure';
 }
 
-function historyVisualForHabit(habit: Habit): HabitHistoryVisual {
+function historyVisualForHabit(_habit: Habit): HabitHistoryVisual {
   // Match the card reference: show a compact "pulse" bar history for all habits.
   return 'bars';
 }

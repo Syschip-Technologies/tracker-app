@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
   interactive?: boolean;
   showDivider?: boolean;
 }>(), {
+  selectedKey: undefined,
   variant: 'dots',
   interactive: false,
   showDivider: true
@@ -70,7 +71,7 @@ const tooltipUi = {
   text: 'block whitespace-normal break-words leading-4'
 } as const;
 
-function barTrackClassFor(item: HabitHistoryItem) {
+function barTrackClassFor(_item: HabitHistoryItem) {
   return 'bg-transparent';
 }
 
@@ -108,7 +109,7 @@ function barHeightFor(item: HabitHistoryItem) {
   return '0%';
 }
 
-function barShellClassFor(item: HabitHistoryItem) {
+function barShellClassFor(_item: HabitHistoryItem) {
   return '';
 }
 

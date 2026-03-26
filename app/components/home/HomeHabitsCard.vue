@@ -103,11 +103,11 @@ const sectionToneMap: Record<SectionKey, {
   }
 };
 
-const tileShellClass = (item: HomeHabitSummaryItem) => {
+const tileShellClass = (_item: HomeHabitSummaryItem) => {
   return 'tracker-card-tile border border-transparent ring-0';
 };
 
-const tileShellStyle = (item: HomeHabitSummaryItem) => {
+const tileShellStyle = (_item: HomeHabitSummaryItem) => {
   return {} as Record<string, string>;
 };
 
