@@ -240,7 +240,9 @@ const PHASE_TRANSITION_EPS_THICKNESS_PX = 1.2;
 // deterministically at the same boundary point rather than depending on patch inflation.
 const PHASE_TRANSITION_TAIL_FRACTION = 0.42;
 // Slight overlap between connectors and their neighboring straight segments prevents AA seams.
-const PHASE_TRANSITION_SEAM_OVERLAP_PX = 1;
+// Overlap transition bridges slightly into neighboring straight/arc segments so subpath layering
+// doesn't leave 1px "pinholes" at joins (especially noticeable in 1->3->1 clusters).
+const PHASE_TRANSITION_SEAM_OVERLAP_PX = 1.5;
 const PHASE_TRANSITION_SEAL_OVERLAP_PX = 0;
 // Colored overlays can show a hairline background seam where adjacent bands only just touch.
 // Paint them slightly wider than the neutral rail and rely on the rail mask to clip overflow.
@@ -1556,7 +1558,9 @@ function transitionWidthPx(current: FlowSlice, next: FlowSlice) {
 
 function transitionSpanPx(current: FlowSlice, next: FlowSlice) {
   const base = transitionWidthPx(current, next);
-  const local = Math.min(Math.abs(current.right - current.left), Math.abs(next.right - next.left));
+  // Use an average runway so 1->2 and 2->1 transitions remain symmetric when slice widths swap.
+  // Using `min()` makes one side of a symmetric change look "compact" purely due to neighbor width.
+  const local = (Math.abs(current.right - current.left) + Math.abs(next.right - next.left)) / 2;
   // Keep transitions long enough to read as a flowing curve (not a hard elbow), but still
   // bounded so short slices aren't dominated by the transition styling.
   return Math.max(1.15, Math.min(base * 0.88, local * 0.36));
@@ -2059,6 +2063,14 @@ function snapHalfPx(value: number) {
   return Math.round(value * 2) / 2;
 }
 
+function snapHalfPxPoint(point: BezierPoint): BezierPoint {
+  return { x: snapHalfPx(point.x), y: snapHalfPx(point.y) };
+}
+
+function offsetPointAlongTangent(point: BezierPoint, tangentUnit: BezierPoint, px: number): BezierPoint {
+  return { x: point.x + (tangentUnit.x * px), y: point.y + (tangentUnit.y * px) };
+}
+
 function firstHalfTurnCurve(startX: number, startY: number, tickX: number, tickY: number): CubicBezier {
   const dx = tickX - startX;
   const dy = tickY - startY;
@@ -2132,7 +2144,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
     };
     // Slightly larger join tolerance so tiny float drift at arc/bridge seams doesn't force a new
     // subpath (which creates visible caps/gaps at the join).
-    const JOIN_EPS = 1.25;
+    const JOIN_EPS = 2.5;
     const strokeWidth = interactive ? (PHASE_PIPE_HEIGHT_PX + PHASE_COLOR_OVERDRAW_PX) : PHASE_PIPE_HEIGHT_PX;
     const terminalCapInsetPx = PHASE_OVERLAY_LINECAP === 'round' ? (strokeWidth / 2) : 0;
 
@@ -2449,10 +2461,19 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          const needsBridge = leftPresent !== rightPresent || Math.abs(leftCenter - rightCenter) > 0.01;
 	          if (!needsBridge) return;
 
+	          // Keep same-phase stroke segments perfectly continuous across boundaries even when
+	          // connectors are painted in a different z-layer. Overlap the connector into the
+	          // present-side segments by a tiny amount so we don't get 1px holes at joins.
+	          const seamOverlapPx = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+	          const startOverlapPx = leftPresent ? seamOverlapPx : 0;
+	          const endOverlapPx = rightPresent ? seamOverlapPx : 0;
+		          const startPoint = snapHalfPxPoint(offsetPointAlongTangent(args.leftPoint, args.leftTangent, -startOverlapPx));
+		          const endPoint = snapHalfPxPoint(offsetPointAlongTangent(args.rightPoint, args.rightTangent, endOverlapPx));
+
 	          arcEdgeBridges.push({
 	            curve: buildCenterlineTransition(
-	              args.leftPoint,
-	              args.rightPoint,
+	              startPoint,
+	              endPoint,
 	              args.leftTangent,
 	              args.rightTangent,
 	              args.spanPx,
@@ -2475,7 +2496,9 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const arcCurve = arcEntries[0]!.curveForOffset(rightCenter);
             const arcLen = Math.max(1, cubicApproxLength(arcCurve));
             const rowLen = Math.max(1, Math.abs(lastNonZeroSlice.right - lastNonZeroSlice.left));
-            const localLenPx = Math.min(rowLen, arcLen);
+	            // Use total available runway across the row+arc edge so entry/exit transitions stay
+	            // symmetric even when one side is much shorter (common with responsive widths).
+	            const localLenPx = rowLen + arcLen;
             if (localLenPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
               const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
               const spanPx = transitionTrimSpanPx({
@@ -2531,7 +2554,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
             const arcCurve = arcEntries[arcEntries.length - 1]!.curveForOffset(leftCenter);
             const arcLen = Math.max(1, cubicApproxLength(arcCurve));
             const rowLen = Math.max(1, Math.abs(nextRowFirstSlice.right - nextRowFirstSlice.left));
-            const localLenPx = Math.min(rowLen, arcLen);
+	            const localLenPx = rowLen + arcLen;
             if (localLenPx >= PHASE_TRANSITION_COMPACT_MIN_PX) {
               const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
               const spanPx = transitionTrimSpanPx({
@@ -2611,11 +2634,17 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          // with a smooth C1 join (prevents wedges/dents at split points).
 	          const leftTangent = cubicTangentUnit(leftCurve, leftEdgeT);
 	          const rightTangent = cubicTangentUnit(rightCurve, rightEdgeT);
-          boundaryBridges[entryIndex] = {
-            curve: buildCenterlineTransition(leftPoint, rightPoint, leftTangent, rightTangent, spanPx, compact),
-            overlay: kind === 'continuation',
-            kind
-          };
+	          // Overlap connectors slightly into the neighboring arc segments to avoid AA seams.
+	          const seamOverlapPx = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+	          const startOverlapPx = leftPresent ? seamOverlapPx : 0;
+	          const endOverlapPx = rightPresent ? seamOverlapPx : 0;
+	          const startPoint = snapHalfPxPoint(offsetPointAlongTangent(leftPoint, leftTangent, -startOverlapPx));
+	          const endPoint = snapHalfPxPoint(offsetPointAlongTangent(rightPoint, rightTangent, endOverlapPx));
+	          boundaryBridges[entryIndex] = {
+	            curve: buildCenterlineTransition(startPoint, endPoint, leftTangent, rightTangent, spanPx, compact),
+	            overlay: kind === 'continuation',
+	            kind
+	          };
         }
 
         for (let entryIndex = 0; entryIndex < arcEntries.length; entryIndex += 1) {
@@ -2721,7 +2750,9 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          ? 'continuation'
 	          : (leftPresent ? 'end' : 'start');
 	        const spanPx = transitionSpanPx(leftSlice, rightSlice);
-	        const localLenPx = Math.min(Math.abs(leftSlice.right - leftSlice.left), Math.abs(rightSlice.right - rightSlice.left));
+	        // Use total runway around the boundary rather than `min(left,right)` for "compact"
+	        // classification so symmetric 1↔2↔1 changes don't get different shaping.
+	        const localLenPx = Math.abs(leftSlice.right - leftSlice.left) + Math.abs(rightSlice.right - rightSlice.left);
 	        const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
 	        if (leftPresent) rowEndTrimPx[sliceIndex] = Math.max(rowEndTrimPx[sliceIndex]!, spanPx);
 	        if (rightPresent) rowStartTrimPx[sliceIndex + 1] = Math.max(rowStartTrimPx[sliceIndex + 1]!, spanPx);
@@ -2764,21 +2795,31 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	        const rightTailPx = !meta.rightPresent
 	          ? (leftTrimPx * PHASE_TRANSITION_TAIL_FRACTION)
 	          : 0;
-	        const leftPoint = {
+	        const leftPointRaw = {
 	          x: meta.boundaryX - (dirSign * (meta.leftPresent ? leftTrimPx : -leftTailPx)),
 	          y: row.centerY + PIPE_RENDER_NUDGE_PX + meta.leftCenter
 	        };
-	        const rightPoint = {
+	        const rightPointRaw = {
 	          x: meta.boundaryX + (dirSign * (meta.rightPresent ? rightTrimPx : rightTailPx)),
 	          y: row.centerY + PIPE_RENDER_NUDGE_PX + meta.rightCenter
 	        };
-	        if (Math.hypot(rightPoint.x - leftPoint.x, rightPoint.y - leftPoint.y) <= 0.05) continue;
+
+	        if (Math.hypot(rightPointRaw.x - leftPointRaw.x, rightPointRaw.y - leftPointRaw.y) <= 0.05) continue;
+
+	        const tangent = { x: dirSign, y: 0 };
+	        // Same-phase continuity: overlap the bridge into the present-side segments so there is
+	        // never a 1px hole at the join (connector might be painted in a different layer).
+	        const seamOverlapPx = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+	        const startOverlapPx = meta.leftPresent ? seamOverlapPx : 0;
+	        const endOverlapPx = meta.rightPresent ? seamOverlapPx : 0;
+	        const leftPoint = snapHalfPxPoint(offsetPointAlongTangent(leftPointRaw, tangent, -startOverlapPx));
+	        const rightPoint = snapHalfPxPoint(offsetPointAlongTangent(rightPointRaw, tangent, endOverlapPx));
         rowBoundaryBridges[meta.sliceIndex] = {
           curve: buildCenterlineTransition(
             leftPoint,
 	            rightPoint,
-	            { x: dirSign, y: 0 },
-	            { x: dirSign, y: 0 },
+	            tangent,
+	            tangent,
 	            meta.spanPx,
 	            meta.compact
           ),
