@@ -72,12 +72,12 @@ const shortDateLabel = computed(() => {
       <!-- Media -->
       <div
         v-if="card.media"
-        class="overflow-hidden rounded-xl border border-default/55 bg-default/50"
+        class="flex max-h-[min(60vh,30rem)] items-center justify-center overflow-hidden rounded-xl border border-default/55 bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_82%,black)] xl:max-h-[min(62vh,32rem)]"
       >
         <img
           :src="card.media.originalUrl"
           alt=""
-          class="block h-auto w-full"
+          class="block h-full w-full object-contain"
           loading="lazy"
           decoding="async"
         >
