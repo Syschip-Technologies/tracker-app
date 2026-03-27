@@ -86,7 +86,7 @@ const progressFillClass = (item: HomeHabitSummaryItem) => {
   const tone = effectiveProgressTone(item);
   // Match Habits page tile shades.
   if (tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
-  if (tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
+  if (tone === 'warning') return 'bg-[var(--home-habit-warning-bg)]';
   if (tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
   return 'bg-[var(--ui-border)]';
 };
@@ -107,7 +107,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
     : section.key === 'due-today'
-      ? 'bg-[var(--habit-tile-warning-bg)] text-[var(--journal-yellow-text)]'
+      ? 'bg-[var(--home-habit-warning-bg)] text-[var(--journal-yellow-text)]'
       : section.key === 'completed'
         ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
         : section.key === 'behind'
