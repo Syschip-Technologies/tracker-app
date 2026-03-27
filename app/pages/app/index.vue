@@ -2,6 +2,7 @@
 import type { DayColor } from '~~/lib/domain/appData';
 import type { Habit } from '~~/lib/domain/habits';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
+import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 
 definePageMeta({ appView: 'home' });
@@ -26,6 +27,7 @@ const { items: habits } = habitsApi;
 const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay } = useJournalData();
 const { createEvent } = useMilestonesData();
+const { capture: captureAnalytics } = useAnalytics();
 const {
   setJournalDetailsDraft,
   setMemoryDetailsDraft
@@ -182,6 +184,7 @@ const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0
 const hasDueTodayHabits = computed(() => (homePayload.value?.habits.dueTodayCount ?? 0) > 0);
 const showBottomHabitsRow = computed(() => hasHabits.value && !hasDueTodayHabits.value);
 const showWideJournal = computed(() => !hasResurfacing.value);
+const viewedResurfacingCandidateKeys = new Set<string>();
 
 const formatCadenceUnit = (unit: string, interval: number): string => {
   const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
@@ -340,6 +343,19 @@ const handleMemorySave = async () => {
   }
 };
 
+watch(
+  () => homePayload.value?.resurfacing,
+  (resurfacingCard) => {
+    if (!resurfacingCard || viewedResurfacingCandidateKeys.has(resurfacingCard.candidateKey)) {
+      return;
+    }
+
+    viewedResurfacingCandidateKeys.add(resurfacingCard.candidateKey);
+    captureAnalytics('on_this_day_viewed', toOnThisDayAnalyticsProperties(resurfacingCard));
+  },
+  { immediate: true }
+);
+
 watch([memoryTitleDraft, memoryDateDraft], () => {
   if (isMemoryDirty.value) {
     memorySavedFeedbackVisible.value = false;
@@ -368,6 +384,11 @@ const openMemoryDetails = async () => {
 };
 
 const openResurfacingSource = async (sourceKind: string) => {
+  const resurfacingCard = homePayload.value?.resurfacing;
+  if (resurfacingCard) {
+    captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(resurfacingCard));
+  }
+
   if (sourceKind === 'habit-milestone') {
     await navigateTo('/app/habits');
     return;

@@ -9,6 +9,17 @@ const isLocalDev =
 
 const disableHmr = process.env.NUXT_DEV_DISABLE_HMR === '1'
 const NUXT_WORKSPACE_DIR = process.env.NUXT_WORKSPACE_DIR || null
+const appEnv = process.env.NUXT_PUBLIC_APP_ENV || (isLocalDev ? 'development' : 'preview')
+const isProductionApp = appEnv === 'production'
+const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
+const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
+const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
+const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
+const sentryTracesSampleRate = Number.parseFloat(
+  process.env.NUXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE
+    || (isProductionApp ? '0.1' : appEnv === 'preview' ? '0.02' : '0')
+)
+const sentryEnabled = sentryDsn.length > 0
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
@@ -121,7 +132,11 @@ export default defineNuxtConfig({
     '@nuxt/fonts',
     '@nuxt/ui',
     '@nuxtjs/supabase',
-    '@nuxtjs/color-mode'
+    '@nuxtjs/color-mode',
+    ...(posthogPublicKey ? ['@posthog/nuxt'] : []),
+    '@sentry/nuxt',
+    'nuxt-security',
+    '@nuxtjs/robots'
   ],
   // Ensure auto-import works with Nuxt 4 app/ directory layout
   components: [
@@ -148,6 +163,31 @@ export default defineNuxtConfig({
     head: {
       link: [],
       script: []
+    }
+  },
+  posthogConfig: posthogPublicKey
+    ? {
+        publicKey: posthogPublicKey,
+        host: posthogHost,
+        debug: isLocalDev && analyticsEnabled,
+        clientConfig: {
+          autocapture: false,
+          capture_pageview: false,
+          capture_pageleave: false,
+          disable_session_recording: true,
+          opt_out_capturing_by_default: !analyticsEnabled,
+          disable_persistence: !analyticsEnabled
+        },
+        serverConfig: {
+          enableExceptionAutocapture: false
+        }
+      }
+    : undefined,
+  sentry: {
+    enabled: sentryEnabled,
+    autoInjectServerSentry: 'top-level-import',
+    sourceMapsUploadOptions: {
+      enabled: false
     }
   },
   fonts: {
@@ -219,6 +259,147 @@ export default defineNuxtConfig({
       previewKvNamespaceId: previewKvNamespaceId ?? '',
       previewCacheNamespaceId: previewCacheNamespaceId ?? '',
     },
+    sentry: {
+      dsn: sentryDsn,
+      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0
+    },
+    public: {
+      appEnv,
+      analytics: {
+        enabled: analyticsEnabled
+      },
+      sentry: {
+        dsn: sentryDsn,
+        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0
+      }
+    }
+  },
+  security: {
+    removeLoggers: false,
+    sri: false,
+    requestSizeLimiter: {
+      maxRequestSizeInBytes: 2_000_000,
+      maxUploadFileRequestInBytes: 25_000_000,
+      throwError: true
+    },
+    rateLimiter: {
+      tokensPerInterval: 1_000,
+      interval: 60_000,
+      headers: true,
+      throwError: true
+    },
+    allowedMethodsRestricter: {
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      throwError: true
+    },
+    hidePoweredBy: true,
+    headers: {
+      contentSecurityPolicy: {
+        'base-uri': ["'none'"],
+        'font-src': ["'self'", 'https:', 'data:'],
+        'form-action': ["'self'"],
+        'frame-ancestors': ["'self'"],
+        'img-src': ["'self'", 'data:', 'blob:'],
+        'object-src': ["'none'"],
+        'script-src-attr': ["'none'"],
+        'style-src': ["'self'", 'https:', "'unsafe-inline'"],
+        'script-src': ["'self'", 'https:', "'unsafe-inline'", "'strict-dynamic'", "'nonce-{{nonce}}'"],
+        'upgrade-insecure-requests': isProductionApp
+      }
+    }
+  },
+  robots: {
+    credits: false,
+    blockNonSeoBots: true,
+    disallowNonIndexableRoutes: false,
+    groups: isProductionApp
+      ? [
+          {
+            userAgent: ['*'],
+            allow: ['/']
+          }
+        ]
+      : [
+          {
+            userAgent: ['*'],
+            disallow: ['/']
+          }
+        ]
+  },
+  routeRules: {
+    '/**': {
+      robots: { indexable: isProductionApp }
+    },
+    '/_nuxt/**': {
+      robots: true
+    },
+    '/api/auth/**': {
+      security: {
+        rateLimiter: {
+          tokensPerInterval: 12,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['POST'],
+          throwError: true
+        }
+      }
+    },
+    '/api/media/upload-session/**': {
+      security: {
+        requestSizeLimiter: {
+          maxRequestSizeInBytes: 30_000_000,
+          maxUploadFileRequestInBytes: 30_000_000,
+          throwError: true
+        },
+        rateLimiter: {
+          tokensPerInterval: 40,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['GET', 'POST'],
+          throwError: true
+        }
+      }
+    },
+    '/api/media/blob/**': {
+      security: {
+        requestSizeLimiter: {
+          maxRequestSizeInBytes: 30_000_000,
+          maxUploadFileRequestInBytes: 30_000_000,
+          throwError: true
+        },
+        rateLimiter: {
+          tokensPerInterval: 80,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['POST', 'PUT', 'DELETE'],
+          throwError: true
+        }
+      }
+    },
+    '/api/dev/**': {
+      robots: { indexable: false },
+      security: {
+        rateLimiter: {
+          tokensPerInterval: 15,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['GET', 'POST'],
+          throwError: true
+        }
+      }
+    }
   },
 
   supabase: {
