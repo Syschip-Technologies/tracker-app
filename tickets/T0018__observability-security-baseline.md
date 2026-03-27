@@ -341,8 +341,16 @@ Do not silently send local development traffic into production analytics.
 Preferred setup:
 
 - local dev: disabled by default
-- preview: separate env/project or disabled until intentionally enabled
+- preview: separate env/project/dataset or disabled until intentionally enabled
 - production: enabled
+
+This is required to preserve a simple and trustworthy `dev -> preview -> prod` cycle.
+
+Rationale:
+
+- the code path can stay the same across preview and prod
+- behavior differences stay env/config driven instead of code-driven
+- preview traffic does not pollute production funnels, retention, or error volume
 
 #### 4) Avoid broad Sentry replay in authenticated product areas
 
@@ -403,6 +411,17 @@ The worker should verify at least:
 7. Sentry init does not break SSR or Cloudflare Worker startup
 8. key auth/media flows still work after `nuxt-security` baseline is added
 9. preview/non-production returns appropriate `robots` behavior
+10. where verification depends on external vendor dashboards or account settings, pause and ask the user to perform/confirm the out-of-app check
+
+Out-of-app checks the worker should explicitly request from the user when needed:
+
+- confirm PostHog events are arriving in the intended project/environment
+- confirm Sentry events/issues appear in the intended project/environment
+- confirm preview and production are separated as intended in vendor dashboards
+- confirm Cloudflare Workers Logs / metrics are visible after deploy if dashboard access is needed
+
+The worker should not guess these vendor-side results from app behavior alone.
+If a step requires dashboard/account visibility outside the repo or local app, the worker should state exactly what needs to be checked and ask the user to confirm it before claiming completion.
 
 ### Commands and recursive development
 
