@@ -114,7 +114,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
           ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
           : 'bg-[var(--ui-border)] text-default';
   return [
-    'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold leading-none transition-opacity backdrop-blur-[2px]',
+    'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
     toneClass
   ].join(' ');
 };
@@ -125,7 +125,6 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
     :ui="{
       root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
-      body: 'px-4 pt-0 pb-0 sm:px-5'
     }"
   >
     <template #header>
@@ -143,15 +142,15 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
       </div>
     </template>
 
-    <div class="pt-0">
+    <div class="-mt-3">
       <section
         v-for="section in sections"
         :key="section.key"
-        class="space-y-1.5 pt-3 first:pt-0"
+        class="py-3"
       >
         <button
           type="button"
-          class="group flex w-full items-center gap-3 rounded-xl py-0.5 text-left transition-colors sm:gap-3.5"
+          class="group flex w-full h-full items-center gap-3 rounded-xl text-left transition-colors"
           :class="section.count === 0
             ? 'cursor-default opacity-95'
             : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
@@ -162,7 +161,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
         >
           <span
             v-if="section.count > 0"
-            class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
+            class="flex items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
             :class="expanded[section.key] ? 'rotate-180' : ''"
           >
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
@@ -179,7 +178,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
 
         <div v-if="section.count > 0 && expanded[section.key]" class="pt-1.5">
             <div
-              class="grid gap-2.5"
+              class="grid gap-4 pt-2"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
             >
 	              <button
