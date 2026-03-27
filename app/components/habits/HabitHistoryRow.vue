@@ -21,6 +21,11 @@ const emit = defineEmits<{
   select: [key: string];
 }>();
 
+const displayLabel = computed(() => {
+  const value = String(props.label || '').trim();
+  return value ? value.replace(/\b[a-z]/g, (match) => match.toUpperCase()) : value;
+});
+
 const compactHistory = computed(() => props.items.length < 10);
 const MAX_BARS = 10;
 
@@ -134,7 +139,7 @@ function selectItem(key: string) {
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
         <p class="text-[11px] font-semibold leading-none tracking-[0.08em] text-muted normal-case">
-          {{ label }}
+          {{ displayLabel }}
         </p>
       </div>
 
