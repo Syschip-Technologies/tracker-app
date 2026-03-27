@@ -24,7 +24,6 @@ const sections = computed<Array<{
   { key: 'completed', label: 'Completed', count: props.summary.completedCount, items: props.summary.completed },
   { key: 'behind', label: 'Behind', count: props.summary.behindCount, items: props.summary.behind }
 ]);
-const visibleSections = computed(() => sections.value.filter((section) => section.count > 0));
 
 const expanded = ref<Record<SectionKey, boolean>>({
   'due-today': true,
@@ -71,38 +70,6 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
   return item.progressTone;
 };
 
-const sectionToneMap: Record<SectionKey, {
-  borderColor: string;
-  backgroundColor: string;
-  textColor: string;
-  ringColor: string;
-}> = {
-  'due-today': {
-    borderColor: 'color-mix(in srgb, var(--journal-yellow-text) 20%, transparent)',
-    backgroundColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))',
-    textColor: 'var(--journal-yellow-text)',
-    ringColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))'
-  },
-  'in-progress': {
-    borderColor: 'var(--habit-in-progress-border)',
-    backgroundColor: 'var(--habit-in-progress-bg)',
-    textColor: 'var(--habit-in-progress-text)',
-    ringColor: 'var(--habit-glass-neutral-border)'
-  },
-  completed: {
-    borderColor: 'var(--habit-glass-success-border)',
-    backgroundColor: 'var(--habit-glass-success-bg)',
-    textColor: 'var(--habit-mark-success)',
-    ringColor: 'var(--habit-glass-success-border)'
-  },
-  behind: {
-    borderColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)',
-    backgroundColor: 'color-mix(in srgb, var(--journal-red-bg) 56%, var(--ui-bg))',
-    textColor: 'var(--journal-red-text)',
-    ringColor: 'color-mix(in srgb, var(--journal-red-bg) 56%, var(--ui-bg))'
-  }
-};
-
 const tileShellClass = (_item: HomeHabitSummaryItem) => {
   return 'tracker-card-tile border border-transparent ring-0';
 };
@@ -136,12 +103,11 @@ const progressFillStyle = (item: HomeHabitSummaryItem) => ({
   width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
 });
 
-const pillStyle = (key: SectionKey) => {
-  return {
-    borderColor: sectionToneMap[key].borderColor,
-    backgroundColor: sectionToneMap[key].backgroundColor,
-    color: sectionToneMap[key].textColor
-  };
+const sectionCountClass = (section: { count: number }) => {
+  return [
+    'inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-xs font-semibold leading-none transition-opacity backdrop-blur-[2px]',
+    section.count === 0 ? 'bg-muted/55 text-muted opacity-80' : 'bg-muted/75 text-default'
+  ].join(' ');
 };
 </script>
 
@@ -168,59 +134,41 @@ const pillStyle = (key: SectionKey) => {
       </div>
     </template>
 
-    <div v-if="summary.totalCount === 0" class="space-y-5">
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Due Today 0</span>
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">In Progress 0</span>
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Completed 0</span>
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Behind 0</span>
-      </div>
-      <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
-        Start with one habit you want visible every day.
-      </p>
-      <div class="flex justify-center">
-        <UButton color="neutral" variant="soft" size="sm" class="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none" @click="emit('openHabits')">
-          Add Habit
-        </UButton>
-      </div>
-    </div>
-
-    <div v-else class="space-y-4">
-      <div class="flex flex-wrap items-center justify-center gap-2">
+    <div class="space-y-3.5 pt-0.5">
+      <section
+        v-for="section in sections"
+        :key="section.key"
+        class="space-y-2.5"
+      >
         <button
-          v-for="section in sections"
-          :key="section.key"
           type="button"
-          class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold leading-none transition-opacity"
-          :style="pillStyle(section.key)"
-          :disabled="section.count === 0"
+          class="group flex w-full items-center gap-3 rounded-xl py-1.5 text-left transition-colors sm:gap-3.5"
+          :class="section.count === 0
+            ? 'cursor-default opacity-95'
+            : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
+          :aria-expanded="section.count > 0 ? expanded[section.key] : false"
+          :aria-disabled="section.count === 0"
+          :tabindex="section.count === 0 ? -1 : 0"
           @click="toggleSection(section.key)"
         >
-          <span>{{ section.label }}</span>
-          <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-black/12 px-1.5 text-[11px] leading-none">{{ section.count }}</span>
-        </button>
-      </div>
-
-      <div class="space-y-3.5 pt-0.5">
-        <section
-          v-for="section in visibleSections"
-          :key="section.key"
-          class="space-y-2.5"
-        >
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 px-0.5 py-1 text-left"
-            @click="toggleSection(section.key)"
+          <span
+            v-if="section.count > 0"
+            class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
+            :class="expanded[section.key] ? 'rotate-180' : ''"
           >
-            <span class="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{{ section.label }}</span>
-            <UIcon
-              name="i-lucide-chevron-down"
-              class="size-4 text-muted transition-transform"
-              :class="expanded[section.key] ? 'rotate-180' : ''"
-            />
-          </button>
+            <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
+          </span>
 
-          <div v-if="expanded[section.key]" class="pt-0.5">
+          <span class="text-base font-semibold tracking-tight" :class="section.count === 0 ? 'text-muted' : 'text-default'">
+            {{ section.label }}
+          </span>
+
+          <span :class="sectionCountClass(section)">
+            {{ section.count }}
+          </span>
+        </button>
+
+        <div v-if="section.count > 0 && expanded[section.key]" class="pt-0.5">
             <div
               class="grid gap-2.5"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
@@ -277,8 +225,18 @@ const pillStyle = (key: SectionKey) => {
                 </div>
               </button>
             </div>
-          </div>
-        </section>
+        </div>
+      </section>
+
+      <div v-if="summary.totalCount === 0" class="space-y-5 pt-1">
+        <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
+          Start with one habit you want visible every day.
+        </p>
+        <div class="flex justify-center">
+          <UButton color="neutral" variant="soft" size="sm" class="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none" @click="emit('openHabits')">
+            Add Habit
+          </UButton>
+        </div>
       </div>
     </div>
   </UCard>
