@@ -205,6 +205,16 @@ function remainingSchedulableDaysInWindow(habit: Habit, todayKey: string, window
   return count;
 }
 
+function lastSchedulableDayInWindow(habit: Habit, windowStart: string, windowEnd: string): string | null {
+  let cursor = windowEnd;
+  for (let guard = 0; guard < 400; guard += 1) {
+    if (cursor < windowStart) break;
+    if (isHabitScheduledOnDate(habit, cursor)) return cursor;
+    cursor = addDays(cursor, -1);
+  }
+  return null;
+}
+
 function usesMultiDayCadence(habit: Habit): boolean {
   const config = habit.currentConfig;
   if (!config) return false;
@@ -372,13 +382,22 @@ export function getHomeHabitStatusSummary(
   const direction = normalizeHabitDirection(habit.currentConfig?.direction);
   const hasTodayReport = hasEntryReport(todayEntry);
   const decision = decisionForStatus(habit, todayKey, currentStatus);
-  const dueToday = (
+  const lastScheduledDay = lastSchedulableDayInWindow(habit, currentBounds.start, currentBounds.end);
+  const isLastSchedulableDay = lastScheduledDay === todayKey;
+  const dueTodayAtLeast = (
     isHabitScheduledOnDate(habit, todayKey)
-    && direction !== 'at-most'
-    && currentStatus.end === todayKey
+    && isLastSchedulableDay
     && !decision.successDecided
     && !decision.failureDecided
   );
+  const dueTodayAtMost = (
+    isHabitScheduledOnDate(habit, todayKey)
+    && isLastSchedulableDay
+    && !decision.successDecided
+    && !decision.failureDecided
+    && !currentStatus.hasReports
+  );
+  const dueToday = direction === 'at-most' ? dueTodayAtMost : dueTodayAtLeast;
 
   const makeSummary = (
     statusKey: HabitStatusKey,
@@ -410,6 +429,9 @@ export function getHomeHabitStatusSummary(
   if (direction === 'at-most') {
     if (currentStatus.required != null && currentStatus.actual > currentStatus.required) {
       return makeSummary('behind-goal', 'Over limit', 'error', 'behind');
+    }
+    if (dueToday) {
+      return makeSummary('not-logged-today', 'Due today', 'warning', 'due-today');
     }
     if (decision.successDecided) {
       return makeSummary('completed', 'Completed', 'success', 'completed');
