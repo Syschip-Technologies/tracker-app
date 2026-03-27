@@ -1,5 +1,12 @@
 import { z } from 'zod';
 import { upsertDayEntry } from '~~/server/db/repositories/appData';
+import { hasJournalLikeContent } from '~~/lib/domain/analytics';
+import {
+  captureServerAnalyticsEvent,
+  countJournalEntries,
+  hasDayEntry,
+  syncAnalyticsUserProperties
+} from '~~/server/utils/analytics';
 import { disableCache, requireUserId } from '~~/server/utils/auth';
 // getRouterParam, readBody, createError, and setResponseHeader are auto-imported
 
@@ -23,9 +30,25 @@ export default defineEventHandler(async (event) => {
   }
 
   const patch = PatchSchema.parse(body);
+  const hadExistingDay = await hasDayEntry(userId, date);
   const saved = await upsertDayEntry(userId, date, patch);
 
   disableCache(event);
+
+  const analyticsTasks: Promise<unknown>[] = [syncAnalyticsUserProperties(userId)];
+
+  if (saved && !hadExistingDay) {
+    analyticsTasks.push(captureServerAnalyticsEvent(userId, 'day_logged', { source: 'journal' }));
+  }
+
+  if (saved && hasJournalLikeContent(saved)) {
+    const journalEntriesCount = await countJournalEntries(userId);
+    if (journalEntriesCount === 1) {
+      analyticsTasks.push(captureServerAnalyticsEvent(userId, 'first_journal_entry', { source: 'journal' }));
+    }
+  }
+
+  await Promise.allSettled(analyticsTasks);
 
   // If deleted, return 204 No Content; otherwise return the saved entry
   if (saved === null) {
