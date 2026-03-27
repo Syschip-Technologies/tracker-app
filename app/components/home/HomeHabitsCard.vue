@@ -168,7 +168,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
           </span>
 
-          <span class="text-[10px] font-semibold uppercase tracking-[0.14em]" :class="section.count === 0 ? 'text-muted' : 'text-default'">
+          <span class="text-xs font-semibold uppercase tracking-[0.12em]" :class="section.count === 0 ? 'text-muted' : 'text-default'">
             {{ section.label }}
           </span>
 
