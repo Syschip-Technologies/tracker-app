@@ -1,5 +1,11 @@
 <script setup lang="ts">
 definePageMeta({ ssr: false });
+
+const triggerError = () => {
+  setTimeout(() => {
+    throw new Error('Nuxt Button Error')
+  }, 0)
+}
 </script>
 
 <template>
@@ -15,7 +21,20 @@ definePageMeta({ ssr: false });
         The dynamic ExpandableCard dev test has been retired. This route remains as a placeholder for
         future demos. If you no longer need it, the route can be safely removed.
       </p>
+      <div class="mt-6 border-t border-default pt-6">
+        <p class="text-sm text-muted leading-relaxed">
+          Sentry verification fallback: click this button to throw a client-side error and confirm it
+          appears in Sentry for the current environment.
+        </p>
+        <UButton
+          id="errorBtn"
+          class="mt-4"
+          color="error"
+          @click="triggerError"
+        >
+          Trigger Error
+        </UButton>
+      </div>
     </UCard>
   </div>
-  
 </template>
