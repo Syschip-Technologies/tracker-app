@@ -4,7 +4,9 @@ definePageMeta({
 })
 
 const triggerError = () => {
-  throw new Error('Nuxt Button Error')
+  setTimeout(() => {
+    throw new Error('Nuxt Button Error')
+  }, 0)
 }
 </script>
 
