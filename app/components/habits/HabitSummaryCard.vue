@@ -622,7 +622,7 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
 	              <UButton
 	                color="primary"
 	                size="sm"
-	                class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] p-1 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,black_34%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_74%,black_30%)]"
+	                class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] p-1 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_42%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,black_34%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_74%,black_30%)]"
 	                @click="openActiveDate"
 	              >
 	                <span class="block text-[0.95rem] leading-none">
