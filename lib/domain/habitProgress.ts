@@ -555,8 +555,8 @@ export function getHabitPeriodStackState(
       if (direction === 'at-most') {
         const ratio = actual / required;
         // <= 100%: show usage fill (0–100%).
-        // > 100%: show overage fill (100–200% mapped to 0–100%).
-        fill = ratio <= 1 ? (clampFill(ratio) ?? 0) : (clampFill(ratio - 1) ?? 1);
+        // > 100%: exceeded cap, show full fill for a clearer "over limit" state.
+        fill = ratio <= 1 ? (clampFill(ratio) ?? 0) : 1;
       } else {
         // at-least: show progress toward goal (0–100%).
         fill = clampFill(actual / required) ?? 0;
