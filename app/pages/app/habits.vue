@@ -1088,15 +1088,15 @@ const expandedBySection = {
 
 function bannerCardToneClass(tone: HabitCardTone): string {
   if (tone === 'success') {
-    return 'border-[color:var(--habit-banner-success-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_80%,var(--journal-green-bg)_10%)]';
+    return 'border-[color:var(--habit-banner-success-outline)] bg-[color:var(--habit-glass-success-bg)]';
   }
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-banner-warning-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_78%,var(--journal-yellow-bg)_14%)]';
+    return 'border-[color:var(--habit-banner-warning-outline)] bg-[color:var(--habit-glass-warning-bg)]';
   }
   if (tone === 'error') {
-    return 'border-[color:var(--habit-banner-error-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_78%,var(--journal-red-bg)_12%)]';
+    return 'border-[color:var(--habit-banner-error-outline)] bg-[color:var(--habit-glass-error-bg)]';
   }
-  return 'border-[color:var(--habit-in-progress-border)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_84%,var(--habit-in-progress-bg)_16%)]';
+  return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)]';
 }
 
 function sectionHeaderClass(tone: HabitCardTone): string {
