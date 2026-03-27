@@ -103,10 +103,19 @@ const progressFillStyle = (item: HomeHabitSummaryItem) => ({
   width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
 });
 
-const sectionCountClass = (section: { count: number }) => {
+const sectionCountClass = (section: { key: SectionKey; count: number }) => {
+  const toneClass = section.count === 0
+    ? 'bg-muted/55 text-muted opacity-80'
+    : section.key === 'due-today'
+      ? 'bg-[var(--habit-pill-warning-bg)] text-[var(--habit-mark-warning)]'
+      : section.key === 'completed'
+        ? 'bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]'
+        : section.key === 'behind'
+          ? 'bg-[var(--habit-count-error-bg)] text-[var(--journal-red-text)]'
+          : 'bg-[var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
   return [
     'inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-xs font-semibold leading-none transition-opacity backdrop-blur-[2px]',
-    section.count === 0 ? 'bg-muted/55 text-muted opacity-80' : 'bg-muted/75 text-default'
+    toneClass
   ].join(' ');
 };
 </script>
@@ -116,7 +125,7 @@ const sectionCountClass = (section: { count: number }) => {
     :ui="{
       root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
-      body: '-my-2 -mx-1'
+      body: 'px-4 pt-1 pb-0 sm:px-5'
     }"
   >
     <template #header>
@@ -134,15 +143,15 @@ const sectionCountClass = (section: { count: number }) => {
       </div>
     </template>
 
-    <div class="space-y-3.5 pt-0.5">
+    <div class="space-y-2.5">
       <section
         v-for="section in sections"
         :key="section.key"
-        class="space-y-2.5"
+        class="space-y-1.5"
       >
         <button
           type="button"
-          class="group flex w-full items-center gap-3 rounded-xl py-1.5 text-left transition-colors sm:gap-3.5"
+          class="group flex w-full items-center gap-3 rounded-xl py-1 text-left transition-colors sm:gap-3.5"
           :class="section.count === 0
             ? 'cursor-default opacity-95'
             : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
@@ -159,7 +168,7 @@ const sectionCountClass = (section: { count: number }) => {
             <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
           </span>
 
-          <span class="text-base font-semibold tracking-tight" :class="section.count === 0 ? 'text-muted' : 'text-default'">
+          <span class="text-sm font-semibold uppercase tracking-[0.12em]" :class="section.count === 0 ? 'text-muted' : 'text-default'">
             {{ section.label }}
           </span>
 
