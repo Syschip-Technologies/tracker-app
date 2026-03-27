@@ -94,6 +94,11 @@ function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.c
 
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 const monthShortFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
+
+function formatUpperMonthShort(date: Date): string {
+  return monthShortFormatter.format(date).toUpperCase();
+}
+
 const currentMarkers = computed<HabitPeriodMarker[]>(() => {
   if (activeProgress.value.layout !== 'single-day') return activeProgress.value.markers;
 
@@ -153,7 +158,7 @@ const actionDateIsToday = computed(() => {
 const actionDateLabel = computed(() => {
   if (actionDateIsToday.value) return 'Today';
   const date = parseDateKey(activeReferenceDateKey.value);
-  return `${date.getDate()} ${monthShortFormatter.format(date)}`;
+  return `${date.getDate()} ${formatUpperMonthShort(date)}`;
 });
 
 const currentRangeShort = computed(() => {
@@ -166,13 +171,13 @@ const currentRangeShort = computed(() => {
   const start = parseDateKey(startKey);
   const end = parseDateKey(endKey);
   const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
-  const endMonth = monthShortFormatter.format(end);
+  const endMonth = formatUpperMonthShort(end);
   const startDay = start.getDate();
   const endDay = end.getDate();
 
   if (sameMonth) return `${startDay}-${endDay} ${endMonth}`;
 
-  const startMonth = monthShortFormatter.format(start);
+  const startMonth = formatUpperMonthShort(start);
   return `${startDay} ${startMonth} -\n${endDay} ${endMonth}`;
 });
 
