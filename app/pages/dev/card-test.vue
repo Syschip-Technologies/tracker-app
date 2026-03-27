@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import * as Sentry from '@sentry/nuxt'
+
 definePageMeta({ ssr: false });
 
 const triggerError = () => {
-  setTimeout(() => {
-    throw new Error('Nuxt Button Error')
-  }, 0)
+  const error = new Error('Nuxt Button Error')
+  console.error(error)
+  Sentry.captureException(error)
 }
 </script>
 
