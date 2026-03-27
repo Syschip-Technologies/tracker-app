@@ -202,7 +202,7 @@ const pillStyle = (key: SectionKey) => {
           v-for="section in sections"
           :key="section.key"
           type="button"
-          class="inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold leading-none transition-opacity"
+          class="inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-semibold leading-none transition-opacity"
           :style="pillStyle(section.key)"
           :disabled="section.count === 0"
           @click="toggleSection(section.key)"

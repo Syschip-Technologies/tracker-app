@@ -330,16 +330,16 @@ watch(renderedMediaItems, (items) => {
         </div>
       </template>
 
-      <article class="space-y-3 pt-2">
+      <article>
         <div
           v-if="hasMedia"
           ref="mediaFrame"
-          class="overflow-hidden rounded-lg border border-default/55 bg-[color:color-mix(in_srgb,var(--ui-bg-muted)_82%,black)]"
+          class="overflow-hidden rounded-sm pt-2 pb-4"
           :style="mediaFrameStyle"
         >
           <div
             v-if="isRenderedPhotoDuo"
-            class="grid h-full min-h-0 gap-2"
+            class="grid h-full min-h-0 gap-3"
             :class="duoGridClass"
           >
             <div
@@ -368,14 +368,14 @@ watch(renderedMediaItems, (items) => {
           <button
             v-else-if="primaryMediaItem"
             type="button"
-            class="block h-full w-full cursor-zoom-in"
+            class="block h-full w-full cursor-zoom-in "
             aria-label="Open photo slideshow"
             @click="openSlideshow(0)"
           >
             <img
               :src="primaryMediaItem.originalUrl"
               alt=""
-              class="block h-full w-full object-cover"
+              class="block h-full w-full object-cover rounded-sm"
               loading="lazy"
               decoding="async"
               @load="handleMediaLoad(primaryMediaItem.mediaId, $event)"
@@ -405,12 +405,12 @@ watch(renderedMediaItems, (items) => {
         </div>
 
         <div v-else-if="isPhotoCaptionOnly" class="space-y-1.5 text-center">
-          <p class="line-clamp-3 text-[1.18rem] font-medium leading-snug text-highlighted">{{ bodyText }}</p>
+          <p class="line-clamp-3 text-[1.18rem] font-normal leading-snug text-highlighted">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
         </div>
 
         <div v-else class="space-y-1.5 text-center">
-          <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.35rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
+          <h3 v-if="captionHeadline" class=" line-clamp-2 text-[1.35rem] font-medium leading-snug text-highlighted">{{ captionHeadline }}</h3>
           <p v-if="bodyText" class="line-clamp-3 text-base leading-relaxed text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
