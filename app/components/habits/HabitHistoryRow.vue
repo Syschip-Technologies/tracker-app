@@ -23,7 +23,7 @@ const emit = defineEmits<{
 
 const displayLabel = computed(() => {
   const value = String(props.label || '').trim();
-  return value ? value.replace(/\b[a-z]/g, (match) => match.toUpperCase()) : value;
+  return value ? value.toLocaleUpperCase() : value;
 });
 
 const compactHistory = computed(() => props.items.length < 10);
