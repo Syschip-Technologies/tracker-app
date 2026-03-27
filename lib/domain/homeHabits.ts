@@ -185,6 +185,13 @@ function isBoundedAtLeastBinaryGoal(habit: Habit): boolean {
   return normalizeHabitDirection(config.direction) === 'at-least';
 }
 
+function isBoundedAtMostBinaryGoal(habit: Habit): boolean {
+  const config = habit.currentConfig;
+  if (!config || config.trackingMode !== 'boolean' || !config.boolean) return false;
+  if (!config.boolean.oncePerDay) return false;
+  return normalizeHabitDirection(config.direction) === 'at-most';
+}
+
 export function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
   if (dateKey < habit.startDate) return false;
   if (habit.endDate && dateKey > habit.endDate) return false;
@@ -384,19 +391,41 @@ export function getHomeHabitStatusSummary(
   const decision = decisionForStatus(habit, todayKey, currentStatus);
   const lastScheduledDay = lastSchedulableDayInWindow(habit, currentBounds.start, currentBounds.end);
   const isLastSchedulableDay = lastScheduledDay === todayKey;
-  const dueTodayAtLeast = (
+  const remainingNeeded = currentStatus.required == null
+    ? 0
+    : Math.max(0, currentStatus.required - currentStatus.actual);
+  const remainingIncludingToday = remainingSchedulableDaysInWindow(habit, todayKey, currentBounds.start, currentBounds.end);
+  const remainingAfterToday = remainingSchedulableDaysInWindow(habit, addDays(todayKey, 1), currentBounds.start, currentBounds.end);
+  const dueTodayAtLeastBoundedBinary = (
+    isBoundedAtLeastBinaryGoal(habit)
+    && isHabitScheduledOnDate(habit, todayKey)
+    && remainingNeeded > 0
+    && remainingNeeded > remainingAfterToday
+    && !decision.successDecided
+    && !decision.failureDecided
+  );
+  const dueTodayAtLeastWindowEnd = (
     isHabitScheduledOnDate(habit, todayKey)
     && isLastSchedulableDay
     && !decision.successDecided
     && !decision.failureDecided
   );
-  const dueTodayAtMost = (
+  const dueTodayAtLeast = isBoundedAtLeastBinaryGoal(habit) ? dueTodayAtLeastBoundedBinary : dueTodayAtLeastWindowEnd;
+  const dueTodayAtMostBinary = (
+    isBoundedAtMostBinaryGoal(habit)
+    && isHabitScheduledOnDate(habit, todayKey)
+    && !hasTodayReport
+    && !decision.successDecided
+    && !decision.failureDecided
+  );
+  const dueTodayAtMostWindowEnd = (
     isHabitScheduledOnDate(habit, todayKey)
     && isLastSchedulableDay
     && !decision.successDecided
     && !decision.failureDecided
     && !currentStatus.hasReports
   );
+  const dueTodayAtMost = isBoundedAtMostBinaryGoal(habit) ? dueTodayAtMostBinary : dueTodayAtMostWindowEnd;
   const dueToday = direction === 'at-most' ? dueTodayAtMost : dueTodayAtLeast;
 
   const makeSummary = (
@@ -453,8 +482,8 @@ export function getHomeHabitStatusSummary(
   const isIrreversiblyBehindBoundedBinary = (
     isBoundedAtLeastBinaryGoal(habit)
     && currentStatus.required != null
-    && currentStatus.required > currentStatus.actual
-    && (currentStatus.required - currentStatus.actual) > remainingSchedulableDaysInWindow(habit, todayKey, currentBounds.start, currentBounds.end)
+    && remainingNeeded > 0
+    && remainingNeeded > remainingIncludingToday
   );
   if (isIrreversiblyBehindBoundedBinary) {
     return makeSummary('behind-goal', 'Goal no longer reachable', 'error', 'behind');
