@@ -114,7 +114,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
           ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
           : 'bg-[var(--ui-border)] text-default';
   return [
-    'inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold leading-none transition-opacity backdrop-blur-[2px]',
+    'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold leading-none transition-opacity backdrop-blur-[2px]',
     toneClass
   ].join(' ');
 };
@@ -143,11 +143,11 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
       </div>
     </template>
 
-    <div class="space-y-2 pt-0">
+    <div class="pt-0">
       <section
         v-for="section in sections"
         :key="section.key"
-        class="space-y-1"
+        class="space-y-1.5 pt-3 first:pt-0"
       >
         <button
           type="button"
@@ -177,7 +177,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
           </span>
         </button>
 
-        <div v-if="section.count > 0 && expanded[section.key]" class="pt-0.5">
+        <div v-if="section.count > 0 && expanded[section.key]" class="pt-1.5">
             <div
               class="grid gap-2.5"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
