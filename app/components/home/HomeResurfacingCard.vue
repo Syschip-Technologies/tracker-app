@@ -405,13 +405,13 @@ watch(renderedMediaItems, (items) => {
         </div>
 
         <div v-else-if="isPhotoCaptionOnly" class="space-y-1.5 text-center">
-          <p class="line-clamp-3 text-[1.18rem] font-normal leading-snug text-highlighted">{{ bodyText }}</p>
+          <p class="line-clamp-3 text-[1.16rem] font-light leading-snug text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
         </div>
 
         <div v-else class="space-y-1.5 text-center">
-          <h3 v-if="captionHeadline" class=" line-clamp-2 text-[1.35rem] font-medium leading-snug text-highlighted">{{ captionHeadline }}</h3>
-          <p v-if="bodyText" class="line-clamp-3 text-base leading-relaxed text-toned">{{ bodyText }}</p>
+          <h3 v-if="captionHeadline" class=" line-clamp-2 text-[1.32rem] font-light leading-snug text-toned">{{ captionHeadline }}</h3>
+          <p v-if="bodyText" class="line-clamp-3 text-base font-light leading-relaxed text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
       </article>
