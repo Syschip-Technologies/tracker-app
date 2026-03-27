@@ -223,6 +223,10 @@ function weekdayShortLabel(dateKey: string): string {
   return raw.slice(0, 2);
 }
 
+function toCapitalCaseLabel(label: string): string {
+  return label.replace(/\b[a-z]/g, (match) => match.toUpperCase());
+}
+
 function formatCadenceLabel(habit: Habit): string {
   const config = habit.currentConfig;
   if (!config) return 'Habit';
@@ -1006,7 +1010,7 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     description: habit.description ?? null,
     iconName: resolveHabitIcon(habit.title, habit.description),
     trackingLabel: formatTrackingLabel(habit),
-    cadenceLabel: formatCadenceLabel(habit),
+    cadenceLabel: toCapitalCaseLabel(formatCadenceLabel(habit)),
     streak: classification.streak,
     streakTone: classification.streak > 0 ? 'warning' : 'neutral',
     outlineTone: classification.bucket === 'completed' ? 'success' : classification.bucket === 'due-today' ? 'warning' : classification.bucket === 'behind' ? 'error' : 'neutral',
@@ -1021,8 +1025,8 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     surfaceTone: classification.surfaceTone,
     isBinaryGoal: classification.isBinaryGoal,
     progress,
-    historyLabel: 'History',
-    historyCountLabel: historyEmpty ? 'No history' : `${historySuccessCount}/${historyVisibleCount}`,
+    historyLabel: toCapitalCaseLabel('History'),
+    historyCountLabel: historyEmpty ? 'No History' : `${historySuccessCount}/${historyVisibleCount}`,
     historyPeriodLabel: historyEmpty ? '' : historyPeriodLabelForCount(habit, historyVisibleCount),
     historyEmpty,
     historyVisual: historyVisualForHabit(habit),
@@ -1092,7 +1096,7 @@ function bannerCardToneClass(tone: HabitCardTone): string {
   if (tone === 'error') {
     return 'border-[color:var(--habit-banner-error-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_78%,var(--journal-red-bg)_12%)]';
   }
-  return 'border-[color:var(--habit-banner-neutral-outline)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_90%,var(--ui-bg))]';
+  return 'border-[color:var(--habit-in-progress-border)] bg-[color:color-mix(in_srgb,var(--habit-banner-bg)_84%,var(--habit-in-progress-bg)_16%)]';
 }
 
 function sectionHeaderClass(tone: HabitCardTone): string {
@@ -1105,7 +1109,7 @@ function sectionHeaderClass(tone: HabitCardTone): string {
   if (tone === 'error') {
     return 'text-[var(--habit-mark-error)]';
   }
-  return 'text-muted';
+  return 'text-[var(--habit-in-progress-text)]';
 }
 
 function sectionAccentClass(tone: HabitCardTone): string {

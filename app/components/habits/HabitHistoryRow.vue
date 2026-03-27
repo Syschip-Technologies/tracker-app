@@ -133,7 +133,7 @@ function selectItem(key: string) {
   >
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">
-        <p class="text-[11px] font-semibold leading-none tracking-[0.08em] text-muted">
+        <p class="text-[11px] font-semibold leading-none tracking-[0.08em] text-muted normal-case">
           {{ label }}
         </p>
       </div>
