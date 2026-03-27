@@ -112,7 +112,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
         ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
         : section.key === 'behind'
           ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
-          : 'bg-[var(--ui-border)] text-default';
+          : 'border border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
   return [
     'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
     toneClass
