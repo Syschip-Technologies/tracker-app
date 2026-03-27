@@ -134,7 +134,7 @@ export default defineNuxtConfig({
     '@nuxtjs/supabase',
     '@nuxtjs/color-mode',
     ...(posthogPublicKey ? ['@posthog/nuxt'] : []),
-    '@sentry/nuxt',
+    '@sentry/nuxt/module',
     'nuxt-security',
     '@nuxtjs/robots'
   ],
