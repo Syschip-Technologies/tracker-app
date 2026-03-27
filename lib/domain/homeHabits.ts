@@ -414,6 +414,7 @@ export function getHomeHabitStatusSummary(
   const dueTodayAtMostBinary = (
     isBoundedAtMostBinaryGoal(habit)
     && isHabitScheduledOnDate(habit, todayKey)
+    && habit.missedEntryMode !== 'not-done'
     && !hasTodayReport
     && !decision.successDecided
     && !decision.failureDecided
@@ -421,6 +422,7 @@ export function getHomeHabitStatusSummary(
   const dueTodayAtMostWindowEnd = (
     isHabitScheduledOnDate(habit, todayKey)
     && isLastSchedulableDay
+    && habit.missedEntryMode !== 'not-done'
     && !decision.successDecided
     && !decision.failureDecided
     && !currentStatus.hasReports
