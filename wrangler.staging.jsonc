@@ -8,6 +8,14 @@
   // Nuxt/Nitro (cloudflare-module) output
   "main": ".output/server/index.mjs",
   "assets": { "directory": ".output/public" },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "NUXT_PUBLIC_APP_ENV": "preview",
+    "NUXT_PUBLIC_ANALYTICS_ENABLED": "false"
+  },
 
   "compatibility_date": "2025-04-25",
   "compatibility_flags": ["nodejs_compat"],
