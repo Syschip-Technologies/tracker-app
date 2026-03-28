@@ -14,6 +14,27 @@ const isProductionApp = appEnv === 'production'
 const analyticsEnabled = process.env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true'
 const posthogPublicKey = process.env.NUXT_PUBLIC_POSTHOG_KEY || ''
 const posthogHost = process.env.NUXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
+const posthogModule = posthogPublicKey
+  ? ([
+      '@posthog/nuxt',
+      {
+        publicKey: posthogPublicKey,
+        host: posthogHost,
+        debug: isLocalDev && analyticsEnabled,
+        clientConfig: {
+          autocapture: false,
+          capture_pageview: false,
+          capture_pageleave: false,
+          disable_session_recording: true,
+          opt_out_capturing_by_default: !analyticsEnabled,
+          disable_persistence: !analyticsEnabled
+        },
+        serverConfig: {
+          enableExceptionAutocapture: false
+        }
+      }
+    ] as [string, Record<string, unknown>])
+  : null
 const sentryDsn = process.env.NUXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN || ''
 const sentryTracesSampleRate = Number.parseFloat(
   process.env.NUXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE
@@ -133,7 +154,7 @@ export default defineNuxtConfig({
     '@nuxt/ui',
     '@nuxtjs/supabase',
     '@nuxtjs/color-mode',
-    ...(posthogPublicKey ? ['@posthog/nuxt'] : []),
+    ...(posthogModule ? [posthogModule] : []),
     '@sentry/nuxt/module',
     'nuxt-security',
     '@nuxtjs/robots'
@@ -165,24 +186,6 @@ export default defineNuxtConfig({
       script: []
     }
   },
-  posthogConfig: posthogPublicKey
-    ? {
-        publicKey: posthogPublicKey,
-        host: posthogHost,
-        debug: isLocalDev && analyticsEnabled,
-        clientConfig: {
-          autocapture: false,
-          capture_pageview: false,
-          capture_pageleave: false,
-          disable_session_recording: true,
-          opt_out_capturing_by_default: !analyticsEnabled,
-          disable_persistence: !analyticsEnabled
-        },
-        serverConfig: {
-          enableExceptionAutocapture: false
-        }
-      }
-    : undefined,
   sentry: {
     enabled: sentryEnabled,
     autoInjectServerSentry: 'top-level-import',
@@ -267,6 +270,11 @@ export default defineNuxtConfig({
       appEnv,
       analytics: {
         enabled: analyticsEnabled
+      },
+      posthog: {
+        publicKey: posthogPublicKey,
+        host: posthogHost,
+        debug: isLocalDev && analyticsEnabled
       },
       sentry: {
         dsn: sentryDsn,
