@@ -6,7 +6,8 @@ const props = defineProps<{
   journal: HomeJournalCardModel;
   summaryDraft: string;
   draftColor: DayColor;
-  saveState: 'saved' | 'unsaved' | 'saving' | null;
+  hasSavedCardState: boolean;
+  isSaving: boolean;
   wide?: boolean;
 }>();
 
@@ -14,6 +15,7 @@ const emit = defineEmits<{
   'update:summaryDraft': [value: string];
   selectMood: [value: DayColor];
   save: [];
+  reset: [];
   openDetails: [];
   openPage: [];
 }>();
@@ -27,28 +29,10 @@ const moodOptions: Array<{
   { value: 'red', label: 'Challenging' }
 ];
 
-const saveStatus = computed(() => {
-  if (!props.saveState) return null;
-  if (props.saveState === 'saving') {
-    return {
-      label: 'Saving',
-      chipClass: 'border-default/60 bg-default/65 text-muted'
-    };
-  }
-
-  if (props.saveState === 'unsaved') {
-    return {
-      label: 'Unsaved',
-      chipClass:
-        'border-[color:color-mix(in_srgb,var(--journal-yellow-text)_22%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-yellow-bg)_70%,var(--ui-bg))] text-[var(--journal-yellow-text)]'
-    };
-  }
-
-  return {
-    label: 'Saved',
-    chipClass:
-      'border-[color:color-mix(in_srgb,var(--journal-green-text)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_76%,var(--ui-bg))] text-[var(--journal-green-text)]'
-  };
+const savedButtonClass = computed(() => {
+  return props.isSaving
+    ? 'border-default/65 bg-default/55 text-muted'
+    : 'border-[color:color-mix(in_srgb,var(--journal-green-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
 });
 
 const selectedClass = (v: DayColor) => {
@@ -97,26 +81,17 @@ const canSaveQuickEntry = computed(() => {
     }"
   >
     <template #header>
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-1.5">
-          <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1" />
-          <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
-          <UButton
-            icon="i-lucide-arrow-up-right"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            aria-label="Open Journal page"
-            @click="emit('openPage')"
-          />
-        </div>
-        <span
-          v-if="saveStatus"
-          class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide"
-          :class="saveStatus.chipClass"
-        >
-          {{ saveStatus.label }}
-        </span>
+      <div class="flex items-center gap-1.5">
+        <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1" />
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
+        <UButton
+          icon="i-lucide-arrow-up-right"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          aria-label="Open Journal page"
+          @click="emit('openPage')"
+        />
       </div>
     </template>
 
@@ -151,23 +126,58 @@ const canSaveQuickEntry = computed(() => {
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
 
-      <div class="flex justify-end gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
+        <template v-if="hasSavedCardState">
+          <button
+            type="button"
+            disabled
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full border px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
+            :class="savedButtonClass"
+          >
+            <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
+            <span
+              class="inline-flex size-4 items-center justify-center rounded-full"
+              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:var(--journal-green-text)]/12 text-[var(--journal-green-text)]'"
+              aria-hidden="true"
+            >
+              <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
+              <UIcon v-else name="i-lucide-check" class="size-3" />
+            </span>
+          </button>
+
+          <UButton
+            color="neutral"
+            variant="soft"
+            size="sm"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+            icon="i-lucide-rotate-ccw"
+            :disabled="isSaving"
+            @click="emit('reset')"
+          >
+            Reset
+          </UButton>
+        </template>
+
         <UButton
+          v-else
           color="primary"
           variant="solid"
           size="sm"
-          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
-          :disabled="saveState === 'saving' || !canSaveQuickEntry"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
-          Save
+          <span>{{ isSaving ? 'Saving' : 'Save' }}</span>
+          <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
         </UButton>
+
         <UButton
           color="neutral"
           variant="soft"
           size="sm"
-          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
+          :disabled="isSaving"
           @click="emit('openDetails')"
         >
           Add Details

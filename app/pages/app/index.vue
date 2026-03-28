@@ -34,10 +34,12 @@ const {
 } = useHomeComposerDrafts();
 
 const quickJournalPending = ref(false);
+const quickJournalAutosaveQueued = ref(false);
 const summaryDraft = ref('');
 const moodDraft = ref<DayColor>('neutral');
 const journalDraftInitialized = ref(false);
 const homeClientReady = ref(false);
+let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 const quickMemoryPending = ref(false);
 const memoryTitleDraft = ref('');
@@ -119,21 +121,11 @@ const persistedJournalColor = computed<DayColor>(() => homePayload.value?.journa
 const isJournalDirty = computed(() =>
   summaryDraft.value !== persistedJournalSummary.value || moodDraft.value !== persistedJournalColor.value
 );
-const hasPersistedJournalContent = computed(() => {
-  const journal = homePayload.value?.journal;
-  if (!journal) return false;
-  return Boolean(
-    journal.summary.trim()
-    || journal.color !== 'neutral'
-    || journal.hasJournalEntry
-    || journal.mediaCount > 0
-  );
+const hasSavedJournalCardState = computed(() => {
+  return persistedJournalSummary.value.trim().length > 0 || persistedJournalColor.value !== 'neutral';
 });
-
-const journalSaveState = computed<'saved' | 'unsaved' | 'saving' | null>(() => {
-  if (quickJournalPending.value) return 'saving';
-  if (!hasPersistedJournalContent.value && !isJournalDirty.value) return null;
-  return isJournalDirty.value ? 'unsaved' : 'saved';
+const canSaveJournalDraft = computed(() => {
+  return summaryDraft.value.trim().length > 0 || moodDraft.value !== 'neutral';
 });
 
 const isMemoryDirty = computed(() => {
@@ -172,6 +164,22 @@ watch(
     }
   },
   { immediate: true }
+);
+
+watch(
+  () => [summaryDraft.value, moodDraft.value, hasSavedJournalCardState.value, isJournalDirty.value] as const,
+  ([, , hasSavedState, dirty]) => {
+    if (!hasSavedState || !dirty) {
+      quickJournalAutosaveQueued.value = false;
+      resetQuickJournalAutosave();
+      return;
+    }
+    if (quickJournalPending.value) {
+      quickJournalAutosaveQueued.value = true;
+      return;
+    }
+    scheduleQuickJournalAutosave();
+  }
 );
 
 const homeGridClass = computed(() => {
@@ -273,6 +281,24 @@ const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeH
   };
 };
 
+const resetQuickJournalAutosave = () => {
+  if (quickJournalAutosaveTimer) {
+    clearTimeout(quickJournalAutosaveTimer);
+    quickJournalAutosaveTimer = null;
+  }
+};
+
+const scheduleQuickJournalAutosave = () => {
+  resetQuickJournalAutosave();
+  if (!hasSavedJournalCardState.value || !isJournalDirty.value || quickJournalPending.value) return;
+  quickJournalAutosaveTimer = setTimeout(() => {
+    void persistQuickJournal({
+      text: summaryDraft.value,
+      color: moodDraft.value
+    });
+  }, 700);
+};
+
 const handleSummaryDraftUpdate = (value: string) => {
   summaryDraft.value = value;
 };
@@ -281,25 +307,55 @@ const handleMoodSelect = (value: DayColor) => {
   moodDraft.value = value;
 };
 
-const handleJournalSave = async () => {
+const persistQuickJournal = async (next: { text: string; color: DayColor }) => {
   const current = homePayload.value?.journal;
-  if (!current) return;
-  if (!summaryDraft.value.trim() && moodDraft.value === 'neutral') return;
+  if (!current || quickJournalPending.value) return;
 
   quickJournalPending.value = true;
+  quickJournalAutosaveQueued.value = false;
   try {
     await upsertDay(todayKey, {
-      text: summaryDraft.value,
+      text: next.text,
       journalEntry: current.journalEntry,
-      color: moodDraft.value
+      color: next.color
     });
     patchHomeJournal({
-      summary: summaryDraft.value,
+      summary: next.text,
       journalEntry: current.journalEntry,
-      color: moodDraft.value
+      color: next.color
     });
   } finally {
     quickJournalPending.value = false;
+    if (quickJournalAutosaveQueued.value) {
+      scheduleQuickJournalAutosave();
+    }
+  }
+};
+
+const handleJournalSave = async () => {
+  resetQuickJournalAutosave();
+  if (!canSaveJournalDraft.value) return;
+  await persistQuickJournal({
+    text: summaryDraft.value,
+    color: moodDraft.value
+  });
+};
+
+const handleJournalReset = async () => {
+  resetQuickJournalAutosave();
+  const previousSummary = summaryDraft.value;
+  const previousColor = moodDraft.value;
+  summaryDraft.value = '';
+  moodDraft.value = 'neutral';
+  try {
+    await persistQuickJournal({
+      text: '',
+      color: 'neutral'
+    });
+  } catch (error) {
+    summaryDraft.value = previousSummary;
+    moodDraft.value = previousColor;
+    throw error;
   }
 };
 
@@ -364,6 +420,7 @@ watch([memoryTitleDraft, memoryDateDraft], () => {
 });
 
 onBeforeUnmount(() => {
+  resetQuickJournalAutosave();
   resetMemorySavedFeedbackTimer();
 });
 
@@ -486,11 +543,13 @@ const handleHabitDayOptimistic = () => {
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
           :draft-color="moodDraft"
-          :save-state="journalSaveState"
+          :has-saved-card-state="hasSavedJournalCardState"
+          :is-saving="quickJournalPending"
           wide
           @update:summary-draft="handleSummaryDraftUpdate"
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
+          @reset="handleJournalReset"
           @open-details="openJournalDetails"
           @open-page="goTo('/app/journal')"
         />
@@ -522,10 +581,12 @@ const handleHabitDayOptimistic = () => {
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
           :draft-color="moodDraft"
-          :save-state="journalSaveState"
+          :has-saved-card-state="hasSavedJournalCardState"
+          :is-saving="quickJournalPending"
           @update:summary-draft="handleSummaryDraftUpdate"
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
+          @reset="handleJournalReset"
           @open-details="openJournalDetails"
           @open-page="goTo('/app/journal')"
         />
@@ -564,10 +625,12 @@ const handleHabitDayOptimistic = () => {
             :journal="homePayload.journal"
             :summary-draft="summaryDraft"
             :draft-color="moodDraft"
-            :save-state="journalSaveState"
+            :has-saved-card-state="hasSavedJournalCardState"
+          :is-saving="quickJournalPending"
             @update:summary-draft="handleSummaryDraftUpdate"
             @select-mood="handleMoodSelect"
             @save="handleJournalSave"
+          @reset="handleJournalReset"
             @open-details="openJournalDetails"
             @open-page="goTo('/app/journal')"
           />
