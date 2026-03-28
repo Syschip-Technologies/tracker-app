@@ -40,21 +40,21 @@ const selectedClass = (v: DayColor) => {
     return [
       'bg-[var(--journal-red-badge)] text-[var(--journal-red-fg)]',
       'hover:!bg-[var(--journal-red-badge)] focus:!bg-[var(--journal-red-badge)] active:!bg-[var(--journal-red-badge)]',
-      'hover:brightness-95'
+      'hover:brightness-90'
     ].join(' ');
   }
   if (v === 'yellow') {
     return [
       'bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)]',
       'hover:!bg-[var(--journal-yellow-badge)] focus:!bg-[var(--journal-yellow-badge)] active:!bg-[var(--journal-yellow-badge)]',
-      'hover:brightness-95'
+      'hover:brightness-90'
     ].join(' ');
   }
   if (v === 'green') {
     return [
       'bg-[var(--journal-green-badge)] text-[var(--journal-green-fg)]',
       'hover:!bg-[var(--journal-green-badge)] focus:!bg-[var(--journal-green-badge)] active:!bg-[var(--journal-green-badge)]',
-      'hover:brightness-95'
+      'hover:brightness-90'
     ].join(' ');
   }
   return '';
