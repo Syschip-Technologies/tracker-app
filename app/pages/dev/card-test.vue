@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/nuxt'
 definePageMeta({ ssr: false });
 
 const triggerError = () => {
-  const error = new Error('Nuxt Button Error')
+  const error = new Error(`Nuxt Button Error ${Date.now()}`)
   console.error(error)
   Sentry.captureException(error)
 }
