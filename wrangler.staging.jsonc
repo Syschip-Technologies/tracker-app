@@ -14,7 +14,8 @@
   },
   "vars": {
     "NUXT_PUBLIC_APP_ENV": "preview",
-    "NUXT_PUBLIC_ANALYTICS_ENABLED": "false"
+    "NUXT_PUBLIC_ANALYTICS_ENABLED": "false",
+    "NUXT_PUBLIC_SENTRY_DSN": "https://40095c6612516f5ff8332d02de2b10ec@o4511116295405568.ingest.us.sentry.io/4511116408061952"
   },
 
   "compatibility_date": "2025-04-25",
