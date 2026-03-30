@@ -37,13 +37,6 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
 const showStreak = computed(() => props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
 
-const defaultHistoryKey = computed(() => {
-  const mostRecentHistory = [...props.summary.historyItems].reverse()
-    .find((item) => !item.isCurrent && !item.isInactive)?.key;
-  if (mostRecentHistory) return mostRecentHistory;
-  return props.summary.historyItems.find((item) => item.isCurrent)?.key ?? props.summary.historyItems.at(-1)?.key ?? null;
-});
-
 const titleTextClass = computed(() => {
   const length = props.summary.title.trim().length;
   if (length >= 38) return 'habit-title--xs';
@@ -55,17 +48,15 @@ const titleTextClass = computed(() => {
 watch(
   () => `${props.summary.habit.id}:${props.summary.historyItems.map((item) => item.key).join('|')}`,
   () => {
-    selectedHistoryKey.value = defaultHistoryKey.value;
-  },
-  { immediate: true }
+    selectedHistoryKey.value = null;
+  }
 );
 
-const activeHistoryItem = computed(() => {
-  const key = selectedHistoryKey.value ?? defaultHistoryKey.value;
-  return key
-    ? props.summary.historyItems.find((item) => item.key === key) ?? null
-    : null;
-});
+const activeHistoryItem = computed(() => (
+  selectedHistoryKey.value
+    ? props.summary.historyItems.find((item) => item.key === selectedHistoryKey.value) ?? null
+    : null
+));
 
 const activeProgress = computed(() => activeHistoryItem.value?.progress ?? props.summary.progress);
 
@@ -466,9 +457,7 @@ const cycleTileTodayClass = (marker: HabitPeriodMarker) => (
 );
 
 function selectHistory(key: string) {
-  selectedHistoryKey.value = selectedHistoryKey.value === key
-    ? defaultHistoryKey.value
-    : key;
+  selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
 }
 
 function openActiveDate() {
