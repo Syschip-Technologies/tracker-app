@@ -184,18 +184,49 @@ function cleanSnippet(value: string, maxLength = 160): string {
   return `${text.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
+function excerptFromJournalEntry(journalEntry: string | null, maxLength = 280): string {
+  const text = trimText(journalEntry).replace(/\s+/g, ' ');
+  if (!text) return '';
+  if (text.length <= maxLength) return text;
+
+  const preferredCutoffStart = Math.max(72, Math.floor(maxLength * 0.55));
+  const sentenceBoundary = text.lastIndexOf('. ', maxLength);
+  if (sentenceBoundary >= preferredCutoffStart) {
+    return text.slice(0, sentenceBoundary + 1).trimEnd();
+  }
+
+  const clauseBoundary = Math.max(
+    text.lastIndexOf('; ', maxLength),
+    text.lastIndexOf(', ', maxLength)
+  );
+  if (clauseBoundary >= preferredCutoffStart) {
+    return `${text.slice(0, clauseBoundary).trimEnd()}…`;
+  }
+
+  return cleanSnippet(text, maxLength);
+}
+
 function hasStrongSummary(summary: string): boolean {
   const text = trimText(summary);
   if (text.length >= 20) return true;
   return text.split(/\s+/).filter(Boolean).length >= 4;
 }
 
-function preferredJournalText(summary: string, journalEntry: string | null): string {
+function hasSubstantiveJournalExcerpt(journalEntry: string | null): boolean {
+  const excerpt = excerptFromJournalEntry(journalEntry, 280);
+  if (excerpt.length >= 96) return true;
+  return excerpt.split(/\s+/).filter(Boolean).length >= 16;
+}
+
+function dayPhotoCaptionText(summary: string, journalEntry: string | null): string {
   const safeSummary = trimText(summary);
-  if (hasStrongSummary(safeSummary)) return safeSummary;
-  const safeJournal = trimText(journalEntry);
-  if (safeJournal.length > 0) return safeJournal;
-  return safeSummary;
+  if (safeSummary) return cleanSnippet(safeSummary, 140);
+  return excerptFromJournalEntry(journalEntry, 140);
+}
+
+function dayJournalExcerptText(journalEntry: string | null): string {
+  if (!hasSubstantiveJournalExcerpt(journalEntry)) return '';
+  return excerptFromJournalEntry(journalEntry, 280);
 }
 
 function formatHomeDateLabel(dateKeyValue: string): string {
@@ -280,7 +311,9 @@ function scoreBaseForLookbackKind(lookbackKind: ResurfacingLookbackKind): number
 }
 
 function scoreDaySource(source: DayMemorySource, lookbackKind: ResurfacingLookbackKind): number {
-  const text = preferredJournalText(source.summary, source.journalEntry);
+  const text = source.media.length > 0
+    ? dayPhotoCaptionText(source.summary, source.journalEntry)
+    : dayJournalExcerptText(source.journalEntry);
   let score = scoreBaseForLookbackKind(lookbackKind);
 
   if (hasStrongSummary(source.summary)) score += HOME_RESURFACING.score.journalSummaryBonus;
@@ -436,12 +469,13 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
 }
 
 function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate | null {
-  const preferredText = preferredJournalText(source.summary, source.journalEntry);
-  if (!preferredText) return null;
-
   const layout = chooseDayLayout(source);
-  const headline = source.media.length > 0 ? formatFullDate(source.date) : cleanSnippet(preferredText, 88);
-  const snippet = cleanSnippet(preferredText, 140);
+  const photoCaption = dayPhotoCaptionText(source.summary, source.journalEntry);
+  const journalExcerpt = dayJournalExcerptText(source.journalEntry);
+
+  if ((layout === 'photo-full-caption' || layout === 'photo-duo') && !photoCaption) return null;
+  if (layout === 'text-feature' && !journalExcerpt) return null;
+
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     sourceKind: source.sourceKind,
@@ -450,9 +484,9 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
     lookbackKind,
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
-    headline,
-    snippet: layout === 'text-feature' ? cleanSnippet(preferredText, 180) : snippet,
-    longText: null,
+    headline: formatFullDate(source.date),
+    snippet: layout === 'text-feature' ? null : photoCaption,
+    longText: layout === 'text-feature' ? journalExcerpt : null,
     supportingText: null,
     layout,
     media: source.media
@@ -473,7 +507,7 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
 }
 
 function buildEventCandidate(source: EventSource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
-  const narrative = trimText(source.description) || source.title;
+  const narrative = trimText(source.description);
   const scoreBase = scoreBaseForLookbackKind(lookbackKind);
   const layout = chooseMilestoneLayout(source.media);
 
@@ -486,9 +520,9 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
-    snippet: cleanSnippet(narrative, 140),
+    snippet: null,
     longText: null,
-    supportingText: null,
+    supportingText: narrative ? cleanSnippet(narrative, 120) : null,
     layout,
     media: source.media
   });
@@ -508,8 +542,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
 }
 
 function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
-  const narrative = trimText(source.description) || source.title;
-  const layout = chooseMilestoneLayout(source.media);
+  const narrative = trimText(source.description);
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     sourceKind: source.kind,
@@ -519,10 +552,10 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
-    snippet: cleanSnippet(narrative, 140),
+    snippet: null,
     longText: null,
-    supportingText: null,
-    layout,
+    supportingText: narrative ? cleanSnippet(narrative, 120) : null,
+    layout: 'milestone-feature',
     media: source.media
   });
 
@@ -617,9 +650,10 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
 
   const sources: DayMemorySource[] = [];
   for (const row of dayRows) {
-    const text = preferredJournalText(row.text, row.journalEntry);
+    const hasSummary = trimText(row.text).length > 0;
+    const hasJournalEntry = trimText(row.journalEntry).length > 0;
     const mediaForDay = mediaByDay.get(row.date) ?? [];
-    if (!text && mediaForDay.length === 0) continue;
+    if (!hasSummary && !hasJournalEntry && mediaForDay.length === 0) continue;
 
     const sourceHash = hashValue([
       row.date,
