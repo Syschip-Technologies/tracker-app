@@ -34,6 +34,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const HOME_RESURFACING_CACHE_VERSION = '2026-03-30-habit-achievement-v2';
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -56,7 +57,9 @@ const HOME_RESURFACING = {
     mediaBonus: 18,
     eventDescriptionBonus: 8,
     phaseBoundaryBonus: 6,
-    habitMilestoneBonus: 10
+    habitMilestoneBonus: 10,
+    habitStreakPreference: 16,
+    habitUnitPreference: 12
   }
 } as const;
 
@@ -383,7 +386,6 @@ function milestoneThresholds(): number[] {
 function safeMeasuredUnit(habit: Habit): string | null {
   const measured = habit.currentConfig?.measured;
   if (!measured) return null;
-  if (measured.category === 'count') return null;
   return trimText(measured.goalUnit || measured.unit || measured.timeFormat || '') || null;
 }
 
@@ -418,6 +420,7 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
     let previousDate: string | null = null;
     const canTrackStreak = habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean?.oncePerDay;
     const measuredUnit = safeMeasuredUnit(habit);
+    const useCompletionMilestones = !canTrackStreak && !measuredUnit;
 
     for (const entry of entries) {
       if (!isPositiveHabitEntry(entry)) {
@@ -434,7 +437,7 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
         else streak = 1;
       }
 
-      while (completionThresholdIndex < thresholds.length && completionCount >= thresholds[completionThresholdIndex]) {
+      while (useCompletionMilestones && completionThresholdIndex < thresholds.length && completionCount >= thresholds[completionThresholdIndex]) {
         const threshold = thresholds[completionThresholdIndex];
         results.push({
           sourceId: `habit:${habit.id}:completions:${threshold}:${entry.entryDate}`,
@@ -502,21 +505,27 @@ function recentHabitLookbacksForSource(sourceDate: string, forDate: string): Res
 }
 
 function habitAchievementLabel(source: HabitMilestoneSource): string {
-  if (source.milestoneKind === 'streak') return 'Day streak reached';
+  if (source.milestoneKind === 'streak') return 'Day streak';
   if (source.milestoneKind === 'total') return `${source.metricLabel} logged`;
-  return `${source.metricLabel} reached`;
+  return 'Check-ins completed';
 }
 
 function habitAchievementMessage(source: HabitMilestoneSource, lookbackKind: ResurfacingLookbackKind): string {
   if (lookbackKind === 'elapsed-anniversary') {
-    if (source.milestoneKind === 'streak') return 'A streak worth remembering.';
-    if (source.milestoneKind === 'total') return 'This milestone still reflects real effort.';
-    return 'A consistency milestone worth remembering.';
+    if (source.milestoneKind === 'streak') return 'A streak milestone still worth remembering.';
+    if (source.milestoneKind === 'total') return 'The logged volume behind this still stands out.';
+    return 'A consistency milestone still worth remembering.';
   }
 
-  if (source.milestoneKind === 'streak') return 'That took real discipline.';
-  if (source.milestoneKind === 'total') return 'That progress adds up.';
-  return 'You crossed a real consistency milestone.';
+  if (source.milestoneKind === 'streak') return 'You kept the chain alive and hit a real streak milestone.';
+  if (source.milestoneKind === 'total') return 'Your logged volume just crossed another serious marker.';
+  return 'You kept showing up and hit another consistency marker.';
+}
+
+function habitMilestonePreferenceBonus(source: HabitMilestoneSource): number {
+  if (source.milestoneKind === 'streak') return HOME_RESURFACING.score.habitStreakPreference;
+  if (source.milestoneKind === 'total') return HOME_RESURFACING.score.habitUnitPreference;
+  return 0;
 }
 
 function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate | null {
@@ -648,7 +657,7 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
     lookbackKind,
-    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.habitMilestoneBonus,
+    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.habitMilestoneBonus + habitMilestonePreferenceBonus(source),
     sourceHash: source.sourceHash,
     card,
     exactness
@@ -897,9 +906,21 @@ function compareCandidates(left: InternalCandidate, right: InternalCandidate): n
 
 function buildSourceHash(candidates: InternalCandidate[]): string {
   return hashValue(
-    candidates
-      .map((candidate) => [candidate.sourceId, candidate.lookbackKind, candidate.sourceHash, candidate.card.layout])
-      .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+    [
+      HOME_RESURFACING_CACHE_VERSION,
+      ...candidates
+        .map((candidate) => [
+          candidate.sourceId,
+          candidate.lookbackKind,
+          candidate.sourceHash,
+          candidate.card.layout,
+          candidate.card.headline,
+          candidate.card.snippet,
+          candidate.card.longText,
+          candidate.card.supportingText
+        ])
+        .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+    ]
   );
 }
 
