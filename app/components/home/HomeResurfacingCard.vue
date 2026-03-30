@@ -190,6 +190,13 @@ const renderedMediaItems = computed(() => {
 
 const isPhotoCaptionOnly = computed(() => hasMedia.value && !captionHeadline.value && Boolean(bodyText.value));
 const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowIndex.value] ?? null);
+const habitAchievementLabel = computed(() => isHabitMetric.value ? (props.card.snippet || '').trim() : '');
+const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
+const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const habitAchievementEyebrow = computed(() => {
+  if (!isHabitMetric.value) return '';
+  return props.card.lookbackKind === 'elapsed-anniversary' ? 'Milestone anniversary' : 'Achievement unlocked';
+});
 
 const duoGridClass = computed(() => {
   if (bestPhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
@@ -385,11 +392,23 @@ watch(renderedMediaItems, (items) => {
 
         <div
           v-if="isHabitMetric"
-          class="space-y-1 rounded-[0.9rem] border border-default/55 bg-default/30 px-4 py-3"
+          class="relative overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-primary)_24%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-primary)_10%,var(--ui-bg))_0%,color-mix(in_srgb,var(--ui-primary)_4%,var(--ui-bg-muted))_100%)] px-5 py-5 text-center shadow-[0_12px_30px_rgb(79_70_229_/_0.08)]"
         >
-          <div class="text-[2rem] font-semibold leading-none text-highlighted">{{ card.headline }}</div>
-          <div class="text-sm font-medium uppercase tracking-[0.08em] text-toned">{{ bodyText }}</div>
-          <p v-if="supportingText" class="text-sm text-muted">{{ supportingText }}</p>
+          <div class="pointer-events-none absolute inset-x-[-12%] top-[-34%] h-28 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_16%,transparent)] blur-3xl" />
+          <div class="relative space-y-3">
+            <div class="mx-auto inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--ui-primary)_24%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-primary)_10%,var(--ui-bg))] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[color:color-mix(in_srgb,var(--ui-primary)_72%,var(--ui-text-muted))]">
+              <UIcon name="i-lucide-sparkles" class="size-3.5" />
+              <span>{{ habitAchievementEyebrow }}</span>
+            </div>
+            <div class="text-[2.9rem] font-semibold leading-none tracking-[-0.04em] text-highlighted">{{ card.headline }}</div>
+            <div v-if="habitAchievementLabel" class="text-[1.05rem] font-semibold leading-snug text-highlighted">{{ habitAchievementLabel }}</div>
+            <p v-if="habitAchievementMessage" class="mx-auto max-w-[24rem] text-[0.98rem] leading-relaxed text-toned">{{ habitAchievementMessage }}</p>
+            <div v-if="habitAchievementContext" class="pt-1">
+              <span class="inline-flex items-center rounded-full border border-[color:color-mix(in_srgb,var(--ui-primary)_20%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--ui-primary)_6%)] px-3 py-1 text-sm font-medium text-default">
+                {{ habitAchievementContext }}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div v-else-if="isMilestoneFeature" class="space-y-1.5">
