@@ -398,9 +398,9 @@ watch(renderedMediaItems, (items) => {
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
 
-        <div v-else-if="isTextFeature" class="space-y-1.5">
-          <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline || card.headline }}</h3>
-          <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
+        <div v-else-if="isTextFeature" class="space-y-2">
+          <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
+          <p v-if="bodyText" class="line-clamp-5 text-[1.02rem] leading-relaxed text-toned">{{ bodyText }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
 
