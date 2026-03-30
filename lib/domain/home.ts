@@ -60,6 +60,9 @@ export const resurfacingSourceKindSchema = z.enum([
 ]);
 
 export const resurfacingLookbackKindSchema = z.enum([
+  'recent-day',
+  'recent-two-days',
+  'recent-three-days',
   'exact-year',
   'exact-half-year',
   'exact-week-test',

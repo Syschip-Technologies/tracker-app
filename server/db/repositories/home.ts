@@ -41,6 +41,9 @@ const HOME_RESURFACING = {
   sameCandidatePenalty: 32,
   sameSourcePenalty: 18,
   score: {
+    recentDay: 128,
+    recentTwoDays: 122,
+    recentThreeDays: 116,
     exactYear: 110,
     exactHalfYear: 98,
     exactWeekTest: 92,
@@ -96,6 +99,9 @@ type HabitMilestoneSource = {
   sourceId: string;
   date: string;
   headline: string;
+  habitTitle: string;
+  milestoneKind: 'completions' | 'streak' | 'total';
+  threshold: number;
   metricLabel: string;
   supportingText: string | null;
   sourceHash: string;
@@ -238,6 +244,9 @@ function formatFullDate(dateKeyValue: string): string {
 }
 
 function lookbackBadge(lookbackKind: ResurfacingLookbackKind, sourceDate: string, forDate: string): string {
+  if (lookbackKind === 'recent-day') return 'Yesterday';
+  if (lookbackKind === 'recent-two-days') return '2 days ago';
+  if (lookbackKind === 'recent-three-days') return '3 days ago';
   if (lookbackKind === 'exact-week-test') return '1 week ago';
   if (lookbackKind === 'exact-month-test') return '1 month ago';
   if (lookbackKind === 'exact-quarter-test') return '3 months ago';
@@ -301,6 +310,9 @@ function appendMediaItem(
 }
 
 function scoreBaseForLookbackKind(lookbackKind: ResurfacingLookbackKind): number {
+  if (lookbackKind === 'recent-day') return HOME_RESURFACING.score.recentDay;
+  if (lookbackKind === 'recent-two-days') return HOME_RESURFACING.score.recentTwoDays;
+  if (lookbackKind === 'recent-three-days') return HOME_RESURFACING.score.recentThreeDays;
   if (lookbackKind === 'week-year') return HOME_RESURFACING.score.weekYear;
   if (lookbackKind === 'exact-half-year') return HOME_RESURFACING.score.exactHalfYear;
   if (lookbackKind === 'exact-week-test') return HOME_RESURFACING.score.exactWeekTest;
@@ -428,6 +440,9 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
           sourceId: `habit:${habit.id}:completions:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
           headline: compactNumberFormatter.format(threshold),
+          habitTitle: habit.title,
+          milestoneKind: 'completions',
+          threshold,
           metricLabel: threshold === 1 ? 'completion' : 'completions',
           supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'completions', threshold, entry.entryDate, completionCount])
@@ -441,6 +456,9 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
           sourceId: `habit:${habit.id}:streak:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
           headline: compactNumberFormatter.format(threshold),
+          habitTitle: habit.title,
+          milestoneKind: 'streak',
+          threshold,
           metricLabel: 'day streak',
           supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'streak', threshold, entry.entryDate, streak])
@@ -454,6 +472,9 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
           sourceId: `habit:${habit.id}:total:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
           headline: compactNumberFormatter.format(threshold),
+          habitTitle: habit.title,
+          milestoneKind: 'total',
+          threshold,
           metricLabel: measuredUnit,
           supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'total', threshold, entry.entryDate, totalScalar])
@@ -466,6 +487,36 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
   }
 
   return results;
+}
+
+function isMajorHabitMilestone(source: HabitMilestoneSource): boolean {
+  if (source.milestoneKind === 'streak') return source.threshold >= 50;
+  return source.threshold >= 100;
+}
+
+function recentHabitLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
+  if (sourceDate === addDays(forDate, -1)) return ['recent-day'];
+  if (sourceDate === addDays(forDate, -2)) return ['recent-two-days'];
+  if (sourceDate === addDays(forDate, -3)) return ['recent-three-days'];
+  return [];
+}
+
+function habitAchievementLabel(source: HabitMilestoneSource): string {
+  if (source.milestoneKind === 'streak') return 'Day streak reached';
+  if (source.milestoneKind === 'total') return `${source.metricLabel} logged`;
+  return `${source.metricLabel} reached`;
+}
+
+function habitAchievementMessage(source: HabitMilestoneSource, lookbackKind: ResurfacingLookbackKind): string {
+  if (lookbackKind === 'elapsed-anniversary') {
+    if (source.milestoneKind === 'streak') return 'A streak worth remembering.';
+    if (source.milestoneKind === 'total') return 'This milestone still reflects real effort.';
+    return 'A consistency milestone worth remembering.';
+  }
+
+  if (source.milestoneKind === 'streak') return 'That took real discipline.';
+  if (source.milestoneKind === 'total') return 'That progress adds up.';
+  return 'You crossed a real consistency milestone.';
 }
 
 function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate | null {
@@ -583,9 +634,9 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.headline,
-    snippet: source.metricLabel,
-    longText: null,
-    supportingText: source.supportingText,
+    snippet: habitAchievementLabel(source),
+    longText: habitAchievementMessage(source, lookbackKind),
+    supportingText: source.habitTitle,
     layout: 'habit-metric',
     media: []
   });
@@ -1027,14 +1078,13 @@ async function selectResurfacingCard(
   }
 
   for (const source of habitMilestones) {
-    for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildHabitCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
-    }
-    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+    for (const lookbackKind of recentHabitLookbacksForSource(source.date, forDate)) {
       candidates.push(buildHabitCandidate(source, forDate, lookbackKind, 'exact'));
     }
-    if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
-      candidates.push(buildHabitCandidate(source, forDate, 'week-year', 'non-exact'));
+    for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
+      if (lookbackKind === 'exact-year' && isMajorHabitMilestone(source)) {
+        candidates.push(buildHabitCandidate(source, forDate, 'elapsed-anniversary', 'exact'));
+      }
     }
   }
 
