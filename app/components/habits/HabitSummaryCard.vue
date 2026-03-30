@@ -52,9 +52,20 @@ watch(
   }
 );
 
+const defaultHistoryKey = computed(() => {
+  for (let index = props.summary.historyItems.length - 1; index >= 0; index -= 1) {
+    const item = props.summary.historyItems[index];
+    if (!item || item.isInactive) continue;
+    return item.key;
+  }
+  return null;
+});
+
+const resolvedHistoryKey = computed(() => selectedHistoryKey.value ?? defaultHistoryKey.value);
+
 const activeHistoryItem = computed(() => (
-  selectedHistoryKey.value
-    ? props.summary.historyItems.find((item) => item.key === selectedHistoryKey.value) ?? null
+  resolvedHistoryKey.value
+    ? props.summary.historyItems.find((item) => item.key === resolvedHistoryKey.value) ?? null
     : null
 ));
 
@@ -798,7 +809,7 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
           :label="summary.historyLabel"
           :count-label="summary.historyCountLabel"
           :period-label="summary.historyPeriodLabel"
-          :selected-key="selectedHistoryKey ?? undefined"
+          :selected-key="resolvedHistoryKey ?? undefined"
           :variant="summary.historyVisual"
           interactive
           :show-divider="false"
