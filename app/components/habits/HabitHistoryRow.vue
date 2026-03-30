@@ -114,15 +114,15 @@ function barHeightFor(item: HabitHistoryItem) {
   return '0%';
 }
 
-function barShellClassFor(_item: HabitHistoryItem) {
-  return '';
+function barShellClassFor(item: HabitHistoryItem) {
+  return props.selectedKey === item.key
+    ? 'border-primary/70 dark:border-primary'
+    : '';
 }
 
-function currentBarOutlineClassFor(item: HabitHistoryItem) {
-  const markerKey = props.selectedKey || props.items.find((candidate) => candidate.isCurrent)?.key || null;
-  if (!markerKey || item.key !== markerKey) return '';
-  // Marker should match the filled bar height (this class is applied to the fill element).
-  return 'border border-[2px] border-primary/70 dark:border-primary';
+function currentBarMarkerClassFor(item: HabitHistoryItem) {
+  if (!item.isCurrent) return '';
+  return 'bg-[color:color-mix(in_srgb,var(--ui-text)_88%,var(--ui-bg))] ring-2 ring-[color:var(--ui-bg)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--ui-text-muted)_40%,transparent)]';
 }
 
 function selectItem(key: string) {
@@ -176,13 +176,19 @@ function selectItem(key: string) {
               @click.stop="selectItem(item.key)"
             >
               <div class="relative flex h-full w-full items-end overflow-visible">
+                <span
+                  v-if="item.isCurrent"
+                  class="pointer-events-none absolute left-1/2 top-0 z-10 size-2.5 -translate-x-1/2 -translate-y-[0.28rem] rounded-full"
+                  :class="currentBarMarkerClassFor(item)"
+                  aria-hidden="true"
+                />
                 <div
-                  class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none border border-transparent"
+                  class="relative flex h-full w-full items-end overflow-hidden rounded-t-[0.25rem] rounded-b-none border border-transparent transition-colors duration-150"
                   :class="[barTrackClassFor(item), barShellClassFor(item), selectionClassFor(item)]"
                 >
                   <div
                     class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
-                    :class="[barFillClassFor(item), currentBarOutlineClassFor(item), neutralBarOutlineClassFor(item)]"
+                    :class="[barFillClassFor(item), neutralBarOutlineClassFor(item)]"
                     :style="{ height: barHeightFor(item) }"
                   />
                 </div>
