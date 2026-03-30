@@ -195,7 +195,10 @@ const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card
 const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
 const habitAchievementEyebrow = computed(() => {
   if (!isHabitMetric.value) return '';
-  return props.card.lookbackKind === 'elapsed-anniversary' ? 'Milestone anniversary' : 'Achievement unlocked';
+  if (props.card.lookbackKind === 'elapsed-anniversary') return 'Milestone anniversary';
+  if (habitAchievementLabel.value.toLowerCase().includes('streak')) return 'Streak milestone';
+  if (habitAchievementLabel.value.toLowerCase().includes('logged')) return 'Volume milestone';
+  return 'Consistency milestone';
 });
 
 const duoGridClass = computed(() => {
@@ -392,21 +395,33 @@ watch(renderedMediaItems, (items) => {
 
         <div
           v-if="isHabitMetric"
-          class="relative overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-primary)_24%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-primary)_10%,var(--ui-bg))_0%,color-mix(in_srgb,var(--ui-primary)_4%,var(--ui-bg-muted))_100%)] px-5 py-5 text-center shadow-[0_12px_30px_rgb(79_70_229_/_0.08)]"
+          class="relative overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-primary)_24%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-primary)_10%,var(--ui-bg))_0%,color-mix(in_srgb,var(--ui-primary)_4%,var(--ui-bg-muted))_100%)] px-4 py-4 shadow-[0_12px_30px_rgb(79_70_229_/_0.08)]"
         >
-          <div class="pointer-events-none absolute inset-x-[-12%] top-[-34%] h-28 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_16%,transparent)] blur-3xl" />
-          <div class="relative space-y-3">
-            <div class="mx-auto inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--ui-primary)_24%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-primary)_10%,var(--ui-bg))] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[color:color-mix(in_srgb,var(--ui-primary)_72%,var(--ui-text-muted))]">
-              <UIcon name="i-lucide-sparkles" class="size-3.5" />
-              <span>{{ habitAchievementEyebrow }}</span>
+          <div class="pointer-events-none absolute inset-y-[-24%] left-[-8%] w-32 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_14%,transparent)] blur-3xl" />
+          <div class="relative grid gap-3 md:grid-cols-[minmax(11rem,0.88fr)_minmax(0,1.12fr)] md:items-stretch">
+            <div class="rounded-[0.95rem] border border-[color:color-mix(in_srgb,var(--ui-primary)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_80%,var(--ui-primary)_8%)] px-4 py-4 text-center md:text-left">
+              <div class="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--ui-primary)_22%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-primary)_8%,var(--ui-bg))] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[color:color-mix(in_srgb,var(--ui-primary)_72%,var(--ui-text-muted))]">
+                <UIcon name="i-lucide-sparkles" class="size-3.5" />
+                <span>{{ habitAchievementEyebrow }}</span>
+              </div>
+              <div class="mt-4 text-[3rem] font-semibold leading-none tracking-[-0.05em] text-highlighted">{{ card.headline }}</div>
+              <div v-if="habitAchievementLabel" class="mt-2 text-[1.02rem] font-semibold leading-snug text-highlighted">{{ habitAchievementLabel }}</div>
             </div>
-            <div class="text-[2.9rem] font-semibold leading-none tracking-[-0.04em] text-highlighted">{{ card.headline }}</div>
-            <div v-if="habitAchievementLabel" class="text-[1.05rem] font-semibold leading-snug text-highlighted">{{ habitAchievementLabel }}</div>
-            <p v-if="habitAchievementMessage" class="mx-auto max-w-[24rem] text-[0.98rem] leading-relaxed text-toned">{{ habitAchievementMessage }}</p>
-            <div v-if="habitAchievementContext" class="pt-1">
-              <span class="inline-flex items-center rounded-full border border-[color:color-mix(in_srgb,var(--ui-primary)_20%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--ui-primary)_6%)] px-3 py-1 text-sm font-medium text-default">
-                {{ habitAchievementContext }}
-              </span>
+
+            <div class="flex min-h-full flex-col justify-between gap-3 px-1 py-1 text-left">
+              <p v-if="habitAchievementMessage" class="text-[1.06rem] font-medium leading-snug text-highlighted md:pt-1">
+                {{ habitAchievementMessage }}
+              </p>
+              <div class="space-y-2">
+                <p class="text-sm leading-relaxed text-toned">
+                  {{ shortDateLabel }} · {{ card.badge }}
+                </p>
+                <div v-if="habitAchievementContext">
+                  <span class="inline-flex items-center rounded-full border border-[color:color-mix(in_srgb,var(--ui-primary)_20%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--ui-primary)_6%)] px-3 py-1 text-sm font-medium text-default">
+                    {{ habitAchievementContext }}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
