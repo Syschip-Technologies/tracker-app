@@ -57,7 +57,7 @@ const maxVisibleActualValue = computed(() => {
 const mostRecentHistoryKey = computed(() => {
   for (let index = barItems.value.length - 1; index >= 0; index -= 1) {
     const item = barItems.value[index];
-    if (!item || item.isInactive || item.isCurrent) continue;
+    if (!item || item.isInactive) continue;
     return item.key;
   }
   return null;
