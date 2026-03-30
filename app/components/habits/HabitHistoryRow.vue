@@ -135,7 +135,7 @@ function barShellClassFor(_item: HabitHistoryItem) {
 function recentHistoryOutlineClassFor(item: HabitHistoryItem) {
   if (!isMostRecentHistoryItem(item)) return '';
   if (props.selectedKey === item.key) return '';
-  return 'border border-dotted border-[2px] border-primary/70 dark:border-primary';
+  return 'border border-dotted border-primary/70 dark:border-primary';
 }
 
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
