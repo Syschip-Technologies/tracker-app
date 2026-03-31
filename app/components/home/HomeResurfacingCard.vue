@@ -402,22 +402,26 @@ watch(renderedMediaItems, (items) => {
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'group overflow-hidden rounded-[1.15rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--resurface-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_88%,var(--ui-bg-muted))_100%)] shadow-[0_14px_34px_rgb(15_23_42_/_0.05)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_24%,transparent)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_44px_rgb(15_23_42_/_0.08)]',
+        root: 'group overflow-hidden rounded-[1.15rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--resurface-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_88%,var(--ui-bg-muted))_100%)] shadow-[0_14px_34px_rgb(15_23_42_/_0.05)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_24%,transparent)]',
         header: 'relative px-5 py-4 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
     >
       <template #header>
-        <div class="flex items-start justify-between gap-4">
-          <div class="min-w-0 space-y-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,var(--ui-bg))] px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-default">
-                <UIcon name="i-lucide-history" class="size-3.5" />
-                <span>On This Day</span>
-              </span>
-              <span class="inline-flex items-center rounded-full border border-default/60 bg-default/55 px-3 py-1 text-[0.72rem] font-medium italic text-toned">
-                {{ card.badge }}
-              </span>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0 space-y-2">
+            <div class="flex min-h-6 items-center gap-1.5">
+              <UIcon name="i-lucide-history" class="mr-1 size-4" />
+              <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
+              <UButton
+                icon="i-lucide-arrow-up-right"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="rounded-full"
+                aria-label="Open resurfacing source"
+                @click="emit('openSource', card)"
+              />
             </div>
 
             <div class="flex min-w-0 items-center gap-2 text-[0.72rem] uppercase tracking-[0.16em] text-muted">
@@ -426,21 +430,9 @@ watch(renderedMediaItems, (items) => {
             </div>
           </div>
 
-          <div class="flex items-start gap-2">
-            <div class="min-w-[5.5rem] text-right leading-none">
-              <div class="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-muted">{{ dateParts.month }}</div>
-              <div class="font-display text-[2.3rem] tracking-[-0.05em] text-highlighted">{{ dateParts.day }}</div>
-              <div class="text-[0.75rem] text-toned">{{ dateParts.year }}</div>
-            </div>
-            <UButton
-              icon="i-lucide-arrow-up-right"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              class="mt-0.5 rounded-full"
-              aria-label="Open resurfacing source"
-              @click="emit('openSource', card)"
-            />
+          <div class="flex min-w-[8.75rem] flex-col items-end justify-center gap-1 text-right">
+            <span class="text-sm italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
+            <span class="text-base font-semibold leading-tight text-highlighted md:text-lg">{{ shortDateLabel }}</span>
           </div>
         </div>
       </template>
@@ -514,11 +506,11 @@ watch(renderedMediaItems, (items) => {
 
         <div
           v-if="isHabitMetric"
-          class="relative overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_24%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--resurface-accent)_10%,var(--ui-bg))_0%,color-mix(in_srgb,var(--resurface-accent)_4%,var(--ui-bg-muted))_100%)] px-4 py-4 shadow-[0_12px_30px_rgb(15_23_42_/_0.05)]"
+          class="relative py-1"
         >
-          <div class="pointer-events-none absolute inset-y-[-24%] left-[-8%] w-32 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_14%,transparent)] blur-3xl" />
-          <div class="relative grid gap-3 md:grid-cols-[minmax(11rem,0.92fr)_minmax(0,1.08fr)] md:items-stretch">
-            <div class="rounded-[0.95rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_82%,var(--resurface-accent)_7%)] px-4 py-4 text-center md:text-left">
+          <div class="pointer-events-none absolute inset-y-[-24%] left-[-8%] w-32 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_12%,transparent)] blur-3xl" />
+          <div class="relative grid gap-4 md:grid-cols-[minmax(11rem,0.92fr)_minmax(0,1.08fr)] md:items-start">
+            <div class="text-center md:text-left">
               <div class="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,var(--ui-bg))] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]">
                 <UIcon name="i-lucide-sparkles" class="size-3.5" />
                 <span>{{ habitAchievementEyebrow }}</span>
@@ -568,7 +560,7 @@ watch(renderedMediaItems, (items) => {
 
         <div
           v-else-if="isMilestoneFeature"
-          class="rounded-[1rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_6%,var(--ui-bg))] px-5 py-5"
+          class="py-1"
         >
           <div class="flex gap-4">
             <div class="flex flex-col items-center pt-1">
@@ -595,35 +587,35 @@ watch(renderedMediaItems, (items) => {
 
         <div
           v-else-if="isTextFeature"
-          class="relative overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_88%,var(--resurface-accent)_5%)_0%,color-mix(in_srgb,var(--ui-bg)_94%,var(--ui-bg-muted))_100%)] px-5 py-5"
+          class="relative py-1"
         >
-          <div class="pointer-events-none absolute left-4 top-1 text-[4.5rem] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_16%,transparent)]">“</div>
+          <div class="pointer-events-none absolute left-0 top-[-0.2rem] text-[4.5rem] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_16%,transparent)]">“</div>
 
           <div class="relative space-y-3">
-            <div class="pl-4 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]">
+            <div class="pl-5 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]">
               {{ sourceTheme.detailLabel }}
             </div>
 
             <p
               v-if="bodyText"
-              class="pl-4 font-display text-[clamp(1.18rem,1.95vw,1.52rem)] leading-[1.5] tracking-[-0.015em] text-highlighted line-clamp-6"
+              class="pl-5 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted line-clamp-6"
             >
               {{ bodyText }}
             </p>
             <h3
               v-else-if="captionHeadline"
-              class="pl-4 font-display text-[clamp(1.18rem,1.95vw,1.48rem)] leading-[1.34] tracking-[-0.02em] text-highlighted line-clamp-4"
+              class="pl-5 font-display text-[clamp(1.06rem,1.55vw,1.3rem)] leading-[1.42] tracking-[-0.015em] text-highlighted line-clamp-4"
             >
               {{ captionHeadline }}
             </h3>
 
-            <div class="flex flex-wrap items-center gap-2 pl-4 text-sm text-toned">
+            <div class="flex flex-wrap items-center gap-2 pl-5 text-sm text-toned">
               <span>{{ sourceTheme.detailLabel }}</span>
               <span class="h-1 w-1 rounded-full bg-default/55" />
               <span>{{ card.badge }}</span>
             </div>
 
-            <p v-if="supportingText" class="line-clamp-2 pl-4 text-sm text-muted">{{ supportingText }}</p>
+            <p v-if="supportingText" class="line-clamp-2 pl-5 text-sm text-muted">{{ supportingText }}</p>
           </div>
         </div>
 
