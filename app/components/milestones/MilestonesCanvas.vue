@@ -281,7 +281,7 @@ const PHASE_TRANSITION_SEAL_OVERLAP_PX = 0;
 // Colored overlays can show a hairline background seam where adjacent bands only just touch.
 // Paint them slightly wider than the neutral rail and rely on the rail mask to clip overflow.
 const PHASE_COLOR_OVERDRAW_PX = 1.1;
-const PHASE_COLOR_MASK_OVERDRAW_PX = 3;
+const PHASE_COLOR_MASK_OVERDRAW_PX = 1.1;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
 const PHASE_INLINE_FRAGMENT_MIN_PX = 8;
 // Allow rendering connectors even for tight clustered boundaries; the trim logic clamps and
@@ -4900,20 +4900,12 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     if (xs.length === 0) return 0;
     if (x <= xs[0]!) return ys[0]!;
     if (x >= xs[xs.length - 1]!) return ys[ys.length - 1]!;
-    const shortSpanThresholdPx = PHASE_PIPE_HEIGHT_PX * 2.2;
-    const longSpanThresholdPx = PHASE_PIPE_HEIGHT_PX * 4;
     for (let index = 1; index < xs.length; index += 1) {
       if (x <= xs[index]!) {
         const span = Math.max(1e-6, xs[index]! - xs[index - 1]!);
         const t = (x - xs[index - 1]!) / span;
         const smooth = t * t * (3 - (2 * t));
-        const smoothBlend = clampNumber(
-          (span - shortSpanThresholdPx) / Math.max(1e-6, longSpanThresholdPx - shortSpanThresholdPx),
-          0,
-          1
-        );
-        const interp = t + ((smooth - t) * smoothBlend);
-        return ys[index - 1]! + ((ys[index]! - ys[index - 1]!) * interp);
+        return ys[index - 1]! + ((ys[index]! - ys[index - 1]!) * smooth);
       }
     }
     return ys[ys.length - 1]!;
@@ -5047,21 +5039,8 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     };
     const stateOffsetsForOrder = (actualOrder: string[]) => {
       const activeSet = new Set(actualPipeIds(actualOrder));
-      const activeIds = clusterOrder.filter((phaseId) => activeSet.has(phaseId));
-      const activeCount = activeIds.length;
-      let baseOffset = 0;
-      if (activeCount > 1) {
-        const stableCenters = getLaneCenters(clusterOrder);
-        const relativeCenters = getLaneCenters(activeIds);
-        const anchorSum = activeIds.reduce((sum, phaseId, index) => {
-          const stableIndex = clusterOrder.indexOf(phaseId);
-          const stableCenter = stableCenters[stableIndex] ?? 0;
-          const relativeCenter = relativeCenters[index] ?? 0;
-          return sum + (stableCenter - relativeCenter);
-        }, 0);
-        baseOffset = anchorSum / activeCount;
-      }
-      let cursor = baseOffset - ((activeCount * PHASE_PIPE_HEIGHT_PX) / 2);
+      const activeCount = activeSet.size;
+      let cursor = -(activeCount * PHASE_PIPE_HEIGHT_PX) / 2;
       const offsets = [cursor];
       clusterOrder.forEach((phaseId) => {
         if (activeSet.has(phaseId)) cursor += PHASE_PIPE_HEIGHT_PX;
@@ -5084,12 +5063,10 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       pushBoundaryAnchor(boundary.startS, routePieces.value[boundary.leftIndex]!.orderIds, 3);
       pushBoundaryAnchor(boundary.endS, routePieces.value[boundary.rightIndex]!.orderIds, 3);
     });
-    const fullWidthAnchorThresholdPx = PHASE_PIPE_HEIGHT_PX * 3.1;
     clusterPieces.forEach((piece) => {
       const segStart = Math.max(cluster.startS, piece.routeStart);
       const segEnd = Math.min(cluster.endS, piece.routeEnd);
-      const segLength = segEnd - segStart;
-      if (segLength <= 0.01 || segLength < fullWidthAnchorThresholdPx) return;
+      if (segEnd <= segStart + 0.01) return;
       pushBoundaryAnchor((segStart + segEnd) / 2, piece.orderIds, 2);
     });
     pushBoundaryAnchor(cluster.endS, routePieces.value[cluster.rightIndex]!.orderIds, 1);
@@ -5149,9 +5126,10 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       });
     }
 
+    const smoothedBoundaries = boundaryPoints.map((points) => smoothBoundaryPoints(points));
     clusterOrder.forEach((phaseId, phaseIndex) => {
-      const topPoints = boundaryPoints[phaseIndex] ?? [];
-      const bottomPoints = boundaryPoints[phaseIndex + 1] ?? [];
+      const topPoints = smoothedBoundaries[phaseIndex] ?? [];
+      const bottomPoints = smoothedBoundaries[phaseIndex + 1] ?? [];
       if ((maxThicknessByPhase.get(phaseId) ?? 0) <= 0.2) return;
       if (topPoints.length < 2 || bottomPoints.length < 2) return;
       const d = pathForRibbonEdges(topPoints, bottomPoints);
