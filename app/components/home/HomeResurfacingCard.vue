@@ -488,15 +488,6 @@ watch(
               <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
               <div class="ml-1 flex items-center gap-0.5">
                 <UButton
-                  :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  class="rounded-full"
-                  :aria-label="resurfacingContentHidden ? 'Show On This Day content' : 'Hide On This Day content'"
-                  @click="toggleResurfacingContentVisibility"
-                />
-                <UButton
                   icon="i-lucide-arrow-up-right"
                   color="neutral"
                   variant="ghost"
@@ -504,6 +495,15 @@ watch(
                   class="rounded-full"
                   aria-label="Open resurfacing source"
                   @click="emit('openSource', card)"
+                />
+                <UButton
+                  :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full"
+                  :aria-label="resurfacingContentHidden ? 'Show On This Day content' : 'Hide On This Day content'"
+                  @click="toggleResurfacingContentVisibility"
                 />
               </div>
             </div>
