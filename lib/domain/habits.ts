@@ -10,6 +10,7 @@ export const habitMissedEntryModeSchema = z.enum(['neutral', 'not-done']);
 export const habitFrequencyUnitSchema = z.enum(['day', 'week', 'month']);
 export const measurementCategorySchema = z.enum(['time', 'distance', 'volume', 'weight', 'energy', 'money', 'count']);
 export const measurementTimeFormatSchema = z.enum(['minutes', 'hours', 'hh:mm', 'mm:ss', 'hh:mm:ss']);
+export type MeasurementCategory = z.infer<typeof measurementCategorySchema>;
 
 export const timePartsSchema = z.object({
   hh: z.number().int().min(0).max(999).optional(),
@@ -73,6 +74,91 @@ export const measurementConfigSchema = z.object({
     }
   }
 });
+export type MeasurementConfig = z.infer<typeof measurementConfigSchema>;
+
+export const habitCountPresetCatalog = {
+  steps: { singular: 'step', plural: 'steps' },
+  reps: { singular: 'rep', plural: 'reps' },
+  pages: { singular: 'page', plural: 'pages' },
+  servings: { singular: 'serving', plural: 'servings' }
+} as const;
+
+const cumulativeCountPresetLabels = new Set(
+  Object.values(habitCountPresetCatalog).flatMap((preset) => [preset.singular, preset.plural].map((label) => label.toLowerCase()))
+);
+
+export const habitMeasuredUnitCatalog: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string; description: string }>> = {
+  time: [
+    { label: 'min', value: 'min', description: 'Minutes' },
+    { label: 'hr', value: 'hr', description: 'Hours' }
+  ],
+  distance: [
+    { label: 'km', value: 'km', description: 'Kilometers' },
+    { label: 'm', value: 'm', description: 'Meters' },
+    { label: 'cm', value: 'cm', description: 'Centimeters' },
+    { label: 'mi', value: 'mi', description: 'Miles' },
+    { label: 'ft', value: 'ft', description: 'Feet' }
+  ],
+  volume: [
+    { label: 'ml', value: 'ml', description: 'Milliliters' },
+    { label: 'l', value: 'l', description: 'Liters' },
+    { label: 'fl oz', value: 'fl oz', description: 'Fluid ounces' },
+    { label: 'cups', value: 'cups', description: 'Cups' },
+    { label: 'pt', value: 'pt', description: 'Pints' },
+    { label: 'qt', value: 'qt', description: 'Quarts' },
+    { label: 'gal', value: 'gal', description: 'Gallons' }
+  ],
+  weight: [
+    { label: 'mg', value: 'mg', description: 'Milligrams' },
+    { label: 'g', value: 'g', description: 'Grams' },
+    { label: 'kg', value: 'kg', description: 'Kilograms' },
+    { label: 'oz', value: 'oz', description: 'Ounces' },
+    { label: 'lb', value: 'lb', description: 'Pounds' }
+  ],
+  energy: [
+    { label: 'kcal', value: 'kcal', description: 'Calories' },
+    { label: 'cal', value: 'cal', description: 'Calories (small c)' },
+    { label: 'kJ', value: 'kJ', description: 'Kilojoules' }
+  ],
+  money: [
+    { label: 'USD', value: 'USD', description: 'US Dollar ($)' },
+    { label: 'EUR', value: 'EUR', description: 'Euro (€)' },
+    { label: 'GBP', value: 'GBP', description: 'British Pound (£)' },
+    { label: 'JPY', value: 'JPY', description: 'Japanese Yen (¥)' },
+    { label: 'AUD', value: 'AUD', description: 'Australian Dollar (A$)' },
+    { label: 'CAD', value: 'CAD', description: 'Canadian Dollar (C$)' },
+    { label: 'INR', value: 'INR', description: 'Indian Rupee (₹)' },
+    { label: 'CNY', value: 'CNY', description: 'Chinese Yuan (¥)' }
+  ]
+};
+
+export type MeasuredMilestoneSemantics = 'cumulative-total' | 'log-count';
+
+const measuredUnitSemanticsCatalog: Record<Exclude<MeasurementCategory, 'count' | 'time'>, MeasuredMilestoneSemantics> = {
+  distance: 'cumulative-total',
+  volume: 'cumulative-total',
+  weight: 'log-count',
+  energy: 'cumulative-total',
+  money: 'cumulative-total'
+};
+
+export function classifyMeasuredMilestoneSemantics(measured: MeasurementConfig | null | undefined): MeasuredMilestoneSemantics {
+  if (!measured) return 'log-count';
+
+  if (measured.category === 'time') return 'cumulative-total';
+
+  if (measured.category === 'count') {
+    const normalizedCountUnit = (measured.countLabelPlural || measured.countLabelSingular || '').trim().toLowerCase();
+    return normalizedCountUnit && cumulativeCountPresetLabels.has(normalizedCountUnit)
+      ? 'cumulative-total'
+      : 'log-count';
+  }
+
+  const categoryUnits = habitMeasuredUnitCatalog[measured.category];
+  const normalizedUnit = (measured.goalUnit || measured.unit || '').trim().toLowerCase();
+  if (!categoryUnits.some((option) => option.value.toLowerCase() === normalizedUnit)) return 'log-count';
+  return measuredUnitSemanticsCatalog[measured.category];
+}
 
 export const habitConfigInputSchema = z.object({
   trackingMode: habitTrackingModeSchema,

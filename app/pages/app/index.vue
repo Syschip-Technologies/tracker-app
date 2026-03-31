@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DayColor } from '~~/lib/domain/appData';
 import type { Habit } from '~~/lib/domain/habits';
-import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
+import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 
@@ -184,7 +184,7 @@ watch(
 
 const homeGridClass = computed(() => {
   return homePayload.value?.resurfacing
-    ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.82fr)]'
+    ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
     : 'lg:grid-cols-[minmax(0,1.52fr)_minmax(17rem,0.72fr)]';
 });
 const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
@@ -440,21 +440,25 @@ const openMemoryDetails = async () => {
   });
 };
 
-const openResurfacingSource = async (sourceKind: string) => {
-  const resurfacingCard = homePayload.value?.resurfacing;
-  if (resurfacingCard) {
-    captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(resurfacingCard));
-  }
+const openResurfacingSource = async (card: ResurfacingCardPayload) => {
+  captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
-  if (sourceKind === 'habit-milestone') {
+  if (card.sourceKind === 'habit-milestone') {
     await navigateTo('/app/habits');
     return;
   }
-  if (sourceKind === 'milestone-event' || sourceKind === 'phase-start' || sourceKind === 'phase-end') {
+  if (card.sourceKind === 'milestone-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
     await navigateTo('/app/milestones');
     return;
   }
-  await navigateTo('/app/journal');
+  await navigateTo({
+    path: '/app/journal',
+    query: {
+      compose: 'home',
+      modal: 'journal',
+      date: card.sourceDate
+    }
+  });
 };
 
 const openHabitDayForToday = async (habitId: string) => {
@@ -576,7 +580,7 @@ const handleHabitDayOptimistic = () => {
         </div>
       </div>
 
-      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.82fr)]">
+      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"

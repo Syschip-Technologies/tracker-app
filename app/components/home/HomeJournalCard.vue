@@ -70,13 +70,32 @@ const outlineClass = (v: DayColor) => {
 const canSaveQuickEntry = computed(() => {
   return props.summaryDraft.trim().length > 0 || props.draftColor !== 'neutral';
 });
+
+const activeMood = computed<DayColor>(() => {
+  if (props.draftColor !== 'neutral') return props.draftColor;
+  return props.journal.color;
+});
+
+const journalAccent = computed(() => {
+  if (activeMood.value === 'red') return 'var(--journal-red-bg)';
+  if (activeMood.value === 'yellow') return 'var(--journal-yellow-bg)';
+  if (activeMood.value === 'green') return 'var(--journal-green-bg)';
+  return 'var(--ui-bg-muted)';
+});
+
+const journalCardStyle = computed<Record<string, string>>(() => ({
+  '--home-journal-accent': journalAccent.value,
+  background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-journal-accent) 4%, transparent) 0%, color-mix(in srgb, var(--home-journal-accent) 2.5%, transparent) 100%), linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 16%, var(--tracker-card-bg) 100%)',
+  borderColor: 'color-mix(in srgb, var(--home-journal-accent) 14%, var(--ui-border))'
+}));
 </script>
 
 <template>
   <UCard
+    :style="journalCardStyle"
     :ui="{
       root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--home-journal-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
   >
