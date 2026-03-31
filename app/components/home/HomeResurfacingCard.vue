@@ -145,8 +145,8 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
   '--resurface-accent': sourceTheme.value.accent,
-  background: 'linear-gradient(180deg, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), var(--tracker-card-bg)',
-  borderColor: 'color-mix(in srgb, var(--resurface-accent) 16%, var(--tracker-card-border))'
+  background: 'linear-gradient(180deg, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
+  borderColor: 'color-mix(in srgb, var(--resurface-accent) 10%, var(--tracker-card-border))'
 }));
 
 const captionHeadline = computed(() => {

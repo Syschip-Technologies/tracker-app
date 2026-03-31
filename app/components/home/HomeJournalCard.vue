@@ -85,8 +85,8 @@ const journalAccent = computed(() => {
 
 const journalCardStyle = computed<Record<string, string>>(() => ({
   '--home-journal-accent': journalAccent.value,
-  background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), var(--tracker-card-bg)',
-  borderColor: 'color-mix(in srgb, var(--home-journal-accent) 16%, var(--tracker-card-border))'
+  background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
+  borderColor: 'color-mix(in srgb, var(--home-journal-accent) 10%, var(--tracker-card-border))'
 }));
 </script>
 
