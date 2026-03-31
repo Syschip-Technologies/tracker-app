@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';
-import { habitCountPresetCatalog, habitMeasuredUnitCatalog, type MeasurementCategory } from '~~/lib/domain/habits';
+import { habitCountPresetCatalog, habitMeasuredUnitCatalog } from '~~/lib/domain/habits';
 
 defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
