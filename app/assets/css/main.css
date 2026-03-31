@@ -76,8 +76,11 @@
   --habit-banner-warning-outline: color-mix(in srgb, var(--journal-yellow-bg) 74%, var(--ui-border));
   --habit-banner-error-outline: color-mix(in srgb, var(--journal-red-bg) 68%, var(--ui-border));
   --habit-warning-accent: var(--journal-yellow-bg);
-  --habit-pill-warning-bg: color-mix(in srgb, var(--habit-warning-accent) 58%, var(--ui-bg));
-  --habit-pill-warning-text: var(--ui-color-neutral-950);
+  --habit-warning-surface: color-mix(in srgb, var(--color-yellow-300) 66%, var(--color-orange-300));
+  --habit-warning-outline: color-mix(in srgb, var(--color-orange-500) 54%, var(--habit-warning-surface));
+  --habit-warning-ink: var(--color-amber-950);
+  --habit-pill-warning-bg: var(--habit-warning-surface);
+  --habit-pill-warning-text: var(--habit-warning-ink);
   --habit-card-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 58%, var(--ui-bg));
   --habit-glass-neutral-bg: color-mix(in srgb, var(--ui-bg) 92%, rgb(255 255 255 / 0.6));
   --habit-glass-neutral-border: color-mix(in srgb, var(--ui-border) 72%, rgb(255 255 255 / 0.55));
@@ -86,33 +89,33 @@
   --habit-in-progress-text: color-mix(in srgb, var(--ui-primary) 58%, var(--ui-text));
   --habit-glass-success-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--journal-green-bg) 10%);
   --habit-glass-success-border: color-mix(in srgb, var(--journal-green-bg) 38%, var(--ui-border));
-  --habit-glass-warning-bg: color-mix(in srgb, var(--ui-bg) 82%, var(--journal-yellow-bg) 18%);
-  --habit-glass-warning-border: color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-border));
+  --habit-glass-warning-bg: var(--habit-warning-surface);
+  --habit-glass-warning-border: var(--habit-warning-outline);
   --habit-glass-error-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--journal-red-bg) 10%);
   --habit-glass-error-border: color-mix(in srgb, var(--journal-red-bg) 40%, var(--ui-border));
   --habit-section-neutral-accent: color-mix(in srgb, var(--ui-color-neutral-500) 68%, var(--ui-border));
-  --habit-section-warning-accent: color-mix(in srgb, var(--journal-yellow-bg) 92%, var(--color-orange-500));
+  --habit-section-warning-accent: var(--habit-warning-outline);
   --habit-section-error-accent: color-mix(in srgb, var(--journal-red-bg) 92%, var(--color-red-500));
   --habit-count-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, var(--ui-bg));
   --habit-count-neutral-border: color-mix(in srgb, var(--ui-border) 78%, var(--ui-bg));
   --habit-count-neutral-text: var(--ui-text-muted);
-  --habit-count-warning-bg: color-mix(in srgb, var(--journal-yellow-bg) 92%, var(--color-orange-100));
-  --habit-count-warning-border: color-mix(in srgb, var(--journal-yellow-bg) 100%, var(--color-orange-500));
-  --habit-count-warning-text: var(--ui-color-neutral-950);
+  --habit-count-warning-bg: var(--habit-warning-surface);
+  --habit-count-warning-border: var(--habit-warning-outline);
+  --habit-count-warning-text: var(--habit-warning-ink);
   --habit-count-error-bg: color-mix(in srgb, var(--journal-red-bg) 90%, var(--color-red-100));
   --habit-count-error-border: color-mix(in srgb, var(--journal-red-bg) 100%, var(--color-red-500));
   --habit-count-error-text: var(--ui-color-neutral-950);
 
   /* Habits tile fills (keep opaque so band progress doesn't bleed through). */
   --habit-tile-success-bg: var(--journal-green-bg);
-  --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-400) 90%, var(--color-orange-100));
-  --home-habit-warning-bg: color-mix(in srgb, var(--color-yellow-300) 88%, var(--ui-bg));
+  --habit-tile-warning-bg: var(--habit-warning-surface);
+  --home-habit-warning-bg: var(--habit-warning-surface);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
   --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 16%, transparent);
   --habit-fill-success-edge: color-mix(in srgb, var(--habit-tile-success-bg) 34%, var(--ui-border));
-  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 16%, transparent);
-  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 36%, var(--ui-border));
+  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-warning-surface) 24%, transparent);
+  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-warning-surface) 48%, var(--ui-border));
   --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 15%, transparent);
   --habit-fill-error-edge: color-mix(in srgb, var(--habit-tile-error-bg) 34%, var(--ui-border));
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
@@ -121,25 +124,25 @@
 
   /* Habit tile mark text colors (light) */
   --habit-mark-success: var(--color-green-700);
-  --habit-mark-warning: var(--color-orange-700);
+  --habit-mark-warning: var(--color-amber-800);
   --habit-mark-error: var(--color-red-700);
   --habit-mark-neutral: var(--ui-color-neutral-600);
-  --tracker-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 84%, white 16%);
-  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg-muted) 86%, white 14%);
-  --tracker-card-shadow: 0 20px 42px -32px rgb(15 23 42 / 0.2), 0 12px 18px -18px rgb(148 163 184 / 0.22);
-  --tracker-card-tile-shadow: 0 16px 30px -26px rgb(15 23 42 / 0.16), 0 8px 14px -16px rgb(148 163 184 / 0.18);
-  --tracker-card-highlight: color-mix(in srgb, white 86%, transparent);
-  --tracker-card-top-wash: color-mix(in srgb, white 58%, var(--tracker-card-bg));
-  --tracker-card-tile-top-wash: color-mix(in srgb, white 64%, transparent);
-  --tracker-card-bottom-wash: color-mix(in srgb, var(--ui-bg-muted) 18%, transparent);
-  --tracker-card-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
-  --tracker-card-inner-ring: color-mix(in srgb, var(--ui-border) 26%, transparent);
-  --tracker-card-neutral-glow: color-mix(in srgb, white 78%, transparent);
-  --tracker-card-neutral-sheen: color-mix(in srgb, white 42%, transparent);
-  --tracker-card-accent-top-strength: 16%;
-  --tracker-card-accent-bottom-strength: 11%;
-  --tracker-card-accent-top-target: color-mix(in srgb, var(--ui-bg-elevated) 76%, var(--ui-bg));
-  --tracker-card-accent-bottom-target: var(--ui-bg);
+  --tracker-card-bg: color-mix(in srgb, white 92%, var(--color-amber-50) 8%);
+  --tracker-card-tile-bg: color-mix(in srgb, white 82%, var(--color-amber-50) 18%);
+  --tracker-card-shadow: 0 20px 34px -24px rgb(15 23 42 / 0.14), 0 10px 18px -16px rgb(217 119 6 / 0.08);
+  --tracker-card-tile-shadow: 0 14px 24px -22px rgb(15 23 42 / 0.12), 0 6px 14px -14px rgb(217 119 6 / 0.08);
+  --tracker-card-highlight: rgb(255 255 255 / 0.92);
+  --tracker-card-top-wash: rgb(255 255 255 / 0.54);
+  --tracker-card-tile-top-wash: rgb(255 255 255 / 0.48);
+  --tracker-card-bottom-wash: color-mix(in srgb, var(--color-amber-200) 18%, transparent);
+  --tracker-card-border: color-mix(in srgb, var(--color-amber-100) 48%, var(--ui-border));
+  --tracker-card-inner-ring: color-mix(in srgb, var(--color-amber-100) 34%, transparent);
+  --tracker-card-neutral-glow: transparent;
+  --tracker-card-neutral-sheen: transparent;
+  --tracker-card-accent-top-strength: 24%;
+  --tracker-card-accent-bottom-strength: 18%;
+  --tracker-card-accent-top-target: transparent;
+  --tracker-card-accent-bottom-target: transparent;
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
@@ -218,8 +221,11 @@
   --habit-banner-warning-outline: color-mix(in srgb, var(--color-yellow-300) 62%, var(--ui-border));
   --habit-banner-error-outline: color-mix(in srgb, var(--color-red-300) 62%, var(--ui-border));
   --habit-warning-accent: var(--journal-yellow-bg);
-  --habit-pill-warning-bg: color-mix(in srgb, var(--habit-warning-accent) 72%, var(--ui-bg));
-  --habit-pill-warning-text: var(--color-neutral-50);
+  --habit-warning-surface: color-mix(in srgb, var(--color-yellow-300) 54%, var(--journal-yellow-opaque-bg));
+  --habit-warning-outline: color-mix(in srgb, var(--color-yellow-300) 42%, var(--habit-warning-surface));
+  --habit-warning-ink: var(--color-neutral-950);
+  --habit-pill-warning-bg: var(--habit-warning-surface);
+  --habit-pill-warning-text: var(--habit-warning-ink);
   --habit-card-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 44%, var(--ui-bg));
   --habit-glass-neutral-bg: color-mix(in srgb, var(--ui-bg) 92%, rgb(255 255 255 / 0.03));
   --habit-glass-neutral-border: color-mix(in srgb, var(--ui-border) 78%, rgb(255 255 255 / 0.04));
@@ -228,33 +234,33 @@
   --habit-in-progress-text: color-mix(in srgb, white 70%, var(--ui-primary) 30%);
   --habit-glass-success-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--journal-green-bg) 10%);
   --habit-glass-success-border: color-mix(in srgb, var(--journal-green-bg) 32%, var(--ui-border));
-  --habit-glass-warning-bg: color-mix(in srgb, var(--ui-bg) 60%, var(--journal-yellow-opaque-bg) 40%);
-  --habit-glass-warning-border: color-mix(in srgb, var(--journal-yellow-opaque-bg) 76%, var(--color-yellow-300));
+  --habit-glass-warning-bg: var(--habit-warning-surface);
+  --habit-glass-warning-border: var(--habit-warning-outline);
   --habit-glass-error-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--journal-red-bg) 10%);
   --habit-glass-error-border: color-mix(in srgb, var(--journal-red-bg) 34%, var(--ui-border));
   --habit-section-neutral-accent: color-mix(in srgb, var(--ui-color-neutral-400) 70%, var(--ui-border));
-  --habit-section-warning-accent: color-mix(in srgb, var(--journal-yellow-opaque-bg) 84%, var(--color-yellow-300));
+  --habit-section-warning-accent: var(--habit-warning-outline);
   --habit-section-error-accent: color-mix(in srgb, var(--journal-red-bg) 84%, var(--color-red-300));
   --habit-count-neutral-bg: color-mix(in srgb, var(--ui-bg-muted) 72%, var(--ui-bg));
   --habit-count-neutral-border: color-mix(in srgb, var(--ui-color-neutral-500) 52%, var(--ui-border));
   --habit-count-neutral-text: var(--ui-text-muted);
-  --habit-count-warning-bg: color-mix(in srgb, var(--journal-yellow-opaque-bg) 88%, var(--color-yellow-300));
-  --habit-count-warning-border: color-mix(in srgb, var(--color-yellow-300) 72%, var(--journal-yellow-opaque-bg));
-  --habit-count-warning-text: var(--color-neutral-950);
+  --habit-count-warning-bg: var(--habit-warning-surface);
+  --habit-count-warning-border: var(--habit-warning-outline);
+  --habit-count-warning-text: var(--habit-warning-ink);
   --habit-count-error-bg: color-mix(in srgb, var(--journal-red-bg) 88%, var(--color-red-300));
   --habit-count-error-border: color-mix(in srgb, var(--color-red-300) 62%, var(--journal-red-bg));
   --habit-count-error-text: var(--color-neutral-50);
 
   /* Habits tile fills (dark): use a more opaque yellow so the band fill doesn't affect tiles. */
   --habit-tile-success-bg: var(--journal-green-bg);
-  --habit-tile-warning-bg: color-mix(in srgb, var(--color-yellow-300) 62%, var(--journal-yellow-opaque-bg));
-  --home-habit-warning-bg: var(--journal-yellow-opaque-bg);
+  --habit-tile-warning-bg: var(--habit-warning-surface);
+  --home-habit-warning-bg: var(--habit-warning-surface);
   --habit-tile-error-bg: var(--journal-red-bg);
   --habit-tile-neutral-bg: var(--journal-neutral-bg);
   --habit-fill-success-bg: color-mix(in srgb, var(--habit-tile-success-bg) 18%, transparent);
   --habit-fill-success-edge: color-mix(in srgb, var(--habit-tile-success-bg) 38%, var(--ui-border));
-  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-tile-warning-bg) 18%, transparent);
-  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-tile-warning-bg) 40%, var(--ui-border));
+  --habit-fill-warning-bg: color-mix(in srgb, var(--habit-warning-surface) 24%, transparent);
+  --habit-fill-warning-edge: color-mix(in srgb, var(--habit-warning-surface) 50%, var(--ui-border));
   --habit-fill-error-bg: color-mix(in srgb, var(--habit-tile-error-bg) 18%, transparent);
   --habit-fill-error-edge: color-mix(in srgb, var(--habit-tile-error-bg) 40%, var(--ui-border));
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);
@@ -263,25 +269,25 @@
 
   /* Habit tile mark text colors (dark) */
   --habit-mark-success: var(--color-green-200);
-  --habit-mark-warning: var(--color-orange-200);
+  --habit-mark-warning: var(--color-amber-100);
   --habit-mark-error: var(--color-red-200);
   --habit-mark-neutral: var(--ui-color-neutral-300);
-  --tracker-card-bg: color-mix(in srgb, var(--ui-bg) 88%, var(--ui-color-neutral-700) 12%);
-  --tracker-card-tile-bg: var(--ui-bg);
-  --tracker-card-shadow: 0 24px 44px -30px rgb(0 0 0 / 0.6), 0 14px 20px -18px rgb(0 0 0 / 0.32);
-  --tracker-card-tile-shadow: 0 18px 32px -26px rgb(0 0 0 / 0.46), 0 10px 16px -14px rgb(0 0 0 / 0.26);
-  --tracker-card-highlight: color-mix(in srgb, var(--ui-color-neutral-300) 6%, transparent);
-  --tracker-card-top-wash: color-mix(in srgb, var(--ui-color-neutral-700) 34%, var(--tracker-card-bg));
-  --tracker-card-tile-top-wash: color-mix(in srgb, var(--ui-color-neutral-600) 18%, transparent);
-  --tracker-card-bottom-wash: color-mix(in srgb, black 22%, transparent);
-  --tracker-card-border: color-mix(in srgb, var(--ui-border) 92%, transparent);
-  --tracker-card-inner-ring: color-mix(in srgb, var(--ui-color-neutral-500) 16%, transparent);
-  --tracker-card-neutral-glow: color-mix(in srgb, var(--ui-color-neutral-500) 24%, transparent);
-  --tracker-card-neutral-sheen: color-mix(in srgb, black 34%, transparent);
-  --tracker-card-accent-top-strength: 21%;
-  --tracker-card-accent-bottom-strength: 14%;
+  --tracker-card-bg: color-mix(in srgb, var(--ui-bg) 88%, black 12%);
+  --tracker-card-tile-bg: color-mix(in srgb, var(--ui-bg) 72%, black 28%);
+  --tracker-card-shadow: 0 24px 40px -28px rgb(0 0 0 / 0.62), 0 12px 18px -16px rgb(0 0 0 / 0.34);
+  --tracker-card-tile-shadow: 0 18px 30px -24px rgb(0 0 0 / 0.48), 0 8px 14px -12px rgb(0 0 0 / 0.28);
+  --tracker-card-highlight: rgb(255 255 255 / 0.04);
+  --tracker-card-top-wash: color-mix(in srgb, var(--ui-color-neutral-500) 14%, transparent);
+  --tracker-card-tile-top-wash: color-mix(in srgb, var(--ui-color-neutral-500) 12%, transparent);
+  --tracker-card-bottom-wash: color-mix(in srgb, black 48%, transparent);
+  --tracker-card-border: color-mix(in srgb, var(--ui-color-neutral-600) 44%, var(--ui-border));
+  --tracker-card-inner-ring: rgb(255 255 255 / 0.05);
+  --tracker-card-neutral-glow: transparent;
+  --tracker-card-neutral-sheen: transparent;
+  --tracker-card-accent-top-strength: 28%;
+  --tracker-card-accent-bottom-strength: 21%;
   --tracker-card-accent-top-target: transparent;
-  --tracker-card-accent-bottom-target: color-mix(in srgb, var(--ui-bg-elevated) 88%, var(--ui-bg));
+  --tracker-card-accent-bottom-target: transparent;
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
@@ -662,20 +668,23 @@ body {
 
 .tracker-card-surface {
   border-color: var(--tracker-card-border);
-  background:
-    radial-gradient(140% 74% at 50% -12%, var(--tracker-card-neutral-glow) 0%, transparent 60%),
-    linear-gradient(145deg, var(--tracker-card-neutral-sheen) 0%, transparent 36%),
-    linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 20%, color-mix(in srgb, var(--tracker-card-bg) 96%, var(--tracker-card-bottom-wash)) 100%);
+  background: var(--tracker-card-bg);
   box-shadow:
     var(--tracker-card-shadow),
     inset 0 1px 0 var(--tracker-card-highlight),
-    inset 0 0 0 1px var(--tracker-card-inner-ring);
+    inset 0 0 0 1px var(--tracker-card-inner-ring),
+    inset 0 18px 28px -24px var(--tracker-card-top-wash),
+    inset 0 -22px 34px -30px var(--tracker-card-bottom-wash);
 }
 
 .tracker-card-tile {
   border-color: transparent;
   background: var(--tracker-card-tile-bg);
-  box-shadow: var(--tracker-card-tile-shadow), inset 0 1px 0 var(--tracker-card-highlight);
+  box-shadow:
+    var(--tracker-card-tile-shadow),
+    inset 0 1px 0 var(--tracker-card-highlight),
+    inset 0 0 0 1px color-mix(in srgb, var(--tracker-card-inner-ring) 86%, transparent),
+    inset 0 12px 20px -18px var(--tracker-card-tile-top-wash);
 }
 
 /* Utility: prevent wrapping in specific sidebar labels */
