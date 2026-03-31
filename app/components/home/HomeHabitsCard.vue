@@ -115,7 +115,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
           ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
           : 'border border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
   return [
-    'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
+    'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity',
     toneClass
   ].join(' ');
 };
@@ -213,7 +213,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
 		                >
                       <div
-                        class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] border border-[var(--habit-warning-pill-border)] bg-[var(--habit-pill-warning-bg)]"
+                        class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-warning-pill-border)]"
                         aria-label="Due today"
                       >
                         <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />
