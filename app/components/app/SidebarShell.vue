@@ -218,7 +218,7 @@ const sidebarStyle = computed(() => {
     borderTopLeftRadius: '0',
     borderBottomLeftRadius: '0',
     borderTopRightRadius: radius,
-    borderBottomRightRadius: '0',
+    borderBottomRightRadius: radius,
     boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
     backdropFilter: autoCollapse.value ? undefined : 'blur(12px)'
   } as Record<string, string | undefined>;
