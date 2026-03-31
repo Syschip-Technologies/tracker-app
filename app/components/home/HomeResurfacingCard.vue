@@ -59,17 +59,6 @@ const shortDateLabel = computed(() => {
   }).format(date);
 });
 
-const sourceDate = computed(() => {
-  const [year, month, day] = props.card.sourceDate.split('-').map((value) => Number.parseInt(value, 10));
-  return new Date(year || 1970, (month || 1) - 1, day || 1);
-});
-
-const dateParts = computed(() => ({
-  month: new Intl.DateTimeFormat('en-US', { month: 'short' }).format(sourceDate.value),
-  day: new Intl.DateTimeFormat('en-US', { day: 'numeric' }).format(sourceDate.value),
-  year: new Intl.DateTimeFormat('en-US', { year: 'numeric' }).format(sourceDate.value)
-}));
-
 type ResurfacingTheme = {
   label: string;
   detailLabel: string;
@@ -128,6 +117,14 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         accent: 'var(--journal-green-bg)',
         supportingLabel: 'Achievement'
       };
+    default:
+      return {
+        label: 'Memory',
+        detailLabel: 'From your history',
+        icon: 'i-lucide-history',
+        accent: 'var(--ui-primary)',
+        supportingLabel: 'Saved memory'
+      };
   }
 });
 
@@ -158,7 +155,7 @@ const photoCaptionText = computed(() => {
   return bodyText.value || captionHeadline.value;
 });
 
-const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${card.badge}`);
+const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
 
 const mediaFrameStyle = computed(() => {
   if (!hasMedia.value || mediaHeightPx.value == null) return undefined;
