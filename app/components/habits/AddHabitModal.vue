@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';
+import { habitCountPresetCatalog, habitMeasuredUnitCatalog, type MeasurementCategory } from '~~/lib/domain/habits';
 
 defineEmits<{ save: [habit: any] }>();
 const { isOpen, close, mode, targetHabit, hasEntries } = useAddHabit();
@@ -322,8 +323,6 @@ const binaryPolarityHint = computed(() => (
 	  return `Every ${interval} ${unit}${interval > 1 ? 's' : ''}`;
 	});
 
-type MeasurementCategory = 'count' | 'time' | 'distance' | 'volume' | 'weight' | 'energy' | 'money';
-
 const measurementCategoryItems = [
   { label: 'Time', value: 'time' },
   { label: 'Distance', value: 'distance' },
@@ -354,13 +353,7 @@ const applyQuantityPreset = (preset: QuantityPreset) => {
     return;
   }
 
-  const map: Record<Exclude<QuantityPreset, 'custom'>, { singular: string; plural: string }> = {
-    steps: { singular: 'step', plural: 'steps' },
-    reps: { singular: 'rep', plural: 'reps' },
-    pages: { singular: 'page', plural: 'pages' },
-    servings: { singular: 'serving', plural: 'servings' }
-  };
-  const next = map[preset as Exclude<QuantityPreset, 'custom'>];
+  const next = habitCountPresetCatalog[preset as Exclude<QuantityPreset, 'custom'>];
   if (next) {
     customCountSingular.value = next.singular;
     customCountPlural.value = next.plural;
@@ -382,54 +375,9 @@ watch(quantityPreset, (preset) => {
   applyQuantityPreset(preset);
 });
 
-const measurementUnitsMap: Record<Exclude<MeasurementCategory, 'count'>, Array<{ label: string; value: string; description: string }>> = {
-  time: [
-    { label: 'min', value: 'min', description: 'Minutes' },
-    { label: 'hr', value: 'hr', description: 'Hours' }
-  ],
-  distance: [
-    { label: 'km', value: 'km', description: 'Kilometers' },
-    { label: 'm', value: 'm', description: 'Meters' },
-    { label: 'cm', value: 'cm', description: 'Centimeters' },
-    { label: 'mi', value: 'mi', description: 'Miles' },
-    { label: 'ft', value: 'ft', description: 'Feet' }
-  ],
-  volume: [
-    { label: 'ml', value: 'ml', description: 'Milliliters' },
-    { label: 'l', value: 'l', description: 'Liters' },
-    { label: 'fl oz', value: 'fl oz', description: 'Fluid ounces' },
-    { label: 'cups', value: 'cups', description: 'Cups' },
-    { label: 'pt', value: 'pt', description: 'Pints' },
-    { label: 'qt', value: 'qt', description: 'Quarts' },
-    { label: 'gal', value: 'gal', description: 'Gallons' }
-  ],
-  weight: [
-    { label: 'mg', value: 'mg', description: 'Milligrams' },
-    { label: 'g', value: 'g', description: 'Grams' },
-    { label: 'kg', value: 'kg', description: 'Kilograms' },
-    { label: 'oz', value: 'oz', description: 'Ounces' },
-    { label: 'lb', value: 'lb', description: 'Pounds' }
-  ],
-  energy: [
-    { label: 'kcal', value: 'kcal', description: 'Calories' },
-    { label: 'cal', value: 'cal', description: 'Calories (small c)' },
-    { label: 'kJ', value: 'kJ', description: 'Kilojoules' }
-  ],
-  money: [
-    { label: 'USD', value: 'USD', description: 'US Dollar ($)' },
-    { label: 'EUR', value: 'EUR', description: 'Euro (€)' },
-    { label: 'GBP', value: 'GBP', description: 'British Pound (£)' },
-    { label: 'JPY', value: 'JPY', description: 'Japanese Yen (¥)' },
-    { label: 'AUD', value: 'AUD', description: 'Australian Dollar (A$)' },
-    { label: 'CAD', value: 'CAD', description: 'Canadian Dollar (C$)' },
-    { label: 'INR', value: 'INR', description: 'Indian Rupee (₹)' },
-    { label: 'CNY', value: 'CNY', description: 'Chinese Yuan (¥)' }
-  ]
-};
-
 const measurementUnitOptions = computed(() => {
   if (measurementCategory.value === 'count') return [];
-  return measurementUnitsMap[measurementCategory.value] ?? [];
+  return habitMeasuredUnitCatalog[measurementCategory.value] ?? [];
 });
 
 // (moved below after options are declared)
@@ -1043,6 +991,8 @@ const isDuplicateTitleError = (error: any) =>
   <UModal
     v-model:open="modalOpen"
     size="lg"
+    :title="isEditMode ? 'Edit Habit' : 'New Habit'"
+    :description="isEditMode ? 'Update habit details and tracking settings.' : 'Create a habit and choose how progress should be tracked.'"
     :ui="{ overlay: 'z-[80]', content: 'max-w-2xl z-[90]' }"
   >
     <template #content>
