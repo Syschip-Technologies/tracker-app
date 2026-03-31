@@ -601,12 +601,14 @@ watch(renderedMediaItems, (items) => {
 
             <div
               v-if="bodyText"
-              class="relative pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
+              class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
             >
-              <p class="line-clamp-6">
+              <p class="line-clamp-6 text-justify">
                 {{ bodyText }}
               </p>
-              <div class="pointer-events-none absolute bottom-[-0.2rem] right-2 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">”</div>
+              <div class="pointer-events-none mt-0.5 flex justify-end">
+                <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">”</span>
+              </div>
             </div>
             <h3
               v-else-if="captionHeadline"
