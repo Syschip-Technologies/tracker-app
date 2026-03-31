@@ -86,13 +86,30 @@ const outlineClass = (v: DayColor) => {
 const canSaveQuickEntry = computed(() => {
   return props.summaryDraft.trim().length > 0 || props.draftColor !== 'neutral';
 });
+
+const activeMood = computed<DayColor>(() => {
+  if (props.draftColor !== 'neutral') return props.draftColor;
+  return props.journal.color;
+});
+
+const journalAccent = computed(() => {
+  if (activeMood.value === 'red') return 'var(--journal-red-bg)';
+  if (activeMood.value === 'yellow') return 'var(--journal-yellow-bg)';
+  if (activeMood.value === 'green') return 'var(--journal-green-bg)';
+  return 'var(--ui-bg-muted)';
+});
+
+const journalCardStyle = computed<Record<string, string>>(() => ({
+  '--home-journal-accent': journalAccent.value
+}));
 </script>
 
 <template>
   <UCard
+    :style="journalCardStyle"
     :ui="{
-      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
+      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--home-journal-accent)_14%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--home-journal-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_88%,var(--ui-bg-muted))_100%)] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--home-journal-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
   >

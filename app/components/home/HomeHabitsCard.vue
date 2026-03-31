@@ -154,12 +154,17 @@ const pillStyle = (key: SectionKey) => {
     color: sectionToneMap[key].textColor
   };
 };
+
+const habitsCardStyle = computed<Record<string, string>>(() => ({
+  '--home-habits-accent': props.summary.dueTodayCount === 0 ? 'var(--journal-green-bg)' : 'transparent'
+}));
 </script>
 
 <template>
   <UCard
+    :style="habitsCardStyle"
     :ui="{
-      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--ui-border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-bg)_90%,var(--ui-bg-muted))] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
+      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--home-habits-accent)_14%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--home-habits-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_88%,var(--ui-bg-muted))_100%)] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
