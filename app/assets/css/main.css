@@ -132,6 +132,14 @@
   --tracker-card-top-wash: color-mix(in srgb, white 58%, var(--tracker-card-bg));
   --tracker-card-tile-top-wash: color-mix(in srgb, white 64%, transparent);
   --tracker-card-bottom-wash: color-mix(in srgb, var(--ui-bg-muted) 18%, transparent);
+  --tracker-card-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
+  --tracker-card-inner-ring: color-mix(in srgb, var(--ui-border) 26%, transparent);
+  --tracker-card-neutral-glow: color-mix(in srgb, white 78%, transparent);
+  --tracker-card-neutral-sheen: color-mix(in srgb, white 42%, transparent);
+  --tracker-card-accent-top-strength: 12%;
+  --tracker-card-accent-bottom-strength: 8%;
+  --tracker-card-accent-top-target: white;
+  --tracker-card-accent-bottom-target: var(--ui-bg);
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
@@ -266,6 +274,14 @@
   --tracker-card-top-wash: color-mix(in srgb, white 8%, var(--tracker-card-bg));
   --tracker-card-tile-top-wash: color-mix(in srgb, white 6%, transparent);
   --tracker-card-bottom-wash: color-mix(in srgb, black 18%, transparent);
+  --tracker-card-border: color-mix(in srgb, var(--ui-border) 88%, transparent);
+  --tracker-card-inner-ring: color-mix(in srgb, white 9%, transparent);
+  --tracker-card-neutral-glow: color-mix(in srgb, white 16%, transparent);
+  --tracker-card-neutral-sheen: color-mix(in srgb, white 7%, transparent);
+  --tracker-card-accent-top-strength: 16%;
+  --tracker-card-accent-bottom-strength: 10%;
+  --tracker-card-accent-top-target: color-mix(in srgb, white 75%, var(--ui-bg));
+  --tracker-card-accent-bottom-target: color-mix(in srgb, var(--ui-bg-elevated) 70%, var(--ui-bg));
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
@@ -645,12 +661,15 @@ body {
 }
 
 .tracker-card-surface {
-  border-color: color-mix(in srgb, var(--ui-border) 78%, transparent);
-  background: linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 18%, color-mix(in srgb, var(--tracker-card-bg) 96%, var(--tracker-card-bottom-wash)) 100%);
+  border-color: var(--tracker-card-border);
+  background:
+    radial-gradient(140% 74% at 50% -12%, var(--tracker-card-neutral-glow) 0%, transparent 60%),
+    linear-gradient(145deg, var(--tracker-card-neutral-sheen) 0%, transparent 36%),
+    linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 20%, color-mix(in srgb, var(--tracker-card-bg) 96%, var(--tracker-card-bottom-wash)) 100%);
   box-shadow:
     var(--tracker-card-shadow),
     inset 0 1px 0 var(--tracker-card-highlight),
-    inset 0 0 0 1px color-mix(in srgb, var(--ui-border) 22%, transparent);
+    inset 0 0 0 1px var(--tracker-card-inner-ring);
 }
 
 .tracker-card-tile {
