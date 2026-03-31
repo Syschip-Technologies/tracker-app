@@ -380,14 +380,12 @@ function resetPhotoGridObserver() {
   }
   if (!open.value || !hasPhotos.value) return;
   const scrollEl = modalScrollEl.value;
-  const photoPanel = photoPanelEl.value;
-  if (!scrollEl || !photoPanel) return;
+  if (!scrollEl) return;
 
   photoGridObserver = new ResizeObserver(() => {
     schedulePhotoGridRecompute();
   });
   photoGridObserver.observe(scrollEl);
-  photoGridObserver.observe(photoPanel);
 }
 
 function primeMediaStateForOpen() {
