@@ -16,6 +16,9 @@ const mediaWidthPx = ref<number | null>(null);
 const mediaRatios = ref<Record<string, number>>({});
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
+const resurfacingContentHidden = ref(false);
+
+const supabaseUser = useSupabaseUser();
 
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
 const MIN_DUO_MEDIA_HEIGHT_PX = 220;
@@ -26,6 +29,18 @@ const hasMedia = computed(() => mediaItems.value.length > 0);
 const isTextFeature = computed(() => props.card.layout === 'text-feature');
 const isMilestoneFeature = computed(() => props.card.layout === 'milestone-feature');
 const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
+
+const resurfacingVisibilityStorageKey = computed(() => {
+  const user = supabaseUser.value as { id?: string | null; sub?: string | null } | null;
+  const userId = String(user?.id || user?.sub || '').trim() || 'anon';
+  return `tracker.home.resurfacing.visibility.${userId}`;
+});
+
+const contentBlurClass = computed(() => (
+  resurfacingContentHidden.value
+    ? 'pointer-events-none select-none blur-md'
+    : 'blur-0'
+));
 
 type PhotoLayoutMode = 'single' | 'duo-columns' | 'duo-stack' | 'duo-feature-left' | 'duo-feature-right';
 type PhotoPresentation = {
@@ -394,6 +409,65 @@ watch(renderedMediaItems, (items) => {
     slideshowIndex.value = items.length - 1;
   }
 });
+
+type ResurfacingVisibilityPreference = {
+  candidateKey: string;
+  hidden: boolean;
+};
+
+function readResurfacingVisibilityPreference(): ResurfacingVisibilityPreference | null {
+  if (!import.meta.client) return null;
+  try {
+    const raw = localStorage.getItem(resurfacingVisibilityStorageKey.value);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ResurfacingVisibilityPreference>;
+    if (typeof parsed.candidateKey !== 'string' || typeof parsed.hidden !== 'boolean') return null;
+    return {
+      candidateKey: parsed.candidateKey,
+      hidden: parsed.hidden
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeResurfacingVisibilityPreference(hidden: boolean) {
+  if (!import.meta.client) return;
+  try {
+    localStorage.setItem(
+      resurfacingVisibilityStorageKey.value,
+      JSON.stringify({
+        candidateKey: props.card.candidateKey,
+        hidden
+      } satisfies ResurfacingVisibilityPreference)
+    );
+  } catch {
+    // ignore local storage failures
+  }
+}
+
+function syncResurfacingVisibilityPreference() {
+  const persisted = readResurfacingVisibilityPreference();
+  if (persisted?.candidateKey === props.card.candidateKey) {
+    resurfacingContentHidden.value = persisted.hidden;
+    return;
+  }
+  resurfacingContentHidden.value = false;
+  writeResurfacingVisibilityPreference(false);
+}
+
+function toggleResurfacingContentVisibility() {
+  resurfacingContentHidden.value = !resurfacingContentHidden.value;
+  writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
+}
+
+watch(
+  [() => props.card.candidateKey, () => resurfacingVisibilityStorageKey.value],
+  () => {
+    syncResurfacingVisibilityPreference();
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -412,15 +486,26 @@ watch(renderedMediaItems, (items) => {
             <div class="flex min-h-6 items-center gap-1.5 self-center">
               <UIcon name="i-lucide-history" class="mr-1 size-4" />
               <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
-              <UButton
-                icon="i-lucide-arrow-up-right"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="rounded-full"
-                aria-label="Open resurfacing source"
-                @click="emit('openSource', card)"
-              />
+              <div class="ml-1 flex items-center gap-0.5">
+                <UButton
+                  :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full"
+                  :aria-label="resurfacingContentHidden ? 'Show On This Day content' : 'Hide On This Day content'"
+                  @click="toggleResurfacingContentVisibility"
+                />
+                <UButton
+                  icon="i-lucide-arrow-up-right"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full"
+                  aria-label="Open resurfacing source"
+                  @click="emit('openSource', card)"
+                />
+              </div>
             </div>
 
             <div
@@ -439,7 +524,7 @@ watch(renderedMediaItems, (items) => {
         </div>
       </template>
 
-      <article class="space-y-4">
+      <article class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
         <div
           v-if="hasMedia"
           ref="mediaFrame"
