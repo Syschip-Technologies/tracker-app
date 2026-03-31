@@ -606,7 +606,7 @@ watch(renderedMediaItems, (items) => {
               <p class="line-clamp-6 text-justify">
                 {{ bodyText }}
               </p>
-              <div class="pointer-events-none -mr-2 -mt-1 flex justify-end">
+              <div class="pointer-events-none -mr-5 -mt-1 -mb-2 flex justify-end">
                 <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">”</span>
               </div>
             </div>
