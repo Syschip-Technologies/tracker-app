@@ -136,9 +136,9 @@
   --tracker-card-inner-ring: color-mix(in srgb, var(--ui-border) 26%, transparent);
   --tracker-card-neutral-glow: color-mix(in srgb, white 78%, transparent);
   --tracker-card-neutral-sheen: color-mix(in srgb, white 42%, transparent);
-  --tracker-card-accent-top-strength: 12%;
-  --tracker-card-accent-bottom-strength: 8%;
-  --tracker-card-accent-top-target: white;
+  --tracker-card-accent-top-strength: 16%;
+  --tracker-card-accent-bottom-strength: 11%;
+  --tracker-card-accent-top-target: color-mix(in srgb, var(--ui-bg-elevated) 76%, var(--ui-bg));
   --tracker-card-accent-bottom-target: var(--ui-bg);
 
   /* Milestones canvas (light) */
@@ -270,18 +270,18 @@
   --tracker-card-tile-bg: var(--ui-bg);
   --tracker-card-shadow: 0 24px 44px -30px rgb(0 0 0 / 0.6), 0 14px 20px -18px rgb(0 0 0 / 0.32);
   --tracker-card-tile-shadow: 0 18px 32px -26px rgb(0 0 0 / 0.46), 0 10px 16px -14px rgb(0 0 0 / 0.26);
-  --tracker-card-highlight: color-mix(in srgb, white 10%, transparent);
-  --tracker-card-top-wash: color-mix(in srgb, white 8%, var(--tracker-card-bg));
-  --tracker-card-tile-top-wash: color-mix(in srgb, white 6%, transparent);
-  --tracker-card-bottom-wash: color-mix(in srgb, black 18%, transparent);
-  --tracker-card-border: color-mix(in srgb, var(--ui-border) 88%, transparent);
-  --tracker-card-inner-ring: color-mix(in srgb, white 9%, transparent);
-  --tracker-card-neutral-glow: color-mix(in srgb, white 16%, transparent);
-  --tracker-card-neutral-sheen: color-mix(in srgb, white 7%, transparent);
-  --tracker-card-accent-top-strength: 16%;
-  --tracker-card-accent-bottom-strength: 10%;
-  --tracker-card-accent-top-target: color-mix(in srgb, white 75%, var(--ui-bg));
-  --tracker-card-accent-bottom-target: color-mix(in srgb, var(--ui-bg-elevated) 70%, var(--ui-bg));
+  --tracker-card-highlight: color-mix(in srgb, var(--ui-color-neutral-300) 6%, transparent);
+  --tracker-card-top-wash: color-mix(in srgb, var(--ui-color-neutral-700) 34%, var(--tracker-card-bg));
+  --tracker-card-tile-top-wash: color-mix(in srgb, var(--ui-color-neutral-600) 18%, transparent);
+  --tracker-card-bottom-wash: color-mix(in srgb, black 22%, transparent);
+  --tracker-card-border: color-mix(in srgb, var(--ui-border) 92%, transparent);
+  --tracker-card-inner-ring: color-mix(in srgb, var(--ui-color-neutral-500) 16%, transparent);
+  --tracker-card-neutral-glow: color-mix(in srgb, var(--ui-color-neutral-500) 24%, transparent);
+  --tracker-card-neutral-sheen: color-mix(in srgb, black 34%, transparent);
+  --tracker-card-accent-top-strength: 21%;
+  --tracker-card-accent-bottom-strength: 14%;
+  --tracker-card-accent-top-target: transparent;
+  --tracker-card-accent-bottom-target: color-mix(in srgb, var(--ui-bg-elevated) 88%, var(--ui-bg));
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
