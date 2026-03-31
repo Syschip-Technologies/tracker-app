@@ -129,7 +129,9 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 });
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
-  '--resurface-accent': sourceTheme.value.accent
+  '--resurface-accent': sourceTheme.value.accent,
+  background: 'linear-gradient(180deg, color-mix(in srgb, var(--ui-bg) 94%, var(--resurface-accent) 4%) 0%, color-mix(in srgb, var(--ui-bg) 88%, var(--ui-bg-muted)) 100%)',
+  borderColor: 'color-mix(in srgb, var(--resurface-accent) 14%, var(--ui-border))'
 }));
 
 const captionHeadline = computed(() => {
@@ -399,7 +401,7 @@ watch(renderedMediaItems, (items) => {
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'group overflow-hidden rounded-[1.15rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--resurface-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_88%,var(--ui-bg-muted))_100%)] shadow-[0_14px_34px_rgb(15_23_42_/_0.05)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_24%,transparent)]',
+        root: 'tracker-card-surface group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
         header: 'relative px-5 py-4 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
