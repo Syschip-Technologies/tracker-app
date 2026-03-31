@@ -130,6 +130,7 @@ type PhaseStrokePath = {
   stroke: string;
   strokeWidth: number;
   interactive: boolean;
+  zIndex: number;
   tooltipX: number;
   tooltipY: number;
 };
@@ -280,7 +281,7 @@ const PHASE_TRANSITION_SEAL_OVERLAP_PX = 0;
 // Colored overlays can show a hairline background seam where adjacent bands only just touch.
 // Paint them slightly wider than the neutral rail and rely on the rail mask to clip overflow.
 const PHASE_COLOR_OVERDRAW_PX = 1.1;
-const PHASE_COLOR_MASK_OVERDRAW_PX = 1.1;
+const PHASE_COLOR_MASK_OVERDRAW_PX = 3;
 const PHASE_TRANSITION_MIN_RENDER_PX = 18;
 const PHASE_INLINE_FRAGMENT_MIN_PX = 8;
 // Allow rendering connectors even for tight clustered boundaries; the trim logic clamps and
@@ -599,6 +600,11 @@ function getPhaseCenter(
   const actualCenters = getLaneCenters(actualOrder);
   const directIndex = actualOrder.indexOf(phaseId);
   if (directIndex !== -1) return actualCenters[directIndex] ?? boundaryAnchor;
+
+  // When a phase starts or ends against a single-lane side, it should split from / merge into
+  // that single centerline rather than appearing from a ghost outer lane. This is the pill-exit
+  // case where the blue start and green end need to mirror the continuing blue transition.
+  if (actualOrder.length === 1) return boundaryAnchor;
 
   const unionIndex = unionOrder.indexOf(phaseId);
   if (unionIndex === -1) return boundaryAnchor;
@@ -1610,10 +1616,10 @@ function transitionTrimSpanPx(args: { localLenPx: number; dyPx: number; compact:
   if (local <= 0.01) return 0;
   const maxByLocal = Math.max(0, local * 0.48);
   if (args.compact) {
-    // Compact transitions still need a visibly smooth ramp; very short trims collapse into
-    // hard bumps. Use more of the available local span while staying under half the slice.
-    const base = Math.max(1.6, (local * 0.34) + (Math.abs(args.dyPx) * 0.16));
-    return clampNumber(base, 1.4, Math.min(5.5, maxByLocal));
+    // Keep compact transitions visibly smooth, but shorten the runway so tight 2->3 / 3->2
+    // clusters do not collapse into one swollen knot.
+    const base = Math.max(1.3, (local * 0.26) + (Math.abs(args.dyPx) * 0.12));
+    return clampNumber(base, 1.1, Math.min(4.4, maxByLocal));
   }
   const dy = Math.abs(args.dyPx);
   // Longer vertical re-centering needs more runway to feel "flowy".
@@ -1966,7 +1972,7 @@ function movePointAlong(point: BezierPoint, tangent: BezierPoint, distance: numb
 	  // control points at ~1/3 of the connector length (classic cubic smoothstep). This avoids the
 	  // diagonal/pipe-like look when boundaries cluster tightly.
 	  const idealSpan = args.compact
-	    ? (travel * 0.38)
+	    ? (travel * 0.28)
 	    : (dy <= (PHASE_PIPE_HEIGHT_PX * 0.75) ? (travel * 0.32) : (travel * 0.45));
 	  // Allow longer control spans for smoother curvature; clamp to avoid loops on very short travel.
 	  const spanPx = clampNumber(Math.max(args.suggestedSpanPx, idealSpan, minSpan), 0.5, Math.max(0.6, travel * 0.75));
@@ -2459,10 +2465,15 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       main: { parts: [], pen: null },
       overlay: { parts: [], pen: null }
     };
+    const layerDepth: Record<CenterlinePrimitiveLayer, { ySum: number; count: number }> = {
+      under: { ySum: 0, count: 0 },
+      main: { ySum: 0, count: 0 },
+      overlay: { ySum: 0, count: 0 }
+    };
     // Slightly larger join tolerance so tiny float drift at arc/bridge seams doesn't force a new
     // subpath (which creates visible caps/gaps at the join).
     const JOIN_EPS = 2.5;
-    const strokeWidth = interactive ? (PHASE_PIPE_HEIGHT_PX + PHASE_COLOR_OVERDRAW_PX) : PHASE_PIPE_HEIGHT_PX;
+    const strokeWidth = PHASE_PIPE_HEIGHT_PX;
     const terminalCapInsetPx = PHASE_OVERLAY_LINECAP === 'round' ? (strokeWidth / 2) : 0;
 
     const appendLineToLayer = (
@@ -2479,6 +2490,60 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       }
       state.parts.push(`L ${endPoint.x} ${endPoint.y}`);
       state.pen = endPoint;
+      layerDepth[layer].ySum += (startPoint.y + endPoint.y) / 2;
+      layerDepth[layer].count += 1;
+    };
+
+    const appendSmoothPointsToLayer = (
+      layer: CenterlinePrimitiveLayer,
+      points: BezierPoint[]
+    ) => {
+      const simplifyPoints = (rawPoints: BezierPoint[]) => {
+        if (rawPoints.length <= 2) return rawPoints;
+        const out: BezierPoint[] = [rawPoints[0]!];
+        for (let index = 1; index < rawPoints.length - 1; index += 1) {
+          const prev = out[out.length - 1]!;
+          const current = rawPoints[index]!;
+          const next = rawPoints[index + 1]!;
+          const dx = next.x - prev.x;
+          const dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy);
+          if (len <= 0.01) continue;
+          const distance = Math.abs(((current.x - prev.x) * dy) - ((current.y - prev.y) * dx)) / len;
+          const nearPrev = Math.hypot(current.x - prev.x, current.y - prev.y) < 2.8;
+          const nearNext = Math.hypot(next.x - current.x, next.y - current.y) < 2.8;
+          if (distance < 0.22 && (nearPrev || nearNext || Math.abs(dy) < 0.14 || Math.abs(dx) < 0.14)) continue;
+          out.push(current);
+        }
+        out.push(rawPoints[rawPoints.length - 1]!);
+        return out;
+      };
+
+      const smoothPoints = simplifyPoints(points);
+      if (smoothPoints.length < 2) return;
+      if (smoothPoints.length === 2) {
+        appendLineToLayer(layer, smoothPoints[0]!, smoothPoints[1]!);
+        return;
+      }
+      for (let index = 0; index < smoothPoints.length - 1; index += 1) {
+        const prev = smoothPoints[Math.max(0, index - 1)]!;
+        const start = smoothPoints[index]!;
+        const end = smoothPoints[index + 1]!;
+        const next = smoothPoints[Math.min(smoothPoints.length - 1, index + 2)]!;
+        const curve = {
+          p0: start,
+          p1: {
+            x: start.x + ((end.x - prev.x) / 6),
+            y: start.y + ((end.y - prev.y) / 6)
+          },
+          p2: {
+            x: end.x - ((next.x - start.x) / 6),
+            y: end.y - ((next.y - start.y) / 6)
+          },
+          p3: end
+        } satisfies CubicBezier;
+        appendCubicToLayer(layer, curve);
+      }
     };
 
     const appendCubicToLayer = (
@@ -2506,6 +2571,8 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       }
       state.parts.push(`C ${trimmedCurve.p1.x} ${trimmedCurve.p1.y}, ${trimmedCurve.p2.x} ${trimmedCurve.p2.y}, ${trimmedCurve.p3.x} ${trimmedCurve.p3.y}`);
       state.pen = trimmedCurve.p3;
+      layerDepth[layer].ySum += (trimmedCurve.p0.y + trimmedCurve.p1.y + trimmedCurve.p2.y + trimmedCurve.p3.y) / 4;
+      layerDepth[layer].count += 1;
     };
 
     const appendCurveFraction = (
@@ -2539,6 +2606,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
       const turnTickX = turnMidY != null
         ? (row.direction === 'ltr' ? flowEndX.value : flowStartX.value) + (dirSign * TURN_RADIUS_PX)
         : null;
+      let compactTurnClusterRowStartSliceIndex = -1;
 
       const appendTurnArcSlices = () => {
         if (!turnYear || turnMidY == null || turnTickX == null || !nextRow) return;
@@ -2624,6 +2692,8 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           curve: CubicBezier;
           overlay: boolean;
           kind: 'continuation' | 'start' | 'end';
+          compact: boolean;
+          edge?: 'start' | 'end';
         };
 	        type ArcBoundaryMeta = {
 	          entryIndex: number;
@@ -2727,6 +2797,80 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          });
 	        }
 
+        const suppressedArcBridgeIndices = new Set<number>();
+        const compactArcMetas = boundaryMetas
+          .filter((meta) => meta.compact)
+          .sort((left, right) => left.entryIndex - right.entryIndex);
+        const compactArcClusters: ArcBoundaryMeta[][] = [];
+        compactArcMetas.forEach((meta) => {
+          const previousCluster = compactArcClusters[compactArcClusters.length - 1];
+          const previousMeta = previousCluster?.[previousCluster.length - 1] ?? null;
+          if (!previousCluster || !previousMeta || meta.entryIndex > previousMeta.entryIndex + 1) {
+            compactArcClusters.push([meta]);
+            return;
+          }
+          previousCluster.push(meta);
+        });
+        compactArcClusters.forEach((cluster) => {
+          if (cluster.length < 2) return;
+          cluster.forEach((meta) => {
+            if (meta.kind === 'continuation') return;
+            suppressedArcBridgeIndices.add(meta.entryIndex);
+            if (meta.leftPresent) endTrimByIndex[meta.entryIndex] = 0;
+            if (meta.rightPresent) startTrimByIndex[meta.entryIndex + 1] = 0;
+          });
+        });
+
+        const rowTailActual = actualPipeIds(rowTailIds);
+        const startCompactBoundaryIndices: number[] = [];
+        for (let entryIndex = 0; entryIndex < arcEntries.length - 1; entryIndex += 1) {
+          const leftActual = actualPipeIds(arcEntries[entryIndex]!.ids);
+          const rightActual = actualPipeIds(arcEntries[entryIndex + 1]!.ids);
+          const setChanges = leftActual.length !== rightActual.length
+            || leftActual.some((id, index) => id !== rightActual[index]);
+          if (!setChanges) {
+            if (entryIndex === 0) continue;
+            break;
+          }
+          const leftCurve = arcEntries[entryIndex]!.curveForOffset(0);
+          const rightCurve = arcEntries[entryIndex + 1]!.curveForOffset(0);
+          const leftLen = Math.max(1, cubicApproxLength(leftCurve)) * Math.max(0, arcEntries[entryIndex]!.endFrac - arcEntries[entryIndex]!.startFrac);
+          const rightLen = Math.max(1, cubicApproxLength(rightCurve)) * Math.max(0, arcEntries[entryIndex + 1]!.endFrac - arcEntries[entryIndex + 1]!.startFrac);
+          const localLenPx = leftLen + rightLen;
+          if (localLenPx >= PHASE_TRANSITION_MIN_RENDER_PX) {
+            if (entryIndex === 0) continue;
+            break;
+          }
+          if (entryIndex > 0 && entryIndex !== (startCompactBoundaryIndices[startCompactBoundaryIndices.length - 1]! + 1)) break;
+          startCompactBoundaryIndices.push(entryIndex);
+        }
+        const startCompactClusterEndEntryIndex = startCompactBoundaryIndices.length
+          ? (startCompactBoundaryIndices[startCompactBoundaryIndices.length - 1]! + 1)
+          : -1;
+        const nextRowStartCompactBoundaryIndices: number[] = [];
+        if (nextRowSlices && nextRowSlices.length > 1) {
+          for (let sliceIndex = 0; sliceIndex < nextRowSlices.length - 1; sliceIndex += 1) {
+            const leftSlice = nextRowSlices[sliceIndex]!;
+            const rightSlice = nextRowSlices[sliceIndex + 1]!;
+            const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
+            const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
+            const setChanges = leftActual.length !== rightActual.length
+              || leftActual.some((id, index) => id !== rightActual[index]);
+            if (!setChanges) {
+              if (sliceIndex === 0) continue;
+              break;
+            }
+            const localLenPx = Math.abs(leftSlice.right - leftSlice.left) + Math.abs(rightSlice.right - rightSlice.left);
+            if (localLenPx >= PHASE_TRANSITION_MIN_RENDER_PX) {
+              if (sliceIndex === 0) continue;
+              break;
+            }
+            if (sliceIndex > 0 && sliceIndex !== (nextRowStartCompactBoundaryIndices[nextRowStartCompactBoundaryIndices.length - 1]! + 1)) break;
+            nextRowStartCompactBoundaryIndices.push(sliceIndex);
+          }
+        }
+        const hasCompactNextRowStartCluster = nextRowStartCompactBoundaryIndices.length > 0;
+
         for (let entryIndex = 0; entryIndex < arcEntries.length; entryIndex += 1) {
           const entry = arcEntries[entryIndex]!;
           const laneIndex = entry.ids.indexOf(phaseId);
@@ -2773,6 +2917,280 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         })();
         const nextRowFirstSlice = nextRowSlices?.[0] ?? null;
 
+        const renderCompactStartCluster = () => {
+          if (!lastNonZeroSlice || startCompactClusterEndEntryIndex < 0) return false;
+
+          const clusterEntries = arcEntries.slice(0, startCompactClusterEndEntryIndex + 1);
+          if (!clusterEntries.length) return false;
+
+          const rowActual = actualPipeIds(pipeIdsForSlice(lastNonZeroSlice));
+          const includeRowTail = compactRowEndStartSliceIndex >= 0;
+          const rowClusterStartIndex = includeRowTail
+            ? Math.max(0, compactRowEndStartSliceIndex - 1)
+            : -1;
+          const clusterRowSlices = includeRowTail ? slices.slice(rowClusterStartIndex) : [];
+          const rowStartPosBySliceIndex = clusterRowSlices.map((slice) => (((row.direction === 'ltr' ? slice.left : slice.right) - rowEdgeX) * dirSign));
+          const rowEndPosBySliceIndex = clusterRowSlices.map((slice) => (((row.direction === 'ltr' ? slice.right : slice.left) - rowEdgeX) * dirSign));
+          const rowActualBySliceIndex = clusterRowSlices.map((slice) => actualPipeIds(pipeIdsForSlice(slice)));
+          const clusterOrder = clusterEntries.reduce(
+            (order, entry) => transitionPhaseOrder(order, actualPipeIds(entry.ids)),
+            [...rowActual]
+          );
+          if (!clusterOrder.includes(phaseId)) return false;
+
+          type LocalPhaseEvent = {
+            boundaryPos: number;
+            startPos: number;
+            endPos: number;
+            leftPresent: boolean;
+            rightPresent: boolean;
+            leftCenter: number;
+            rightCenter: number;
+          };
+
+          const entryStarts: number[] = [];
+          const entryEnds: number[] = [];
+          let cursorPos = 0;
+          for (const entry of clusterEntries) {
+            entryStarts.push(cursorPos);
+            const curve = entry.curveForOffset(0);
+            const segLen = Math.max(1, cubicApproxLength(curve)) * Math.max(0, entry.endFrac - entry.startFrac);
+            cursorPos += segLen;
+            entryEnds.push(cursorPos);
+          }
+          const clusterEndPos = cursorPos;
+          if (clusterEndPos <= 0.5) return false;
+
+          const evalProjectedOffsets = (phaseOffsets: Map<string, number>) => {
+            const activeOrder = clusterOrder.filter((id) => phaseOffsets.has(id));
+            if (activeOrder.length <= 1) return phaseOffsets;
+            const midIndex = (activeOrder.length - 1) / 2;
+            const anchorOffset = Number.isInteger(midIndex)
+              ? (phaseOffsets.get(activeOrder[midIndex]!) ?? 0)
+              : (((phaseOffsets.get(activeOrder[Math.floor(midIndex)]!) ?? 0) + (phaseOffsets.get(activeOrder[Math.ceil(midIndex)]!) ?? 0)) / 2);
+            const base = anchorOffset - (midIndex * PHASE_PIPE_HEIGHT_PX);
+            const projected = new Map<string, number>();
+            activeOrder.forEach((id, index) => projected.set(id, base + (index * PHASE_PIPE_HEIGHT_PX)));
+            return projected;
+          };
+
+          const evalBounded = (xs: number[], ys: number[], x: number) => {
+            if (xs.length === 0) return 0;
+            if (x <= xs[0]!) return ys[0]!;
+            if (x >= xs[xs.length - 1]!) return ys[ys.length - 1]!;
+            for (let index = 1; index < xs.length; index += 1) {
+              if (x <= xs[index]!) {
+                const span = Math.max(1e-6, xs[index]! - xs[index - 1]!);
+                const t = (x - xs[index - 1]!) / span;
+                const smooth = t * t * (3 - (2 * t));
+                return ys[index - 1]! + ((ys[index]! - ys[index - 1]!) * smooth);
+              }
+            }
+            return ys[ys.length - 1]!;
+          };
+
+          const phaseData = new Map<string, { startPos: number; endPos: number; xs: number[]; ys: number[] }>();
+          clusterOrder.forEach((clusterPhaseId) => {
+            const anchors = new Map<number, number>();
+            const events: LocalPhaseEvent[] = [];
+
+            const firstActual = actualPipeIds(clusterEntries[0]!.ids);
+            const rowUnion = transitionPhaseOrder(rowActual, firstActual);
+            if (rowUnion.includes(clusterPhaseId)) {
+              const rowCenter = getPhaseCenter('left', clusterPhaseId, rowUnion, rowActual, 0);
+              anchors.set(0, rowCenter);
+            }
+
+            clusterRowSlices.forEach((_, localIndex) => {
+              const actual = rowActualBySliceIndex[localIndex] ?? [];
+              const laneIndex = actual.indexOf(clusterPhaseId);
+              if (laneIndex === -1) return;
+              const centers = getLaneCenters(actual);
+              const center = centers[laneIndex] ?? 0;
+              const startPos = rowStartPosBySliceIndex[localIndex] ?? 0;
+              const endPos = rowEndPosBySliceIndex[localIndex] ?? 0;
+              const midPos = (startPos + endPos) / 2;
+              const width = Math.abs(endPos - startPos);
+              if (localIndex === 0 || width >= (PHASE_PIPE_HEIGHT_PX * 2)) {
+                anchors.set(midPos, center);
+              }
+            });
+
+            compactRowEndBoundaryMetas.forEach((meta) => {
+              const leftSlice = slices[meta.sliceIndex]!;
+              const rightSlice = slices[meta.sliceIndex + 1]!;
+              const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
+              const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
+              const unionOrder = transitionPhaseOrder(leftActual, rightActual);
+              if (!unionOrder.includes(clusterPhaseId)) return;
+              const leftPresent = leftActual.includes(clusterPhaseId);
+              const rightPresent = rightActual.includes(clusterPhaseId);
+              if (!leftPresent && !rightPresent) return;
+              const boundaryPos = (meta.boundaryX - rowEdgeX) * dirSign;
+              const leftCenter = getPhaseCenter('left', clusterPhaseId, unionOrder, leftActual, 0);
+              const rightCenter = getPhaseCenter('right', clusterPhaseId, unionOrder, rightActual, 0);
+              anchors.set(boundaryPos, (leftCenter + rightCenter) / 2);
+            });
+
+            for (let entryIndex = 0; entryIndex < clusterEntries.length - 1; entryIndex += 1) {
+              const leftActual = actualPipeIds(clusterEntries[entryIndex]!.ids);
+              const rightActual = actualPipeIds(clusterEntries[entryIndex + 1]!.ids);
+              const unionOrder = transitionPhaseOrder(leftActual, rightActual);
+              if (!unionOrder.includes(clusterPhaseId)) continue;
+              const leftPresent = leftActual.includes(clusterPhaseId);
+              const rightPresent = rightActual.includes(clusterPhaseId);
+              if (!leftPresent && !rightPresent) continue;
+
+              const leftCenter = getPhaseCenter('left', clusterPhaseId, unionOrder, leftActual, 0);
+              const rightCenter = getPhaseCenter('right', clusterPhaseId, unionOrder, rightActual, 0);
+              if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) continue;
+
+              const boundaryPos = entryEnds[entryIndex]!;
+              const localLenPx = (entryEnds[entryIndex]! - entryStarts[entryIndex]!) + (entryEnds[entryIndex + 1]! - entryStarts[entryIndex + 1]!);
+              const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
+              const spanPx = transitionTrimSpanPx({
+                localLenPx,
+                dyPx: rightCenter - leftCenter,
+                compact
+              });
+              events.push({
+                boundaryPos,
+                startPos: clampNumber(boundaryPos - spanPx, 0, boundaryPos),
+                endPos: clampNumber(boundaryPos + spanPx, boundaryPos, clusterEndPos),
+                leftPresent,
+                rightPresent,
+                leftCenter,
+                rightCenter
+              });
+              anchors.set(boundaryPos, (leftCenter + rightCenter) / 2);
+            }
+
+            const presentEntryIndices = clusterEntries
+              .map((entry, index) => (actualPipeIds(entry.ids).includes(clusterPhaseId) ? index : -1))
+              .filter((index) => index >= 0);
+
+            if (!presentEntryIndices.length && !events.length) return;
+
+            const firstPresentIndex = presentEntryIndices[0] ?? -1;
+            const lastPresentIndex = presentEntryIndices[presentEntryIndices.length - 1] ?? -1;
+            let startPos = Math.min(
+              events[0]?.startPos ?? Number.POSITIVE_INFINITY,
+              firstPresentIndex >= 0 ? entryStarts[firstPresentIndex]! : Number.POSITIVE_INFINITY
+            );
+            let endPos = Math.max(
+              events[events.length - 1]?.endPos ?? Number.NEGATIVE_INFINITY,
+              lastPresentIndex >= 0 ? entryEnds[lastPresentIndex]! : Number.NEGATIVE_INFINITY
+            );
+            clusterRowSlices.forEach((_, localIndex) => {
+              const actual = rowActualBySliceIndex[localIndex] ?? [];
+              if (!actual.includes(clusterPhaseId)) return;
+              startPos = Math.min(startPos, rowStartPosBySliceIndex[localIndex] ?? 0);
+              endPos = Math.max(endPos, rowEndPosBySliceIndex[localIndex] ?? 0);
+            });
+            if (!Number.isFinite(startPos) || !Number.isFinite(endPos) || endPos <= startPos + 0.01) return;
+
+            if (firstPresentIndex >= 0) {
+              const firstCenters = getLaneCenters(actualPipeIds(clusterEntries[firstPresentIndex]!.ids));
+              const firstLaneIndex = actualPipeIds(clusterEntries[firstPresentIndex]!.ids).indexOf(clusterPhaseId);
+              anchors.set(startPos, firstCenters[firstLaneIndex] ?? 0);
+            }
+            if (lastPresentIndex >= 0) {
+              const lastCenters = getLaneCenters(actualPipeIds(clusterEntries[lastPresentIndex]!.ids));
+              const lastLaneIndex = actualPipeIds(clusterEntries[lastPresentIndex]!.ids).indexOf(clusterPhaseId);
+              anchors.set(endPos, lastCenters[lastLaneIndex] ?? 0);
+            }
+            if (firstPresentIndex === -1 && events.length > 0) {
+              const firstEvent = events[0]!;
+              const fallbackStartCenter = firstEvent.rightPresent ? firstEvent.rightCenter : firstEvent.leftCenter;
+              const fallbackEndCenter = events[events.length - 1]!.leftPresent
+                ? events[events.length - 1]!.leftCenter
+                : events[events.length - 1]!.rightCenter;
+              anchors.set(startPos, fallbackStartCenter);
+              anchors.set(endPos, fallbackEndCenter);
+            }
+
+            presentEntryIndices.forEach((entryIndex) => {
+              const midPos = (entryStarts[entryIndex]! + entryEnds[entryIndex]!) / 2;
+              if ((entryEnds[entryIndex]! - entryStarts[entryIndex]!) < (PHASE_PIPE_HEIGHT_PX * 1.8)) return;
+              const actual = actualPipeIds(clusterEntries[entryIndex]!.ids);
+              const laneIndex = actual.indexOf(clusterPhaseId);
+              const centers = getLaneCenters(actual);
+              anchors.set(midPos, centers[laneIndex] ?? 0);
+            });
+
+            const sortedAnchors = [...anchors.entries()]
+              .sort((left, right) => left[0] - right[0])
+              .filter((entry, index, arr) => index === 0 || Math.abs(entry[0] - arr[index - 1]![0]) > 0.01);
+            if (sortedAnchors.length < 2) return;
+
+            phaseData.set(clusterPhaseId, {
+              startPos,
+              endPos,
+              xs: sortedAnchors.map(([x]) => x),
+              ys: sortedAnchors.map(([, y]) => y)
+            });
+          });
+
+          const currentPhase = phaseData.get(phaseId);
+          if (!currentPhase) return false;
+
+          const clusterPoints: BezierPoint[] = [];
+          const stepCount = Math.max(8, Math.ceil((currentPhase.endPos - currentPhase.startPos) / 0.8));
+          for (let step = 0; step <= stepCount; step += 1) {
+            const pos = currentPhase.startPos + (((currentPhase.endPos - currentPhase.startPos) * step) / stepCount);
+            const rawOffsets = new Map<string, number>();
+            phaseData.forEach((data, clusterPhaseId) => {
+              if (pos < data.startPos - 0.01 || pos > data.endPos + 0.01) return;
+              rawOffsets.set(clusterPhaseId, evalBounded(data.xs, data.ys, pos));
+            });
+            const projectedOffsets = evalProjectedOffsets(rawOffsets);
+            const offset = projectedOffsets.get(phaseId);
+            if (offset == null) continue;
+
+            if (pos < -0.01) {
+              clusterPoints.push({
+                x: rowEdgeX + (dirSign * pos),
+                y: row.centerY + PIPE_RENDER_NUDGE_PX + offset
+              });
+              continue;
+            }
+
+            if (pos <= 0.01) {
+              clusterPoints.push({
+                x: rowEdgeX,
+                y: row.centerY + PIPE_RENDER_NUDGE_PX + offset
+              });
+              continue;
+            }
+
+            let entryIndex = clusterEntries.length - 1;
+            for (let index = 0; index < clusterEntries.length; index += 1) {
+              if (pos <= entryEnds[index]! + 0.01) {
+                entryIndex = index;
+                break;
+              }
+            }
+            const entry = clusterEntries[entryIndex]!;
+            const startPosForEntry = entryStarts[entryIndex]!;
+            const endPosForEntry = entryEnds[entryIndex]!;
+            const localFrac = endPosForEntry <= startPosForEntry + 0.01
+              ? entry.endFrac
+              : (entry.startFrac + (((entry.endFrac - entry.startFrac) * (pos - startPosForEntry)) / (endPosForEntry - startPosForEntry)));
+            const curve = entry.curveForOffset(offset);
+            const curveT = cubicLengthFractions(curve, clampNumber(localFrac, entry.startFrac, entry.endFrac));
+            const point = cubicPoint(curve, curveT);
+            clusterPoints.push({
+              x: point.x,
+              y: point.y
+            });
+          }
+
+          if (clusterPoints.length < 2) return false;
+          if (includeRowTail) compactTurnClusterRowStartSliceIndex = rowClusterStartIndex;
+          appendSmoothPointsToLayer('main', clusterPoints);
+          return true;
+        };
+
 	        const pushArcEdgeBridge = (args: {
 	          leftActual: string[];
 	          rightActual: string[];
@@ -2810,7 +3228,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          // Keep same-phase stroke segments perfectly continuous across boundaries even when
 	          // connectors are painted in a different z-layer. Overlap the connector into the
 	          // present-side segments by a tiny amount so we don't get 1px holes at joins.
-		          const seamOverlapPx = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+		          const seamOverlapPx = args.compact ? 0.08 : PHASE_TRANSITION_SEAM_OVERLAP_PX;
 		          const startOverlapPx = leftPresent ? seamOverlapPx : 0;
 		          const endOverlapPx = rightPresent ? seamOverlapPx : 0;
 		          const startPoint = snapHalfPxPoint(offsetPointAlongTangent(args.leftPoint, args.leftTangent, -startOverlapPx));
@@ -2826,11 +3244,15 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	              args.compact
 	            ),
 	            overlay: kind === 'continuation',
-	            kind
+	            kind,
+              compact: args.compact,
+              edge: args.arcTrimSide
 	          });
 	        };
 
-        if (lastNonZeroSlice && arcEntries.length > 0) {
+        const renderedCompactStartCluster = renderCompactStartCluster();
+
+        if (lastNonZeroSlice && arcEntries.length > 0 && !renderedCompactStartCluster) {
           const leftActual = actualPipeIds(pipeIdsForSlice(lastNonZeroSlice));
           const rightActual = actualPipeIds(arcEntries[0]!.ids);
           const order = transitionPhaseOrder(leftActual, rightActual);
@@ -2957,14 +3379,14 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          } = meta;
 	          const leftEdge = !leftPresent
 	            ? clampNumber(
-	                boundaryFrac - ((startTrimByIndex[entryIndex + 1] ?? 0) * PHASE_TRANSITION_TAIL_FRACTION),
+	                boundaryFrac - (startTrimByIndex[entryIndex + 1] ?? 0),
 	                leftEntry.startFrac,
 	                leftEntry.endFrac
 	              )
 	            : clampNumber(leftEntry.endFrac - (endTrimByIndex[entryIndex] ?? 0), leftEntry.startFrac, leftEntry.endFrac);
 	          const rightEdge = !rightPresent
 	            ? clampNumber(
-	                boundaryFrac + ((endTrimByIndex[entryIndex] ?? 0) * PHASE_TRANSITION_TAIL_FRACTION),
+	                boundaryFrac + (endTrimByIndex[entryIndex] ?? 0),
 	                rightEntry.startFrac,
 	                rightEntry.endFrac
 	              )
@@ -2981,7 +3403,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          const leftTangent = cubicTangentUnit(leftCurve, leftEdgeT);
 	          const rightTangent = cubicTangentUnit(rightCurve, rightEdgeT);
 	          // Overlap connectors slightly into the neighboring arc segments to avoid AA seams.
-	          const seamOverlapPx = PHASE_TRANSITION_SEAM_OVERLAP_PX;
+	          const seamOverlapPx = compact ? 0.08 : PHASE_TRANSITION_SEAM_OVERLAP_PX;
 	          const startOverlapPx = leftPresent ? seamOverlapPx : 0;
 	          const endOverlapPx = rightPresent ? seamOverlapPx : 0;
 	          const startPoint = snapHalfPxPoint(offsetPointAlongTangent(leftPoint, leftTangent, -startOverlapPx));
@@ -2989,11 +3411,13 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	          boundaryBridges[entryIndex] = {
 	            curve: buildCenterlineTransition(startPoint, endPoint, leftTangent, rightTangent, spanPx, compact),
 	            overlay: kind === 'continuation',
-	            kind
+	            kind,
+              compact
 	          };
         }
 
         for (let entryIndex = 0; entryIndex < arcEntries.length; entryIndex += 1) {
+          if (renderedCompactStartCluster && entryIndex <= startCompactClusterEndEntryIndex) continue;
 	          const entry = arcEntries[entryIndex]!;
 	          const laneIndex = entry.ids.indexOf(phaseId);
 	          if (laneIndex !== -1) {
@@ -3032,21 +3456,38 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	            }
 	          }
 
-          const bridge = boundaryBridges[entryIndex] ?? null;
-          if (bridge) {
-            appendCubicToLayer(bridge.overlay ? 'overlay' : 'under', bridge.curve, {
+        const bridge = boundaryBridges[entryIndex] ?? null;
+        if (renderedCompactStartCluster && entryIndex <= (startCompactClusterEndEntryIndex - 1)) continue;
+        if (bridge && !suppressedArcBridgeIndices.has(entryIndex)) {
+          const bridgeLayer = bridge.compact && bridge.kind !== 'continuation'
+            ? 'main'
+            : (bridge.overlay ? 'overlay' : 'under');
+          appendCubicToLayer(
+            bridgeLayer,
+            bridge.curve,
+            {
               roundStart: bridge.kind === 'start',
               roundEnd: bridge.kind === 'end'
-            });
-          }
+            }
+          );
         }
+      }
 
-        for (const bridge of arcEdgeBridges) {
-          appendCubicToLayer(bridge.overlay ? 'overlay' : 'under', bridge.curve, {
+      for (const bridge of arcEdgeBridges) {
+        if (renderedCompactStartCluster) continue;
+        if (bridge.edge === 'end' && hasCompactNextRowStartCluster && bridge.kind !== 'continuation') continue;
+        const bridgeLayer = bridge.compact && bridge.kind !== 'continuation'
+          ? 'main'
+          : (bridge.overlay ? 'overlay' : 'under');
+        appendCubicToLayer(
+          bridgeLayer,
+          bridge.curve,
+          {
             roundStart: bridge.kind === 'start',
             roundEnd: bridge.kind === 'end'
-          });
-        }
+          }
+        );
+      }
       };
 
       type RowBoundaryBridge = {
@@ -3117,6 +3558,28 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 
 	      const yBySliceIndex = slices.map((slice) => phaseCenterYForSlice(row, slice, phaseId));
 
+        const compactRowEndBoundaryMetas: RowBoundaryMeta[] = [];
+        const sortedRowBoundaryMetasDesc = [...rowBoundaryMetas].sort((left, right) => right.sliceIndex - left.sliceIndex);
+        for (const meta of sortedRowBoundaryMetasDesc) {
+          const expectedIndex = slices.length - 2 - compactRowEndBoundaryMetas.length;
+          if (meta.sliceIndex !== expectedIndex) break;
+          if (!meta.compact) break;
+          compactRowEndBoundaryMetas.unshift(meta);
+        }
+        const compactRowEndStartSliceIndex = compactRowEndBoundaryMetas.length
+          ? compactRowEndBoundaryMetas[0]!.sliceIndex
+          : -1;
+        const compactRowStartBoundaryMetas: RowBoundaryMeta[] = [];
+        for (const meta of rowBoundaryMetas) {
+          const expectedIndex = compactRowStartBoundaryMetas.length;
+          if (meta.sliceIndex !== expectedIndex) break;
+          if (!meta.compact) break;
+          compactRowStartBoundaryMetas.push(meta);
+        }
+        const compactRowStartEndSliceIndex = compactRowStartBoundaryMetas.length
+          ? (compactRowStartBoundaryMetas[compactRowStartBoundaryMetas.length - 1]!.sliceIndex + 1)
+          : -1;
+
 	      for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
 	        const slice = slices[sliceIndex]!;
 	        const y = yBySliceIndex[sliceIndex] ?? null;
@@ -3157,14 +3620,13 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 	      for (const meta of rowBoundaryMetas) {
 	        const leftTrimPx = rowEndTrimPx[meta.sliceIndex] ?? 0;
 	        const rightTrimPx = rowStartTrimPx[meta.sliceIndex + 1] ?? 0;
-	        const leftTailPx = !meta.leftPresent
-	          ? (rightTrimPx * PHASE_TRANSITION_TAIL_FRACTION)
-	          : 0;
-	        const rightTailPx = !meta.rightPresent
-	          ? (leftTrimPx * PHASE_TRANSITION_TAIL_FRACTION)
-	          : 0;
+	        // Keep linear start/end transitions horizontally symmetric around the boundary.
+	        // Using a shortened tail for the disappearing/appearing side is what makes the
+	        // pill-exit green termination and blue start look lopsided.
+	        const leftTailPx = !meta.leftPresent ? rightTrimPx : 0;
+	        const rightTailPx = !meta.rightPresent ? leftTrimPx : 0;
 	        const leftPointRaw = {
-	          x: meta.boundaryX - (dirSign * (meta.leftPresent ? leftTrimPx : -leftTailPx)),
+	          x: meta.boundaryX - (dirSign * (meta.leftPresent ? leftTrimPx : leftTailPx)),
 	          y: row.centerY + PIPE_RENDER_NUDGE_PX + meta.leftCenter
 	        };
 	        const rightPointRaw = {
@@ -3197,7 +3659,315 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         };
       }
 
+        const renderCompactRowEndCluster = () => {
+          if (compactRowEndStartSliceIndex < 0) return false;
+          const clusterSlices = slices.slice(compactRowEndStartSliceIndex);
+          if (clusterSlices.length < 2) return false;
+
+          let clusterOrder = clusterSlices.reduce(
+            (order, slice) => transitionPhaseOrder(order, actualPipeIds(pipeIdsForSlice(slice))),
+            [] as string[]
+          );
+          compactRowEndBoundaryMetas.forEach((meta) => {
+            const leftSlice = slices[meta.sliceIndex]!;
+            const rightSlice = slices[meta.sliceIndex + 1]!;
+            const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
+            const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
+            clusterOrder = transitionPhaseOrder(clusterOrder, transitionPhaseOrder(leftActual, rightActual));
+          });
+          if (!clusterOrder.includes(phaseId)) return false;
+
+          const anchors = new Map<number, number>();
+          clusterSlices.forEach((slice, localIndex) => {
+            const actual = actualPipeIds(pipeIdsForSlice(slice));
+            const laneIndex = actual.indexOf(phaseId);
+            if (laneIndex === -1) return;
+            const centers = getLaneCenters(actual);
+            const center = centers[laneIndex] ?? 0;
+            const centerX = (slice.left + slice.right) / 2;
+            const width = Math.abs(slice.right - slice.left);
+            if (localIndex === 0 || width >= (PHASE_PIPE_HEIGHT_PX * 2)) {
+              anchors.set(centerX, center);
+            }
+          });
+
+          compactRowEndBoundaryMetas.forEach((meta) => {
+            anchors.set(meta.boundaryX, (meta.leftCenter + meta.rightCenter) / 2);
+          });
+
+          const lastSlice = clusterSlices[clusterSlices.length - 1]!;
+          const lastActual = actualPipeIds(pipeIdsForSlice(lastSlice));
+          const lastLaneIndex = lastActual.indexOf(phaseId);
+          if (lastLaneIndex !== -1) {
+            const lastCenters = getLaneCenters(lastActual);
+            const rowEndX = row.direction === 'ltr' ? lastSlice.right : lastSlice.left;
+            anchors.set(rowEndX, lastCenters[lastLaneIndex] ?? 0);
+          }
+
+          const sortedAnchors = [...anchors.entries()]
+            .sort((left, right) => left[0] - right[0])
+            .filter((entry, index, arr) => index === 0 || Math.abs(entry[0] - arr[index - 1]![0]) > 0.01);
+          if (sortedAnchors.length < 2) return false;
+
+          const evalOffset = (x: number, anchorEntries: Array<[number, number]>) => {
+            if (x <= anchorEntries[0]![0]) return anchorEntries[0]![1];
+            if (x >= anchorEntries[anchorEntries.length - 1]![0]) return anchorEntries[anchorEntries.length - 1]![1];
+            for (let index = 1; index < anchorEntries.length; index += 1) {
+              if (x <= anchorEntries[index]![0]) {
+                const [leftX, leftY] = anchorEntries[index - 1]!;
+                const [rightX, rightY] = anchorEntries[index]!;
+                const span = Math.max(1e-6, rightX - leftX);
+                const t = (x - leftX) / span;
+                const smooth = t * t * (3 - (2 * t));
+                return leftY + ((rightY - leftY) * smooth);
+              }
+            }
+            return anchorEntries[anchorEntries.length - 1]![1];
+          };
+
+          const phaseAnchorsById = new Map<string, Array<[number, number]>>();
+          clusterOrder.forEach((clusterPhaseId) => {
+            const phaseAnchors = new Map<number, number>();
+            clusterSlices.forEach((slice, localIndex) => {
+              const actual = actualPipeIds(pipeIdsForSlice(slice));
+              const laneIndex = actual.indexOf(clusterPhaseId);
+              if (laneIndex === -1) return;
+              const centers = getLaneCenters(actual);
+              const center = centers[laneIndex] ?? 0;
+              const centerX = (slice.left + slice.right) / 2;
+              const width = Math.abs(slice.right - slice.left);
+              if (localIndex === 0 || width >= (PHASE_PIPE_HEIGHT_PX * 2)) {
+                phaseAnchors.set(centerX, center);
+              }
+            });
+            compactRowEndBoundaryMetas.forEach((meta) => {
+              const leftSlice = slices[meta.sliceIndex]!;
+              const rightSlice = slices[meta.sliceIndex + 1]!;
+              const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
+              const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
+              const unionOrder = transitionPhaseOrder(leftActual, rightActual);
+              if (!unionOrder.includes(clusterPhaseId)) return;
+              const leftPresent = leftActual.includes(clusterPhaseId);
+              const rightPresent = rightActual.includes(clusterPhaseId);
+              if (!leftPresent && !rightPresent) return;
+              const leftCenter = getPhaseCenter('left', clusterPhaseId, unionOrder, leftActual, 0);
+              const rightCenter = getPhaseCenter('right', clusterPhaseId, unionOrder, rightActual, 0);
+              phaseAnchors.set(meta.boundaryX, (leftCenter + rightCenter) / 2);
+            });
+            const lastSliceLocal = clusterSlices[clusterSlices.length - 1]!;
+            const lastActualLocal = actualPipeIds(pipeIdsForSlice(lastSliceLocal));
+            const lastIndexLocal = lastActualLocal.indexOf(clusterPhaseId);
+            if (lastIndexLocal !== -1) {
+              const lastCentersLocal = getLaneCenters(lastActualLocal);
+              const rowEndX = row.direction === 'ltr' ? lastSliceLocal.right : lastSliceLocal.left;
+              phaseAnchors.set(rowEndX, lastCentersLocal[lastIndexLocal] ?? 0);
+            }
+            const sorted = [...phaseAnchors.entries()]
+              .sort((left, right) => left[0] - right[0])
+              .filter((entry, index, arr) => index === 0 || Math.abs(entry[0] - arr[index - 1]![0]) > 0.01);
+            if (sorted.length >= 2) phaseAnchorsById.set(clusterPhaseId, sorted);
+          });
+
+          const points: BezierPoint[] = [];
+          const xStart = sortedAnchors[0]![0];
+          const xEnd = sortedAnchors[sortedAnchors.length - 1]![0];
+          const steps = Math.max(8, Math.ceil(Math.abs(xEnd - xStart) / 0.8));
+          for (let step = 0; step <= steps; step += 1) {
+            const x = xStart + (((xEnd - xStart) * step) / steps);
+            const activeOrder = clusterOrder.filter((clusterPhaseId) => {
+              const inAnySlice = clusterSlices.some((slice) => {
+                const minX = Math.min(slice.left, slice.right) - 0.01;
+                const maxX = Math.max(slice.left, slice.right) + 0.01;
+                return x >= minX && x <= maxX && actualPipeIds(pipeIdsForSlice(slice)).includes(clusterPhaseId);
+              });
+              if (inAnySlice) return true;
+              const anchors = phaseAnchorsById.get(clusterPhaseId);
+              if (!anchors || anchors.length < 2) return false;
+              const first = anchors[0]!;
+              const last = anchors[anchors.length - 1]!;
+              return x >= (first[0] - 0.01) && x <= (last[0] + 0.01);
+            });
+            const rawOffsets = activeOrder.map((clusterPhaseId) => evalOffset(x, phaseAnchorsById.get(clusterPhaseId) ?? sortedAnchors));
+            const targetIndex = activeOrder.indexOf(phaseId);
+            if (targetIndex === -1) continue;
+            const midIndex = (activeOrder.length - 1) / 2;
+            const anchorOffset = Number.isInteger(midIndex)
+              ? (rawOffsets[midIndex] ?? 0)
+              : (((rawOffsets[Math.floor(midIndex)] ?? 0) + (rawOffsets[Math.ceil(midIndex)] ?? 0)) / 2);
+            const base = anchorOffset - (midIndex * PHASE_PIPE_HEIGHT_PX);
+            const projectedOffset = base + (targetIndex * PHASE_PIPE_HEIGHT_PX);
+            points.push({
+              x,
+              y: row.centerY + PIPE_RENDER_NUDGE_PX + projectedOffset
+            });
+          }
+
+          if (points.length < 2) return false;
+          appendSmoothPointsToLayer('main', points);
+          return true;
+        };
+
+        const renderCompactRowStartCluster = () => {
+          if (compactRowStartEndSliceIndex < 1) return false;
+          const clusterSlices = slices.slice(0, compactRowStartEndSliceIndex + 1);
+          if (clusterSlices.length < 2) return false;
+
+          let clusterOrder = clusterSlices.reduce(
+            (order, slice) => transitionPhaseOrder(order, actualPipeIds(pipeIdsForSlice(slice))),
+            [] as string[]
+          );
+          compactRowStartBoundaryMetas.forEach((meta) => {
+            const leftSlice = slices[meta.sliceIndex]!;
+            const rightSlice = slices[meta.sliceIndex + 1]!;
+            const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
+            const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
+            clusterOrder = transitionPhaseOrder(clusterOrder, transitionPhaseOrder(leftActual, rightActual));
+          });
+          if (!clusterOrder.includes(phaseId)) return false;
+
+          const anchors = new Map<number, number>();
+          clusterSlices.forEach((slice, localIndex) => {
+            const actual = actualPipeIds(pipeIdsForSlice(slice));
+            const laneIndex = actual.indexOf(phaseId);
+            if (laneIndex === -1) return;
+            const centers = getLaneCenters(actual);
+            const center = centers[laneIndex] ?? 0;
+            const centerX = (slice.left + slice.right) / 2;
+            const width = Math.abs(slice.right - slice.left);
+            if (localIndex === 0 || width >= (PHASE_PIPE_HEIGHT_PX * 2)) {
+              anchors.set(centerX, center);
+            }
+          });
+
+          compactRowStartBoundaryMetas.forEach((meta) => {
+            anchors.set(meta.boundaryX, (meta.leftCenter + meta.rightCenter) / 2);
+          });
+
+          const firstSlice = clusterSlices[0]!;
+          const firstActual = actualPipeIds(pipeIdsForSlice(firstSlice));
+          const firstLaneIndex = firstActual.indexOf(phaseId);
+          if (firstLaneIndex !== -1) {
+            const firstCenters = getLaneCenters(firstActual);
+            const rowStartX = row.direction === 'ltr' ? firstSlice.left : firstSlice.right;
+            anchors.set(rowStartX, firstCenters[firstLaneIndex] ?? 0);
+          }
+
+          const sortedAnchors = [...anchors.entries()]
+            .sort((left, right) => left[0] - right[0])
+            .filter((entry, index, arr) => index === 0 || Math.abs(entry[0] - arr[index - 1]![0]) > 0.01);
+          if (sortedAnchors.length < 2) return false;
+
+          const evalOffset = (x: number, anchorEntries: Array<[number, number]>) => {
+            if (x <= anchorEntries[0]![0]) return anchorEntries[0]![1];
+            if (x >= anchorEntries[anchorEntries.length - 1]![0]) return anchorEntries[anchorEntries.length - 1]![1];
+            for (let index = 1; index < anchorEntries.length; index += 1) {
+              if (x <= anchorEntries[index]![0]) {
+                const [leftX, leftY] = anchorEntries[index - 1]!;
+                const [rightX, rightY] = anchorEntries[index]!;
+                const span = Math.max(1e-6, rightX - leftX);
+                const t = (x - leftX) / span;
+                const smooth = t * t * (3 - (2 * t));
+                return leftY + ((rightY - leftY) * smooth);
+              }
+            }
+            return anchorEntries[anchorEntries.length - 1]![1];
+          };
+
+          const phaseAnchorsById = new Map<string, Array<[number, number]>>();
+          clusterOrder.forEach((clusterPhaseId) => {
+            const phaseAnchors = new Map<number, number>();
+            clusterSlices.forEach((slice, localIndex) => {
+              const actual = actualPipeIds(pipeIdsForSlice(slice));
+              const laneIndex = actual.indexOf(clusterPhaseId);
+              if (laneIndex === -1) return;
+              const centers = getLaneCenters(actual);
+              const center = centers[laneIndex] ?? 0;
+              const centerX = (slice.left + slice.right) / 2;
+              const width = Math.abs(slice.right - slice.left);
+              if (localIndex === 0 || width >= (PHASE_PIPE_HEIGHT_PX * 2)) {
+                phaseAnchors.set(centerX, center);
+              }
+            });
+            compactRowStartBoundaryMetas.forEach((meta) => {
+              const leftSlice = slices[meta.sliceIndex]!;
+              const rightSlice = slices[meta.sliceIndex + 1]!;
+              const leftActual = actualPipeIds(pipeIdsForSlice(leftSlice));
+              const rightActual = actualPipeIds(pipeIdsForSlice(rightSlice));
+              const unionOrder = transitionPhaseOrder(leftActual, rightActual);
+              if (!unionOrder.includes(clusterPhaseId)) return;
+              const leftPresent = leftActual.includes(clusterPhaseId);
+              const rightPresent = rightActual.includes(clusterPhaseId);
+              if (!leftPresent && !rightPresent) return;
+              const leftCenter = getPhaseCenter('left', clusterPhaseId, unionOrder, leftActual, 0);
+              const rightCenter = getPhaseCenter('right', clusterPhaseId, unionOrder, rightActual, 0);
+              phaseAnchors.set(meta.boundaryX, (leftCenter + rightCenter) / 2);
+            });
+            const firstSliceLocal = clusterSlices[0]!;
+            const firstActualLocal = actualPipeIds(pipeIdsForSlice(firstSliceLocal));
+            const firstIndexLocal = firstActualLocal.indexOf(clusterPhaseId);
+            if (firstIndexLocal !== -1) {
+              const firstCentersLocal = getLaneCenters(firstActualLocal);
+              const rowStartX = row.direction === 'ltr' ? firstSliceLocal.left : firstSliceLocal.right;
+              phaseAnchors.set(rowStartX, firstCentersLocal[firstIndexLocal] ?? 0);
+            }
+            const sorted = [...phaseAnchors.entries()]
+              .sort((left, right) => left[0] - right[0])
+              .filter((entry, index, arr) => index === 0 || Math.abs(entry[0] - arr[index - 1]![0]) > 0.01);
+            if (sorted.length >= 2) phaseAnchorsById.set(clusterPhaseId, sorted);
+          });
+
+          const points: BezierPoint[] = [];
+          const xStart = sortedAnchors[0]![0];
+          const xEnd = sortedAnchors[sortedAnchors.length - 1]![0];
+          const steps = Math.max(8, Math.ceil(Math.abs(xEnd - xStart) / 0.8));
+          for (let step = 0; step <= steps; step += 1) {
+            const x = xStart + (((xEnd - xStart) * step) / steps);
+            const activeOrder = clusterOrder.filter((clusterPhaseId) => {
+              const inAnySlice = clusterSlices.some((slice) => {
+                const minX = Math.min(slice.left, slice.right) - 0.01;
+                const maxX = Math.max(slice.left, slice.right) + 0.01;
+                return x >= minX && x <= maxX && actualPipeIds(pipeIdsForSlice(slice)).includes(clusterPhaseId);
+              });
+              if (inAnySlice) return true;
+              const anchors = phaseAnchorsById.get(clusterPhaseId);
+              if (!anchors || anchors.length < 2) return false;
+              const first = anchors[0]!;
+              const last = anchors[anchors.length - 1]!;
+              return x >= (first[0] - 0.01) && x <= (last[0] + 0.01);
+            });
+            const rawOffsets = activeOrder.map((clusterPhaseId) => evalOffset(x, phaseAnchorsById.get(clusterPhaseId) ?? sortedAnchors));
+            const targetIndex = activeOrder.indexOf(phaseId);
+            if (targetIndex === -1) continue;
+            const midIndex = (activeOrder.length - 1) / 2;
+            const anchorOffset = Number.isInteger(midIndex)
+              ? (rawOffsets[midIndex] ?? 0)
+              : (((rawOffsets[Math.floor(midIndex)] ?? 0) + (rawOffsets[Math.ceil(midIndex)] ?? 0)) / 2);
+            const base = anchorOffset - (midIndex * PHASE_PIPE_HEIGHT_PX);
+            const projectedOffset = base + (targetIndex * PHASE_PIPE_HEIGHT_PX);
+            points.push({
+              x,
+              y: row.centerY + PIPE_RENDER_NUDGE_PX + projectedOffset
+            });
+          }
+
+          if (points.length < 2) return false;
+          appendSmoothPointsToLayer('main', points);
+          return true;
+        };
+
+        appendTurnArcSlices();
+        const renderedCompactRowStartCluster = renderCompactRowStartCluster();
+        const compactTurnClusterSkipSliceIndex = compactTurnClusterRowStartSliceIndex >= 0
+          ? Math.max(0, compactTurnClusterRowStartSliceIndex - 1)
+          : -1;
+        const renderedCompactRowEndCluster = compactTurnClusterRowStartSliceIndex >= 0
+          ? false
+          : renderCompactRowEndCluster();
+
 	      for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
+          if ((compactTurnClusterSkipSliceIndex >= 0 && sliceIndex >= compactTurnClusterSkipSliceIndex)
+            || (renderedCompactRowStartCluster && sliceIndex <= compactRowStartEndSliceIndex)
+            || (renderedCompactRowEndCluster && sliceIndex >= compactRowEndStartSliceIndex)) continue;
 	        const slice = slices[sliceIndex]!;
 	        const y = yBySliceIndex[sliceIndex] ?? null;
 	        if (y != null) {
@@ -3235,17 +4005,22 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
 			          if (spanPx > 0.01) {
 			            appendLineToLayer('main', { x: startX, y: snappedY }, { x: endX, y: snappedY });
 			          }
-			        }
+        }
 
         const bridge = rowBoundaryBridges[sliceIndex] ?? null;
+        if ((compactTurnClusterSkipSliceIndex >= 0 && sliceIndex >= compactTurnClusterSkipSliceIndex)
+          || (renderedCompactRowStartCluster && sliceIndex <= compactRowStartEndSliceIndex)
+          || (renderedCompactRowEndCluster && sliceIndex >= compactRowEndStartSliceIndex)) continue;
         if (!bridge) continue;
-        appendCubicToLayer(bridge.overlay ? 'overlay' : 'under', bridge.curve, {
+        appendCubicToLayer(
+          bridge.overlay ? 'overlay' : 'under',
+          bridge.curve,
+          {
           roundStart: bridge.kind === 'start',
           roundEnd: bridge.kind === 'end'
-        });
+          }
+        );
       }
-
-      appendTurnArcSlices();
     }
 
     const layered = (Object.entries(layerState) as Array<[CenterlinePrimitiveLayer, { parts: string[]; pen: BezierPoint | null }]>)
@@ -3261,6 +4036,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
           stroke,
           strokeWidth,
           interactive,
+          zIndex: layerDepth[layer].count > 0 ? (layerDepth[layer].ySum / layerDepth[layer].count) : 0,
           tooltipX: 0,
           tooltipY: 0
         } satisfies PhaseStrokePath];
@@ -3934,9 +4710,10 @@ const coloredPhaseStrokePaths = computed(() => {
   return phaseStrokePaths.value.filter((path) => path.phaseId !== DEFAULT_PIPE_ID);
 });
 
-const coloredPhaseStrokePathsUnder = computed(() => coloredPhaseStrokePaths.value.filter((path) => path.layer === 'under'));
-const coloredPhaseStrokePathsMain = computed(() => coloredPhaseStrokePaths.value.filter((path) => path.layer === 'main'));
-const coloredPhaseStrokePathsOverlay = computed(() => coloredPhaseStrokePaths.value.filter((path) => path.layer === 'overlay'));
+const sortStrokeLayerPaths = (paths: PhaseStrokePath[]) => [...paths].sort((left, right) => right.zIndex - left.zIndex);
+const coloredPhaseStrokePathsUnder = computed(() => sortStrokeLayerPaths(coloredPhaseStrokePaths.value.filter((path) => path.layer === 'under')));
+const coloredPhaseStrokePathsMain = computed(() => sortStrokeLayerPaths(coloredPhaseStrokePaths.value.filter((path) => path.layer === 'main')));
+const coloredPhaseStrokePathsOverlay = computed(() => sortStrokeLayerPaths(coloredPhaseStrokePaths.value.filter((path) => path.layer === 'overlay')));
 
 const phaseHitStrokePaths = computed(() => {
   const grouped = new Map<string, { phaseId: string; phaseTitle: string; d: string; strokeWidth: number; interactive: boolean }>();
@@ -3959,7 +4736,8 @@ const phaseHitStrokePaths = computed(() => {
 
 const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
   const paths: SampledVisiblePhasePath[] = [];
-  const sampleStepPx = 1.5;
+  const sampleStepPx = 0.65;
+  const clusterSampleStepPx = 0.35;
   const clusterMergeThresholdPx = PHASE_PIPE_HEIGHT_PX * 4;
   const halfWidth = PHASE_PIPE_HEIGHT_PX / 2;
 
@@ -3971,7 +4749,8 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     ty: number;
   };
 
-  type PhaseEvent = {
+  type BoundaryPhaseTransition = {
+    phaseId: string;
     leftIndex: number;
     rightIndex: number;
     boundaryS: number;
@@ -3983,11 +4762,39 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     rightCenter: number;
     kind: 'continuation' | 'start' | 'end';
   };
-  type PhaseCluster = {
+  type BoundaryTransition = {
+    leftIndex: number;
+    rightIndex: number;
+    boundaryS: number;
     startS: number;
     endS: number;
-    events: PhaseEvent[];
+    order: string[];
+    transitions: BoundaryPhaseTransition[];
   };
+  type GlobalCluster = {
+    startS: number;
+    endS: number;
+    leftIndex: number;
+    rightIndex: number;
+    order: string[];
+    boundaries: BoundaryTransition[];
+  };
+  type SubpathSegment = {
+    points: SampledCenterPoint[];
+    roundStart: boolean;
+    roundEnd: boolean;
+  };
+  type PhaseSplineData = {
+    phaseId: string;
+    startS: number;
+    endS: number;
+    xs: number[];
+    ys: number[];
+    transitions: BoundaryPhaseTransition[];
+    startRampEndS: number | null;
+    endRampStartS: number | null;
+  };
+  type RibbonEdgePoint = BezierPoint & { offset: number };
 
   const pushSamplePoint = (subpath: SampledCenterPoint[], point: SampledCenterPoint) => {
     const prev = subpath[subpath.length - 1];
@@ -3995,33 +4802,371 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     subpath.push(point);
   };
 
-  // Render each subpath as a plain centerline polyline; SVG stroke-linecap="round" handles caps.
-  const pathForSubpaths = (subpaths: SampledCenterPoint[][]) => {
-    return subpaths
-      .filter((subpath) => subpath.length >= 2)
-      .map((subpath) => {
-        const parts = [`M ${subpath[0]!.x} ${subpath[0]!.y}`];
-        for (let index = 1; index < subpath.length; index += 1) {
-          parts.push(`L ${subpath[index]!.x} ${subpath[index]!.y}`);
-        }
-        return parts.join(' ');
-      })
-      .join(' ');
+  const pushRibbonPoint = (points: RibbonEdgePoint[], point: RibbonEdgePoint) => {
+    const prev = points[points.length - 1];
+    if (prev && Math.hypot(prev.x - point.x, prev.y - point.y) <= 0.3) return;
+    points.push(point);
   };
 
-  const projectClusterOffsets = (order: string[], rawOffsets: Map<string, number>) => {
-    const activeOrder = order.filter((id) => rawOffsets.has(id));
-    if (activeOrder.length <= 1) return rawOffsets;
-    // Center on the mean of raw spline values. Raw splines already use getLaneCenters
-    // anchors so they converge to the correct positions, and centering on their mean
-    // keeps the cluster near the track centerline with a smoother transition than
-    // forcing a hard snap. Lanes are kept exactly PHASE_PIPE_HEIGHT_PX apart.
-    const rawMean = activeOrder.reduce((sum, id) => sum + (rawOffsets.get(id) ?? 0), 0) / activeOrder.length;
-    const base = rawMean - (((activeOrder.length - 1) * PHASE_PIPE_HEIGHT_PX) / 2);
-    const out = new Map<string, number>();
-    activeOrder.forEach((id, index) => out.set(id, base + (index * PHASE_PIPE_HEIGHT_PX)));
-    return out;
+  const smooth01 = (value: number) => {
+    const t = clampNumber(value, 0, 1);
+    return t * t * (3 - (2 * t));
   };
+
+  const sampleCap = (center: SampledCenterPoint, direction: 1 | -1) => {
+    const points: BezierPoint[] = [];
+    const steps = 14;
+    for (let index = 1; index < steps; index += 1) {
+      const angle = (Math.PI * index) / steps;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      points.push({
+        x: center.x + (center.nx * halfWidth * cos) + (center.tx * halfWidth * sin * direction),
+        y: center.y + (center.ny * halfWidth * cos) + (center.ty * halfWidth * sin * direction)
+      });
+    }
+    return points;
+  };
+
+  const pathForRibbonEdges = (topPoints: BezierPoint[], bottomPoints: BezierPoint[]) => {
+    if (topPoints.length < 2 || bottomPoints.length < 2) return '';
+    const reversedBottom = [...bottomPoints].reverse();
+    const parts = [`M ${topPoints[0]!.x} ${topPoints[0]!.y}`];
+    for (let index = 1; index < topPoints.length; index += 1) {
+      parts.push(`L ${topPoints[index]!.x} ${topPoints[index]!.y}`);
+    }
+    for (let index = 0; index < reversedBottom.length; index += 1) {
+      parts.push(`L ${reversedBottom[index]!.x} ${reversedBottom[index]!.y}`);
+    }
+    parts.push('Z');
+    return parts.join(' ');
+  };
+
+  const pathForSubpath = (subpath: SampledCenterPoint[], roundStart = true, roundEnd = true) => {
+    if (subpath.length < 2) return '';
+    const upper = subpath.map((point) => ({
+      x: point.x + (point.nx * halfWidth),
+      y: point.y + (point.ny * halfWidth)
+    }));
+    const lower = subpath.map((point) => ({
+      x: point.x - (point.nx * halfWidth),
+      y: point.y - (point.ny * halfWidth)
+    }));
+    const start = subpath[0]!;
+    const end = subpath[subpath.length - 1]!;
+    const startUpper = upper[0]!;
+    const endLower = lower[lower.length - 1]!;
+    const parts = [`M ${startUpper.x} ${startUpper.y}`];
+    for (let index = 1; index < upper.length; index += 1) {
+      parts.push(`L ${upper[index]!.x} ${upper[index]!.y}`);
+    }
+    if (roundEnd) {
+      for (const point of sampleCap(end, 1)) {
+        parts.push(`L ${point.x} ${point.y}`);
+      }
+      parts.push(`L ${endLower.x} ${endLower.y}`);
+    } else {
+      parts.push(`L ${lower[lower.length - 1]!.x} ${lower[lower.length - 1]!.y}`);
+    }
+    for (let index = lower.length - 2; index >= 0; index -= 1) {
+      parts.push(`L ${lower[index]!.x} ${lower[index]!.y}`);
+    }
+    if (roundStart) {
+      for (const point of sampleCap(start, -1)) {
+        parts.push(`L ${point.x} ${point.y}`);
+      }
+    } else {
+      parts.push(`L ${upper[0]!.x} ${upper[0]!.y}`);
+    }
+    parts.push('Z');
+    return parts.join(' ');
+  };
+
+  const smoothBoundaryPoints = (points: RibbonEdgePoint[]) => {
+    if (points.length <= 2) return points;
+    return points.map((point, index) => {
+      if (index === 0 || index === points.length - 1) return point;
+      const prev = points[index - 1]!;
+      const next = points[index + 1]!;
+      return {
+        x: (prev.x * 0.2) + (point.x * 0.6) + (next.x * 0.2),
+        y: (prev.y * 0.2) + (point.y * 0.6) + (next.y * 0.2),
+        offset: (prev.offset * 0.2) + (point.offset * 0.6) + (next.offset * 0.2)
+      } satisfies RibbonEdgePoint;
+    });
+  };
+
+  const evalBoundedInterp = (xs: number[], ys: number[], x: number): number => {
+    if (xs.length === 0) return 0;
+    if (x <= xs[0]!) return ys[0]!;
+    if (x >= xs[xs.length - 1]!) return ys[ys.length - 1]!;
+    const shortSpanThresholdPx = PHASE_PIPE_HEIGHT_PX * 2.2;
+    const longSpanThresholdPx = PHASE_PIPE_HEIGHT_PX * 4;
+    for (let index = 1; index < xs.length; index += 1) {
+      if (x <= xs[index]!) {
+        const span = Math.max(1e-6, xs[index]! - xs[index - 1]!);
+        const t = (x - xs[index - 1]!) / span;
+        const smooth = t * t * (3 - (2 * t));
+        const smoothBlend = clampNumber(
+          (span - shortSpanThresholdPx) / Math.max(1e-6, longSpanThresholdPx - shortSpanThresholdPx),
+          0,
+          1
+        );
+        const interp = t + ((smooth - t) * smoothBlend);
+        return ys[index - 1]! + ((ys[index]! - ys[index - 1]!) * interp);
+      }
+    }
+    return ys[ys.length - 1]!;
+  };
+
+  const pointForRouteOffset = (piece: RoutePiece, routeS: number, offset: number): SampledCenterPoint => {
+    const point = routePiecePointAt(piece, routeS);
+    const normal = routePieceNormalAt(piece, routeS);
+    const tangent = routePieceTangentAt(piece, routeS);
+    return {
+      x: point.x + (normal.x * offset),
+      y: point.y + (normal.y * offset),
+      offset,
+      nx: normal.x,
+      ny: normal.y,
+      tx: tangent.x,
+      ty: tangent.y
+    } satisfies SampledCenterPoint;
+  };
+
+  const pieceForRouteS = (routeS: number) => {
+    const target = clampNumber(routeS, routePieces.value[0]?.routeStart ?? 0, routePieces.value[routePieces.value.length - 1]?.routeEnd ?? 0);
+    for (let index = 0; index < routePieces.value.length; index += 1) {
+      const piece = routePieces.value[index]!;
+      if (target <= piece.routeEnd + 0.01) return piece;
+    }
+    return routePieces.value[routePieces.value.length - 1] ?? null;
+  };
+
+  const boundaryTransitions: BoundaryTransition[] = [];
+  for (let boundaryIndex = 0; boundaryIndex < routePieces.value.length - 1; boundaryIndex += 1) {
+    const leftPiece = routePieces.value[boundaryIndex]!;
+    const rightPiece = routePieces.value[boundaryIndex + 1]!;
+    const leftActual = leftPiece.orderIds;
+    const rightActual = rightPiece.orderIds;
+    const unionOrder = transitionPhaseOrder(leftActual, rightActual);
+    const transitions: BoundaryPhaseTransition[] = [];
+    let startS = Number.POSITIVE_INFINITY;
+    let endS = Number.NEGATIVE_INFINITY;
+
+    unionOrder.forEach((phaseId) => {
+      const leftPresent = leftActual.includes(phaseId);
+      const rightPresent = rightActual.includes(phaseId);
+      if (!leftPresent && !rightPresent) return;
+      const leftCenter = getPhaseCenter('left', phaseId, unionOrder, leftActual, 0);
+      const rightCenter = getPhaseCenter('right', phaseId, unionOrder, rightActual, 0);
+      const kind = leftPresent && rightPresent ? 'continuation' : (leftPresent ? 'end' : 'start');
+      if (kind === 'continuation' && Math.abs(leftCenter - rightCenter) <= 0.01) return;
+      const boundaryS = leftPiece.routeEnd;
+      const localLenPx = routePieceLength(leftPiece) + routePieceLength(rightPiece);
+      const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
+      const spanPx = transitionTrimSpanPx({
+        localLenPx,
+        dyPx: rightCenter - leftCenter,
+        compact
+      });
+      const transitionStartS = clampNumber(boundaryS - spanPx, leftPiece.routeStart, boundaryS);
+      const transitionEndS = clampNumber(boundaryS + spanPx, boundaryS, rightPiece.routeEnd);
+      startS = Math.min(startS, transitionStartS);
+      endS = Math.max(endS, transitionEndS);
+      transitions.push({
+        phaseId,
+        leftIndex: boundaryIndex,
+        rightIndex: boundaryIndex + 1,
+        boundaryS,
+        startS: transitionStartS,
+        endS: transitionEndS,
+        leftPresent,
+        rightPresent,
+        leftCenter,
+        rightCenter,
+        kind
+      });
+    });
+
+    if (!transitions.length || !Number.isFinite(startS) || !Number.isFinite(endS)) continue;
+    boundaryTransitions.push({
+      leftIndex: boundaryIndex,
+      rightIndex: boundaryIndex + 1,
+      boundaryS: leftPiece.routeEnd,
+      startS,
+      endS,
+      order: unionOrder,
+      transitions
+    });
+  }
+
+  const globalClusters: GlobalCluster[] = [];
+  boundaryTransitions.forEach((boundary) => {
+    const previous = globalClusters[globalClusters.length - 1];
+    if (!previous) {
+      globalClusters.push({
+        startS: boundary.startS,
+        endS: boundary.endS,
+        leftIndex: boundary.leftIndex,
+        rightIndex: boundary.rightIndex,
+        order: [...boundary.order],
+        boundaries: [boundary]
+      });
+      return;
+    }
+    const prevBoundary = previous.boundaries[previous.boundaries.length - 1]!;
+    const boundaryGap = boundary.boundaryS - prevBoundary.boundaryS;
+    if (boundary.startS <= previous.endS + 0.01 || boundaryGap < clusterMergeThresholdPx) {
+      previous.startS = Math.min(previous.startS, boundary.startS);
+      previous.endS = Math.max(previous.endS, boundary.endS);
+      previous.leftIndex = Math.min(previous.leftIndex, boundary.leftIndex);
+      previous.rightIndex = Math.max(previous.rightIndex, boundary.rightIndex);
+      previous.order = transitionPhaseOrder(previous.order, boundary.order);
+      previous.boundaries.push(boundary);
+      return;
+    }
+    globalClusters.push({
+      startS: boundary.startS,
+      endS: boundary.endS,
+      leftIndex: boundary.leftIndex,
+      rightIndex: boundary.rightIndex,
+      order: [...boundary.order],
+      boundaries: [boundary]
+    });
+  });
+
+  const clusterPathsByPhase = new Map<string, Array<{ d: string; zIndex: number }>>();
+  globalClusters.forEach((cluster, clusterIndex) => {
+    const clusterPieces = routePieces.value.slice(cluster.leftIndex, cluster.rightIndex + 1);
+    const clusterOrder = clusterPieces.reduce((order, piece) => transitionPhaseOrder(order, piece.orderIds), [...cluster.order]);
+    type BoundaryAnchor = {
+      s: number;
+      offsets: number[];
+      priority: number;
+    };
+    const stateOffsetsForOrder = (actualOrder: string[]) => {
+      const activeSet = new Set(actualPipeIds(actualOrder));
+      const activeIds = clusterOrder.filter((phaseId) => activeSet.has(phaseId));
+      const activeCount = activeIds.length;
+      let baseOffset = 0;
+      if (activeCount > 1) {
+        const stableCenters = getLaneCenters(clusterOrder);
+        const relativeCenters = getLaneCenters(activeIds);
+        const anchorSum = activeIds.reduce((sum, phaseId, index) => {
+          const stableIndex = clusterOrder.indexOf(phaseId);
+          const stableCenter = stableCenters[stableIndex] ?? 0;
+          const relativeCenter = relativeCenters[index] ?? 0;
+          return sum + (stableCenter - relativeCenter);
+        }, 0);
+        baseOffset = anchorSum / activeCount;
+      }
+      let cursor = baseOffset - ((activeCount * PHASE_PIPE_HEIGHT_PX) / 2);
+      const offsets = [cursor];
+      clusterOrder.forEach((phaseId) => {
+        if (activeSet.has(phaseId)) cursor += PHASE_PIPE_HEIGHT_PX;
+        offsets.push(cursor);
+      });
+      return offsets;
+    };
+
+    const boundaryAnchors: BoundaryAnchor[] = [];
+    const pushBoundaryAnchor = (s: number, actualOrder: string[], priority: number) => {
+      boundaryAnchors.push({
+        s,
+        offsets: stateOffsetsForOrder(actualOrder),
+        priority
+      });
+    };
+
+    pushBoundaryAnchor(cluster.startS, routePieces.value[cluster.leftIndex]!.orderIds, 1);
+    cluster.boundaries.forEach((boundary) => {
+      pushBoundaryAnchor(boundary.startS, routePieces.value[boundary.leftIndex]!.orderIds, 3);
+      pushBoundaryAnchor(boundary.endS, routePieces.value[boundary.rightIndex]!.orderIds, 3);
+    });
+    const fullWidthAnchorThresholdPx = PHASE_PIPE_HEIGHT_PX * 3.1;
+    clusterPieces.forEach((piece) => {
+      const segStart = Math.max(cluster.startS, piece.routeStart);
+      const segEnd = Math.min(cluster.endS, piece.routeEnd);
+      const segLength = segEnd - segStart;
+      if (segLength <= 0.01 || segLength < fullWidthAnchorThresholdPx) return;
+      pushBoundaryAnchor((segStart + segEnd) / 2, piece.orderIds, 2);
+    });
+    pushBoundaryAnchor(cluster.endS, routePieces.value[cluster.rightIndex]!.orderIds, 1);
+
+    const mergedAnchors = [...boundaryAnchors]
+      .sort((left, right) => left.s - right.s || right.priority - left.priority)
+      .reduce<BoundaryAnchor[]>((acc, anchor) => {
+        const prev = acc[acc.length - 1];
+        if (!prev || Math.abs(prev.s - anchor.s) > 0.01) {
+          acc.push(anchor);
+        } else if (anchor.priority >= prev.priority) {
+          acc[acc.length - 1] = anchor;
+        }
+        return acc;
+      }, []);
+
+    const boundaryTracks = Array.from({ length: clusterOrder.length + 1 }, () => ({ xs: [] as number[], ys: [] as number[] }));
+    mergedAnchors.forEach((anchor) => {
+      anchor.offsets.forEach((offset, index) => {
+        boundaryTracks[index]!.xs.push(anchor.s);
+        boundaryTracks[index]!.ys.push(offset);
+      });
+    });
+
+    const boundaryPoints = Array.from({ length: clusterOrder.length + 1 }, () => [] as RibbonEdgePoint[]);
+    const offsetTotals = new Map<string, { sum: number; count: number }>();
+    const maxThicknessByPhase = new Map<string, number>();
+
+    let pieceIndex = cluster.leftIndex;
+    const steps = Math.max(12, Math.ceil((cluster.endS - cluster.startS) / clusterSampleStepPx));
+    for (let step = 0; step <= steps; step += 1) {
+      const s = cluster.startS + (((cluster.endS - cluster.startS) * step) / steps);
+      while (pieceIndex < routePieces.value.length - 1 && s > routePieces.value[pieceIndex]!.routeEnd + 0.01) {
+        pieceIndex += 1;
+      }
+      const piece = routePieces.value[pieceIndex]!;
+      const routePoint = routePiecePointAt(piece, s);
+      const normal = routePieceNormalAt(piece, s);
+      const boundaryOffsets = boundaryTracks.map((track) => evalBoundedInterp(track.xs, track.ys, s));
+      boundaryOffsets.forEach((offset, index) => {
+        pushRibbonPoint(boundaryPoints[index]!, {
+          x: routePoint.x + (normal.x * offset),
+          y: routePoint.y + (normal.y * offset),
+          offset
+        });
+      });
+
+      clusterOrder.forEach((phaseId, phaseIndex) => {
+        const thickness = Math.max(0, boundaryOffsets[phaseIndex + 1]! - boundaryOffsets[phaseIndex]!);
+        const totals = offsetTotals.get(phaseId) ?? { sum: 0, count: 0 };
+        if (thickness > 0.001) {
+          totals.sum += (boundaryOffsets[phaseIndex]! + boundaryOffsets[phaseIndex + 1]!) / 2;
+          totals.count += 1;
+          offsetTotals.set(phaseId, totals);
+        }
+        maxThicknessByPhase.set(phaseId, Math.max(maxThicknessByPhase.get(phaseId) ?? 0, thickness));
+      });
+    }
+
+    clusterOrder.forEach((phaseId, phaseIndex) => {
+      const topPoints = boundaryPoints[phaseIndex] ?? [];
+      const bottomPoints = boundaryPoints[phaseIndex + 1] ?? [];
+      if ((maxThicknessByPhase.get(phaseId) ?? 0) <= 0.2) return;
+      if (topPoints.length < 2 || bottomPoints.length < 2) return;
+      const d = pathForRibbonEdges(topPoints, bottomPoints);
+      if (!d) return;
+      const phase = phaseById.value.get(phaseId);
+      if (!phase) return;
+      const totals = offsetTotals.get(phaseId) ?? { sum: 0, count: 1 };
+      const entries = clusterPathsByPhase.get(phaseId) ?? [];
+      entries.push({
+        d,
+        zIndex: totals.sum / Math.max(1, totals.count)
+      });
+      clusterPathsByPhase.set(phaseId, entries);
+    });
+  });
 
   for (const phase of props.phases ?? []) {
     const phaseId = phase.id;
@@ -4046,30 +5191,15 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     }
     runs.push({ startIndex: runStart, endIndex: prevIndex });
 
-    const subpaths: SampledCenterPoint[][] = [];
-
-    const pointForRouteOffset = (piece: RoutePiece, routeS: number, offset: number): SampledCenterPoint => {
-      const point = routePiecePointAt(piece, routeS);
-      const normal = routePieceNormalAt(piece, routeS);
-      const tangent = routePieceTangentAt(piece, routeS);
-      return {
-        x: point.x + (normal.x * offset),
-        y: point.y + (normal.y * offset),
-        offset,
-        nx: normal.x,
-        ny: normal.y,
-        tx: tangent.x,
-        ty: tangent.y
-      } satisfies SampledCenterPoint;
-    };
+    const subpathSegments: SubpathSegment[] = [];
 
     const sampleStableRange = (
       runStartIndex: number,
       runEndIndex: number,
       startS: number,
-      endS: number,
-      subpath: SampledCenterPoint[]
+      endS: number
     ) => {
+      const subpath: SampledCenterPoint[] = [];
       for (let pieceIndex = runStartIndex; pieceIndex <= runEndIndex; pieceIndex += 1) {
         const piece = routePieces.value[pieceIndex]!;
         if (!piece.orderIds.includes(phaseId)) continue;
@@ -4086,243 +5216,61 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
           pushSamplePoint(subpath, pointForRouteOffset(piece, s, offset));
         }
       }
+      return subpath;
     };
 
     for (const run of runs) {
-      const events: PhaseEvent[] = [];
-      const boundaryStartIndex = Math.max(0, run.startIndex - 1);
-      const boundaryEndIndex = Math.min(routePieces.value.length - 2, run.endIndex);
-      for (let boundaryIndex = boundaryStartIndex; boundaryIndex <= boundaryEndIndex; boundaryIndex += 1) {
-        const leftPiece = routePieces.value[boundaryIndex]!;
-        const rightPiece = routePieces.value[boundaryIndex + 1]!;
-        const leftActual = leftPiece.orderIds;
-        const rightActual = rightPiece.orderIds;
-        const unionOrder = transitionPhaseOrder(leftActual, rightActual);
-        if (!unionOrder.includes(phaseId)) continue;
-        const leftPresent = leftActual.includes(phaseId);
-        const rightPresent = rightActual.includes(phaseId);
-        if (!leftPresent && !rightPresent) continue;
-        const leftCenter = getPhaseCenter('left', phaseId, unionOrder, leftActual, 0);
-        const rightCenter = getPhaseCenter('right', phaseId, unionOrder, rightActual, 0);
-        if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) continue;
-        const boundaryS = leftPiece.routeEnd;
-        const localLenPx = routePieceLength(leftPiece) + routePieceLength(rightPiece);
-        const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
-        const spanPx = transitionTrimSpanPx({
-          localLenPx,
-          dyPx: rightCenter - leftCenter,
-          compact
-        });
-        const startS = clampNumber(
-          boundaryS - (leftPresent ? spanPx : 0),
-          leftPiece.routeStart,
-          boundaryS
-        );
-        const endS = clampNumber(
-          boundaryS + (rightPresent ? spanPx : 0),
-          boundaryS,
-          rightPiece.routeEnd
-        );
-        events.push({
-          leftIndex: boundaryIndex,
-          rightIndex: boundaryIndex + 1,
-          boundaryS,
-          startS,
-          endS,
-          leftPresent,
-          rightPresent,
-          leftCenter,
-          rightCenter,
-          kind: leftPresent && rightPresent ? 'continuation' : (leftPresent ? 'end' : 'start')
-        });
-      }
-
-      const clusters: PhaseCluster[] = [];
-      for (const event of events) {
-        const previous = clusters[clusters.length - 1];
-        if (!previous) {
-          clusters.push({ startS: event.startS, endS: event.endS, events: [event] });
-          continue;
-        }
-        const boundaryGap = event.boundaryS - previous.events[previous.events.length - 1]!.boundaryS;
-        if (event.startS <= previous.endS + 0.01 || boundaryGap < clusterMergeThresholdPx) {
-          previous.endS = Math.max(previous.endS, event.endS);
-          previous.events.push(event);
-          continue;
-        }
-        clusters.push({ startS: event.startS, endS: event.endS, events: [event] });
-      }
-
-      const subpath: SampledCenterPoint[] = [];
+      const runSegments: SubpathSegment[] = [];
       const runStartS = routePieces.value[run.startIndex]!.routeStart;
       const runEndS = routePieces.value[run.endIndex]!.routeEnd;
       let cursorS = runStartS;
-
-      for (const cluster of clusters) {
-        if (cluster.startS > cursorS + 0.01) {
-          sampleStableRange(run.startIndex, run.endIndex, cursorS, cluster.startS, subpath);
+      const overlappingClusters = globalClusters.filter((cluster) => cluster.endS > runStartS + 0.01 && cluster.startS < runEndS - 0.01);
+      for (const cluster of overlappingClusters) {
+        const stableEnd = Math.min(runEndS, cluster.startS);
+        if (stableEnd > cursorS + 0.01) {
+          const stableSubpath = sampleStableRange(run.startIndex, run.endIndex, cursorS, stableEnd);
+          if (stableSubpath.length >= 2) runSegments.push({ points: stableSubpath, roundStart: false, roundEnd: false });
         }
-
-        const clusterPieces = routePieces.value.slice(cluster.events[0]!.leftIndex, cluster.events[cluster.events.length - 1]!.rightIndex + 1);
-        const clusterOrder = clusterPieces.reduce((order, piece) => transitionPhaseOrder(order, piece.orderIds), [] as string[]);
-        type PhaseSplineData = { startS: number; endS: number; xs: number[]; ys: number[]; slopes: number[] };
-        const splineByPhase = new Map<string, PhaseSplineData>();
-
-        clusterOrder.forEach((clusterPhaseId) => {
-          const phaseAnchorMap = new Map<number, number>();
-          const phaseEvents: PhaseEvent[] = [];
-
-          for (let boundaryIndex = cluster.events[0]!.leftIndex; boundaryIndex <= cluster.events[cluster.events.length - 1]!.rightIndex - 1; boundaryIndex += 1) {
-            const leftPiece = routePieces.value[boundaryIndex]!;
-            const rightPiece = routePieces.value[boundaryIndex + 1]!;
-            const leftActual = leftPiece.orderIds;
-            const rightActual = rightPiece.orderIds;
-            const unionOrder = transitionPhaseOrder(leftActual, rightActual);
-            if (!unionOrder.includes(clusterPhaseId)) continue;
-            const leftPresent = leftActual.includes(clusterPhaseId);
-            const rightPresent = rightActual.includes(clusterPhaseId);
-            if (!leftPresent && !rightPresent) continue;
-            const leftCenter = getPhaseCenter('left', clusterPhaseId, unionOrder, leftActual, 0);
-            const rightCenter = getPhaseCenter('right', clusterPhaseId, unionOrder, rightActual, 0);
-            if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) continue;
-            const boundaryS = leftPiece.routeEnd;
-            const localLenPx = routePieceLength(leftPiece) + routePieceLength(rightPiece);
-            const compact = localLenPx < PHASE_TRANSITION_MIN_RENDER_PX;
-            const spanPx = transitionTrimSpanPx({
-              localLenPx,
-              dyPx: rightCenter - leftCenter,
-              compact
-            });
-            phaseEvents.push({
-              leftIndex: boundaryIndex,
-              rightIndex: boundaryIndex + 1,
-              boundaryS,
-              startS: clampNumber(boundaryS - (leftPresent ? spanPx : 0), leftPiece.routeStart, boundaryS),
-              endS: clampNumber(boundaryS + (rightPresent ? spanPx : 0), boundaryS, rightPiece.routeEnd),
-              leftPresent,
-              rightPresent,
-              leftCenter,
-              rightCenter,
-              kind: leftPresent && rightPresent ? 'continuation' : (leftPresent ? 'end' : 'start')
-            });
-          }
-
-          const presentClusterPieces = clusterPieces.filter((piece) => piece.orderIds.includes(clusterPhaseId));
-          if (!presentClusterPieces.length && !phaseEvents.length) return;
-
-          const firstPresentPiece = presentClusterPieces[0] ?? null;
-          const lastPresentPiece = presentClusterPieces[presentClusterPieces.length - 1] ?? null;
-          const startS = clampNumber(
-            Math.min(
-              phaseEvents[0]?.startS ?? Number.POSITIVE_INFINITY,
-              firstPresentPiece?.routeStart ?? Number.POSITIVE_INFINITY
-            ),
-            cluster.startS,
-            cluster.endS
-          );
-          const endS = clampNumber(
-            Math.max(
-              phaseEvents[phaseEvents.length - 1]?.endS ?? Number.NEGATIVE_INFINITY,
-              lastPresentPiece?.routeEnd ?? Number.NEGATIVE_INFINITY
-            ),
-            cluster.startS,
-            cluster.endS
-          );
-          if (!Number.isFinite(startS) || !Number.isFinite(endS) || endS <= startS + 0.01) return;
-
-          if (phaseEvents.length) {
-            phaseAnchorMap.set(startS, phaseEvents[0]!.leftCenter);
-            phaseAnchorMap.set(endS, phaseEvents[phaseEvents.length - 1]!.rightCenter);
-          } else if (firstPresentPiece && lastPresentPiece) {
-            const startIndex = firstPresentPiece.orderIds.indexOf(clusterPhaseId);
-            const endIndex = lastPresentPiece.orderIds.indexOf(clusterPhaseId);
-            phaseAnchorMap.set(startS, getLaneCenters(firstPresentPiece.orderIds)[startIndex] ?? 0);
-            phaseAnchorMap.set(endS, getLaneCenters(lastPresentPiece.orderIds)[endIndex] ?? 0);
-          }
-
-          for (const event of phaseEvents) {
-            const boundaryOffset = event.leftPresent && event.rightPresent
-              ? ((event.leftCenter + event.rightCenter) / 2)
-              : (event.leftPresent ? event.rightCenter : event.leftCenter);
-            phaseAnchorMap.set(event.boundaryS, boundaryOffset);
-          }
-
-          presentClusterPieces.forEach((piece) => {
-            const segStart = Math.max(startS, piece.routeStart);
-            const segEnd = Math.min(endS, piece.routeEnd);
-            if (segEnd <= segStart + 0.01) return;
-            const laneIndex = piece.orderIds.indexOf(clusterPhaseId);
-            const centers = getLaneCenters(piece.orderIds);
-            phaseAnchorMap.set((segStart + segEnd) / 2, centers[laneIndex] ?? 0);
-          });
-
-          const anchors = [...phaseAnchorMap.entries()]
-            .map(([s, offset]) => ({ s, offset }))
-            .sort((left, right) => left.s - right.s)
-            .filter((anchor, index, arr) => index === 0 || Math.abs(anchor.s - arr[index - 1]!.s) > 0.01);
-          if (anchors.length < 2) return;
-          const xs = anchors.map((anchor) => anchor.s);
-          const ys = anchors.map((anchor) => anchor.offset);
-          splineByPhase.set(clusterPhaseId, {
-            startS,
-            endS,
-            xs,
-            ys,
-            slopes: scalarSplineSlopes(xs, ys)
-          });
-        });
-
-        const currentPhaseSpline = splineByPhase.get(phaseId);
-        if (!currentPhaseSpline) {
-          cursorS = cluster.endS;
-          continue;
-        }
-
-        const sampleStartS = currentPhaseSpline.startS;
-        const sampleEndS = currentPhaseSpline.endS;
-        const steps = Math.max(2, Math.ceil((sampleEndS - sampleStartS) / sampleStepPx));
-        let pieceIndex = cluster.events[0]!.leftIndex;
-
-        for (let step = 0; step <= steps; step += 1) {
-          const s = sampleStartS + (((sampleEndS - sampleStartS) * step) / steps);
-          while (pieceIndex < routePieces.value.length - 1 && s > routePieces.value[pieceIndex]!.routeEnd + 0.01) {
-            pieceIndex += 1;
-          }
-          const piece = routePieces.value[pieceIndex]!;
-          const rawOffsets = new Map<string, number>();
-          splineByPhase.forEach((data, clusterPhaseId) => {
-            if (s < data.startS - 0.01 || s > data.endS + 0.01) return;
-            rawOffsets.set(clusterPhaseId, evalScalarSpline(data.xs, data.ys, data.slopes, s));
-          });
-          const projectedOffsets = projectClusterOffsets(clusterOrder, rawOffsets);
-          const offset = projectedOffsets.get(phaseId);
-          if (offset == null) continue;
-          pushSamplePoint(subpath, pointForRouteOffset(piece, s, offset));
-        }
-
-        cursorS = cluster.endS;
+        cursorS = Math.max(cursorS, cluster.endS);
       }
 
       if (cursorS < runEndS - 0.01) {
-        sampleStableRange(run.startIndex, run.endIndex, cursorS, runEndS, subpath);
+        const stableSubpath = sampleStableRange(run.startIndex, run.endIndex, cursorS, runEndS);
+        if (stableSubpath.length >= 2) runSegments.push({ points: stableSubpath, roundStart: false, roundEnd: false });
       }
 
-      if (subpath.length >= 2) subpaths.push(subpath);
+      if (runSegments.length > 0) {
+        runSegments[0]!.roundStart = true;
+        runSegments[runSegments.length - 1]!.roundEnd = true;
+        subpathSegments.push(...runSegments);
+      }
     }
 
-    const d = pathForSubpaths(subpaths);
-    if (!d) continue;
-    const allPoints = subpaths.flat();
-    const avgOffset = allPoints.length
-      ? (allPoints.reduce((sum, point) => sum + point.offset, 0) / allPoints.length)
-      : 0;
-    paths.push({
-      id: `sampled-phase-${phaseId}`,
-      phaseId,
-      phaseTitle,
-      d,
-      fill: phaseStroke,
-      zIndex: avgOffset
+    let segmentIndex = 0;
+    for (const subpath of subpathSegments) {
+      const d = pathForSubpath(subpath.points, subpath.roundStart, subpath.roundEnd);
+      if (!d) continue;
+      const avgOffset = subpath.points.reduce((sum, point) => sum + point.offset, 0) / subpath.points.length;
+      paths.push({
+        id: `sampled-phase-${phaseId}-${segmentIndex++}`,
+        phaseId,
+        phaseTitle,
+        d,
+        fill: phaseStroke,
+        zIndex: avgOffset
+      });
+    }
+
+    const clusterSegments = clusterPathsByPhase.get(phaseId) ?? [];
+    clusterSegments.forEach((segment) => {
+      paths.push({
+        id: `sampled-phase-cluster-${phaseId}-${segmentIndex++}`,
+        phaseId,
+        phaseTitle,
+        d: segment.d,
+        fill: phaseStroke,
+        zIndex: segment.zIndex
+      });
     });
   }
 
@@ -5735,17 +6683,14 @@ onBeforeUnmount(() => {
           pointer-events="none"
         />
 
-        <!-- Pass B/C: colored phase overlays rendered as sampled centerline strokes -->
+        <!-- Pass B/C: colored phase overlays rendered as sampled constant-width ribbons -->
         <g pointer-events="none" mask="url(#milestones-track-mask)">
           <path
             v-for="path in sampledVisiblePhasePaths"
             :key="path.id"
+            :data-path-id="path.id"
             :d="path.d"
-            fill="none"
-            :stroke="path.fill"
-            :stroke-width="PHASE_PIPE_HEIGHT_PX + PHASE_COLOR_OVERDRAW_PX"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+            :fill="path.fill"
           />
         </g>
 
