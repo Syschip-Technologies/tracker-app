@@ -129,7 +129,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 
   return {
     '--home-habits-accent': 'var(--journal-green-bg)',
-    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-habits-accent) 7%, transparent) 0%, color-mix(in srgb, var(--home-habits-accent) 4.5%, transparent) 100%), linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 18%, color-mix(in srgb, var(--tracker-card-bg) 96%, var(--tracker-card-bottom-wash)) 100%)',
+    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), radial-gradient(140% 74% at 50% -12%, var(--tracker-card-neutral-glow) 0%, transparent 60%), linear-gradient(145deg, var(--tracker-card-neutral-sheen) 0%, transparent 36%), linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 20%, color-mix(in srgb, var(--tracker-card-bg) 96%, var(--tracker-card-bottom-wash)) 100%)',
     borderColor: 'color-mix(in srgb, var(--home-habits-accent) 14%, var(--ui-border))'
   };
 });
