@@ -107,10 +107,10 @@ const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 const modalScrollEl = ref<HTMLElement | null>(null);
-const photoPanelEl = ref<HTMLElement | null>(null);
 const photoGridColumns = ref<2 | 3>(2);
 let photoGridObserver: ResizeObserver | null = null;
 let photoGridRaf = 0;
+let photoGridLockedThreeColumns = false;
 
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
 const hasPhotos = computed(() => expectedMediaCount.value > 0);
@@ -347,20 +347,26 @@ function normalizePhoneBaseUrl(base: string) {
 async function recomputePhotoGridColumns() {
   if (!import.meta.client || !open.value || !hasPhotos.value) {
     photoGridColumns.value = 2;
+    photoGridLockedThreeColumns = false;
     return;
   }
 
-  photoGridColumns.value = 2;
   await nextTick();
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
   const scrollEl = modalScrollEl.value;
-  const photoPanel = photoPanelEl.value;
-  if (!scrollEl || !photoPanel) return;
+  if (!scrollEl) return;
 
-  const availableHeight = Math.max(0, scrollEl.clientHeight - photoPanel.offsetTop - 12);
-  const needsThreeColumns = photoPanel.offsetHeight > availableHeight + 4;
-  photoGridColumns.value = needsThreeColumns ? 3 : 2;
+  const needsThreeColumns = scrollEl.scrollHeight > scrollEl.clientHeight + 4;
+  if (needsThreeColumns) {
+    photoGridLockedThreeColumns = true;
+    if (photoGridColumns.value !== 3) photoGridColumns.value = 3;
+    return;
+  }
+
+  if (!photoGridLockedThreeColumns && photoGridColumns.value !== 2) {
+    photoGridColumns.value = 2;
+  }
 }
 
 function schedulePhotoGridRecompute() {
@@ -1036,6 +1042,7 @@ watch(
   (isOpen, wasOpen) => {
     if (isOpen) {
       suppressCloseSave.value = false;
+      photoGridLockedThreeColumns = false;
       nextTick(() => {
         resetPhotoGridObserver();
         schedulePhotoGridRecompute();
@@ -1060,6 +1067,7 @@ watch(
       cancelAnimationFrame(photoGridRaf);
       photoGridRaf = 0;
     }
+    photoGridLockedThreeColumns = false;
   }
 );
 
@@ -1227,7 +1235,7 @@ onBeforeUnmount(() => {
           </div>
 
           <aside v-if="hasPhotos" class="pt-0">
-            <div ref="photoPanelEl" class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
+            <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
               <div class="flex items-center justify-between">
                 <div class="text-sm font-medium text-default">Photos</div>
                 <div class="text-xs text-muted">{{ expectedMediaCount }}</div>
