@@ -408,9 +408,9 @@ watch(renderedMediaItems, (items) => {
       }"
     >
       <template #header>
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0 space-y-2">
-            <div class="flex min-h-6 items-center gap-1.5">
+            <div class="flex min-h-6 items-center gap-1.5 self-center">
               <UIcon name="i-lucide-history" class="mr-1 size-4" />
               <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
               <UButton
@@ -424,7 +424,10 @@ watch(renderedMediaItems, (items) => {
               />
             </div>
 
-            <div class="flex min-w-0 items-center gap-2 text-[0.72rem] uppercase tracking-[0.16em] text-muted">
+            <div
+              v-if="!isTextFeature"
+              class="flex min-w-0 items-center gap-2 text-[0.72rem] uppercase tracking-[0.16em] text-muted"
+            >
               <UIcon :name="sourceTheme.icon" class="size-3.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_64%,var(--ui-text-muted))]" />
               <span class="truncate">{{ sourceTheme.label }}</span>
             </div>
@@ -587,35 +590,32 @@ watch(renderedMediaItems, (items) => {
 
         <div
           v-else-if="isTextFeature"
-          class="relative py-1"
+          class="relative py-1 [--journal-quote-size:2.35rem]"
         >
-          <div class="pointer-events-none absolute left-0 top-[-0.2rem] text-[4.5rem] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_16%,transparent)]">“</div>
+          <div class="pointer-events-none absolute left-2 top-4 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">“</div>
 
-          <div class="relative space-y-3">
-            <div class="pl-5 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]">
+          <div class="relative space-y-3 pb-1">
+            <div class="text-center text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]">
               {{ sourceTheme.detailLabel }}
             </div>
 
-            <p
+            <div
               v-if="bodyText"
-              class="pl-5 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted line-clamp-6"
+              class="relative pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
             >
-              {{ bodyText }}
-            </p>
+              <p class="line-clamp-6">
+                {{ bodyText }}
+              </p>
+              <div class="pointer-events-none absolute bottom-[-0.2rem] right-2 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">”</div>
+            </div>
             <h3
               v-else-if="captionHeadline"
-              class="pl-5 font-display text-[clamp(1.06rem,1.55vw,1.3rem)] leading-[1.42] tracking-[-0.015em] text-highlighted line-clamp-4"
+              class="pl-8 pr-7 font-display text-[clamp(1.06rem,1.55vw,1.3rem)] leading-[1.42] tracking-[-0.015em] text-highlighted line-clamp-4"
             >
               {{ captionHeadline }}
             </h3>
 
-            <div class="flex flex-wrap items-center gap-2 pl-5 text-sm text-toned">
-              <span>{{ sourceTheme.detailLabel }}</span>
-              <span class="h-1 w-1 rounded-full bg-default/55" />
-              <span>{{ card.badge }}</span>
-            </div>
-
-            <p v-if="supportingText" class="line-clamp-2 pl-5 text-sm text-muted">{{ supportingText }}</p>
+            <p v-if="supportingText" class="line-clamp-2 pl-8 pr-7 text-sm text-muted">{{ supportingText }}</p>
           </div>
         </div>
 
