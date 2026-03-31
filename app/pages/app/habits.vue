@@ -1273,7 +1273,7 @@ function handleSaved() {
         <div class="flex justify-center pb-5">
           <UCard
             :ui="{
-              root: 'w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)] bg-[var(--habit-banner-bg)] shadow-[0_24px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl',
+              root: 'tracker-card-surface w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)]',
               body: 'px-4 py-4 sm:px-3 sm:py-5'
             }"
           >
