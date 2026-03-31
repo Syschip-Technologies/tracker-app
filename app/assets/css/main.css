@@ -78,9 +78,9 @@
   --habit-warning-accent: var(--journal-yellow-badge);
   --habit-warning-surface: color-mix(in srgb, var(--journal-yellow-badge) 100%, white 0%);
   --habit-warning-outline: color-mix(in srgb, var(--journal-yellow-badge) 44%, var(--ui-border));
-  --habit-warning-pill-bg: color-mix(in srgb, var(--ui-bg) 82%, var(--journal-yellow-badge) 18%);
-  --habit-warning-pill-border: color-mix(in srgb, var(--journal-yellow-badge) 34%, var(--ui-border));
-  --habit-warning-bar-bg: color-mix(in srgb, var(--journal-yellow-badge) 78%, white 22%);
+  --habit-warning-pill-bg: color-mix(in srgb, var(--ui-bg) 72%, var(--journal-yellow-badge) 28%);
+  --habit-warning-pill-border: color-mix(in srgb, var(--journal-yellow-badge) 40%, var(--ui-border));
+  --habit-warning-bar-bg: color-mix(in srgb, var(--journal-yellow-badge) 88%, white 12%);
   --habit-warning-ink: var(--journal-yellow-fg);
   --habit-pill-warning-bg: var(--habit-warning-pill-bg);
   --habit-pill-warning-text: var(--habit-warning-ink);
@@ -226,9 +226,9 @@
   --habit-warning-accent: var(--journal-yellow-badge);
   --habit-warning-surface: var(--journal-yellow-badge);
   --habit-warning-outline: color-mix(in srgb, var(--journal-yellow-badge) 36%, var(--ui-border));
-  --habit-warning-pill-bg: color-mix(in srgb, var(--ui-bg) 66%, var(--journal-yellow-badge) 34%);
-  --habit-warning-pill-border: color-mix(in srgb, var(--journal-yellow-badge) 30%, var(--ui-border));
-  --habit-warning-bar-bg: color-mix(in srgb, var(--journal-yellow-badge) 72%, var(--journal-yellow-opaque-bg) 28%);
+  --habit-warning-pill-bg: color-mix(in srgb, var(--ui-bg) 56%, var(--journal-yellow-badge) 44%);
+  --habit-warning-pill-border: color-mix(in srgb, var(--journal-yellow-badge) 36%, var(--ui-border));
+  --habit-warning-bar-bg: color-mix(in srgb, var(--journal-yellow-badge) 82%, var(--journal-yellow-opaque-bg) 18%);
   --habit-warning-ink: var(--journal-yellow-fg);
   --habit-pill-warning-bg: var(--habit-warning-pill-bg);
   --habit-pill-warning-text: var(--habit-warning-ink);
