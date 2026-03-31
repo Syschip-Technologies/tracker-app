@@ -83,7 +83,7 @@ const journalAccent = computed(() => {
   return 'transparent';
 });
 
-const journalCardStyle = computed<Record<string, string>>(() => ({
+const journalCardStyle = computed<Record<string, string>>(() => {
   if (activeMood.value === 'neutral') {
     return {
       '--home-journal-accent': 'transparent',
