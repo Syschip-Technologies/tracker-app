@@ -594,7 +594,7 @@ watch(renderedMediaItems, (items) => {
         >
           <div class="pointer-events-none absolute left-2 top-4 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">“</div>
 
-          <div class="relative space-y-3 pb-1">
+          <div class="relative space-y-3">
             <div class="text-center text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]">
               {{ sourceTheme.detailLabel }}
             </div>
@@ -606,7 +606,7 @@ watch(renderedMediaItems, (items) => {
               <p class="line-clamp-6 text-justify">
                 {{ bodyText }}
               </p>
-              <div class="pointer-events-none mt-0.5 flex justify-end">
+              <div class="pointer-events-none -mr-2 -mt-1 flex justify-end">
                 <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">”</span>
               </div>
             </div>
