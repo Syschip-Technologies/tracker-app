@@ -60,17 +60,24 @@ export const resurfacingSourceKindSchema = z.enum([
 ]);
 
 export const resurfacingLookbackKindSchema = z.enum([
+  'recent-day',
+  'recent-two-days',
+  'recent-three-days',
   'exact-year',
   'exact-half-year',
+  'exact-week-test',
+  'exact-month-test',
+  'exact-quarter-test',
   'week-year',
   'elapsed-anniversary'
 ]);
 
 export const resurfacingLayoutKindSchema = z.enum([
-  'landscape-photo-snippet',
-  'portrait-photo-snippet',
-  'portrait-photo-long-text',
-  'long-text-only'
+  'photo-full-caption',
+  'photo-duo',
+  'text-feature',
+  'milestone-feature',
+  'habit-metric'
 ]);
 
 export const resurfacingMediaSchema = z.object({
@@ -78,6 +85,15 @@ export const resurfacingMediaSchema = z.object({
   originalUrl: z.string().min(1),
   thumbUrl: z.string().min(1),
   aspect: z.enum(['portrait', 'landscape', 'square'])
+});
+
+const resurfacingMediaListSchema = z.union([
+  z.array(resurfacingMediaSchema).max(4),
+  resurfacingMediaSchema,
+  z.null()
+]).transform((value) => {
+  if (!value) return [];
+  return Array.isArray(value) ? value : [value];
 });
 
 export const resurfacingCardPayloadSchema = z.object({
@@ -93,7 +109,7 @@ export const resurfacingCardPayloadSchema = z.object({
   longText: z.string().nullable(),
   supportingText: z.string().nullable(),
   layout: resurfacingLayoutKindSchema,
-  media: resurfacingMediaSchema.nullable()
+  media: resurfacingMediaListSchema.default([])
 });
 
 export const resurfacingCandidateSchema = z.object({

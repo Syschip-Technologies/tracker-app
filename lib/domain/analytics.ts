@@ -23,11 +23,7 @@ export type AnalyticsUserProperties = Partial<{
 }>
 
 export type AnalyticsSource = 'confirm' | 'habits' | 'home' | 'journal' | 'milestones'
-export type AnalyticsResurfacingLayout =
-  | 'landscape-snippet'
-  | 'portrait-snippet'
-  | 'portrait-text'
-  | 'text-only'
+export type AnalyticsResurfacingLayout = ResurfacingCardPayload['layout']
 
 export type OnThisDayAnalyticsProperties = {
   source: 'home'
@@ -35,13 +31,6 @@ export type OnThisDayAnalyticsProperties = {
   lookbackKind: ResurfacingLookbackKind
   sourceKind: ResurfacingSourceKind
 }
-
-const resurfacingLayoutMap = {
-  'landscape-photo-snippet': 'landscape-snippet',
-  'portrait-photo-snippet': 'portrait-snippet',
-  'portrait-photo-long-text': 'portrait-text',
-  'long-text-only': 'text-only'
-} as const satisfies Record<ResurfacingCardPayload['layout'], AnalyticsResurfacingLayout>
 
 export function compactAnalyticsProperties(
   properties?: AnalyticsProperties | null
@@ -68,7 +57,7 @@ export function hasJournalLikeContent(value: { journalEntry?: string | null; tex
 export function toOnThisDayAnalyticsProperties(card: ResurfacingCardPayload): OnThisDayAnalyticsProperties {
   return {
     source: 'home',
-    layout: resurfacingLayoutMap[card.layout],
+    layout: card.layout,
     lookbackKind: card.lookbackKind,
     sourceKind: card.sourceKind
   }

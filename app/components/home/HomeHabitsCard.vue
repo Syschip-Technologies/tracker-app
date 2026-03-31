@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
@@ -118,10 +119,25 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
     toneClass
   ].join(' ');
 };
+
+const habitsCardStyle = computed<CSSProperties>(() => {
+  if (props.summary.dueTodayCount !== 0) {
+    return {
+      '--home-habits-accent': 'transparent'
+    };
+  }
+
+  return {
+    '--home-habits-accent': 'var(--journal-green-bg)',
+    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-habits-accent) 4%, transparent) 0%, color-mix(in srgb, var(--home-habits-accent) 2.5%, transparent) 100%), linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 16%, var(--tracker-card-bg) 100%)',
+    borderColor: 'color-mix(in srgb, var(--home-habits-accent) 14%, var(--ui-border))'
+  };
+});
 </script>
 
 <template>
   <UCard
+    :style="habitsCardStyle"
     :ui="{
       root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
