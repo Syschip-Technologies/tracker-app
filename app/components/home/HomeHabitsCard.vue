@@ -108,7 +108,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
     : section.key === 'due-today'
-      ? 'bg-[var(--home-habit-warning-bg)] text-[var(--journal-yellow-text)]'
+      ? 'border border-[color:var(--habit-warning-pill-border)] bg-[var(--home-habit-warning-bg)] text-[var(--habit-pill-warning-text)]'
       : section.key === 'completed'
         ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
         : section.key === 'behind'
@@ -212,12 +212,12 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                  :delay-duration="0"
 	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
 		                >
-		                  <div
-		                    class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
-		                    aria-label="Due today"
-		                  >
-		                    <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
-		                  </div>
+                      <div
+                        class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] border border-[var(--habit-warning-pill-border)] bg-[var(--habit-pill-warning-bg)]"
+                        aria-label="Due today"
+                      >
+                        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />
+                      </div>
 		                </UTooltip>
 
 		                <div class="flex flex-col gap-1.5">
