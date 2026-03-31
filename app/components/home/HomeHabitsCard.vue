@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
@@ -119,11 +120,19 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   ].join(' ');
 };
 
-const habitsCardStyle = computed<Record<string, string>>(() => ({
-  '--home-habits-accent': props.summary.dueTodayCount === 0 ? 'var(--journal-green-bg)' : 'transparent',
-  background: 'linear-gradient(180deg, color-mix(in srgb, var(--ui-bg) 94%, var(--home-habits-accent) 4%) 0%, color-mix(in srgb, var(--ui-bg) 88%, var(--ui-bg-muted)) 100%)',
-  borderColor: 'color-mix(in srgb, var(--home-habits-accent) 14%, var(--ui-border))'
-}));
+const habitsCardStyle = computed<CSSProperties>(() => {
+  if (props.summary.dueTodayCount !== 0) {
+    return {
+      '--home-habits-accent': 'transparent'
+    };
+  }
+
+  return {
+    '--home-habits-accent': 'var(--journal-green-bg)',
+    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-habits-accent) 4%, transparent) 0%, color-mix(in srgb, var(--home-habits-accent) 2.5%, transparent) 100%), linear-gradient(180deg, var(--tracker-card-top-wash) 0%, var(--tracker-card-bg) 16%, var(--tracker-card-bg) 100%)',
+    borderColor: 'color-mix(in srgb, var(--home-habits-accent) 14%, var(--ui-border))'
+  };
+});
 </script>
 
 <template>
