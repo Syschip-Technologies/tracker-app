@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
-import type { Habit, HabitEntry } from '~~/lib/domain/habits';
+import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 import {
   homePayloadSchema,
@@ -108,6 +108,14 @@ type HabitMilestoneSource = {
   metricLabel: string;
   supportingText: string | null;
   sourceHash: string;
+};
+
+type HabitMilestonePolicy = {
+  allowStreak: boolean;
+  allowLogCount: boolean;
+  allowCumulativeTotal: boolean;
+  logCountLabelSingular: string;
+  logCountLabelPlural: string;
 };
 
 type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
@@ -403,6 +411,39 @@ function scalarValueForEntry(habit: Habit, entry: HabitEntry): number {
   return entry.valueNumber ?? 0;
 }
 
+function habitMilestonePolicyFor(habit: Habit): HabitMilestonePolicy {
+  const config = habit.currentConfig;
+  if (!config) {
+    return {
+      allowStreak: false,
+      allowLogCount: true,
+      allowCumulativeTotal: false,
+      logCountLabelSingular: 'completion',
+      logCountLabelPlural: 'completions'
+    };
+  }
+
+  if (config.trackingMode === 'boolean') {
+    const isOncePerDay = Boolean(config.boolean?.oncePerDay);
+    return {
+      allowStreak: isOncePerDay,
+      allowLogCount: !isOncePerDay,
+      allowCumulativeTotal: false,
+      logCountLabelSingular: 'completion',
+      logCountLabelPlural: 'completions'
+    };
+  }
+
+  const measuredSemantics = classifyMeasuredMilestoneSemantics(config.measured);
+  return {
+    allowStreak: false,
+    allowLogCount: true,
+    allowCumulativeTotal: measuredSemantics === 'cumulative-total',
+    logCountLabelSingular: 'entry logged',
+    logCountLabelPlural: 'entries logged'
+  };
+}
+
 function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<string, HabitEntry[]>): HabitMilestoneSource[] {
   const thresholds = milestoneThresholds();
   const results: HabitMilestoneSource[] = [];
@@ -418,9 +459,8 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
     let completionThresholdIndex = 0;
     let totalThresholdIndex = 0;
     let previousDate: string | null = null;
-    const canTrackStreak = habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean?.oncePerDay;
+    const milestonePolicy = habitMilestonePolicyFor(habit);
     const measuredUnit = safeMeasuredUnit(habit);
-    const useCompletionMilestones = !canTrackStreak && !measuredUnit;
 
     for (const entry of entries) {
       if (!isPositiveHabitEntry(entry)) {
@@ -432,12 +472,12 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
       completionCount += 1;
       totalScalar += scalarValueForEntry(habit, entry);
 
-      if (canTrackStreak) {
+      if (milestonePolicy.allowStreak) {
         if (previousDate && addDays(previousDate, 1) === entry.entryDate) streak += 1;
         else streak = 1;
       }
 
-      while (useCompletionMilestones && completionThresholdIndex < thresholds.length && completionCount >= thresholds[completionThresholdIndex]) {
+      while (milestonePolicy.allowLogCount && completionThresholdIndex < thresholds.length && completionCount >= thresholds[completionThresholdIndex]) {
         const threshold = thresholds[completionThresholdIndex];
         results.push({
           sourceId: `habit:${habit.id}:completions:${threshold}:${entry.entryDate}`,
@@ -446,14 +486,14 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
           habitTitle: habit.title,
           milestoneKind: 'completions',
           threshold,
-          metricLabel: threshold === 1 ? 'completion' : 'completions',
+          metricLabel: threshold === 1 ? milestonePolicy.logCountLabelSingular : milestonePolicy.logCountLabelPlural,
           supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'completions', threshold, entry.entryDate, completionCount])
         });
         completionThresholdIndex += 1;
       }
 
-      while (canTrackStreak && streakThresholdIndex < thresholds.length && streak >= thresholds[streakThresholdIndex]) {
+      while (milestonePolicy.allowStreak && streakThresholdIndex < thresholds.length && streak >= thresholds[streakThresholdIndex]) {
         const threshold = thresholds[streakThresholdIndex];
         results.push({
           sourceId: `habit:${habit.id}:streak:${threshold}:${entry.entryDate}`,
@@ -469,7 +509,7 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
         streakThresholdIndex += 1;
       }
 
-      while (measuredUnit && totalThresholdIndex < thresholds.length && totalScalar >= thresholds[totalThresholdIndex]) {
+      while (milestonePolicy.allowCumulativeTotal && measuredUnit && totalThresholdIndex < thresholds.length && totalScalar >= thresholds[totalThresholdIndex]) {
         const threshold = thresholds[totalThresholdIndex];
         results.push({
           sourceId: `habit:${habit.id}:total:${threshold}:${entry.entryDate}`,
@@ -507,7 +547,7 @@ function recentHabitLookbacksForSource(sourceDate: string, forDate: string): Res
 function habitAchievementLabel(source: HabitMilestoneSource): string {
   if (source.milestoneKind === 'streak') return 'Day streak';
   if (source.milestoneKind === 'total') return `${source.metricLabel} logged`;
-  return 'Check-ins completed';
+  return source.metricLabel;
 }
 
 function habitAchievementMessage(source: HabitMilestoneSource, lookbackKind: ResurfacingLookbackKind): string {
