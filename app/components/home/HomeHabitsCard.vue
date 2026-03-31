@@ -24,7 +24,6 @@ const sections = computed<Array<{
   { key: 'completed', label: 'Completed', count: props.summary.completedCount, items: props.summary.completed },
   { key: 'behind', label: 'Behind', count: props.summary.behindCount, items: props.summary.behind }
 ]);
-const visibleSections = computed(() => sections.value.filter((section) => section.count > 0));
 
 const expanded = ref<Record<SectionKey, boolean>>({
   'due-today': true,
@@ -71,56 +70,12 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
   return item.progressTone;
 };
 
-const sectionToneMap: Record<SectionKey, {
-  borderColor: string;
-  backgroundColor: string;
-  textColor: string;
-  ringColor: string;
-}> = {
-  'due-today': {
-    borderColor: 'color-mix(in srgb, var(--journal-yellow-text) 20%, transparent)',
-    backgroundColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))',
-    textColor: 'var(--journal-yellow-text)',
-    ringColor: 'color-mix(in srgb, var(--journal-yellow-bg) 58%, var(--ui-bg))'
-  },
-  'in-progress': {
-    borderColor: 'var(--habit-in-progress-border)',
-    backgroundColor: 'var(--habit-in-progress-bg)',
-    textColor: 'var(--habit-in-progress-text)',
-    ringColor: 'var(--habit-glass-neutral-border)'
-  },
-  completed: {
-    borderColor: 'transparent',
-    backgroundColor: 'var(--habit-glass-success-bg)',
-    textColor: 'var(--habit-mark-success)',
-    ringColor: 'var(--habit-glass-success-bg)'
-  },
-  behind: {
-    borderColor: 'color-mix(in srgb, var(--journal-red-text) 20%, transparent)',
-    backgroundColor: 'color-mix(in srgb, var(--journal-red-bg) 56%, var(--ui-bg))',
-    textColor: 'var(--journal-red-text)',
-    ringColor: 'color-mix(in srgb, var(--journal-red-bg) 56%, var(--ui-bg))'
-  }
+const tileShellClass = (_item: HomeHabitSummaryItem) => {
+  return 'tracker-card-tile border border-transparent ring-0';
 };
 
-const tileShellClass = (item: HomeHabitSummaryItem) => {
-  if (item.bucket === 'in-progress') {
-    return 'border border-[color:var(--habit-glass-neutral-border)] bg-[var(--habit-glass-neutral-bg)]';
-  }
-  return 'border border-transparent ring-2 ring-inset bg-[var(--habit-glass-neutral-bg)]';
-};
-
-const tileShellStyle = (item: HomeHabitSummaryItem) => {
-  const key: SectionKey = item.bucket === 'due-today'
-    ? 'due-today'
-    : item.bucket === 'in-progress'
-      ? 'in-progress'
-      : item.bucket === 'completed'
-        ? 'completed'
-        : 'behind';
-  return {
-    '--tw-ring-color': sectionToneMap[key].ringColor
-  } as Record<string, string>;
+const tileShellStyle = (_item: HomeHabitSummaryItem) => {
+  return {} as Record<string, string>;
 };
 
 const progressTrackClass = () => {
@@ -129,9 +84,10 @@ const progressTrackClass = () => {
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
   const tone = effectiveProgressTone(item);
-  if (tone === 'success') return 'bg-[var(--journal-green-bg)]';
-  if (tone === 'warning') return 'bg-[var(--journal-yellow-bg)]';
-  if (tone === 'error') return 'bg-[var(--journal-red-bg)]';
+  // Match Habits page tile shades.
+  if (tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (tone === 'warning') return 'bg-[var(--home-habit-warning-bg)]';
+  if (tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
   return 'bg-[var(--ui-border)]';
 };
 
@@ -147,16 +103,26 @@ const progressFillStyle = (item: HomeHabitSummaryItem) => ({
   width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
 });
 
-const pillStyle = (key: SectionKey) => {
-  return {
-    borderColor: sectionToneMap[key].borderColor,
-    backgroundColor: sectionToneMap[key].backgroundColor,
-    color: sectionToneMap[key].textColor
-  };
+const sectionCountClass = (section: { key: SectionKey; count: number }) => {
+  const toneClass = section.count === 0
+    ? 'bg-muted/55 text-muted opacity-80'
+    : section.key === 'due-today'
+      ? 'bg-[var(--home-habit-warning-bg)] text-[var(--journal-yellow-text)]'
+      : section.key === 'completed'
+        ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
+        : section.key === 'behind'
+          ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
+          : 'border border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
+  return [
+    'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
+    toneClass
+  ].join(' ');
 };
 
 const habitsCardStyle = computed<Record<string, string>>(() => ({
-  '--home-habits-accent': props.summary.dueTodayCount === 0 ? 'var(--journal-green-bg)' : 'transparent'
+  '--home-habits-accent': props.summary.dueTodayCount === 0 ? 'var(--journal-green-bg)' : 'transparent',
+  background: 'linear-gradient(180deg, color-mix(in srgb, var(--ui-bg) 94%, var(--home-habits-accent) 4%) 0%, color-mix(in srgb, var(--ui-bg) 88%, var(--ui-bg-muted)) 100%)',
+  borderColor: 'color-mix(in srgb, var(--home-habits-accent) 14%, var(--ui-border))'
 }));
 </script>
 
@@ -164,9 +130,8 @@ const habitsCardStyle = computed<Record<string, string>>(() => ({
   <UCard
     :style="habitsCardStyle"
     :ui="{
-      root: 'overflow-hidden rounded-[1rem] border border-[color:color-mix(in_srgb,var(--home-habits-accent)_14%,var(--ui-border))] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--home-habits-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_88%,var(--ui-bg-muted))_100%)] shadow-[0_8px_18px_rgb(15_23_42_/_0.04)] ring-1 ring-[color:color-mix(in_srgb,var(--ui-border)_28%,transparent)]',
+      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
-      body: '-my-2 -mx-1'
     }"
   >
     <template #header>
@@ -184,78 +149,74 @@ const habitsCardStyle = computed<Record<string, string>>(() => ({
       </div>
     </template>
 
-    <div v-if="summary.totalCount === 0" class="space-y-5">
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Due Today 0</span>
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">In Progress 0</span>
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Completed 0</span>
-        <span class="inline-flex h-9 items-center rounded-full border border-default/60 bg-default/45 px-4 text-xs font-semibold leading-none text-muted">Behind 0</span>
-      </div>
-      <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
-        Start with one habit you want visible every day.
-      </p>
-      <div class="flex justify-center">
-        <UButton color="neutral" variant="soft" size="sm" class="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none" @click="emit('openHabits')">
-          Add Habit
-        </UButton>
-      </div>
-    </div>
-
-    <div v-else class="space-y-4">
-      <div class="flex flex-wrap items-center justify-center gap-2">
+    <div class="-mt-3">
+      <section
+        v-for="section in sections"
+        :key="section.key"
+        class="py-3"
+      >
         <button
-          v-for="section in sections"
-          :key="section.key"
           type="button"
-          class="inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-semibold leading-none transition-opacity"
-          :style="pillStyle(section.key)"
-          :disabled="section.count === 0"
+          class="group flex w-full h-full items-center gap-3 rounded-xl text-left transition-colors"
+          :class="section.count === 0
+            ? 'cursor-default opacity-95'
+            : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
+          :aria-expanded="section.count > 0 ? expanded[section.key] : false"
+          :aria-disabled="section.count === 0"
+          :tabindex="section.count === 0 ? -1 : 0"
           @click="toggleSection(section.key)"
         >
-          <span>{{ section.label }}</span>
-          <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-black/12 px-1.5 text-[11px] leading-none">{{ section.count }}</span>
-        </button>
-      </div>
-
-      <div class="space-y-3.5 pt-0.5">
-        <section
-          v-for="section in visibleSections"
-          :key="section.key"
-          class="space-y-2.5"
-        >
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 px-0.5 py-1 text-left"
-            @click="toggleSection(section.key)"
+          <span
+            v-if="section.count > 0"
+            class="flex items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
+            :class="expanded[section.key] ? 'rotate-180' : ''"
           >
-            <span class="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{{ section.label }}</span>
-            <UIcon
-              name="i-lucide-chevron-down"
-              class="size-4 text-muted transition-transform"
-              :class="expanded[section.key] ? 'rotate-180' : ''"
-            />
-          </button>
+            <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
+          </span>
 
-          <div v-if="expanded[section.key]" class="pt-0.5">
+          <span class="text-xs font-semibold uppercase tracking-[0.12em]" :class="section.count === 0 ? 'text-muted' : 'text-default'">
+            {{ section.label }}
+          </span>
+
+          <span :class="sectionCountClass(section)">
+            {{ section.count }}
+          </span>
+        </button>
+
+        <div v-if="section.count > 0 && expanded[section.key]" class="pt-1.5">
             <div
-              class="grid gap-2.5"
+              class="grid gap-4 pt-2"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
             >
-              <button
-                v-for="item in section.items"
-                :key="item.habitId"
-                type="button"
-                class="group rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
-                :class="tileShellClass(item)"
-                :style="tileShellStyle(item)"
-                @click="emit('openHabitDay', item.habitId)"
-              >
-                <div class="flex flex-col gap-1.5">
-                  <div class="flex min-w-0 items-start gap-2">
-                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
-                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
-                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
-                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
+	              <button
+	                v-for="item in section.items"
+	                :key="item.habitId"
+	                type="button"
+	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[var(--tracker-card-shadow)]"
+	                :class="tileShellClass(item)"
+	                :style="tileShellStyle(item)"
+	                @click="emit('openHabitDay', item.habitId)"
+	              >
+	                <UTooltip
+	                  v-if="item.bucket === 'due-today'"
+	                  text="Due today"
+	                  :delay-duration="0"
+	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
+		                >
+		                  <div
+		                    class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
+		                    aria-label="Due today"
+		                  >
+		                    <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
+		                  </div>
+		                </UTooltip>
+
+		                <div class="flex flex-col gap-1.5">
+		                  <div class="flex min-w-0 items-start gap-2" :class="item.bucket === 'due-today' ? 'pl-6' : ''">
+		                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
+	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+	                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
+	                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
                     </div>
                   </div>
 
@@ -279,8 +240,18 @@ const habitsCardStyle = computed<Record<string, string>>(() => ({
                 </div>
               </button>
             </div>
-          </div>
-        </section>
+        </div>
+      </section>
+
+      <div v-if="summary.totalCount === 0" class="space-y-5 pt-1">
+        <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
+          Start with one habit you want visible every day.
+        </p>
+        <div class="flex justify-center">
+          <UButton color="neutral" variant="soft" size="sm" class="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none" @click="emit('openHabits')">
+            Add Habit
+          </UButton>
+        </div>
       </div>
     </div>
   </UCard>

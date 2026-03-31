@@ -1,0 +1,50 @@
+[GET] http://127.0.0.1:3102/api/journal/meta => [200] OK
+[GET] http://127.0.0.1:3102/api/habits => [200] OK
+[GET] http://127.0.0.1:3102/api/app-data?from=2026-03-01&to=2026-03-05 => [200] OK
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] http://127.0.0.1:3102/api/preferences => [200] OK
+[GET] http://127.0.0.1:3102/api/milestones => [200] OK
+[GET] http://127.0.0.1:3102/api/_nuxt_icon/lucide.json?icons=plus => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774269853015 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774273541402 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774277219264 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774283674543 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774288524556 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774326752663 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774330270250 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 
+[GET] http://127.0.0.1:3102/_nuxt/builds/latest.json?1774333773859 => [200] OK
+[POST] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/token?grant_type=refresh_token => [200] 
+[POST] http://127.0.0.1:3102/api/_supabase/session => [200] OK
+[GET] https://vrxdffrmersyjbpqjavr.supabase.co/auth/v1/user => [200] 

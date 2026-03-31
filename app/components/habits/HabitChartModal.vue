@@ -5,7 +5,7 @@ import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, getHabitPeriodStatus, type HabitTileColor } from '~~/lib/domain/habitProgress';
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
-import { formatNumberTrim, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
+import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 import { todayKey } from '~~/app/utils/dates';
 import { useHabitEntries } from '~/composables/useHabitEntries';
 import { useHabitChartCache } from '~/composables/useHabitChartCache';
@@ -695,6 +695,7 @@ const scrollViewportWidthPx = ref(0);
 const xAxisTrackColumnLeftPx = ref(0);
 const xAxisTrackMeasuredWidthPx = ref(0);
 const plotTrackLeftWithinPlotPx = ref(0);
+const plotColumnWidthPx = ref(0);
 const yAxisLabelsEl = ref<HTMLElement | null>(null);
 const yAxisLabelGutterWidthPx = ref(0);
 const updateScrollCenterX = () => {
@@ -715,10 +716,12 @@ const updateXAxisTrackMetrics = () => {
     xAxisTrackColumnLeftPx.value = 0;
     xAxisTrackMeasuredWidthPx.value = 0;
     plotTrackLeftWithinPlotPx.value = 0;
+    plotColumnWidthPx.value = plotColumnRect?.width ?? 0;
     return;
   }
 
   const trackRect = trackEl.getBoundingClientRect();
+  plotColumnWidthPx.value = plotColumnRect?.width ?? 0;
   xAxisTrackColumnLeftPx.value = plotColumnRect ? Math.max(0, trackRect.left - plotColumnRect.left) : 0;
   xAxisTrackMeasuredWidthPx.value = trackRect.width;
   plotTrackLeftWithinPlotPx.value = plotInnerRect ? Math.max(0, trackRect.left - plotInnerRect.left) : 0;
@@ -864,6 +867,7 @@ const detachYAxisLabelsResizeObserver = () => {
 const recomputeBarLayout = () => {
   if (!import.meta.client) return;
   const viewportEl = scrollEl.value;
+  const plotColumnWidth = plotColumnEl.value?.clientWidth ?? 0;
   const varsEl = plotEl.value;
   const n = bars.value.length;
   if (!viewportEl || !varsEl) {
@@ -876,6 +880,7 @@ const recomputeBarLayout = () => {
   }
 
   scrollViewportWidthPx.value = viewportEl.clientWidth;
+  const layoutViewportWidth = Math.max(viewportEl.clientWidth, plotColumnWidth);
 
   const cs = getComputedStyle(varsEl);
   const gridEl = varsEl.querySelector('.grid.grid-flow-col') as HTMLElement | null;
@@ -901,7 +906,7 @@ const recomputeBarLayout = () => {
     return;
   }
 
-  const available = Math.max(0, viewportEl.clientWidth - padL - padR);
+  const available = Math.max(0, layoutViewportWidth - padL - padR);
   const barOnlyWidth = n * barW;
   const minContentWidth = barOnlyWidth + (Math.max(0, n - 1) * MIN_BAR_GAP_PX);
 
@@ -927,7 +932,8 @@ const recomputeBarLayout = () => {
     requestAnimationFrame(() => {
       const el = scrollEl.value;
       if (!el) return;
-      const scrollable = el.scrollWidth > el.clientWidth + 1;
+      const effectiveWidth = Math.max(el.clientWidth, plotColumnEl.value?.clientWidth ?? 0);
+      const scrollable = el.scrollWidth > effectiveWidth + 1;
       if (scrollable) {
         barGapPx.value = MIN_BAR_GAP_PX;
         barJustify.value = 'start';
@@ -1525,22 +1531,36 @@ const formatAxisValue = (value: number): string => {
   return formatNumberTrim(value);
 };
 
+const decimalPlaces = (value: number | null | undefined): number => {
+  if (value == null || !Number.isFinite(value)) return 0;
+  const text = String(value);
+  if (!text.includes('.')) return 0;
+  return Math.min(2, text.replace(/0+$/, '').split('.')[1]?.length ?? 0);
+};
+
+const measuredSummaryDecimals = (measured: NonNullable<HabitConfigVersion['measured']>): number => {
+  const goalDecimals = decimalPlaces(measured.goalValue);
+  if (goalDecimals > 0) return goalDecimals;
+  if (measured.category === 'count' || measured.category === 'energy') return 0;
+  return 1;
+};
+
 const formatSummaryValue = (value: number): string => {
   const habit = activeHabit.value;
   if (!habit) return formatNumberTrim(value);
   const cfg = habit.currentConfig;
-  if (cfg?.trackingMode === 'boolean') return formatNumberTrim(value);
+  if (cfg?.trackingMode === 'boolean') return formatNumberTrim(value, 0);
   const m = cfg?.measured;
   if (!m) return formatNumberTrim(value);
   if (m.category === 'count') {
     const plural = m.countLabelPlural || 'times';
-    return `${formatNumberTrim(value)} ${plural}`;
+    return `${formatNumberTrim(value, 0)} ${plural}`;
   }
   if (m.category === 'time') {
-    return formatTimeScalarForChart(value, m);
+    return formatTimeSummaryScalarForChart(value, m);
   }
   const unit = m.goalUnit || m.unit || '';
-  const n = formatNumberTrim(value);
+  const n = formatNumberTrim(value, measuredSummaryDecimals(m));
   return unit ? `${n} ${unit}` : n;
 };
 
@@ -2333,6 +2353,20 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
   if (fmt === 'hours') return formatTimeValueShort(valueSeconds / 3600, unit || 'h');
   return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
 }
+
+function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<HabitConfigVersion['measured']>): string {
+  const fmt = String(cfg.timeFormat ?? '').toLowerCase();
+  const unit = formatTimeUnitShort(cfg.goalUnit || cfg.unit || '');
+  if (fmt === 'minutes') {
+    const value = formatNumberTrim(valueSeconds / 60, 0);
+    return unit ? `${value}${unit}` : value;
+  }
+  if (fmt === 'hours') {
+    const value = formatNumberTrim(valueSeconds / 3600, 1);
+    return unit ? `${value}${unit}` : value;
+  }
+  return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
+}
 </script>
 
 <template>
@@ -2743,7 +2777,10 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                 class="shrink-0 overflow-x-auto overflow-y-hidden [scrollbar-gutter:stable]"
                 :style="{ height: `${X_AXIS_LABELS_PX}px` }"
               >
-                <div class="min-w-full h-full pt-2 pb-3">
+                <div
+                  class="min-w-full h-full pt-2 pb-3"
+                  :style="plotColumnWidthPx > 0 ? { minWidth: `${plotColumnWidthPx}px` } : undefined"
+                >
                   <div
                     class="w-fit min-w-full h-full flex flex-col [--bar-w:10px] sm:[--bar-w:12px] lg:[--bar-w:14px] [--plot-pad:max(12px,calc(var(--bar-w)/2))]"
                     :style="{ '--bar-gap': `${barGapPx}px` }"
@@ -2752,7 +2789,11 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
                       <div>
                         <div class="w-full flex" :class="barJustifyClass">
                           <div ref="xAxisTrackGridEl" class="grid grid-flow-col auto-cols-[var(--bar-w)] gap-[var(--bar-gap)] pl-[var(--plot-pad)] pr-[var(--plot-pad)] w-fit">
-                            <div v-for="(bar, i) in bars" :key="`x-${bar.start}-${bar.end}`" class="h-10 relative">
+                            <div
+                              v-for="(bar, i) in bars"
+                              :key="`x-${bar.start}-${bar.end}`"
+                              class="relative h-10 w-[var(--bar-w)] min-w-[var(--bar-w)] max-w-[var(--bar-w)] shrink-0"
+                            >
                               <div
                                 v-if="monthBoundaries[i]"
                                 class="absolute -left-[calc(var(--bar-gap)/2)] top-0 bottom-0 w-px bg-default/25"

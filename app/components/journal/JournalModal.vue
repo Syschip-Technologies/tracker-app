@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { DayEntry, DayColor } from '../../../lib/domain/appData';
-import { extForType, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
+import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
+const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_FILES_PER_BATCH = 12;
 const MAX_UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_BASE_DELAY_MS = 450;
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   'update:isOpen': [value: boolean];
   close: [];
   save: [patch: Partial<DayEntry>];
+  'media-count-change': [count: number];
 }>();
 
 const summary = ref('');
@@ -104,8 +106,15 @@ const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
+const modalScrollEl = ref<HTMLElement | null>(null);
+const photoPanelEl = ref<HTMLElement | null>(null);
+const photoGridColumns = ref<2 | 3>(2);
+let photoGridObserver: ResizeObserver | null = null;
+let photoGridRaf = 0;
 
-const hasPhotos = computed(() => mediaItems.value.length > 0);
+const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
+const hasPhotos = computed(() => expectedMediaCount.value > 0);
+const photoSkeletonCount = computed(() => Math.max(4, Math.min(6, expectedMediaCount.value || 4)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
 const slideshowActiveUrl = computed(() => {
   const item = slideshowActiveItem.value;
@@ -335,6 +344,67 @@ function normalizePhoneBaseUrl(base: string) {
   }
 }
 
+async function recomputePhotoGridColumns() {
+  if (!import.meta.client || !open.value || !hasPhotos.value) {
+    photoGridColumns.value = 2;
+    return;
+  }
+
+  photoGridColumns.value = 2;
+  await nextTick();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  const scrollEl = modalScrollEl.value;
+  const photoPanel = photoPanelEl.value;
+  if (!scrollEl || !photoPanel) return;
+
+  const availableHeight = Math.max(0, scrollEl.clientHeight - photoPanel.offsetTop - 12);
+  const needsThreeColumns = photoPanel.offsetHeight > availableHeight + 4;
+  photoGridColumns.value = needsThreeColumns ? 3 : 2;
+}
+
+function schedulePhotoGridRecompute() {
+  if (!import.meta.client) return;
+  if (photoGridRaf) cancelAnimationFrame(photoGridRaf);
+  photoGridRaf = requestAnimationFrame(() => {
+    photoGridRaf = 0;
+    void recomputePhotoGridColumns();
+  });
+}
+
+function resetPhotoGridObserver() {
+  if (!import.meta.client) return;
+  if (photoGridObserver) {
+    photoGridObserver.disconnect();
+    photoGridObserver = null;
+  }
+  if (!open.value || !hasPhotos.value) return;
+  const scrollEl = modalScrollEl.value;
+  const photoPanel = photoPanelEl.value;
+  if (!scrollEl || !photoPanel) return;
+
+  photoGridObserver = new ResizeObserver(() => {
+    schedulePhotoGridRecompute();
+  });
+  photoGridObserver.observe(scrollEl);
+  photoGridObserver.observe(photoPanel);
+}
+
+function primeMediaStateForOpen() {
+  if (!props.isOpen) return;
+
+  mediaError.value = null;
+  const cached = mediaCacheEntry(props.dateKey);
+  if (cached) {
+    mediaItems.value = cached.items;
+    mediaLoading.value = false;
+    return;
+  }
+
+  mediaItems.value = [];
+  mediaLoading.value = (props.entry?.mediaCount ?? 0) > 0;
+}
+
 function withCacheVersion(url: string, version: string) {
   if (!version) return url;
   const tag = encodeURIComponent(version);
@@ -379,6 +449,8 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     const items = res.items ?? [];
     mediaItems.value = items;
     upsertMediaCache(props.dateKey, items);
+    emit('media-count-change', items.length);
+    void recomputePhotoGridColumns();
   } catch (err: any) {
     if (!silent) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load photos';
@@ -669,13 +741,17 @@ async function removeMedia(id: string) {
 
 function startPhonePolling() {
   if (phonePollTimer) clearInterval(phonePollTimer);
+  void refreshMedia({ silent: true, force: true });
   phonePollTimer = setInterval(() => {
     phoneNowTick.value = Date.now();
     const s = phoneSession.value;
-    if (!s || !props.isOpen || !phoneDialogOpen.value) return;
-    if (Date.now() >= s.expiresAt) return;
+    if (!s || !props.isOpen) return;
+    if (Date.now() >= s.expiresAt) {
+      stopPhonePolling();
+      return;
+    }
     void refreshMedia({ silent: true, force: true });
-  }, 6000);
+  }, PHONE_POLL_INTERVAL_MS);
 }
 
 function stopPhonePolling() {
@@ -694,9 +770,20 @@ async function startPhoneUpload(opts: { force?: boolean } = {}) {
 
   phoneSessionCreating.value = true;
   try {
+    const localNow = new Date();
+    const localToday = [
+      localNow.getFullYear(),
+      String(localNow.getMonth() + 1).padStart(2, '0'),
+      String(localNow.getDate()).padStart(2, '0')
+    ].join('-');
+
     const res = await $fetch<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
       method: 'POST',
-      body: { dayDate: props.dateKey }
+      body: {
+        scope: 'journal',
+        dayDate: props.dateKey,
+        maxDayDate: localToday
+      }
     });
 
     const cfg = useRuntimeConfig();
@@ -877,29 +964,47 @@ watch(
 );
 
 watch(
+  [() => props.isOpen, () => props.dateKey, () => props.entry?.mediaCount],
+  ([openNow]) => {
+    if (!openNow) return;
+    primeMediaStateForOpen();
+  },
+  { immediate: true, flush: 'sync' }
+);
+
+watch(
   [() => props.isOpen, () => props.dateKey],
   async ([openNow]) => {
     if (!openNow) return;
     await refreshMedia();
+    schedulePhotoGridRecompute();
   }
 );
 
 watch(
   () => phoneDialogOpen.value,
   (isOpen) => {
-    if (!isOpen) {
-      stopPhonePolling();
+    if (isOpen && phoneSession.value && !phoneSessionExpired.value) startPhonePolling();
+  }
+);
+
+watch(
+  [() => props.isOpen, () => phoneSession.value?.token ?? null, () => phoneSessionExpired.value],
+  ([isOpen, token, expired]) => {
+    if (isOpen && token && !expired) {
+      startPhonePolling();
       return;
     }
-    if (phoneSession.value && !phoneSessionExpired.value) {
-      startPhonePolling();
-    }
-  }
+    stopPhonePolling();
+  },
+  { immediate: true }
 );
 
 watch(
   () => mediaItems.value.length,
   (len) => {
+    emit('media-count-change', len);
+    schedulePhotoGridRecompute();
     if (len <= 0) {
       slideshowOpen.value = false;
       slideshowIndex.value = 0;
@@ -933,6 +1038,10 @@ watch(
   (isOpen, wasOpen) => {
     if (isOpen) {
       suppressCloseSave.value = false;
+      nextTick(() => {
+        resetPhotoGridObserver();
+        schedulePhotoGridRecompute();
+      });
       return;
     }
 
@@ -945,8 +1054,38 @@ watch(
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
+    if (photoGridObserver) {
+      photoGridObserver.disconnect();
+      photoGridObserver = null;
+    }
+    if (photoGridRaf) {
+      cancelAnimationFrame(photoGridRaf);
+      photoGridRaf = 0;
+    }
   }
 );
+
+function handleWindowResize() {
+  schedulePhotoGridRecompute();
+}
+
+onMounted(() => {
+  if (!import.meta.client) return;
+  window.addEventListener('resize', handleWindowResize);
+});
+
+onBeforeUnmount(() => {
+  if (!import.meta.client) return;
+  window.removeEventListener('resize', handleWindowResize);
+  if (photoGridObserver) {
+    photoGridObserver.disconnect();
+    photoGridObserver = null;
+  }
+  if (photoGridRaf) {
+    cancelAnimationFrame(photoGridRaf);
+    photoGridRaf = 0;
+  }
+});
 </script>
 
 <template>
@@ -958,7 +1097,7 @@ watch(
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
-      <div class="w-full max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
+      <div ref="modalScrollEl" class="w-full max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
         <div
           class="p-0 pb-3"
           :class="hasPhotos ? 'md:grid md:grid-cols-2 md:gap-3' : ''"
@@ -979,7 +1118,7 @@ watch(
             <input
               ref="desktopPicker"
               type="file"
-              accept="image/*"
+              :accept="IMAGE_UPLOAD_ACCEPT"
               multiple
               tabindex="-1"
               aria-hidden="true"
@@ -1090,16 +1229,29 @@ watch(
           </div>
 
           <aside v-if="hasPhotos" class="pt-0">
-            <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
+            <div ref="photoPanelEl" class="rounded-xl border border-default bg-muted/10 p-3 space-y-3 md:sticky md:top-0">
               <div class="flex items-center justify-between">
                 <div class="text-sm font-medium text-default">Photos</div>
-                <div class="text-xs text-muted">{{ mediaItems.length }}</div>
+                <div class="text-xs text-muted">{{ expectedMediaCount }}</div>
               </div>
 
-              <div v-if="mediaLoading && mediaItems.length === 0" class="text-xs text-muted">Loading photos…</div>
+              <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
+                <div class="text-xs text-muted">Loading photos…</div>
+                <div class="grid gap-2" :class="photoGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'">
+                  <div
+                    v-for="index in photoSkeletonCount"
+                    :key="`photo-skeleton-${index}`"
+                    class="aspect-square rounded-lg border border-default bg-muted/20 animate-pulse"
+                  />
+                </div>
+              </div>
               <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
-              <div v-if="mediaItems.length > 0" class="grid grid-cols-3 gap-2">
+              <div
+                v-if="mediaItems.length > 0"
+                class="grid gap-2"
+                :class="photoGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'"
+              >
                 <div v-for="(m, index) in mediaItems" :key="m.id" class="relative group">
                   <button
                     type="button"
@@ -1233,58 +1385,57 @@ watch(
   <UModal
     v-model:open="slideshowOpen"
     :close="false"
-    :ui="{ content: 'p-0 overflow-hidden bg-black/90 w-[96vw] max-w-[96vw] sm:w-[92vw] sm:max-w-[92vw]', body: 'p-0 overflow-hidden', header: 'hidden' }"
+    :transition="false"
+    :ui="{ overlay: 'z-[90] p-0', content: 'z-[95] !m-0 !w-[100vw] !min-w-[100vw] !max-w-[100vw] !h-[100dvh] !min-h-[100dvh] !max-h-[100dvh] rounded-none border-0 shadow-none bg-black/95 overflow-hidden', header: 'hidden', body: 'p-0 overflow-hidden' }"
   >
-    <template #body>
-      <div class="relative w-full h-[88dvh] max-h-[88dvh] overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
+    <template #content>
+      <div class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
-        <div class="absolute inset-[var(--slideshow-inset)] z-20 pointer-events-none flex flex-col">
-          <div class="flex items-start justify-between">
-            <div class="pointer-events-auto h-10 rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm flex items-center">
-              {{ slideshowIndex + 1 }} / {{ mediaItems.length }}
-            </div>
-
-            <button
-              type="button"
-              class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-              aria-label="Close slideshow"
-              @click="closeSlideshow"
-            >
-              <UIcon name="i-lucide-x" class="h-5 w-5" />
-            </button>
+        <div class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3">
+          <div class="pointer-events-auto flex h-10 items-center rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm">
+            {{ slideshowIndex + 1 }} / {{ mediaItems.length }}
           </div>
 
-          <div class="flex-1 flex items-center justify-between">
-            <button
-              v-if="mediaItems.length > 1"
-              type="button"
-              class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-              aria-label="Previous photo"
-              @click="slideshowPrev"
-            >
-              <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
-            </button>
-            <span v-else />
-
-            <button
-              v-if="mediaItems.length > 1"
-              type="button"
-              class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-              aria-label="Next photo"
-              @click="slideshowNext"
-            >
-              <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            aria-label="Close slideshow"
+            @click="closeSlideshow"
+          >
+            <UIcon name="i-lucide-x" class="h-5 w-5" />
+          </button>
         </div>
 
-        <div class="h-full w-full overflow-hidden flex items-center justify-center px-5 py-14 sm:px-8 sm:py-16">
+        <div
+          v-if="mediaItems.length > 1"
+          class="pointer-events-none absolute inset-y-0 left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] z-20 flex items-center justify-between"
+        >
+          <button
+            type="button"
+            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            aria-label="Previous photo"
+            @click="slideshowPrev"
+          >
+            <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
+            aria-label="Next photo"
+            @click="slideshowNext"
+          >
+            <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
+          </button>
+        </div>
+
+        <div class="flex h-full w-full items-center justify-center overflow-hidden">
           <img
             v-if="slideshowActiveItem"
             :src="slideshowActiveUrl"
             alt=""
-            class="max-h-full max-w-full object-contain"
+            class="h-full w-full object-contain"
             loading="eager"
             decoding="async"
           >
