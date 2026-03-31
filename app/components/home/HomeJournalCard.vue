@@ -80,7 +80,7 @@ const journalAccent = computed(() => {
   if (activeMood.value === 'red') return 'var(--journal-red-bg)';
   if (activeMood.value === 'yellow') return 'var(--journal-yellow-bg)';
   if (activeMood.value === 'green') return 'var(--journal-green-bg)';
-  return 'var(--ui-bg-muted)';
+  return 'transparent';
 });
 
 const journalCardStyle = computed<Record<string, string>>(() => ({
