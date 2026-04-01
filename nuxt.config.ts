@@ -412,6 +412,9 @@ export default defineNuxtConfig({
     '/api/bridge/envelope': {
       robots: { indexable: false },
       security: {
+        // Sentry envelopes can contain stack/message payload that looks like HTML/XSS to generic body filters.
+        // Validate DSN and project inside the tunnel handler instead.
+        xssValidator: false,
         rateLimiter: {
           tokensPerInterval: 60,
           interval: 60_000,
