@@ -1240,7 +1240,7 @@ function handleSaved() {
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
-          class="h-[18rem] w-full rounded-2xl"
+          class="app-skeleton app-skeleton-card h-[18rem] w-full rounded-2xl"
         />
       </div>
 

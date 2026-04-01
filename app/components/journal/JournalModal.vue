@@ -1247,7 +1247,7 @@ onBeforeUnmount(() => {
                   <div
                     v-for="index in photoSkeletonCount"
                     :key="`photo-skeleton-${index}`"
-                    class="aspect-square rounded-lg border border-default bg-muted/20 animate-pulse"
+                    class="app-skeleton app-skeleton-card aspect-square rounded-lg"
                   />
                 </div>
               </div>

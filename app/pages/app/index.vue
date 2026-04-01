@@ -502,12 +502,12 @@ const handleHabitDayOptimistic = () => {
     </div>
 
     <div v-else-if="!homeClientReady || !homePayload" class="mx-auto  space-y-4">
-      <div class="h-12 w-72 animate-pulse rounded-full bg-default/70" />
+      <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
-        <div class="h-[20rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
+        <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
         <div class="space-y-4">
-          <div class="h-[15rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
-          <div class="h-[10rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
+          <USkeleton class="app-skeleton app-skeleton-card h-[15rem] rounded-[1.25rem]" />
+          <USkeleton class="app-skeleton app-skeleton-card h-[10rem] rounded-[1.25rem]" />
         </div>
       </div>
     </div>
