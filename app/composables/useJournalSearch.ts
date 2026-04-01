@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue';
+import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 import {
   JOURNAL_SEARCH_DEFAULT_LIMIT,
   JOURNAL_SEARCH_MIN_CHARS
@@ -116,6 +117,15 @@ export function useJournalSearch() {
       // Log the real error for debugging, but only show a generic message in the UI.
        
       console.error('[useJournalSearch] search failed for query:', trimmed, err);
+      captureHandledError(err, {
+        feature: 'journal_search',
+        operation: 'search',
+        level: 'error',
+        statusCode: extractStatusCode(err),
+        tags: {
+          query_len: trimmed.length
+        }
+      })
       error.value = 'Search failed. Please try again.';
       return [] as JournalSearchResult[];
     }

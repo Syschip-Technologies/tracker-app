@@ -41,6 +41,23 @@ const sentryTracesSampleRate = Number.parseFloat(
     || (isProductionApp ? '0.1' : appEnv === 'preview' ? '0.02' : '0')
 )
 const sentryEnabled = sentryDsn.length > 0
+const sentryRelease =
+  process.env.SENTRY_RELEASE
+  || process.env.WORKERS_CI_COMMIT_SHA
+  || process.env.NUXT_PUBLIC_RELEASE
+  || process.env.CF_PAGES_COMMIT_SHA
+  || process.env.GITHUB_SHA
+  || ''
+const sentryDist =
+  process.env.SENTRY_DIST
+  || (process.env.WORKERS_CI_COMMIT_SHA ? process.env.WORKERS_CI_COMMIT_SHA.slice(0, 12) : '')
+  || (process.env.CF_PAGES_COMMIT_SHA ? process.env.CF_PAGES_COMMIT_SHA.slice(0, 12) : '')
+const sentryOrg = process.env.SENTRY_ORG || 'dayweave'
+const sentryProject = process.env.SENTRY_PROJECT || 'javascript-nuxt'
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN || ''
+const sentrySourceMapsUploadEnabled =
+  sentryEnabled && !isLocalDev && Boolean(sentryAuthToken && sentryOrg && sentryProject)
+const sentryBuildSourceMapsEnabled = sentrySourceMapsUploadEnabled
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
@@ -140,8 +157,13 @@ export default defineNuxtConfig({
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
   future: { compatibilityVersion: 4 },
-  // Work around sporadic source-map WASM "unreachable" errors in dev error parsing.
-  sourcemap: { client: false, server: false },
+  // Only generate build sourcemaps when the upload pipeline is configured.
+  sourcemap: isLocalDev
+    ? { client: false, server: false }
+    : {
+        client: sentryBuildSourceMapsEnabled ? 'hidden' : false,
+        server: sentryBuildSourceMapsEnabled
+      },
   // Nuxt Modules
   // https://nuxt.com/modules
   alias: {
@@ -189,8 +211,15 @@ export default defineNuxtConfig({
   sentry: {
     enabled: sentryEnabled,
     autoInjectServerSentry: 'top-level-import',
-    sourceMapsUploadOptions: {
-      enabled: false
+    org: sentryOrg || undefined,
+    project: sentryProject || undefined,
+    authToken: sentryAuthToken || undefined,
+    release: sentryRelease
+      ? { name: sentryRelease }
+      : undefined,
+    sourcemaps: {
+      disable: !sentrySourceMapsUploadEnabled,
+      filesToDeleteAfterUpload: ['.output/**/public/**/*.map', '.output/**/*.map']
     }
   },
   fonts: {
@@ -264,7 +293,9 @@ export default defineNuxtConfig({
     },
     sentry: {
       dsn: sentryDsn,
-      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0
+      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
+      release: sentryRelease,
+      dist: sentryDist
     },
     public: {
       appEnv,
@@ -278,7 +309,9 @@ export default defineNuxtConfig({
       },
       sentry: {
         dsn: sentryDsn,
-        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0
+        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
+        release: sentryRelease,
+        dist: sentryDist
       }
     }
   },
@@ -335,6 +368,10 @@ export default defineNuxtConfig({
         ]
   },
   routeRules: {
+    '/sentry-example-page': {
+      ssr: false,
+      robots: { indexable: false }
+    },
     '/**': {
       robots: { indexable: isProductionApp }
     },
@@ -404,6 +441,24 @@ export default defineNuxtConfig({
         },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST'],
+          throwError: true
+        }
+      }
+    },
+    '/api/bridge/envelope': {
+      robots: { indexable: false },
+      security: {
+        // Sentry envelopes can contain stack/message payload that looks like HTML/XSS to generic body filters.
+        // Validate DSN and project inside the tunnel handler instead.
+        xssValidator: false,
+        rateLimiter: {
+          tokensPerInterval: 60,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['POST'],
           throwError: true
         }
       }
