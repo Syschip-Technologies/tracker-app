@@ -23,12 +23,14 @@ const stripUrlQuery = (value?: string | null) => {
 const runtimeConfig = useRuntimeConfig()
 const dsn = runtimeConfig.public.sentry?.dsn || ''
 const tracesSampleRate = runtimeConfig.public.sentry?.tracesSampleRate ?? 0
+const tunnel = '/api/bridge/envelope'
 
 Sentry.init({
   dsn,
   enabled: Boolean(dsn),
   environment: runtimeConfig.public.appEnv,
   tracesSampleRate,
+  tunnel,
   sendDefaultPii: false,
   beforeBreadcrumb(breadcrumb) {
     if (shouldDropBreadcrumb(breadcrumb)) {

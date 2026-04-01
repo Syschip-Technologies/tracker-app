@@ -189,6 +189,7 @@ export default defineNuxtConfig({
   sentry: {
     enabled: sentryEnabled,
     autoInjectServerSentry: 'top-level-import',
+    tunnel: '/api/bridge/envelope',
     sourceMapsUploadOptions: {
       enabled: false
     }
@@ -404,6 +405,21 @@ export default defineNuxtConfig({
         },
         allowedMethodsRestricter: {
           methods: ['GET', 'POST'],
+          throwError: true
+        }
+      }
+    },
+    '/api/bridge/envelope': {
+      robots: { indexable: false },
+      security: {
+        rateLimiter: {
+          tokensPerInterval: 60,
+          interval: 60_000,
+          headers: true,
+          throwError: true
+        },
+        allowedMethodsRestricter: {
+          methods: ['POST'],
           throwError: true
         }
       }
