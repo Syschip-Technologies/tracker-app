@@ -1935,6 +1935,36 @@ function lerpVec(a: BezierPoint, b: BezierPoint, t: number) {
   return { x: a.x + ((b.x - a.x) * clamped), y: a.y + ((b.y - a.y) * clamped) };
 }
 
+function smootherStep01(value: number) {
+  const t = clampNumber(value, 0, 1);
+  return t * t * t * (t * ((t * 6) - 15) + 10);
+}
+
+function dotVec(a: BezierPoint, b: BezierPoint) {
+  return (a.x * b.x) + (a.y * b.y);
+}
+
+function shapeConnectorTangent(
+  tangent: BezierPoint,
+  chord: BezierPoint,
+  compact: boolean
+) {
+  const unit = normalizeVec(tangent, chord);
+  const normal = { x: -chord.y, y: chord.x };
+  const forward = Math.max(0.12, dotVec(unit, chord));
+  const lateral = dotVec(unit, normal);
+  // Preserve the existing connector footprint by keeping the span fixed and only reshaping the
+  // local tangent inside chord space. A bounded lateral component softens shoulders globally
+  // without letting compact clusters bulge into new routing.
+  const lateralScale = compact ? 1 : 0.88;
+  const maxLateral = compact ? 0.5 : 0.42;
+  const shapedLateral = clampNumber(lateral * lateralScale, -maxLateral, maxLateral);
+  return normalizeVec({
+    x: (chord.x * forward) + (normal.x * shapedLateral),
+    y: (chord.y * forward) + (normal.y * shapedLateral)
+  }, chord);
+}
+
 function movePointAlong(point: BezierPoint, tangent: BezierPoint, distance: number) {
   const unit = normalizeVec(tangent);
   return {
@@ -1953,16 +1983,11 @@ function movePointAlong(point: BezierPoint, tangent: BezierPoint, distance: numb
 	}) {
 	  const chord = normalizeVec({ x: args.end.x - args.start.x, y: args.end.y - args.start.y });
 	  const travel = Math.hypot(args.end.x - args.start.x, args.end.y - args.start.y);
-	  let startTangent = normalizeVec(args.startTangent, chord);
-	  let endTangent = normalizeVec(args.endTangent, chord);
-	  // A small blend toward the chord makes split/merge elbows feel more like a flowing “ramp”
-	  // than a hard S-step, without turning into a straight diagonal.
-	  const chordBlend = args.compact ? 0.3 : 0.5;
-	  startTangent = normalizeVec(lerpVec(startTangent, chord, chordBlend), chord);
-	  endTangent = normalizeVec(lerpVec(endTangent, chord, chordBlend), chord);
+	  let startTangent = shapeConnectorTangent(args.startTangent, chord, args.compact);
+	  let endTangent = shapeConnectorTangent(args.endTangent, chord, args.compact);
   // Avoid tangents that point backwards along the travel direction.
-  const startDot = (startTangent.x * chord.x) + (startTangent.y * chord.y);
-  const endDot = (endTangent.x * chord.x) + (endTangent.y * chord.y);
+  const startDot = dotVec(startTangent, chord);
+  const endDot = dotVec(endTangent, chord);
   if (startDot < 0.12) startTangent = chord;
   if (endDot < 0.12) endTangent = chord;
 
@@ -2982,7 +3007,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
               if (x <= xs[index]!) {
                 const span = Math.max(1e-6, xs[index]! - xs[index - 1]!);
                 const t = (x - xs[index - 1]!) / span;
-                const smooth = t * t * (3 - (2 * t));
+                const smooth = smootherStep01(t);
                 return ys[index - 1]! + ((ys[index]! - ys[index - 1]!) * smooth);
               }
             }
@@ -3718,7 +3743,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
                 const [rightX, rightY] = anchorEntries[index]!;
                 const span = Math.max(1e-6, rightX - leftX);
                 const t = (x - leftX) / span;
-                const smooth = t * t * (3 - (2 * t));
+                const smooth = smootherStep01(t);
                 return leftY + ((rightY - leftY) * smooth);
               }
             }
@@ -3866,7 +3891,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
                 const [rightX, rightY] = anchorEntries[index]!;
                 const span = Math.max(1e-6, rightX - leftX);
                 const t = (x - leftX) / span;
-                const smooth = t * t * (3 - (2 * t));
+                const smooth = smootherStep01(t);
                 return leftY + ((rightY - leftY) * smooth);
               }
             }
@@ -4808,11 +4833,6 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     points.push(point);
   };
 
-  const smooth01 = (value: number) => {
-    const t = clampNumber(value, 0, 1);
-    return t * t * (3 - (2 * t));
-  };
-
   const sampleCap = (center: SampledCenterPoint, direction: 1 | -1) => {
     const points: BezierPoint[] = [];
     const steps = 14;
@@ -4828,16 +4848,83 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     return points;
   };
 
+  const appendRoundedBoundary = (parts: string[], points: BezierPoint[], moveToStart = false) => {
+    if (!points.length) return;
+    const first = points[0]!;
+    if (moveToStart) {
+      parts.push(`M ${first.x} ${first.y}`);
+    } else {
+      parts.push(`L ${first.x} ${first.y}`);
+    }
+    if (points.length === 1) return;
+    if (points.length === 2) {
+      parts.push(`L ${points[1]!.x} ${points[1]!.y}`);
+      return;
+    }
+
+    let currentEnd = first;
+    for (let index = 1; index < points.length - 1; index += 1) {
+      const prev = points[index - 1]!;
+      const current = points[index]!;
+      const next = points[index + 1]!;
+      const inDx = current.x - prev.x;
+      const inDy = current.y - prev.y;
+      const outDx = next.x - current.x;
+      const outDy = next.y - current.y;
+      const inLen = Math.hypot(inDx, inDy);
+      const outLen = Math.hypot(outDx, outDy);
+      if (inLen <= 0.01 || outLen <= 0.01) {
+        parts.push(`L ${current.x} ${current.y}`);
+        currentEnd = current;
+        continue;
+      }
+
+      const inUx = inDx / inLen;
+      const inUy = inDy / inLen;
+      const outUx = outDx / outLen;
+      const outUy = outDy / outLen;
+      const turnCos = clampNumber((inUx * outUx) + (inUy * outUy), -1, 1);
+      const cornerRadius = Math.min(halfWidth * 0.95, inLen * 0.42, outLen * 0.42);
+      const shouldRound = turnCos < 0.992 && cornerRadius >= 0.75;
+
+      if (!shouldRound) {
+        const mid = {
+          x: (current.x + next.x) / 2,
+          y: (current.y + next.y) / 2
+        };
+        parts.push(`Q ${current.x} ${current.y}, ${mid.x} ${mid.y}`);
+        currentEnd = mid;
+        continue;
+      }
+
+      const entry = {
+        x: current.x - (inUx * cornerRadius),
+        y: current.y - (inUy * cornerRadius)
+      };
+      const exit = {
+        x: current.x + (outUx * cornerRadius),
+        y: current.y + (outUy * cornerRadius)
+      };
+      if (Math.hypot(entry.x - currentEnd.x, entry.y - currentEnd.y) > 0.01) {
+        parts.push(`L ${entry.x} ${entry.y}`);
+      }
+      parts.push(`Q ${current.x} ${current.y}, ${exit.x} ${exit.y}`);
+      currentEnd = exit;
+    }
+
+    const last = points[points.length - 1]!;
+    if (Math.hypot(last.x - currentEnd.x, last.y - currentEnd.y) > 0.01) {
+      parts.push(`L ${last.x} ${last.y}`);
+    }
+  };
+
   const pathForRibbonEdges = (topPoints: BezierPoint[], bottomPoints: BezierPoint[]) => {
     if (topPoints.length < 2 || bottomPoints.length < 2) return '';
     const reversedBottom = [...bottomPoints].reverse();
-    const parts = [`M ${topPoints[0]!.x} ${topPoints[0]!.y}`];
-    for (let index = 1; index < topPoints.length; index += 1) {
-      parts.push(`L ${topPoints[index]!.x} ${topPoints[index]!.y}`);
-    }
-    for (let index = 0; index < reversedBottom.length; index += 1) {
-      parts.push(`L ${reversedBottom[index]!.x} ${reversedBottom[index]!.y}`);
-    }
+
+    const parts: string[] = [];
+    appendRoundedBoundary(parts, topPoints, true);
+    appendRoundedBoundary(parts, reversedBottom, false);
     parts.push('Z');
     return parts.join(' ');
   };
@@ -4856,10 +4943,8 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     const end = subpath[subpath.length - 1]!;
     const startUpper = upper[0]!;
     const endLower = lower[lower.length - 1]!;
-    const parts = [`M ${startUpper.x} ${startUpper.y}`];
-    for (let index = 1; index < upper.length; index += 1) {
-      parts.push(`L ${upper[index]!.x} ${upper[index]!.y}`);
-    }
+    const parts: string[] = [];
+    appendRoundedBoundary(parts, upper, true);
     if (roundEnd) {
       for (const point of sampleCap(end, 1)) {
         parts.push(`L ${point.x} ${point.y}`);
@@ -4868,9 +4953,8 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     } else {
       parts.push(`L ${lower[lower.length - 1]!.x} ${lower[lower.length - 1]!.y}`);
     }
-    for (let index = lower.length - 2; index >= 0; index -= 1) {
-      parts.push(`L ${lower[index]!.x} ${lower[index]!.y}`);
-    }
+    const reversedLower = [...lower].reverse();
+    appendRoundedBoundary(parts, reversedLower, false);
     if (roundStart) {
       for (const point of sampleCap(start, -1)) {
         parts.push(`L ${point.x} ${point.y}`);
@@ -4904,7 +4988,7 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       if (x <= xs[index]!) {
         const span = Math.max(1e-6, xs[index]! - xs[index - 1]!);
         const t = (x - xs[index - 1]!) / span;
-        const smooth = t * t * (3 - (2 * t));
+        const smooth = smootherStep01(t);
         return ys[index - 1]! + ((ys[index]! - ys[index - 1]!) * smooth);
       }
     }
@@ -5063,10 +5147,12 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       pushBoundaryAnchor(boundary.startS, routePieces.value[boundary.leftIndex]!.orderIds, 3);
       pushBoundaryAnchor(boundary.endS, routePieces.value[boundary.rightIndex]!.orderIds, 3);
     });
+    const stableAnchorMinLenPx = Math.max(PHASE_PIPE_HEIGHT_PX * 3.25, clusterSampleStepPx * 2.5);
     clusterPieces.forEach((piece) => {
       const segStart = Math.max(cluster.startS, piece.routeStart);
       const segEnd = Math.min(cluster.endS, piece.routeEnd);
       if (segEnd <= segStart + 0.01) return;
+      if (segEnd - segStart < stableAnchorMinLenPx) return;
       pushBoundaryAnchor((segStart + segEnd) / 2, piece.orderIds, 2);
     });
     pushBoundaryAnchor(cluster.endS, routePieces.value[cluster.rightIndex]!.orderIds, 1);
@@ -5126,7 +5212,7 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       });
     }
 
-    const smoothedBoundaries = boundaryPoints.map((points) => smoothBoundaryPoints(points));
+    const smoothedBoundaries = boundaryPoints;
     clusterOrder.forEach((phaseId, phaseIndex) => {
       const topPoints = smoothedBoundaries[phaseIndex] ?? [];
       const bottomPoints = smoothedBoundaries[phaseIndex + 1] ?? [];
@@ -5441,6 +5527,170 @@ const laneRailPaths = computed<LaneRailPath[]>(() => {
   }
 
   return paths;
+});
+
+const visibleNeutralRailPaths = computed<string[]>(() => {
+  const parts: string[] = [];
+  const eps = 0.45;
+  let pen: BezierPoint | null = null;
+  let penTangent: BezierPoint = { x: 1, y: 0 };
+
+  const resetPen = () => {
+    pen = null;
+    penTangent = { x: 1, y: 0 };
+  };
+
+  const appendLine = (start: BezierPoint, end: BezierPoint) => {
+    if (!pen || Math.hypot(pen.x - start.x, pen.y - start.y) > eps) {
+      parts.push(`M ${start.x} ${start.y}`);
+    } else if (Math.hypot(pen.x - start.x, pen.y - start.y) > 0.01) {
+      parts.push(`L ${start.x} ${start.y}`);
+    }
+    parts.push(`L ${end.x} ${end.y}`);
+    pen = end;
+  };
+
+  const appendCubic = (curve: CubicBezier) => {
+    const start = curve.p0;
+    if (!pen || Math.hypot(pen.x - start.x, pen.y - start.y) > eps) {
+      parts.push(`M ${start.x} ${start.y}`);
+    } else if (Math.hypot(pen.x - start.x, pen.y - start.y) > 0.01) {
+      parts.push(`L ${start.x} ${start.y}`);
+    }
+    parts.push(`C ${curve.p1.x} ${curve.p1.y}, ${curve.p2.x} ${curve.p2.y}, ${curve.p3.x} ${curve.p3.y}`);
+    pen = curve.p3;
+  };
+
+  const connectorBetween = (from: BezierPoint, to: BezierPoint, fromTangent: BezierPoint, toTangent: BezierPoint) => {
+    const travel = Math.hypot(to.x - from.x, to.y - from.y);
+    const compact = travel < PHASE_TRANSITION_MIN_RENDER_PX;
+    return transitionConnectorCurve({
+      start: from,
+      end: to,
+      startTangent: fromTangent,
+      endTangent: toTangent,
+      suggestedSpanPx: PHASE_PIPE_TRANSITION_PX,
+      compact
+    });
+  };
+
+  for (let rowIndex = 0; rowIndex < rowSlices.value.length; rowIndex += 1) {
+    const { row, slices } = rowSlices.value[rowIndex]!;
+    if (!slices.length) continue;
+
+    const dirSign = row.direction === 'ltr' ? 1 : -1;
+    const baseY = row.centerY + PIPE_RENDER_NUDGE_PX;
+
+    for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
+      const slice = slices[sliceIndex]!;
+      const ids = pipeIdsForSlice(slice);
+      const isDefaultOnly = ids.length === 1 && ids[0] === DEFAULT_PIPE_ID;
+      if (!isDefaultOnly) {
+        resetPen();
+        continue;
+      }
+      const startX = row.direction === 'ltr' ? slice.left : slice.right;
+      const endX = row.direction === 'ltr' ? slice.right : slice.left;
+      if (Math.abs(endX - startX) <= 0.35) continue;
+      const start = { x: snapHalfPx(startX), y: snapHalfPx(baseY) };
+      const end = { x: snapHalfPx(endX), y: snapHalfPx(baseY) };
+      const tangent = { x: dirSign, y: 0 };
+      if (pen && Math.hypot(pen.x - start.x, pen.y - start.y) > eps) {
+        appendCubic(connectorBetween(pen, start, penTangent, tangent));
+      }
+      appendLine(start, end);
+      penTangent = tangent;
+    }
+
+    const isLastRow = rowIndex === rowSlices.value.length - 1;
+    if (isLastRow) {
+      resetPen();
+      continue;
+    }
+
+    const nextRowEntry = rowSlices.value[rowIndex + 1] ?? null;
+    const nextRow = nextRowEntry?.row ?? null;
+    if (!nextRow) {
+      resetPen();
+      continue;
+    }
+
+    const boundaryYearVisual = row.items[row.items.length - 1] ?? null;
+    const turnYearVisual = turnYearVisualByRowIndex.value.get(rowIndex) ?? null;
+    if (!boundaryYearVisual || !turnYearVisual) {
+      resetPen();
+      continue;
+    }
+
+    const rowEdgeX = row.direction === 'ltr' ? flowEndX.value : flowStartX.value;
+    const turnMidY = (row.centerY + nextRow.centerY) / 2;
+    const turnTickX = rowEdgeX + (dirSign * TURN_RADIUS_PX);
+
+    type ArcEntry = {
+      ids: string[];
+      startFrac: number;
+      endFrac: number;
+      curveForOffset: (laneOffset: number) => CubicBezier;
+    };
+
+    const boundarySlices = [...boundaryYearVisual.slices].sort((left, right) => left.startMs - right.startMs);
+    const firstHalfEntries: ArcEntry[] = boundarySlices.map((boundarySlice) => {
+      const ids = pipeIdsForSlice(boundarySlice);
+      const fractions = sliceFractionsWithinVisual(boundarySlice, boundaryYearVisual);
+      return {
+        ids,
+        startFrac: fractions.start,
+        endFrac: fractions.end,
+        curveForOffset: () => firstHalfTurnCurve(rowEdgeX, baseY, turnTickX, turnMidY)
+      };
+    });
+
+    let prevTurnIds = boundarySlices.length
+      ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
+      : (() => {
+          const incoming = nextRowEntry?.slices?.[0] ? pipeIdsForSlice(nextRowEntry.slices[0]) : [DEFAULT_PIPE_ID];
+          return incoming.length > 1 ? [...incoming].reverse() : incoming;
+        })();
+
+    const secondHalfEntries: ArcEntry[] = [];
+    for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
+      const ids = turnSlice.activePhases.length > 0
+        ? stablePhaseIdOrder(prevTurnIds, turnSlice.activePhases)
+        : [DEFAULT_PIPE_ID];
+      prevTurnIds = ids;
+      const fractions = sliceFractionsWithinVisual(turnSlice, turnYearVisual);
+      secondHalfEntries.push({
+        ids,
+        startFrac: fractions.start,
+        endFrac: fractions.end,
+        curveForOffset: () => secondHalfTurnCurve(turnTickX, turnMidY, rowEdgeX, nextRow.centerY + PIPE_RENDER_NUDGE_PX)
+      });
+    }
+
+    const arcEntries: ArcEntry[] = [...firstHalfEntries, ...secondHalfEntries];
+    for (const entry of arcEntries) {
+      const isDefaultOnly = entry.ids.length === 1 && entry.ids[0] === DEFAULT_PIPE_ID;
+      if (!isDefaultOnly) {
+        resetPen();
+        continue;
+      }
+      const curve = entry.curveForOffset(0);
+      const startT = cubicLengthFractions(curve, entry.startFrac);
+      const endT = cubicLengthFractions(curve, entry.endFrac);
+      const subcurve = cubicSubsegment(curve, startT, endT);
+      if (!subcurve) continue;
+      const tangentStart = cubicTangentUnit(subcurve, 0);
+      if (pen && Math.hypot(pen.x - subcurve.p0.x, pen.y - subcurve.p0.y) > eps) {
+        appendCubic(connectorBetween(pen, subcurve.p0, penTangent, tangentStart));
+      }
+      appendCubic(subcurve);
+      penTangent = cubicTangentUnit(subcurve, 1);
+    }
+
+    resetPen();
+  }
+
+  return parts.length ? [parts.join(' ')] : [];
 });
 
 const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
@@ -5891,8 +6141,8 @@ const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
 			              compact: edgeMeta.compact
 			            });
 				            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.2);
-			            const roundStart = capOk && edgeMeta.kind === 'start';
-			            const roundEnd = capOk && edgeMeta.kind === 'end';
+		            const roundStart = capOk && edgeMeta.kind === 'start';
+		            const roundEnd = capOk && edgeMeta.kind === 'end';
 			            pushTransition(
 			              phaseId,
 			              meta.fill,
@@ -6650,9 +6900,9 @@ onBeforeUnmount(() => {
         </defs>
         <!-- Pass A: continuous neutral lane rails -->
         <path
-          v-for="lane in laneRailPaths"
-          :key="`rail-${lane.laneIndex}`"
-          :d="lane.d"
+          v-for="(railPath, railIndex) in visibleNeutralRailPaths"
+          :key="`rail-${railIndex}`"
+          :d="railPath"
           fill="none"
           :stroke="DEFAULT_PIPE_STROKE"
           :stroke-width="PHASE_PIPE_HEIGHT_PX"
