@@ -5112,10 +5112,13 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     });
   });
 
+  const stableClusterOverlapPx = 1.15;
   const clusterPathsByPhase = new Map<string, Array<{ d: string; zIndex: number }>>();
   globalClusters.forEach((cluster, clusterIndex) => {
     const clusterPieces = routePieces.value.slice(cluster.leftIndex, cluster.rightIndex + 1);
     const clusterOrder = clusterPieces.reduce((order, piece) => transitionPhaseOrder(order, piece.orderIds), [...cluster.order]);
+    const renderStartS = Math.max(routePieces.value[cluster.leftIndex]!.routeStart, cluster.startS - stableClusterOverlapPx);
+    const renderEndS = Math.min(routePieces.value[cluster.rightIndex]!.routeEnd, cluster.endS + stableClusterOverlapPx);
     type BoundaryAnchor = {
       s: number;
       offsets: number[];
@@ -5142,20 +5145,20 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       });
     };
 
-    pushBoundaryAnchor(cluster.startS, routePieces.value[cluster.leftIndex]!.orderIds, 1);
+    pushBoundaryAnchor(renderStartS, routePieces.value[cluster.leftIndex]!.orderIds, 1);
     cluster.boundaries.forEach((boundary) => {
       pushBoundaryAnchor(boundary.startS, routePieces.value[boundary.leftIndex]!.orderIds, 3);
       pushBoundaryAnchor(boundary.endS, routePieces.value[boundary.rightIndex]!.orderIds, 3);
     });
     const stableAnchorMinLenPx = Math.max(PHASE_PIPE_HEIGHT_PX * 3.25, clusterSampleStepPx * 2.5);
     clusterPieces.forEach((piece) => {
-      const segStart = Math.max(cluster.startS, piece.routeStart);
-      const segEnd = Math.min(cluster.endS, piece.routeEnd);
+      const segStart = Math.max(renderStartS, piece.routeStart);
+      const segEnd = Math.min(renderEndS, piece.routeEnd);
       if (segEnd <= segStart + 0.01) return;
       if (segEnd - segStart < stableAnchorMinLenPx) return;
       pushBoundaryAnchor((segStart + segEnd) / 2, piece.orderIds, 2);
     });
-    pushBoundaryAnchor(cluster.endS, routePieces.value[cluster.rightIndex]!.orderIds, 1);
+    pushBoundaryAnchor(renderEndS, routePieces.value[cluster.rightIndex]!.orderIds, 1);
 
     const mergedAnchors = [...boundaryAnchors]
       .sort((left, right) => left.s - right.s || right.priority - left.priority)
@@ -5182,9 +5185,9 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     const maxThicknessByPhase = new Map<string, number>();
 
     let pieceIndex = cluster.leftIndex;
-    const steps = Math.max(12, Math.ceil((cluster.endS - cluster.startS) / clusterSampleStepPx));
+    const steps = Math.max(12, Math.ceil((renderEndS - renderStartS) / clusterSampleStepPx));
     for (let step = 0; step <= steps; step += 1) {
-      const s = cluster.startS + (((cluster.endS - cluster.startS) * step) / steps);
+      const s = renderStartS + (((renderEndS - renderStartS) * step) / steps);
       while (pieceIndex < routePieces.value.length - 1 && s > routePieces.value[pieceIndex]!.routeEnd + 0.01) {
         pieceIndex += 1;
       }
