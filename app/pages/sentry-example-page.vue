@@ -87,7 +87,7 @@ onMounted(() => {
 
   const client = Sentry.getClient()
   if (!client?.on || !client.off) {
-    pushLog(browserState, 'Sentry client event hooks are unavailable in this runtime.', 'error')
+    pushLog(browserState, 'Sentry client event hooks are unavailable in this runtime. Using transport logs only.', 'neutral')
   } else {
     const afterSendListener = (
       event: { event_id?: string; tags?: Record<string, string | undefined> },
@@ -115,6 +115,10 @@ onMounted(() => {
   const handleTransportDebug = (rawEvent: Event) => {
     const detail = (rawEvent as CustomEvent<ClientTransportDebugEntry>).detail
     if (!detail) {
+      return
+    }
+
+    if (detail.eventId === 'unknown' && detail.message.includes('itemType=client_report')) {
       return
     }
 
@@ -181,6 +185,7 @@ const triggerBrowserError = async () => {
   browserState.lastEventId = ''
   browserState.lastMarker = ''
   browserState.result = 'Waiting for browser transport confirmation...'
+  pushLog(browserState, 'browser button click acknowledged', 'neutral')
 
   if (!sentryDsn) {
     pushLog(browserState, 'NUXT_PUBLIC_SENTRY_DSN is missing in this environment.', 'error')
