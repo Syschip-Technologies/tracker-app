@@ -25,7 +25,8 @@ Runtime events:
 
 Build-time source maps:
 - Set `SENTRY_AUTH_TOKEN` (secret), `SENTRY_ORG`, and `SENTRY_PROJECT` in build/deploy env.
-- Set `SENTRY_RELEASE` to the deploy commit SHA (or let CI provide one), optional `SENTRY_DIST` for build number.
+- On Cloudflare Workers Builds, `SENTRY_RELEASE` can usually be left unset because the app will use `WORKERS_CI_COMMIT_SHA` automatically. Set it manually only if you want to override that.
+- Optional: set `SENTRY_DIST` if you want a separate build number; otherwise a short commit SHA is used.
 - Source maps are generated only outside local dev and uploaded only when the required upload env vars are present.
 
 Recommended Sentry alerts (dashboard-side):
