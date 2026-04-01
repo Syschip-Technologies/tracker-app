@@ -25,6 +25,7 @@ const stripUrlQuery = (value?: string | null) => {
 const runtimeConfig = useRuntimeConfig()
 const dsn = runtimeConfig.public.sentry?.dsn || ''
 const tracesSampleRate = runtimeConfig.public.sentry?.tracesSampleRate ?? 0
+const tunnel = '/api/observability/sentry-envelope'
 
 type TransportDebugEntry = {
   timestamp: string
@@ -105,6 +106,7 @@ Sentry.init({
   enabled: Boolean(dsn),
   environment: runtimeConfig.public.appEnv,
   tracesSampleRate,
+  tunnel,
   transport: makeDebugTransport,
   sendDefaultPii: false,
   beforeBreadcrumb(breadcrumb) {
