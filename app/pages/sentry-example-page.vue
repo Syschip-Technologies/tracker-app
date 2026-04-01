@@ -22,6 +22,14 @@ type SmokeState = {
   logs: LogEntry[]
 }
 
+type ClientTransportDebugEntry = {
+  timestamp: string
+  eventId: string
+  stage: 'send' | 'response' | 'error'
+  message: string
+  statusCode?: number
+}
+
 const sentryTunnelPath = '/api/bridge/envelope'
 const backendSmokePath = '/api/dev/observability/sentry-server-test'
 const maxLogs = 8
@@ -29,6 +37,7 @@ const maxLogs = 8
 const runtimeConfig = useRuntimeConfig()
 const sentryDsn = runtimeConfig.public.sentry?.dsn || ''
 const sentryEnvironment = runtimeConfig.public.appEnv || 'unknown'
+const transportDebugStoreKey = '__SENTRY_TRANSPORT_LOGS__'
 
 const browserState = reactive<SmokeState>({
   pending: false,
@@ -48,6 +57,7 @@ const serverState = reactive<SmokeState>({
 
 const pendingBrowserConfirmations = new Map<string, (message: string) => void>()
 let removeAfterSendEventListener: null | (() => void) = null
+let removeTransportWindowListener: null | (() => void) = null
 
 const pushLog = (state: SmokeState, message: string, tone: LogTone = 'neutral') => {
   state.logs = [
@@ -78,35 +88,73 @@ onMounted(() => {
   const client = Sentry.getClient()
   if (!client?.on || !client.off) {
     pushLog(browserState, 'Sentry client event hooks are unavailable in this runtime.', 'error')
-    return
+  } else {
+    const afterSendListener = (
+      event: { event_id?: string; tags?: Record<string, string | undefined> },
+      response: { statusCode?: number }
+    ) => {
+      if (event.tags?.smoke_test !== 'sentry-example-page' || event.tags?.smoke_kind !== 'browser') {
+        return
+      }
+
+      const eventId = event.event_id || 'unknown'
+      const statusCode = response.statusCode ?? 'unknown'
+      const resultMessage = `Browser transport status ${statusCode}.`
+      pushLog(browserState, `afterSendEvent eventId=${eventId} status=${statusCode}`, isSuccessStatus(statusCode) ? 'success' : 'error')
+
+      pendingBrowserConfirmations.get(eventId)?.(resultMessage)
+      pendingBrowserConfirmations.delete(eventId)
+    }
+
+    client.on('afterSendEvent', afterSendListener)
+    removeAfterSendEventListener = () => {
+      client.off('afterSendEvent', afterSendListener)
+    }
   }
 
-  const afterSendListener = (
-    event: { event_id?: string; tags?: Record<string, string | undefined> },
-    response: { statusCode?: number }
-  ) => {
-    if (event.tags?.smoke_test !== 'sentry-example-page' || event.tags?.smoke_kind !== 'browser') {
+  const handleTransportDebug = (rawEvent: Event) => {
+    const detail = (rawEvent as CustomEvent<ClientTransportDebugEntry>).detail
+    if (!detail) {
       return
     }
 
-    const eventId = event.event_id || 'unknown'
-    const statusCode = response.statusCode ?? 'unknown'
-    const resultMessage = `Browser transport status ${statusCode}.`
-    pushLog(browserState, `afterSendEvent eventId=${eventId} status=${statusCode}`, isSuccessStatus(statusCode) ? 'success' : 'error')
+    const tone =
+      detail.stage === 'error'
+        ? 'error'
+        : detail.stage === 'response' && isSuccessStatus(detail.statusCode ?? 'unknown')
+          ? 'success'
+          : 'neutral'
 
-    pendingBrowserConfirmations.get(eventId)?.(resultMessage)
-    pendingBrowserConfirmations.delete(eventId)
+    pushLog(browserState, detail.message, tone)
+
+    if (detail.stage === 'response') {
+      pendingBrowserConfirmations.get(detail.eventId)?.(
+        `Browser transport status ${detail.statusCode ?? 'unknown'}.`
+      )
+      pendingBrowserConfirmations.delete(detail.eventId)
+    }
+
+    if (detail.stage === 'error') {
+      pendingBrowserConfirmations.get(detail.eventId)?.(`Browser transport failed: ${detail.message}`)
+      pendingBrowserConfirmations.delete(detail.eventId)
+    }
   }
 
-  client.on('afterSendEvent', afterSendListener)
-  removeAfterSendEventListener = () => {
-    client.off('afterSendEvent', afterSendListener)
+  window.addEventListener('sentry-transport-debug', handleTransportDebug as EventListener)
+  removeTransportWindowListener = () => {
+    window.removeEventListener('sentry-transport-debug', handleTransportDebug as EventListener)
+  }
+
+  const existingTransportLogs = ((window as typeof window & { [transportDebugStoreKey]?: ClientTransportDebugEntry[] })[transportDebugStoreKey] || [])
+  for (const entry of existingTransportLogs.slice().reverse()) {
+    handleTransportDebug(new CustomEvent<ClientTransportDebugEntry>('sentry-transport-debug', { detail: entry }))
   }
 })
 
 onBeforeUnmount(() => {
   pendingBrowserConfirmations.clear()
   removeAfterSendEventListener?.()
+  removeTransportWindowListener?.()
 })
 
 const waitForBrowserTransport = (eventId: string) =>
