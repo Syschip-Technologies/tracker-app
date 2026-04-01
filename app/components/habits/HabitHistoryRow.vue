@@ -54,6 +54,15 @@ const maxVisibleActualValue = computed(() => {
   return values.length ? Math.max(...values) : 0;
 });
 
+const mostRecentHistoryKey = computed(() => {
+  for (let index = barItems.value.length - 1; index >= 0; index -= 1) {
+    const item = barItems.value[index];
+    if (!item || item.isInactive) continue;
+    return item.key;
+  }
+  return null;
+});
+
 const toneClassFor = (item: HabitHistoryItem) => {
   if (item.isInactive) {
     return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_78%,var(--ui-bg))]';
@@ -83,7 +92,7 @@ function barTrackClassFor(_item: HabitHistoryItem) {
 function barFillClassFor(item: HabitHistoryItem) {
   const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
   if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-success-bg)_92%,var(--ui-bg))]';
-  if (tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-warning-bg)_90%,var(--ui-bg))]';
+  if (tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
   if (tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_88%,var(--ui-bg))]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
@@ -98,6 +107,10 @@ function neutralBarOutlineClassFor(item: HabitHistoryItem) {
   return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,var(--ui-border))] after:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_72%,transparent)] after:content-['']";
 }
 
+function isMostRecentHistoryItem(item: HabitHistoryItem) {
+  return !!mostRecentHistoryKey.value && item.key === mostRecentHistoryKey.value;
+}
+
 function barHeightFor(item: HabitHistoryItem) {
   if (item.isInactive) return '0%';
 
@@ -108,6 +121,7 @@ function barHeightFor(item: HabitHistoryItem) {
   }
 
   if (item.isUndecided) return '30%';
+  if (isMostRecentHistoryItem(item)) return '16%';
   if (!item.isCurrent && item.tone === 'neutral') return '16%';
   if (item.tone === 'success') return '20%';
   if (item.tone === 'warning' || item.tone === 'error') return '18%';
@@ -116,6 +130,12 @@ function barHeightFor(item: HabitHistoryItem) {
 
 function barShellClassFor(_item: HabitHistoryItem) {
   return '';
+}
+
+function recentHistoryOutlineClassFor(item: HabitHistoryItem) {
+  if (!isMostRecentHistoryItem(item)) return '';
+  if (props.selectedKey === item.key) return '';
+  return 'border border-dotted border-primary/70 dark:border-primary';
 }
 
 function currentBarOutlineClassFor(item: HabitHistoryItem) {
@@ -182,7 +202,12 @@ function selectItem(key: string) {
                 >
                   <div
                     class="w-full rounded-t-[0.25rem] rounded-b-none transition-[height] duration-200"
-                    :class="[barFillClassFor(item), currentBarOutlineClassFor(item), neutralBarOutlineClassFor(item)]"
+                    :class="[
+                      barFillClassFor(item),
+                      currentBarOutlineClassFor(item),
+                      recentHistoryOutlineClassFor(item),
+                      neutralBarOutlineClassFor(item)
+                    ]"
                     :style="{ height: barHeightFor(item) }"
                   />
                 </div>

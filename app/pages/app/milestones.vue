@@ -267,12 +267,12 @@ const handleConfirm = () => {
         <div class="px-4 sm:px-6 lg:px-8 py-8">
           <div class="space-y-4">
             <div class="flex items-center gap-3">
-              <USkeleton class="h-6 w-36" />
-              <USkeleton class="h-6 w-20" />
+              <USkeleton class="app-skeleton h-6 w-36" />
+              <USkeleton class="app-skeleton h-6 w-20" />
             </div>
-            <USkeleton class="h-24 w-full" />
-            <USkeleton class="h-24 w-full" />
-            <USkeleton class="h-24 w-2/3" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
           </div>
         </div>
       </template>
@@ -280,12 +280,12 @@ const handleConfirm = () => {
       <div v-if="loading && !dataReady" class="px-4 sm:px-6 lg:px-8 py-8">
         <div class="space-y-4">
           <div class="flex items-center gap-3">
-            <USkeleton class="h-6 w-36" />
-            <USkeleton class="h-6 w-20" />
+            <USkeleton class="app-skeleton h-6 w-36" />
+            <USkeleton class="app-skeleton h-6 w-20" />
           </div>
-          <USkeleton class="h-24 w-full" />
-          <USkeleton class="h-24 w-full" />
-          <USkeleton class="h-24 w-2/3" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
         </div>
       </div>
 
@@ -298,25 +298,25 @@ const handleConfirm = () => {
           <UCard v-if="prefsLoading" class="w-full max-w-xl">
             <template #header>
               <div class="space-y-2">
-                <USkeleton class="h-6 w-44" />
-                <USkeleton class="h-4 w-80 max-w-full" />
+                <USkeleton class="app-skeleton h-6 w-44" />
+                <USkeleton class="app-skeleton h-4 w-80 max-w-full" />
               </div>
             </template>
             <div class="space-y-4">
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="space-y-2">
-                  <USkeleton class="h-4 w-28" />
-                  <USkeleton class="h-9 w-36" />
+                  <USkeleton class="app-skeleton h-4 w-28" />
+                  <USkeleton class="app-skeleton h-9 w-36 rounded-lg" />
                 </div>
                 <div class="space-y-2">
-                  <USkeleton class="h-4 w-36" />
-                  <USkeleton class="h-9 w-full" />
+                  <USkeleton class="app-skeleton h-4 w-36" />
+                  <USkeleton class="app-skeleton h-9 w-full rounded-lg" />
                 </div>
               </div>
             </div>
             <template #footer>
               <div class="flex justify-end">
-                <USkeleton class="h-9 w-24" />
+                <USkeleton class="app-skeleton h-9 w-24 rounded-lg" />
               </div>
             </template>
           </UCard>
