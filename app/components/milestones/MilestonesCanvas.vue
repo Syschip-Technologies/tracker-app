@@ -1548,12 +1548,6 @@ const slicePipeOrderById = computed(() => {
         ? stablePhaseIdOrder(prev, slice.activePhases)
         : [DEFAULT_PIPE_ID];
 
-      // If we entered a new row from a single-lane state but immediately have a multi-lane
-      // configuration (common when a new phase starts within the turn year), we still need
-      // the serpentine flip. Reverse once so arc inner/outer ordering matches the linear lanes.
-      if (isRowStartAfterTurn && prev.length <= 1 && order.length > 1) {
-        order = [...order].reverse();
-      }
       out.set(slice.id, order);
       // Default-only slices (no active phases) should not wipe ordering context. If they do,
       // turns that land on an "empty" boundary slice can lose their lane orientation and the
@@ -5116,7 +5110,34 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
   const clusterPathsByPhase = new Map<string, Array<{ d: string; zIndex: number }>>();
   globalClusters.forEach((cluster, clusterIndex) => {
     const clusterPieces = routePieces.value.slice(cluster.leftIndex, cluster.rightIndex + 1);
-    const clusterOrder = clusterPieces.reduce((order, piece) => transitionPhaseOrder(order, piece.orderIds), [...cluster.order]);
+    const resolveClusterOrder = () => {
+      const scoredOrders = new Map<string, { order: string[]; score: number }>();
+      clusterPieces.forEach((piece) => {
+        const ids = actualPipeIds(piece.orderIds);
+        if (ids.length <= 1) return;
+        const key = ids.join('|');
+        const weight = routePieceLength(piece) * (piece.kind === 'line' ? 4 : 1.25);
+        const existing = scoredOrders.get(key);
+        if (existing) {
+          existing.score += weight;
+          return;
+        }
+        scoredOrders.set(key, { order: [...ids], score: weight });
+      });
+
+      const preferred = [...scoredOrders.values()].sort((left, right) => right.score - left.score)[0]?.order ?? [...cluster.order];
+      let merged = [...preferred];
+      cluster.order.forEach((phaseId) => {
+        if (!merged.includes(phaseId)) merged.push(phaseId);
+      });
+      clusterPieces.forEach((piece) => {
+        actualPipeIds(piece.orderIds).forEach((phaseId) => {
+          if (!merged.includes(phaseId)) merged.push(phaseId);
+        });
+      });
+      return merged;
+    };
+    const clusterOrder = resolveClusterOrder();
     const renderStartS = Math.max(routePieces.value[cluster.leftIndex]!.routeStart, cluster.startS - stableClusterOverlapPx);
     const renderEndS = Math.min(routePieces.value[cluster.rightIndex]!.routeEnd, cluster.endS + stableClusterOverlapPx);
     type BoundaryAnchor = {
