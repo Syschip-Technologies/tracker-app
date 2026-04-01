@@ -75,14 +75,24 @@ const makeDebugTransport = (options: BaseTransportOptions): Transport => {
 
   return {
     send(envelope) {
+      const header = envelope[0] as { dsn?: string }
       const eventId = getEnvelopeEventId(envelope)
       const itemType = getEnvelopeItemType(envelope)
+      const dsnState = header.dsn
+        ? 'present'
+        : dsn
+          ? 'injected'
+          : 'missing'
+
+      if (!header.dsn && dsn) {
+        header.dsn = dsn
+      }
 
       recordTransportDebug({
         timestamp: new Date().toISOString(),
         eventId,
         stage: 'send',
-        message: `transport send eventId=${eventId} itemType=${itemType} url=${options.url}`
+        message: `transport send eventId=${eventId} itemType=${itemType} dsn=${dsnState} url=${options.url}`
       })
 
       return Promise.resolve(transport.send(envelope))

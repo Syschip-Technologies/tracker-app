@@ -1,4 +1,4 @@
-import { dsnToString, getEnvelopeEndpointWithUrlEncodedAuth, makeDsn, parseEnvelope } from '@sentry/core'
+import { createEnvelope, dsnToString, getEnvelopeEndpointWithUrlEncodedAuth, makeDsn, parseEnvelope, serializeEnvelope } from '@sentry/core'
 
 const tunnelLog = (message: string, details: Record<string, string | number | boolean | null | undefined> = {}) => {
   console.error('[sentry-tunnel]', message, details)
@@ -34,9 +34,9 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  let envelopeHeader: { dsn?: string; event_id?: string } | undefined
+  let parsedEnvelope: [{ dsn?: string; event_id?: string }, unknown[]] | undefined
   try {
-    ;[envelopeHeader] = parseEnvelope(envelopeBytes) as [{ dsn?: string; event_id?: string }, unknown[]]
+    parsedEnvelope = parseEnvelope(envelopeBytes) as [{ dsn?: string; event_id?: string }, unknown[]]
   } catch {
     tunnelLog('failed to parse incoming envelope', { bodyLength: envelopeBytes.byteLength })
     throw createError({
@@ -44,6 +44,9 @@ export default defineEventHandler(async (event) => {
       statusMessage: 'Invalid Sentry envelope.'
     })
   }
+
+  const [incomingHeader, envelopeItems] = parsedEnvelope
+  const envelopeHeader = { ...incomingHeader }
 
   if (!envelopeHeader) {
     tunnelLog('incoming envelope missing header', { bodyLength: envelopeBytes.byteLength })
@@ -54,13 +57,11 @@ export default defineEventHandler(async (event) => {
   }
 
   if (!envelopeHeader.dsn) {
-    tunnelLog('incoming envelope missing dsn', {
+    envelopeHeader.dsn = configuredDsn
+    tunnelLog('incoming envelope missing dsn; using configured dsn fallback', {
       bodyLength: envelopeBytes.byteLength,
-      eventId: envelopeHeader.event_id || 'unknown'
-    })
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Invalid Sentry envelope: missing DSN.'
+      eventId: envelopeHeader.event_id || 'unknown',
+      configuredProjectId: configuredDsnComponents.projectId
     })
   }
 
@@ -90,12 +91,14 @@ export default defineEventHandler(async (event) => {
   }
 
   const upstreamUrl = getEnvelopeEndpointWithUrlEncodedAuth(envelopeDsnComponents)
+  const normalizedEnvelope = createEnvelope(envelopeHeader, envelopeItems)
+  const forwardedEnvelope = serializeEnvelope(normalizedEnvelope)
   const upstreamResponse = await fetch(upstreamUrl, {
     method: 'POST',
     headers: {
       'content-type': 'application/x-sentry-envelope'
     },
-    body: envelopeBytes
+    body: forwardedEnvelope
   })
 
   const upstreamBody = await upstreamResponse.text().catch(() => '')
