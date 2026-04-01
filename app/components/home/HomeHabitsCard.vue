@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue';
 import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
 
 type SectionKey = 'due-today' | 'in-progress' | 'completed' | 'behind';
@@ -107,7 +108,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
     : section.key === 'due-today'
-      ? 'bg-[var(--habit-tile-warning-bg)] text-[var(--journal-yellow-text)]'
+      ? 'border border-[color:var(--habit-count-warning-border)] bg-[var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]'
       : section.key === 'completed'
         ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
         : section.key === 'behind'
@@ -118,10 +119,25 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
     toneClass
   ].join(' ');
 };
+
+const habitsCardStyle = computed<CSSProperties>(() => {
+  if (props.summary.dueTodayCount !== 0) {
+    return {
+      '--home-habits-accent': 'transparent'
+    };
+  }
+
+  return {
+    '--home-habits-accent': 'var(--journal-green-bg)',
+    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
+    borderColor: 'color-mix(in srgb, var(--home-habits-accent) 10%, var(--tracker-card-border))'
+  };
+});
 </script>
 
 <template>
   <UCard
+    :style="habitsCardStyle"
     :ui="{
       root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
@@ -196,12 +212,12 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
 	                  :delay-duration="0"
 	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
 		                >
-		                  <div
-		                    class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
-		                    aria-label="Due today"
-		                  >
-		                    <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
-		                  </div>
+                      <div
+                        class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] border border-[var(--habit-warning-pill-border)] bg-[var(--habit-pill-warning-bg)]"
+                        aria-label="Due today"
+                      >
+                        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />
+                      </div>
 		                </UTooltip>
 
 		                <div class="flex flex-col gap-1.5">

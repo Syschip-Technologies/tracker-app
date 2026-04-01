@@ -52,9 +52,20 @@ watch(
   }
 );
 
+const defaultHistoryKey = computed(() => {
+  for (let index = props.summary.historyItems.length - 1; index >= 0; index -= 1) {
+    const item = props.summary.historyItems[index];
+    if (!item || item.isInactive) continue;
+    return item.key;
+  }
+  return null;
+});
+
+const resolvedHistoryKey = computed(() => selectedHistoryKey.value ?? defaultHistoryKey.value);
+
 const activeHistoryItem = computed(() => (
-  selectedHistoryKey.value
-    ? props.summary.historyItems.find((item) => item.key === selectedHistoryKey.value) ?? null
+  resolvedHistoryKey.value
+    ? props.summary.historyItems.find((item) => item.key === resolvedHistoryKey.value) ?? null
     : null
 ));
 
@@ -477,7 +488,7 @@ const cycleTileFillClass = (marker: HabitPeriodMarker) => {
   // Match history bar shades exactly.
   if (isPassiveSuccessTile(marker)) return 'bg-transparent';
   if (marker.tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-success-bg)_92%,var(--ui-bg))]';
-  if (marker.tone === 'warning') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-warning-bg)_90%,var(--ui-bg))]';
+  if (marker.tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
   if (marker.tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_88%,var(--ui-bg))]';
   return 'bg-transparent';
 };
@@ -516,12 +527,12 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
       :delay-duration="0"
       :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
     >
-	      <div
-	        class="absolute left-0 top-0 z-20 flex size-7 items-center justify-center rounded-br-sm bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-fill-warning-edge)]"
-	        aria-label="Due today"
-	      >
-	        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-mark-warning)]" aria-hidden="true" />
-	      </div>
+      <div
+        class="absolute left-0 top-0 z-20 flex size-7 items-center justify-center rounded-br-sm bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-warning-pill-border)]"
+        aria-label="Due today"
+      >
+        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />
+      </div>
 	    </UTooltip>
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
@@ -549,14 +560,14 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
                 </div>
               </template>
 
-              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap leading-[1.08] tracking-widest text-highlighted" :class="titleTextClass">
+              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
                 {{ summary.title }}
               </h2>
             </UTooltip>
 
             <h2
               v-else
-              class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-tight text-highlighted"
+              class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
               :class="titleTextClass"
             >
               {{ summary.title }}
@@ -798,7 +809,7 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
           :label="summary.historyLabel"
           :count-label="summary.historyCountLabel"
           :period-label="summary.historyPeriodLabel"
-          :selected-key="selectedHistoryKey ?? undefined"
+          :selected-key="resolvedHistoryKey ?? undefined"
           :variant="summary.historyVisual"
           interactive
           :show-divider="false"
@@ -836,29 +847,29 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
 }
 
 .habit-title {
-  font-size: 1rem;
-  line-height: 1.2rem;
+  font-size: 1.08rem;
+  line-height: 1.28rem;
 }
 
 @container (max-width: 430px) {
   .habit-title {
-    font-size: 0.97rem;
-    line-height: 1.16rem;
+    font-size: 1.02rem;
+    line-height: 1.2rem;
   }
 }
 
 .habit-title--md {
-  font-size: 0.96rem;
-  line-height: 1.14rem;
+  font-size: 1rem;
+  line-height: 1.18rem;
 }
 
 .habit-title--sm {
-  font-size: 0.91rem;
-  line-height: 1.08rem;
+  font-size: 0.95rem;
+  line-height: 1.12rem;
 }
 
 .habit-title--xs {
-  font-size: 0.86rem;
-  line-height: 1.02rem;
+  font-size: 0.9rem;
+  line-height: 1.08rem;
 }
 </style>

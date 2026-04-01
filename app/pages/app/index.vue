@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DayColor } from '~~/lib/domain/appData';
 import type { Habit } from '~~/lib/domain/habits';
-import type { HomeHabitSummaryItem, HomeHabitsSummary } from '~~/lib/domain/home';
+import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 
@@ -34,10 +34,12 @@ const {
 } = useHomeComposerDrafts();
 
 const quickJournalPending = ref(false);
+const quickJournalAutosaveQueued = ref(false);
 const summaryDraft = ref('');
 const moodDraft = ref<DayColor>('neutral');
 const journalDraftInitialized = ref(false);
 const homeClientReady = ref(false);
+let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 const quickMemoryPending = ref(false);
 const memoryTitleDraft = ref('');
@@ -119,21 +121,11 @@ const persistedJournalColor = computed<DayColor>(() => homePayload.value?.journa
 const isJournalDirty = computed(() =>
   summaryDraft.value !== persistedJournalSummary.value || moodDraft.value !== persistedJournalColor.value
 );
-const hasPersistedJournalContent = computed(() => {
-  const journal = homePayload.value?.journal;
-  if (!journal) return false;
-  return Boolean(
-    journal.summary.trim()
-    || journal.color !== 'neutral'
-    || journal.hasJournalEntry
-    || journal.mediaCount > 0
-  );
+const hasSavedJournalCardState = computed(() => {
+  return persistedJournalSummary.value.trim().length > 0 || persistedJournalColor.value !== 'neutral';
 });
-
-const journalSaveState = computed<'saved' | 'unsaved' | 'saving' | null>(() => {
-  if (quickJournalPending.value) return 'saving';
-  if (!hasPersistedJournalContent.value && !isJournalDirty.value) return null;
-  return isJournalDirty.value ? 'unsaved' : 'saved';
+const canSaveJournalDraft = computed(() => {
+  return summaryDraft.value.trim().length > 0 || moodDraft.value !== 'neutral';
 });
 
 const isMemoryDirty = computed(() => {
@@ -174,9 +166,25 @@ watch(
   { immediate: true }
 );
 
+watch(
+  () => [summaryDraft.value, moodDraft.value, hasSavedJournalCardState.value, isJournalDirty.value] as const,
+  ([, , hasSavedState, dirty]) => {
+    if (!hasSavedState || !dirty) {
+      quickJournalAutosaveQueued.value = false;
+      resetQuickJournalAutosave();
+      return;
+    }
+    if (quickJournalPending.value) {
+      quickJournalAutosaveQueued.value = true;
+      return;
+    }
+    scheduleQuickJournalAutosave();
+  }
+);
+
 const homeGridClass = computed(() => {
   return homePayload.value?.resurfacing
-    ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.82fr)]'
+    ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
     : 'lg:grid-cols-[minmax(0,1.52fr)_minmax(17rem,0.72fr)]';
 });
 const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
@@ -273,6 +281,24 @@ const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeH
   };
 };
 
+const resetQuickJournalAutosave = () => {
+  if (quickJournalAutosaveTimer) {
+    clearTimeout(quickJournalAutosaveTimer);
+    quickJournalAutosaveTimer = null;
+  }
+};
+
+const scheduleQuickJournalAutosave = () => {
+  resetQuickJournalAutosave();
+  if (!hasSavedJournalCardState.value || !isJournalDirty.value || quickJournalPending.value) return;
+  quickJournalAutosaveTimer = setTimeout(() => {
+    void persistQuickJournal({
+      text: summaryDraft.value,
+      color: moodDraft.value
+    });
+  }, 700);
+};
+
 const handleSummaryDraftUpdate = (value: string) => {
   summaryDraft.value = value;
 };
@@ -281,25 +307,55 @@ const handleMoodSelect = (value: DayColor) => {
   moodDraft.value = value;
 };
 
-const handleJournalSave = async () => {
+const persistQuickJournal = async (next: { text: string; color: DayColor }) => {
   const current = homePayload.value?.journal;
-  if (!current) return;
-  if (!summaryDraft.value.trim() && moodDraft.value === 'neutral') return;
+  if (!current || quickJournalPending.value) return;
 
   quickJournalPending.value = true;
+  quickJournalAutosaveQueued.value = false;
   try {
     await upsertDay(todayKey, {
-      text: summaryDraft.value,
+      text: next.text,
       journalEntry: current.journalEntry,
-      color: moodDraft.value
+      color: next.color
     });
     patchHomeJournal({
-      summary: summaryDraft.value,
+      summary: next.text,
       journalEntry: current.journalEntry,
-      color: moodDraft.value
+      color: next.color
     });
   } finally {
     quickJournalPending.value = false;
+    if (quickJournalAutosaveQueued.value) {
+      scheduleQuickJournalAutosave();
+    }
+  }
+};
+
+const handleJournalSave = async () => {
+  resetQuickJournalAutosave();
+  if (!canSaveJournalDraft.value) return;
+  await persistQuickJournal({
+    text: summaryDraft.value,
+    color: moodDraft.value
+  });
+};
+
+const handleJournalReset = async () => {
+  resetQuickJournalAutosave();
+  const previousSummary = summaryDraft.value;
+  const previousColor = moodDraft.value;
+  summaryDraft.value = '';
+  moodDraft.value = 'neutral';
+  try {
+    await persistQuickJournal({
+      text: '',
+      color: 'neutral'
+    });
+  } catch (error) {
+    summaryDraft.value = previousSummary;
+    moodDraft.value = previousColor;
+    throw error;
   }
 };
 
@@ -364,6 +420,7 @@ watch([memoryTitleDraft, memoryDateDraft], () => {
 });
 
 onBeforeUnmount(() => {
+  resetQuickJournalAutosave();
   resetMemorySavedFeedbackTimer();
 });
 
@@ -383,21 +440,25 @@ const openMemoryDetails = async () => {
   });
 };
 
-const openResurfacingSource = async (sourceKind: string) => {
-  const resurfacingCard = homePayload.value?.resurfacing;
-  if (resurfacingCard) {
-    captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(resurfacingCard));
-  }
+const openResurfacingSource = async (card: ResurfacingCardPayload) => {
+  captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
-  if (sourceKind === 'habit-milestone') {
+  if (card.sourceKind === 'habit-milestone') {
     await navigateTo('/app/habits');
     return;
   }
-  if (sourceKind === 'milestone-event' || sourceKind === 'phase-start' || sourceKind === 'phase-end') {
+  if (card.sourceKind === 'milestone-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
     await navigateTo('/app/milestones');
     return;
   }
-  await navigateTo('/app/journal');
+  await navigateTo({
+    path: '/app/journal',
+    query: {
+      compose: 'home',
+      modal: 'journal',
+      date: card.sourceDate
+    }
+  });
 };
 
 const openHabitDayForToday = async (habitId: string) => {
@@ -441,12 +502,12 @@ const handleHabitDayOptimistic = () => {
     </div>
 
     <div v-else-if="!homeClientReady || !homePayload" class="mx-auto  space-y-4">
-      <div class="h-12 w-72 animate-pulse rounded-full bg-default/70" />
+      <USkeleton class="app-skeleton h-12 w-72 rounded-full" />
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
-        <div class="h-[20rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
+        <USkeleton class="app-skeleton app-skeleton-card h-[20rem] rounded-[1.25rem]" />
         <div class="space-y-4">
-          <div class="h-[15rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
-          <div class="h-[10rem] animate-pulse rounded-[1.25rem] border border-default/70 bg-default/60" />
+          <USkeleton class="app-skeleton app-skeleton-card h-[15rem] rounded-[1.25rem]" />
+          <USkeleton class="app-skeleton app-skeleton-card h-[10rem] rounded-[1.25rem]" />
         </div>
       </div>
     </div>
@@ -486,11 +547,13 @@ const handleHabitDayOptimistic = () => {
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
           :draft-color="moodDraft"
-          :save-state="journalSaveState"
+          :has-saved-card-state="hasSavedJournalCardState"
+          :is-saving="quickJournalPending"
           wide
           @update:summary-draft="handleSummaryDraftUpdate"
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
+          @reset="handleJournalReset"
           @open-details="openJournalDetails"
           @open-page="goTo('/app/journal')"
         />
@@ -517,15 +580,17 @@ const handleHabitDayOptimistic = () => {
         </div>
       </div>
 
-      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.82fr)]">
+      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
           :draft-color="moodDraft"
-          :save-state="journalSaveState"
+          :has-saved-card-state="hasSavedJournalCardState"
+          :is-saving="quickJournalPending"
           @update:summary-draft="handleSummaryDraftUpdate"
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
+          @reset="handleJournalReset"
           @open-details="openJournalDetails"
           @open-page="goTo('/app/journal')"
         />
@@ -564,10 +629,12 @@ const handleHabitDayOptimistic = () => {
             :journal="homePayload.journal"
             :summary-draft="summaryDraft"
             :draft-color="moodDraft"
-            :save-state="journalSaveState"
+            :has-saved-card-state="hasSavedJournalCardState"
+          :is-saving="quickJournalPending"
             @update:summary-draft="handleSummaryDraftUpdate"
             @select-mood="handleMoodSelect"
             @save="handleJournalSave"
+          @reset="handleJournalReset"
             @open-details="openJournalDetails"
             @open-page="goTo('/app/journal')"
           />

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
-import type { Habit, HabitEntry } from '~~/lib/domain/habits';
+import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 import {
   homePayloadSchema,
@@ -33,6 +33,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const HOME_RESURFACING_CACHE_VERSION = '2026-03-30-habit-achievement-v2';
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -40,8 +41,14 @@ const HOME_RESURFACING = {
   sameCandidatePenalty: 32,
   sameSourcePenalty: 18,
   score: {
+    recentDay: 128,
+    recentTwoDays: 122,
+    recentThreeDays: 116,
     exactYear: 110,
     exactHalfYear: 98,
+    exactWeekTest: 92,
+    exactMonthTest: 94,
+    exactQuarterTest: 96,
     elapsedAnniversary: 94,
     weekYear: 70,
     journalSummaryBonus: 16,
@@ -49,9 +56,14 @@ const HOME_RESURFACING = {
     mediaBonus: 18,
     eventDescriptionBonus: 8,
     phaseBoundaryBonus: 6,
-    habitMilestoneBonus: 10
+    habitMilestoneBonus: 10,
+    habitStreakPreference: 16,
+    habitUnitPreference: 12
   }
 } as const;
+
+const HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS = true;
+const HOME_RESURFACING_MAX_SOURCE_MEDIA = 4;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
@@ -71,6 +83,7 @@ type EventSource = {
   date: string;
   title: string;
   description: string | null;
+  media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
 
@@ -80,16 +93,31 @@ type PhaseBoundarySource = {
   title: string;
   description: string | null;
   kind: 'phase-start' | 'phase-end';
+  media: ResurfacingCardPayload['media'];
   sourceHash: string;
 };
 
 type HabitMilestoneSource = {
   sourceId: string;
   date: string;
-  title: string;
+  headline: string;
+  habitTitle: string;
+  milestoneKind: 'completions' | 'streak' | 'total';
+  threshold: number;
+  metricLabel: string;
   supportingText: string | null;
   sourceHash: string;
 };
+
+type HabitMilestonePolicy = {
+  allowStreak: boolean;
+  allowLogCount: boolean;
+  allowCumulativeTotal: boolean;
+  logCountLabelSingular: string;
+  logCountLabelPlural: string;
+};
+
+type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
 
 type InternalCandidate = ResurfacingCandidate & {
   exactness: 'exact' | 'non-exact';
@@ -142,6 +170,10 @@ function anniversaryInYear(dateKeyValue: string, year: number): string {
   return formatDateKey(date);
 }
 
+function yearsAgoBetween(sourceDate: string, forDate: string): number {
+  return parseDateKey(forDate).getFullYear() - parseDateKey(sourceDate).getFullYear();
+}
+
 function startOfWeek(dateKeyValue: string): string {
   const date = parseDateKey(dateKeyValue);
   const weekday = date.getDay();
@@ -180,18 +212,49 @@ function cleanSnippet(value: string, maxLength = 160): string {
   return `${text.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
+function excerptFromJournalEntry(journalEntry: string | null, maxLength = 280): string {
+  const text = trimText(journalEntry).replace(/\s+/g, ' ');
+  if (!text) return '';
+  if (text.length <= maxLength) return text;
+
+  const preferredCutoffStart = Math.max(72, Math.floor(maxLength * 0.55));
+  const sentenceBoundary = text.lastIndexOf('. ', maxLength);
+  if (sentenceBoundary >= preferredCutoffStart) {
+    return text.slice(0, sentenceBoundary + 1).trimEnd();
+  }
+
+  const clauseBoundary = Math.max(
+    text.lastIndexOf('; ', maxLength),
+    text.lastIndexOf(', ', maxLength)
+  );
+  if (clauseBoundary >= preferredCutoffStart) {
+    return `${text.slice(0, clauseBoundary).trimEnd()}…`;
+  }
+
+  return cleanSnippet(text, maxLength);
+}
+
 function hasStrongSummary(summary: string): boolean {
   const text = trimText(summary);
   if (text.length >= 20) return true;
   return text.split(/\s+/).filter(Boolean).length >= 4;
 }
 
-function preferredJournalText(summary: string, journalEntry: string | null): string {
+function hasSubstantiveJournalExcerpt(journalEntry: string | null): boolean {
+  const excerpt = excerptFromJournalEntry(journalEntry, 280);
+  if (excerpt.length >= 96) return true;
+  return excerpt.split(/\s+/).filter(Boolean).length >= 16;
+}
+
+function dayPhotoCaptionText(summary: string, journalEntry: string | null): string {
   const safeSummary = trimText(summary);
-  if (hasStrongSummary(safeSummary)) return safeSummary;
-  const safeJournal = trimText(journalEntry);
-  if (safeJournal.length > 0) return safeJournal;
-  return safeSummary;
+  if (safeSummary) return cleanSnippet(safeSummary, 140);
+  return excerptFromJournalEntry(journalEntry, 140);
+}
+
+function dayJournalExcerptText(journalEntry: string | null): string {
+  if (!hasSubstantiveJournalExcerpt(journalEntry)) return '';
+  return excerptFromJournalEntry(journalEntry, 280);
 }
 
 function formatHomeDateLabel(dateKeyValue: string): string {
@@ -203,13 +266,19 @@ function formatFullDate(dateKeyValue: string): string {
 }
 
 function lookbackBadge(lookbackKind: ResurfacingLookbackKind, sourceDate: string, forDate: string): string {
+  if (lookbackKind === 'recent-day') return 'Yesterday';
+  if (lookbackKind === 'recent-two-days') return '2 days ago';
+  if (lookbackKind === 'recent-three-days') return '3 days ago';
+  if (lookbackKind === 'exact-week-test') return '1 week ago';
+  if (lookbackKind === 'exact-month-test') return '1 month ago';
+  if (lookbackKind === 'exact-quarter-test') return '3 months ago';
   if (lookbackKind === 'exact-half-year') return '6 months ago';
   if (lookbackKind === 'week-year') {
-    const yearsAgo = Math.max(1, parseDateKey(forDate).getFullYear() - parseDateKey(sourceDate).getFullYear());
+    const yearsAgo = yearsAgoBetween(sourceDate, forDate);
     return `This week, ${yearsAgo} year${yearsAgo === 1 ? '' : 's'} ago`;
   }
 
-  const yearsAgo = Math.max(0, parseDateKey(forDate).getFullYear() - parseDateKey(sourceDate).getFullYear());
+  const yearsAgo = Math.max(0, yearsAgoBetween(sourceDate, forDate));
   if (lookbackKind === 'elapsed-anniversary') {
     return `${yearsAgo} year${yearsAgo === 1 ? '' : 's'} since`;
   }
@@ -229,25 +298,61 @@ function isFutureExactReservation(sourceDate: string, forDate: string): boolean 
   return exactHalfYearDate > forDate && isWithinInclusiveRange(exactHalfYearDate, forDate, nextWindowEnd);
 }
 
-function chooseLayout(text: string, hasMedia: boolean): ResurfacingCardPayload['layout'] {
-  const length = trimText(text).length;
-  if (!hasMedia) return 'long-text-only';
-  if (length > 180) return 'portrait-photo-long-text';
-  if (length > 110) return 'portrait-photo-snippet';
-  return 'landscape-photo-snippet';
+function chooseDayLayout(source: DayMemorySource): ResurfacingCardPayload['layout'] {
+  if (source.media.length >= 2) return 'photo-duo';
+  if (source.media.length === 1) return 'photo-full-caption';
+  return 'text-feature';
+}
+
+function chooseMilestoneLayout(mediaItems: ResurfacingCardPayload['media']): ResurfacingCardPayload['layout'] {
+  if (mediaItems.length >= 2) return 'photo-duo';
+  if (mediaItems.length === 1) return 'photo-full-caption';
+  return 'milestone-feature';
+}
+
+function buildResurfacingMediaItem(mediaId: string): ResurfacingMediaItem {
+  return {
+    mediaId,
+    originalUrl: `/api/media/${mediaId}`,
+    thumbUrl: `/api/media/${mediaId}/thumb`,
+    aspect: 'landscape'
+  };
+}
+
+function appendMediaItem(
+  bucket: Map<string, ResurfacingCardPayload['media']>,
+  key: string,
+  item: ResurfacingMediaItem
+) {
+  const items = bucket.get(key) ?? [];
+  if (items.some((existing) => existing.mediaId === item.mediaId)) return;
+  if (items.length >= HOME_RESURFACING_MAX_SOURCE_MEDIA) return;
+  items.push(item);
+  bucket.set(key, items);
+}
+
+function scoreBaseForLookbackKind(lookbackKind: ResurfacingLookbackKind): number {
+  if (lookbackKind === 'recent-day') return HOME_RESURFACING.score.recentDay;
+  if (lookbackKind === 'recent-two-days') return HOME_RESURFACING.score.recentTwoDays;
+  if (lookbackKind === 'recent-three-days') return HOME_RESURFACING.score.recentThreeDays;
+  if (lookbackKind === 'week-year') return HOME_RESURFACING.score.weekYear;
+  if (lookbackKind === 'exact-half-year') return HOME_RESURFACING.score.exactHalfYear;
+  if (lookbackKind === 'exact-week-test') return HOME_RESURFACING.score.exactWeekTest;
+  if (lookbackKind === 'exact-month-test') return HOME_RESURFACING.score.exactMonthTest;
+  if (lookbackKind === 'exact-quarter-test') return HOME_RESURFACING.score.exactQuarterTest;
+  if (lookbackKind === 'elapsed-anniversary') return HOME_RESURFACING.score.elapsedAnniversary;
+  return HOME_RESURFACING.score.exactYear;
 }
 
 function scoreDaySource(source: DayMemorySource, lookbackKind: ResurfacingLookbackKind): number {
-  const text = preferredJournalText(source.summary, source.journalEntry);
-  let score = lookbackKind === 'week-year'
-    ? HOME_RESURFACING.score.weekYear
-    : lookbackKind === 'exact-half-year'
-      ? HOME_RESURFACING.score.exactHalfYear
-      : HOME_RESURFACING.score.exactYear;
+  const text = source.media.length > 0
+    ? dayPhotoCaptionText(source.summary, source.journalEntry)
+    : dayJournalExcerptText(source.journalEntry);
+  let score = scoreBaseForLookbackKind(lookbackKind);
 
   if (hasStrongSummary(source.summary)) score += HOME_RESURFACING.score.journalSummaryBonus;
   else if (trimText(source.journalEntry).length > 0) score += HOME_RESURFACING.score.journalBodyBonus;
-  if (source.media) score += HOME_RESURFACING.score.mediaBonus;
+  if (source.media.length > 0) score += HOME_RESURFACING.score.mediaBonus;
   if (!text) score -= 24;
   return score;
 }
@@ -300,7 +405,6 @@ function milestoneThresholds(): number[] {
 function safeMeasuredUnit(habit: Habit): string | null {
   const measured = habit.currentConfig?.measured;
   if (!measured) return null;
-  if (measured.category === 'count') return null;
   return trimText(measured.goalUnit || measured.unit || measured.timeFormat || '') || null;
 }
 
@@ -318,6 +422,39 @@ function scalarValueForEntry(habit: Habit, entry: HabitEntry): number {
   return entry.valueNumber ?? 0;
 }
 
+function habitMilestonePolicyFor(habit: Habit): HabitMilestonePolicy {
+  const config = habit.currentConfig;
+  if (!config) {
+    return {
+      allowStreak: false,
+      allowLogCount: true,
+      allowCumulativeTotal: false,
+      logCountLabelSingular: 'completion',
+      logCountLabelPlural: 'completions'
+    };
+  }
+
+  if (config.trackingMode === 'boolean') {
+    const isOncePerDay = Boolean(config.boolean?.oncePerDay);
+    return {
+      allowStreak: isOncePerDay,
+      allowLogCount: !isOncePerDay,
+      allowCumulativeTotal: false,
+      logCountLabelSingular: 'completion',
+      logCountLabelPlural: 'completions'
+    };
+  }
+
+  const measuredSemantics = classifyMeasuredMilestoneSemantics(config.measured);
+  return {
+    allowStreak: false,
+    allowLogCount: true,
+    allowCumulativeTotal: measuredSemantics === 'cumulative-total',
+    logCountLabelSingular: 'entry logged',
+    logCountLabelPlural: 'entries logged'
+  };
+}
+
 function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<string, HabitEntry[]>): HabitMilestoneSource[] {
   const thresholds = milestoneThresholds();
   const results: HabitMilestoneSource[] = [];
@@ -333,7 +470,7 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
     let completionThresholdIndex = 0;
     let totalThresholdIndex = 0;
     let previousDate: string | null = null;
-    const canTrackStreak = habit.currentConfig?.trackingMode === 'boolean' && habit.currentConfig.boolean?.oncePerDay;
+    const milestonePolicy = habitMilestonePolicyFor(habit);
     const measuredUnit = safeMeasuredUnit(habit);
 
     for (const entry of entries) {
@@ -346,42 +483,54 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
       completionCount += 1;
       totalScalar += scalarValueForEntry(habit, entry);
 
-      if (canTrackStreak) {
+      if (milestonePolicy.allowStreak) {
         if (previousDate && addDays(previousDate, 1) === entry.entryDate) streak += 1;
         else streak = 1;
       }
 
-      while (completionThresholdIndex < thresholds.length && completionCount >= thresholds[completionThresholdIndex]) {
+      while (milestonePolicy.allowLogCount && completionThresholdIndex < thresholds.length && completionCount >= thresholds[completionThresholdIndex]) {
         const threshold = thresholds[completionThresholdIndex];
         results.push({
           sourceId: `habit:${habit.id}:completions:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
-          title: `You hit ${threshold} ${threshold === 1 ? 'completion' : 'completions'} for ${habit.title}`,
-          supportingText: null,
+          headline: compactNumberFormatter.format(threshold),
+          habitTitle: habit.title,
+          milestoneKind: 'completions',
+          threshold,
+          metricLabel: threshold === 1 ? milestonePolicy.logCountLabelSingular : milestonePolicy.logCountLabelPlural,
+          supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'completions', threshold, entry.entryDate, completionCount])
         });
         completionThresholdIndex += 1;
       }
 
-      while (canTrackStreak && streakThresholdIndex < thresholds.length && streak >= thresholds[streakThresholdIndex]) {
+      while (milestonePolicy.allowStreak && streakThresholdIndex < thresholds.length && streak >= thresholds[streakThresholdIndex]) {
         const threshold = thresholds[streakThresholdIndex];
         results.push({
           sourceId: `habit:${habit.id}:streak:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
-          title: `You hit a ${threshold}-day ${habit.title} streak`,
-          supportingText: null,
+          headline: compactNumberFormatter.format(threshold),
+          habitTitle: habit.title,
+          milestoneKind: 'streak',
+          threshold,
+          metricLabel: 'day streak',
+          supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'streak', threshold, entry.entryDate, streak])
         });
         streakThresholdIndex += 1;
       }
 
-      while (measuredUnit && totalThresholdIndex < thresholds.length && totalScalar >= thresholds[totalThresholdIndex]) {
+      while (milestonePolicy.allowCumulativeTotal && measuredUnit && totalThresholdIndex < thresholds.length && totalScalar >= thresholds[totalThresholdIndex]) {
         const threshold = thresholds[totalThresholdIndex];
         results.push({
           sourceId: `habit:${habit.id}:total:${threshold}:${entry.entryDate}`,
           date: entry.entryDate,
-          title: `You reached ${compactNumberFormatter.format(threshold)} ${measuredUnit} in ${habit.title}`,
-          supportingText: null,
+          headline: compactNumberFormatter.format(threshold),
+          habitTitle: habit.title,
+          milestoneKind: 'total',
+          threshold,
+          metricLabel: measuredUnit,
+          supportingText: habit.title,
           sourceHash: hashValue([habit.id, 'total', threshold, entry.entryDate, totalScalar])
         });
         totalThresholdIndex += 1;
@@ -394,11 +543,50 @@ function buildHabitMilestoneSources(habits: Habit[], entriesByHabitId: Record<st
   return results;
 }
 
-function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate | null {
-  const preferredText = preferredJournalText(source.summary, source.journalEntry);
-  if (!preferredText) return null;
+function isMajorHabitMilestone(source: HabitMilestoneSource): boolean {
+  if (source.milestoneKind === 'streak') return source.threshold >= 50;
+  return source.threshold >= 100;
+}
 
-  const layout = chooseLayout(preferredText, !!source.media);
+function recentHabitLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
+  if (sourceDate === addDays(forDate, -1)) return ['recent-day'];
+  if (sourceDate === addDays(forDate, -2)) return ['recent-two-days'];
+  if (sourceDate === addDays(forDate, -3)) return ['recent-three-days'];
+  return [];
+}
+
+function habitAchievementLabel(source: HabitMilestoneSource): string {
+  if (source.milestoneKind === 'streak') return 'Day streak';
+  if (source.milestoneKind === 'total') return `${source.metricLabel} logged`;
+  return source.metricLabel;
+}
+
+function habitAchievementMessage(source: HabitMilestoneSource, lookbackKind: ResurfacingLookbackKind): string {
+  if (lookbackKind === 'elapsed-anniversary') {
+    if (source.milestoneKind === 'streak') return 'A streak milestone still worth remembering.';
+    if (source.milestoneKind === 'total') return 'The logged volume behind this still stands out.';
+    return 'A consistency milestone still worth remembering.';
+  }
+
+  if (source.milestoneKind === 'streak') return 'You kept the chain alive and hit a real streak milestone.';
+  if (source.milestoneKind === 'total') return 'Your logged volume just crossed another serious marker.';
+  return 'You kept showing up and hit another consistency marker.';
+}
+
+function habitMilestonePreferenceBonus(source: HabitMilestoneSource): number {
+  if (source.milestoneKind === 'streak') return HOME_RESURFACING.score.habitStreakPreference;
+  if (source.milestoneKind === 'total') return HOME_RESURFACING.score.habitUnitPreference;
+  return 0;
+}
+
+function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate | null {
+  const layout = chooseDayLayout(source);
+  const photoCaption = dayPhotoCaptionText(source.summary, source.journalEntry);
+  const journalExcerpt = dayJournalExcerptText(source.journalEntry);
+
+  if ((layout === 'photo-full-caption' || layout === 'photo-duo') && !photoCaption) return null;
+  if (layout === 'text-feature' && !journalExcerpt) return null;
+
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     sourceKind: source.sourceKind,
@@ -407,12 +595,12 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
     lookbackKind,
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
-    headline: source.media ? formatFullDate(source.date) : cleanSnippet(preferredText, 90),
-    snippet: layout === 'long-text-only' ? null : cleanSnippet(preferredText, 140),
-    longText: layout === 'long-text-only' || layout === 'portrait-photo-long-text' ? cleanSnippet(preferredText, 320) : null,
+    headline: formatFullDate(source.date),
+    snippet: layout === 'text-feature' ? null : photoCaption,
+    longText: layout === 'text-feature' ? journalExcerpt : null,
     supportingText: null,
     layout,
-    media: source.media ?? null
+    media: source.media
   });
 
   return {
@@ -430,12 +618,9 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
 }
 
 function buildEventCandidate(source: EventSource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
-  const narrative = trimText(source.description) || source.title;
-  const scoreBase = lookbackKind === 'week-year'
-    ? HOME_RESURFACING.score.weekYear
-    : lookbackKind === 'exact-half-year'
-      ? HOME_RESURFACING.score.exactHalfYear
-      : HOME_RESURFACING.score.elapsedAnniversary;
+  const narrative = trimText(source.description);
+  const scoreBase = scoreBaseForLookbackKind(lookbackKind);
+  const layout = chooseMilestoneLayout(source.media);
 
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
@@ -446,11 +631,11 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
-    snippet: cleanSnippet(narrative, 140),
-    longText: narrative.length > 140 ? cleanSnippet(narrative, 320) : null,
-    supportingText: null,
-    layout: 'long-text-only',
-    media: null
+    snippet: null,
+    longText: null,
+    supportingText: narrative ? cleanSnippet(narrative, 120) : null,
+    layout,
+    media: source.media
   });
 
   return {
@@ -468,7 +653,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
 }
 
 function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
-  const narrative = trimText(source.description) || source.title;
+  const narrative = trimText(source.description);
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     sourceKind: source.kind,
@@ -478,11 +663,11 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
     headline: source.title,
-    snippet: cleanSnippet(narrative, 140),
-    longText: narrative.length > 140 ? cleanSnippet(narrative, 320) : null,
-    supportingText: null,
-    layout: 'long-text-only',
-    media: null
+    snippet: null,
+    longText: null,
+    supportingText: narrative ? cleanSnippet(narrative, 120) : null,
+    layout: 'milestone-feature',
+    media: source.media
   });
 
   return {
@@ -492,7 +677,7 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
     lookbackKind,
-    score: (lookbackKind === 'week-year' ? HOME_RESURFACING.score.weekYear : HOME_RESURFACING.score.elapsedAnniversary) + HOME_RESURFACING.score.phaseBoundaryBonus,
+    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.phaseBoundaryBonus,
     sourceHash: source.sourceHash,
     card,
     exactness
@@ -508,12 +693,12 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
     lookbackKind,
     dateLabel: formatFullDate(source.date),
     badge: lookbackBadge(lookbackKind, source.date, forDate),
-    headline: source.title,
-    snippet: source.supportingText,
-    longText: null,
-    supportingText: source.supportingText,
-    layout: 'long-text-only',
-    media: null
+    headline: source.headline,
+    snippet: habitAchievementLabel(source),
+    longText: habitAchievementMessage(source, lookbackKind),
+    supportingText: source.habitTitle,
+    layout: 'habit-metric',
+    media: []
   });
 
   return {
@@ -523,7 +708,7 @@ function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, look
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
     lookbackKind,
-    score: (lookbackKind === 'week-year' ? HOME_RESURFACING.score.weekYear : HOME_RESURFACING.score.elapsedAnniversary) + HOME_RESURFACING.score.habitMilestoneBonus,
+    score: scoreBaseForLookbackKind(lookbackKind) + HOME_RESURFACING.score.habitMilestoneBonus + habitMilestonePreferenceBonus(source),
     sourceHash: source.sourceHash,
     card,
     exactness
@@ -555,12 +740,10 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
       mediaCount: number;
     }>;
 
-  const firstMediaRows = await db
+  const mediaRows = await db
     .select({
       dayDate: dayMedia.dayDate,
-      mediaId: media.id,
-      originalContentType: media.originalContentType,
-      thumbContentType: media.thumbContentType
+      mediaId: media.id
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -569,31 +752,31 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     .all() as Array<{
       dayDate: string;
       mediaId: string;
-      originalContentType: string;
-      thumbContentType: string;
     }>;
 
-  const firstMediaByDay = new Map<string, ResurfacingCardPayload['media']>();
-  for (const row of firstMediaRows) {
-    if (firstMediaByDay.has(row.dayDate)) continue;
-    firstMediaByDay.set(row.dayDate, {
-      mediaId: row.mediaId,
-      originalUrl: `/api/media/${row.mediaId}`,
-      thumbUrl: `/api/media/${row.mediaId}/thumb`,
-      aspect: 'landscape'
-    });
+  const mediaByDay = new Map<string, ResurfacingCardPayload['media']>();
+  for (const row of mediaRows) {
+    appendMediaItem(mediaByDay, row.dayDate, buildResurfacingMediaItem(row.mediaId));
   }
 
   const sources: DayMemorySource[] = [];
   for (const row of dayRows) {
-    const text = preferredJournalText(row.text, row.journalEntry);
-    const mediaForDay = firstMediaByDay.get(row.date) ?? null;
-    if (!text && !mediaForDay) continue;
+    const hasSummary = trimText(row.text).length > 0;
+    const hasJournalEntry = trimText(row.journalEntry).length > 0;
+    const mediaForDay = mediaByDay.get(row.date) ?? [];
+    if (!hasSummary && !hasJournalEntry && mediaForDay.length === 0) continue;
 
-    const sourceHash = hashValue([row.date, row.updatedAt, row.text, row.journalEntry, row.mediaCount]);
+    const sourceHash = hashValue([
+      row.date,
+      row.updatedAt,
+      row.text,
+      row.journalEntry,
+      row.mediaCount,
+      mediaForDay.map((item) => item.mediaId)
+    ]);
     sources.push({
       sourceId: `day:${row.date}`,
-      sourceKind: mediaForDay ? 'media-day' : 'journal-day',
+      sourceKind: mediaForDay.length > 0 ? 'media-day' : 'journal-day',
       date: row.date,
       summary: row.text,
       journalEntry: row.journalEntry,
@@ -604,6 +787,41 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
   }
 
   return sources;
+}
+
+async function loadMilestoneEventMedia(userId: string, forDate: string): Promise<Map<string, ResurfacingCardPayload['media']>> {
+  const db = getDb();
+  const tableRows = await db.all(sql`
+    SELECT name
+    FROM sqlite_master
+    WHERE type = 'table' AND name = 'milestone_event_media'
+    LIMIT 1
+  `) as Array<{ name: string }>;
+
+  if (!tableRows.length) return new Map();
+
+  const rows = await db.all(sql`
+    SELECT
+      mem.event_id as eventId,
+      mem.media_id as mediaId
+    FROM milestone_event_media mem
+    INNER JOIN milestone_events e
+      ON e.user_id = mem.user_id
+     AND e.id = mem.event_id
+    WHERE mem.user_id = ${userId}
+      AND e.event_date < ${forDate}
+    ORDER BY e.event_date DESC, mem.sort_order ASC, mem.created_at ASC
+  `) as Array<{
+    eventId: string;
+    mediaId: string;
+  }>;
+
+  const mediaByEventId = new Map<string, ResurfacingCardPayload['media']>();
+  for (const row of rows) {
+    appendMediaItem(mediaByEventId, row.eventId, buildResurfacingMediaItem(row.mediaId));
+  }
+
+  return mediaByEventId;
 }
 
 async function loadTodayJournalCard(userId: string, forDate: string): Promise<HomeJournalCard> {
@@ -695,7 +913,17 @@ function exactLookbacksForSource(sourceDate: string, forDate: string): Resurfaci
   return result;
 }
 
+function temporaryTestLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
+  if (!HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS) return [];
+  const result: ResurfacingLookbackKind[] = [];
+  if (sourceDate === addDays(forDate, -7)) result.push('exact-week-test');
+  if (sourceDate === addMonths(forDate, -1)) result.push('exact-month-test');
+  if (sourceDate === addMonths(forDate, -3)) result.push('exact-quarter-test');
+  return result;
+}
+
 function shouldBuildWeekYearCandidate(sourceDate: string, forDate: string): boolean {
+  if (yearsAgoBetween(sourceDate, forDate) < 1) return false;
   const exactDate = anniversaryInYear(sourceDate, parseDateKey(forDate).getFullYear());
   if (exactDate === forDate) return false;
   return isWithinInclusiveRange(exactDate, startOfWeek(forDate), endOfWeek(forDate));
@@ -729,9 +957,21 @@ function compareCandidates(left: InternalCandidate, right: InternalCandidate): n
 
 function buildSourceHash(candidates: InternalCandidate[]): string {
   return hashValue(
-    candidates
-      .map((candidate) => [candidate.sourceId, candidate.lookbackKind, candidate.sourceHash, candidate.card.layout])
-      .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+    [
+      HOME_RESURFACING_CACHE_VERSION,
+      ...candidates
+        .map((candidate) => [
+          candidate.sourceId,
+          candidate.lookbackKind,
+          candidate.sourceHash,
+          candidate.card.layout,
+          candidate.card.headline,
+          candidate.card.snippet,
+          candidate.card.longText,
+          candidate.card.supportingText
+        ])
+        .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+    ]
   );
 }
 
@@ -815,6 +1055,7 @@ async function selectResurfacingCard(
   habits: Habit[],
   entriesByHabitId: Record<string, HabitEntry[]>
 ): Promise<ResurfacingCardPayload | null> {
+  const eventMediaById = await loadMilestoneEventMedia(userId, forDate);
   const eventSources: EventSource[] = events
     .filter((event) => event.eventDate < forDate)
     .map((event) => ({
@@ -822,7 +1063,15 @@ async function selectResurfacingCard(
       date: event.eventDate,
       title: event.title,
       description: event.description ?? null,
-      sourceHash: hashValue([event.id, event.eventDate, event.title, event.description, event.updatedAt])
+      media: eventMediaById.get(event.id) ?? [],
+      sourceHash: hashValue([
+        event.id,
+        event.eventDate,
+        event.title,
+        event.description,
+        event.updatedAt,
+        (eventMediaById.get(event.id) ?? []).map((item) => item.mediaId)
+      ])
     }));
 
   const phaseSources: PhaseBoundarySource[] = phases.flatMap((phase) => {
@@ -834,6 +1083,7 @@ async function selectResurfacingCard(
         title: `Start of ${phase.title}`,
         description: phase.description ?? null,
         kind: 'phase-start',
+        media: [],
         sourceHash: hashValue([phase.id, 'start', phase.startDate, phase.description, phase.updatedAt])
       });
     }
@@ -844,6 +1094,7 @@ async function selectResurfacingCard(
         title: `End of ${phase.title}`,
         description: phase.description ?? null,
         kind: 'phase-end',
+        media: [],
         sourceHash: hashValue([phase.id, 'end', phase.endDate, phase.description, phase.updatedAt])
       });
     }
@@ -864,6 +1115,10 @@ async function selectResurfacingCard(
       const candidate = buildJournalCandidate(source, forDate, lookbackKind, 'exact');
       if (candidate) candidates.push(candidate);
     }
+    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+      const candidate = buildJournalCandidate(source, forDate, lookbackKind, 'exact');
+      if (candidate) candidates.push(candidate);
+    }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       const candidate = buildJournalCandidate(source, forDate, 'week-year', 'non-exact');
       if (candidate) candidates.push(candidate);
@@ -874,6 +1129,9 @@ async function selectResurfacingCard(
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
       candidates.push(buildEventCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
     }
+    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+      candidates.push(buildEventCandidate(source, forDate, lookbackKind, 'exact'));
+    }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       candidates.push(buildEventCandidate(source, forDate, 'week-year', 'non-exact'));
     }
@@ -883,17 +1141,22 @@ async function selectResurfacingCard(
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
       candidates.push(buildPhaseCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
     }
+    for (const lookbackKind of temporaryTestLookbacksForSource(source.date, forDate)) {
+      candidates.push(buildPhaseCandidate(source, forDate, lookbackKind, 'exact'));
+    }
     if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
       candidates.push(buildPhaseCandidate(source, forDate, 'week-year', 'non-exact'));
     }
   }
 
   for (const source of habitMilestones) {
-    for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
-      candidates.push(buildHabitCandidate(source, forDate, lookbackKind === 'exact-year' ? 'elapsed-anniversary' : lookbackKind, 'exact'));
+    for (const lookbackKind of recentHabitLookbacksForSource(source.date, forDate)) {
+      candidates.push(buildHabitCandidate(source, forDate, lookbackKind, 'exact'));
     }
-    if (!reservationSourceIds.has(source.sourceId) && shouldBuildWeekYearCandidate(source.date, forDate)) {
-      candidates.push(buildHabitCandidate(source, forDate, 'week-year', 'non-exact'));
+    for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
+      if (lookbackKind === 'exact-year' && isMajorHabitMilestone(source)) {
+        candidates.push(buildHabitCandidate(source, forDate, 'elapsed-anniversary', 'exact'));
+      }
     }
   }
 
