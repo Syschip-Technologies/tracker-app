@@ -4,34 +4,57 @@ const tunnelLog = (message: string, details: Record<string, string | number | bo
   console.error('[sentry-tunnel]', message, details)
 }
 
+const sendTunnelError = (event: Parameters<typeof defineEventHandler>[0], statusCode: number, statusMessage: string) => {
+  setResponseStatus(event, statusCode, statusMessage)
+  setResponseHeader(event, 'content-type', 'text/plain; charset=utf-8')
+  return statusMessage
+}
+
+const encoder = new TextEncoder()
+
+const toEnvelopeBytes = (rawBody: Awaited<ReturnType<typeof readRawBody>>): Uint8Array | null => {
+  if (!rawBody) {
+    return null
+  }
+
+  if (typeof rawBody === 'string') {
+    return encoder.encode(rawBody)
+  }
+
+  if (rawBody instanceof ArrayBuffer) {
+    return new Uint8Array(rawBody)
+  }
+
+  if (ArrayBuffer.isView(rawBody)) {
+    return new Uint8Array(rawBody.buffer, rawBody.byteOffset, rawBody.byteLength)
+  }
+
+  return null
+}
+
 export default defineEventHandler(async (event) => {
   const runtimeConfig = useRuntimeConfig(event)
   const configuredDsn = runtimeConfig.sentry?.dsn || runtimeConfig.public.sentry?.dsn || ''
 
   if (!configuredDsn) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'Sentry DSN is not configured for this environment.'
-    })
+    tunnelLog('configured dsn missing for tunnel')
+    return sendTunnelError(event, 503, 'Sentry DSN is not configured for this environment.')
   }
 
   const configuredDsnComponents = makeDsn(configuredDsn)
   if (!configuredDsnComponents) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'Configured Sentry DSN is invalid.'
-    })
+    tunnelLog('configured dsn is invalid for tunnel')
+    return sendTunnelError(event, 503, 'Configured Sentry DSN is invalid.')
   }
 
   const rawBody = await readRawBody(event, false)
-  const envelopeBytes = rawBody ? new Uint8Array(rawBody) : null
+  const envelopeBytes = toEnvelopeBytes(rawBody)
 
   if (!envelopeBytes?.byteLength) {
-    tunnelLog('received empty envelope body')
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Invalid Sentry envelope: empty body.'
+    tunnelLog('received empty envelope body', {
+      rawBodyType: rawBody ? typeof rawBody : 'nullish'
     })
+    return sendTunnelError(event, 400, 'Invalid Sentry envelope: empty body.')
   }
 
   let parsedEnvelope: [{ dsn?: string; event_id?: string }, unknown[]] | undefined
@@ -39,10 +62,7 @@ export default defineEventHandler(async (event) => {
     parsedEnvelope = parseEnvelope(envelopeBytes) as [{ dsn?: string; event_id?: string }, unknown[]]
   } catch {
     tunnelLog('failed to parse incoming envelope', { bodyLength: envelopeBytes.byteLength })
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Invalid Sentry envelope.'
-    })
+    return sendTunnelError(event, 400, 'Invalid Sentry envelope.')
   }
 
   const [incomingHeader, envelopeItems] = parsedEnvelope
@@ -50,10 +70,7 @@ export default defineEventHandler(async (event) => {
 
   if (!envelopeHeader) {
     tunnelLog('incoming envelope missing header', { bodyLength: envelopeBytes.byteLength })
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Invalid Sentry envelope: missing header.'
-    })
+    return sendTunnelError(event, 400, 'Invalid Sentry envelope: missing header.')
   }
 
   if (!envelopeHeader.dsn) {
@@ -70,10 +87,7 @@ export default defineEventHandler(async (event) => {
     tunnelLog('incoming envelope dsn is invalid', {
       eventId: envelopeHeader.event_id || 'unknown'
     })
-    throw createError({
-      statusCode: 403,
-      statusMessage: 'Sentry DSN is invalid.'
-    })
+    return sendTunnelError(event, 403, 'Sentry DSN is invalid.')
   }
 
   if (dsnToString(envelopeDsnComponents) !== dsnToString(configuredDsnComponents)) {
@@ -84,10 +98,7 @@ export default defineEventHandler(async (event) => {
       configuredHost: configuredDsnComponents.host,
       envelopeHost: envelopeDsnComponents.host
     })
-    throw createError({
-      statusCode: 403,
-      statusMessage: 'Sentry DSN is not allowed for this tunnel.'
-    })
+    return sendTunnelError(event, 403, 'Sentry DSN is not allowed for this tunnel.')
   }
 
   const upstreamUrl = getEnvelopeEndpointWithUrlEncodedAuth(envelopeDsnComponents)
