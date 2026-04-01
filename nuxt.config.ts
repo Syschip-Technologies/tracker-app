@@ -366,6 +366,10 @@ export default defineNuxtConfig({
         ]
   },
   routeRules: {
+    '/sentry-example-page': {
+      ssr: false,
+      robots: { indexable: false }
+    },
     '/**': {
       robots: { indexable: isProductionApp }
     },

@@ -37,6 +37,9 @@ const maxLogs = 8
 const runtimeConfig = useRuntimeConfig()
 const sentryDsn = runtimeConfig.public.sentry?.dsn || ''
 const sentryEnvironment = runtimeConfig.public.appEnv || 'unknown'
+const sentryRelease = runtimeConfig.public.sentry?.release || 'not-set'
+const sentryDist = runtimeConfig.public.sentry?.dist || 'not-set'
+const sentryDsnState = sentryDsn ? 'present' : 'missing'
 const transportDebugStoreKey = '__SENTRY_TRANSPORT_LOGS__'
 
 const browserState = reactive<SmokeState>({
@@ -281,6 +284,10 @@ const triggerBackendError = async () => {
           The browser button uses a first-party tunnel to reduce ad-blocker interference. The backend
           button triggers a server-side capture directly so you can confirm both delivery paths in
           Sentry without guessing which side failed first.
+        </p>
+        <p class="max-w-3xl text-xs leading-6 text-[var(--ui-text-muted)]">
+          Runtime: env=<code>{{ sentryEnvironment }}</code>, release=<code>{{ sentryRelease }}</code>,
+          dist=<code>{{ sentryDist }}</code>, dsn=<code>{{ sentryDsnState }}</code>
         </p>
       </div>
 
