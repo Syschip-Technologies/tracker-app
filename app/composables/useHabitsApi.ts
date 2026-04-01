@@ -1,5 +1,6 @@
 import type { HabitCreateInput, HabitConfigInput, Habit } from '~~/lib/domain/habits'
 import { todayKey as localTodayKey } from '~/utils/dates'
+import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
 const HABITS_STORAGE_KEY_PREFIX = 'tracker.habits.v2';
 const HABITS_LAST_KEY_PREFIX = 'tracker.habits.last.v2';
@@ -239,6 +240,12 @@ export function useHabitsApi() {
         const message = e instanceof Error ? e.message : undefined;
         error.value = dataMessage ?? message ?? 'Failed to load habits (after retries)';
         console.error('[useHabitsApi] refresh failed after all retries:', e);
+        captureHandledError(e, {
+          feature: 'habits',
+          operation: 'refresh',
+          level: 'error',
+          statusCode: extractStatusCode(e)
+        })
       } finally {
         if (!silent) loading.value = false;
         setInFlight(null);
@@ -520,6 +527,12 @@ export function useHabitsApi() {
       } catch (err) {
         // Roll back optimistic update
         console.error('[useHabitsApi] updateHabitFromModal failed, rolling back', err);
+        captureHandledError(err, {
+          feature: 'habits',
+          operation: 'update_habit',
+          level: 'error',
+          statusCode: extractStatusCode(err)
+        })
         items.value = snapshot;
         persist();
         throw err;
@@ -582,6 +595,12 @@ export function useHabitsApi() {
         return created;
       } catch (err) {
         // Roll back optimistic create (targeted rollback to avoid clobbering other local edits).
+        captureHandledError(err, {
+          feature: 'habits',
+          operation: 'create_habit',
+          level: 'error',
+          statusCode: extractStatusCode(err)
+        })
         items.value = (items.value || []).filter((h) => h.id !== habitId);
         lastFetchedAt.value = Date.now();
         persist();
@@ -605,6 +624,12 @@ export function useHabitsApi() {
         await $fetch(`/api/habits/${id}`, { method: 'DELETE' });
       } catch (err) {
         console.error('[useHabitsApi] deleteHabit failed, rolling back', err);
+        captureHandledError(err, {
+          feature: 'habits',
+          operation: 'delete_habit',
+          level: 'error',
+          statusCode: extractStatusCode(err)
+        })
         items.value = snapshot;
         persist();
         throw err;
@@ -626,6 +651,12 @@ export function useHabitsApi() {
       persist()
     } catch (err) {
       console.error('[useHabitsApi] persistOrder failed', err)
+      captureHandledError(err, {
+        feature: 'habits',
+        operation: 'persist_order',
+        level: 'error',
+        statusCode: extractStatusCode(err)
+      })
       throw err
     } finally {
       endMutation()

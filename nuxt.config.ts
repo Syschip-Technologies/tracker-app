@@ -41,6 +41,20 @@ const sentryTracesSampleRate = Number.parseFloat(
     || (isProductionApp ? '0.1' : appEnv === 'preview' ? '0.02' : '0')
 )
 const sentryEnabled = sentryDsn.length > 0
+const sentryRelease =
+  process.env.SENTRY_RELEASE
+  || process.env.NUXT_PUBLIC_RELEASE
+  || process.env.CF_PAGES_COMMIT_SHA
+  || process.env.GITHUB_SHA
+  || ''
+const sentryDist =
+  process.env.SENTRY_DIST
+  || (process.env.CF_PAGES_COMMIT_SHA ? process.env.CF_PAGES_COMMIT_SHA.slice(0, 12) : '')
+const sentryOrg = process.env.SENTRY_ORG || 'dayweave'
+const sentryProject = process.env.SENTRY_PROJECT || 'javascript-nuxt'
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN || ''
+const sentrySourceMapsUploadEnabled =
+  sentryEnabled && !isLocalDev && Boolean(sentryAuthToken && sentryOrg && sentryProject)
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
@@ -140,8 +154,13 @@ export default defineNuxtConfig({
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
   future: { compatibilityVersion: 4 },
-  // Work around sporadic source-map WASM "unreachable" errors in dev error parsing.
-  sourcemap: { client: false, server: false },
+  // Keep local dev stable while still generating production sourcemaps for Sentry.
+  sourcemap: isLocalDev
+    ? { client: false, server: false }
+    : {
+        client: sentryEnabled ? 'hidden' : false,
+        server: sentryEnabled
+      },
   // Nuxt Modules
   // https://nuxt.com/modules
   alias: {
@@ -190,8 +209,15 @@ export default defineNuxtConfig({
     enabled: sentryEnabled,
     autoInjectServerSentry: 'top-level-import',
     tunnel: '/api/bridge/envelope',
-    sourceMapsUploadOptions: {
-      enabled: false
+    org: sentryOrg || undefined,
+    project: sentryProject || undefined,
+    authToken: sentryAuthToken || undefined,
+    release: sentryRelease
+      ? { name: sentryRelease }
+      : undefined,
+    sourcemaps: {
+      disable: !sentrySourceMapsUploadEnabled,
+      filesToDeleteAfterUpload: ['.output/**/public/**/*.map', '.output/**/*.map']
     }
   },
   fonts: {
@@ -265,7 +291,9 @@ export default defineNuxtConfig({
     },
     sentry: {
       dsn: sentryDsn,
-      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0
+      tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
+      release: sentryRelease,
+      dist: sentryDist
     },
     public: {
       appEnv,
@@ -279,7 +307,9 @@ export default defineNuxtConfig({
       },
       sentry: {
         dsn: sentryDsn,
-        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0
+        tracesSampleRate: Number.isFinite(sentryTracesSampleRate) ? sentryTracesSampleRate : 0,
+        release: sentryRelease,
+        dist: sentryDist
       }
     }
   },

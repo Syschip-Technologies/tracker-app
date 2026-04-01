@@ -14,6 +14,8 @@ const shouldDropBreadcrumb = (breadcrumb: Sentry.Breadcrumb) => {
 const runtimeConfig = useRuntimeConfig()
 const dsn = runtimeConfig.public.sentry?.dsn || ''
 const tracesSampleRate = runtimeConfig.public.sentry?.tracesSampleRate ?? 0
+const release = runtimeConfig.public.sentry?.release || undefined
+const dist = runtimeConfig.public.sentry?.dist || undefined
 const tunnel = '/api/bridge/envelope'
 
 type TransportDebugEntry = {
@@ -115,6 +117,8 @@ Sentry.init({
   dsn,
   enabled: Boolean(dsn),
   environment: runtimeConfig.public.appEnv,
+  release,
+  dist,
   tracesSampleRate,
   tunnel,
   transport: makeDebugTransport,

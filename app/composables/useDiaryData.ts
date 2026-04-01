@@ -1,4 +1,5 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
+import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
 const STORAGE_KEY_PREFIX = 'tracker.journal.v2';
 const STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v2';
@@ -347,6 +348,12 @@ export function useJournalData() {
         const message = err?.message ? String(err.message) : 'Failed to load data';
         error.value = `${message} (after retries)`;
         console.error('[useJournalData] Load failed after all retries:', e);
+        captureHandledError(e, {
+          feature: 'journal',
+          operation: 'load_data',
+          level: 'error',
+          statusCode: extractStatusCode(e)
+        })
       } finally {
         if (!silent) loading.value = false;
         setInFlight(null);
@@ -502,6 +509,13 @@ export function useJournalData() {
       data.value = snapshot;
       error.value = 'Failed to save data';
       console.error('[useJournalData] Save failed after retries:', e);
+      captureHandledError(e, {
+        feature: 'journal',
+        operation: 'save_day',
+        level: 'error',
+        statusCode: extractStatusCode(e),
+        tags: { has_content: hasContent }
+      })
       persist();
       throw e;
     }
