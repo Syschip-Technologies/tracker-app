@@ -61,17 +61,40 @@ const getEnvelopeEventId = (envelope: Envelope) => {
   return header.event_id || 'unknown'
 }
 
+const getEnvelopeItemType = (envelope: Envelope) => {
+  const firstItem = envelope[1]?.[0]
+  if (!Array.isArray(firstItem)) {
+    return 'unknown'
+  }
+
+  return (firstItem[0] as { type?: string })?.type || 'unknown'
+}
+
 const makeDebugTransport = (options: BaseTransportOptions): Transport => {
   const transport = makeFetchTransport(options)
 
   return {
     send(envelope) {
+      const header = envelope[0] as { event_id?: string; dsn?: string }
       const eventId = getEnvelopeEventId(envelope)
+      const itemType = getEnvelopeItemType(envelope)
+      const hadDsnInEnvelope = Boolean(header.dsn)
+
+      if (!header.dsn && dsn) {
+        header.dsn = dsn
+      }
+
+      const dsnState = hadDsnInEnvelope
+        ? 'present'
+        : header.dsn
+          ? 'injected'
+          : 'missing'
+
       recordTransportDebug({
         timestamp: new Date().toISOString(),
         eventId,
         stage: 'send',
-        message: `transport send eventId=${eventId} url=${options.url}`
+        message: `transport send eventId=${eventId} itemType=${itemType} dsn=${dsnState} url=${options.url}`
       })
 
       return Promise.resolve(transport.send(envelope))
