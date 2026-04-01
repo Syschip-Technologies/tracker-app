@@ -105,9 +105,9 @@ const handleSelect = (date: string) => {
 
         <div class="mt-4 flex-1 min-h-0 overflow-y-auto border-t border-default pt-3 pr-1">
           <div v-if="loading" class="space-y-3 px-1">
-            <USkeleton class="h-10 w-full" />
+            <USkeleton class="app-skeleton h-10 w-full rounded-lg" />
             <div class="space-y-2">
-              <USkeleton v-for="n in 4" :key="`sr-${n}`" class="h-16 w-full" />
+              <USkeleton v-for="n in 4" :key="`sr-${n}`" class="app-skeleton app-skeleton-card h-16 w-full rounded-xl" />
             </div>
           </div>
 
