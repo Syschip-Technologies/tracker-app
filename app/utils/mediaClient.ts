@@ -1,5 +1,7 @@
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const HEIF_FAMILY_TYPE_PATTERN = /(^|\/)(heic|heif)(-|$)/i;
+const HEIC_NATIVE_CONVERSION_TIMEOUT_MS = 8000;
+const HEIC_LIBRARY_CONVERSION_TIMEOUT_MS = 12000;
 export type AllowedImageType = typeof ALLOWED_TYPES[number];
 export const IMAGE_UPLOAD_ACCEPT = 'image/*,.heic,.heif,image/heic,image/heif,image/heic-sequence,image/heif-sequence';
 
@@ -22,31 +24,81 @@ export function extForType(type: string) {
 
 async function convertToJpegViaCanvas(file: File, opts: { quality?: number } = {}) {
   const { quality = 0.92 } = opts;
-  let bitmap: ImageBitmap;
+  let bitmap: ImageBitmap | null = null;
+  let objectUrl: string | null = null;
+  let imageEl: HTMLImageElement | null = null;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
-  } catch {
-    bitmap = await createImageBitmap(file);
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
+    } catch {
+      try {
+        bitmap = await createImageBitmap(file);
+      } catch {
+        objectUrl = URL.createObjectURL(file);
+        imageEl = await loadImageElement(objectUrl);
+      }
+    }
+
+    const canvas = document.createElement('canvas');
+    const width = Math.max(1, bitmap?.width ?? imageEl?.naturalWidth ?? 0);
+    const height = Math.max(1, bitmap?.height ?? imageEl?.naturalHeight ?? 0);
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+    if (bitmap) {
+      ctx.drawImage(bitmap, 0, 0);
+    } else if (imageEl) {
+      ctx.drawImage(imageEl, 0, 0);
+    } else {
+      throw new Error('Image decode failed');
+    }
+
+    const jpegBlob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('JPEG encode failed'))),
+        'image/jpeg',
+        quality
+      );
+    });
+
+    const base = file.name.replace(/\.(heic|heif)$/i, '') || 'photo';
+    return new File([jpegBlob], `${base}.jpg`, { type: 'image/jpeg', lastModified: file.lastModified });
+  } finally {
+    bitmap?.close();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
+}
 
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, bitmap.width);
-  canvas.height = Math.max(1, bitmap.height);
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas unavailable');
-  ctx.drawImage(bitmap, 0, 0);
-
-  const jpegBlob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('JPEG encode failed'))),
-      'image/jpeg',
-      quality
-    );
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string) {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms);
   });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  }) as Promise<T>;
+}
 
-  const base = file.name.replace(/\.(heic|heif)$/i, '') || 'photo';
-  return new File([jpegBlob], `${base}.jpg`, { type: 'image/jpeg', lastModified: file.lastModified });
+function loadImageElement(objectUrl: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    const cleanup = () => {
+      img.onload = null;
+      img.onerror = null;
+    };
+    img.onload = () => {
+      cleanup();
+      resolve(img);
+    };
+    img.onerror = () => {
+      cleanup();
+      reject(new Error('Image decode failed'));
+    };
+    img.decoding = 'async';
+    img.src = objectUrl;
+  });
 }
 
 export async function convertHeicToJpeg(file: File) {
@@ -54,16 +106,23 @@ export async function convertHeicToJpeg(file: File) {
     throw new Error('HEIC conversion is client-only');
   }
   const { convertHeicToJpegHeic2any } = await import('./heic2any.client');
-  return await convertHeicToJpegHeic2any(file);
+  return await withTimeout(convertHeicToJpegHeic2any(file), HEIC_LIBRARY_CONVERSION_TIMEOUT_MS, 'HEIC conversion');
 }
 
 export async function normalizeOriginalImage(file: File) {
   if (isLikelyHeic(file)) {
+    const failures: string[] = [];
+    try {
+      return await withTimeout(convertToJpegViaCanvas(file), HEIC_NATIVE_CONVERSION_TIMEOUT_MS, 'HEIC native decode');
+    } catch (err: any) {
+      failures.push(err?.message ?? 'native decode failed');
+    }
     try {
       return await convertHeicToJpeg(file);
-    } catch {
-      return await convertToJpegViaCanvas(file);
+    } catch (err: any) {
+      failures.push(err?.message ?? 'library conversion failed');
     }
+    throw new Error(`Unsupported HEIC/HEIF image on this device (${failures.join('; ')})`);
   }
   if (!file.type) return file;
   if (isAllowedImageType(file.type)) return file;
