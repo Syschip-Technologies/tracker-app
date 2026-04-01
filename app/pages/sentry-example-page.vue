@@ -12,6 +12,14 @@ type TransportLog = {
   tone: 'neutral' | 'success' | 'error'
 }
 
+type ClientTransportDebugEntry = {
+  timestamp: string
+  eventId: string
+  stage: 'send' | 'response' | 'error'
+  message: string
+  statusCode?: number
+}
+
 const isSubmitting = ref(false)
 const lastEventId = ref('')
 const lastFlushResult = ref<null | boolean>(null)
@@ -41,7 +49,9 @@ const parsedDsn = (() => {
 })()
 
 let removeAfterSendListener: null | (() => void) = null
+let removeTransportWindowListener: null | (() => void) = null
 const pendingTransportConfirmations = new Map<string, (result: string) => void>()
+const transportDebugStoreKey = '__SENTRY_TRANSPORT_LOGS__'
 
 const pushTransportLog = (message: string, tone: TransportLog['tone'] = 'neutral') => {
   transportLogs.value = [
@@ -101,11 +111,49 @@ onMounted(() => {
       pendingTransportConfirmations.delete(event.event_id)
     }
   })
+
+  const handleTransportDebug = (rawEvent: Event) => {
+    const detail = (rawEvent as CustomEvent<ClientTransportDebugEntry>).detail
+    if (!detail) {
+      return
+    }
+
+    const tone = detail.stage === 'error'
+      ? 'error'
+      : detail.stage === 'response' && typeof detail.statusCode === 'number' && detail.statusCode >= 200 && detail.statusCode < 300
+        ? 'success'
+        : 'neutral'
+
+    pushTransportLog(detail.message, tone)
+
+    if (detail.stage === 'response') {
+      pendingTransportConfirmations.get(detail.eventId)?.(
+        `Sentry transport responded with status ${detail.statusCode ?? 'unknown'}.`
+      )
+      pendingTransportConfirmations.delete(detail.eventId)
+    }
+
+    if (detail.stage === 'error') {
+      pendingTransportConfirmations.get(detail.eventId)?.(`Sentry transport failed: ${detail.message}`)
+      pendingTransportConfirmations.delete(detail.eventId)
+    }
+  }
+
+  window.addEventListener('sentry-transport-debug', handleTransportDebug as EventListener)
+  removeTransportWindowListener = () => {
+    window.removeEventListener('sentry-transport-debug', handleTransportDebug as EventListener)
+  }
+
+  const existingTransportLogs = ((window as typeof window & { [transportDebugStoreKey]?: ClientTransportDebugEntry[] })[transportDebugStoreKey] || [])
+  for (const entry of existingTransportLogs.slice().reverse()) {
+    handleTransportDebug(new CustomEvent<ClientTransportDebugEntry>('sentry-transport-debug', { detail: entry }))
+  }
 })
 
 onBeforeUnmount(() => {
   pendingTransportConfirmations.clear()
   removeAfterSendListener?.()
+  removeTransportWindowListener?.()
 })
 
 const triggerError = async () => {
