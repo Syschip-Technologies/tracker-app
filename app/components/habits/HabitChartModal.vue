@@ -630,8 +630,8 @@ const bars = computed<ChartBar[]>(() => {
         ? (getHabitDayTileState(effective, aggregatedEntryForDay(start), start, t).color as HabitTileColor)
         : (() => {
             // "Resolved" means the cadence outcome is decided:
-            // - at-least: resolved as soon as satisfied, otherwise only once the period is in the past.
-            // - at-most: resolved as soon as violated, otherwise only once the period is in the past.
+            // - at-least: resolved as soon as satisfied, otherwise only once the period is in the past
+            // - at-most: resolved as soon as violated, otherwise only once the period is in the past
             const isResolved =
               satisfiedForResolution == null
                 ? false
