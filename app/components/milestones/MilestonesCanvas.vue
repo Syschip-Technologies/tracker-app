@@ -4848,16 +4848,83 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     return points;
   };
 
+  const appendRoundedBoundary = (parts: string[], points: BezierPoint[], moveToStart = false) => {
+    if (!points.length) return;
+    const first = points[0]!;
+    if (moveToStart) {
+      parts.push(`M ${first.x} ${first.y}`);
+    } else {
+      parts.push(`L ${first.x} ${first.y}`);
+    }
+    if (points.length === 1) return;
+    if (points.length === 2) {
+      parts.push(`L ${points[1]!.x} ${points[1]!.y}`);
+      return;
+    }
+
+    let currentEnd = first;
+    for (let index = 1; index < points.length - 1; index += 1) {
+      const prev = points[index - 1]!;
+      const current = points[index]!;
+      const next = points[index + 1]!;
+      const inDx = current.x - prev.x;
+      const inDy = current.y - prev.y;
+      const outDx = next.x - current.x;
+      const outDy = next.y - current.y;
+      const inLen = Math.hypot(inDx, inDy);
+      const outLen = Math.hypot(outDx, outDy);
+      if (inLen <= 0.01 || outLen <= 0.01) {
+        parts.push(`L ${current.x} ${current.y}`);
+        currentEnd = current;
+        continue;
+      }
+
+      const inUx = inDx / inLen;
+      const inUy = inDy / inLen;
+      const outUx = outDx / outLen;
+      const outUy = outDy / outLen;
+      const turnCos = clampNumber((inUx * outUx) + (inUy * outUy), -1, 1);
+      const cornerRadius = Math.min(halfWidth * 0.95, inLen * 0.42, outLen * 0.42);
+      const shouldRound = turnCos < 0.992 && cornerRadius >= 0.75;
+
+      if (!shouldRound) {
+        const mid = {
+          x: (current.x + next.x) / 2,
+          y: (current.y + next.y) / 2
+        };
+        parts.push(`Q ${current.x} ${current.y}, ${mid.x} ${mid.y}`);
+        currentEnd = mid;
+        continue;
+      }
+
+      const entry = {
+        x: current.x - (inUx * cornerRadius),
+        y: current.y - (inUy * cornerRadius)
+      };
+      const exit = {
+        x: current.x + (outUx * cornerRadius),
+        y: current.y + (outUy * cornerRadius)
+      };
+      if (Math.hypot(entry.x - currentEnd.x, entry.y - currentEnd.y) > 0.01) {
+        parts.push(`L ${entry.x} ${entry.y}`);
+      }
+      parts.push(`Q ${current.x} ${current.y}, ${exit.x} ${exit.y}`);
+      currentEnd = exit;
+    }
+
+    const last = points[points.length - 1]!;
+    if (Math.hypot(last.x - currentEnd.x, last.y - currentEnd.y) > 0.01) {
+      parts.push(`L ${last.x} ${last.y}`);
+    }
+  };
+
   const pathForRibbonEdges = (topPoints: BezierPoint[], bottomPoints: BezierPoint[]) => {
     if (topPoints.length < 2 || bottomPoints.length < 2) return '';
     const reversedBottom = [...bottomPoints].reverse();
-    const parts = [`M ${topPoints[0]!.x} ${topPoints[0]!.y}`];
-    for (let index = 1; index < topPoints.length; index += 1) {
-      parts.push(`L ${topPoints[index]!.x} ${topPoints[index]!.y}`);
-    }
-    for (let index = 0; index < reversedBottom.length; index += 1) {
-      parts.push(`L ${reversedBottom[index]!.x} ${reversedBottom[index]!.y}`);
-    }
+
+    const parts: string[] = [];
+    appendRoundedBoundary(parts, topPoints, true);
+    appendRoundedBoundary(parts, reversedBottom, false);
     parts.push('Z');
     return parts.join(' ');
   };
@@ -4876,10 +4943,8 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     const end = subpath[subpath.length - 1]!;
     const startUpper = upper[0]!;
     const endLower = lower[lower.length - 1]!;
-    const parts = [`M ${startUpper.x} ${startUpper.y}`];
-    for (let index = 1; index < upper.length; index += 1) {
-      parts.push(`L ${upper[index]!.x} ${upper[index]!.y}`);
-    }
+    const parts: string[] = [];
+    appendRoundedBoundary(parts, upper, true);
     if (roundEnd) {
       for (const point of sampleCap(end, 1)) {
         parts.push(`L ${point.x} ${point.y}`);
@@ -4888,9 +4953,8 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
     } else {
       parts.push(`L ${lower[lower.length - 1]!.x} ${lower[lower.length - 1]!.y}`);
     }
-    for (let index = lower.length - 2; index >= 0; index -= 1) {
-      parts.push(`L ${lower[index]!.x} ${lower[index]!.y}`);
-    }
+    const reversedLower = [...lower].reverse();
+    appendRoundedBoundary(parts, reversedLower, false);
     if (roundStart) {
       for (const point of sampleCap(start, -1)) {
         parts.push(`L ${point.x} ${point.y}`);
@@ -5083,10 +5147,12 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       pushBoundaryAnchor(boundary.startS, routePieces.value[boundary.leftIndex]!.orderIds, 3);
       pushBoundaryAnchor(boundary.endS, routePieces.value[boundary.rightIndex]!.orderIds, 3);
     });
+    const stableAnchorMinLenPx = Math.max(PHASE_PIPE_HEIGHT_PX * 3.25, clusterSampleStepPx * 2.5);
     clusterPieces.forEach((piece) => {
       const segStart = Math.max(cluster.startS, piece.routeStart);
       const segEnd = Math.min(cluster.endS, piece.routeEnd);
       if (segEnd <= segStart + 0.01) return;
+      if (segEnd - segStart < stableAnchorMinLenPx) return;
       pushBoundaryAnchor((segStart + segEnd) / 2, piece.orderIds, 2);
     });
     pushBoundaryAnchor(cluster.endS, routePieces.value[cluster.rightIndex]!.orderIds, 1);
@@ -5146,7 +5212,7 @@ const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
       });
     }
 
-    const smoothedBoundaries = boundaryPoints.map((points) => smoothBoundaryPoints(points));
+    const smoothedBoundaries = boundaryPoints;
     clusterOrder.forEach((phaseId, phaseIndex) => {
       const topPoints = smoothedBoundaries[phaseIndex] ?? [];
       const bottomPoints = smoothedBoundaries[phaseIndex + 1] ?? [];
@@ -6075,9 +6141,8 @@ const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
 			              compact: edgeMeta.compact
 			            });
 				            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.2);
-		            const roundBothEnds = capOk && edgeMeta.kind !== 'continuation';
-		            const roundStart = roundBothEnds;
-		            const roundEnd = roundBothEnds;
+		            const roundStart = capOk && edgeMeta.kind === 'start';
+		            const roundEnd = capOk && edgeMeta.kind === 'end';
 			            pushTransition(
 			              phaseId,
 			              meta.fill,
@@ -6134,9 +6199,8 @@ const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
 		              compact: metaEntry.compact
 		            });
 			            const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.2);
-		            const roundBothEnds = capOk && metaEntry.kind !== 'continuation';
-		            const roundStart = roundBothEnds;
-		            const roundEnd = roundBothEnds;
+		            const roundStart = capOk && metaEntry.kind === 'start';
+		            const roundEnd = capOk && metaEntry.kind === 'end';
 		            pushTransition(
 		              phaseId,
 		              meta.fill,
@@ -6387,9 +6451,8 @@ const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
 	        // Allow rounded start/end even in compact transitions when there's enough length
 	        // to avoid "dot" artifacts.
 	        const capOk = cubicApproxLength(connector) >= (PHASE_PIPE_HEIGHT_PX * 1.2);
-	        const roundBothEnds = capOk && rowMeta.kind !== 'continuation';
-	        const roundStart = roundBothEnds;
-	        const roundEnd = roundBothEnds;
+	        const roundStart = capOk && rowMeta.kind === 'start';
+	        const roundEnd = capOk && rowMeta.kind === 'end';
 	        pushTransition(
 	          phaseId,
 	          meta.fill,
