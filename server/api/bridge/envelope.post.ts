@@ -1,4 +1,4 @@
-import { createEnvelope, dsnToString, getEnvelopeEndpointWithUrlEncodedAuth, makeDsn, parseEnvelope, serializeEnvelope } from '@sentry/core'
+import { dsnToString, getEnvelopeEndpointWithUrlEncodedAuth, makeDsn } from '@sentry/core'
 
 const tunnelLog = (message: string, details: Record<string, string | number | boolean | null | undefined> = {}) => {
   console.error('[sentry-tunnel]', message, details)
@@ -11,6 +11,7 @@ const sendTunnelError = (event: Parameters<typeof defineEventHandler>[0], status
 }
 
 const encoder = new TextEncoder()
+const decoder = new TextDecoder()
 
 const toEnvelopeBytes = (rawBody: Awaited<ReturnType<typeof readRawBody>>): Uint8Array | null => {
   if (!rawBody) {
@@ -30,6 +31,27 @@ const toEnvelopeBytes = (rawBody: Awaited<ReturnType<typeof readRawBody>>): Uint
   }
 
   return null
+}
+
+const parseEnvelopeHeader = (envelopeBytes: Uint8Array) => {
+  const newlineIndex = envelopeBytes.indexOf(0x0a)
+  const headerBytes = newlineIndex >= 0 ? envelopeBytes.subarray(0, newlineIndex) : envelopeBytes
+  return JSON.parse(decoder.decode(headerBytes)) as { dsn?: string; event_id?: string }
+}
+
+const patchEnvelopeHeader = (envelopeBytes: Uint8Array, header: { dsn?: string; event_id?: string }) => {
+  const newlineIndex = envelopeBytes.indexOf(0x0a)
+  const nextHeaderBytes = encoder.encode(JSON.stringify(header))
+
+  if (newlineIndex < 0) {
+    return nextHeaderBytes
+  }
+
+  const suffix = envelopeBytes.subarray(newlineIndex)
+  const patched = new Uint8Array(nextHeaderBytes.byteLength + suffix.byteLength)
+  patched.set(nextHeaderBytes, 0)
+  patched.set(suffix, nextHeaderBytes.byteLength)
+  return patched
 }
 
 export default defineEventHandler(async (event) => {
@@ -57,24 +79,23 @@ export default defineEventHandler(async (event) => {
     return sendTunnelError(event, 400, 'Invalid Sentry envelope: empty body.')
   }
 
-  let parsedEnvelope: [{ dsn?: string; event_id?: string }, unknown[]] | undefined
+  let envelopeHeader: { dsn?: string; event_id?: string } | undefined
   try {
-    parsedEnvelope = parseEnvelope(envelopeBytes) as [{ dsn?: string; event_id?: string }, unknown[]]
+    envelopeHeader = parseEnvelopeHeader(envelopeBytes)
   } catch {
     tunnelLog('failed to parse incoming envelope', { bodyLength: envelopeBytes.byteLength })
     return sendTunnelError(event, 400, 'Invalid Sentry envelope.')
   }
-
-  const [incomingHeader, envelopeItems] = parsedEnvelope
-  const envelopeHeader = { ...incomingHeader }
 
   if (!envelopeHeader) {
     tunnelLog('incoming envelope missing header', { bodyLength: envelopeBytes.byteLength })
     return sendTunnelError(event, 400, 'Invalid Sentry envelope: missing header.')
   }
 
+  let forwardedEnvelope = envelopeBytes
   if (!envelopeHeader.dsn) {
     envelopeHeader.dsn = configuredDsn
+    forwardedEnvelope = patchEnvelopeHeader(envelopeBytes, envelopeHeader)
     tunnelLog('incoming envelope missing dsn; using configured dsn fallback', {
       bodyLength: envelopeBytes.byteLength,
       eventId: envelopeHeader.event_id || 'unknown',
@@ -102,8 +123,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const upstreamUrl = getEnvelopeEndpointWithUrlEncodedAuth(envelopeDsnComponents)
-  const normalizedEnvelope = createEnvelope(envelopeHeader, envelopeItems)
-  const forwardedEnvelope = serializeEnvelope(normalizedEnvelope)
   const upstreamResponse = await fetch(upstreamUrl, {
     method: 'POST',
     headers: {
