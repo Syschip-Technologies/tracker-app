@@ -57,6 +57,7 @@ const sentryProject = process.env.SENTRY_PROJECT || 'javascript-nuxt'
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN || ''
 const sentrySourceMapsUploadEnabled =
   sentryEnabled && !isLocalDev && Boolean(sentryAuthToken && sentryOrg && sentryProject)
+const sentryBuildSourceMapsEnabled = sentrySourceMapsUploadEnabled
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
@@ -156,12 +157,12 @@ export default defineNuxtConfig({
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
   future: { compatibilityVersion: 4 },
-  // Keep local dev stable while still generating production sourcemaps for Sentry.
+  // Only generate build sourcemaps when the upload pipeline is configured.
   sourcemap: isLocalDev
     ? { client: false, server: false }
     : {
-        client: sentryEnabled ? 'hidden' : false,
-        server: sentryEnabled
+        client: sentryBuildSourceMapsEnabled ? 'hidden' : false,
+        server: sentryBuildSourceMapsEnabled
       },
   // Nuxt Modules
   // https://nuxt.com/modules
@@ -210,7 +211,6 @@ export default defineNuxtConfig({
   sentry: {
     enabled: sentryEnabled,
     autoInjectServerSentry: 'top-level-import',
-    tunnel: '/api/bridge/envelope',
     org: sentryOrg || undefined,
     project: sentryProject || undefined,
     authToken: sentryAuthToken || undefined,

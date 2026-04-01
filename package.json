@@ -25,6 +25,8 @@
     "@nuxtjs/robots": "^6.0.6",
     "@nuxtjs/supabase": "2.0.3",
     "@posthog/nuxt": "^1.5.96",
+    "@sentry/browser": "^10.46.0",
+    "@sentry/core": "^10.46.0",
     "@sentry/nuxt": "^10",
     "@vercel/blob": "^2.3.0",
     "aws4fetch": "^1.0.20",

@@ -1,10 +1,11 @@
 import { dsnToString, getEnvelopeEndpointWithUrlEncodedAuth, makeDsn } from '@sentry/core'
+import type { EventHandlerRequest, H3Event } from 'h3'
 
 const tunnelLog = (message: string, details: Record<string, string | number | boolean | null | undefined> = {}) => {
   console.error('[sentry-tunnel]', message, details)
 }
 
-const sendTunnelError = (event: Parameters<typeof defineEventHandler>[0], statusCode: number, statusMessage: string) => {
+const sendTunnelError = (event: H3Event<EventHandlerRequest>, statusCode: number, statusMessage: string) => {
   setResponseStatus(event, statusCode, statusMessage)
   setResponseHeader(event, 'content-type', 'text/plain; charset=utf-8')
   return statusMessage
@@ -128,7 +129,7 @@ export default defineEventHandler(async (event) => {
     headers: {
       'content-type': 'application/x-sentry-envelope'
     },
-    body: forwardedEnvelope
+    body: forwardedEnvelope as unknown as BodyInit
   })
 
   const upstreamBody = await upstreamResponse.text().catch(() => '')
