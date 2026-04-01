@@ -56,7 +56,6 @@ const serverState = reactive<SmokeState>({
 })
 
 const pendingBrowserConfirmations = new Map<string, (message: string) => void>()
-let removeAfterSendEventListener: null | (() => void) = null
 let removeTransportWindowListener: null | (() => void) = null
 
 const pushLog = (state: SmokeState, message: string, tone: LogTone = 'neutral') => {
@@ -85,32 +84,7 @@ onMounted(() => {
     'neutral'
   )
 
-  const client = Sentry.getClient()
-  if (!client?.on || !client.off) {
-    pushLog(browserState, 'Sentry client event hooks are unavailable in this runtime. Using transport logs only.', 'neutral')
-  } else {
-    const afterSendListener = (
-      event: { event_id?: string; tags?: Record<string, string | undefined> },
-      response: { statusCode?: number }
-    ) => {
-      if (event.tags?.smoke_test !== 'sentry-example-page' || event.tags?.smoke_kind !== 'browser') {
-        return
-      }
-
-      const eventId = event.event_id || 'unknown'
-      const statusCode = response.statusCode ?? 'unknown'
-      const resultMessage = `Browser transport status ${statusCode}.`
-      pushLog(browserState, `afterSendEvent eventId=${eventId} status=${statusCode}`, isSuccessStatus(statusCode) ? 'success' : 'error')
-
-      pendingBrowserConfirmations.get(eventId)?.(resultMessage)
-      pendingBrowserConfirmations.delete(eventId)
-    }
-
-    client.on('afterSendEvent', afterSendListener)
-    removeAfterSendEventListener = () => {
-      client.off('afterSendEvent', afterSendListener)
-    }
-  }
+  pushLog(browserState, 'Using transport debug events for browser confirmation.', 'neutral')
 
   const handleTransportDebug = (rawEvent: Event) => {
     const detail = (rawEvent as CustomEvent<ClientTransportDebugEntry>).detail
@@ -157,7 +131,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   pendingBrowserConfirmations.clear()
-  removeAfterSendEventListener?.()
   removeTransportWindowListener?.()
 })
 
