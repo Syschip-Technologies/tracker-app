@@ -45,6 +45,12 @@ importers:
       '@posthog/nuxt':
         specifier: ^1.5.96
         version: 1.5.96(magicast@0.5.1)
+      '@sentry/browser':
+        specifier: ^10.46.0
+        version: 10.46.0
+      '@sentry/core':
+        specifier: ^10.46.0
+        version: 10.46.0
       '@sentry/nuxt':
         specifier: ^10
         version: 10.46.0(4f31ecedae134cb0a2389e69a61b8bbe)
