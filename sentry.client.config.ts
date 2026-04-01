@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nuxt'
 import { makeFetchTransport } from '@sentry/browser'
 import type { BaseTransportOptions, Envelope, Transport, TransportMakeRequestResponse } from '@sentry/core'
+import { stripSentryUserPii, stripUrlQuery } from './lib/observability/sentry-scrub'
 
 const shouldDropBreadcrumb = (breadcrumb: Sentry.Breadcrumb) => {
   const url = typeof breadcrumb?.data?.url === 'string' ? breadcrumb.data.url : ''
@@ -8,18 +9,6 @@ const shouldDropBreadcrumb = (breadcrumb: Sentry.Breadcrumb) => {
     (breadcrumb.category === 'fetch' || breadcrumb.category === 'xhr')
     && url.includes('/api/media/')
   )
-}
-
-const stripUrlQuery = (value?: string | null) => {
-  if (!value) return value ?? undefined
-
-  try {
-    const url = new URL(value, window.location.origin)
-    url.search = ''
-    return url.toString()
-  } catch {
-    return value.split('?', 1)[0]
-  }
 }
 
 const runtimeConfig = useRuntimeConfig()
@@ -146,11 +135,7 @@ Sentry.init({
       event.request.url = stripUrlQuery(event.request.url)
     }
 
-    if (event.user) {
-      delete event.user.email
-      delete event.user.username
-      delete event.user.ip_address
-    }
+    stripSentryUserPii(event.user as Record<string, unknown> | undefined)
 
     return event
   }
