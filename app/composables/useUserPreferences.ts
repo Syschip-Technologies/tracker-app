@@ -1,4 +1,5 @@
 import { useDebounceFn } from '@vueuse/core';
+import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
@@ -450,6 +451,12 @@ export function useUserPreferences() {
       }
     } catch (error) {
       console.error('[useUserPreferences] Failed to persist preferences', error);
+      captureHandledError(error, {
+        feature: 'preferences',
+        operation: 'persist_preferences',
+        level: 'error',
+        statusCode: extractStatusCode(error)
+      })
     } finally {
       // Only clear saving if this was the latest write
       if (seq === writeSeq.value) {
@@ -558,6 +565,12 @@ export function useUserPreferences() {
         applyPreferences(response.prefs, { updatedAt: response.updatedAt });
       } catch (error) {
         console.error('[useUserPreferences] Failed to load preferences', error);
+        captureHandledError(error, {
+          feature: 'preferences',
+          operation: 'load_preferences',
+          level: 'error',
+          statusCode: extractStatusCode(error)
+        })
       } finally {
         isFetching.value = false;
         fetchPromise = null;

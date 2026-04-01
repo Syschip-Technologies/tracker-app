@@ -17,6 +17,22 @@ Branch mapping:
 - `dev` → preview backend (Worker: `tracker-app-preview`)
 - `main` → production backend (Worker: `tracker-app`)
 
+## Sentry Baseline
+
+Runtime events:
+- Set `NUXT_PUBLIC_SENTRY_DSN` in Worker vars for each environment (`wrangler.staging.jsonc` for preview, `wrangler.jsonc` for prod).
+- Keep `NUXT_PUBLIC_APP_ENV` as `preview`/`production` so Sentry environment separation stays clean.
+
+Build-time source maps:
+- Set `SENTRY_AUTH_TOKEN` (secret), `SENTRY_ORG`, and `SENTRY_PROJECT` in build/deploy env.
+- Set `SENTRY_RELEASE` to the deploy commit SHA (or let CI provide one), optional `SENTRY_DIST` for build number.
+- Source maps are generated only outside local dev and uploaded only when the required upload env vars are present.
+
+Recommended Sentry alerts (dashboard-side):
+- `production`: new unhandled issue.
+- `production`: spike in issue count over 5-10 minutes.
+- `preview`: any new issue (early warning before main/prod).
+
 ## Commands
 
 - `pnpm dev` — local dev server with HMR (fastest for UI work).
