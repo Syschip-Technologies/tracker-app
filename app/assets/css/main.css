@@ -150,6 +150,7 @@
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 62%, white 18%);
   --app-skeleton-highlight: rgb(255 255 255 / 0.72);
   --app-skeleton-shadow: rgb(15 23 42 / 0.035);
+  --app-skeleton-wash: rgb(255 255 255 / 0.28);
 
   /* Milestones canvas (light) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
@@ -214,6 +215,7 @@
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 90%, rgb(255 255 255 / 0.04));
   --app-skeleton-highlight: rgb(255 255 255 / 0.08);
   --app-skeleton-shadow: rgb(2 6 23 / 0.18);
+  --app-skeleton-wash: rgb(255 255 255 / 0.06);
 
   /* Habits timeline period bands */
   --habit-period-neutral: color-mix(in srgb, var(--ui-color-neutral-700) 50%, transparent);
@@ -701,9 +703,15 @@ body {
     inset 0 12px 20px -18px var(--tracker-card-tile-top-wash);
 }
 
-@keyframes app-skeleton-shimmer {
-  0% { transform: translate3d(-130%, 0, 0); }
-  100% { transform: translate3d(130%, 0, 0); }
+@keyframes app-skeleton-breathe {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scaleY(0.985);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scaleY(1);
+  }
 }
 
 .app-skeleton {
@@ -711,32 +719,26 @@ body {
   overflow: hidden;
   isolation: isolate;
   border: 1px solid var(--app-skeleton-edge);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--app-skeleton-base) 92%, var(--app-skeleton-highlight) 8%), var(--app-skeleton-base));
+  background: var(--app-skeleton-base);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--app-skeleton-highlight) 42%, transparent),
-    0 10px 24px -24px var(--app-skeleton-shadow);
+    inset 0 1px 0 color-mix(in srgb, var(--app-skeleton-highlight) 30%, transparent),
+    0 8px 20px -24px var(--app-skeleton-shadow);
 }
 
 .app-skeleton::after {
   content: "";
   position: absolute;
-  inset: -1px;
-  background: linear-gradient(
-    110deg,
-    transparent 0%,
-    transparent 36%,
-    color-mix(in srgb, var(--app-skeleton-highlight) 80%, transparent) 50%,
-    transparent 64%,
-    transparent 100%
-  );
-  animation: app-skeleton-shimmer 1.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  inset: 0;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--app-skeleton-wash) 82%, transparent), transparent 68%),
+    radial-gradient(120% 70% at 50% 18%, color-mix(in srgb, var(--app-skeleton-highlight) 62%, transparent), transparent 72%);
+  transform-origin: center;
+  animation: app-skeleton-breathe 2.4s ease-in-out infinite;
   pointer-events: none;
 }
 
 .app-skeleton-card {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--app-skeleton-base) 94%, var(--app-skeleton-highlight) 6%), color-mix(in srgb, var(--app-skeleton-base) 98%, black 2%));
+  background: color-mix(in srgb, var(--app-skeleton-base) 96%, black 4%);
 }
 
 /* Utility: prevent wrapping in specific sidebar labels */
