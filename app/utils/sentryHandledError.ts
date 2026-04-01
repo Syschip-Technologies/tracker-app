@@ -18,11 +18,7 @@ const asError = (value: unknown, feature: string, operation: string) => {
     return value
   }
 
-  const fallback = new Error(`Handled ${feature}.${operation} failure`)
-  if (typeof value === 'string' && value.trim().length > 0) {
-    fallback.message = value
-  }
-  return fallback
+  return new Error(`Handled ${feature}.${operation} failure`)
 }
 
 export const extractStatusCode = (value: unknown) => {
@@ -36,8 +32,7 @@ export const captureHandledError = (error: unknown, context: HandledErrorCapture
     return null
   }
 
-  const runtimeConfig = useRuntimeConfig()
-  if (!runtimeConfig.public.sentry?.dsn) {
+  if (!Sentry.getClient()) {
     return null
   }
 
