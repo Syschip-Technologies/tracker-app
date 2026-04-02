@@ -146,7 +146,7 @@ bootstrap_codex_home() {
 
 ensure_playwright_mcp_config() {
   local config_path="$1"
-  local user_data_dir="$2"
+  local storage_state_path="$2"
   local output_dir="${3:-}"
   local executeautomation_home_dir="${4:-}"
   local official_mcp_home_dir=""
@@ -178,6 +178,15 @@ ensure_playwright_mcp_config() {
     mkdir -p "$official_mcp_home_dir" >/dev/null 2>&1 || true
     ln -snf "$output_dir" "$official_mcp_home_dir/Downloads" >/dev/null 2>&1 || true
     official_mcp_json="$output_dir/playwright-official.config.json"
+  fi
+
+  if [[ -n "$storage_state_path" ]]; then
+    mkdir -p "$(dirname "$storage_state_path")" >/dev/null 2>&1 || true
+    if [[ ! -f "$storage_state_path" ]]; then
+      cat > "$storage_state_path" <<EOF
+{"cookies":[],"origins":[]}
+EOF
+    fi
   fi
 
   if [[ -n "$executeautomation_home_dir" ]]; then
@@ -224,7 +233,7 @@ EOF
 {
   "browser": {
     "browserName": "chromium",
-    "userDataDir": "$user_data_dir",
+    "isolated": true,
     "launchOptions": {
       "headless": false,
       "executablePath": "$effective_official_exe",
@@ -238,7 +247,8 @@ EOF
       "viewport": {
         "width": 1536,
         "height": 768
-      }
+      },
+      "storageState": "$storage_state_path"
     }
   },
   "saveSession": true,
@@ -258,8 +268,7 @@ startup_timeout_sec = 180
 DISPLAY = "127.0.0.1:0.0"
 LIBGL_ALWAYS_SOFTWARE = "1"
 $official_output_env_lines
-# Microsoft Playwright MCP uses the repo-managed browser install and per-slot persistent profile.
-PLAYWRIGHT_BROWSERS_PATH = "$OPS_DIR/playwright-browsers"
+# Microsoft Playwright MCP uses isolated sessions seeded from storage state.
 NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
 
 [mcp_servers.playwright_executeautomation]
@@ -332,6 +341,16 @@ playwright_mcp_profile_dir() {
   fi
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid Playwright slot profile: $slot"
   echo "$OPS_DIR/auth/pw-mcp-profile/$slot"
+}
+
+playwright_mcp_storage_state_path() {
+  local slot="${1:-}"
+  if [[ "$slot" == "root" ]]; then
+    echo "$OPS_DIR/auth/pw-mcp-state/root.json"
+    return
+  fi
+  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid Playwright slot storage state: $slot"
+  echo "$OPS_DIR/auth/pw-mcp-state/$slot.json"
 }
 
 playwright_executeautomation_home_dir() {
@@ -438,12 +457,13 @@ write_slot_override() {
   local slot="$1"
   local ticket_file="$2"
   local slot_home="$CODEX_HOME_ROOT/$slot"
-  local port base_url artifacts_dir pw_profile_dir pw_executeautomation_home_dir
+  local port base_url artifacts_dir pw_profile_dir pw_storage_state_path pw_executeautomation_home_dir
   port="$(slot_port "$slot")"
   [[ -n "$port" ]] || die "Invalid slot: $slot"
   base_url="http://127.0.0.1:$port"
   artifacts_dir="$OPS_DIR/artifacts/$slot"
   pw_profile_dir="$(playwright_mcp_profile_dir "$slot")"
+  pw_storage_state_path="$(playwright_mcp_storage_state_path "$slot")"
   pw_executeautomation_home_dir="$(playwright_executeautomation_home_dir "$slot")"
 
   mkdir -p "$slot_home" "$artifacts_dir"
@@ -451,11 +471,11 @@ write_slot_override() {
 
   # Default Playwright MCP is Microsoft with per-slot persistent profiles.
   # ExecuteAutomation remains available as a secondary MCP for resize/mobile helpers.
-  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$OPS_DIR/auth/pw-mcp-state" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
   local tid
   tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
   local pw_out_dir="$OPS_DIR/artifacts/$slot/pw-mcp/${tid:-unknown}"
-  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_profile_dir" "$pw_out_dir" "$pw_executeautomation_home_dir"
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir" "$pw_executeautomation_home_dir"
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
@@ -472,7 +492,7 @@ You are a Worker agent running inside worktree slot: $slot
 ## Runtime
 - PORT=$port
 - BASE_URL=$base_url
-- Default Playwright MCP profile (Microsoft): $pw_profile_dir
+- Default Playwright MCP storage state (Microsoft): $pw_storage_state_path
 - ExecuteAutomation MCP HOME: $pw_executeautomation_home_dir
 - Playwright MCP output dir (screenshots / server log home): $pw_out_dir
 
@@ -490,7 +510,7 @@ You are a Worker agent running inside worktree slot: $slot
 - Do NOT run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) unless the user explicitly asks for end process / landing steps (or explicitly asks you to run gates).
 - For UI tickets OR if you touch UI code (anything under \`app/\`): keep the dev server and a headed Playwright MCP session running.
   - Dev server: \`./scripts/agent dev $slot\` (URL: \`$base_url\`, logs: \`$OPS_DIR/dev_logs/$slot.log\`). Do not close the dev terminal.
-  - Default Playwright MCP (\`playwright\`): Microsoft MCP with per-slot persistent auth, headed, start at \`$base_url/app\`, use a 1536×768 desktop-sized viewport before screenshots.
+  - Default Playwright MCP (\`playwright\`): Microsoft MCP with isolated sessions seeded from per-slot storage state, headed, start at \`$base_url/app\`, use a 1536×768 desktop-sized viewport before screenshots.
   - Secondary MCP (\`playwright_executeautomation\`): use when you specifically need resize/device emulation or its utility tools.
 - Take screenshots whenever useful while implementing UI changes.
 - Mandatory end-of-turn UI verification (for UI tickets / UI changes): take a fresh screenshot of the relevant route(s), inspect it with impartial “new eyes”, and check Playwright console errors/warnings. If anything looks wrong, fix in code and repeat screenshot + inspection until the UI looks clean and matches the ticket.
@@ -754,16 +774,18 @@ cmd_init() {
     slot_branch="$(slot_base_branch "$s")"
     local slot_home="$CODEX_HOME_ROOT/$s"
     local pw_profile_dir
+    local pw_storage_state_path
     local pw_executeautomation_home_dir
     local pw_out_dir
     local slot_tid
     bootstrap_codex_home "$slot_home"
     pw_profile_dir="$(playwright_mcp_profile_dir "$s")"
+    pw_storage_state_path="$(playwright_mcp_storage_state_path "$s")"
     pw_executeautomation_home_dir="$(playwright_executeautomation_home_dir "$s")"
     pw_out_dir="$OPS_DIR/artifacts/$s/pw-mcp"
     # Ensure both Playwright MCP variants are ready in every slot home.
-    mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-    ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_profile_dir" "$pw_out_dir" "$pw_executeautomation_home_dir"
+    mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$OPS_DIR/auth/pw-mcp-state" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+    ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir" "$pw_executeautomation_home_dir"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
     else
@@ -943,17 +965,18 @@ cmd_start() {
 
   local port
   port="$(slot_port "$slot")"
-  local base_url artifacts_dir dev_log_file slot_home pw_profile_dir pw_executeautomation_home_dir pw_out_dir
+  local base_url artifacts_dir dev_log_file slot_home pw_profile_dir pw_storage_state_path pw_executeautomation_home_dir pw_out_dir
   base_url="http://127.0.0.1:$port"
   artifacts_dir="$OPS_DIR/artifacts/$slot"
   dev_log_file="$OPS_DIR/dev_logs/$slot.log"
   slot_home="$CODEX_HOME_ROOT/$slot"
   pw_profile_dir="$(playwright_mcp_profile_dir "$slot")"
+  pw_storage_state_path="$(playwright_mcp_storage_state_path "$slot")"
   pw_executeautomation_home_dir="$(playwright_executeautomation_home_dir "$slot")"
   pw_out_dir="$OPS_DIR/artifacts/$slot/pw-mcp/${tid:-unknown}"
   bootstrap_codex_home "$slot_home"
-  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$pw_out_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_profile_dir" "$pw_out_dir" "$pw_executeautomation_home_dir"
+  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$OPS_DIR/auth/pw-mcp-state" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$pw_out_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir" "$pw_executeautomation_home_dir"
   echo ""
   echo "Slot ready:"
   echo "  cd \"$wt_path\""
