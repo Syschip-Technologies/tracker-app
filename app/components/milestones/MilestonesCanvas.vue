@@ -156,13 +156,6 @@ type PhaseFillPath = {
   d: string;
   fill: string;
 };
-type GroupedPhaseFillPath = {
-  id: string;
-  phaseId: string;
-  layer: CenterlinePrimitiveLayer;
-  d: string;
-  fill: string;
-};
 type RoutePieceBase = {
   id: string;
   routeStart: number;
@@ -1562,6 +1555,14 @@ function pipeIdsForSlice(slice: FlowSlice) {
   return slicePipeOrderById.value.get(slice.id) ?? [DEFAULT_PIPE_ID];
 }
 
+function seedSecondHalfTurnIds(boundarySlices: FlowSlice[], nextRowSlices: FlowSlice[] | null | undefined) {
+  if (boundarySlices.length > 0) return pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!);
+  const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
+  // A full serpentine turn flips the visual stack at the next row edge, so when we seed the
+  // second half of the turn from the first slice of the next row we must mirror multi-lane order.
+  return incoming.length > 1 ? [...incoming].reverse() : incoming;
+}
+
 function phaseCenterYForSlice(row: RowVisual, slice: FlowSlice, phaseId: string) {
   const ids = pipeIdsForSlice(slice);
   const index = ids.indexOf(phaseId);
@@ -2427,12 +2428,7 @@ const routePieces = computed<RoutePiece[]>(() => {
       return null;
     })();
     const rowTailIds = rowTailSlice ? pipeIdsForSlice(rowTailSlice) : [DEFAULT_PIPE_ID];
-    let prevTurnIds = boundarySlices.length
-      ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
-      : (() => {
-          const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
-          return incoming.length > 1 ? [...incoming].reverse() : incoming;
-        })();
+    let prevTurnIds = seedSecondHalfTurnIds(boundarySlices, nextRowSlices);
     if (actualPipeIds(prevTurnIds).length === 0 && actualPipeIds(rowTailIds).length > 0) {
       prevTurnIds = rowTailIds;
     }
@@ -2460,6 +2456,8 @@ const routePieces = computed<RoutePiece[]>(() => {
   return pieces;
 });
 
+// Legacy stroke/patch pipeline retained for geometry debugging and hit targets.
+// Visible colored ribbons are rendered by `sampledVisiblePhasePaths` below.
 const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
   const basePaths: PhaseStrokePath[] = [];
   const phaseList = props.phases ?? [];
@@ -2667,12 +2665,7 @@ const phaseStrokePaths = computed<PhaseStrokePath[]>(() => {
         })();
         const rowTailIds = rowTailSlice ? pipeIdsForSlice(rowTailSlice) : [DEFAULT_PIPE_ID];
 
-        let prevTurnIds = boundarySlices.length
-          ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
-          : (() => {
-              const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
-              return incoming.length > 1 ? [...incoming].reverse() : incoming;
-            })();
+        let prevTurnIds = seedSecondHalfTurnIds(boundarySlices, nextRowSlices);
         // If the boundary tick year is default-only, don't let it wipe the lane ordering coming
         // into the turn. Otherwise multi-lane arcs can become arbitrarily ordered relative to
         // the linear lanes and produce visible bulges/kinks at the split point.
@@ -4199,12 +4192,7 @@ const phaseFillPaths = computed<PhaseFillPath[]>(() => {
         })();
         const rowTailIds = rowTailSlice ? pipeIdsForSlice(rowTailSlice) : [DEFAULT_PIPE_ID];
 
-        let prevTurnIds = boundarySlices.length
-          ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
-          : (() => {
-              const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
-              return incoming.length > 1 ? [...incoming].reverse() : incoming;
-            })();
+        let prevTurnIds = seedSecondHalfTurnIds(boundarySlices, nextRowSlices);
         if (actualPipeIds(prevTurnIds).length === 0 && actualPipeIds(rowTailIds).length > 0) {
           prevTurnIds = rowTailIds;
         }
@@ -4699,40 +4687,9 @@ const phaseFillPaths = computed<PhaseFillPath[]>(() => {
   return basePaths;
 });
 
-const coloredPhaseFillPaths = computed(() => phaseFillPaths.value.filter((path) => path.phaseId !== DEFAULT_PIPE_ID));
-const groupedColoredPhaseFillPaths = computed<GroupedPhaseFillPath[]>(() => {
-  const grouped = new Map<string, GroupedPhaseFillPath>();
-
-  for (const path of coloredPhaseFillPaths.value) {
-    const key = `${path.phaseId}:${path.layer}:${path.fill}`;
-    const existing = grouped.get(key);
-    if (existing) {
-      existing.d = `${existing.d} ${path.d}`;
-      continue;
-    }
-    grouped.set(key, {
-      id: `grouped-${path.phaseId}-${path.layer}`,
-      phaseId: path.phaseId,
-      layer: path.layer,
-      d: path.d,
-      fill: path.fill
-    });
-  }
-
-  return [...grouped.values()];
-});
-const coloredPhaseFillPathsUnder = computed(() => groupedColoredPhaseFillPaths.value.filter((path) => path.layer === 'under'));
-const coloredPhaseFillPathsMain = computed(() => groupedColoredPhaseFillPaths.value.filter((path) => path.layer === 'main'));
-const coloredPhaseFillPathsOverlay = computed(() => groupedColoredPhaseFillPaths.value.filter((path) => path.layer === 'overlay'));
-
 const coloredPhaseStrokePaths = computed(() => {
   return phaseStrokePaths.value.filter((path) => path.phaseId !== DEFAULT_PIPE_ID);
 });
-
-const sortStrokeLayerPaths = (paths: PhaseStrokePath[]) => [...paths].sort((left, right) => right.zIndex - left.zIndex);
-const coloredPhaseStrokePathsUnder = computed(() => sortStrokeLayerPaths(coloredPhaseStrokePaths.value.filter((path) => path.layer === 'under')));
-const coloredPhaseStrokePathsMain = computed(() => sortStrokeLayerPaths(coloredPhaseStrokePaths.value.filter((path) => path.layer === 'main')));
-const coloredPhaseStrokePathsOverlay = computed(() => sortStrokeLayerPaths(coloredPhaseStrokePaths.value.filter((path) => path.layer === 'overlay')));
 
 const phaseHitStrokePaths = computed(() => {
   const grouped = new Map<string, { phaseId: string; phaseTitle: string; d: string; strokeWidth: number; interactive: boolean }>();
@@ -4753,6 +4710,7 @@ const phaseHitStrokePaths = computed(() => {
   return [...grouped.values()];
 });
 
+// Active visible phase renderer. This is the source of truth for colored ribbon fills.
 const sampledVisiblePhasePaths = computed<SampledVisiblePhasePath[]>(() => {
   const paths: SampledVisiblePhasePath[] = [];
   const sampleStepPx = 0.65;
@@ -5498,12 +5456,7 @@ const laneRailPaths = computed<LaneRailPath[]>(() => {
         };
       });
 
-      let prevTurnIds = boundarySlices.length
-        ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
-        : (() => {
-            const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
-            return incoming.length > 1 ? [...incoming].reverse() : incoming;
-          })();
+      let prevTurnIds = seedSecondHalfTurnIds(boundarySlices, nextRowSlices);
 
       const secondHalfEntries: ArcEntry[] = [];
       for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
@@ -5669,12 +5622,7 @@ const visibleNeutralRailPaths = computed<string[]>(() => {
       };
     });
 
-    let prevTurnIds = boundarySlices.length
-      ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
-      : (() => {
-          const incoming = nextRowEntry?.slices?.[0] ? pipeIdsForSlice(nextRowEntry.slices[0]) : [DEFAULT_PIPE_ID];
-          return incoming.length > 1 ? [...incoming].reverse() : incoming;
-        })();
+    let prevTurnIds = seedSecondHalfTurnIds(boundarySlices, nextRowEntry?.slices);
 
     const secondHalfEntries: ArcEntry[] = [];
     for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
@@ -5823,12 +5771,7 @@ const phaseOverlayFillPaths = computed<PhaseFillPath[]>(() => {
               }
             };
           });
-          let prevTurnIds = boundarySlices.length
-            ? pipeIdsForSlice(boundarySlices[boundarySlices.length - 1]!)
-            : (() => {
-                const incoming = nextRowSlices?.[0] ? pipeIdsForSlice(nextRowSlices[0]) : [DEFAULT_PIPE_ID];
-                return incoming.length > 1 ? [...incoming].reverse() : incoming;
-              })();
+          let prevTurnIds = seedSecondHalfTurnIds(boundarySlices, nextRowSlices);
           const secondHalfEntries: ArcEntry[] = [];
           for (const turnSlice of [...turnYearVisual.slices].sort((left, right) => left.startMs - right.startMs)) {
             const ids = turnSlice.activePhases.length > 0
