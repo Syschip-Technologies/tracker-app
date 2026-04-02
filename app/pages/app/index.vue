@@ -542,42 +542,42 @@ const handleHabitDayOptimistic = () => {
         </div>
       </header>
 
-      <div v-if="showWideJournal" class="space-y-4">
-        <HomeJournalCard
-          :journal="homePayload.journal"
-          :summary-draft="summaryDraft"
-          :draft-color="moodDraft"
-          :has-saved-card-state="hasSavedJournalCardState"
-          :is-saving="quickJournalPending"
-          wide
-          @update:summary-draft="handleSummaryDraftUpdate"
-          @select-mood="handleMoodSelect"
-          @save="handleJournalSave"
-          @reset="handleJournalReset"
-          @open-details="openJournalDetails"
-          @open-page="goTo('/app/journal')"
-        />
+      <div v-if="showWideJournal" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
+        <div class="space-y-4">
+          <HomeJournalCard
+            :journal="homePayload.journal"
+            :summary-draft="summaryDraft"
+            :draft-color="moodDraft"
+            :has-saved-card-state="hasSavedJournalCardState"
+            :is-saving="quickJournalPending"
+            wide
+            @update:summary-draft="handleSummaryDraftUpdate"
+            @select-mood="handleMoodSelect"
+            @save="handleJournalSave"
+            @reset="handleJournalReset"
+            @open-details="openJournalDetails"
+            @open-page="goTo('/app/journal')"
+          />
 
-        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
           <HomeHabitsCard
             :summary="homePayload.habits"
             wide
             @open-habits="goTo('/app/habits')"
             @open-habit-day="openHabitDayForToday"
           />
-
-          <HomeAddMemoryCard
-            :title-draft="memoryTitleDraft"
-            :date-draft="memoryDateDraft"
-            :save-state="memorySaveState"
-            :saving="quickMemoryPending"
-            @update:title-draft="memoryTitleDraft = $event"
-            @update:date-draft="memoryDateDraft = $event"
-            @save="handleMemorySave"
-            @add-details="openMemoryDetails"
-            @open-page="goTo('/app/milestones')"
-          />
         </div>
+
+        <HomeAddMemoryCard
+          :title-draft="memoryTitleDraft"
+          :date-draft="memoryDateDraft"
+          :save-state="memorySaveState"
+          :saving="quickMemoryPending"
+          @update:title-draft="memoryTitleDraft = $event"
+          @update:date-draft="memoryDateDraft = $event"
+          @save="handleMemorySave"
+          @add-details="openMemoryDetails"
+          @open-page="goTo('/app/milestones')"
+        />
       </div>
 
       <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
