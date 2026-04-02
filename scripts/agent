@@ -151,8 +151,17 @@ ensure_playwright_mcp_config() {
   local executeautomation_home_dir="${4:-}"
   local official_mcp_home_dir=""
   local executeautomation_downloads_dir=""
+  local official_mcp_json=""
 
   [[ -f "$config_path" ]] || return 0
+
+  local chrome_exe=""
+  for candidate in google-chrome-stable google-chrome; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      chrome_exe="$(command -v "$candidate")"
+      break
+    fi
+  done
 
   local chromium_exe=""
   if [[ -d "$OPS_DIR/playwright-browsers" ]]; then
@@ -168,6 +177,7 @@ ensure_playwright_mcp_config() {
     official_mcp_home_dir="$output_dir/.mcp-home"
     mkdir -p "$official_mcp_home_dir" >/dev/null 2>&1 || true
     ln -snf "$output_dir" "$official_mcp_home_dir/Downloads" >/dev/null 2>&1 || true
+    official_mcp_json="$output_dir/playwright-official.config.json"
   fi
 
   if [[ -n "$executeautomation_home_dir" ]]; then
@@ -192,14 +202,11 @@ ensure_playwright_mcp_config() {
     { if (skip==0) print }
   ' "$config_path" > "$tmp_out"
 
-  local exe_arg=""
-  if [[ -n "$chromium_exe" ]]; then
-    exe_arg=", \"--executable-path=$chromium_exe\""
-  fi
-
-  local trace_args=""
-  if [[ -n "$output_dir" ]]; then
-    trace_args=", \"--save-session\", \"--output-dir=$output_dir\""
+  local effective_official_exe=""
+  if [[ -n "$chrome_exe" ]]; then
+    effective_official_exe="$chrome_exe"
+  else
+    effective_official_exe="$chromium_exe"
   fi
 
   local official_output_env_lines=""
@@ -212,11 +219,39 @@ EOF
 )
   fi
 
+  if [[ -n "$official_mcp_json" ]]; then
+    cat > "$official_mcp_json" <<EOF
+{
+  "browser": {
+    "browserName": "chromium",
+    "userDataDir": "$user_data_dir",
+    "launchOptions": {
+      "headless": false,
+      "executablePath": "$effective_official_exe",
+      "args": [
+        "--disable-gpu",
+        "--no-first-run",
+        "--no-default-browser-check"
+      ]
+    },
+    "contextOptions": {
+      "viewport": {
+        "width": 1536,
+        "height": 768
+      }
+    }
+  },
+  "saveSession": true,
+  "outputDir": "$output_dir"
+}
+EOF
+  fi
+
   cat >> "$tmp_out" <<EOF
 
 [mcp_servers.playwright]
 command = "npx"
-args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--viewport-size=1536x768", "--user-data-dir=$user_data_dir"$exe_arg$trace_args]
+args = ["-y", "@playwright/mcp@latest", "--config=$official_mcp_json"]
 startup_timeout_sec = 180
 
 [mcp_servers.playwright.env]
