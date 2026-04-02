@@ -152,20 +152,9 @@ ensure_playwright_mcp_config() {
 
   [[ -f "$config_path" ]] || return 0
 
-  # @playwright/mcp may bundle a Playwright version that expects a different browser revision
-  # than this repo's Playwright. To avoid "Browser chromium is not installed" despite a shared
-  # install, we point MCP at the already-installed Chromium binary explicitly.
-  local chromium_exe=""
-  if [[ -d "$OPS_DIR/playwright-browsers" ]]; then
-    chromium_exe="$(
-      find "$OPS_DIR/playwright-browsers" -maxdepth 3 -type f -path '*/chrome-linux*/chrome' 2>/dev/null \
-        | sort -V | tail -n 1
-    )"
-  fi
-
   if [[ -n "$output_dir" ]]; then
     mkdir -p "$output_dir" >/dev/null 2>&1 || true
-    # Ensure any default "Downloads" fallback resolves into the slot/ticket artifact directory.
+    # Route any server-side defaults (logs / Downloads fallback) into the slot/ticket artifact dir.
     mcp_home_dir="$output_dir/.mcp-home"
     mkdir -p "$mcp_home_dir" >/dev/null 2>&1 || true
     ln -snf "$output_dir" "$mcp_home_dir/Downloads" >/dev/null 2>&1 || true
@@ -183,18 +172,6 @@ ensure_playwright_mcp_config() {
     { if (skip==0) print }
   ' "$config_path" > "$tmp_out"
 
-  local exe_arg=""
-  if [[ -n "$chromium_exe" ]]; then
-    exe_arg=", \"--executable-path=$chromium_exe\""
-  fi
-
-  local trace_args=""
-  if [[ -n "$output_dir" ]]; then
-    # Save a replayable trace + tool-call session log for Playwright MCP runs (no per-step screenshots needed).
-    # Artifacts are written into a ticket/slot-specific directory so they can be reviewed later via Trace Viewer.
-    trace_args=", \"--save-trace\", \"--save-session\", \"--output-dir=$output_dir\""
-  fi
-
   local output_env_lines=""
   if [[ -n "$output_dir" ]]; then
     output_env_lines=$(cat <<EOF
@@ -209,14 +186,14 @@ EOF
 
 [mcp_servers.playwright]
 command = "npx"
-args = ["-y", "@playwright/mcp@latest", "--browser=chromium", "--viewport-size=1536x768", "--user-data-dir=$user_data_dir"$exe_arg$trace_args]
+args = ["-y", "@executeautomation/playwright-mcp-server"]
 startup_timeout_sec = 180
 
 [mcp_servers.playwright.env]
 DISPLAY = "127.0.0.1:0.0"
 LIBGL_ALWAYS_SOFTWARE = "1"
 $output_env_lines
-# Share Playwright browsers across all slots (download once).
+# Share Playwright browser installs + npm cache across all slots.
 PLAYWRIGHT_BROWSERS_PATH = "$OPS_DIR/playwright-browsers"
 NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
 EOF
@@ -383,9 +360,8 @@ write_slot_override() {
   mkdir -p "$slot_home" "$artifacts_dir"
   bootstrap_codex_home "$slot_home"
 
-  # Ensure Playwright MCP is configured for headed runs with persistent auth per slot.
-  # Auth is seeded from a shared root profile via `./scripts/agent pw-auth`, but each
-  # live MCP session gets its own Chromium user-data-dir to avoid profile lock collisions.
+  # Ensure Playwright MCP is configured for headed runs with ExecuteAutomation in each slot.
+  # Gate/browser helpers still use the shared auth seed via `./scripts/agent pw-auth`.
   mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$pw_profile_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
   local tid
   tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
@@ -407,12 +383,12 @@ You are a Worker agent running inside worktree slot: $slot
 ## Runtime
 - PORT=$port
 - BASE_URL=$base_url
-- Playwright MCP profile (persistent): $pw_profile_dir
-- Playwright MCP trace/session artifacts: $pw_out_dir
+- Playwright auth seed/profile helpers: $pw_profile_dir
+- Playwright MCP output dir (screenshots / server log home): $pw_out_dir
 
 ## Definition of done
 - Non-UI tickets: \`./scripts/gate\` passes.
-- UI tickets: you ran a Playwright MCP loop to verify UI interactivity against the ticket acceptance criteria (launch headed, viewport 1536×768).
+- UI tickets: you ran a Playwright MCP loop to verify UI interactivity against the ticket acceptance criteria (launch headed, start at 1536×768 desktop).
 - Optional (only if the ticket explicitly requires it): \`pnpm -s gate:ui <ticket> --ui-check --base-url "<slot base url>"\` passes.
 
  ## Rules
@@ -424,7 +400,7 @@ You are a Worker agent running inside worktree slot: $slot
 - Do NOT run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) unless the user explicitly asks for end process / landing steps (or explicitly asks you to run gates).
 - For UI tickets OR if you touch UI code (anything under \`app/\`): keep the dev server and a headed Playwright MCP session running.
   - Dev server: \`./scripts/agent dev $slot\` (URL: \`$base_url\`, logs: \`$OPS_DIR/dev_logs/$slot.log\`). Do not close the dev terminal.
-  - Playwright MCP: headed 1536×768, start at \`$base_url/app\`. Keep the browser open while iterating.
+  - Playwright MCP: headed, start at \`$base_url/app\`, use a 1536×768 desktop-sized viewport before screenshots. Keep the browser open while iterating.
 - Take screenshots whenever useful while implementing UI changes.
 - Mandatory end-of-turn UI verification (for UI tickets / UI changes): take a fresh screenshot of the relevant route(s), inspect it with impartial “new eyes”, and check Playwright console errors/warnings. If anything looks wrong, fix in code and repeat screenshot + inspection until the UI looks clean and matches the ticket.
   - Save screenshots into: \`$pw_out_dir\`
@@ -692,7 +668,7 @@ cmd_init() {
     bootstrap_codex_home "$slot_home"
     pw_profile_dir="$(playwright_mcp_profile_dir "$s")"
     pw_out_dir="$OPS_DIR/artifacts/$s/pw-mcp"
-    # Ensure Playwright MCP is ready in every slot home (headed + per-slot profile/cache).
+    # Ensure Playwright MCP is ready in every slot home (ExecuteAutomation + per-slot output/cache).
     mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
     ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_profile_dir" "$pw_out_dir"
     if [[ -d "$path" ]]; then
