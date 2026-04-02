@@ -39,6 +39,13 @@ EOF
 }
 
 find_chromium_executable() {
+  for candidate in google-chrome-stable google-chrome chromium chromium-browser; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      command -v "$candidate"
+      return
+    fi
+  done
+
   local chromium_exe=""
   if [[ -d "$PLAYWRIGHT_BROWSERS_PATH" ]]; then
     chromium_exe="$(
@@ -51,13 +58,6 @@ find_chromium_executable() {
     echo "$chromium_exe"
     return
   fi
-
-  for candidate in chromium chromium-browser google-chrome-stable google-chrome; do
-    if command -v "$candidate" >/dev/null 2>&1; then
-      command -v "$candidate"
-      return
-    fi
-  done
 }
 
 profile_dir() {
@@ -77,6 +77,18 @@ ensure_profile_dirs() {
   mkdir -p "$ROOT_PROFILE" "$STATE_ROOT" "$NPM_CACHE_DIR"
   for slot in "${SLOTS[@]}"; do
     mkdir -p "$(profile_dir "$slot")"
+  done
+}
+
+reset_auth_state() {
+  rm -rf "$ROOT_PROFILE"
+  mkdir -p "$ROOT_PROFILE"
+  write_empty_storage_state "$(storage_state_path root)"
+  local slot
+  for slot in "${SLOTS[@]}"; do
+    rm -rf "$(profile_dir "$slot")"
+    mkdir -p "$(profile_dir "$slot")"
+    write_empty_storage_state "$(storage_state_path "$slot")"
   done
 }
 
@@ -197,25 +209,24 @@ seed_root_profile() {
   chromium_exe="$(find_chromium_executable)"
   [[ -n "$chromium_exe" ]] || die "Chromium not installed. Run ./scripts/agent pw-install chromium"
 
-  assert_profile_not_in_use "$ROOT_PROFILE" "root profile"
-
   echo "Opening Chromium for manual login:"
   echo "  profile: $ROOT_PROFILE"
   echo "  login:   $LOGIN_URL"
+  echo
+  echo "Complete login in the opened browser, then close that browser window."
 
   DISPLAY="${DISPLAY:-127.0.0.1:0.0}" \
   LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" \
-  PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" \
   NPM_CONFIG_CACHE="$NPM_CACHE_DIR" \
   "$chromium_exe" \
     --user-data-dir="$ROOT_PROFILE" \
+    --disable-gpu \
     --no-first-run \
     --no-default-browser-check \
     --new-window \
     "$LOGIN_URL" >/dev/null 2>&1 &
 
   echo
-  echo "Complete login in the opened browser, then close that browser window."
   read -r -p "Press Enter once login is complete and the root browser has been closed... " _
 
   if ! wait_for_profile_release "$ROOT_PROFILE"; then
@@ -263,7 +274,7 @@ let context;
 try {
   context = await chromium.launchPersistentContext(userDataDir, {
     executablePath,
-    headless: false,
+    headless: true,
     args: ['--disable-gpu', '--no-first-run', '--no-default-browser-check'],
   });
   await context.storageState({ path: storageStatePath });
@@ -297,9 +308,9 @@ main() {
   ensure_profile_dirs
 
   if [[ "$mode" == "login" ]]; then
+    reset_auth_state
     seed_root_profile
     sync_root_to_slots
-    export_storage_state_from_root_profile
     sync_storage_state_to_slots
     echo "Playwright auth seeded and synced."
     exit 0
@@ -324,7 +335,6 @@ main() {
 
   seed_root_profile
   sync_root_to_slots
-  export_storage_state_from_root_profile
   sync_storage_state_to_slots
   echo "Playwright auth seeded and synced."
 }
