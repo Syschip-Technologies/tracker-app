@@ -28,6 +28,7 @@ Build-time source maps:
 - On Cloudflare Workers Builds, `SENTRY_RELEASE` can usually be left unset because the app will use `WORKERS_CI_COMMIT_SHA` automatically. Set it manually only if you want to override that.
 - Optional: set `SENTRY_DIST` if you want a separate build number; otherwise a short commit SHA is used.
 - Source maps are generated only outside local dev and uploaded only when the required upload env vars are present.
+- To keep Cloudflare builds under memory limits, the current setup uploads browser/client source maps only. Server events are still captured, but server stack traces use the built worker output instead of uploaded source maps.
 
 Recommended Sentry alerts (dashboard-side):
 - `production`: new unhandled issue.
