@@ -157,12 +157,14 @@ export default defineNuxtConfig({
   // Nuxt 4 directory structure and features
   // https://nuxt.com/docs/getting-started/upgrade#testing-nuxt-4
   future: { compatibilityVersion: 4 },
-  // Only generate build sourcemaps when the upload pipeline is configured.
+  // Keep Sentry source maps limited to browser bundles. Full server+client maps
+  // push Cloudflare's build memory too hard for this app and are not required
+  // for the main debugging value we want from preview/prod Sentry.
   sourcemap: isLocalDev
     ? { client: false, server: false }
     : {
         client: sentryBuildSourceMapsEnabled ? 'hidden' : false,
-        server: sentryBuildSourceMapsEnabled
+        server: false
       },
   // Nuxt Modules
   // https://nuxt.com/modules
@@ -219,7 +221,7 @@ export default defineNuxtConfig({
       : undefined,
     sourcemaps: {
       disable: !sentrySourceMapsUploadEnabled,
-      filesToDeleteAfterUpload: ['.output/**/public/**/*.map', '.output/**/*.map']
+      filesToDeleteAfterUpload: ['.output/**/public/**/*.map']
     }
   },
   fonts: {
