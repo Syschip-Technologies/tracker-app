@@ -89,7 +89,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Journal Entry',
         detailLabel: 'From your journal',
         icon: 'i-lucide-notebook-pen',
-        accent: 'var(--home-panel-blue, var(--home-panel-primary))',
+        accent: 'var(--ui-primary)',
         supportingLabel: 'Journal memory'
       };
     case 'media-day':
@@ -97,7 +97,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Photo Memory',
         detailLabel: 'Captured that day',
         icon: 'i-lucide-image',
-        accent: 'var(--home-panel-blue, var(--home-panel-primary))',
+        accent: 'var(--ui-primary)',
         supportingLabel: 'Saved memory'
       };
     case 'milestone-event':
@@ -105,7 +105,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Milestone Event',
         detailLabel: 'Recorded on your timeline',
         icon: 'i-lucide-flag',
-        accent: 'var(--home-panel-orange)',
+        accent: 'var(--journal-yellow-bg)',
         supportingLabel: 'Timeline event'
       };
     case 'phase-start':
@@ -113,7 +113,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase Start',
         detailLabel: 'A new phase began',
         icon: 'i-lucide-milestone',
-        accent: 'var(--home-panel-orange)',
+        accent: 'var(--journal-yellow-bg)',
         supportingLabel: 'Timeline marker'
       };
     case 'phase-end':
@@ -121,7 +121,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase End',
         detailLabel: 'A phase came to a close',
         icon: 'i-lucide-milestone',
-        accent: 'var(--home-panel-orange)',
+        accent: 'var(--journal-yellow-bg)',
         supportingLabel: 'Timeline marker'
       };
     case 'habit-milestone':
@@ -129,7 +129,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Habit Achievement',
         detailLabel: 'A consistency milestone',
         icon: 'i-lucide-sparkles',
-        accent: 'var(--home-panel-green)',
+        accent: 'var(--journal-green-bg)',
         supportingLabel: 'Achievement'
       };
     default:
@@ -137,7 +137,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Memory',
         detailLabel: 'From your history',
         icon: 'i-lucide-history',
-        accent: 'var(--home-panel-blue, var(--home-panel-primary))',
+        accent: 'var(--ui-primary)',
         supportingLabel: 'Saved memory'
       };
   }
@@ -145,7 +145,8 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
   '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': sourceTheme.value.accent
+  background: 'linear-gradient(180deg, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
+  borderColor: 'color-mix(in srgb, var(--resurface-accent) 10%, var(--tracker-card-border))'
 }));
 
 const captionHeadline = computed(() => {
@@ -474,8 +475,8 @@ watch(
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-[0.8rem] border border-transparent ring-0 shadow-none',
-        header: 'px-5 py-4 sm:px-6',
+        root: 'tracker-card-surface group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+        header: 'relative px-5 py-4 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
     >
@@ -491,7 +492,7 @@ watch(
                   color="neutral"
                   variant="ghost"
                   size="xs"
-                  class="home-dashboard-secondary-button rounded-full"
+                  class="rounded-full"
                   aria-label="Open resurfacing source"
                   @click="emit('openSource', card)"
                 />
@@ -500,7 +501,7 @@ watch(
                   color="neutral"
                   variant="ghost"
                   size="xs"
-                  class="home-dashboard-secondary-button rounded-full"
+                  class="rounded-full"
                   :aria-label="resurfacingContentHidden ? 'Show On This Day content' : 'Hide On This Day content'"
                   @click="toggleResurfacingContentVisibility"
                 />
@@ -527,7 +528,7 @@ watch(
         <div
           v-if="hasMedia"
           ref="mediaFrame"
-          class="relative overflow-hidden rounded-[0.65rem] bg-[var(--home-panel-elevated-bg)]"
+          class="relative overflow-hidden rounded-[0.7rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_12%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_5%,var(--ui-bg-muted))]"
           :style="mediaFrameStyle"
         >
           <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3">

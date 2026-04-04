@@ -31,29 +31,29 @@ const moodOptions: Array<{
 
 const savedButtonClass = computed(() => {
   return props.isSaving
-    ? 'home-dashboard-pill bg-[var(--home-panel-secondary-bg)] text-[var(--home-panel-secondary-text)]'
-    : 'home-dashboard-pill bg-[color:color-mix(in_srgb,var(--home-panel-green)_18%,var(--home-panel-secondary-bg))] text-[color:color-mix(in_srgb,var(--home-panel-green)_70%,white)]';
+    ? 'border-default/65 bg-default/55 text-muted'
+    : 'border-[color:color-mix(in_srgb,var(--journal-green-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
 });
 
 const selectedClass = (v: DayColor) => {
   if (v === 'red') {
     return [
-      'bg-[color:color-mix(in_srgb,var(--home-panel-red)_78%,black)] text-white',
-      'hover:!bg-[color:color-mix(in_srgb,var(--home-panel-red)_88%,black)] focus:!bg-[color:color-mix(in_srgb,var(--home-panel-red)_88%,black)] active:!bg-[color:color-mix(in_srgb,var(--home-panel-red)_88%,black)]',
+      'bg-[var(--journal-red-badge)] text-[var(--journal-red-fg)]',
+      'hover:!bg-[var(--journal-red-badge)] focus:!bg-[var(--journal-red-badge)] active:!bg-[var(--journal-red-badge)]',
       'hover:brightness-90'
     ].join(' ');
   }
   if (v === 'yellow') {
     return [
-      'bg-[color:color-mix(in_srgb,var(--home-panel-orange)_82%,black)] text-white',
-      'hover:!bg-[color:color-mix(in_srgb,var(--home-panel-orange)_90%,black)] focus:!bg-[color:color-mix(in_srgb,var(--home-panel-orange)_90%,black)] active:!bg-[color:color-mix(in_srgb,var(--home-panel-orange)_90%,black)]',
+      'bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)]',
+      'hover:!bg-[var(--journal-yellow-badge)] focus:!bg-[var(--journal-yellow-badge)] active:!bg-[var(--journal-yellow-badge)]',
       'hover:brightness-90'
     ].join(' ');
   }
   if (v === 'green') {
     return [
-      'bg-[color:color-mix(in_srgb,var(--home-panel-green)_78%,black)] text-white',
-      'hover:!bg-[color:color-mix(in_srgb,var(--home-panel-green)_88%,black)] focus:!bg-[color:color-mix(in_srgb,var(--home-panel-green)_88%,black)] active:!bg-[color:color-mix(in_srgb,var(--home-panel-green)_88%,black)]',
+      'bg-[var(--journal-green-badge)] text-[var(--journal-green-fg)]',
+      'hover:!bg-[var(--journal-green-badge)] focus:!bg-[var(--journal-green-badge)] active:!bg-[var(--journal-green-badge)]',
       'hover:brightness-90'
     ].join(' ');
   }
@@ -61,9 +61,9 @@ const selectedClass = (v: DayColor) => {
 };
 
 const outlineClass = (v: DayColor) => {
-  if (v === 'red') return 'bg-[var(--home-panel-secondary-bg)] text-[color:color-mix(in_srgb,var(--home-panel-red)_88%,white)]';
-  if (v === 'yellow') return 'bg-[var(--home-panel-secondary-bg)] text-[color:color-mix(in_srgb,var(--home-panel-orange)_88%,white)]';
-  if (v === 'green') return 'bg-[var(--home-panel-secondary-bg)] text-[color:color-mix(in_srgb,var(--home-panel-green)_88%,white)]';
+  if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
+  if (v === 'yellow') return 'text-[var(--journal-yellow-fg)] ring-1 ring-inset ring-[var(--journal-yellow-badge)] bg-transparent';
+  if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
   return '';
 };
 
@@ -71,9 +71,31 @@ const canSaveQuickEntry = computed(() => {
   return props.summaryDraft.trim().length > 0 || props.draftColor !== 'neutral';
 });
 
+const activeMood = computed<DayColor>(() => {
+  if (props.draftColor !== 'neutral') return props.draftColor;
+  return props.journal.color;
+});
+
+const journalAccent = computed(() => {
+  if (activeMood.value === 'red') return 'var(--journal-red-bg)';
+  if (activeMood.value === 'yellow') return 'var(--journal-yellow-bg)';
+  if (activeMood.value === 'green') return 'var(--journal-green-bg)';
+  return 'transparent';
+});
+
 const journalCardStyle = computed<Record<string, string>>(() => {
+  if (activeMood.value === 'neutral') {
+    return {
+      '--home-journal-accent': 'transparent',
+      background: 'var(--tracker-card-bg)',
+      borderColor: 'var(--tracker-card-border)'
+    };
+  }
+
   return {
-    '--home-card-accent': 'transparent'
+    '--home-journal-accent': journalAccent.value,
+    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
+    borderColor: 'color-mix(in srgb, var(--home-journal-accent) 10%, var(--tracker-card-border))'
   };
 });
 </script>
@@ -82,8 +104,8 @@ const journalCardStyle = computed<Record<string, string>>(() => {
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-[0.8rem] border border-transparent ring-0 shadow-none',
-      header: 'px-5 py-3.5 sm:px-6',
+      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--home-journal-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
   >
@@ -96,7 +118,6 @@ const journalCardStyle = computed<Record<string, string>>(() => {
           color="neutral"
           variant="ghost"
           size="xs"
-          class="home-dashboard-secondary-button rounded-full"
           aria-label="Open Journal page"
           @click="emit('openPage')"
         />
@@ -113,7 +134,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
             color="neutral"
             :variant="draftColor === option.value ? 'solid' : 'ghost'"
             size="sm"
-            class="home-dashboard-pill h-9 min-w-[5.9rem] justify-center rounded-full px-4 text-xs font-semibold leading-none transition-colors"
+            class="h-9 min-w-[5.9rem] justify-center rounded-full px-4 text-xs font-semibold leading-none transition-colors"
             :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
             @click="emit('selectMood', option.value)"
           >
@@ -129,7 +150,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
         :rows="2"
         autoresize
         placeholder="What mattered today?"
-        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-[0.8rem] px-4 py-3 text-base leading-relaxed shadow-none focus:ring-1 focus:ring-[color:color-mix(in_srgb,var(--home-panel-primary)_42%,transparent)]' }"
+        :ui="{ base: 'w-full min-h-[3.5rem] rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 text-base leading-relaxed shadow-none focus:border-default/80' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
@@ -139,13 +160,13 @@ const journalCardStyle = computed<Record<string, string>>(() => {
           <button
             type="button"
             disabled
-            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full border px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
             :class="savedButtonClass"
           >
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
             <span
               class="inline-flex size-4 items-center justify-center rounded-full"
-              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:color-mix(in_srgb,var(--home-panel-green)_24%,transparent)] text-[color:color-mix(in_srgb,var(--home-panel-green)_75%,white)]'"
+              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:var(--journal-green-text)]/12 text-[var(--journal-green-text)]'"
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
@@ -157,7 +178,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
             color="neutral"
             variant="soft"
             size="sm"
-            class="home-dashboard-secondary-button inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
             icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
@@ -171,7 +192,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
           color="primary"
           variant="solid"
           size="sm"
-          class="home-dashboard-primary-button inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
@@ -183,7 +204,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
           color="neutral"
           variant="soft"
           size="sm"
-          class="home-dashboard-secondary-button inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
@@ -198,14 +219,14 @@ const journalCardStyle = computed<Record<string, string>>(() => {
       >
         <span
           v-if="journal.mediaCount > 0"
-          class="home-dashboard-pill inline-flex items-center gap-1 rounded-full bg-[var(--home-panel-secondary-bg)] px-2.5 py-1 text-[11px] text-muted"
+          class="inline-flex items-center gap-1 rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
         >
           <UIcon name="i-lucide-image" class="size-3.5" />
           {{ journal.mediaCount }}
         </span>
         <span
           v-if="journal.hasJournalEntry"
-          class="home-dashboard-pill inline-flex items-center rounded-full bg-[var(--home-panel-secondary-bg)] px-2.5 py-1 text-[11px] text-muted"
+          class="inline-flex items-center rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
         >
           Long entry
         </span>
