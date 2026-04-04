@@ -628,13 +628,13 @@ watch(
                     </defs>
                     <g filter="url(#resurface-message-brush)" transform="rotate(-4.6 60 28)">
                       <path
-                        d="M8 26
-                           C14 16, 24 11, 38 10
-                           H88
-                           C101 10, 111 14, 116 24
-                           C111 38, 100 46, 86 46
-                           H36
-                           C22 46, 11 40, 8 26 Z"
+                        d="M3 26
+                           C10 15, 22 9, 40 8
+                           H92
+                           C105 8, 115 12, 119 23
+                           C116 40, 104 48, 88 48
+                           H35
+                           C18 48, 6 41, 3 26 Z"
                         style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
                       />
                     </g>
