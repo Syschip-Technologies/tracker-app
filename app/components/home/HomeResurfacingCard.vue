@@ -574,26 +574,29 @@ watch(
           v-if="isHabitMetric"
           class="relative py-1"
         >
-          <div class="pointer-events-none absolute inset-x-[10%] top-[18%] h-32 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_10%,transparent)] blur-3xl" />
-          <div class="relative mx-auto max-w-[27rem] space-y-3 text-center">
+          <div class="pointer-events-none absolute inset-x-[14%] top-[22%] h-28 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,transparent)] blur-3xl" />
+          <div class="relative mx-auto max-w-[32rem] space-y-3">
             <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
 
-            <div class="space-y-2">
-              <div class="font-display text-[clamp(3.15rem,6vw,4.3rem)] leading-none tracking-[-0.065em] text-highlighted">
-                {{ card.headline }}
+            <div class="grid gap-x-8 gap-y-4 border-t border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] pt-4 md:grid-cols-[minmax(9.5rem,0.9fr)_minmax(0,1.1fr)] md:items-end">
+              <div class="space-y-2 text-center md:text-left">
+                <div class="font-display text-[clamp(3.15rem,6vw,4.4rem)] leading-none tracking-[-0.07em] text-highlighted">
+                  {{ card.headline }}
+                </div>
+                <div v-if="habitAchievementLabel" class="text-[1rem] font-medium leading-snug text-highlighted">
+                  {{ habitAchievementLabel }}
+                </div>
               </div>
-              <div v-if="habitAchievementLabel" class="text-[1.02rem] font-medium leading-snug text-highlighted">
-                {{ habitAchievementLabel }}
+
+              <div class="space-y-2 text-center md:text-left">
+                <div v-if="habitAchievementContext" class="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-muted">
+                  {{ habitAchievementContext }}
+                </div>
+                <p v-if="habitAchievementMessage" class="text-[1.04rem] leading-[1.48] text-toned">
+                  {{ habitAchievementMessage }}
+                </p>
               </div>
             </div>
-
-            <p v-if="habitAchievementMessage" class="mx-auto max-w-[21rem] text-[1.02rem] leading-[1.5] text-toned">
-              {{ habitAchievementMessage }}
-            </p>
-
-            <p v-if="habitAchievementContext" class="mx-auto max-w-[19rem] text-sm leading-relaxed text-muted">
-              for {{ habitAchievementContext }}
-            </p>
           </div>
         </div>
 
