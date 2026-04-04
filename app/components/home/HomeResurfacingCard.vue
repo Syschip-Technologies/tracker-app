@@ -17,8 +17,11 @@ const mediaRatios = ref<Record<string, number>>({});
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const resurfacingContentHidden = ref(false);
+const exportingCard = ref(false);
+let exportFontEmbedCss: string | null = null;
 
 const supabaseUser = useSupabaseUser();
+const toast = useToast();
 
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
 const MIN_DUO_MEDIA_HEIGHT_PX = 220;
@@ -298,6 +301,11 @@ const habitAchievementDisplayLabel = computed(() => {
 });
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
 const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
+const exportFileName = computed(() => {
+  const datePart = props.card.sourceDate || 'on-this-day';
+  const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  return `on-this-day-${sourcePart}-${datePart}.png`;
+});
 const duoGridClass = computed(() => {
   if (bestPhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
   if (bestPhotoPresentation.value.mode === 'duo-feature-left') return 'grid-cols-[1.24fr_0.76fr]';
@@ -457,6 +465,57 @@ function toggleResurfacingContentVisibility() {
   writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
 }
 
+async function downloadCardImage() {
+  if (!import.meta.client || exportingCard.value) return;
+
+  const exportRoot = cardShell.value?.querySelector('.home-dashboard-card') as HTMLElement | null;
+  if (!exportRoot) return;
+
+  exportingCard.value = true;
+
+  try {
+    await document.fonts?.ready;
+    const { getFontEmbedCSS, toBlob } = await import('html-to-image');
+    const pixelRatio = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
+    const rect = exportRoot.getBoundingClientRect();
+    if (!exportFontEmbedCss) {
+      exportFontEmbedCss = await getFontEmbedCSS(exportRoot);
+    }
+    const blob = await toBlob(exportRoot, {
+      cacheBust: true,
+      pixelRatio,
+      width: Math.ceil(rect.width),
+      height: Math.ceil(rect.height),
+      canvasWidth: Math.ceil(rect.width * pixelRatio),
+      canvasHeight: Math.ceil(rect.height * pixelRatio),
+      skipFonts: false,
+      preferredFontFormat: 'woff2',
+      fontEmbedCSS: exportFontEmbedCss,
+      fetchRequestInit: { credentials: 'include' },
+      filter: (node) => !(node instanceof HTMLElement && node.dataset.exportIgnore === 'true')
+    });
+
+    if (!blob) throw new Error('Failed to render card image');
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = exportFileName.value;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    toast.add({
+      title: 'Download failed',
+      description: error instanceof Error ? error.message : 'Could not export this card.',
+      color: 'error'
+    });
+  } finally {
+    exportingCard.value = false;
+  }
+}
+
 watch(
   [() => props.card.candidateKey, () => resurfacingVisibilityStorageKey.value],
   () => {
@@ -500,6 +559,18 @@ watch(
                   class="rounded-full"
                   :aria-label="resurfacingContentHidden ? 'Show On This Day content' : 'Hide On This Day content'"
                   @click="toggleResurfacingContentVisibility"
+                />
+                <UButton
+                  :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="rounded-full"
+                  :class="exportingCard ? 'animate-spin' : ''"
+                  :disabled="exportingCard"
+                  aria-label="Download On This Day card"
+                  data-export-ignore="true"
+                  @click="downloadCardImage"
                 />
               </div>
             </div>
@@ -581,13 +652,18 @@ watch(
         >
           <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,transparent)] blur-3xl" />
           <div class="relative mx-auto max-w-[30rem] space-y-3 text-center">
-            <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+            <div class="space-y-2 text-center">
+              <div class="flex justify-center">
+                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-yellow-500"/>
+              </div>
+              <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+            </div>
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
                 <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
                   <div class="text-center">
-                    <div class="font-display text-[clamp(2.2rem,4.8vw,3.15rem)] leading-none tracking-[-0.06em] text-highlighted">
+                    <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
                     </div>
                     <div v-if="habitAchievementDisplayLabel" class="mt-1 text-[0.98rem] font-medium leading-none text-highlighted/92">
@@ -606,35 +682,33 @@ watch(
               </p>
             </div>
 
-            <div v-if="habitAchievementMessage" class="mx-auto max-w-[23rem] pt-2">
+            <div v-if="habitAchievementMessage" class="mx-auto max-w-[29rem] pt-2">
               <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
                 <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-14 py-6">
+                <div class="relative inline-flex max-w-full items-center justify-center px-9 py-5">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                    viewBox="0 0 192 68"
+                    viewBox="0 0 100 56"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
                     <defs>
-                      <filter id="resurface-message-brush" x="-12%" y="-45%" width="124%" height="190%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+                      <filter id="resurface-message-brush" x="-60%" y="-120%" width="220%" height="320%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
                         <feTurbulence type="fractalNoise" baseFrequency="0.018 0.52" numOctaves="2" seed="17" result="noise" />
                         <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G" />
                       </filter>
                     </defs>
-                    <g filter="url(#resurface-message-brush)" transform="rotate(-2.6 96 34)">
-                      <path
-                        d="M2 31
-                           C14 17, 34 10, 68 9
-                           H149
-                           C170 9, 184 14, 190 28
-                           C184 50, 167 59, 143 59
-                           H59
-                           C29 59, 10 50, 2 31 Z"
+                    <g filter="url(#resurface-message-brush)" transform="rotate(-4.6 50 28)">
+                      <rect
+                        x="-4"
+                        y="6"
+                        width="108"
+                        height="44"
+                        rx="21"
                         style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
                       />
                     </g>

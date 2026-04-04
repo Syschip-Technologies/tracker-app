@@ -33,7 +33,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-04-04-habit-achievement-v4';
+const HOME_RESURFACING_CACHE_VERSION = '2026-04-04-habit-achievement-v8';
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -117,26 +117,29 @@ type HabitMilestonePolicy = {
   logCountLabelPlural: string;
 };
 
-type HabitMessageCategory = 'consistency' | 'magnitude' | 'progress';
+type HabitMessageCategory = 'consistency' | 'magnitude' | 'initiation';
 
 const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
   consistency: [
-    'Consistency compounds — you kept the chain alive!',
-    'The momentum was real here!',
-    'Quiet discipline, fully intact!',
-    'You showed up again — and it shows!'
+    'Consistency compounds, and you really showed it here!',
+    'Quiet discipline in action. You can feel it!',
+    'The momentum was palpable here. You kept it alive!',
+    'Standard maintained. The chain stayed intact!',
+    'Execution became a reflex here. That is a big deal!'
   ],
   magnitude: [
-    'The volume speaks for itself!',
-    'Heavy lifting — you pushed the ceiling higher!',
-    'A high-leverage day — the numbers back it up!',
-    'Peak output! You set a serious standard!'
+    'The volume speaks for itself, and it looks good on you!',
+    'Outlier output. You really shifted the average here!',
+    'A high-leverage day. The numbers reflect the focus!',
+    'Significant yield. This was way beyond the baseline!',
+    'Peak output. You set a formidable standard here!'
   ],
-  progress: [
-    'Proof of work! This is how a baseline gets built!',
-    'Incremental progress, captured in real time!',
-    'This is how real change gets made!',
-    'You showed up and moved it forward!'
+  initiation: [
+    'The baseline was established here, and that matters!',
+    'You shifted the trajectory on this day. Love that!',
+    'A decision turned into action here. That is how it starts!',
+    'The groundwork was laid right here, and you can feel it!',
+    'Proof of concept. You proved it could be done!'
   ]
 };
 
@@ -587,9 +590,11 @@ function habitAchievementLabel(source: HabitMilestoneSource): string {
 function habitAchievementMessage(source: HabitMilestoneSource, lookbackKind: ResurfacingLookbackKind): string {
   const category: HabitMessageCategory = source.milestoneKind === 'streak'
     ? 'consistency'
-    : source.milestoneKind === 'total'
-      ? 'magnitude'
-      : 'progress';
+    : source.threshold <= 20
+      ? 'initiation'
+      : source.milestoneKind === 'total'
+        ? 'magnitude'
+        : 'consistency';
 
   const pool = HABIT_ACHIEVEMENT_MESSAGES[category];
   const hash = hashValue([source.sourceId, source.date, source.threshold, lookbackKind, category]);
