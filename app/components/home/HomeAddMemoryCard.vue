@@ -77,7 +77,6 @@ const saveStatus = computed(() => {
         :week-starts-on="weekStartsOn"
         size="md"
         trigger-class="w-full justify-between"
-        input-class="home-dashboard-input rounded-[0.95rem] px-4 py-3 shadow-none !ring-0 !bg-[var(--home-panel-input-bg)] hover:!bg-[var(--home-panel-input-bg)] focus:!bg-[var(--home-panel-input-bg)]"
         aria-label="Select memory date"
         @update:model-value="emit('update:dateDraft', String($event ?? ''))"
       />
