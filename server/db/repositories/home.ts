@@ -33,7 +33,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-03-30-habit-achievement-v2';
+const HOME_RESURFACING_CACHE_VERSION = '2026-04-04-habit-achievement-v3';
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -115,6 +115,29 @@ type HabitMilestonePolicy = {
   allowCumulativeTotal: boolean;
   logCountLabelSingular: string;
   logCountLabelPlural: string;
+};
+
+type HabitMessageCategory = 'consistency' | 'magnitude' | 'progress';
+
+const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
+  consistency: [
+    'Consistency compounds. You refused to break the chain.',
+    'The momentum was palpable here.',
+    'Quiet discipline in action.',
+    'Execution became a reflex here.'
+  ],
+  magnitude: [
+    'The volume speaks for itself.',
+    'Heavy lifting. You pushed the ceiling higher here.',
+    'A high-leverage day. The numbers reflect the focus.',
+    'Peak output. You set a formidable standard.'
+  ],
+  progress: [
+    'Proof of work. This is what building a baseline looks like.',
+    'Incremental progress captured in real-time.',
+    'This is how structural changes are made.',
+    'A testament to showing up, regardless of conditions.'
+  ]
 };
 
 type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
@@ -562,15 +585,16 @@ function habitAchievementLabel(source: HabitMilestoneSource): string {
 }
 
 function habitAchievementMessage(source: HabitMilestoneSource, lookbackKind: ResurfacingLookbackKind): string {
-  if (lookbackKind === 'elapsed-anniversary') {
-    if (source.milestoneKind === 'streak') return 'Still a streak worth celebrating.';
-    if (source.milestoneKind === 'total') return 'Still a milestone worth celebrating.';
-    return 'Still a milestone worth celebrating.';
-  }
+  const category: HabitMessageCategory = source.milestoneKind === 'streak'
+    ? 'consistency'
+    : source.milestoneKind === 'total'
+      ? 'magnitude'
+      : 'progress';
 
-  if (source.milestoneKind === 'streak') return 'Nice — you hit this streak milestone.';
-  if (source.milestoneKind === 'total') return 'Nice — you hit this milestone.';
-  return 'Nice — you hit this milestone.';
+  const pool = HABIT_ACHIEVEMENT_MESSAGES[category];
+  const hash = hashValue([source.sourceId, source.date, source.threshold, lookbackKind, category]);
+  const index = Number.parseInt(hash.slice(0, 8), 16) % pool.length;
+  return pool[index] ?? pool[0] ?? 'Nice work.';
 }
 
 function habitMilestonePreferenceBonus(source: HabitMilestoneSource): number {
