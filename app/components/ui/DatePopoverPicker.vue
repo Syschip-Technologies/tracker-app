@@ -2,7 +2,6 @@
 import { CalendarDate } from '@internationalized/date'
 
 type PickerSize = 'sm' | 'md'
-type InputVariant = 'outline' | 'ghost'
 
 const props = withDefaults(defineProps<{
   modelValue?: string
@@ -14,7 +13,6 @@ const props = withDefaults(defineProps<{
   fitContent?: boolean
   triggerClass?: string
   inputClass?: string
-  inputVariant?: InputVariant
   overlayGapClass?: string
   overlayTextClass?: string
   weekStartsOn?: number
@@ -30,7 +28,6 @@ const props = withDefaults(defineProps<{
   fitContent: false,
   triggerClass: undefined,
   inputClass: undefined,
-  inputVariant: 'outline',
   overlayGapClass: 'gap-2',
   overlayTextClass: 'text-sm',
   weekStartsOn: 1,
@@ -257,7 +254,7 @@ const focusInput = async () => {
       <UInput
         v-model="inputModel"
         color="neutral"
-        :variant="inputVariant"
+        variant="outline"
         :size="triggerSize"
         :placeholder="isEditing ? placeholder : ''"
         :aria-label="ariaLabel"

@@ -42,7 +42,7 @@ const saveStatus = computed(() => {
 <template>
   <UCard
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-xs border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
@@ -76,7 +76,6 @@ const saveStatus = computed(() => {
         :model-value="dateDraft"
         :week-starts-on="weekStartsOn"
         size="md"
-        input-variant="ghost"
         trigger-class="home-dashboard-input w-full justify-between"
         aria-label="Select memory date"
         @update:model-value="emit('update:dateDraft', String($event ?? ''))"
@@ -86,7 +85,7 @@ const saveStatus = computed(() => {
         class="w-full"
         :model-value="titleDraft"
         placeholder="Title"
-        :ui="{ base: 'home-dashboard-input rounded-xs px-4 py-3 shadow-none focus:ring-1 focus:ring-default/15' }"
+        :ui="{ base: 'home-dashboard-input rounded-[0.95rem] px-4 py-3 shadow-none focus:ring-1 focus:ring-default/15' }"
         @update:model-value="emit('update:titleDraft', String($event ?? ''))"
         @keydown.enter.prevent="emit('save')"
       />
@@ -104,9 +103,9 @@ const saveStatus = computed(() => {
         </UButton>
         <UButton
           color="neutral"
-          variant="ghost"
+          variant="soft"
           size="sm"
-          class="home-secondary-action inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
+          class="inline-flex h-9 w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           @click="emit('addDetails')"
         >
