@@ -616,7 +616,7 @@ watch(
                 <div class="relative inline-flex max-w-full items-center justify-center px-9 py-5">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                    viewBox="0 0 100 56"
+                    viewBox="0 0 120 56"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
@@ -626,13 +626,15 @@ watch(
                         <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G" />
                       </filter>
                     </defs>
-                    <g filter="url(#resurface-message-brush)" transform="rotate(-4.6 50 28)">
-                      <rect
-                        x="-4"
-                        y="6"
-                        width="108"
-                        height="44"
-                        rx="21"
+                    <g filter="url(#resurface-message-brush)" transform="rotate(-4.6 60 28)">
+                      <path
+                        d="M8 26
+                           C14 16, 24 11, 38 10
+                           H88
+                           C101 10, 111 14, 116 24
+                           C111 38, 100 46, 86 46
+                           H36
+                           C22 46, 11 40, 8 26 Z"
                         style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
                       />
                     </g>
