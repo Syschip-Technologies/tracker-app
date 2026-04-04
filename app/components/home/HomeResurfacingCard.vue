@@ -622,16 +622,16 @@ watch(
                   >
                     <defs>
                       <filter id="resurface-message-brush" x="-12%" y="-45%" width="124%" height="190%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.44" numOctaves="2" seed="11" result="noise" />
-                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="8" xChannelSelector="R" yChannelSelector="G" />
+                        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.52" numOctaves="2" seed="17" result="noise" />
+                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G" />
                       </filter>
                     </defs>
-                    <g filter="url(#resurface-message-brush)" transform="rotate(-1.8 50 28)">
+                    <g filter="url(#resurface-message-brush)" transform="rotate(-4.6 50 28)">
                       <rect
-                        x="-2"
-                        y="7"
-                        width="104"
-                        height="42"
+                        x="-4"
+                        y="6"
+                        width="108"
+                        height="44"
                         rx="21"
                         style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
                       />
