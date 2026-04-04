@@ -613,11 +613,14 @@ watch(
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center">
-                  <span class="pointer-events-none absolute inset-x-2 top-1/2 h-[2.15rem] -translate-y-1/2 rounded-[999px] bg-[color:color-mix(in_srgb,var(--resurface-accent)_10%,transparent)] blur-[2px]" />
-                  <span class="pointer-events-none absolute inset-x-0 top-1/2 h-[1.85rem] -translate-y-1/2 rotate-[-1.4deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--resurface-accent)_16%,transparent)]" />
-                  <span class="pointer-events-none absolute inset-x-1 top-1/2 h-[1.65rem] -translate-y-1/2 rotate-[1.1deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--resurface-accent)_11%,var(--ui-bg-elevated))]" />
-                  <p class="relative whitespace-nowrap px-4 text-center text-[clamp(0.82rem,1.1vw,0.98rem)] font-semibold leading-none tracking-[-0.01em] text-[color:color-mix(in_srgb,var(--resurface-accent)_34%,var(--ui-text-toned))]">
+                <div class="relative inline-flex max-w-full items-center justify-center px-2 py-1">
+                  <span class="pointer-events-none absolute left-1 right-2 top-1/2 h-[1.85rem] -translate-y-1/2 rotate-[-1.6deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--ui-bg)_48%,white)]" />
+                  <span class="pointer-events-none absolute left-2 right-1 top-1/2 h-[1.55rem] -translate-y-1/2 rotate-[1.2deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_58%,white)]" />
+                  <span class="pointer-events-none absolute left-0 top-1/2 h-[0.95rem] w-4 -translate-y-1/2 rotate-[-12deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_46%,white)]" />
+                  <span class="pointer-events-none absolute right-0 top-1/2 h-[1rem] w-5 -translate-y-1/2 rotate-[10deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_46%,white)]" />
+                  <span class="pointer-events-none absolute left-3 top-1/2 h-[0.45rem] w-2 -translate-y-[0.9rem] rotate-[7deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_44%,white)]" />
+                  <span class="pointer-events-none absolute right-4 top-1/2 h-[0.4rem] w-2 -translate-y-[-0.95rem] rotate-[-8deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_42%,white)]" />
+                  <p class="relative whitespace-nowrap px-4 text-center text-[clamp(0.7rem,0.95vw,0.9rem)] font-semibold leading-none tracking-[0.005em] text-[color:color-mix(in_srgb,var(--ui-text)_92%,black)]">
                     {{ habitAchievementMessage }}
                   </p>
                 </div>
