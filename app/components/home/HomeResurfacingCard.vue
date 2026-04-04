@@ -602,19 +602,24 @@ watch(
                 <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
                   {{ habitAchievementContext }}
                 </span>
-                habit
+                habit!
               </p>
             </div>
 
             <div v-if="habitAchievementMessage" class="mx-auto max-w-[23rem] pt-2">
-              <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
-                <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
+              <div class="relative overflow-hidden rounded-2xl bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,var(--ui-bg-elevated))] px-4 py-3 shadow-[inset_0_1px_0_color-mix(in_srgb,white_10%,transparent)]">
+                <div class="pointer-events-none absolute inset-x-8 top-0 h-12 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_12%,transparent)] blur-2xl" />
+                <div class="relative">
+                  <div class="mx-auto flex w-fit items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_58%,var(--ui-text-muted))]">
+                    <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
+                    <span>Nice work!</span>
+                    <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
+                  </div>
+                  <p class="mt-2 px-1 text-[1.04rem] font-medium leading-[1.62] tracking-[-0.01em] text-[color:color-mix(in_srgb,var(--resurface-accent)_34%,var(--ui-text-toned))]">
+                    {{ habitAchievementMessage }}
+                  </p>
+                </div>
               </div>
-              <p class="px-2 text-[1.04rem] font-medium leading-[1.62] tracking-[-0.01em] text-[color:color-mix(in_srgb,var(--resurface-accent)_34%,var(--ui-text-toned))]">
-                {{ habitAchievementMessage }}
-              </p>
             </div>
           </div>
         </div>

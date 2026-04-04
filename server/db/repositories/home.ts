@@ -33,7 +33,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-04-04-habit-achievement-v3';
+const HOME_RESURFACING_CACHE_VERSION = '2026-04-04-habit-achievement-v4';
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -121,22 +121,22 @@ type HabitMessageCategory = 'consistency' | 'magnitude' | 'progress';
 
 const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
   consistency: [
-    'Consistency compounds. You refused to break the chain.',
-    'The momentum was palpable here.',
-    'Quiet discipline in action.',
-    'Execution became a reflex here.'
+    'Consistency compounds — you kept the chain alive!',
+    'The momentum was real here!',
+    'Quiet discipline, fully intact!',
+    'You showed up again — and it shows!'
   ],
   magnitude: [
-    'The volume speaks for itself.',
-    'Heavy lifting. You pushed the ceiling higher here.',
-    'A high-leverage day. The numbers reflect the focus.',
-    'Peak output. You set a formidable standard.'
+    'The volume speaks for itself!',
+    'Heavy lifting — you pushed the ceiling higher!',
+    'A high-leverage day — the numbers back it up!',
+    'Peak output! You set a serious standard!'
   ],
   progress: [
-    'Proof of work. This is what building a baseline looks like.',
-    'Incremental progress captured in real-time.',
-    'This is how structural changes are made.',
-    'A testament to showing up, regardless of conditions.'
+    'Proof of work! This is how a baseline gets built!',
+    'Incremental progress, captured in real time!',
+    'This is how real change gets made!',
+    'You showed up and moved it forward!'
   ]
 };
 
