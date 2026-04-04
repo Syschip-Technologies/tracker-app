@@ -682,7 +682,7 @@ watch(
               </p>
             </div>
 
-            <div v-if="habitAchievementMessage" class="mx-auto max-w-[29rem] pt-2">
+            <div v-if="habitAchievementMessage" class="mx-auto max-w-[33rem] pt-2">
               <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
                 <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
