@@ -292,6 +292,10 @@ const renderedMediaItems = computed(() => {
 
 const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowIndex.value] ?? null);
 const habitAchievementLabel = computed(() => isHabitMetric.value ? (props.card.snippet || '').trim() : '');
+const habitAchievementDisplayLabel = computed(() => {
+  if (!isHabitMetric.value) return '';
+  return habitAchievementLabel.value.replace(/\s+logged$/i, '').trim();
+});
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
 const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
 const duoGridClass = computed(() => {
@@ -574,28 +578,38 @@ watch(
           v-if="isHabitMetric"
           class="relative py-1"
         >
-          <div class="pointer-events-none absolute inset-x-[14%] top-[22%] h-28 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,transparent)] blur-3xl" />
-          <div class="relative mx-auto max-w-[32rem] space-y-3">
+          <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,transparent)] blur-3xl" />
+          <div class="relative mx-auto max-w-[30rem] space-y-3 text-center">
             <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
 
-            <div class="grid gap-x-8 gap-y-4 border-t border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] pt-4 md:grid-cols-[minmax(9.5rem,0.9fr)_minmax(0,1.1fr)] md:items-end">
-              <div class="space-y-2 text-center md:text-left">
-                <div class="font-display text-[clamp(3.15rem,6vw,4.4rem)] leading-none tracking-[-0.07em] text-highlighted">
-                  {{ card.headline }}
-                </div>
-                <div v-if="habitAchievementLabel" class="text-[1rem] font-medium leading-snug text-highlighted">
-                  {{ habitAchievementLabel }}
+            <div class="space-y-3 pt-1">
+              <p class="text-[1.08rem] leading-tight text-toned">
+                You achieved
+              </p>
+
+              <div class="flex justify-center">
+                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                  <div class="text-center">
+                    <div class="font-display text-[clamp(2.35rem,5vw,3.35rem)] leading-none tracking-[-0.065em] text-highlighted">
+                      {{ card.headline }}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div class="space-y-2 text-center md:text-left">
-                <div v-if="habitAchievementContext" class="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-muted">
+              <p v-if="habitAchievementContext" class="mx-auto max-w-[24rem] text-[1.08rem] leading-[1.5] text-toned">
+                in your
+                <span class="font-semibold text-highlighted underline underline-offset-6 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_52%,transparent)]">
                   {{ habitAchievementContext }}
-                </div>
-                <p v-if="habitAchievementMessage" class="text-[1.04rem] leading-[1.48] text-toned">
-                  {{ habitAchievementMessage }}
-                </p>
-              </div>
+                </span>
+                habit
+              </p>
+            </div>
+
+            <div v-if="habitAchievementMessage" class="mx-auto max-w-[22rem] pt-1">
+              <p class="text-[1.05rem] leading-[1.55] text-toned">
+                {{ habitAchievementMessage }}
+              </p>
             </div>
           </div>
         </div>
