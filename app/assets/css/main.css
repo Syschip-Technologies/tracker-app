@@ -147,7 +147,7 @@
   --tracker-card-accent-top-target: rgb(255 255 255 / 0.52);
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.16);
   --home-panel-bg: color-mix(in srgb, var(--ui-bg-muted) 68%, var(--ui-bg) 32%);
-  --home-panel-elevated-bg: color-mix(in srgb, var(--ui-bg-muted) 94%, var(--ui-bg) 6%);
+  --home-panel-elevated-bg: color-mix(in srgb, var(--ui-bg-muted) 54%, var(--ui-bg) 46%);
   --home-panel-divider: color-mix(in srgb, var(--ui-border) 54%, transparent);
   --home-panel-shadow: 0 22px 36px -28px rgb(15 23 42 / 0.16), 0 12px 20px -16px rgb(15 23 42 / 0.1);
   --home-panel-highlight: rgb(255 255 255 / 0.64);
@@ -157,8 +157,8 @@
   --home-panel-glass-top: rgb(255 255 255 / 0.18);
   --home-panel-glass-mid: rgb(255 255 255 / 0.05);
   --home-panel-glass-bottom: color-mix(in srgb, var(--color-stone-200) 14%, transparent);
-  --home-panel-secondary-action-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, var(--ui-bg) 12%);
-  --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg-muted) 92%, var(--ui-bg) 8%);
+  --home-panel-secondary-action-bg: color-mix(in srgb, var(--ui-bg) 82%, var(--ui-bg-muted) 18%);
+  --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 88%, var(--ui-bg-muted) 12%);
   --home-card-accent-top-strength: 14%;
   --home-card-accent-bottom-strength: 7%;
   --app-skeleton-base: color-mix(in srgb, white 88%, var(--color-stone-100) 12%);
@@ -320,7 +320,7 @@
   --tracker-card-accent-top-target: rgb(255 255 255 / 0.03);
   --tracker-card-accent-bottom-target: rgb(255 255 255 / 0.01);
   --home-panel-bg: color-mix(in srgb, var(--ui-color-neutral-800) 92%, black 8%);
-  --home-panel-elevated-bg: color-mix(in srgb, var(--ui-color-neutral-700) 38%, var(--ui-color-neutral-800) 62%);
+  --home-panel-elevated-bg: color-mix(in srgb, var(--ui-color-neutral-700) 18%, var(--ui-color-neutral-800) 82%);
   --home-panel-divider: rgb(255 255 255 / 0.08);
   --home-panel-shadow: 0 26px 36px -24px rgb(0 0 0 / 0.58), 0 12px 18px -14px rgb(0 0 0 / 0.34);
   --home-panel-highlight: rgb(255 255 255 / 0.035);
@@ -330,8 +330,8 @@
   --home-panel-glass-top: rgb(255 255 255 / 0.06);
   --home-panel-glass-mid: rgb(255 255 255 / 0.018);
   --home-panel-glass-bottom: rgb(255 255 255 / 0.008);
-  --home-panel-secondary-action-bg: color-mix(in srgb, var(--ui-color-neutral-700) 28%, var(--ui-color-neutral-800) 72%);
-  --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-color-neutral-700) 34%, var(--ui-color-neutral-800) 66%);
+  --home-panel-secondary-action-bg: color-mix(in srgb, var(--ui-color-neutral-700) 8%, var(--ui-color-neutral-800) 92%);
+  --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-color-neutral-700) 14%, var(--ui-color-neutral-800) 86%);
   --home-card-accent-top-strength: 18%;
   --home-card-accent-bottom-strength: 9%;
 
