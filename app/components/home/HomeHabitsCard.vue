@@ -191,7 +191,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+	                class="group relative rounded-lg border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
