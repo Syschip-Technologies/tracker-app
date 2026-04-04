@@ -42,7 +42,7 @@ const saveStatus = computed(() => {
 <template>
   <UCard
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-sm border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
@@ -76,8 +76,8 @@ const saveStatus = computed(() => {
         :model-value="dateDraft"
         :week-starts-on="weekStartsOn"
         size="md"
-        input-variant="ghost"
-        trigger-class="home-dashboard-input w-full justify-between"
+        trigger-class="w-full justify-between"
+        input-class="home-dashboard-input rounded-[0.95rem] px-4 py-3 shadow-none !ring-0 !bg-[var(--home-panel-input-bg)] hover:!bg-[var(--home-panel-input-bg)] focus:!bg-[var(--home-panel-input-bg)]"
         aria-label="Select memory date"
         @update:model-value="emit('update:dateDraft', String($event ?? ''))"
       />

@@ -473,7 +473,7 @@ watch(
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-sm border border-transparent ring-0 shadow-none',
+        root: 'home-dashboard-card group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
         header: 'relative px-5 py-4 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
