@@ -613,10 +613,10 @@ watch(
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-3 py-1.5">
+                <div class="relative inline-flex max-w-full items-center justify-center px-4 py-2">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                    viewBox="0 0 100 30"
+                    viewBox="0 0 100 36"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
@@ -627,11 +627,11 @@ watch(
                       </filter>
                     </defs>
                     <g filter="url(#resurface-message-brush)">
-                      <rect x="5" y="6" width="90" height="16" rx="8" fill="color-mix(in_srgb,var(--resurface-accent)_26%,var(--ui-bg))" />
-                      <rect x="8" y="9" width="84" height="10" rx="5" fill="color-mix(in_srgb,var(--resurface-accent)_40%,var(--ui-bg-elevated))" />
+                      <rect x="4" y="7" width="92" height="20" rx="10" fill="color-mix(in_srgb,var(--resurface-accent)_26%,var(--ui-bg))" />
+                      <rect x="8" y="11" width="84" height="12" rx="6" fill="color-mix(in_srgb,var(--resurface-accent)_40%,var(--ui-bg-elevated))" />
                     </g>
                   </svg>
-                  <p class="relative whitespace-nowrap px-4 text-center text-[clamp(0.68rem,0.9vw,0.84rem)] font-semibold leading-none tracking-[0.005em] text-[color:color-mix(in_srgb,var(--ui-text-highlighted)_88%,black)]">
+                  <p class="relative whitespace-nowrap px-5 text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-semibold leading-none tracking-[-0.005em] text-[color:color-mix(in_srgb,var(--ui-text-highlighted)_88%,black)]">
                     {{ habitAchievementMessage }}
                   </p>
                 </div>
