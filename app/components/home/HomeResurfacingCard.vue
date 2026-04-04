@@ -591,11 +591,9 @@ watch(
               {{ habitAchievementMessage }}
             </p>
 
-            <div v-if="habitAchievementContext" class="flex justify-center pt-1">
-              <span class="inline-flex items-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_84%,var(--resurface-accent)_6%)] px-3 py-1 text-sm font-medium text-default">
-                {{ habitAchievementContext }}
-              </span>
-            </div>
+            <p v-if="habitAchievementContext" class="mx-auto max-w-[19rem] text-sm leading-relaxed text-muted">
+              for {{ habitAchievementContext }}
+            </p>
           </div>
         </div>
 
