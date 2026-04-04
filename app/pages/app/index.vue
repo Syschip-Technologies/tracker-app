@@ -516,14 +516,14 @@ const handleHabitDayOptimistic = () => {
       <header class="flex-1 space-y-1.5">
         <div class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
           <div class="flex min-w-0 items-end">
-            <h1 class="font-display text-[clamp(1.7rem,3vw,2.35rem)] leading-none tracking-[-0.04em] text-highlighted">
+            <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
               {{ greetingPhrase }}, {{ greetingName }}
             </h1>
           </div>
           <div class="hidden min-w-[12.5rem] self-stretch text-right sm:flex">
             <div class="flex h-full w-full flex-col gap-1 items-end">
-              <div class="flex h-[50%] text-sm font-semibold leading-none text-toned">{{ headerWeekdayLabel }}</div>
-              <div class="flex h-[50%] text-sm leading-none text-muted">{{ headerDateLabel }}</div>
+              <div class="flex h-[50%] font-medium leading-none text-toned">{{ headerWeekdayLabel }}</div>
+              <div class="flex h-[50%] leading-none text-muted">{{ headerDateLabel }}</div>
             </div>
           </div>
         </div>
@@ -542,8 +542,8 @@ const handleHabitDayOptimistic = () => {
         </div>
       </header>
 
-      <div v-if="showWideJournal" class="grid items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
-        <div class="space-y-3">
+      <div v-if="showWideJournal" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
+        <div class="space-y-4">
           <HomeJournalCard
             :journal="homePayload.journal"
             :summary-draft="summaryDraft"
@@ -580,7 +580,7 @@ const handleHabitDayOptimistic = () => {
         />
       </div>
 
-      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
@@ -595,7 +595,7 @@ const handleHabitDayOptimistic = () => {
           @open-page="goTo('/app/journal')"
         />
 
-        <div class="space-y-3">
+        <div class="space-y-4">
           <HomeResurfacingCard
             :card="homePayload.resurfacing!"
             @open-source="openResurfacingSource"
@@ -623,8 +623,8 @@ const handleHabitDayOptimistic = () => {
         </div>
       </div>
 
-      <div v-else class="grid items-start gap-3 xl:gap-3" :class="homeGridClass">
-        <div class="space-y-3">
+      <div v-else class="grid items-start gap-4 xl:gap-4" :class="homeGridClass">
+        <div class="space-y-4">
           <HomeJournalCard
             :journal="homePayload.journal"
             :summary-draft="summaryDraft"
@@ -646,7 +646,7 @@ const handleHabitDayOptimistic = () => {
           />
         </div>
 
-        <div class="space-y-3">
+        <div class="space-y-4">
           <HomeResurfacingCard
             v-if="homePayload.resurfacing"
             :card="homePayload.resurfacing"
