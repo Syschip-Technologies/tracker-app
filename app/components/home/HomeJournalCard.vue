@@ -94,7 +94,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-xs border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
@@ -140,7 +140,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
         :rows="2"
         autoresize
         placeholder="What mattered today?"
-        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-xs px-4 py-3 text-base leading-relaxed shadow-none focus:ring-1 focus:ring-default/15' }"
+        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-[0.95rem] px-4 py-3 text-base leading-relaxed shadow-none focus:ring-1 focus:ring-default/15' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
@@ -164,14 +164,14 @@ const journalCardStyle = computed<Record<string, string>>(() => {
             </span>
           </button>
 
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-          icon="i-lucide-rotate-ccw"
-          :disabled="isSaving"
-          @click="emit('reset')"
+          <UButton
+            color="neutral"
+            variant="soft"
+            size="sm"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+            icon="i-lucide-rotate-ccw"
+            :disabled="isSaving"
+            @click="emit('reset')"
           >
             Reset
           </UButton>
@@ -192,9 +192,9 @@ const journalCardStyle = computed<Record<string, string>>(() => {
 
         <UButton
           color="neutral"
-          variant="ghost"
+          variant="soft"
           size="sm"
-          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
