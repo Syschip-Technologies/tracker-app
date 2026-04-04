@@ -584,16 +584,16 @@ watch(
 
             <div class="space-y-3 pt-1">
               <p class="text-[1.08rem] leading-tight text-toned">
-                You achieved
+                You reached
               </p>
 
               <div class="flex justify-center">
-                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="text-center">
+                <div class="inline-flex min-h-[5.75rem] items-center justify-center rounded-[1.75rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] px-6 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                  <div class="flex items-end justify-center gap-2 text-center">
                     <div class="font-display text-[clamp(2.35rem,5vw,3.35rem)] leading-none tracking-[-0.065em] text-highlighted">
                       {{ card.headline }}
                     </div>
-                    <div v-if="habitAchievementDisplayLabel" class="mt-1 text-[0.92rem] font-medium leading-none text-highlighted">
+                    <div v-if="habitAchievementDisplayLabel" class="pb-1 text-[0.98rem] font-medium leading-none text-highlighted">
                       {{ habitAchievementDisplayLabel }}
                     </div>
                   </div>
