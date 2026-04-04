@@ -633,15 +633,7 @@ watch(
                         width="97"
                         height="42"
                         rx="21"
-                        style="fill: color-mix(in srgb, var(--resurface-accent) 68%, var(--ui-bg));"
-                      />
-                      <rect
-                        x="5"
-                        y="13"
-                        width="90"
-                        height="30"
-                        rx="15"
-                        style="fill: color-mix(in srgb, var(--resurface-accent) 84%, var(--ui-bg-elevated));"
+                        style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
                       />
                     </g>
                   </svg>
