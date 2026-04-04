@@ -72,7 +72,7 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
 };
 
 const tileShellClass = (_item: HomeHabitSummaryItem) => {
-  return 'home-dashboard-tile border border-transparent ring-0';
+  return 'home-dashboard-tile ring-0';
 };
 
 const tileShellStyle = (_item: HomeHabitSummaryItem) => {
