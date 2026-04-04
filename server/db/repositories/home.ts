@@ -563,14 +563,14 @@ function habitAchievementLabel(source: HabitMilestoneSource): string {
 
 function habitAchievementMessage(source: HabitMilestoneSource, lookbackKind: ResurfacingLookbackKind): string {
   if (lookbackKind === 'elapsed-anniversary') {
-    if (source.milestoneKind === 'streak') return 'Still a streak worth being proud of.';
-    if (source.milestoneKind === 'total') return 'Still a milestone worth smiling about.';
-    return 'Still a milestone worth remembering.';
+    if (source.milestoneKind === 'streak') return 'Still a streak worth celebrating.';
+    if (source.milestoneKind === 'total') return 'Still a milestone worth celebrating.';
+    return 'Still a milestone worth celebrating.';
   }
 
-  if (source.milestoneKind === 'streak') return 'Nice — you hit a real streak milestone.';
-  if (source.milestoneKind === 'total') return 'Nice — you hit another big milestone.';
-  return 'Nice — you hit another milestone.';
+  if (source.milestoneKind === 'streak') return 'Nice — you hit this streak milestone.';
+  if (source.milestoneKind === 'total') return 'Nice — you hit this milestone.';
+  return 'Nice — you hit this milestone.';
 }
 
 function habitMilestonePreferenceBonus(source: HabitMilestoneSource): number {

@@ -574,25 +574,27 @@ watch(
           v-if="isHabitMetric"
           class="relative py-1"
         >
-          <div class="pointer-events-none absolute inset-y-[-24%] left-[-8%] w-32 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_12%,transparent)] blur-3xl" />
-          <div class="relative grid gap-4 md:grid-cols-[minmax(11rem,0.92fr)_minmax(0,1.08fr)] md:items-start">
-            <div class="text-center md:text-left">
-              <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
-              <div class="font-display text-[3.2rem] leading-none tracking-[-0.06em] text-highlighted">{{ card.headline }}</div>
-              <div v-if="habitAchievementLabel" class="mt-2 text-[1rem] font-medium leading-snug text-highlighted">{{ habitAchievementLabel }}</div>
+          <div class="pointer-events-none absolute inset-x-[10%] top-[18%] h-32 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_10%,transparent)] blur-3xl" />
+          <div class="relative mx-auto max-w-[27rem] space-y-3 text-center">
+            <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+
+            <div class="space-y-2">
+              <div class="font-display text-[clamp(3.15rem,6vw,4.3rem)] leading-none tracking-[-0.065em] text-highlighted">
+                {{ card.headline }}
+              </div>
+              <div v-if="habitAchievementLabel" class="text-[1.02rem] font-medium leading-snug text-highlighted">
+                {{ habitAchievementLabel }}
+              </div>
             </div>
 
-            <div class="flex min-h-full flex-col justify-between gap-3 px-1 py-1 text-left">
-              <p v-if="habitAchievementMessage" class="text-[1.04rem] leading-snug text-highlighted md:pt-1">
-                {{ habitAchievementMessage }}
-              </p>
-              <div class="space-y-2.5">
-                <div v-if="habitAchievementContext">
-                  <span class="inline-flex items-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_84%,var(--resurface-accent)_6%)] px-3 py-1 text-sm font-medium text-default">
-                    {{ habitAchievementContext }}
-                  </span>
-                </div>
-              </div>
+            <p v-if="habitAchievementMessage" class="mx-auto max-w-[21rem] text-[1.02rem] leading-[1.5] text-toned">
+              {{ habitAchievementMessage }}
+            </p>
+
+            <div v-if="habitAchievementContext" class="flex justify-center pt-1">
+              <span class="inline-flex items-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_84%,var(--resurface-accent)_6%)] px-3 py-1 text-sm font-medium text-default">
+                {{ habitAchievementContext }}
+              </span>
             </div>
           </div>
         </div>
@@ -601,7 +603,7 @@ watch(
           v-else-if="hasMedia"
           class="space-y-3 text-center"
         >
-          <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+          <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
           <p v-if="photoCaptionKicker" class="text-[0.74rem] font-semibold uppercase tracking-[0.18em] text-muted">
             {{ photoCaptionKicker }}
           </p>
@@ -621,8 +623,8 @@ watch(
               <span class="mt-2 h-full min-h-8 w-px bg-[color:color-mix(in_srgb,var(--resurface-accent)_24%,var(--ui-border))]" />
             </div>
 
-            <div class="min-w-0 space-y-2">
-              <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+            <div class="min-w-0 space-y-3">
+              <div class="text-center md:text-left" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
               <h3 class="line-clamp-2 font-display text-[1.45rem] leading-[1.18] tracking-[-0.02em] text-highlighted">{{ card.headline }}</h3>
               <p v-if="bodyText" class="line-clamp-3 text-[1rem] leading-relaxed text-toned">{{ bodyText }}</p>
               <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
@@ -663,8 +665,8 @@ watch(
           </div>
         </div>
 
-        <div v-else class="space-y-2">
-          <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+        <div v-else class="space-y-3">
+          <div class="text-center md:text-left" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
           <h3 v-if="captionHeadline" class="line-clamp-2 font-display text-[1.32rem] leading-[1.25] tracking-[-0.02em] text-highlighted">{{ captionHeadline }}</h3>
           <p v-if="bodyText" class="line-clamp-3 text-base font-light leading-relaxed text-toned">{{ bodyText }}</p>
           <p class="text-sm text-toned">{{ metaLine }}</p>
