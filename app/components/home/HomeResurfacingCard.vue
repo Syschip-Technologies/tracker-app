@@ -584,23 +584,23 @@ watch(
             <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
 
             <div class="space-y-3 pt-1">
-              <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[1.08rem] leading-[1.5] text-toned">
+              <div class="flex flex-nowrap items-center justify-center gap-x-2.5 text-[1.08rem] leading-[1.5] text-toned whitespace-nowrap">
                 <p>You reached</p>
 
-                <div class="inline-flex min-h-[4.5rem] items-center justify-center rounded-[1.5rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] px-5 py-3 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                <div class="inline-flex min-h-[4rem] items-center justify-center rounded-[1.35rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] px-4 py-2.5 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
                   <div class="flex items-end justify-center gap-2 text-center">
-                    <div class="font-display text-[clamp(2.1rem,4.3vw,3rem)] leading-none tracking-[-0.065em] text-highlighted">
+                    <div class="font-display text-[clamp(1.8rem,3.7vw,2.55rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
                     </div>
-                    <div v-if="habitAchievementDisplayLabel" class="pb-1 text-[0.95rem] font-medium leading-none text-highlighted">
+                    <div v-if="habitAchievementDisplayLabel" class="pb-0.5 text-[0.98rem] font-medium leading-none text-highlighted/92">
                       {{ habitAchievementDisplayLabel }}
                     </div>
                   </div>
                 </div>
 
-                <p v-if="habitAchievementContext" class="max-w-[15rem] text-left">
+                <p v-if="habitAchievementContext" class="min-w-0 max-w-[14rem] overflow-hidden text-left text-ellipsis">
                   in your
-                  <span class="font-semibold text-highlighted underline underline-offset-6 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_52%,transparent)]">
+                  <span class="inline-block max-w-[8.75rem] overflow-hidden text-ellipsis align-bottom font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
                     {{ habitAchievementContext }}
                   </span>
                   habit
@@ -609,7 +609,7 @@ watch(
             </div>
 
             <div v-if="habitAchievementMessage" class="mx-auto max-w-[22rem] pt-1">
-              <p class="text-[1.05rem] leading-[1.55] text-toned">
+              <p class="text-[1.08rem] leading-[1.55] text-toned">
                 {{ habitAchievementMessage }}
               </p>
             </div>
