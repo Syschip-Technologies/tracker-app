@@ -42,8 +42,8 @@ const saveStatus = computed(() => {
 <template>
   <UCard
     :ui="{
-      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
+      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
   >
@@ -76,7 +76,7 @@ const saveStatus = computed(() => {
         :model-value="dateDraft"
         :week-starts-on="weekStartsOn"
         size="md"
-        trigger-class="w-full justify-between"
+        trigger-class="home-dashboard-input w-full justify-between"
         aria-label="Select memory date"
         @update:model-value="emit('update:dateDraft', String($event ?? ''))"
       />
@@ -85,7 +85,7 @@ const saveStatus = computed(() => {
         class="w-full"
         :model-value="titleDraft"
         placeholder="Title"
-        :ui="{ base: 'rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 shadow-none focus:border-default/80' }"
+        :ui="{ base: 'home-dashboard-input rounded-[0.95rem] px-4 py-3 shadow-none focus:ring-1 focus:ring-default/15' }"
         @update:model-value="emit('update:titleDraft', String($event ?? ''))"
         @keydown.enter.prevent="emit('save')"
       />

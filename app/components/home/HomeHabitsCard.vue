@@ -72,7 +72,7 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
 };
 
 const tileShellClass = (_item: HomeHabitSummaryItem) => {
-  return 'tracker-card-tile border border-transparent ring-0';
+  return 'home-dashboard-tile border border-transparent ring-0';
 };
 
 const tileShellStyle = (_item: HomeHabitSummaryItem) => {
@@ -121,17 +121,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
 };
 
 const habitsCardStyle = computed<CSSProperties>(() => {
-  if (props.summary.dueTodayCount !== 0) {
-    return {
-      '--home-habits-accent': 'transparent'
-    };
-  }
-
-  return {
-    '--home-habits-accent': 'var(--journal-green-bg)',
-    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
-    borderColor: 'color-mix(in srgb, var(--home-habits-accent) 10%, var(--tracker-card-border))'
-  };
+  return {};
 });
 </script>
 
@@ -139,8 +129,8 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   <UCard
     :style="habitsCardStyle"
     :ui="{
-      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
+      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
     }"
   >
     <template #header>
@@ -201,7 +191,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[var(--tracker-card-shadow)]"
+	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
@@ -230,7 +220,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                   </div>
 
                   <div class="flex items-center gap-1 pt-0.5">
-                    <div class="relative h-2.5 flex-1 overflow-hidden rounded-full border" :class="progressTrackClass()">
+                    <div class="relative h-2.5 flex-1 overflow-hidden rounded-full border-0" :class="progressTrackClass()">
                       <div
                         v-if="item.progressFill > 0"
                         class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
