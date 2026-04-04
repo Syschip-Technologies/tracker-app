@@ -72,7 +72,7 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
 };
 
 const tileShellClass = (_item: HomeHabitSummaryItem) => {
-  return 'tracker-card-tile border border-transparent ring-0';
+  return 'home-dashboard-tile border border-transparent ring-0';
 };
 
 const tileShellStyle = (_item: HomeHabitSummaryItem) => {
@@ -80,7 +80,7 @@ const tileShellStyle = (_item: HomeHabitSummaryItem) => {
 };
 
 const progressTrackClass = () => {
-  return 'border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)] bg-[color:var(--habit-count-neutral-bg)]';
+  return 'bg-[color:color-mix(in_srgb,var(--home-panel-muted)_82%,transparent)]';
 };
 
 const progressFillClass = (item: HomeHabitSummaryItem) => {
@@ -106,31 +106,23 @@ const progressFillStyle = (item: HomeHabitSummaryItem) => ({
 
 const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   const toneClass = section.count === 0
-    ? 'bg-muted/55 text-muted opacity-80'
+    ? 'bg-[var(--home-panel-secondary-bg)] text-muted opacity-80'
     : section.key === 'due-today'
-      ? 'border border-[color:var(--habit-count-warning-border)] bg-[var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]'
+      ? 'bg-[color:color-mix(in_srgb,var(--home-panel-orange)_18%,var(--home-panel-secondary-bg))] text-[color:color-mix(in_srgb,var(--home-panel-orange)_86%,white)]'
       : section.key === 'completed'
-        ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
+        ? 'bg-[color:color-mix(in_srgb,var(--home-panel-green)_18%,var(--home-panel-secondary-bg))] text-[color:color-mix(in_srgb,var(--home-panel-green)_84%,white)]'
         : section.key === 'behind'
-          ? 'bg-[var(--habit-tile-error-bg)] text-[var(--journal-red-text)]'
-          : 'border border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
+          ? 'bg-[color:color-mix(in_srgb,var(--home-panel-red)_18%,var(--home-panel-secondary-bg))] text-[color:color-mix(in_srgb,var(--home-panel-red)_86%,white)]'
+          : 'bg-[color:color-mix(in_srgb,var(--home-panel-purple)_18%,var(--home-panel-secondary-bg))] text-[color:color-mix(in_srgb,var(--home-panel-purple)_86%,white)]';
   return [
-    'flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity backdrop-blur-[2px]',
+    'home-dashboard-pill flex h-full p-2 aspect-square text-xs inline-flex items-center justify-center rounded-full font-semibold leading-none transition-opacity',
     toneClass
   ].join(' ');
 };
 
 const habitsCardStyle = computed<CSSProperties>(() => {
-  if (props.summary.dueTodayCount !== 0) {
-    return {
-      '--home-habits-accent': 'transparent'
-    };
-  }
-
   return {
-    '--home-habits-accent': 'var(--journal-green-bg)',
-    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-habits-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
-    borderColor: 'color-mix(in srgb, var(--home-habits-accent) 10%, var(--tracker-card-border))'
+    '--home-card-accent': 'transparent'
   };
 });
 </script>
@@ -139,8 +131,8 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   <UCard
     :style="habitsCardStyle"
     :ui="{
-      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-default/75 after:to-transparent sm:after:inset-x-6',
+      root: 'home-dashboard-card overflow-hidden rounded-[0.8rem] border border-transparent ring-0 shadow-none',
+      header: 'px-5 py-3.5 sm:px-6',
     }"
   >
     <template #header>
@@ -152,6 +144,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           color="neutral"
           variant="ghost"
           size="xs"
+          class="home-dashboard-secondary-button rounded-full"
           aria-label="Open Habits"
           @click="emit('openHabits')"
         />
@@ -169,7 +162,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           class="group flex w-full h-full items-center gap-3 rounded-xl text-left transition-colors"
           :class="section.count === 0
             ? 'cursor-default opacity-95'
-            : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'"
+            : 'hover:bg-white/0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:color-mix(in_srgb,var(--home-panel-primary)_35%,transparent)]'"
           :aria-expanded="section.count > 0 ? expanded[section.key] : false"
           :aria-disabled="section.count === 0"
           :tabindex="section.count === 0 ? -1 : 0"
@@ -197,11 +190,11 @@ const habitsCardStyle = computed<CSSProperties>(() => {
               class="grid gap-4 pt-2"
               :class="wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'"
             >
-	              <button
+		              <button
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[var(--tracker-card-shadow)]"
+              class="group relative rounded-[0.75rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
@@ -213,10 +206,10 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
 		                >
                       <div
-                        class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] border border-[var(--habit-warning-pill-border)] bg-[var(--habit-pill-warning-bg)]"
+                        class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.75rem] bg-[color:color-mix(in_srgb,var(--home-panel-orange)_24%,var(--home-panel-elevated-bg))]"
                         aria-label="Due today"
                       >
-                        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />
+                        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[color:color-mix(in_srgb,var(--home-panel-orange)_84%,white)]" aria-hidden="true" />
                       </div>
 		                </UTooltip>
 
@@ -224,13 +217,13 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 		                  <div class="flex min-w-0 items-start gap-2" :class="item.bucket === 'due-today' ? 'pl-6' : ''">
 		                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
 	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
-	                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
+	                      <span aria-hidden="true" class="h-3 w-px bg-white/10" />
 	                      <span class="max-w-[7.75rem] truncate">{{ item.cadenceLabel }}</span>
                     </div>
                   </div>
 
                   <div class="flex items-center gap-1 pt-0.5">
-                    <div class="relative h-2.5 flex-1 overflow-hidden rounded-full border" :class="progressTrackClass()">
+                    <div class="relative h-2.5 flex-1 overflow-hidden rounded-full" :class="progressTrackClass()">
                       <div
                         v-if="item.progressFill > 0"
                         class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
