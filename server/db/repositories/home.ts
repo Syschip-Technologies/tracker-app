@@ -121,23 +121,21 @@ type HabitMessageCategory = 'consistency' | 'magnitude' | 'initiation';
 
 const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
   consistency: [
-    'Consistency compounds, and you really showed it here!',
-    'Quiet discipline in action. You can feel it!',
-    'The momentum was palpable here. You kept it alive!',
-    'Standard maintained. The chain stayed intact!',
-    'Execution became a reflex here. That is a big deal!'
+    'Consistency compounds, and you\'re scaling it!',
+    'Quiet discipline in action!',
+    'The momentum is building. You kept it alive!',
+    'An unbroken chain of progress. You\'re doing great!',
+    'You\'re executing consistently. Change does not go unnoticed!'
   ],
   magnitude: [
-    'The volume speaks for itself, and it looks good on you!',
-    'Outlier output. You really shifted the average here!',
-    'A high-leverage day. The numbers reflect the focus!',
-    'Significant yield. This was way beyond the baseline!',
+    'You\'re building leverage. The numbers reflect the focus!',
+    'Pat yourself on the back. You went above and beyond!',
     'Peak output. You set a formidable standard here!'
   ],
   initiation: [
     'The baseline was established here, and that matters!',
     'You shifted the trajectory on this day. Love that!',
-    'A decision turned into action here. That is how it starts!',
+    'A decision turned into action. That is how it starts!',
     'The groundwork was laid right here, and you can feel it!',
     'Proof of concept. You proved it could be done!'
   ]
