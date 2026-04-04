@@ -584,28 +584,26 @@ watch(
             <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
 
             <div class="space-y-3 pt-1">
-              <div class="flex flex-nowrap items-center justify-center gap-x-2.5 text-[1.08rem] leading-[1.5] text-toned whitespace-nowrap">
-                <p>You reached</p>
-
-                <div class="inline-flex min-h-[4rem] items-center justify-center rounded-[1.35rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] px-4 py-2.5 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="flex items-end justify-center gap-2 text-center">
-                    <div class="font-display text-[clamp(1.8rem,3.7vw,2.55rem)] leading-none tracking-[-0.06em] text-highlighted">
+              <div class="flex justify-center">
+                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                  <div class="text-center">
+                    <div class="font-display text-[clamp(2.2rem,4.8vw,3.15rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
                     </div>
-                    <div v-if="habitAchievementDisplayLabel" class="pb-0.5 text-[0.98rem] font-medium leading-none text-highlighted/92">
+                    <div v-if="habitAchievementDisplayLabel" class="mt-1 text-[0.98rem] font-medium leading-none text-highlighted/92">
                       {{ habitAchievementDisplayLabel }}
                     </div>
                   </div>
                 </div>
-
-                <p v-if="habitAchievementContext" class="min-w-0 max-w-[14rem] overflow-hidden text-left text-ellipsis">
-                  in your
-                  <span class="inline-block max-w-[8.75rem] overflow-hidden text-ellipsis align-bottom font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
-                    {{ habitAchievementContext }}
-                  </span>
-                  habit
-                </p>
               </div>
+
+              <p v-if="habitAchievementContext" class="mx-auto max-w-[24rem] text-[1.12rem] leading-[1.5] text-toned">
+                completed in your
+                <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
+                  {{ habitAchievementContext }}
+                </span>
+                habit
+              </p>
             </div>
 
             <div v-if="habitAchievementMessage" class="mx-auto max-w-[22rem] pt-1">
