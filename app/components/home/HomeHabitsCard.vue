@@ -130,7 +130,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     :style="habitsCardStyle"
     :ui="{
       root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
+      header: 'relative px-5 py-3.5 sm:px-6',
     }"
   >
     <template #header>
