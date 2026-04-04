@@ -172,6 +172,7 @@ const photoCaptionText = computed(() => {
 });
 
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
+const bodySectionLabelClass = 'text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]';
 
 const mediaFrameStyle = computed(() => {
   if (!hasMedia.value || mediaHeightPx.value == null) return undefined;
@@ -293,14 +294,6 @@ const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowInd
 const habitAchievementLabel = computed(() => isHabitMetric.value ? (props.card.snippet || '').trim() : '');
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
 const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
-const habitAchievementEyebrow = computed(() => {
-  if (!isHabitMetric.value) return '';
-  if (props.card.lookbackKind === 'elapsed-anniversary') return 'Milestone anniversary';
-  if (habitAchievementLabel.value.toLowerCase().includes('streak')) return 'Streak milestone';
-  if (habitAchievementLabel.value.toLowerCase().includes('logged')) return 'Volume milestone';
-  return 'Consistency milestone';
-});
-
 const duoGridClass = computed(() => {
   if (bestPhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
   if (bestPhotoPresentation.value.mode === 'duo-feature-left') return 'grid-cols-[1.24fr_0.76fr]';
@@ -481,7 +474,7 @@ watch(
     >
       <template #header>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="min-w-0 space-y-2">
+          <div class="min-w-0">
             <div class="flex min-h-6 items-center gap-1.5 self-center">
               <UIcon name="i-lucide-history" class="mr-1 size-4" />
               <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
@@ -506,18 +499,9 @@ watch(
                 />
               </div>
             </div>
-
-            <div
-              v-if="!isTextFeature"
-              class="flex min-w-0 items-center gap-2 text-[0.72rem] uppercase tracking-[0.16em] text-muted"
-            >
-              <UIcon :name="sourceTheme.icon" class="size-3.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_64%,var(--ui-text-muted))]" />
-              <span class="truncate">{{ sourceTheme.label }}</span>
-            </div>
           </div>
 
           <div class="flex min-w-[8.75rem] flex-col items-end justify-center gap-1 text-right">
-            <span class="text-sm italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
             <span class="text-base font-semibold leading-tight text-highlighted md:text-lg">{{ shortDateLabel }}</span>
           </div>
         </div>
@@ -530,11 +514,7 @@ watch(
           class="relative overflow-hidden rounded-[0.7rem] border-0 bg-[var(--home-panel-elevated-bg)]"
           :style="mediaFrameStyle"
         >
-          <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3">
-            <span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-white/90 backdrop-blur-sm">
-              <UIcon :name="sourceTheme.icon" class="size-3.5" />
-              <span>{{ sourceTheme.supportingLabel }}</span>
-            </span>
+          <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-end gap-2 p-3">
             <span
               v-if="isRenderedPhotoDuo"
               class="inline-flex items-center rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-white/85 backdrop-blur-sm"
@@ -597,11 +577,8 @@ watch(
           <div class="pointer-events-none absolute inset-y-[-24%] left-[-8%] w-32 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_12%,transparent)] blur-3xl" />
           <div class="relative grid gap-4 md:grid-cols-[minmax(11rem,0.92fr)_minmax(0,1.08fr)] md:items-start">
             <div class="text-center md:text-left">
-              <div class="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_20%,transparent)] bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,var(--ui-bg))] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]">
-                <UIcon name="i-lucide-sparkles" class="size-3.5" />
-                <span>{{ habitAchievementEyebrow }}</span>
-              </div>
-              <div class="mt-4 font-display text-[3.2rem] leading-none tracking-[-0.06em] text-highlighted">{{ card.headline }}</div>
+              <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+              <div class="font-display text-[3.2rem] leading-none tracking-[-0.06em] text-highlighted">{{ card.headline }}</div>
               <div v-if="habitAchievementLabel" class="mt-2 text-[1rem] font-medium leading-snug text-highlighted">{{ habitAchievementLabel }}</div>
             </div>
 
@@ -610,11 +587,6 @@ watch(
                 {{ habitAchievementMessage }}
               </p>
               <div class="space-y-2.5">
-                <div class="flex flex-wrap items-center gap-2 text-sm leading-relaxed text-toned">
-                  <span>{{ card.badge }}</span>
-                  <span class="h-1 w-1 rounded-full bg-default/55" />
-                  <span>{{ shortDateLabel }}</span>
-                </div>
                 <div v-if="habitAchievementContext">
                   <span class="inline-flex items-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_84%,var(--resurface-accent)_6%)] px-3 py-1 text-sm font-medium text-default">
                     {{ habitAchievementContext }}
@@ -629,12 +601,7 @@ watch(
           v-else-if="hasMedia"
           class="space-y-3 text-center"
         >
-          <div class="flex justify-center">
-            <span class="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_7%,var(--ui-bg))] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-default">
-              <UIcon :name="sourceTheme.icon" class="size-3.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_68%,var(--ui-text-muted))]" />
-              <span>{{ sourceTheme.detailLabel }}</span>
-            </span>
-          </div>
+          <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
           <p v-if="photoCaptionKicker" class="text-[0.74rem] font-semibold uppercase tracking-[0.18em] text-muted">
             {{ photoCaptionKicker }}
           </p>
@@ -655,17 +622,9 @@ watch(
             </div>
 
             <div class="min-w-0 space-y-2">
-              <div class="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg)_80%,var(--resurface-accent)_5%)] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-default">
-                <UIcon :name="sourceTheme.icon" class="size-3.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_68%,var(--ui-text-muted))]" />
-                <span>{{ sourceTheme.label }}</span>
-              </div>
+              <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
               <h3 class="line-clamp-2 font-display text-[1.45rem] leading-[1.18] tracking-[-0.02em] text-highlighted">{{ card.headline }}</h3>
               <p v-if="bodyText" class="line-clamp-3 text-[1rem] leading-relaxed text-toned">{{ bodyText }}</p>
-              <div class="flex flex-wrap items-center gap-2 text-sm text-toned">
-                <span>{{ sourceTheme.detailLabel }}</span>
-                <span class="h-1 w-1 rounded-full bg-default/55" />
-                <span>{{ card.badge }}</span>
-              </div>
               <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
             </div>
           </div>
@@ -678,8 +637,8 @@ watch(
           <div class="pointer-events-none absolute left-2 top-4 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">“</div>
 
           <div class="relative space-y-3">
-            <div class="text-center text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]">
-              {{ sourceTheme.detailLabel }}
+            <div class="text-center" :class="bodySectionLabelClass">
+              {{ sourceTheme.label }}
             </div>
 
             <div
@@ -705,10 +664,7 @@ watch(
         </div>
 
         <div v-else class="space-y-2">
-          <div class="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_14%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_6%,var(--ui-bg))] px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-default">
-            <UIcon :name="sourceTheme.icon" class="size-3.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_68%,var(--ui-text-muted))]" />
-            <span>{{ sourceTheme.label }}</span>
-          </div>
+          <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
           <h3 v-if="captionHeadline" class="line-clamp-2 font-display text-[1.32rem] leading-[1.25] tracking-[-0.02em] text-highlighted">{{ captionHeadline }}</h3>
           <p v-if="bodyText" class="line-clamp-3 text-base font-light leading-relaxed text-toned">{{ bodyText }}</p>
           <p class="text-sm text-toned">{{ metaLine }}</p>
