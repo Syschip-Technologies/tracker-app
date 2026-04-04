@@ -613,13 +613,24 @@ watch(
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-2 py-1">
-                  <span class="pointer-events-none absolute left-1 right-2 top-1/2 h-[1.85rem] -translate-y-1/2 rotate-[-1.6deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--ui-bg)_48%,white)]" />
-                  <span class="pointer-events-none absolute left-2 right-1 top-1/2 h-[1.55rem] -translate-y-1/2 rotate-[1.2deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_58%,white)]" />
-                  <span class="pointer-events-none absolute left-0 top-1/2 h-[0.95rem] w-4 -translate-y-1/2 rotate-[-12deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_46%,white)]" />
-                  <span class="pointer-events-none absolute right-0 top-1/2 h-[1rem] w-5 -translate-y-1/2 rotate-[10deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_46%,white)]" />
-                  <span class="pointer-events-none absolute left-3 top-1/2 h-[0.45rem] w-2 -translate-y-[0.9rem] rotate-[7deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_44%,white)]" />
-                  <span class="pointer-events-none absolute right-4 top-1/2 h-[0.4rem] w-2 -translate-y-[-0.95rem] rotate-[-8deg] rounded-full bg-[color:color-mix(in_srgb,var(--ui-bg)_42%,white)]" />
+                <div class="relative inline-flex max-w-full items-center justify-center px-3 py-1">
+                  <svg
+                    class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                    viewBox="0 0 100 30"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <filter id="resurface-message-brush" x="-12%" y="-45%" width="124%" height="190%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+                        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.42" numOctaves="2" seed="7" result="noise" />
+                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+                      </filter>
+                    </defs>
+                    <g filter="url(#resurface-message-brush)">
+                      <rect x="5" y="7" width="90" height="16" rx="8" fill="color-mix(in_srgb,var(--ui-bg)_52%,white)" />
+                      <rect x="9" y="10" width="82" height="10" rx="5" fill="color-mix(in_srgb,var(--ui-bg-elevated)_62%,white)" />
+                    </g>
+                  </svg>
                   <p class="relative whitespace-nowrap px-4 text-center text-[clamp(0.7rem,0.95vw,0.9rem)] font-semibold leading-none tracking-[0.005em] text-[color:color-mix(in_srgb,var(--ui-text)_92%,black)]">
                     {{ habitAchievementMessage }}
                   </p>
