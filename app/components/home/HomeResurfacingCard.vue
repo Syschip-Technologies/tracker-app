@@ -593,6 +593,9 @@ watch(
                     <div class="font-display text-[clamp(2.35rem,5vw,3.35rem)] leading-none tracking-[-0.065em] text-highlighted">
                       {{ card.headline }}
                     </div>
+                    <div v-if="habitAchievementDisplayLabel" class="mt-1 text-[0.92rem] font-medium leading-none text-highlighted">
+                      {{ habitAchievementDisplayLabel }}
+                    </div>
                   </div>
                 </div>
               </div>
