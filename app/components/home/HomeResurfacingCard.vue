@@ -144,7 +144,8 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 });
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
-  '--resurface-accent': sourceTheme.value.accent
+  '--resurface-accent': sourceTheme.value.accent,
+  '--home-card-accent': sourceTheme.value.accent
 }));
 
 const captionHeadline = computed(() => {
