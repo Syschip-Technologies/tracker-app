@@ -613,7 +613,7 @@ watch(
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-3 py-1">
+                <div class="relative inline-flex max-w-full items-center justify-center px-3 py-1.5">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
                     viewBox="0 0 100 30"
@@ -622,16 +622,16 @@ watch(
                   >
                     <defs>
                       <filter id="resurface-message-brush" x="-12%" y="-45%" width="124%" height="190%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.42" numOctaves="2" seed="7" result="noise" />
-                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+                        <feTurbulence type="fractalNoise" baseFrequency="0.011 0.38" numOctaves="2" seed="7" result="noise" />
+                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="5.5" xChannelSelector="R" yChannelSelector="G" />
                       </filter>
                     </defs>
                     <g filter="url(#resurface-message-brush)">
-                      <rect x="5" y="7" width="90" height="16" rx="8" fill="color-mix(in_srgb,var(--ui-bg)_52%,white)" />
-                      <rect x="9" y="10" width="82" height="10" rx="5" fill="color-mix(in_srgb,var(--ui-bg-elevated)_62%,white)" />
+                      <rect x="5" y="6" width="90" height="16" rx="8" fill="color-mix(in_srgb,var(--resurface-accent)_26%,var(--ui-bg))" />
+                      <rect x="8" y="9" width="84" height="10" rx="5" fill="color-mix(in_srgb,var(--resurface-accent)_40%,var(--ui-bg-elevated))" />
                     </g>
                   </svg>
-                  <p class="relative whitespace-nowrap px-4 text-center text-[clamp(0.7rem,0.95vw,0.9rem)] font-semibold leading-none tracking-[0.005em] text-[color:color-mix(in_srgb,var(--ui-text)_92%,black)]">
+                  <p class="relative whitespace-nowrap px-4 text-center text-[clamp(0.68rem,0.9vw,0.84rem)] font-semibold leading-none tracking-[0.005em] text-[color:color-mix(in_srgb,var(--ui-text-highlighted)_88%,black)]">
                     {{ habitAchievementMessage }}
                   </p>
                 </div>
