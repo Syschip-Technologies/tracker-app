@@ -85,7 +85,8 @@ const journalAccent = computed(() => {
 
 const journalCardStyle = computed<Record<string, string>>(() => {
   return {
-    '--home-journal-accent': journalAccent.value
+    '--home-journal-accent': journalAccent.value,
+    '--home-card-accent': journalAccent.value
   };
 });
 </script>
