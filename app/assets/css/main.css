@@ -160,6 +160,7 @@
   --home-panel-secondary-action-bg: color-mix(in srgb, var(--ui-bg) 50%, var(--ui-bg-muted) 50%);
   --home-panel-secondary-action-border: color-mix(in srgb, var(--ui-border) 42%, transparent);
   --home-panel-secondary-action-highlight: rgb(255 255 255 / 0.52);
+  --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 42%, var(--ui-bg-muted) 58%);
   --app-skeleton-base: color-mix(in srgb, white 88%, var(--color-stone-100) 12%);
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 62%, white 18%);
   --app-skeleton-highlight: rgb(255 255 255 / 0.72);
@@ -332,6 +333,7 @@
   --home-panel-secondary-action-bg: color-mix(in srgb, var(--ui-color-neutral-700) 16%, var(--ui-color-neutral-800) 84%);
   --home-panel-secondary-action-border: rgb(255 255 255 / 0.06);
   --home-panel-secondary-action-highlight: rgb(255 255 255 / 0.08);
+  --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-color-neutral-700) 24%, var(--ui-color-neutral-800) 76%);
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
@@ -735,11 +737,13 @@ body {
   position: relative;
   border-color: transparent;
   background:
+    radial-gradient(120% 88% at 18% 0%, color-mix(in srgb, var(--home-panel-glass-top) 88%, transparent) 0%, transparent 58%),
     linear-gradient(180deg, var(--home-panel-glass-top) 0%, var(--home-panel-glass-mid) 18%, transparent 42%),
     linear-gradient(180deg, color-mix(in srgb, var(--home-panel-bg) 98%, var(--home-panel-glass-bottom) 2%) 0%, var(--home-panel-bg) 100%);
   box-shadow:
     var(--home-panel-shadow),
-    inset 0 1px 0 var(--home-panel-highlight);
+    inset 0 1px 0 var(--home-panel-highlight),
+    inset 0 -20px 32px -30px color-mix(in srgb, var(--home-panel-glass-bottom) 80%, transparent);
 }
 
 .home-dashboard-tile {
@@ -765,6 +769,11 @@ body {
     inset 0 1px 0 var(--home-panel-secondary-action-highlight),
     inset 0 0 0 1px var(--home-panel-secondary-action-border),
     0 8px 16px -16px rgb(0 0 0 / 0.18);
+}
+
+.home-secondary-action:hover,
+.home-secondary-action:focus-visible {
+  background: var(--home-panel-secondary-action-hover) !important;
 }
 
 @keyframes app-skeleton-breathe {
