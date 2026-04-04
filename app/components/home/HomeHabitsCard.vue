@@ -100,6 +100,18 @@ const progressLabelClass = (item: HomeHabitSummaryItem) => {
   return 'text-muted';
 };
 
+const statusDotClass = (item: HomeHabitSummaryItem) => {
+  if (item.bucket === 'due-today') return 'bg-[var(--habit-count-warning-bg)]';
+  if (item.bucket === 'completed') return 'bg-[var(--habit-tile-success-bg)]';
+  if (item.bucket === 'behind') return 'bg-[var(--habit-tile-error-bg)]';
+
+  const tone = effectiveProgressTone(item);
+  if (tone === 'success') return 'bg-[var(--habit-tile-success-bg)]';
+  if (tone === 'warning') return 'bg-[var(--habit-count-warning-bg)]';
+  if (tone === 'error') return 'bg-[var(--habit-tile-error-bg)]';
+  return 'bg-[var(--habit-in-progress-bg)]';
+};
+
 const progressFillStyle = (item: HomeHabitSummaryItem) => ({
   width: `${item.progressFill <= 0 ? 0 : Math.max(8, Math.min(item.progressFill, 1) * 100)}%`
 });
@@ -196,22 +208,13 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
 	              >
-	                <UTooltip
-	                  v-if="item.bucket === 'due-today'"
-	                  text="Due today"
-	                  :delay-duration="0"
-	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
-		                >
-                      <div
-                        class="absolute left-0 top-0 z-10 flex size-6 items-center justify-center rounded-br-xs rounded-tl-sm border border-[var(--habit-warning-pill-border)] bg-[var(--habit-pill-warning-bg)]"
-                        aria-label="Due today"
-                      >
-                        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />
-                      </div>
-		                </UTooltip>
-
 		                <div class="flex flex-col gap-1.5">
-		                  <div class="flex min-w-0 items-start gap-2" :class="item.bucket === 'due-today' ? 'pl-6' : ''">
+		                  <div class="flex min-w-0 items-start gap-2">
+                        <span
+                          class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                          :class="statusDotClass(item)"
+                          aria-hidden="true"
+                        />
 		                    <div class="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-default">{{ item.title }}</div>
 	                    <div class="inline-flex min-w-0 shrink-0 items-center gap-1 pt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
 	                      <span aria-hidden="true" class="h-3 w-px bg-default/65" />
