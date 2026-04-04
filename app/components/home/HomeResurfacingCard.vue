@@ -144,9 +144,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 });
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
-  '--resurface-accent': sourceTheme.value.accent,
-  background: 'linear-gradient(180deg, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--resurface-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
-  borderColor: 'color-mix(in srgb, var(--resurface-accent) 10%, var(--tracker-card-border))'
+  '--resurface-accent': sourceTheme.value.accent
 }));
 
 const captionHeadline = computed(() => {
@@ -475,8 +473,8 @@ watch(
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'tracker-card-surface group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
-        header: 'relative px-5 py-4 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
+        root: 'home-dashboard-card group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+        header: 'relative px-5 py-4 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
     >
@@ -528,7 +526,7 @@ watch(
         <div
           v-if="hasMedia"
           ref="mediaFrame"
-          class="relative overflow-hidden rounded-[0.7rem] border border-[color:color-mix(in_srgb,var(--resurface-accent)_12%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_5%,var(--ui-bg-muted))]"
+          class="relative overflow-hidden rounded-[0.7rem] border-0 bg-[var(--home-panel-elevated-bg)]"
           :style="mediaFrameStyle"
         >
           <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3">

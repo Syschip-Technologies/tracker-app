@@ -84,18 +84,8 @@ const journalAccent = computed(() => {
 });
 
 const journalCardStyle = computed<Record<string, string>>(() => {
-  if (activeMood.value === 'neutral') {
-    return {
-      '--home-journal-accent': 'transparent',
-      background: 'var(--tracker-card-bg)',
-      borderColor: 'var(--tracker-card-border)'
-    };
-  }
-
   return {
-    '--home-journal-accent': journalAccent.value,
-    background: 'linear-gradient(180deg, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-top-strength), var(--tracker-card-accent-top-target)) 0%, color-mix(in srgb, var(--home-journal-accent) var(--tracker-card-accent-bottom-strength), var(--tracker-card-accent-bottom-target)) 100%), linear-gradient(135deg, rgb(255 255 255 / 0.08) 0%, transparent 42%), var(--tracker-card-bg)',
-    borderColor: 'color-mix(in srgb, var(--home-journal-accent) 10%, var(--tracker-card-border))'
+    '--home-journal-accent': journalAccent.value
   };
 });
 </script>
@@ -104,8 +94,8 @@ const journalCardStyle = computed<Record<string, string>>(() => {
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'tracker-card-surface overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[color:color-mix(in_srgb,var(--home-journal-accent)_18%,var(--ui-border))] after:to-transparent sm:after:inset-x-6',
+      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
   >
@@ -150,7 +140,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
         :rows="2"
         autoresize
         placeholder="What mattered today?"
-        :ui="{ base: 'w-full min-h-[3.5rem] rounded-[0.95rem] border-default/60 bg-default/35 px-4 py-3 text-base leading-relaxed shadow-none focus:border-default/80' }"
+        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-[0.95rem] px-4 py-3 text-base leading-relaxed shadow-none focus:ring-1 focus:ring-default/15' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
