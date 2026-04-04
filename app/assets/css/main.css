@@ -152,15 +152,15 @@
   --home-panel-shadow: 0 22px 36px -28px rgb(15 23 42 / 0.16), 0 12px 20px -16px rgb(15 23 42 / 0.1);
   --home-panel-highlight: rgb(255 255 255 / 0.64);
   --home-panel-muted: color-mix(in srgb, var(--ui-bg-muted) 72%, var(--ui-bg) 28%);
-  --home-panel-input-bg: color-mix(in srgb, var(--ui-bg-muted) 90%, var(--ui-bg) 10%);
+  --home-panel-input-bg: var(--ui-bg);
   --home-panel-tile-shadow: 0 16px 24px -20px rgb(15 23 42 / 0.12);
   --home-panel-glass-top: rgb(255 255 255 / 0.18);
   --home-panel-glass-mid: rgb(255 255 255 / 0.05);
   --home-panel-glass-bottom: color-mix(in srgb, var(--color-stone-200) 14%, transparent);
   --home-panel-secondary-action-bg: var(--ui-bg);
   --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 94%, var(--ui-bg-muted) 6%);
-  --home-card-accent-top-strength: 14%;
-  --home-card-accent-bottom-strength: 7%;
+  --home-card-accent-top-strength: 12%;
+  --home-card-accent-bottom-strength: 6%;
   --app-skeleton-base: color-mix(in srgb, white 88%, var(--color-stone-100) 12%);
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 62%, white 18%);
   --app-skeleton-highlight: rgb(255 255 255 / 0.72);
@@ -325,15 +325,15 @@
   --home-panel-shadow: 0 26px 36px -24px rgb(0 0 0 / 0.58), 0 12px 18px -14px rgb(0 0 0 / 0.34);
   --home-panel-highlight: rgb(255 255 255 / 0.035);
   --home-panel-muted: color-mix(in srgb, var(--ui-bg-muted) 72%, black 28%);
-  --home-panel-input-bg: color-mix(in srgb, var(--ui-color-neutral-700) 24%, var(--ui-color-neutral-800) 76%);
+  --home-panel-input-bg: var(--ui-bg);
   --home-panel-tile-shadow: 0 16px 24px -18px rgb(0 0 0 / 0.42);
   --home-panel-glass-top: rgb(255 255 255 / 0.06);
   --home-panel-glass-mid: rgb(255 255 255 / 0.018);
   --home-panel-glass-bottom: rgb(255 255 255 / 0.008);
   --home-panel-secondary-action-bg: var(--ui-bg);
   --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 92%, var(--ui-color-neutral-700) 8%);
-  --home-card-accent-top-strength: 18%;
-  --home-card-accent-bottom-strength: 9%;
+  --home-card-accent-top-strength: 13%;
+  --home-card-accent-bottom-strength: 7%;
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
@@ -738,13 +738,23 @@ body {
   border-color: transparent;
   background:
     radial-gradient(
-      145% 125% at 50% 10%,
+      174% 148% at 50% 42%,
       color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-top-strength), var(--home-panel-glass-top)) 0%,
-      color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-bottom-strength), transparent) 56%,
+      color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-bottom-strength), transparent) 48%,
+      transparent 84%
+    ),
+    radial-gradient(
+      150% 136% at 50% 48%,
+      color-mix(in srgb, var(--home-panel-glass-top) 74%, transparent) 0%,
+      color-mix(in srgb, var(--home-panel-glass-mid) 68%, transparent) 42%,
+      transparent 86%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--home-panel-glass-top) 36%, transparent) 0%,
+      color-mix(in srgb, var(--home-panel-glass-mid) 42%, transparent) 22%,
       transparent 100%
     ),
-    radial-gradient(120% 88% at 18% 0%, color-mix(in srgb, var(--home-panel-glass-top) 88%, transparent) 0%, transparent 58%),
-    linear-gradient(180deg, var(--home-panel-glass-top) 0%, var(--home-panel-glass-mid) 18%, transparent 42%),
     linear-gradient(180deg, color-mix(in srgb, var(--home-panel-bg) 98%, var(--home-panel-glass-bottom) 2%) 0%, var(--home-panel-bg) 100%);
   box-shadow:
     var(--home-panel-shadow),
