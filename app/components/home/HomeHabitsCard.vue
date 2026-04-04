@@ -129,7 +129,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   <UCard
     :style="habitsCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-sm border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
     }"
   >
@@ -191,7 +191,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-[0.95rem] border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+	                class="group relative rounded-sm border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"

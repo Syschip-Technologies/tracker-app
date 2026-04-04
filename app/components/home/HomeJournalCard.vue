@@ -94,7 +94,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-sm border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6 after:pointer-events-none after:absolute after:inset-x-5 after:bottom-0 after:h-px after:bg-[var(--home-panel-divider)] sm:after:inset-x-6',
       body: '-my-2 -mx-1'
     }"
@@ -166,9 +166,9 @@ const journalCardStyle = computed<Record<string, string>>(() => {
 
           <UButton
             color="neutral"
-            variant="soft"
+            variant="ghost"
             size="sm"
-            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+            class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
             icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
@@ -192,9 +192,9 @@ const journalCardStyle = computed<Record<string, string>>(() => {
 
         <UButton
           color="neutral"
-          variant="soft"
+          variant="ghost"
           size="sm"
-          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
