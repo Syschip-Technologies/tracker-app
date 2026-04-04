@@ -613,10 +613,10 @@ watch(
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-12 py-6">
+                <div class="relative inline-flex max-w-full items-center justify-center px-14 py-6">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                    viewBox="0 0 160 68"
+                    viewBox="0 0 192 68"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
@@ -626,15 +626,15 @@ watch(
                         <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G" />
                       </filter>
                     </defs>
-                    <g filter="url(#resurface-message-brush)" transform="rotate(-4.6 80 34)">
+                    <g filter="url(#resurface-message-brush)" transform="rotate(-2.6 96 34)">
                       <path
                         d="M2 31
-                           C12 17, 28 10, 55 9
-                           H123
-                           C141 9, 153 14, 158 28
-                           C154 50, 139 59, 117 59
-                           H49
-                           C24 59, 8 50, 2 31 Z"
+                           C14 17, 34 10, 68 9
+                           H149
+                           C170 9, 184 14, 190 28
+                           C184 50, 167 59, 143 59
+                           H59
+                           C29 59, 10 50, 2 31 Z"
                         style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
                       />
                     </g>
