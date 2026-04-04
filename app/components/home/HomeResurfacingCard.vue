@@ -613,7 +613,7 @@ watch(
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-7 py-5">
+                <div class="relative inline-flex max-w-full items-center justify-center px-9 py-5">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
                     viewBox="0 0 100 56"
@@ -622,22 +622,22 @@ watch(
                   >
                     <defs>
                       <filter id="resurface-message-brush" x="-12%" y="-45%" width="124%" height="190%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.011 0.38" numOctaves="2" seed="7" result="noise" />
-                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="5.5" xChannelSelector="R" yChannelSelector="G" />
+                        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.44" numOctaves="2" seed="11" result="noise" />
+                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="8" xChannelSelector="R" yChannelSelector="G" />
                       </filter>
                     </defs>
-                    <g filter="url(#resurface-message-brush)">
+                    <g filter="url(#resurface-message-brush)" transform="rotate(-1.8 50 28)">
                       <rect
-                        x="1.5"
+                        x="-2"
                         y="7"
-                        width="97"
+                        width="104"
                         height="42"
                         rx="21"
                         style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
                       />
                     </g>
                   </svg>
-                  <p class="relative whitespace-nowrap px-6 text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-semibold leading-none tracking-[-0.005em] text-toned">
+                  <p class="relative whitespace-nowrap px-6 text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-none tracking-[-0.005em] text-toned">
                     {{ habitAchievementMessage }}
                   </p>
                 </div>
