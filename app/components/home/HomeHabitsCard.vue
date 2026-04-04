@@ -129,7 +129,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   <UCard
     :style="habitsCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6',
     }"
   >
@@ -191,7 +191,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-lg border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+	                class="group relative rounded-sm border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"
@@ -203,7 +203,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                  :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
 		                >
                       <div
-                        class="absolute left-0 top-0 z-10 flex size-7 items-center justify-center rounded-br-sm rounded-tl-[0.95rem] border border-[var(--habit-warning-pill-border)] bg-[var(--habit-pill-warning-bg)]"
+                        class="absolute left-0 top-0 z-10 flex size-6 items-center justify-center rounded-br-xs rounded-tl-sm border border-[var(--habit-warning-pill-border)] bg-[var(--habit-pill-warning-bg)]"
                         aria-label="Due today"
                       >
                         <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />

@@ -737,10 +737,11 @@ body {
   position: relative;
   border-color: transparent;
   background:
-    linear-gradient(
-      180deg,
+    radial-gradient(
+      145% 125% at 50% 10%,
       color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-top-strength), var(--home-panel-glass-top)) 0%,
-      color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-bottom-strength), transparent) 100%
+      color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-bottom-strength), transparent) 56%,
+      transparent 100%
     ),
     radial-gradient(120% 88% at 18% 0%, color-mix(in srgb, var(--home-panel-glass-top) 88%, transparent) 0%, transparent 58%),
     linear-gradient(180deg, var(--home-panel-glass-top) 0%, var(--home-panel-glass-mid) 18%, transparent 42%),
