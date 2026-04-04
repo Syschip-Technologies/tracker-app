@@ -627,8 +627,22 @@ watch(
                       </filter>
                     </defs>
                     <g filter="url(#resurface-message-brush)">
-                      <rect x="3" y="10" width="94" height="34" rx="17" fill="color-mix(in_srgb,var(--resurface-accent)_62%,var(--ui-bg))" />
-                      <rect x="7" y="16" width="86" height="22" rx="11" fill="color-mix(in_srgb,var(--resurface-accent)_78%,var(--ui-bg-elevated))" />
+                      <rect
+                        x="3"
+                        y="10"
+                        width="94"
+                        height="34"
+                        rx="17"
+                        style="fill: color-mix(in srgb, var(--resurface-accent) 62%, var(--ui-bg));"
+                      />
+                      <rect
+                        x="7"
+                        y="16"
+                        width="86"
+                        height="22"
+                        rx="11"
+                        style="fill: color-mix(in srgb, var(--resurface-accent) 78%, var(--ui-bg-elevated));"
+                      />
                     </g>
                   </svg>
                   <p class="relative whitespace-nowrap px-6 text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-semibold leading-none tracking-[-0.005em] text-[color:color-mix(in_srgb,var(--ui-text-highlighted)_96%,black)]">
