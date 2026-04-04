@@ -66,6 +66,9 @@ importers:
       heic2any:
         specifier: ^0.0.4
         version: 0.0.4
+      html-to-image:
+        specifier: ^1.11.13
+        version: 1.11.13
       import-in-the-middle:
         specifier: ^3.0.0
         version: 3.0.0
@@ -5302,6 +5305,9 @@ packages:
 
   hookable@6.1.0:
     resolution: {integrity: sha512-ZoKZSJgu8voGK2geJS+6YtYjvIzu9AOM/KZXsBxr83uhLL++e9pEv/dlgwgy3dvHg06kTz6JOh1hk3C8Ceiymw==}
+
+  html-to-image@1.11.13:
+    resolution: {integrity: sha512-cuOPoI7WApyhBElTTb9oqsawRvZ0rHhaHwghRLlTuffoD1B2aDemlCruLeZrUIIdvG7gs9xeELEPm6PhuASqrg==}
 
   html-void-elements@3.0.0:
     resolution: {integrity: sha512-bEqo66MRXsUGxWHV5IP0PUiAWwoEjba4VCzg0LjFJBpchPaTfyfCKTG6bc5F8ucKec3q5y6qOdGyYTSBEvhCrg==}
@@ -13615,6 +13621,8 @@ snapshots:
   hookable@6.0.1: {}
 
   hookable@6.1.0: {}
+
+  html-to-image@1.11.13: {}
 
   html-void-elements@3.0.0: {}
 
