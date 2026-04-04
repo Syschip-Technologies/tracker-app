@@ -89,6 +89,10 @@ const journalCardStyle = computed<Record<string, string>>(() => {
     '--home-card-accent': journalAccent.value
   };
 });
+
+const handleMoodClick = (value: DayColor) => {
+  emit('selectMood', props.draftColor === value ? 'neutral' : value);
+};
 </script>
 
 <template>
@@ -127,7 +131,7 @@ const journalCardStyle = computed<Record<string, string>>(() => {
             size="sm"
             class="h-9 min-w-[5.9rem] justify-center rounded-full px-4 text-xs font-semibold leading-none transition-colors"
             :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
-            @click="emit('selectMood', option.value)"
+            @click="handleMoodClick(option.value)"
           >
             {{ option.label }}
           </UButton>
