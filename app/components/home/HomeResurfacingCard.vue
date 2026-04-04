@@ -613,7 +613,7 @@ watch(
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-5 py-4">
+                <div class="relative inline-flex max-w-full items-center justify-center px-7 py-5">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
                     viewBox="0 0 100 56"
@@ -628,24 +628,24 @@ watch(
                     </defs>
                     <g filter="url(#resurface-message-brush)">
                       <rect
-                        x="3"
-                        y="10"
-                        width="94"
-                        height="34"
-                        rx="17"
-                        style="fill: color-mix(in srgb, var(--resurface-accent) 62%, var(--ui-bg));"
+                        x="1.5"
+                        y="7"
+                        width="97"
+                        height="42"
+                        rx="21"
+                        style="fill: color-mix(in srgb, var(--resurface-accent) 68%, var(--ui-bg));"
                       />
                       <rect
-                        x="7"
-                        y="16"
-                        width="86"
-                        height="22"
-                        rx="11"
-                        style="fill: color-mix(in srgb, var(--resurface-accent) 78%, var(--ui-bg-elevated));"
+                        x="5"
+                        y="13"
+                        width="90"
+                        height="30"
+                        rx="15"
+                        style="fill: color-mix(in srgb, var(--resurface-accent) 84%, var(--ui-bg-elevated));"
                       />
                     </g>
                   </svg>
-                  <p class="relative whitespace-nowrap px-6 text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-semibold leading-none tracking-[-0.005em] text-[color:color-mix(in_srgb,var(--ui-text-highlighted)_96%,black)]">
+                  <p class="relative whitespace-nowrap px-6 text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-semibold leading-none tracking-[-0.005em] text-toned">
                     {{ habitAchievementMessage }}
                   </p>
                 </div>
