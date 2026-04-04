@@ -607,15 +607,17 @@ watch(
             </div>
 
             <div v-if="habitAchievementMessage" class="mx-auto max-w-[23rem] pt-2">
-              <div class="relative overflow-hidden rounded-2xl bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,var(--ui-bg-elevated))] px-4 py-3 shadow-[inset_0_1px_0_color-mix(in_srgb,white_10%,transparent)]">
-                <div class="pointer-events-none absolute inset-x-8 top-0 h-12 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_12%,transparent)] blur-2xl" />
-                <div class="relative">
-                  <div class="mx-auto flex w-fit items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_58%,var(--ui-text-muted))]">
-                    <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
-                    <span>Nice work!</span>
-                    <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
-                  </div>
-                  <p class="mt-2 px-1 text-[1.04rem] font-medium leading-[1.62] tracking-[-0.01em] text-[color:color-mix(in_srgb,var(--resurface-accent)_34%,var(--ui-text-toned))]">
+              <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
+                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
+                <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
+                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
+              </div>
+              <div class="flex justify-center overflow-hidden px-1">
+                <div class="relative inline-flex max-w-full items-center justify-center">
+                  <span class="pointer-events-none absolute inset-x-2 top-1/2 h-[2.15rem] -translate-y-1/2 rounded-[999px] bg-[color:color-mix(in_srgb,var(--resurface-accent)_10%,transparent)] blur-[2px]" />
+                  <span class="pointer-events-none absolute inset-x-0 top-1/2 h-[1.85rem] -translate-y-1/2 rotate-[-1.4deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--resurface-accent)_16%,transparent)]" />
+                  <span class="pointer-events-none absolute inset-x-1 top-1/2 h-[1.65rem] -translate-y-1/2 rotate-[1.1deg] rounded-[999px] bg-[color:color-mix(in_srgb,var(--resurface-accent)_11%,var(--ui-bg-elevated))]" />
+                  <p class="relative whitespace-nowrap px-4 text-center text-[clamp(0.82rem,1.1vw,0.98rem)] font-semibold leading-none tracking-[-0.01em] text-[color:color-mix(in_srgb,var(--resurface-accent)_34%,var(--ui-text-toned))]">
                     {{ habitAchievementMessage }}
                   </p>
                 </div>
