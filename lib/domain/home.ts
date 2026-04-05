@@ -50,14 +50,22 @@ export const homeActivePhaseSchema = z.object({
   label: z.string().min(1)
 });
 
-export const resurfacingSourceKindSchema = z.enum([
-  'journal-day',
-  'media-day',
-  'milestone-event',
-  'phase-start',
-  'phase-end',
-  'habit-milestone'
-]);
+const normalizeLegacyResurfacingSourceKind = (value: unknown) => {
+  if (value === 'milestone-event') return 'story-event';
+  return value;
+};
+
+export const resurfacingSourceKindSchema = z.preprocess(
+  normalizeLegacyResurfacingSourceKind,
+  z.enum([
+    'journal-day',
+    'media-day',
+    'story-event',
+    'phase-start',
+    'phase-end',
+    'habit-milestone'
+  ])
+);
 
 export const resurfacingLookbackKindSchema = z.enum([
   'recent-day',
@@ -72,13 +80,21 @@ export const resurfacingLookbackKindSchema = z.enum([
   'elapsed-anniversary'
 ]);
 
-export const resurfacingLayoutKindSchema = z.enum([
-  'photo-full-caption',
-  'photo-duo',
-  'text-feature',
-  'milestone-feature',
-  'habit-metric'
-]);
+const normalizeLegacyResurfacingLayoutKind = (value: unknown) => {
+  if (value === 'milestone-feature') return 'story-feature';
+  return value;
+};
+
+export const resurfacingLayoutKindSchema = z.preprocess(
+  normalizeLegacyResurfacingLayoutKind,
+  z.enum([
+    'photo-full-caption',
+    'photo-duo',
+    'text-feature',
+    'story-feature',
+    'habit-metric'
+  ])
+);
 
 export const resurfacingMediaSchema = z.object({
   mediaId: z.string().min(1),

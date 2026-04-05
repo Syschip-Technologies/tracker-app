@@ -7,7 +7,7 @@ import {
   type AnalyticsUserProperties
 } from '~~/lib/domain/analytics'
 import { getDb } from '~~/server/db/client'
-import { days, habits, milestoneEvents } from '~~/server/db/schema'
+import { days, habits, storyEvents } from '~~/server/db/schema'
 
 function dateKeyFromOffset(daysOffset: number) {
   const date = new Date()
@@ -128,12 +128,12 @@ export async function countHabitsForUser(userId: string) {
   return row?.count ?? 0
 }
 
-export async function countMilestoneEventsForUser(userId: string) {
+export async function countStoryEventsForUser(userId: string) {
   const db = getDb()
   const row = await db
     .select({ count: sql<number>`count(*)` })
-    .from(milestoneEvents)
-    .where(eq(milestoneEvents.userId, userId))
+    .from(storyEvents)
+    .where(eq(storyEvents.userId, userId))
     .get()
 
   return row?.count ?? 0
@@ -152,8 +152,8 @@ export async function getAnalyticsUserProperties(userId: string): Promise<Analyt
       .get(),
     db
       .select({ count: sql<number>`count(*)` })
-      .from(milestoneEvents)
-      .where(eq(milestoneEvents.userId, userId))
+      .from(storyEvents)
+      .where(eq(storyEvents.userId, userId))
       .get(),
     db
       .select({ count: sql<number>`count(*)` })

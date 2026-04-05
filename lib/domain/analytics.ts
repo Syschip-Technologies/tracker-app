@@ -22,7 +22,7 @@ export type AnalyticsUserProperties = Partial<{
   days_active_30d: number
 }>
 
-export type AnalyticsSource = 'confirm' | 'habits' | 'home' | 'journal' | 'milestones'
+export type AnalyticsSource = 'confirm' | 'habits' | 'home' | 'journal' | 'story'
 export type AnalyticsResurfacingLayout = ResurfacingCardPayload['layout']
 
 export type OnThisDayAnalyticsProperties = {

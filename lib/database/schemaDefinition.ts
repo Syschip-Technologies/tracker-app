@@ -32,7 +32,7 @@ export const expectedSchema = {
 	      PRIMARY KEY (user_id, id)
 	    )`
 	  },
-  milestone_phases: {
+  story_phases: {
     columns: [
       'id',
       'user_id',
@@ -45,7 +45,7 @@ export const expectedSchema = {
       'created_at',
       'updated_at'
     ],
-    createSql: `CREATE TABLE milestone_phases (
+    createSql: `CREATE TABLE story_phases (
       id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
@@ -59,7 +59,7 @@ export const expectedSchema = {
       PRIMARY KEY (user_id, id)
     )`
   },
-  milestone_events: {
+  story_events: {
     columns: [
       'id',
       'user_id',
@@ -71,7 +71,7 @@ export const expectedSchema = {
       'created_at',
       'updated_at'
     ],
-    createSql: `CREATE TABLE milestone_events (
+    createSql: `CREATE TABLE story_events (
       id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
@@ -82,10 +82,10 @@ export const expectedSchema = {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       PRIMARY KEY (user_id, id),
-      FOREIGN KEY (user_id, phase_id) REFERENCES milestone_phases(user_id, id) ON DELETE SET NULL
+      FOREIGN KEY (user_id, phase_id) REFERENCES story_phases(user_id, id) ON DELETE SET NULL
     )`
   },
-  milestone_plans: {
+  story_plans: {
     columns: [
       'id',
       'user_id',
@@ -97,7 +97,7 @@ export const expectedSchema = {
       'created_at',
       'updated_at'
     ],
-    createSql: `CREATE TABLE milestone_plans (
+    createSql: `CREATE TABLE story_plans (
       id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       title TEXT NOT NULL,
@@ -273,9 +273,9 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS home_resurfacing_seen',
   'DROP TABLE IF EXISTS home_resurfacing_history',
   'DROP TABLE IF EXISTS home_resurfacing_daily_cache',
-  'DROP TABLE IF EXISTS milestone_plans',
-  'DROP TABLE IF EXISTS milestone_events',
-  'DROP TABLE IF EXISTS milestone_phases',
+  'DROP TABLE IF EXISTS story_plans',
+  'DROP TABLE IF EXISTS story_events',
+  'DROP TABLE IF EXISTS story_phases',
   'DROP TABLE IF EXISTS habit_entries',
   'DROP TABLE IF EXISTS habit_config_versions',
   'DROP TABLE IF EXISTS day_habits',

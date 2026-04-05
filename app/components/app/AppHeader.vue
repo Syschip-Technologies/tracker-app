@@ -91,21 +91,21 @@ const knownViewLabels: Record<string, string> = {
   home: 'Home',
   journal: 'Journal',
   habits: 'Habits',
-  milestones: 'Milestones'
+  story: 'My Story'
 };
 
-const currentView = computed<'home' | 'journal' | 'habits' | 'milestones'>(() => {
+const currentView = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
   const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits'))  return 'habits';
-  if (p.startsWith('/app/milestones')) return 'milestones';
+  if (p.startsWith('/app/story')) return 'story';
   return 'home';
 });
 
-const milestonesPanelOpen = useState<boolean>('milestones.rightPanelOpen', () => true);
-const toggleMilestonesPanel = () => {
-  milestonesPanelOpen.value = !milestonesPanelOpen.value;
+const storyPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
+const toggleStoryPanel = () => {
+  storyPanelOpen.value = !storyPanelOpen.value;
 };
 
 const breadcrumbItems = computed(() => {
@@ -355,14 +355,14 @@ const journalControlsStyle = computed(() => ({
         </UButton>
 
         <UButton
-          v-if="currentView === 'milestones'"
+          v-if="currentView === 'story'"
           variant="ghost"
           color="neutral"
-          :icon="milestonesPanelOpen ? 'i-lucide-panel-right-close' : 'i-lucide-panel-right-open'"
+          :icon="storyPanelOpen ? 'i-lucide-panel-right-close' : 'i-lucide-panel-right-open'"
           size="sm"
           class="rounded-full"
-          :aria-label="milestonesPanelOpen ? 'Close milestones panel' : 'Open milestones panel'"
-          @click="toggleMilestonesPanel"
+          :aria-label="storyPanelOpen ? 'Close story panel' : 'Open story panel'"
+          @click="toggleStoryPanel"
         />
 
         <UPopover v-model:open="menuOpen" :content="{ side: 'bottom', align: 'end', sideOffset: 8 }">

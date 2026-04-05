@@ -17,11 +17,17 @@ import {
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
-const MILESTONES_SETUP_CACHE_KEY_PREFIX = 'tracker.milestones.setup.v1';
+const STORY_SETUP_CACHE_KEY_PREFIX = 'tracker.story.setup.v1';
+const LEGACY_STORY_SETUP_CACHE_KEY_PREFIX = 'tracker.milestones.setup.v1';
 
-const milestonesSetupKeyForUser = (userId: string | null | undefined) => {
+const storySetupKeyForUser = (userId: string | null | undefined) => {
   const safe = (userId && userId.trim().length > 0) ? userId.trim() : 'anon';
-  return `${MILESTONES_SETUP_CACHE_KEY_PREFIX}.${safe}`;
+  return `${STORY_SETUP_CACHE_KEY_PREFIX}.${safe}`;
+};
+
+const legacyStorySetupKeyForUser = (userId: string | null | undefined) => {
+  const safe = (userId && userId.trim().length > 0) ? userId.trim() : 'anon';
+  return `${LEGACY_STORY_SETUP_CACHE_KEY_PREFIX}.${safe}`;
 };
 
 const localCacheKeyForUser = (userId: string) => `${LOCAL_CACHE_KEY_PREFIX}.${userId}`;
@@ -104,52 +110,61 @@ const writeLocalCache = (
   }
 };
 
-const readMilestonesSetupCache = (
+const readStorySetupCache = (
   userId: string | null | undefined
-): Pick<UserPreferences, 'milestonesBirthDate' | 'milestonesExpectedLifespanYears' | 'milestonesTimeZone'> | null => {
+): Pick<UserPreferences, 'storyBirthDate' | 'storyExpectedLifespanYears' | 'storyTimeZone'> | null => {
   if (!import.meta.client) {
     return null;
   }
   try {
-    const raw = localStorage.getItem(milestonesSetupKeyForUser(userId))
-      ?? localStorage.getItem(milestonesSetupKeyForUser('anon'))
-      ?? localStorage.getItem(MILESTONES_SETUP_CACHE_KEY_PREFIX);
+    const raw = localStorage.getItem(storySetupKeyForUser(userId))
+      ?? localStorage.getItem(storySetupKeyForUser('anon'))
+      ?? localStorage.getItem(legacyStorySetupKeyForUser(userId))
+      ?? localStorage.getItem(legacyStorySetupKeyForUser('anon'))
+      ?? localStorage.getItem(STORY_SETUP_CACHE_KEY_PREFIX)
+      ?? localStorage.getItem(LEGACY_STORY_SETUP_CACHE_KEY_PREFIX);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { prefs?: unknown };
     const prefs = userPreferencesPatchSchema.parse(parsed.prefs ?? {});
-    if (!prefs.milestonesBirthDate) return null;
+    if (!prefs.storyBirthDate) return null;
     return {
-      milestonesBirthDate: prefs.milestonesBirthDate ?? null,
-      milestonesExpectedLifespanYears: typeof prefs.milestonesExpectedLifespanYears === 'number'
-        ? prefs.milestonesExpectedLifespanYears
+      storyBirthDate: prefs.storyBirthDate ?? null,
+      storyExpectedLifespanYears: typeof prefs.storyExpectedLifespanYears === 'number'
+        ? prefs.storyExpectedLifespanYears
         : 80,
-      milestonesTimeZone: prefs.milestonesTimeZone ?? null
+      storyTimeZone: prefs.storyTimeZone ?? null
     };
   } catch {
     return null;
   }
 };
 
-const writeMilestonesSetupCache = (userId: string | null | undefined, prefs: UserPreferences) => {
+const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPreferences) => {
   if (!import.meta.client) {
     return;
   }
   try {
-    const key = milestonesSetupKeyForUser(userId);
-    if (!prefs.milestonesBirthDate) {
+    const key = storySetupKeyForUser(userId);
+    if (!prefs.storyBirthDate) {
       localStorage.removeItem(key);
+      localStorage.removeItem(LEGACY_STORY_SETUP_CACHE_KEY_PREFIX);
+      localStorage.removeItem(legacyStorySetupKeyForUser(userId));
+      localStorage.removeItem(legacyStorySetupKeyForUser('anon'));
       return;
     }
     localStorage.setItem(
       key,
       JSON.stringify({
         prefs: {
-          milestonesBirthDate: prefs.milestonesBirthDate ?? null,
-          milestonesExpectedLifespanYears: prefs.milestonesExpectedLifespanYears,
-          milestonesTimeZone: prefs.milestonesTimeZone ?? null
+          storyBirthDate: prefs.storyBirthDate ?? null,
+          storyExpectedLifespanYears: prefs.storyExpectedLifespanYears,
+          storyTimeZone: prefs.storyTimeZone ?? null
         }
       })
     );
+    localStorage.removeItem(LEGACY_STORY_SETUP_CACHE_KEY_PREFIX);
+    localStorage.removeItem(legacyStorySetupKeyForUser(userId));
+    localStorage.removeItem(legacyStorySetupKeyForUser('anon'));
   } catch { /* ignore */ }
 };
 
@@ -395,15 +410,15 @@ export function useUserPreferences() {
         applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
       }
     }
-    // Always rehydrate milestones setup from local cache (demo mode + pre-auth),
-    // so refreshing the milestones view doesn't lose DOB/lifespan.
-    const milestonesSetup = readMilestonesSetupCache(authUserId.value ?? null);
-    if (milestonesSetup && !state.value.milestonesBirthDate) {
+    // Always rehydrate story setup from local cache (demo mode + pre-auth),
+    // so refreshing the story view doesn't lose DOB/lifespan.
+    const storySetup = readStorySetupCache(authUserId.value ?? null);
+    if (storySetup && !state.value.storyBirthDate) {
       state.value = {
         ...state.value,
-        milestonesBirthDate: milestonesSetup.milestonesBirthDate,
-        milestonesExpectedLifespanYears: Math.min(Math.max(40, Math.round(milestonesSetup.milestonesExpectedLifespanYears ?? 80)), 120),
-        milestonesTimeZone: milestonesSetup.milestonesTimeZone
+        storyBirthDate: storySetup.storyBirthDate,
+        storyExpectedLifespanYears: Math.min(Math.max(40, Math.round(storySetup.storyExpectedLifespanYears ?? 80)), 120),
+        storyTimeZone: storySetup.storyTimeZone
       };
     }
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
@@ -505,15 +520,15 @@ export function useUserPreferences() {
           return;
         }
 
-        // If the server already has a preferences row but milestones setup was only ever stored
-        // locally (older clients used an anon/local cache), backfill missing milestones fields
+        // If the server already has a preferences row but story setup was only ever stored
+        // locally (older clients used an anon/local cache), backfill missing story fields
         // without overriding any existing server values.
-        if (!response.prefs.milestonesBirthDate && state.value.milestonesBirthDate) {
+        if (!response.prefs.storyBirthDate && state.value.storyBirthDate) {
           const nextPrefs = userPreferencesSchema.parse({
             ...response.prefs,
-            milestonesBirthDate: state.value.milestonesBirthDate,
-            milestonesExpectedLifespanYears: state.value.milestonesExpectedLifespanYears,
-            milestonesTimeZone: state.value.milestonesTimeZone
+            storyBirthDate: state.value.storyBirthDate,
+            storyExpectedLifespanYears: state.value.storyExpectedLifespanYears,
+            storyTimeZone: state.value.storyTimeZone
           });
           applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
           await pushPreferences(state.value);
@@ -521,7 +536,7 @@ export function useUserPreferences() {
         }
 
         // First-time server bootstrap: if there's no server row yet but we have meaningful
-        // local state (e.g. milestones DOB set via local cache), persist it instead of
+        // local state (e.g. story DOB set via local cache), persist it instead of
         // overwriting with defaults.
         if (!response.updatedAt) {
           // Only after hydration/network: if there's no persisted preference yet, allow a
@@ -777,29 +792,29 @@ export function useUserPreferences() {
     return Math.min(Math.max(40, Math.round(value)), 120);
   };
 
-  const setMilestonesBirthDate = (value: string | null) => {
-    if (state.value.milestonesBirthDate === value) return;
-    state.value = { ...state.value, milestonesBirthDate: value };
-    writeMilestonesSetupCache(authUserId.value ?? null, state.value);
+  const setStoryBirthDate = (value: string | null) => {
+    if (state.value.storyBirthDate === value) return;
+    state.value = { ...state.value, storyBirthDate: value };
+    writeStorySetupCache(authUserId.value ?? null, state.value);
   };
 
-  const setMilestonesExpectedLifespanYears = (value: number) => {
+  const setStoryExpectedLifespanYears = (value: number) => {
     const next = clampLifespan(value);
-    if (state.value.milestonesExpectedLifespanYears === next) return;
-    state.value = { ...state.value, milestonesExpectedLifespanYears: next };
-    writeMilestonesSetupCache(authUserId.value ?? null, state.value);
+    if (state.value.storyExpectedLifespanYears === next) return;
+    state.value = { ...state.value, storyExpectedLifespanYears: next };
+    writeStorySetupCache(authUserId.value ?? null, state.value);
   };
 
-  const setMilestonesShowStats = (value: boolean) => {
-    if (state.value.milestonesShowStats === value) return;
-    state.value = { ...state.value, milestonesShowStats: value };
+  const setStoryShowStats = (value: boolean) => {
+    if (state.value.storyShowStats === value) return;
+    state.value = { ...state.value, storyShowStats: value };
   };
 
-  const setMilestonesTimeZone = (value: string | null) => {
+  const setStoryTimeZone = (value: string | null) => {
     const next = value && value.trim().length > 0 ? value.trim() : null;
-    if (state.value.milestonesTimeZone === next) return;
-    state.value = { ...state.value, milestonesTimeZone: next };
-    writeMilestonesSetupCache(authUserId.value ?? null, state.value);
+    if (state.value.storyTimeZone === next) return;
+    state.value = { ...state.value, storyTimeZone: next };
+    writeStorySetupCache(authUserId.value ?? null, state.value);
   };
 
   const setTheme = (value: ThemePreference) => {
@@ -973,10 +988,10 @@ export function useUserPreferences() {
     habitsSectionCollapse: computed(() => state.value.habitsSectionCollapse),
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
-    milestonesBirthDate: computed(() => state.value.milestonesBirthDate),
-    milestonesExpectedLifespanYears: computed(() => state.value.milestonesExpectedLifespanYears),
-    milestonesShowStats: computed(() => state.value.milestonesShowStats),
-    milestonesTimeZone: computed(() => state.value.milestonesTimeZone),
+    storyBirthDate: computed(() => state.value.storyBirthDate),
+    storyExpectedLifespanYears: computed(() => state.value.storyExpectedLifespanYears),
+    storyShowStats: computed(() => state.value.storyShowStats),
+    storyTimeZone: computed(() => state.value.storyTimeZone),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
     bodyFont: computed(() => state.value.bodyFont),
@@ -1002,10 +1017,10 @@ export function useUserPreferences() {
     setHabitsSectionCollapse,
     setHabitsShowStreakPill,
     setHabitsUsePartialFill,
-    setMilestonesBirthDate,
-    setMilestonesExpectedLifespanYears,
-    setMilestonesShowStats,
-    setMilestonesTimeZone,
+    setStoryBirthDate,
+    setStoryExpectedLifespanYears,
+    setStoryShowStats,
+    setStoryTimeZone,
     setTheme,
     setBodyFont,
     setTitleFont,

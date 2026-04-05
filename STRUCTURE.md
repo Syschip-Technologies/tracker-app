@@ -45,18 +45,19 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
   - Charts: `app/components/habits/HabitChartModal.vue`
   - Delete confirm: `app/components/habits/DeleteHabitConfirmModal.vue`
 
-### Milestones
-- `/app/milestones` → `app/pages/app/milestones.vue`
-  - Canvas: `app/components/milestones/MilestonesCanvas.vue`
-  - Right panel: `app/components/milestones/MilestonesRightPanel.vue`
-  - Modals: `app/components/milestones/{PhaseModal,EventModal,PlanModal}.vue`
+### My Story
+- `/app/story` → `app/pages/app/story.vue`
+  - Legacy redirect: `/app/milestones` → `app/pages/app/milestones.vue`
+  - Canvas: `app/components/story/StoryCanvas.vue`
+  - Right panel: `app/components/story/StoryRightPanel.vue`
+  - Modals: `app/components/story/{PhaseModal,EventModal,PlanModal}.vue`
 
 ## Preferences / UI state (client)
 
 - User preferences store: `app/composables/useUserPreferences.ts`
   - Most UI toggles (theme, journal layout, habits tile style, etc.) flow through here.
 - “Sticky” UI state typically uses `useState('<namespace>.<key>')`:
-  - Milestones panel open/width: `useState('milestones.rightPanelOpen')`, `useState('milestones.rightPanelWidthPx')`
+  - My Story panel open/width: `useState('story.rightPanelOpen')`, `useState('story.rightPanelWidthPx')`
   - Journal edit input: `useState('journal.editDayInput')`
 
 ## Server API (feature → endpoints)
@@ -70,9 +71,9 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
   - Entries → `server/api/habits/[id]/entries/*` + `server/api/habits/entries.post.ts`
   - Order → `server/api/habits/order.put.ts`
   - Chart metadata → `server/api/habits/[id]/chart-meta.get.ts`
-- Milestones
-  - Load → `server/api/milestones/index.get.ts`
-  - Create/update → `server/api/milestones/*/*`
+- My Story
+  - Load → `server/api/story/index.get.ts`
+  - Create/update → `server/api/story/*/*`
 - Preferences
   - `GET/PUT /api/preferences` → `server/api/preferences/index.{get,put}.ts`
 - Debug/dev
@@ -85,7 +86,7 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 - DB client: `server/db/client.ts`
 - Repositories:
   - Habits: `server/db/repositories/habits.ts`
-  - Milestones: `server/db/repositories/milestones.ts`
+  - My Story: `server/db/repositories/story.ts`
   - Preferences: `server/db/repositories/userPreferences.ts`
 - Migrations: `server/db/migrations/*.sql`
 

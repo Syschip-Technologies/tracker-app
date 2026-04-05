@@ -26,7 +26,27 @@ export const habitChartModalPreferenceSchema = z.object({
   showGoalLine: z.boolean().default(true)
 });
 
-export const userPreferencesSchema = z.object({
+const normalizeLegacyStoryPreferences = (raw: unknown) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const value = { ...(raw as Record<string, unknown>) };
+
+  if (value.storyBirthDate == null && value.milestonesBirthDate != null) {
+    value.storyBirthDate = value.milestonesBirthDate;
+  }
+  if (value.storyExpectedLifespanYears == null && value.milestonesExpectedLifespanYears != null) {
+    value.storyExpectedLifespanYears = value.milestonesExpectedLifespanYears;
+  }
+  if (value.storyShowStats == null && value.milestonesShowStats != null) {
+    value.storyShowStats = value.milestonesShowStats;
+  }
+  if (value.storyTimeZone == null && value.milestonesTimeZone != null) {
+    value.storyTimeZone = value.milestonesTimeZone;
+  }
+
+  return value;
+};
+
+const userPreferencesShape = z.object({
   journalLayout: journalLayoutSchema.default('calendar'),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
@@ -36,10 +56,10 @@ export const userPreferencesSchema = z.object({
   habitsSectionCollapse: z.boolean().default(false),
   habitsShowStreakPill: z.boolean().default(true),
   habitsUsePartialFill: z.boolean().default(true),
-  milestonesBirthDate: dateKeySchema.nullable().default(null),
-  milestonesExpectedLifespanYears: z.number().int().min(40).max(120).default(80),
-  milestonesShowStats: z.boolean().default(true),
-  milestonesTimeZone: z.string().min(1).max(64).nullable().default(null),
+  storyBirthDate: dateKeySchema.nullable().default(null),
+  storyExpectedLifespanYears: z.number().int().min(40).max(120).default(80),
+  storyShowStats: z.boolean().default(true),
+  storyTimeZone: z.string().min(1).max(64).nullable().default(null),
   sidebarPinned: z.boolean().default(true),
   theme: themePreferenceSchema.default('system'),
   bodyFont: bodyFontSchema.default('source-sans-3'),
@@ -53,7 +73,8 @@ export const userPreferencesSchema = z.object({
   demoInternalVersion: z.number().int().default(0)
 });
 
-export const userPreferencesPatchSchema = userPreferencesSchema.partial();
+export const userPreferencesSchema = z.preprocess(normalizeLegacyStoryPreferences, userPreferencesShape);
+export const userPreferencesPatchSchema = z.preprocess(normalizeLegacyStoryPreferences, userPreferencesShape.partial());
 
 export type ThemePreference = z.infer<typeof themePreferenceSchema>;
 export type ViewMode = z.infer<typeof viewModeSchema>;

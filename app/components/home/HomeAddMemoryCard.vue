@@ -57,7 +57,7 @@ const saveStatus = computed(() => {
             color="neutral"
             variant="ghost"
             size="xs"
-            aria-label="Open Milestones page"
+            aria-label="Open My Story page"
             @click="emit('openPage')"
           />
         </div>

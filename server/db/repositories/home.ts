@@ -19,9 +19,9 @@ import {
   type ResurfacingCandidate,
   type ResurfacingLookbackKind
 } from '~~/lib/domain/home';
-import type { MilestoneEvent, MilestonePhase } from '~~/lib/domain/milestones';
+import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
-import { listEvents, listPhases } from '~~/server/db/repositories/milestones';
+import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { getDb } from '../client';
 import {
   dayMedia,
@@ -403,7 +403,7 @@ function chooseDayLayout(source: DayMemorySource): ResurfacingCardPayload['layou
 function chooseMilestoneLayout(mediaItems: ResurfacingCardPayload['media']): ResurfacingCardPayload['layout'] {
   if (mediaItems.length >= 2) return 'photo-duo';
   if (mediaItems.length === 1) return 'photo-full-caption';
-  return 'milestone-feature';
+  return 'story-feature';
 }
 
 function buildResurfacingMediaItem(mediaId: string): ResurfacingMediaItem {
@@ -858,7 +858,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
     resurfacingKey: buildResurfacingKey(source.sourceId, lookbackKind, source.date, forDate),
-    sourceKind: 'milestone-event',
+    sourceKind: 'story-event',
     sourceId: source.sourceId,
     sourceDate: source.date,
     lookbackKind,
@@ -874,7 +874,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
 
   return {
     candidateKey: card.candidateKey,
-    sourceKind: 'milestone-event',
+    sourceKind: 'story-event',
     sourceId: source.sourceId,
     sourceDate: source.date,
     exactDate: lookbackKind === 'week-year' ? anniversaryInYear(source.date, parseDateKey(forDate).getFullYear()) : forDate,
@@ -901,7 +901,7 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
     snippet: null,
     longText: null,
     supportingText: narrative ? cleanSnippet(narrative, 120) : null,
-    layout: 'milestone-feature',
+    layout: 'story-feature',
     media: source.media
   });
 
@@ -1025,23 +1025,14 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
   return sources;
 }
 
-async function loadMilestoneEventMedia(userId: string, forDate: string): Promise<Map<string, ResurfacingCardPayload['media']>> {
+async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map<string, ResurfacingCardPayload['media']>> {
   const db = getDb();
-  const tableRows = await db.all(sql`
-    SELECT name
-    FROM sqlite_master
-    WHERE type = 'table' AND name = 'milestone_event_media'
-    LIMIT 1
-  `) as Array<{ name: string }>;
-
-  if (!tableRows.length) return new Map();
-
   const rows = await db.all(sql`
     SELECT
       mem.event_id as eventId,
       mem.media_id as mediaId
-    FROM milestone_event_media mem
-    INNER JOIN milestone_events e
+    FROM story_event_media mem
+    INNER JOIN story_events e
       ON e.user_id = mem.user_id
      AND e.id = mem.event_id
     WHERE mem.user_id = ${userId}
@@ -1094,7 +1085,7 @@ async function loadTodayJournalCard(userId: string, forDate: string): Promise<Ho
   });
 }
 
-function activePhaseForDate(phases: MilestonePhase[], forDate: string): HomeActivePhase | null {
+function activePhaseForDate(phases: StoryPhase[], forDate: string): HomeActivePhase | null {
   const active = phases
     .filter((phase) => phase.startDate <= forDate && (!phase.endDate || phase.endDate >= forDate))
     .sort((left, right) => right.startDate.localeCompare(left.startDate))[0];
@@ -1444,12 +1435,12 @@ async function selectResurfacingCard(
   userId: string,
   forDate: string,
   daySources: DayMemorySource[],
-  events: MilestoneEvent[],
-  phases: MilestonePhase[],
+  events: StoryEvent[],
+  phases: StoryPhase[],
   habits: Habit[],
   entriesByHabitId: Record<string, HabitEntry[]>
 ): Promise<ResurfacingCardPayload | null> {
-  const eventMediaById = await loadMilestoneEventMedia(userId, forDate);
+  const eventMediaById = await loadStoryEventMedia(userId, forDate);
   const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
     .filter((event) => event.eventDate < forDate)
@@ -1496,8 +1487,8 @@ async function selectResurfacingCard(
     return items;
   });
 
-  const habitMilestones = buildHabitMilestoneSources(habits, entriesByHabitId, forDate).filter((item) => item.date < forDate);
-  const recentHabitSeenKeys = habitMilestones
+  const habitMilestoneSources = buildHabitMilestoneSources(habits, entriesByHabitId, forDate).filter((item) => item.date < forDate);
+  const recentHabitSeenKeys = habitMilestoneSources
     .filter((source) => source.date === addDays(forDate, -2))
     .map((source) => buildResurfacingKey(source.sourceId, 'recent-day', source.date, addDays(source.date, 1)));
   const carryForwardSeenKeys = recentDailyCaches
@@ -1510,7 +1501,7 @@ async function selectResurfacingCard(
   );
 
   const reservationSourceIds = new Set<string>();
-  for (const source of [...daySources, ...eventSources, ...phaseSources, ...habitMilestones]) {
+  for (const source of [...daySources, ...eventSources, ...phaseSources, ...habitMilestoneSources]) {
     if (isFutureExactReservation(source.date, forDate)) reservationSourceIds.add(source.sourceId);
   }
 
@@ -1555,7 +1546,7 @@ async function selectResurfacingCard(
     }
   }
 
-  for (const source of habitMilestones) {
+  for (const source of habitMilestoneSources) {
     const recentHabitKey = buildResurfacingKey(source.sourceId, 'recent-day', source.date, addDays(source.date, 1));
     for (const lookbackKind of recentHabitLookbacksForSource(source.date, forDate, seenResurfacingKeys.has(recentHabitKey))) {
       candidates.push(buildHabitCandidate(source, forDate, lookbackKind, 'exact'));

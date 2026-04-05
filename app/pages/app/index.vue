@@ -26,7 +26,7 @@ const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
 const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay } = useJournalData();
-const { createEvent } = useMilestonesData();
+const { createEvent } = useStoryData();
 const { capture: captureAnalytics } = useAnalytics();
 const {
   setJournalDetailsDraft,
@@ -453,7 +453,7 @@ const openMemoryDetails = async () => {
   });
 
   await navigateTo({
-    path: '/app/milestones',
+    path: '/app/story',
     query: {
       compose: 'home',
       modal: 'event'
@@ -468,8 +468,8 @@ const openResurfacingSource = async (card: ResurfacingCardPayload) => {
     await navigateTo('/app/habits');
     return;
   }
-  if (card.sourceKind === 'milestone-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
-    await navigateTo('/app/milestones');
+  if (card.sourceKind === 'story-event' || card.sourceKind === 'phase-start' || card.sourceKind === 'phase-end') {
+    await navigateTo('/app/story');
     return;
   }
   await navigateTo({
@@ -555,7 +555,7 @@ const handleHabitDayOptimistic = () => {
             type="button"
             class="inline-flex h-9 items-center rounded-full border px-4 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
             :style="activePhaseStyle"
-            @click="goTo('/app/milestones')"
+            @click="goTo('/app/story')"
           >
             {{ homePayload.activePhase.title }}
           </button>
@@ -597,7 +597,7 @@ const handleHabitDayOptimistic = () => {
           @update:date-draft="memoryDateDraft = $event"
           @save="handleMemorySave"
           @add-details="openMemoryDetails"
-          @open-page="goTo('/app/milestones')"
+          @open-page="goTo('/app/story')"
         />
       </div>
 
@@ -631,7 +631,7 @@ const handleHabitDayOptimistic = () => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
-            @open-page="goTo('/app/milestones')"
+            @open-page="goTo('/app/story')"
           />
         </div>
 
@@ -685,7 +685,7 @@ const handleHabitDayOptimistic = () => {
             @update:date-draft="memoryDateDraft = $event"
             @save="handleMemorySave"
             @add-details="openMemoryDetails"
-            @open-page="goTo('/app/milestones')"
+            @open-page="goTo('/app/story')"
           />
         </div>
       </div>
