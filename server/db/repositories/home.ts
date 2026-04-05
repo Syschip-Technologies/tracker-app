@@ -185,6 +185,11 @@ function dayDistance(fromDate: string, toDate: string): number {
   return Math.round((to - from) / 86_400_000);
 }
 
+function isMissingResurfacingSeenTableError(error: unknown): boolean {
+  const message = String((error as { message?: string } | null)?.message ?? '');
+  return message.includes('no such table: home_resurfacing_seen');
+}
+
 function addDays(dateKeyValue: string, daysToAdd: number): string {
   const date = parseDateKey(dateKeyValue);
   date.setDate(date.getDate() + daysToAdd);
@@ -1149,65 +1154,75 @@ async function readResurfacingHistory(userId: string, sinceDate: string): Promis
 async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]): Promise<Set<string>> {
   if (!resurfacingKeys.length) return new Set();
 
-  const db = getDb();
-  const rows = await db
-    .select({ resurfacingKey: homeResurfacingSeen.resurfacingKey })
-    .from(homeResurfacingSeen)
-    .where(
-      and(
-        eq(homeResurfacingSeen.userId, userId),
-        inArray(homeResurfacingSeen.resurfacingKey, resurfacingKeys)
+  try {
+    const db = getDb();
+    const rows = await db
+      .select({ resurfacingKey: homeResurfacingSeen.resurfacingKey })
+      .from(homeResurfacingSeen)
+      .where(
+        and(
+          eq(homeResurfacingSeen.userId, userId),
+          inArray(homeResurfacingSeen.resurfacingKey, resurfacingKeys)
+        )
       )
-    )
-    .all() as Array<{ resurfacingKey: string }>;
+      .all() as Array<{ resurfacingKey: string }>;
 
-  return new Set(rows.map((row) => row.resurfacingKey));
+    return new Set(rows.map((row) => row.resurfacingKey));
+  } catch (error) {
+    if (isMissingResurfacingSeenTableError(error)) return new Set();
+    throw error;
+  }
 }
 
 export async function markResurfacingSeen(userId: string, marker: SeenMarker, forDate: string) {
-  const db = getDb();
-  const existing = await db
-    .select()
-    .from(homeResurfacingSeen)
-    .where(
-      and(
-        eq(homeResurfacingSeen.userId, userId),
-        eq(homeResurfacingSeen.resurfacingKey, marker.resurfacingKey)
-      )
-    )
-    .get() as SeenRow | undefined;
-
-  const nowIso = new Date().toISOString();
-  if (existing) {
-    await db.update(homeResurfacingSeen)
-      .set({
-        sourceKind: marker.sourceKind,
-        sourceId: marker.sourceId,
-        lastSeenDate: forDate,
-        lastSeenAt: nowIso
-      })
+  try {
+    const db = getDb();
+    const existing = await db
+      .select()
+      .from(homeResurfacingSeen)
       .where(
         and(
           eq(homeResurfacingSeen.userId, userId),
           eq(homeResurfacingSeen.resurfacingKey, marker.resurfacingKey)
         )
       )
-      .run();
-    return;
-  }
+      .get() as SeenRow | undefined;
 
-  await db.insert(homeResurfacingSeen)
-    .values({
-      userId,
-      resurfacingKey: marker.resurfacingKey,
-      sourceKind: marker.sourceKind,
-      sourceId: marker.sourceId,
-      firstSeenDate: forDate,
-      firstSeenAt: nowIso,
-      lastSeenDate: forDate,
-      lastSeenAt: nowIso
-    })
-    .run();
+    const nowIso = new Date().toISOString();
+    if (existing) {
+      await db.update(homeResurfacingSeen)
+        .set({
+          sourceKind: marker.sourceKind,
+          sourceId: marker.sourceId,
+          lastSeenDate: forDate,
+          lastSeenAt: nowIso
+        })
+        .where(
+          and(
+            eq(homeResurfacingSeen.userId, userId),
+            eq(homeResurfacingSeen.resurfacingKey, marker.resurfacingKey)
+          )
+        )
+        .run();
+      return;
+    }
+
+    await db.insert(homeResurfacingSeen)
+      .values({
+        userId,
+        resurfacingKey: marker.resurfacingKey,
+        sourceKind: marker.sourceKind,
+        sourceId: marker.sourceId,
+        firstSeenDate: forDate,
+        firstSeenAt: nowIso,
+        lastSeenDate: forDate,
+        lastSeenAt: nowIso
+      })
+      .run();
+  } catch (error) {
+    if (isMissingResurfacingSeenTableError(error)) return;
+    throw error;
+  }
 }
 
 async function writeDailyCache(userId: string, forDate: string, sourceHash: string, candidate: InternalCandidate | null) {
