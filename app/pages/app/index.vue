@@ -118,11 +118,20 @@ const activePhaseStyle = computed(() => {
 
 const persistedJournalSummary = computed(() => homePayload.value?.journal.summary ?? '');
 const persistedJournalColor = computed<DayColor>(() => homePayload.value?.journal.color ?? 'neutral');
+const persistedJournalHasDetails = computed(() => {
+  const journal = homePayload.value?.journal;
+  if (!journal) return false;
+  return journal.hasJournalEntry || journal.mediaCount > 0;
+});
 const isJournalDirty = computed(() =>
   summaryDraft.value !== persistedJournalSummary.value || moodDraft.value !== persistedJournalColor.value
 );
 const hasSavedJournalCardState = computed(() => {
-  return persistedJournalSummary.value.trim().length > 0 || persistedJournalColor.value !== 'neutral';
+  return (
+    persistedJournalSummary.value.trim().length > 0
+    || persistedJournalColor.value !== 'neutral'
+    || persistedJournalHasDetails.value
+  );
 });
 const canSaveJournalDraft = computed(() => {
   return summaryDraft.value.trim().length > 0 || moodDraft.value !== 'neutral';
