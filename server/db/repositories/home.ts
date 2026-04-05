@@ -66,7 +66,7 @@ const HOME_RESURFACING = {
   }
 } as const;
 
-const HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS = false;
+const HOME_RESURFACING_ENABLE_TEMPORARY_TEST_LOOKBACKS = true;
 const HOME_RESURFACING_MAX_SOURCE_MEDIA = 4;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
