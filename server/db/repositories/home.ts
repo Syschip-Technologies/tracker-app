@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
 import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
@@ -27,13 +27,14 @@ import {
   days,
   homeResurfacingDailyCache,
   homeResurfacingHistory,
+  homeResurfacingSeen,
   media
 } from '../schema';
 
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-04-04-habit-achievement-v8';
+const HOME_RESURFACING_CACHE_VERSION = '2026-04-05-seen-aware-v1';
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -43,7 +44,8 @@ const HOME_RESURFACING = {
   score: {
     recentDay: 128,
     recentTwoDays: 122,
-    recentThreeDays: 116,
+    carryForwardDay: 86,
+    carryForwardTwoDays: 80,
     exactYear: 110,
     exactHalfYear: 98,
     exactWeekTest: 92,
@@ -67,6 +69,7 @@ const HOME_RESURFACING_MAX_SOURCE_MEDIA = 4;
 
 type DailyCacheRow = InferSelectModel<typeof homeResurfacingDailyCache>;
 type HistoryRow = InferSelectModel<typeof homeResurfacingHistory>;
+type SeenRow = InferSelectModel<typeof homeResurfacingSeen>;
 type DayMemorySource = {
   sourceId: string;
   sourceKind: 'journal-day' | 'media-day';
@@ -128,7 +131,7 @@ const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
     'You\'re executing consistently. Change does not go unnoticed!'
   ],
   magnitude: [
-    'You\'re building leverage. The numbers reflect the focus!',
+    'You\'re building leverage. The numbers reflect your focus!',
     'Pat yourself on the back. You went above and beyond!',
     'Peak output. You set a formidable standard here!'
   ],
@@ -145,6 +148,13 @@ type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
 
 type InternalCandidate = ResurfacingCandidate & {
   exactness: 'exact' | 'non-exact';
+  historyPenaltyExempt?: boolean;
+};
+
+type SeenMarker = {
+  resurfacingKey: string;
+  sourceKind: ResurfacingCardPayload['sourceKind'];
+  sourceId: string;
 };
 
 function todayKey(): string {
@@ -167,6 +177,12 @@ function formatDateKey(date: Date): string {
     String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0')
   ].join('-');
+}
+
+function dayDistance(fromDate: string, toDate: string): number {
+  const from = parseDateKey(fromDate).getTime();
+  const to = parseDateKey(toDate).getTime();
+  return Math.round((to - from) / 86_400_000);
 }
 
 function addDays(dateKeyValue: string, daysToAdd: number): string {
@@ -307,6 +323,27 @@ function lookbackBadge(lookbackKind: ResurfacingLookbackKind, sourceDate: string
     return `${yearsAgo} year${yearsAgo === 1 ? '' : 's'} since`;
   }
   return `${yearsAgo} year${yearsAgo === 1 ? '' : 's'} ago`;
+}
+
+function buildResurfacingKey(sourceId: string, lookbackKind: ResurfacingLookbackKind, sourceDate: string, forDate: string): string {
+  if (lookbackKind === 'recent-day' || lookbackKind === 'recent-two-days' || lookbackKind === 'recent-three-days') {
+    return `${sourceId}:recent:${sourceDate}`;
+  }
+
+  if (lookbackKind === 'week-year') {
+    return `${sourceId}:week-year:${startOfWeek(forDate)}`;
+  }
+
+  if (lookbackKind === 'exact-half-year') {
+    return `${sourceId}:exact-half-year:${addMonths(sourceDate, 6)}`;
+  }
+
+  if (lookbackKind === 'exact-year' || lookbackKind === 'elapsed-anniversary') {
+    const yearDate = anniversaryInYear(sourceDate, parseDateKey(forDate).getFullYear());
+    return `${sourceId}:exact-year:${yearDate}`;
+  }
+
+  return `${sourceId}:${lookbackKind}:${forDate}`;
 }
 
 function isWithinInclusiveRange(dateKeyValue: string, start: string, end: string): boolean {
@@ -572,10 +609,9 @@ function isMajorHabitMilestone(source: HabitMilestoneSource): boolean {
   return source.threshold >= 100;
 }
 
-function recentHabitLookbacksForSource(sourceDate: string, forDate: string): ResurfacingLookbackKind[] {
+function recentHabitLookbacksForSource(sourceDate: string, forDate: string, hasBeenSeen: boolean): ResurfacingLookbackKind[] {
   if (sourceDate === addDays(forDate, -1)) return ['recent-day'];
-  if (sourceDate === addDays(forDate, -2)) return ['recent-two-days'];
-  if (sourceDate === addDays(forDate, -3)) return ['recent-three-days'];
+  if (sourceDate === addDays(forDate, -2) && !hasBeenSeen) return ['recent-two-days'];
   return [];
 }
 
@@ -616,6 +652,7 @@ function buildJournalCandidate(source: DayMemorySource, forDate: string, lookbac
 
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
+    resurfacingKey: buildResurfacingKey(source.sourceId, lookbackKind, source.date, forDate),
     sourceKind: source.sourceKind,
     sourceId: source.sourceId,
     sourceDate: source.date,
@@ -651,6 +688,7 @@ function buildEventCandidate(source: EventSource, forDate: string, lookbackKind:
 
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
+    resurfacingKey: buildResurfacingKey(source.sourceId, lookbackKind, source.date, forDate),
     sourceKind: 'milestone-event',
     sourceId: source.sourceId,
     sourceDate: source.date,
@@ -683,6 +721,7 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
   const narrative = trimText(source.description);
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
+    resurfacingKey: buildResurfacingKey(source.sourceId, lookbackKind, source.date, forDate),
     sourceKind: source.kind,
     sourceId: source.sourceId,
     sourceDate: source.date,
@@ -714,6 +753,7 @@ function buildPhaseCandidate(source: PhaseBoundarySource, forDate: string, lookb
 function buildHabitCandidate(source: HabitMilestoneSource, forDate: string, lookbackKind: ResurfacingLookbackKind, exactness: 'exact' | 'non-exact'): InternalCandidate {
   const card = resurfacingCardPayloadSchema.parse({
     candidateKey: `${source.sourceId}:${lookbackKind}:${forDate}`,
+    resurfacingKey: buildResurfacingKey(source.sourceId, lookbackKind, source.date, forDate),
     sourceKind: 'habit-milestone',
     sourceId: source.sourceId,
     sourceDate: source.date,
@@ -961,6 +1001,7 @@ function applyHistoryPenalties(candidates: InternalCandidate[], history: History
   const recentHistory = history.filter((row) => row.shownDate >= historyCutoff);
 
   return candidates.map((candidate) => {
+    if (candidate.historyPenaltyExempt) return candidate;
     if (candidate.exactness === 'exact') return candidate;
 
     let penalty = 0;
@@ -974,6 +1015,72 @@ function applyHistoryPenalties(candidates: InternalCandidate[], history: History
       score: candidate.score - penalty
     };
   });
+}
+
+function parseCachedResurfacingPayload(payloadJson: string | null): ResurfacingCardPayload | null {
+  if (!payloadJson) return null;
+  try {
+    const parsed = resurfacingCardPayloadSchema.safeParse(JSON.parse(payloadJson));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildCarryForwardCandidate(
+  payload: ResurfacingCardPayload,
+  shownDate: string,
+  forDate: string
+): InternalCandidate | null {
+  if (payload.sourceKind === 'habit-milestone') return null;
+
+  const daysSinceShown = dayDistance(shownDate, forDate);
+  if (daysSinceShown < 1 || daysSinceShown > 2) return null;
+
+  const score = daysSinceShown === 1
+    ? HOME_RESURFACING.score.carryForwardDay
+    : HOME_RESURFACING.score.carryForwardTwoDays;
+
+  const candidateKey = `${payload.resurfacingKey}:carry:${forDate}`;
+  const carriedCard = resurfacingCardPayloadSchema.parse({
+    ...payload,
+    candidateKey
+  });
+
+  return {
+    candidateKey,
+    sourceKind: carriedCard.sourceKind,
+    sourceId: carriedCard.sourceId,
+    sourceDate: carriedCard.sourceDate,
+    exactDate: null,
+    lookbackKind: carriedCard.lookbackKind,
+    score,
+    sourceHash: hashValue([payload.resurfacingKey, shownDate, forDate, 'carry-forward']),
+    card: carriedCard,
+    exactness: 'non-exact',
+    historyPenaltyExempt: true
+  };
+}
+
+function buildCarryForwardCandidates(recentCaches: DailyCacheRow[], forDate: string, seenKeys: Set<string>): InternalCandidate[] {
+  const candidates: InternalCandidate[] = [];
+  const seenCandidateKeys = new Set<string>();
+
+  for (const row of recentCaches) {
+    if (row.empty) continue;
+    const payload = parseCachedResurfacingPayload(row.payloadJson);
+    if (!payload || payload.sourceKind === 'habit-milestone') continue;
+    if (!payload.resurfacingKey || seenKeys.has(payload.resurfacingKey)) continue;
+    if (seenCandidateKeys.has(payload.resurfacingKey)) continue;
+
+    const candidate = buildCarryForwardCandidate(payload, row.forDate, forDate);
+    if (!candidate) continue;
+
+    seenCandidateKeys.add(payload.resurfacingKey);
+    candidates.push(candidate);
+  }
+
+  return candidates;
 }
 
 function compareCandidates(left: InternalCandidate, right: InternalCandidate): number {
@@ -991,6 +1098,7 @@ function buildSourceHash(candidates: InternalCandidate[]): string {
           candidate.sourceId,
           candidate.lookbackKind,
           candidate.sourceHash,
+          candidate.card.resurfacingKey,
           candidate.card.layout,
           candidate.card.headline,
           candidate.card.snippet,
@@ -1012,6 +1120,22 @@ async function readDailyCache(userId: string, forDate: string): Promise<DailyCac
   return row ?? null;
 }
 
+async function readRecentDailyCaches(userId: string, fromDate: string, toDateExclusive: string): Promise<DailyCacheRow[]> {
+  const db = getDb();
+  return await db
+    .select()
+    .from(homeResurfacingDailyCache)
+    .where(
+      and(
+        eq(homeResurfacingDailyCache.userId, userId),
+        gte(homeResurfacingDailyCache.forDate, fromDate),
+        lt(homeResurfacingDailyCache.forDate, toDateExclusive)
+      )
+    )
+    .orderBy(desc(homeResurfacingDailyCache.forDate))
+    .all() as DailyCacheRow[];
+}
+
 async function readResurfacingHistory(userId: string, sinceDate: string): Promise<HistoryRow[]> {
   const db = getDb();
   return await db
@@ -1020,6 +1144,70 @@ async function readResurfacingHistory(userId: string, sinceDate: string): Promis
     .where(and(eq(homeResurfacingHistory.userId, userId), gte(homeResurfacingHistory.shownDate, sinceDate)))
     .orderBy(desc(homeResurfacingHistory.shownDate))
     .all() as HistoryRow[];
+}
+
+async function readSeenResurfacingKeys(userId: string, resurfacingKeys: string[]): Promise<Set<string>> {
+  if (!resurfacingKeys.length) return new Set();
+
+  const db = getDb();
+  const rows = await db
+    .select({ resurfacingKey: homeResurfacingSeen.resurfacingKey })
+    .from(homeResurfacingSeen)
+    .where(
+      and(
+        eq(homeResurfacingSeen.userId, userId),
+        inArray(homeResurfacingSeen.resurfacingKey, resurfacingKeys)
+      )
+    )
+    .all() as Array<{ resurfacingKey: string }>;
+
+  return new Set(rows.map((row) => row.resurfacingKey));
+}
+
+export async function markResurfacingSeen(userId: string, marker: SeenMarker, forDate: string) {
+  const db = getDb();
+  const existing = await db
+    .select()
+    .from(homeResurfacingSeen)
+    .where(
+      and(
+        eq(homeResurfacingSeen.userId, userId),
+        eq(homeResurfacingSeen.resurfacingKey, marker.resurfacingKey)
+      )
+    )
+    .get() as SeenRow | undefined;
+
+  const nowIso = new Date().toISOString();
+  if (existing) {
+    await db.update(homeResurfacingSeen)
+      .set({
+        sourceKind: marker.sourceKind,
+        sourceId: marker.sourceId,
+        lastSeenDate: forDate,
+        lastSeenAt: nowIso
+      })
+      .where(
+        and(
+          eq(homeResurfacingSeen.userId, userId),
+          eq(homeResurfacingSeen.resurfacingKey, marker.resurfacingKey)
+        )
+      )
+      .run();
+    return;
+  }
+
+  await db.insert(homeResurfacingSeen)
+    .values({
+      userId,
+      resurfacingKey: marker.resurfacingKey,
+      sourceKind: marker.sourceKind,
+      sourceId: marker.sourceId,
+      firstSeenDate: forDate,
+      firstSeenAt: nowIso,
+      lastSeenDate: forDate,
+      lastSeenAt: nowIso
+    })
+    .run();
 }
 
 async function writeDailyCache(userId: string, forDate: string, sourceHash: string, candidate: InternalCandidate | null) {
@@ -1083,6 +1271,7 @@ async function selectResurfacingCard(
   entriesByHabitId: Record<string, HabitEntry[]>
 ): Promise<ResurfacingCardPayload | null> {
   const eventMediaById = await loadMilestoneEventMedia(userId, forDate);
+  const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
     .filter((event) => event.eventDate < forDate)
     .map((event) => ({
@@ -1129,6 +1318,17 @@ async function selectResurfacingCard(
   });
 
   const habitMilestones = buildHabitMilestoneSources(habits, entriesByHabitId).filter((item) => item.date < forDate);
+  const recentHabitSeenKeys = habitMilestones
+    .filter((source) => source.date === addDays(forDate, -2))
+    .map((source) => buildResurfacingKey(source.sourceId, 'recent-day', source.date, addDays(source.date, 1)));
+  const carryForwardSeenKeys = recentDailyCaches
+    .map((row) => parseCachedResurfacingPayload(row.payloadJson))
+    .filter((payload): payload is ResurfacingCardPayload => Boolean(payload?.resurfacingKey))
+    .map((payload) => payload.resurfacingKey);
+  const seenResurfacingKeys = await readSeenResurfacingKeys(
+    userId,
+    Array.from(new Set([...recentHabitSeenKeys, ...carryForwardSeenKeys]))
+  );
 
   const reservationSourceIds = new Set<string>();
   for (const source of [...daySources, ...eventSources, ...phaseSources, ...habitMilestones]) {
@@ -1177,7 +1377,8 @@ async function selectResurfacingCard(
   }
 
   for (const source of habitMilestones) {
-    for (const lookbackKind of recentHabitLookbacksForSource(source.date, forDate)) {
+    const recentHabitKey = buildResurfacingKey(source.sourceId, 'recent-day', source.date, addDays(source.date, 1));
+    for (const lookbackKind of recentHabitLookbacksForSource(source.date, forDate, seenResurfacingKeys.has(recentHabitKey))) {
       candidates.push(buildHabitCandidate(source, forDate, lookbackKind, 'exact'));
     }
     for (const lookbackKind of exactLookbacksForSource(source.date, forDate)) {
@@ -1187,12 +1388,15 @@ async function selectResurfacingCard(
     }
   }
 
+  candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys));
+
   const sourceHash = buildSourceHash(candidates);
   const cached = await readDailyCache(userId, forDate);
   if (cached && cached.sourceHash === sourceHash) {
     if (cached.empty) return null;
-    if (cached.payloadJson) {
-      return resurfacingCardPayloadSchema.parse(JSON.parse(cached.payloadJson));
+    const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
+    if (cachedPayload) {
+      return cachedPayload;
     }
   }
 

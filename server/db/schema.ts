@@ -218,6 +218,20 @@ export const homeResurfacingHistory = sqliteTable('home_resurfacing_history', {
   candidateIdx: index('idx_home_resurfacing_history_candidate').on(table.userId, table.candidateKey, table.createdAt)
 }));
 
+export const homeResurfacingSeen = sqliteTable('home_resurfacing_seen', {
+  userId: text('user_id').notNull(),
+  resurfacingKey: text('resurfacing_key').notNull(),
+  sourceKind: text('source_kind').notNull(),
+  sourceId: text('source_id').notNull(),
+  firstSeenDate: text('first_seen_date').notNull(),
+  firstSeenAt: text('first_seen_at').notNull(),
+  lastSeenDate: text('last_seen_date').notNull(),
+  lastSeenAt: text('last_seen_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.resurfacingKey] }),
+  sourceIdx: index('idx_home_resurfacing_seen_source').on(table.userId, table.sourceKind, table.sourceId)
+}));
+
 // Backward compatibility: older API endpoints still reference "bucket items".
 // TODO: remove once UI + endpoints are fully migrated to plans.
 export const milestoneBucketItems = milestonePlans;

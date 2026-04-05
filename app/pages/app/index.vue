@@ -193,6 +193,7 @@ const hasDueTodayHabits = computed(() => (homePayload.value?.habits.dueTodayCoun
 const showBottomHabitsRow = computed(() => hasHabits.value && !hasDueTodayHabits.value);
 const showWideJournal = computed(() => !hasResurfacing.value);
 const viewedResurfacingCandidateKeys = new Set<string>();
+const markedSeenResurfacingCandidateKeys = new Set<string>();
 
 const formatCadenceUnit = (unit: string, interval: number): string => {
   const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
@@ -399,18 +400,29 @@ const handleMemorySave = async () => {
   }
 };
 
-watch(
-  () => homePayload.value?.resurfacing,
-  (resurfacingCard) => {
-    if (!resurfacingCard || viewedResurfacingCandidateKeys.has(resurfacingCard.candidateKey)) {
-      return;
-    }
+async function handleResurfacingSeen(card: ResurfacingCardPayload) {
+  if (markedSeenResurfacingCandidateKeys.has(card.candidateKey)) return;
+  markedSeenResurfacingCandidateKeys.add(card.candidateKey);
 
-    viewedResurfacingCandidateKeys.add(resurfacingCard.candidateKey);
-    captureAnalytics('on_this_day_viewed', toOnThisDayAnalyticsProperties(resurfacingCard));
-  },
-  { immediate: true }
-);
+  if (!viewedResurfacingCandidateKeys.has(card.candidateKey)) {
+    viewedResurfacingCandidateKeys.add(card.candidateKey);
+    captureAnalytics('on_this_day_viewed', toOnThisDayAnalyticsProperties(card));
+  }
+
+  try {
+    await $fetch('/api/home/resurfacing/seen', {
+      method: 'POST',
+      body: {
+        resurfacingKey: card.resurfacingKey,
+        sourceKind: card.sourceKind,
+        sourceId: card.sourceId,
+        forDate: homePayload.value?.forDate ?? todayKey
+      }
+    });
+  } catch {
+    markedSeenResurfacingCandidateKeys.delete(card.candidateKey);
+  }
+}
 
 watch([memoryTitleDraft, memoryDateDraft], () => {
   if (isMemoryDirty.value) {
@@ -599,6 +611,7 @@ const handleHabitDayOptimistic = () => {
           <HomeResurfacingCard
             :card="homePayload.resurfacing!"
             @open-source="openResurfacingSource"
+            @seen="handleResurfacingSeen"
           />
           <HomeAddMemoryCard
             :title-draft="memoryTitleDraft"
@@ -651,6 +664,7 @@ const handleHabitDayOptimistic = () => {
             v-if="homePayload.resurfacing"
             :card="homePayload.resurfacing"
             @open-source="openResurfacingSource"
+            @seen="handleResurfacingSeen"
           />
 
           <HomeAddMemoryCard
