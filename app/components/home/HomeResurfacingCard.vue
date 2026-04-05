@@ -734,7 +734,7 @@ watch(
               </div>
 
               <p v-if="habitAchievementContext" class="mx-auto max-w-[24rem] text-[1.12rem] leading-[1.5] text-toned">
-                completed in your
+                in your
                 <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
                   {{ habitAchievementContext }}
                 </span>
