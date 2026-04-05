@@ -1,6 +1,12 @@
 import type { FetchOptions } from 'ofetch'
 import type { AppData, DayEntry } from '~~/lib/domain/appData'
 import type { HabitCreateInput, Habit } from '~~/lib/domain/habits'
+import {
+  loadDemoHabitsOverlay,
+  loadDemoJournalOverlay,
+  saveDemoHabitsOverlay,
+  saveDemoJournalOverlay
+} from '~~/app/utils/demoClient'
 
 export default defineNuxtPlugin(() => {
   if (import.meta.server) return;
@@ -9,9 +15,9 @@ export default defineNuxtPlugin(() => {
   const originalFetch = nuxtApp.$fetch as typeof $fetch
 
   const journalBase = useState<AppData | null>('demo:journal-base', () => null)
-  const journalOverlay = useState<Record<string, DayEntry | null>>('demo:journal-overlay', () => ({}))
+  const journalOverlay = useState<Record<string, DayEntry | null>>('demo:journal-overlay', loadDemoJournalOverlay)
   const habitsBase = useState<Habit[] | null>('demo:habits-base', () => null)
-  const habitsOverlay = useState<{ added: Habit[]; removed: string[] }>('demo:habits-overlay', () => ({ added: [], removed: [] }))
+  const habitsOverlay = useState<{ added: Habit[]; removed: string[] }>('demo:habits-overlay', loadDemoHabitsOverlay)
   const user = useSupabaseUser()
 
   const exitDemoLocally = async () => {
@@ -130,7 +136,7 @@ export default defineNuxtPlugin(() => {
       updatedEntry.completedHabits.length > 0 ||
       updatedEntry.color !== 'neutral'
 
-    if (!hasContent) {
+      if (!hasContent) {
       const existsInBase = journalBase.value?.days.some(day => day.date === dateKey)
       if (existsInBase) {
         journalOverlay.value = { ...journalOverlay.value, [dateKey]: null }
@@ -138,10 +144,12 @@ export default defineNuxtPlugin(() => {
         const { [dateKey]: _removed, ...rest } = journalOverlay.value
         journalOverlay.value = rest
       }
+      saveDemoJournalOverlay(journalOverlay.value)
       return null
     }
 
     journalOverlay.value = { ...journalOverlay.value, [dateKey]: updatedEntry }
+    saveDemoJournalOverlay(journalOverlay.value)
     return updatedEntry
   }
 
@@ -153,6 +161,7 @@ export default defineNuxtPlugin(() => {
       added: [...filteredAdded, habit],
       removed: overlay.removed.filter(id => id !== habit.id)
     }
+    saveDemoHabitsOverlay(habitsOverlay.value)
     return habit
   }
 
@@ -162,6 +171,7 @@ export default defineNuxtPlugin(() => {
     const addedWithout = overlay.added.filter(habit => habit.id !== habitId)
     const removed = overlay.removed.includes(habitId) ? overlay.removed : [...overlay.removed, habitId]
     habitsOverlay.value = { added: addedWithout, removed }
+    saveDemoHabitsOverlay(habitsOverlay.value)
     return { ok: true }
   }
 
