@@ -132,7 +132,7 @@ export const dayMedia = sqliteTable('day_media', {
   daySortIdx: index('idx_day_media_day_sort').on(table.userId, table.dayDate, table.sortOrder, table.createdAt)
 }));
 
-export const milestonePhases = sqliteTable('milestone_phases', {
+export const storyPhases = sqliteTable('story_phases', {
   id: text('id').notNull(),
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
@@ -145,11 +145,11 @@ export const milestonePhases = sqliteTable('milestone_phases', {
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.id] }),
-  userStartDateIdx: index('idx_milestone_phases_user_start_date').on(table.userId, table.startDate),
-  userSortOrderIdx: index('idx_milestone_phases_user_sort_order').on(table.userId, table.sortOrder)
+  userStartDateIdx: index('idx_story_phases_user_start_date').on(table.userId, table.startDate),
+  userSortOrderIdx: index('idx_story_phases_user_sort_order').on(table.userId, table.sortOrder)
 }));
 
-export const milestoneEvents = sqliteTable('milestone_events', {
+export const storyEvents = sqliteTable('story_events', {
   id: text('id').notNull(),
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
@@ -163,14 +163,14 @@ export const milestoneEvents = sqliteTable('milestone_events', {
   pk: primaryKey({ columns: [table.userId, table.id] }),
   fkPhase: foreignKey(() => ({
     columns: [table.userId, table.phaseId],
-    foreignColumns: [milestonePhases.userId, milestonePhases.id],
-    name: 'fk_milestone_events_phase'
+    foreignColumns: [storyPhases.userId, storyPhases.id],
+    name: 'fk_story_events_phase'
   })).onDelete('set null'),
-  userEventDateIdx: index('idx_milestone_events_user_event_date').on(table.userId, table.eventDate),
-  userPhaseIdx: index('idx_milestone_events_user_phase_id').on(table.userId, table.phaseId)
+  userEventDateIdx: index('idx_story_events_user_event_date').on(table.userId, table.eventDate),
+  userPhaseIdx: index('idx_story_events_user_phase_id').on(table.userId, table.phaseId)
 }));
 
-export const milestonePlans = sqliteTable('milestone_plans', {
+export const storyPlans = sqliteTable('story_plans', {
   id: text('id').notNull(),
   userId: text('user_id').notNull(),
   title: text('title').notNull(),
@@ -182,8 +182,8 @@ export const milestonePlans = sqliteTable('milestone_plans', {
   updatedAt: text('updated_at').notNull()
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.id] }),
-  userTargetDateIdx: index('idx_milestone_plans_user_target_date').on(table.userId, table.targetDate),
-  userStatusIdx: index('idx_milestone_plans_user_status').on(table.userId, table.status)
+  userTargetDateIdx: index('idx_story_plans_user_target_date').on(table.userId, table.targetDate),
+  userStatusIdx: index('idx_story_plans_user_status').on(table.userId, table.status)
 }));
 
 export const homeResurfacingDailyCache = sqliteTable('home_resurfacing_daily_cache', {
@@ -234,7 +234,7 @@ export const homeResurfacingSeen = sqliteTable('home_resurfacing_seen', {
 
 // Backward compatibility: older API endpoints still reference "bucket items".
 // TODO: remove once UI + endpoints are fully migrated to plans.
-export const milestoneBucketItems = milestonePlans;
+export const storyBucketItems = storyPlans;
 
 export const habitsRelations = relations(habits, ({ many }) => ({
   completedOn: many(dayHabits),

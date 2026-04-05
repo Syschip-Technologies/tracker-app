@@ -4,11 +4,11 @@ definePageMeta({ layout: 'landing', ssr: true });
 // Use global color mode so theme-aware accents work with the main toggle
 const colorMode = useColorMode()
 
-const slides = ['Journal', 'Habits', 'Timeline']
+const slides = ['Journal', 'Habits', 'My Story']
 const carouselIndex = ref<number>(0)
 
 // Rotating word in headline
-const rotatingWords = ['Life', 'Habits', 'Journal', 'Milestones'] as const
+const rotatingWords = ['Life', 'Habits', 'Journal', 'My Story'] as const
 const wordIndex = ref(0)
 const currentWord = computed(() => rotatingWords[wordIndex.value])
 const wordColor = computed(() => {
@@ -59,7 +59,7 @@ const features = [
               </Transition>
             </span>
           </h1>
-          <p class="text-muted mt-4 max-w-prose">A beautifully crafted tracker for what matters - habits, milestones, journal entries and more.</p>
+          <p class="text-muted mt-4 max-w-prose">A beautifully crafted tracker for what matters — habits, My Story, journal entries, and more.</p>
           <div class="mt-6 flex gap-3">
             <UButton color="primary" variant="solid" size="md" to="/login">Start Free</UButton>
             <UButton color="primary" variant="soft" size="md" to="/pricing">Browse Plans</UButton>
@@ -88,7 +88,7 @@ const features = [
               <template #default="{ item }">
                 <div class="aspect-[16/10] bg-default/40 grid place-items-center text-muted">
                   <div class="text-center">
-                    <UIcon :name="item === 'Journal' ? 'i-lucide-notebook-pen' : item === 'Habits' ? 'i-lucide-check-square' : 'i-lucide-timer'" class="h-8 w-8 mb-3" />
+                    <UIcon :name="item === 'Journal' ? 'i-lucide-notebook-pen' : item === 'Habits' ? 'i-lucide-check-square' : 'i-lucide-flag'" class="h-8 w-8 mb-3" />
                     <p class="text-sm">Screenshot placeholder — {{ item }}</p>
                   </div>
                 </div>

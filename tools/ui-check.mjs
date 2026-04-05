@@ -156,7 +156,7 @@ async function main() {
 
     // 3) Switch views.
     await tryClickNav(page, 'Habits', /\/app\/habits/);
-    await tryClickNav(page, 'Milestones', /\/app\/milestones/);
+    await tryClickNav(page, 'My Story', /\/app\/story/);
     await tryClickNav(page, 'Journal', /\/app\/journal/);
 
     // 4) Open a modal (Journal Search).

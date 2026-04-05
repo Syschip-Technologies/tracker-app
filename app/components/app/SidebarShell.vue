@@ -162,12 +162,12 @@ watch(anyPopoverOpen, (isOpen) => {
 });
 
 // View navigation and active state
-const current = computed<'home' | 'journal' | 'habits' | 'milestones'>(() => {
+const current = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
   const p = route.path || '';
   if (p === '/app' || p === '/app/') return 'home';
   if (p.startsWith('/app/journal')) return 'journal';
   if (p.startsWith('/app/habits')) return 'habits';
-  if (p.startsWith('/app/milestones')) return 'milestones';
+  if (p.startsWith('/app/story')) return 'story';
   return 'home';
 });
 
@@ -402,15 +402,15 @@ watch(sidebarWidth, () => {
             color="neutral"
             :class="viewButtonClass"
             size="md"
-            to="/app/milestones"
+            to="/app/story"
             class="rounded-md"
-            data-view="milestones"
-            :data-active="activeView === 'milestones' ? 'true' : 'false'"
-            @click="pendingView='milestones'"
+            data-view="story"
+            :data-active="activeView === 'story' ? 'true' : 'false'"
+            @click="pendingView='story'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
               <UIcon name="i-lucide-flag" class="h-5 w-5 shrink-0" />
-              <span class="truncate text-sm font-medium leading-tight">Milestones</span>
+              <span class="truncate text-sm font-medium leading-tight">My Story</span>
             </span>
           </UButton>
         </div>

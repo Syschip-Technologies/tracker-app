@@ -33,7 +33,7 @@ const RESURFACING_SEEN_DWELL_MS = 750;
 const mediaItems = computed(() => props.card.media ?? []);
 const hasMedia = computed(() => mediaItems.value.length > 0);
 const isTextFeature = computed(() => props.card.layout === 'text-feature');
-const isMilestoneFeature = computed(() => props.card.layout === 'milestone-feature');
+const isStoryFeature = computed(() => props.card.layout === 'story-feature');
 const isHabitMetric = computed(() => props.card.layout === 'habit-metric');
 
 const resurfacingVisibilityStorageKey = computed(() => {
@@ -106,13 +106,13 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         accent: 'var(--ui-primary)',
         supportingLabel: 'Saved memory'
       };
-    case 'milestone-event':
+    case 'story-event':
       return {
-        label: 'Milestone Event',
-        detailLabel: 'Recorded on your timeline',
+        label: 'Story Event',
+        detailLabel: 'Saved in My Story',
         icon: 'i-lucide-flag',
         accent: 'var(--journal-yellow-bg)',
-        supportingLabel: 'Timeline event'
+        supportingLabel: 'Story event'
       };
     case 'phase-start':
       return {
@@ -120,7 +120,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         detailLabel: 'A new phase began',
         icon: 'i-lucide-milestone',
         accent: 'var(--journal-yellow-bg)',
-        supportingLabel: 'Timeline marker'
+        supportingLabel: 'Story marker'
       };
     case 'phase-end':
       return {
@@ -128,7 +128,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         detailLabel: 'A phase came to a close',
         icon: 'i-lucide-milestone',
         accent: 'var(--journal-yellow-bg)',
-        supportingLabel: 'Timeline marker'
+        supportingLabel: 'Story marker'
       };
     case 'habit-milestone':
       return {
@@ -797,7 +797,7 @@ watch(
         </div>
 
         <div
-          v-else-if="isMilestoneFeature"
+          v-else-if="isStoryFeature"
           class="py-1"
         >
           <div class="flex gap-4">

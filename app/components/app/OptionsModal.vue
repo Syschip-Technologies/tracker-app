@@ -40,12 +40,12 @@ const {
   setHabitsUsePartialFill,
   weekStartsOn,
   setWeekStartsOn,
-  milestonesBirthDate,
-  setMilestonesBirthDate,
-  milestonesExpectedLifespanYears,
-  setMilestonesExpectedLifespanYears,
-  milestonesShowStats,
-  setMilestonesShowStats,
+  storyBirthDate,
+  setStoryBirthDate,
+  storyExpectedLifespanYears,
+  setStoryExpectedLifespanYears,
+  storyShowStats,
+  setStoryShowStats,
   bodyFont,
   setBodyFont,
   titleFont,
@@ -100,9 +100,9 @@ const neutralPaletteModel = computed({
   set: (val) => setNeutralPalette(val as any)
 });
 
-const milestonesLifespanModel = computed<number>({
-  get: () => (milestonesExpectedLifespanYears.value as number) ?? 80,
-  set: (val) => setMilestonesExpectedLifespanYears(val)
+const storyLifespanModel = computed<number>({
+  get: () => (storyExpectedLifespanYears.value as number) ?? 80,
+  set: (val) => setStoryExpectedLifespanYears(val)
 });
 
 const weekStartsOnModel = computed<WeekStartsOn>({
@@ -111,82 +111,82 @@ const weekStartsOnModel = computed<WeekStartsOn>({
 });
 
 const todayKey = new Date().toISOString().slice(0, 10);
-const isEditingMilestonesDob = ref(false);
-const isConfirmingMilestonesDob = ref(false);
-const milestonesDobDraft = ref<string>('');
-const milestonesDobError = ref<string | null>(null);
-const milestonesDobTouched = ref(false);
+const isEditingStoryDob = ref(false);
+const isConfirmingStoryDob = ref(false);
+const storyDobDraft = ref<string>('');
+const storyDobError = ref<string | null>(null);
+const storyDobTouched = ref(false);
 
-watch(milestonesBirthDate, (value) => {
-  if (!isEditingMilestonesDob.value) {
-    milestonesDobDraft.value = value ?? '';
+watch(storyBirthDate, (value) => {
+  if (!isEditingStoryDob.value) {
+    storyDobDraft.value = value ?? '';
   }
 }, { immediate: true });
 
-const openMilestonesDobEditor = () => {
-  isEditingMilestonesDob.value = true;
-  isConfirmingMilestonesDob.value = false;
-  milestonesDobTouched.value = false;
-  milestonesDobError.value = null;
-  milestonesDobDraft.value = milestonesBirthDate.value ?? '';
+const openStoryDobEditor = () => {
+  isEditingStoryDob.value = true;
+  isConfirmingStoryDob.value = false;
+  storyDobTouched.value = false;
+  storyDobError.value = null;
+  storyDobDraft.value = storyBirthDate.value ?? '';
 };
 
-const cancelMilestonesDobEditor = () => {
-  isEditingMilestonesDob.value = false;
-  isConfirmingMilestonesDob.value = false;
-  milestonesDobTouched.value = false;
-  milestonesDobError.value = null;
-  milestonesDobDraft.value = milestonesBirthDate.value ?? '';
+const cancelStoryDobEditor = () => {
+  isEditingStoryDob.value = false;
+  isConfirmingStoryDob.value = false;
+  storyDobTouched.value = false;
+  storyDobError.value = null;
+  storyDobDraft.value = storyBirthDate.value ?? '';
 };
 
-const milestonesDobInvalid = computed(() => {
-  if (!milestonesDobTouched.value) return false;
-  const parsed = dateKeySchema.safeParse(milestonesDobDraft.value);
+const storyDobInvalid = computed(() => {
+  if (!storyDobTouched.value) return false;
+  const parsed = dateKeySchema.safeParse(storyDobDraft.value);
   if (!parsed.success) return true;
-  return milestonesDobDraft.value > todayKey;
+  return storyDobDraft.value > todayKey;
 });
 
-const validateMilestonesDobDraft = () => {
-  milestonesDobTouched.value = true;
-  milestonesDobError.value = null;
+const validateStoryDobDraft = () => {
+  storyDobTouched.value = true;
+  storyDobError.value = null;
 
-  const parsed = dateKeySchema.safeParse(milestonesDobDraft.value);
+  const parsed = dateKeySchema.safeParse(storyDobDraft.value);
   if (!parsed.success) {
-    milestonesDobError.value = 'Enter a valid date';
+    storyDobError.value = 'Enter a valid date';
     return { ok: false as const };
   }
-  if (milestonesDobDraft.value > todayKey) {
-    milestonesDobError.value = 'Birth date cannot be in the future';
+  if (storyDobDraft.value > todayKey) {
+    storyDobError.value = 'Birth date cannot be in the future';
     return { ok: false as const };
   }
 
   return { ok: true as const };
 };
 
-const startConfirmMilestonesDobEditor = () => {
-  const validation = validateMilestonesDobDraft();
+const startConfirmStoryDobEditor = () => {
+  const validation = validateStoryDobDraft();
   if (!validation.ok) return;
 
-  if (milestonesDobDraft.value === (milestonesBirthDate.value ?? '')) {
-    isEditingMilestonesDob.value = false;
-    isConfirmingMilestonesDob.value = false;
+  if (storyDobDraft.value === (storyBirthDate.value ?? '')) {
+    isEditingStoryDob.value = false;
+    isConfirmingStoryDob.value = false;
     return;
   }
 
-  isConfirmingMilestonesDob.value = true;
+  isConfirmingStoryDob.value = true;
 };
 
-const confirmMilestonesDobEditor = () => {
-  const validation = validateMilestonesDobDraft();
+const confirmStoryDobEditor = () => {
+  const validation = validateStoryDobDraft();
   if (!validation.ok) return;
 
-  setMilestonesBirthDate(milestonesDobDraft.value);
-  isEditingMilestonesDob.value = false;
-  isConfirmingMilestonesDob.value = false;
+  setStoryBirthDate(storyDobDraft.value);
+  isEditingStoryDob.value = false;
+  isConfirmingStoryDob.value = false;
 };
 
-const backMilestonesDobEditor = () => {
-  isConfirmingMilestonesDob.value = false;
+const backStoryDobEditor = () => {
+  isConfirmingStoryDob.value = false;
 };
 
 
@@ -406,16 +406,16 @@ const open = computed({
                 </div>
 
                 <div class="py-6 border-t border-default space-y-4">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Milestones</div>
+                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">My Story</div>
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Lifespan</label>
-                      <UTooltip text="Years shown in the Milestones life flow" :content="{ side: 'top' }">
+                      <UTooltip text="Years shown in the My Story life flow" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
                     <UInput
-                      v-model.number="milestonesLifespanModel"
+                      v-model.number="storyLifespanModel"
                       type="number"
                       :min="40"
                       :max="120"
@@ -426,14 +426,14 @@ const open = computed({
                   <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                     <div class="flex items-center gap-1.5">
                       <label class="text-sm font-medium">Life Progress</label>
-                      <UTooltip text="Show the life progress bar in the Milestones Year panel" :content="{ side: 'top' }">
+                      <UTooltip text="Show the life progress bar in the My Story Year panel" :content="{ side: 'top' }">
                         <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                       </UTooltip>
                     </div>
                     <USwitch
-                      :model-value="milestonesShowStats"
+                      :model-value="storyShowStats"
                       :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
-                      @update:model-value="setMilestonesShowStats"
+                      @update:model-value="setStoryShowStats"
                     />
                   </div>
 
@@ -443,46 +443,46 @@ const open = computed({
                         <label class="text-sm font-medium">Birth Date</label>
                       </div>
                       <div class="text-xs text-muted">
-                        Current: {{ milestonesBirthDate || 'Not set' }}
+                        Current: {{ storyBirthDate || 'Not set' }}
                       </div>
                     </div>
 
                     <div class="flex flex-col gap-2">
-                      <div v-if="!isEditingMilestonesDob" class="flex items-center justify-start">
-                        <UButton size="sm" variant="soft" color="neutral" @click="openMilestonesDobEditor">
+                      <div v-if="!isEditingStoryDob" class="flex items-center justify-start">
+                        <UButton size="sm" variant="soft" color="neutral" @click="openStoryDobEditor">
                           Change
                         </UButton>
                       </div>
 
                       <div v-else class="space-y-2">
                         <UInput
-                          v-model="milestonesDobDraft"
+                          v-model="storyDobDraft"
                           type="date"
-                          :ui="milestonesDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                          :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
                         />
-                        <div v-if="milestonesDobError" class="text-xs text-error">
-                          {{ milestonesDobError }}
+                        <div v-if="storyDobError" class="text-xs text-error">
+                          {{ storyDobError }}
                         </div>
 
-                        <div v-if="isConfirmingMilestonesDob" class="space-y-2">
+                        <div v-if="isConfirmingStoryDob" class="space-y-2">
                           <div class="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted">
-                            This will re-anchor the life-weeks grid. Existing milestone data is not deleted.
+                            This will re-anchor the life-weeks grid. Existing story data is not deleted.
                           </div>
                           <div class="flex items-center gap-2">
-                            <UButton size="sm" color="primary" variant="solid" @click="confirmMilestonesDobEditor">
+                            <UButton size="sm" color="primary" variant="solid" @click="confirmStoryDobEditor">
                               Confirm change
                             </UButton>
-                            <UButton size="sm" variant="ghost" color="neutral" @click="backMilestonesDobEditor">
+                            <UButton size="sm" variant="ghost" color="neutral" @click="backStoryDobEditor">
                               Back
                             </UButton>
                           </div>
                         </div>
 
                         <div v-else class="flex items-center gap-2">
-                          <UButton size="sm" color="primary" variant="solid" @click="startConfirmMilestonesDobEditor">
+                          <UButton size="sm" color="primary" variant="solid" @click="startConfirmStoryDobEditor">
                             Continue
                           </UButton>
-                          <UButton size="sm" variant="ghost" color="neutral" @click="cancelMilestonesDobEditor">
+                          <UButton size="sm" variant="ghost" color="neutral" @click="cancelStoryDobEditor">
                             Cancel
                           </UButton>
                         </div>

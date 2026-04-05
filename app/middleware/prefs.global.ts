@@ -24,12 +24,12 @@ function getCookieValue(source: string, name: string): string | null {
   }
 }
 
-function routeViewFromPath(path: string | undefined): 'home' | 'journal' | 'habits' | 'milestones' {
+function routeViewFromPath(path: string | undefined): 'home' | 'journal' | 'habits' | 'story' {
   const resolved = path || '';
   if (resolved === '/app' || resolved === '/app/') return 'home';
   if (resolved.startsWith('/app/journal')) return 'journal';
   if (resolved.startsWith('/app/habits')) return 'habits';
-  if (resolved.startsWith('/app/milestones')) return 'milestones';
+  if (resolved.startsWith('/app/story')) return 'story';
   return 'home';
 }
 

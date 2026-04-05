@@ -167,15 +167,15 @@
   --app-skeleton-shadow: rgb(15 23 42 / 0.035);
   --app-skeleton-wash: rgb(255 255 255 / 0.28);
 
-  /* Milestones canvas (light) */
-  --milestones-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
-  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
-  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
-  --milestones-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
-  --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
-  --milestones-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
-  --milestones-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  --milestones-month-future: color-mix(in srgb, var(--ui-border) 6%, transparent);
+  /* My Story canvas (light) */
+  --story-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
+  --story-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
+  --story-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
+  --story-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
+  --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
+  --story-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
+  --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
+  --story-month-future: color-mix(in srgb, var(--ui-border) 6%, transparent);
 
   /* Brand mapping */
   --ui-primary: var(--ui-color-primary-500);
@@ -335,15 +335,15 @@
   --home-card-accent-top-strength: 17%;
   --home-card-accent-bottom-strength: 10%;
 
-  /* Milestones canvas (dark) */
-  --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
-  --milestones-pipe-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
-  --milestones-pipe-past: color-mix(in srgb, var(--ui-border) 90%, transparent);
-  --milestones-pipe-current: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
-  --milestones-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
-  --milestones-month-past: color-mix(in srgb, var(--ui-border) 22%, transparent);
-  --milestones-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
-  --milestones-month-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
+  /* My Story canvas (dark) */
+  --story-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
+  --story-pipe-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
+  --story-pipe-past: color-mix(in srgb, var(--ui-border) 90%, transparent);
+  --story-pipe-current: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
+  --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
+  --story-month-past: color-mix(in srgb, var(--ui-border) 22%, transparent);
+  --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
+  --story-month-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
 
   /* Journal badge tokens (dark) */
   --journal-red-badge: var(--color-red-700);
@@ -696,7 +696,7 @@ body {
 :root[data-app-view="home"] .sidebar-view-card[data-view="home"],
 :root[data-app-view="journal"] .sidebar-view-card[data-view="journal"],
 :root[data-app-view="habits"] .sidebar-view-card[data-view="habits"],
-:root[data-app-view="milestones"] .sidebar-view-card[data-view="milestones"] {
+:root[data-app-view="story"] .sidebar-view-card[data-view="story"] {
   border-color: var(--ui-primary);
   background: var(--ui-primary);
   color: var(--ui-primary-foreground);
@@ -707,7 +707,7 @@ body {
 :root[data-app-view="home"] .sidebar-view-card[data-view="home"]:hover,
 :root[data-app-view="journal"] .sidebar-view-card[data-view="journal"]:hover,
 :root[data-app-view="habits"] .sidebar-view-card[data-view="habits"]:hover,
-:root[data-app-view="milestones"] .sidebar-view-card[data-view="milestones"]:hover {
+:root[data-app-view="story"] .sidebar-view-card[data-view="story"]:hover {
   background: color-mix(in srgb, var(--ui-primary) 90%, black 4%);
   color: var(--ui-primary-foreground);
 }
