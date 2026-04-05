@@ -7,6 +7,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload];
+  seen: [card: ResurfacingCardPayload];
 }>();
 
 const cardShell = ref<HTMLElement | null>(null);
@@ -26,6 +27,8 @@ const toast = useToast();
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
 const MIN_DUO_MEDIA_HEIGHT_PX = 220;
 const DUO_TO_SINGLE_FALLBACK_DELTA = 0.12;
+const RESURFACING_SEEN_THRESHOLD = 0.5;
+const RESURFACING_SEEN_DWELL_MS = 750;
 
 const mediaItems = computed(() => props.card.media ?? []);
 const hasMedia = computed(() => mediaItems.value.length > 0);
@@ -304,7 +307,7 @@ const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card
 const exportFileName = computed(() => {
   const datePart = props.card.sourceDate || 'on-this-day';
   const sourcePart = props.card.sourceKind.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-  return `on-this-day-${sourcePart}-${datePart}.png`;
+  return `from-your-journey-${sourcePart}-${datePart}.png`;
 });
 const duoGridClass = computed(() => {
   if (bestPhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
@@ -369,10 +372,63 @@ const slideshowNext = () => {
 };
 
 let resizeObserver: ResizeObserver | null = null;
+let visibilityObserver: IntersectionObserver | null = null;
+let visibilitySeenTimer: ReturnType<typeof setTimeout> | null = null;
+let seenCandidateKey: string | null = null;
+
+function clearSeenTimer() {
+  if (visibilitySeenTimer) {
+    clearTimeout(visibilitySeenTimer);
+    visibilitySeenTimer = null;
+  }
+}
+
+function emitSeenOnce() {
+  if (seenCandidateKey === props.card.candidateKey) return;
+  seenCandidateKey = props.card.candidateKey;
+  clearSeenTimer();
+  emit('seen', props.card);
+}
+
+function observeSeenState() {
+  if (!import.meta.client || !cardShell.value) return;
+
+  visibilityObserver?.disconnect();
+  clearSeenTimer();
+
+  if (typeof IntersectionObserver === 'undefined') {
+    visibilitySeenTimer = setTimeout(() => {
+      emitSeenOnce();
+    }, RESURFACING_SEEN_DWELL_MS);
+    return;
+  }
+
+  visibilityObserver = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+
+      if (entry.isIntersecting && entry.intersectionRatio >= RESURFACING_SEEN_THRESHOLD) {
+        if (!visibilitySeenTimer && seenCandidateKey !== props.card.candidateKey) {
+          visibilitySeenTimer = setTimeout(() => {
+            emitSeenOnce();
+          }, RESURFACING_SEEN_DWELL_MS);
+        }
+        return;
+      }
+
+      clearSeenTimer();
+    },
+    { threshold: [0, RESURFACING_SEEN_THRESHOLD, 1] }
+  );
+
+  visibilityObserver.observe(cardShell.value);
+}
 
 onMounted(() => {
   nextTick(() => {
     syncMediaHeight();
+    observeSeenState();
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
@@ -390,13 +446,17 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', syncMediaHeight);
   resizeObserver?.disconnect();
+  visibilityObserver?.disconnect();
+  clearSeenTimer();
 });
 
 watch(
   () => [props.card.candidateKey, props.card.layout, bodyText.value, supportingText.value, mediaItems.value.length] as const,
   () => {
+    seenCandidateKey = null;
     nextTick(() => {
       syncMediaHeight();
+      observeSeenState();
     });
   },
   { immediate: true }
@@ -540,7 +600,7 @@ watch(
           <div class="min-w-0">
             <div class="flex min-h-6 items-center gap-1.5 self-center">
               <UIcon name="i-lucide-history" class="mr-1 size-4" />
-              <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">On This Day</h2>
+              <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">From Your Journey</h2>
               <div class="ml-1 flex items-center gap-0.5">
                 <UButton
                   icon="i-lucide-arrow-up-right"
@@ -557,7 +617,7 @@ watch(
                   variant="ghost"
                   size="xs"
                   class="rounded-full"
-                  :aria-label="resurfacingContentHidden ? 'Show On This Day content' : 'Hide On This Day content'"
+                  :aria-label="resurfacingContentHidden ? 'Show From Your Journey content' : 'Hide From Your Journey content'"
                   @click="toggleResurfacingContentVisibility"
                 />
                 <UButton
@@ -568,7 +628,7 @@ watch(
                   class="rounded-full"
                   :class="exportingCard ? 'animate-spin' : ''"
                   :disabled="exportingCard"
-                  aria-label="Download On This Day card"
+                  aria-label="Download From Your Journey card"
                   data-export-ignore="true"
                   @click="downloadCardImage"
                 />
@@ -651,7 +711,7 @@ watch(
           class="relative py-1"
         >
           <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,transparent)] blur-3xl" />
-          <div class="relative mx-auto max-w-[30rem] space-y-3 text-center">
+          <div class="relative mx-auto max-w-full space-y-3 text-center">
             <div class="space-y-2 text-center">
               <div class="flex justify-center">
                 <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-yellow-500"/>
@@ -682,7 +742,7 @@ watch(
               </p>
             </div>
 
-            <div v-if="habitAchievementMessage" class="mx-auto max-w-[33rem] pt-2">
+            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
               <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
                 <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
                 <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
@@ -692,7 +752,7 @@ watch(
                 <div class="relative inline-flex max-w-full items-center justify-center px-9 py-5">
                   <svg
                     class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                    viewBox="0 0 100 56"
+                    viewBox="-10 0 120 56"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
@@ -802,7 +862,7 @@ watch(
       v-model:open="slideshowOpen"
       :close="false"
       title="Resurfacing photos"
-      description="Browse the photos shown on this On This Day card."
+      description="Browse the photos shown on this From Your Journey card."
       :ui="{ content: 'p-0 overflow-hidden bg-black/90 w-[96vw] max-w-[96vw] sm:w-[92vw] sm:max-w-[92vw]', body: 'p-0 overflow-hidden', header: 'hidden' }"
     >
       <template #body>

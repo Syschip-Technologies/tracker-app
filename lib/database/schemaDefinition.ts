@@ -164,6 +164,29 @@ export const expectedSchema = {
       PRIMARY KEY (user_id, shown_date)
     )`
   },
+  home_resurfacing_seen: {
+    columns: [
+      'user_id',
+      'resurfacing_key',
+      'source_kind',
+      'source_id',
+      'first_seen_date',
+      'first_seen_at',
+      'last_seen_date',
+      'last_seen_at'
+    ],
+    createSql: `CREATE TABLE home_resurfacing_seen (
+      user_id TEXT NOT NULL,
+      resurfacing_key TEXT NOT NULL,
+      source_kind TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      first_seen_date TEXT NOT NULL,
+      first_seen_at TEXT NOT NULL,
+      last_seen_date TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, resurfacing_key)
+    )`
+  },
   days: {
     columns: ['date', 'summary', 'journal_entry', 'color', 'created_at', 'updated_at', 'user_id'],
     createSql: `CREATE TABLE days (
@@ -247,6 +270,7 @@ export const expectedSchema = {
 export const expectedTables = Object.keys(expectedSchema) as Array<keyof typeof expectedSchema>;
 
 export const dropStatements = [
+  'DROP TABLE IF EXISTS home_resurfacing_seen',
   'DROP TABLE IF EXISTS home_resurfacing_history',
   'DROP TABLE IF EXISTS home_resurfacing_daily_cache',
   'DROP TABLE IF EXISTS milestone_plans',

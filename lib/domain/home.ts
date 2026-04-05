@@ -98,6 +98,7 @@ const resurfacingMediaListSchema = z.union([
 
 export const resurfacingCardPayloadSchema = z.object({
   candidateKey: z.string().min(1),
+  resurfacingKey: z.string().min(1),
   sourceKind: resurfacingSourceKindSchema,
   sourceId: z.string().min(1),
   sourceDate: dateKeySchema,
@@ -133,6 +134,13 @@ export const homePayloadSchema = z.object({
   resurfacing: resurfacingCardPayloadSchema.nullable()
 });
 
+export const markResurfacingSeenSchema = z.object({
+  resurfacingKey: z.string().min(1),
+  sourceKind: resurfacingSourceKindSchema,
+  sourceId: z.string().min(1),
+  forDate: dateKeySchema
+});
+
 export type HomeTone = z.infer<typeof homeToneSchema>;
 export type HomeHabitBucket = z.infer<typeof homeHabitBucketSchema>;
 export type HomeHabitSummaryItem = z.infer<typeof homeHabitSummaryItemSchema>;
@@ -146,3 +154,4 @@ export type ResurfacingMedia = z.infer<typeof resurfacingMediaSchema>;
 export type ResurfacingCardPayload = z.infer<typeof resurfacingCardPayloadSchema>;
 export type ResurfacingCandidate = z.infer<typeof resurfacingCandidateSchema>;
 export type HomePayload = z.infer<typeof homePayloadSchema>;
+export type MarkResurfacingSeenInput = z.infer<typeof markResurfacingSeenSchema>;
