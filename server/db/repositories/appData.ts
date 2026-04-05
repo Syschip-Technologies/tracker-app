@@ -140,9 +140,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
     return payload;
   }
   catch (error) {
-    // If the schema is missing entirely, return empty data so the UI can prompt a reset.
-    console.error('[appData] fetchAppData failed, returning empty payload', error);
-    return { version: 1, days: [], habits: [] };
+    console.error('[appData] fetchAppData failed', error);
+    throw error;
   }
 }
 

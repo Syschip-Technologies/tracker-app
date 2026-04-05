@@ -11,6 +11,9 @@ type D1Binding = {
 export type DbClient = BaseSQLiteDatabase<'async', unknown, typeof schema>;
 
 let cachedDb: DbClient | null = null;
+const D1_PROXY_MAX_RETRIES = 2;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function describeD1ProxyError(error: unknown): string {
   const err = error as {
@@ -83,21 +86,47 @@ export function getDb() {
   cachedDb = drizzleSqliteProxy(async (sql, params, method) => {
     if (method === 'values') method = 'all';
 
+    const endpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/raw`;
     let response: any;
-    try {
-      response = await $fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/raw`,
-        {
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt <= D1_PROXY_MAX_RETRIES; attempt += 1) {
+      try {
+        response = await $fetch(endpoint, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${apiToken}`,
             'Content-Type': 'application/json',
           },
           body: { sql, params },
-        },
-      );
-    } catch (error) {
-      throw new Error(describeD1ProxyError(error));
+        });
+        lastError = null;
+        break;
+      } catch (error: any) {
+        lastError = error;
+        const statusCode = typeof error?.statusCode === 'number'
+          ? error.statusCode
+          : typeof error?.response?.status === 'number'
+            ? error.response.status
+            : null;
+        const message = String(error?.message || '');
+        const isTransient =
+          statusCode == null
+          || statusCode >= 500
+          || statusCode === 429
+          || message.includes('fetch failed')
+          || message.includes('<no response>');
+
+        if (!isTransient || attempt === D1_PROXY_MAX_RETRIES) {
+          break;
+        }
+
+        await sleep(200 * (attempt + 1));
+      }
+    }
+
+    if (lastError) {
+      throw new Error(describeD1ProxyError(lastError));
     }
 
     const { errors, success, result } = response ?? {};
