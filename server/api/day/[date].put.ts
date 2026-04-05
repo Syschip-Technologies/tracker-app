@@ -30,21 +30,31 @@ export default defineEventHandler(async (event) => {
   }
 
   const patch = PatchSchema.parse(body);
-  const hadExistingDay = await hasDayEntry(userId, date);
+  let hadExistingDay = false;
+  try {
+    hadExistingDay = await hasDayEntry(userId, date);
+  } catch (error) {
+    console.warn('[api/day] Failed to check existing day before save', error);
+  }
   const saved = await upsertDayEntry(userId, date, patch);
 
   disableCache(event);
 
   const analyticsTasks: Promise<unknown>[] = [syncAnalyticsUserProperties(userId)];
+  const analyticsEntry = saved ?? patch;
 
-  if (saved && !hadExistingDay) {
+  if (saved !== null && !hadExistingDay) {
     analyticsTasks.push(captureServerAnalyticsEvent(userId, 'day_logged', { source: 'journal' }));
   }
 
-  if (saved && hasJournalLikeContent(saved)) {
-    const journalEntriesCount = await countJournalEntries(userId);
-    if (journalEntriesCount === 1) {
-      analyticsTasks.push(captureServerAnalyticsEvent(userId, 'first_journal_entry', { source: 'journal' }));
+  if (saved !== null && hasJournalLikeContent(analyticsEntry)) {
+    try {
+      const journalEntriesCount = await countJournalEntries(userId);
+      if (journalEntriesCount === 1) {
+        analyticsTasks.push(captureServerAnalyticsEvent(userId, 'first_journal_entry', { source: 'journal' }));
+      }
+    } catch (error) {
+      console.warn('[api/day] Failed to count journal entries after save', error);
     }
   }
 
@@ -53,6 +63,10 @@ export default defineEventHandler(async (event) => {
   // If deleted, return 204 No Content; otherwise return the saved entry
   if (saved === null) {
     event.node.res.statusCode = 204;
+    return null;
+  }
+
+  if (typeof saved === 'undefined') {
     return null;
   }
 

@@ -411,7 +411,6 @@ export function useJournalData() {
   };
 
   const upsertDay = async (dateKey: string, patch: Partial<DayEntry>) => {
-    const snapshot = JSON.parse(JSON.stringify(data.value)) as AppData;
     const now = new Date().toISOString();
     error.value = null;
 
@@ -472,13 +471,6 @@ export function useJournalData() {
       }
     };
 
-    if (!hasContent) {
-      applyDay(null, dateKey);
-    } else {
-      applyDay(optimisticEntry, dateKey);
-    }
-    persist();
-
     try {
       const res = await retryWithBackoff(
         () => $fetch.raw(`/api/day/${dateKey}`, {
@@ -502,11 +494,14 @@ export function useJournalData() {
         const saved = responsePayload?.data ?? responsePayload?._data ?? null;
         if (saved && typeof saved === 'object') {
           applyDay(saved as DayEntry, (saved as DayEntry).date);
+        } else if (hasContent) {
+          applyDay(optimisticEntry, dateKey);
+        } else {
+          applyDay(null, dateKey);
         }
       }
       persist();
     } catch (e) {
-      data.value = snapshot;
       error.value = 'Failed to save data';
       console.error('[useJournalData] Save failed after retries:', e);
       captureHandledError(e, {
@@ -516,7 +511,6 @@ export function useJournalData() {
         statusCode: extractStatusCode(e),
         tags: { has_content: hasContent }
       })
-      persist();
       throw e;
     }
   };
