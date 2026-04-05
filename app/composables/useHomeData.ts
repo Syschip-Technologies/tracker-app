@@ -4,6 +4,7 @@ import type { DayColor } from '~~/lib/domain/appData';
 type RefreshOptions = {
   force?: boolean;
   silent?: boolean;
+  forDate?: string;
 };
 
 export function useHomeData() {
@@ -30,7 +31,12 @@ export function useHomeData() {
     const existing = getInFlight();
     if (existing) return existing;
 
-    const mustFetch = options.force || !ready.value || !payload.value || isStale();
+    const mustFetch =
+      options.force
+      || !ready.value
+      || !payload.value
+      || isStale()
+      || (options.forDate != null && payload.value?.forDate !== options.forDate);
     if (!mustFetch) return Promise.resolve();
 
     const silent = !!options.silent || ready.value;
@@ -39,7 +45,9 @@ export function useHomeData() {
 
     const request = (async () => {
       try {
-        const response = await $fetch('/api/home');
+        const response = await $fetch('/api/home', {
+          query: options.forDate ? { forDate: options.forDate } : undefined
+        });
         payload.value = homePayloadSchema.parse(response);
         ready.value = true;
         lastFetchedAt.value = Date.now();

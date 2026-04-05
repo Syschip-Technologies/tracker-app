@@ -59,7 +59,7 @@ const activeHabitsById = computed<Record<string, Habit>>(() =>
 
 onMounted(() => {
   homeClientReady.value = true;
-  void refreshHome({ force: true }).catch(() => {});
+  void refreshHome({ force: true, forDate: todayKey }).catch(() => {});
 });
 
 const greetingName = computed(() => {
@@ -403,7 +403,7 @@ const handleMemorySave = async () => {
     memoryTitleDraft.value = '';
     memoryDateDraft.value = todayKey;
     showMemorySavedFeedback();
-    await refreshHome({ force: true, silent: true });
+    await refreshHome({ force: true, silent: true, forDate: todayKey });
   } finally {
     quickMemoryPending.value = false;
   }
@@ -504,7 +504,7 @@ const handleHabitDaySaved = () => {
     patchHomeHabits(buildOptimisticHomeHabitsSummary(habitId, summary));
   }
 
-  void refreshHome({ force: true, silent: true });
+  void refreshHome({ force: true, silent: true, forDate: todayKey });
 };
 
 const handleHabitDayOptimistic = () => {
