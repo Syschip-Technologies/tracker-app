@@ -99,7 +99,7 @@ const handleMoodClick = (value: DayColor) => {
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6',
       body: '-my-2 -mx-1'
     }"
