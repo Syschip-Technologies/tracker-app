@@ -1578,8 +1578,10 @@ async function selectResurfacingCard(
   return selected?.card ?? null;
 }
 
-export async function fetchHomePayload(userId: string): Promise<HomePayload> {
-  const forDate = todayKey();
+export async function fetchHomePayload(userId: string, requestedDate?: string | null): Promise<HomePayload> {
+  const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
+    ? requestedDate
+    : todayKey();
   const [journal, phases, events, habits, daySources] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
