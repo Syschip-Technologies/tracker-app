@@ -159,8 +159,8 @@
   --home-panel-glass-bottom: color-mix(in srgb, var(--color-stone-200) 14%, transparent);
   --home-panel-secondary-action-bg: var(--ui-bg);
   --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 94%, var(--ui-bg-muted) 6%);
-  --home-card-accent-top-strength: 12%;
-  --home-card-accent-bottom-strength: 6%;
+  --home-card-accent-top-strength: 16%;
+  --home-card-accent-bottom-strength: 9%;
   --app-skeleton-base: color-mix(in srgb, white 88%, var(--color-stone-100) 12%);
   --app-skeleton-edge: color-mix(in srgb, var(--ui-border) 62%, white 18%);
   --app-skeleton-highlight: rgb(255 255 255 / 0.72);
@@ -332,8 +332,8 @@
   --home-panel-glass-bottom: rgb(255 255 255 / 0.008);
   --home-panel-secondary-action-bg: var(--ui-bg);
   --home-panel-secondary-action-hover: color-mix(in srgb, var(--ui-bg) 92%, var(--ui-color-neutral-700) 8%);
-  --home-card-accent-top-strength: 13%;
-  --home-card-accent-bottom-strength: 7%;
+  --home-card-accent-top-strength: 17%;
+  --home-card-accent-bottom-strength: 10%;
 
   /* Milestones canvas (dark) */
   --milestones-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
