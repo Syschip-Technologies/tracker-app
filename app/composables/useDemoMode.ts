@@ -6,6 +6,7 @@ export const resetDemoStores = () => {
   useState('demo:journal-overlay', () => ({})).value = {}
   useState('demo:habits-base', () => null).value = null
   useState('demo:habits-overlay', () => ({ added: [], removed: [] })).value = { added: [], removed: [] }
+  clearDemoClientCaches()
 }
 
 export function useDemoMode() {
