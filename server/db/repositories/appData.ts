@@ -296,6 +296,46 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   const now = nowIso();
   const db = getDb();
 
+  const normalizedPatchText = typeof patch.text === 'string' ? patch.text.trim() : undefined;
+  const normalizedPatchJournal = patch.journalEntry === undefined
+    ? undefined
+    : typeof patch.journalEntry === 'string'
+      ? patch.journalEntry.trim()
+      : '';
+  const guaranteedDirectContent =
+    (normalizedPatchText?.length ?? 0) > 0
+    || (normalizedPatchJournal?.length ?? 0) > 0
+    || (patch.color !== undefined && patch.color !== 'neutral');
+
+  if (patch.completedHabits === undefined && guaranteedDirectContent) {
+    const updatedAtValue = patch.updatedAt ?? now;
+
+    await db.insert(days)
+      .values({
+        date: dateKey,
+        text: normalizedPatchText ?? '',
+        journalEntry: normalizedPatchJournal ? normalizedPatchJournal : null,
+        color: patch.color ?? 'neutral',
+        createdAt: now,
+        updatedAt: updatedAtValue,
+        userId
+      })
+      .onConflictDoUpdate({
+        target: [days.userId, days.date],
+        set: {
+          ...(patch.text !== undefined ? { text: normalizedPatchText ?? '' } : {}),
+          ...(patch.journalEntry !== undefined ? { journalEntry: normalizedPatchJournal ? normalizedPatchJournal : null } : {}),
+          ...(patch.color !== undefined ? { color: patch.color } : {}),
+          updatedAt: updatedAtValue
+        }
+      })
+      .run();
+
+    invalidateAppDataCache(userId);
+    invalidateJournalMetaCache(userId);
+    return undefined;
+  }
+
   const existingDayResult = await db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all();
   const existingDay = unwrapRows<DayRow>(existingDayResult)[0];
   const habitLinkResult = await db
