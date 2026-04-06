@@ -228,12 +228,6 @@ export function useJournalData() {
       return;
     }
 
-    // Avoid 401 spam (and wasted work) when rendering unauthenticated pages.
-    // Auth middleware will redirect; we should not fetch app-data/meta meanwhile.
-    if (!user.value && !lastAuthUid.value) {
-      return;
-    }
-
     if (!opts.force && meta.value.yearsWithEntries.length > 0) {
       return;
     }
@@ -257,7 +251,16 @@ export function useJournalData() {
   };
 
   const loadData = async (opts: { silent?: boolean; force?: boolean; range?: Partial<DateRange> | null } = {}) => {
-    if (!isDemoMode.value && !user.value && !lastAuthUid.value) {
+    // Do not hard-block on client auth hydration. Server cookies may already be
+    // valid even when `useSupabaseUser()` is momentarily null after refresh.
+    if (
+      !isDemoMode.value
+      && !opts.force
+      && !user.value
+      && !lastAuthUid.value
+      && lastUnauthorizedAt.value
+      && Date.now() - lastUnauthorizedAt.value < 10_000
+    ) {
       return Promise.resolve();
     }
 
