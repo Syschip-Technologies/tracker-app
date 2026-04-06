@@ -25,7 +25,7 @@ const {
 const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
 const { map: habitEntriesMap } = useHabitEntries();
-const { upsertDay } = useJournalData();
+const { upsertDay, getDay, loadData: loadJournalData } = useJournalData();
 const { createEvent } = useStoryData();
 const { capture: captureAnalytics } = useAnalytics();
 const {
@@ -61,6 +61,7 @@ const activeHabitsById = computed<Record<string, Habit>>(() =>
 onMounted(() => {
   homeClientReady.value = true;
   void refreshHome({ force: true, forDate: todayKey }).catch(() => {});
+  void loadJournalData({ silent: true, range: { from: todayKey, to: todayKey } }).catch(() => {});
 });
 
 const greetingName = computed(() => {
@@ -117,9 +118,22 @@ const activePhaseStyle = computed(() => {
   };
 });
 
-const persistedJournalSummary = computed(() => homePayload.value?.journal.summary ?? '');
-const persistedJournalColor = computed<DayColor>(() => homePayload.value?.journal.color ?? 'neutral');
+const journalDayEntry = computed(() => getDay(todayKey));
+const persistedJournalSummary = computed(() => {
+  const day = journalDayEntry.value;
+  if (day) return day.text ?? '';
+  return homePayload.value?.journal.summary ?? '';
+});
+const persistedJournalColor = computed<DayColor>(() => {
+  const day = journalDayEntry.value;
+  if (day) return day.color ?? 'neutral';
+  return homePayload.value?.journal.color ?? 'neutral';
+});
 const persistedJournalHasDetails = computed(() => {
+  const day = journalDayEntry.value;
+  if (day) {
+    return (day.journalEntry ?? '').trim().length > 0 || (day.mediaCount ?? 0) > 0;
+  }
   const journal = homePayload.value?.journal;
   if (!journal) return false;
   return journal.hasJournalEntry || journal.mediaCount > 0;
@@ -385,7 +399,7 @@ const openJournalDetails = async () => {
     dateKey: todayKey,
     text: summaryDraft.value,
     color: moodDraft.value,
-    journalEntry: homePayload.value?.journal.journalEntry ?? null
+    journalEntry: journalDayEntry.value?.journalEntry ?? homePayload.value?.journal.journalEntry ?? null
   });
 
   await navigateTo({
