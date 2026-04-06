@@ -38,6 +38,7 @@ const quickJournalAutosaveQueued = ref(false);
 const summaryDraft = ref('');
 const moodDraft = ref<DayColor>('neutral');
 const journalDraftInitialized = ref(false);
+const journalDraftTouched = ref(false);
 const homeClientReady = ref(false);
 let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -177,15 +178,16 @@ watch(
       summaryDraft.value = summary;
       moodDraft.value = color;
       journalDraftInitialized.value = true;
+      journalDraftTouched.value = false;
     }
   },
   { immediate: true }
 );
 
 watch(
-  () => [summaryDraft.value, moodDraft.value, hasSavedJournalCardState.value, isJournalDirty.value] as const,
-  ([, , hasSavedState, dirty]) => {
-    if (!hasSavedState || !dirty) {
+  () => [summaryDraft.value, moodDraft.value, hasSavedJournalCardState.value, isJournalDirty.value, journalDraftTouched.value] as const,
+  ([, , hasSavedState, dirty, touched]) => {
+    if (!hasSavedState || !dirty || !touched) {
       quickJournalAutosaveQueued.value = false;
       resetQuickJournalAutosave();
       return;
@@ -318,10 +320,12 @@ const scheduleQuickJournalAutosave = () => {
 
 const handleSummaryDraftUpdate = (value: string) => {
   summaryDraft.value = value;
+  journalDraftTouched.value = true;
 };
 
 const handleMoodSelect = (value: DayColor) => {
   moodDraft.value = value;
+  journalDraftTouched.value = true;
 };
 
 const persistQuickJournal = async (next: { text: string; color: DayColor }) => {
