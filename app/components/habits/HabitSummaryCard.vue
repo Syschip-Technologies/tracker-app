@@ -19,8 +19,14 @@ const emit = defineEmits<{
 }>();
 
 const cardClass = computed(() => {
-  return 'tracker-card-surface';
+  return 'home-dashboard-card';
 });
+
+const cardStyle = computed<Record<string, string>>(() => ({
+  '--home-card-accent': 'transparent',
+  '--home-card-accent-top-strength': '0%',
+  '--home-card-accent-bottom-strength': '0%'
+}));
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [[
   { label: 'Chart', icon: 'i-lucide-bar-chart-3', onSelect: () => emit('chart', props.summary.habit.id) },
@@ -293,10 +299,23 @@ const centerToneStyle = computed(() => {
 
 const centerIsLabelOnly = computed(() => !!centerDisplay.value.compact);
 
+const CARD_FILL_ARC_PATH = 'M0 10 Q50 3.2 100 10';
+const CARD_FILL_SHAPE_PATH = `${CARD_FILL_ARC_PATH} L100 100 L0 100 Z`;
+const CARD_FILL_FULL_PATH = 'M0 0 H100 V100 H0 Z';
+const fillDirection = computed(() => normalizeDirection(props.summary.habit.currentConfig?.direction));
+
 const cardFillRatio = computed(() => {
   const ring = activeProgress.value.ring;
   const ratio = Math.max(ring.ratio || 0, ring.overRatio || 0, 0);
   return Math.max(0, Math.min(1, ratio));
+});
+
+const cardFillIsFull = computed(() => {
+  const ring = activeProgress.value.ring;
+  if (ring.tone === 'success' && fillDirection.value !== 'at-most') {
+    return true;
+  }
+  return cardFillRatio.value >= 0.999;
 });
 
 const cardFillStyle = computed(() => {
@@ -310,66 +329,65 @@ const cardFillStyle = computed(() => {
   const byTheme = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
   const accentFill = tone === 'success'
     ? byTheme(
-        'color-mix(in srgb, var(--habit-fill-success-bg) 80%, var(--ui-bg))',
-        'color-mix(in srgb, var(--habit-fill-success-edge) 18%, var(--habit-fill-success-bg) 82%)'
+        'color-mix(in srgb, var(--habit-fill-success-edge) 20%, var(--home-panel-bg))',
+        'color-mix(in srgb, var(--habit-fill-success-edge) 14%, var(--home-panel-bg))'
       )
     : tone === 'warning'
       ? byTheme(
-          'color-mix(in srgb, var(--habit-tile-warning-bg) 24%, var(--ui-bg))',
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 18%, var(--habit-fill-warning-bg) 82%)'
+          'color-mix(in srgb, var(--habit-fill-warning-edge) 18%, var(--home-panel-bg))',
+          'color-mix(in srgb, var(--habit-fill-warning-edge) 13%, var(--home-panel-bg))'
         )
       : tone === 'error'
         ? byTheme(
-            'color-mix(in srgb, var(--habit-fill-error-bg) 76%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-error-edge) 18%, var(--habit-fill-error-bg) 82%)'
+            'color-mix(in srgb, var(--habit-fill-error-edge) 16%, var(--home-panel-bg))',
+            'color-mix(in srgb, var(--habit-fill-error-edge) 12%, var(--home-panel-bg))'
           )
         : byTheme(
-            'color-mix(in srgb, var(--habit-fill-neutral-bg) 74%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 16%, var(--habit-fill-neutral-bg) 84%)'
+            'color-mix(in srgb, var(--habit-fill-neutral-edge) 10%, var(--home-panel-bg))',
+            'color-mix(in srgb, var(--habit-fill-neutral-edge) 8%, var(--home-panel-bg))'
           );
-  const accentEdge = tone === 'success'
-    ? byTheme(
-        'color-mix(in srgb, var(--habit-fill-success-edge) 82%, var(--ui-bg))',
-        'color-mix(in srgb, var(--habit-fill-success-edge) 92%, white 6%)'
-      )
-    : tone === 'warning'
-      ? byTheme(
-          'color-mix(in srgb, var(--habit-tile-warning-bg) 42%, var(--color-yellow-500))',
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 90%, white 6%)'
-        )
-      : tone === 'error'
-        ? byTheme(
-            'color-mix(in srgb, var(--habit-fill-error-edge) 78%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-error-edge) 88%, white 6%)'
-          )
-        : byTheme(
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 76%, var(--ui-bg))',
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 84%, white 6%)'
-          );
-
-  const isPartial = heightPercent > 0 && heightPercent < 100;
-  const waveMask = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 9 C 4 6.5, 8 6.5, 12 9 S 20 11.5, 24 9 S 32 6.5, 36 9 S 44 11.5, 48 9 S 56 6.5, 60 9 S 68 11.5, 72 9 S 80 6.5, 84 9 S 92 11.5, 96 9 S 98 8.2, 100 9 L100 100 L0 100 Z%27 fill=%27black%27/%3E%3C/svg%3E")';
-
+  const isFullFill = cardFillIsFull.value;
   return {
-    height: `${heightPercent}%`,
-    backgroundImage: [
-      `radial-gradient(140% 38% at 50% 0%, color-mix(in srgb, white 10%, ${accentEdge}) 0%, transparent 52%)`,
-      `linear-gradient(180deg, color-mix(in srgb, white 4%, ${accentFill}) 0%, color-mix(in srgb, ${accentFill} 98%, white 2%) 14%, color-mix(in srgb, ${accentFill} 96%, ${accentEdge}) 44%, color-mix(in srgb, ${accentFill} 94%, var(--ui-bg)) 100%)`
-    ].join(', '),
-    borderTop: '0px',
-    boxShadow: isPartial
-      ? `inset 0 1px 0 color-mix(in srgb, white 10%, transparent), 0 -10px 18px -22px color-mix(in srgb, ${accentEdge} 24%, transparent)`
-      : 'inset 0 1px 0 color-mix(in srgb, white 10%, transparent)'
-    ,
-    maskImage: isPartial ? waveMask : 'none',
-    WebkitMaskImage: isPartial ? waveMask : 'none',
-    maskRepeat: 'no-repeat',
-    WebkitMaskRepeat: 'no-repeat',
-    maskSize: '100% 100%',
-    WebkitMaskSize: '100% 100%',
-    maskPosition: 'center top',
-    WebkitMaskPosition: 'center top'
+    height: isFullFill ? '100%' : `${heightPercent}%`,
+    borderTopLeftRadius: isFullFill ? '0' : '0.5rem',
+    borderTopRightRadius: isFullFill ? '0' : '0.5rem'
   } as const;
+});
+
+const cardFillSvgFill = computed(() => {
+  const tone = activeProgress.value.ring.tone;
+  const byTheme = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
+  return tone === 'success'
+    ? byTheme(
+        'color-mix(in srgb, var(--habit-fill-success-edge) 20%, var(--home-panel-bg))',
+        'color-mix(in srgb, var(--habit-fill-success-edge) 14%, var(--home-panel-bg))'
+      )
+    : tone === 'warning'
+      ? byTheme(
+          'color-mix(in srgb, var(--habit-fill-warning-edge) 18%, var(--home-panel-bg))',
+          'color-mix(in srgb, var(--habit-fill-warning-edge) 13%, var(--home-panel-bg))'
+        )
+      : tone === 'error'
+        ? byTheme(
+            'color-mix(in srgb, var(--habit-fill-error-edge) 16%, var(--home-panel-bg))',
+            'color-mix(in srgb, var(--habit-fill-error-edge) 12%, var(--home-panel-bg))'
+          )
+        : byTheme(
+            'color-mix(in srgb, var(--habit-fill-neutral-edge) 10%, var(--home-panel-bg))',
+            'color-mix(in srgb, var(--habit-fill-neutral-edge) 8%, var(--home-panel-bg))'
+          );
+});
+
+const showTopStatusBorder = computed(() => (
+  !!topStatusBorderClass.value && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
+));
+
+const topStatusBorderClass = computed(() => {
+  const tone = props.summary.sectionTone;
+  if (tone === 'success') return 'bg-[color:var(--habit-glass-success-bg)]';
+  if (tone === 'warning') return 'bg-[color:var(--habit-count-warning-bg)]';
+  if (tone === 'error') return 'bg-[color:var(--habit-count-error-bg)]';
+  return '';
 });
 
 const titleTooltip = computed(() => {
@@ -435,8 +453,6 @@ function markerTooltipDetail(marker: HabitPeriodMarker) {
 
 const cycleTileClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) return 'text-muted';
-  const passiveSuccess = marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0;
-  if (passiveSuccess) return 'text-[var(--habit-mark-success)]';
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
   if (noProgressUnmet) return 'text-muted';
   if (marker.tone === 'success') return 'text-[var(--habit-mark-success)]';
@@ -448,11 +464,6 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
 const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
     return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_22%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_82%,var(--ui-bg))]';
-  }
-
-  const passiveSuccess = marker.tone === 'success' && marker.fill <= 0 && marker.overFill <= 0;
-  if (passiveSuccess) {
-    return 'border-[color:color-mix(in_srgb,var(--habit-fill-success-edge)_48%,transparent)] bg-[color:color-mix(in_srgb,var(--habit-fill-success-bg)_18%,var(--ui-bg))]';
   }
 
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
@@ -485,64 +496,88 @@ const isPassiveSuccessTile = (marker: HabitPeriodMarker) => (
 );
 
 const cycleTileFillClass = (marker: HabitPeriodMarker) => {
-  // Match history bar shades exactly.
-  if (isPassiveSuccessTile(marker)) return 'bg-transparent';
-  if (marker.tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-success-bg)_92%,var(--ui-bg))]';
-  if (marker.tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
-  if (marker.tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_88%,var(--ui-bg))]';
+  if (marker.tone === 'success') return 'bg-[color:var(--habit-state-success-fill)]';
+  if (marker.tone === 'warning') return 'bg-[color:var(--habit-state-warning-fill)]';
+  if (marker.tone === 'error') return 'bg-[color:var(--habit-state-error-fill)]';
   return 'bg-transparent';
 };
 
 const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) return { height: '0%' };
-  // Ensure missed/at-risk states still read as "colored" even when fill is 0.
-  if (isPassiveSuccessTile(marker)) return { height: '0%' };
   const visibleFill = marker.tone === 'success'
-    // Keep success tiles legible even when fill is 0 (except passive success, handled above).
-    ? Math.max(marker.fill, marker.overFill, marker.fill > 0 ? 0 : 0.18)
+    ? Math.max(marker.fill, marker.overFill, 0.22)
     // Never synthesize fill for unmet (warning/error) when progress is 0.
     : Math.max(marker.fill, marker.overFill, 0);
   const pct = Math.round(clamp01(visibleFill) * 100);
   return pct <= 0 ? { height: '0%' } : { height: `${pct}%` };
 };
 
+const activeSingleDayChipClass = computed(() => {
+  const tone = activeProgress.value.ring.tone;
+
+  if (tone === 'success') {
+    return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-fill)] text-[var(--habit-mark-success)]';
+  }
+
+  if (tone === 'warning') {
+    return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-fill)] text-[var(--habit-mark-warning)]';
+  }
+
+  if (tone === 'error') {
+    return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)] text-[var(--habit-mark-error)]';
+  }
+
+  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_74%,transparent)] text-muted';
+});
+
 </script>
 
 <template>
   <UCard
+    :style="cardStyle"
     :ui="{
-      root: `relative overflow-hidden rounded-lg border border-transparent ${cardClass} ring-0 shadow-none`,
+      root: `relative overflow-hidden rounded-md border border-transparent ${cardClass} ring-0 shadow-none`,
       body: 'p-0 -m-1',
     }"
   >
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-x-0 bottom-0 z-0 opacity-100"
-      :style="cardFillStyle"
-    />
-
     <UTooltip
-      v-if="summary.sectionKey === 'due-today'"
-      text="Due today"
+      v-if="showTopStatusBorder"
+      :text="summary.sectionLabel"
       :delay-duration="0"
-      :content="{ side: 'bottom', align: 'start', sideOffset: 10 }"
+      :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
     >
       <div
-        class="absolute left-0 top-0 z-20 flex size-7 items-center justify-center rounded-br-sm bg-[var(--habit-pill-warning-bg)] ring-1 ring-inset ring-[var(--habit-warning-pill-border)]"
-        aria-label="Due today"
+        aria-hidden="true"
+        class="absolute inset-x-0 top-0 z-20 h-[2px] rounded-t-md"
+        :class="topStatusBorderClass"
+      />
+    </UTooltip>
+
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-0 bottom-0 z-0 overflow-hidden opacity-100"
+      :style="cardFillStyle"
+    >
+      <svg
+        class="block h-full w-full"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
       >
-        <UIcon name="i-lucide-alarm-clock" class="size-3.5 text-[var(--habit-pill-warning-text)]" aria-hidden="true" />
-      </div>
-	    </UTooltip>
+        <path
+          :d="cardFillIsFull ? CARD_FILL_FULL_PATH : CARD_FILL_SHAPE_PATH"
+          :fill="cardFillSvgFill"
+        />
+      </svg>
+    </div>
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
-		      <header class="relative flex min-h-10 items-center justify-center gap-3 px-[0.4rem] pb-0.5 pt-[0.4rem]">
-		        <div class="flex w-full min-w-0 max-w-[min(30rem,calc(100%-7.5rem))] -translate-x-[1.1875rem] flex-row items-center justify-center gap-0.5">
-		          <div class="flex size-9 shrink-0 items-center justify-center rounded-xl">
-		            <UIcon :name="summary.iconName" class="size-5 text-primary" />
+		      <header class="relative flex min-h-11 items-center justify-between gap-3 px-[0.65rem] pb-0.5 pt-[0.55rem]">
+		        <div class="flex min-w-0 items-center gap-3">
+		          <div class="flex size-8 shrink-0 items-center justify-center">
+		            <UIcon :name="summary.iconName" class="size-[1.15rem] text-toned" />
 		          </div>
 
-          <div class="flex min-w-0 items-center gap-2">
+          <div class="flex min-w-0 items-center gap-4">
             <UTooltip
               v-if="titleTooltip"
               :delay-duration="0"
@@ -582,7 +617,7 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
 	            aria-label="Streak"
 	          >
             <span class="inline-flex items-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="i-lucide-flame" class="size-[1.05rem] text-red-400" />
+              <UIcon name="solar:flame-bold-duotone" class="size-5 text-orange-400" />
               <span class="text-[0.98rem] font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
@@ -651,7 +686,7 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
           <button
             type="button"
             class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :class="activeSingleDayIsCurrent ? 'border-primary/70 bg-[color:color-mix(in_srgb,var(--ui-primary)_8%,transparent)] text-highlighted' : 'bg-[color:color-mix(in_srgb,var(--ui-border)_10%,transparent)] text-muted'"
+            :class="[activeSingleDayChipClass, activeSingleDayIsCurrent ? 'border-primary/50' : '']"
             @click="openActiveDate"
           >
             {{ activeSingleDayLabel }}
@@ -847,29 +882,29 @@ const cycleTileFillStyle = (marker: HabitPeriodMarker) => {
 }
 
 .habit-title {
-  font-size: 1.08rem;
-  line-height: 1.28rem;
+  font-size: 1.2rem;
+  line-height: 1.34rem;
 }
 
 @container (max-width: 430px) {
   .habit-title {
-    font-size: 1.02rem;
-    line-height: 1.2rem;
+    font-size: 1.08rem;
+    line-height: 1.24rem;
   }
 }
 
 .habit-title--md {
-  font-size: 1rem;
-  line-height: 1.18rem;
+  font-size: 1.08rem;
+  line-height: 1.22rem;
 }
 
 .habit-title--sm {
-  font-size: 0.95rem;
-  line-height: 1.12rem;
+  font-size: 1rem;
+  line-height: 1.16rem;
 }
 
 .habit-title--xs {
-  font-size: 0.9rem;
-  line-height: 1.08rem;
+  font-size: 0.94rem;
+  line-height: 1.12rem;
 }
 </style>

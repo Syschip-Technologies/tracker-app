@@ -26,12 +26,8 @@ const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
 const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay, getDay, loadData: loadJournalData } = useJournalData();
-const { createEvent } = useStoryData();
 const { capture: captureAnalytics } = useAnalytics();
-const {
-  setJournalDetailsDraft,
-  setMemoryDetailsDraft
-} = useHomeComposerDrafts();
+const { setJournalDetailsDraft } = useHomeComposerDrafts();
 
 const quickJournalPending = ref(false);
 const quickJournalAutosaveQueued = ref(false);
@@ -41,15 +37,14 @@ const journalDraftInitialized = ref(false);
 const journalDraftTouched = ref(false);
 const homeClientReady = ref(false);
 let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
-
-const quickMemoryPending = ref(false);
-const memoryTitleDraft = ref('');
-const memoryDateDraft = ref(todayKey);
-const memorySavedFeedbackVisible = ref(false);
-let memorySavedFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
 const habitDayModalOpen = ref(false);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
+const leftBaseColumnRef = ref<HTMLElement | null>(null);
+const rightBaseColumnRef = ref<HTMLElement | null>(null);
+const leftBaseHeight = ref(0);
+const rightBaseHeight = ref(0);
+let baseColumnsObserver: ResizeObserver | null = null;
 const goTo = (path: string) => navigateTo(path);
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
@@ -62,6 +57,7 @@ onMounted(() => {
   homeClientReady.value = true;
   void refreshHome({ force: true, forDate: todayKey }).catch(() => {});
   void loadJournalData({ silent: true, range: { from: todayKey, to: todayKey } }).catch(() => {});
+  void reconnectBaseColumnsObserver();
 });
 
 const greetingName = computed(() => {
@@ -152,32 +148,6 @@ const canSaveJournalDraft = computed(() => {
   return summaryDraft.value.trim().length > 0 || moodDraft.value !== 'neutral';
 });
 
-const isMemoryDirty = computed(() => {
-  return memoryTitleDraft.value.trim().length > 0 || memoryDateDraft.value !== todayKey;
-});
-
-const memorySaveState = computed<'saved' | 'unsaved' | 'saving' | null>(() => {
-  if (quickMemoryPending.value) return 'saving';
-  if (isMemoryDirty.value) return 'unsaved';
-  return memorySavedFeedbackVisible.value ? 'saved' : null;
-});
-
-const resetMemorySavedFeedbackTimer = () => {
-  if (memorySavedFeedbackTimer) {
-    clearTimeout(memorySavedFeedbackTimer);
-    memorySavedFeedbackTimer = null;
-  }
-};
-
-const showMemorySavedFeedback = () => {
-  resetMemorySavedFeedbackTimer();
-  memorySavedFeedbackVisible.value = true;
-  memorySavedFeedbackTimer = setTimeout(() => {
-    memorySavedFeedbackVisible.value = false;
-    memorySavedFeedbackTimer = null;
-  }, 2200);
-};
-
 watch(
   () => [homePayload.value?.forDate ?? null, persistedJournalSummary.value, persistedJournalColor.value] as const,
   ([forDate, summary, color], previous) => {
@@ -214,18 +184,39 @@ watch(
   }
 );
 
-const homeGridClass = computed(() => {
-  return homePayload.value?.resurfacing
-    ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
-    : 'lg:grid-cols-[minmax(0,1.52fr)_minmax(17rem,0.72fr)]';
-});
 const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
-const hasDueTodayHabits = computed(() => (homePayload.value?.habits.dueTodayCount ?? 0) > 0);
-const showBottomHabitsRow = computed(() => hasHabits.value && !hasDueTodayHabits.value);
-const showWideJournal = computed(() => !hasResurfacing.value);
+const myStoryDesktopColumn = computed<'left' | 'right'>(() => {
+  if (leftBaseHeight.value > 0 && rightBaseHeight.value > 0) {
+    return leftBaseHeight.value < rightBaseHeight.value ? 'left' : 'right';
+  }
+  if (leftBaseHeight.value === 0 && rightBaseHeight.value > 0) return 'left';
+  return 'right';
+});
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
+
+const updateBaseColumnHeights = () => {
+  leftBaseHeight.value = leftBaseColumnRef.value?.offsetHeight ?? 0;
+  rightBaseHeight.value = rightBaseColumnRef.value?.offsetHeight ?? 0;
+};
+
+const reconnectBaseColumnsObserver = async () => {
+  if (!import.meta.client || typeof ResizeObserver === 'undefined') return;
+  await nextTick();
+  baseColumnsObserver?.disconnect();
+  baseColumnsObserver = new ResizeObserver(() => {
+    updateBaseColumnHeights();
+  });
+
+  if (leftBaseColumnRef.value) {
+    baseColumnsObserver.observe(leftBaseColumnRef.value);
+  }
+  if (rightBaseColumnRef.value) {
+    baseColumnsObserver.observe(rightBaseColumnRef.value);
+  }
+  updateBaseColumnHeights();
+};
 
 const formatCadenceUnit = (unit: string, interval: number): string => {
   const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
@@ -412,27 +403,13 @@ const openJournalDetails = async () => {
   });
 };
 
-const handleMemorySave = async () => {
-  const title = memoryTitleDraft.value.trim();
-  if (!title || quickMemoryPending.value) return;
-
-  quickMemoryPending.value = true;
-  try {
-    await createEvent({
-      title,
-      eventDate: memoryDateDraft.value || todayKey,
-      colorKey: 'violet',
-      description: null,
-      phaseId: null
-    });
-    memoryTitleDraft.value = '';
-    memoryDateDraft.value = todayKey;
-    showMemorySavedFeedback();
-    await refreshHome({ force: true, silent: true, forDate: todayKey });
-  } finally {
-    quickMemoryPending.value = false;
-  }
-};
+watch(
+  [hasResurfacing, hasHabits],
+  () => {
+    void reconnectBaseColumnsObserver();
+  },
+  { immediate: true }
+);
 
 async function handleResurfacingSeen(card: ResurfacingCardPayload) {
   if (markedSeenResurfacingCandidateKeys.has(card.candidateKey)) return;
@@ -458,25 +435,27 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload) {
   }
 }
 
-watch([memoryTitleDraft, memoryDateDraft], () => {
-  if (isMemoryDirty.value) {
-    memorySavedFeedbackVisible.value = false;
-    resetMemorySavedFeedbackTimer();
-  }
-});
-
 onBeforeUnmount(() => {
   resetQuickJournalAutosave();
-  resetMemorySavedFeedbackTimer();
+  baseColumnsObserver?.disconnect();
+  baseColumnsObserver = null;
 });
 
-const openMemoryDetails = async () => {
-  setMemoryDetailsDraft({
-    title: memoryTitleDraft.value.trim(),
-    eventDate: memoryDateDraft.value || todayKey,
-    description: null
-  });
+const openStoryPage = async () => {
+  await navigateTo('/app/story');
+};
 
+const openStoryPhaseComposer = async () => {
+  await navigateTo({
+    path: '/app/story',
+    query: {
+      compose: 'home',
+      modal: 'phase'
+    }
+  });
+};
+
+const openStoryEventComposer = async () => {
   await navigateTo({
     path: '/app/story',
     query: {
@@ -588,51 +567,14 @@ const handleHabitDayOptimistic = () => {
         </div>
       </header>
 
-      <div v-if="showWideJournal" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.72fr)]">
-        <div class="space-y-4">
-          <HomeJournalCard
-            :journal="homePayload.journal"
-            :summary-draft="summaryDraft"
-            :draft-color="moodDraft"
-            :has-saved-card-state="hasSavedJournalCardState"
-            :is-saving="quickJournalPending"
-            wide
-            @update:summary-draft="handleSummaryDraftUpdate"
-            @select-mood="handleMoodSelect"
-            @save="handleJournalSave"
-            @reset="handleJournalReset"
-            @open-details="openJournalDetails"
-            @open-page="goTo('/app/journal')"
-          />
-
-          <HomeHabitsCard
-            :summary="homePayload.habits"
-            wide
-            @open-habits="goTo('/app/habits')"
-            @open-habit-day="openHabitDayForToday"
-          />
-        </div>
-
-        <HomeAddMemoryCard
-          :title-draft="memoryTitleDraft"
-          :date-draft="memoryDateDraft"
-          :save-state="memorySaveState"
-          :saving="quickMemoryPending"
-          @update:title-draft="memoryTitleDraft = $event"
-          @update:date-draft="memoryDateDraft = $event"
-          @save="handleMemorySave"
-          @add-details="openMemoryDetails"
-          @open-page="goTo('/app/story')"
-        />
-      </div>
-
-      <div v-else-if="showBottomHabitsRow" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div class="space-y-4 lg:hidden">
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
           :draft-color="moodDraft"
           :has-saved-card-state="hasSavedJournalCardState"
           :is-saving="quickJournalPending"
+          :wide="hasResurfacing"
           @update:summary-draft="handleSummaryDraftUpdate"
           @select-mood="handleMoodSelect"
           @save="handleJournalSave"
@@ -641,76 +583,92 @@ const handleHabitDayOptimistic = () => {
           @open-page="goTo('/app/journal')"
         />
 
-        <div class="space-y-4">
-          <HomeResurfacingCard
-            :card="homePayload.resurfacing!"
-            @open-source="openResurfacingSource"
-            @seen="handleResurfacingSeen"
-          />
-          <HomeAddMemoryCard
-            :title-draft="memoryTitleDraft"
-            :date-draft="memoryDateDraft"
-            :save-state="memorySaveState"
-            :saving="quickMemoryPending"
-            @update:title-draft="memoryTitleDraft = $event"
-            @update:date-draft="memoryDateDraft = $event"
-            @save="handleMemorySave"
-            @add-details="openMemoryDetails"
-            @open-page="goTo('/app/story')"
-          />
-        </div>
+        <HomeHabitsCard
+          v-if="hasResurfacing && hasHabits"
+          :summary="homePayload.habits"
+          wide
+          @open-habits="goTo('/app/habits')"
+          @open-habit-day="openHabitDayForToday"
+        />
 
-        <div class="lg:col-span-2">
-          <HomeHabitsCard
-            :summary="homePayload.habits"
-            wide
-            @open-habits="goTo('/app/habits')"
-            @open-habit-day="openHabitDayForToday"
-          />
-        </div>
+        <HomeResurfacingCard
+          v-if="homePayload.resurfacing"
+          :card="homePayload.resurfacing"
+          @open-source="openResurfacingSource"
+          @seen="handleResurfacingSeen"
+        />
+
+        <HomeHabitsCard
+          v-if="!hasResurfacing && hasHabits"
+          :summary="homePayload.habits"
+          @open-habits="goTo('/app/habits')"
+          @open-habit-day="openHabitDayForToday"
+        />
+
+        <HomeAddMemoryCard
+          @create-phase="openStoryPhaseComposer"
+          @create-event="openStoryEventComposer"
+          @open-page="openStoryPage"
+        />
       </div>
 
-      <div v-else class="grid items-start gap-4 xl:gap-4" :class="homeGridClass">
+      <div class="hidden items-start gap-4 lg:grid lg:grid-cols-2">
         <div class="space-y-4">
-          <HomeJournalCard
-            :journal="homePayload.journal"
-            :summary-draft="summaryDraft"
-            :draft-color="moodDraft"
-            :has-saved-card-state="hasSavedJournalCardState"
-          :is-saving="quickJournalPending"
-            @update:summary-draft="handleSummaryDraftUpdate"
-            @select-mood="handleMoodSelect"
-            @save="handleJournalSave"
-          @reset="handleJournalReset"
-            @open-details="openJournalDetails"
-            @open-page="goTo('/app/journal')"
-          />
+          <div ref="leftBaseColumnRef" class="space-y-4">
+            <HomeJournalCard
+              :journal="homePayload.journal"
+              :summary-draft="summaryDraft"
+              :draft-color="moodDraft"
+              :has-saved-card-state="hasSavedJournalCardState"
+              :is-saving="quickJournalPending"
+              :wide="hasResurfacing"
+              @update:summary-draft="handleSummaryDraftUpdate"
+              @select-mood="handleMoodSelect"
+              @save="handleJournalSave"
+              @reset="handleJournalReset"
+              @open-details="openJournalDetails"
+              @open-page="goTo('/app/journal')"
+            />
 
-          <HomeHabitsCard
-            :summary="homePayload.habits"
-            @open-habits="goTo('/app/habits')"
-            @open-habit-day="openHabitDayForToday"
+            <HomeHabitsCard
+              v-if="hasResurfacing && hasHabits"
+              :summary="homePayload.habits"
+              wide
+              @open-habits="goTo('/app/habits')"
+              @open-habit-day="openHabitDayForToday"
+            />
+          </div>
+
+          <HomeAddMemoryCard
+            v-if="myStoryDesktopColumn === 'left'"
+            @create-phase="openStoryPhaseComposer"
+            @create-event="openStoryEventComposer"
+            @open-page="openStoryPage"
           />
         </div>
 
         <div class="space-y-4">
-          <HomeResurfacingCard
-            v-if="homePayload.resurfacing"
-            :card="homePayload.resurfacing"
-            @open-source="openResurfacingSource"
-            @seen="handleResurfacingSeen"
-          />
+          <div ref="rightBaseColumnRef" class="space-y-4">
+            <HomeResurfacingCard
+              v-if="homePayload.resurfacing"
+              :card="homePayload.resurfacing"
+              @open-source="openResurfacingSource"
+              @seen="handleResurfacingSeen"
+            />
+
+            <HomeHabitsCard
+              v-else-if="hasHabits"
+              :summary="homePayload.habits"
+              @open-habits="goTo('/app/habits')"
+              @open-habit-day="openHabitDayForToday"
+            />
+          </div>
 
           <HomeAddMemoryCard
-            :title-draft="memoryTitleDraft"
-            :date-draft="memoryDateDraft"
-            :save-state="memorySaveState"
-            :saving="quickMemoryPending"
-            @update:title-draft="memoryTitleDraft = $event"
-            @update:date-draft="memoryDateDraft = $event"
-            @save="handleMemorySave"
-            @add-details="openMemoryDetails"
-            @open-page="goTo('/app/story')"
+            v-if="myStoryDesktopColumn === 'right'"
+            @create-phase="openStoryPhaseComposer"
+            @create-event="openStoryEventComposer"
+            @open-page="openStoryPage"
           />
         </div>
       </div>

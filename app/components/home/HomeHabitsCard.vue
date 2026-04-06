@@ -72,7 +72,7 @@ const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning
 };
 
 const tileShellClass = (_item: HomeHabitSummaryItem) => {
-  return 'home-dashboard-tile ring-0';
+  return 'home-dashboard-tile ring-0 [box-shadow:none]';
 };
 
 const tileShellStyle = (_item: HomeHabitSummaryItem) => {
@@ -203,7 +203,7 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 	                v-for="item in section.items"
 	                :key="item.habitId"
 	                type="button"
-	                class="group relative rounded-sm border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
+	                class="group relative rounded-sm border border-transparent bg-[var(--home-panel-elevated-bg)] p-3 text-left transition-transform duration-150 hover:-translate-y-0.5"
 	                :class="tileShellClass(item)"
 	                :style="tileShellStyle(item)"
 	                @click="emit('openHabitDay', item.habitId)"

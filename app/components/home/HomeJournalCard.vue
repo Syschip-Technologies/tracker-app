@@ -144,8 +144,8 @@ const handleMoodClick = (value: DayColor) => {
         :model-value="summaryDraft"
         :rows="2"
         autoresize
-        placeholder="Capture a quick note about your day..."
-        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-[0.95rem] px-4 py-3 text-base leading-relaxed shadow-none focus:ring-1 focus:ring-default/15' }"
+        placeholder="What's on your mind..."
+        :ui="{ base: 'home-dashboard-input w-full min-h-[3.5rem] rounded-sm px-4 py-3 text-base leading-relaxed shadow-none focus:ring-1 focus:ring-default/15' }"
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
