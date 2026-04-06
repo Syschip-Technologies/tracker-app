@@ -68,9 +68,9 @@ const toneClassFor = (item: HabitHistoryItem) => {
     return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_78%,var(--ui-bg))]';
   }
   if (item.isUndecided) return 'border-primary/70 bg-primary';
-  if (item.tone === 'success') return 'border-transparent bg-[var(--habit-tile-success-bg)]';
-  if (item.tone === 'warning') return 'border-[color:color-mix(in_srgb,var(--habit-tile-warning-bg)_86%,var(--ui-border))] bg-[var(--habit-tile-warning-bg)]';
-  if (item.tone === 'error') return 'border-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_86%,var(--ui-border))] bg-[var(--habit-tile-error-bg)]';
+  if (item.tone === 'success') return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-surface)]';
+  if (item.tone === 'warning') return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-surface)]';
+  if (item.tone === 'error') return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-surface)]';
   return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_26%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_74%,var(--ui-bg))]';
 };
 
@@ -91,9 +91,9 @@ function barTrackClassFor(_item: HabitHistoryItem) {
 
 function barFillClassFor(item: HabitHistoryItem) {
   const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
-  if (tone === 'success') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-success-bg)_92%,var(--ui-bg))]';
-  if (tone === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
-  if (tone === 'error') return 'bg-[color:color-mix(in_srgb,var(--habit-tile-error-bg)_88%,var(--ui-bg))]';
+  if (tone === 'success') return 'bg-[color:var(--habit-state-success-fill)]';
+  if (tone === 'warning') return 'bg-[color:var(--habit-state-warning-fill)]';
+  if (tone === 'error') return 'bg-[color:var(--habit-state-error-fill)]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }

@@ -67,7 +67,7 @@ const eventModalMode = ref<'create' | 'edit'>('create');
 const editingEventId = ref<string | null>(null);
 const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
-const handledHomeEventComposeKey = ref<string | null>(null);
+const handledHomeComposeKey = ref<string | null>(null);
 
 const planModalOpen = ref(false);
 const planModalMode = ref<'create' | 'edit'>('create');
@@ -128,25 +128,31 @@ const clearHomeEventComposeQuery = async () => {
 watch(
   () => [route.query.compose, route.query.modal] as const,
   async ([compose, modal]) => {
-    if (compose !== 'home' || modal !== 'event') {
-      handledHomeEventComposeKey.value = null;
+    if (compose !== 'home' || (modal !== 'event' && modal !== 'phase')) {
+      handledHomeComposeKey.value = null;
       return;
     }
 
     const key = `${compose}:${modal}`;
-    if (handledHomeEventComposeKey.value === key) return;
-    handledHomeEventComposeKey.value = key;
+    if (handledHomeComposeKey.value === key) return;
+    handledHomeComposeKey.value = key;
 
-    eventModalDraft.value = memoryDetailsDraft.value
-      ? {
-          title: memoryDetailsDraft.value.title,
-          eventDate: memoryDetailsDraft.value.eventDate,
-          description: memoryDetailsDraft.value.description ?? null
-        }
-      : {
-          eventDate: todayKey()
-        };
-    openCreateEvent(eventModalDraft.value.eventDate ?? todayKey());
+    if (modal === 'event') {
+      eventModalDraft.value = memoryDetailsDraft.value
+        ? {
+            title: memoryDetailsDraft.value.title,
+            eventDate: memoryDetailsDraft.value.eventDate,
+            description: memoryDetailsDraft.value.description ?? null
+          }
+        : {
+            eventDate: todayKey()
+          };
+      openCreateEvent(eventModalDraft.value.eventDate ?? todayKey());
+    } else {
+      eventModalDraft.value = null;
+      clearMemoryDetailsDraft();
+      openCreatePhase(todayKey());
+    }
     await clearHomeEventComposeQuery();
   },
   { immediate: true }

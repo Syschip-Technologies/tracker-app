@@ -13,7 +13,7 @@ import type {
   HabitSectionKey
 } from '~/components/habits/habitCardModels';
 import type { Habit, HabitEntry } from '~~/lib/domain/habits';
-import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from '~~/lib/domain/habitProgress';
+import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeSecondsSmart, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
@@ -657,6 +657,14 @@ function markerVisualForDay(
   const isFuture = dateKey > todayKey.value;
   const { actual, required } = dayActualAndRequired(habit, entry);
   const decision = getPeriodDecisionState(habit, periodStatus);
+  const periodVisualTone = getHabitPeriodVisualState(
+    habit,
+    entriesByHabit.value[habit.id] || [],
+    periodStatus.end,
+    todayKey.value,
+    periodOptions.value
+  ).color;
+  const unreportedCadenceWindow = usesMultiDayCadence(habit) && !periodStatus.hasReports && actual <= 0;
 
   let fill = 0;
   let overFill = 0;
@@ -666,15 +674,28 @@ function markerVisualForDay(
   const outcomeCollapsed = decision.successDecided || decision.failureDecided;
 
   if (!isInactive && !isFuture) {
-    if (direction === 'at-least' && isCountStyleHabit(habit)) {
+    if (!usesMultiDayCadence(habit)) {
+      const dayState = getHabitDayTileState(habit, entry, dateKey, todayKey.value);
+      tone = dayState.color;
+      fill = markerFillForUi(
+        dayState.fill
+        ?? (
+          dayState.color === 'success' || dayState.color === 'error'
+            ? 1
+            : 0
+        )
+      );
+      overFill = dayState.exceeded ? markerFillForUi(1) : 0;
+    } else if (direction === 'at-least' && isCountStyleHabit(habit)) {
       if (actual > 0) {
         fill = markerFillForUi(1);
         tone = 'success';
-      } else {
+      } else if (unreportedCadenceWindow) {
         fill = 0;
-        tone = decision.successDecided
-          ? 'success'
-          : (decision.failureDecided ? 'error' : 'neutral');
+        tone = 'neutral';
+      } else {
+        fill = periodVisualTone === 'error' ? markerFillForUi(1) : 0;
+        tone = periodVisualTone;
       }
     } else if (periodStatus.required != null && periodStatus.required > 0) {
       const ratio = actual / periodStatus.required;
@@ -698,11 +719,17 @@ function markerVisualForDay(
         if (decision.successDecided) {
           tone = 'success';
         } else if (decision.failureDecided) {
-          tone = actual > 0 ? 'warning' : 'error';
+          tone = actual > 0 ? 'warning' : periodVisualTone;
         } else if (actual > 0) {
           tone = 'warning';
         } else {
+          tone = periodVisualTone;
+        }
+        if (unreportedCadenceWindow) {
           tone = 'neutral';
+          fill = 0;
+        } else if (tone === 'error' && actual <= 0) {
+          fill = markerFillForUi(1);
         }
         overFill = decision.successDecided && ratio > 1 ? markerFillForUi(ratio - 1) : 0;
       }
@@ -715,7 +742,7 @@ function markerVisualForDay(
     const noProgressOrFill = actual <= 0 && fill <= 0;
     if (outcomeCollapsed && noProgressOrFill) {
       if (isPastDay) {
-        tone = decision.successDecided ? 'success' : 'error';
+        tone = periodVisualTone;
       } else if (isTodayDay) {
         tone = 'neutral';
       }
@@ -787,9 +814,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
     const marker = markerVisualForDay(habit, dateKey, status);
     const isCurrent = marker.isToday;
-    const tone = isCurrent
-      ? (currentDecision.successDecided ? 'success' : currentDecision.failureDecided ? 'error' : 'neutral')
-      : marker.tone;
+    const tone = marker.tone;
     const tooltip = marker.isInactive
       ? { title: dayFormatter.format(parseDateKey(dateKey)), detail: 'Outside schedule' }
       : historySummaryForDay(habit, dateKey, byDate.value[dateKey]?.[habit.id]);
@@ -858,6 +883,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
 
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const currentVisualTone = getHabitPeriodStackState(habit, entries, todayKey.value, todayKey.value, periodOptions.value).color;
   const currentTooltip = historySummaryForPeriod(habit, currentBounds.start, currentBounds.end, currentStatus.actual, currentStatus.required);
 
   items.push({
@@ -865,11 +891,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     label: formatRangeLabel(currentBounds.start, currentBounds.end),
     tooltipTitle: currentTooltip.title,
     tooltipDetail: currentTooltip.detail,
-    tone: currentDecision.successDecided
-      ? 'success'
-      : currentDecision.failureDecided
-        ? (normalizeDirection(habit.currentConfig?.direction) === 'at-least' && currentStatus.actual > 0 ? 'warning' : 'error')
-        : 'neutral',
+    tone: currentVisualTone,
     actualValue: currentStatus.actual,
     progress: progressDisplayForDate(habit, todayKey.value),
     isCurrent: true,
@@ -897,7 +919,8 @@ function progressDisplayForPeriod(
   start: string,
   end: string,
   decision: ReturnType<typeof getPeriodDecisionState>,
-  hasReports = false
+  hasReports = false,
+  visualTone: HabitCardTone = 'neutral'
 ): HabitProgressDisplay {
   const direction = normalizeDirection(habit.currentConfig?.direction);
   const baseRatio = required && required > 0 ? actual / required : 0;
@@ -917,8 +940,8 @@ function progressDisplayForPeriod(
   let isOverLimit = false;
 
   if (required == null || required <= 0) {
-    tone = actual > 0 ? 'success' : 'neutral';
-    ratio = actual > 0 ? 1 : 0;
+    tone = actual > 0 ? 'success' : visualTone;
+    ratio = actual > 0 || visualTone === 'error' ? 1 : 0;
   } else if (direction === 'at-most') {
     if (decision.failureDecided) {
       tone = 'error';
@@ -926,7 +949,7 @@ function progressDisplayForPeriod(
       isOverLimit = true;
     } else {
       ratio = clamp01(baseRatio);
-      tone = (decision.successDecided || hasReports) ? 'success' : 'neutral';
+      tone = (decision.successDecided || hasReports) ? 'success' : visualTone;
     }
   } else {
     ratio = clamp01(baseRatio);
@@ -934,9 +957,17 @@ function progressDisplayForPeriod(
       tone = 'success';
       overRatio = clamp01(baseRatio - 1);
     } else if (decision.failureDecided) {
-      tone = actual > 0 ? 'warning' : 'error';
+      tone = actual > 0 ? 'warning' : visualTone;
+      if (tone === 'error' && actual <= 0) {
+        ratio = 1;
+      }
     } else if (actual > 0) {
       tone = 'warning';
+    } else {
+      tone = visualTone;
+      if (tone === 'error') {
+        ratio = 1;
+      }
     }
   }
 
@@ -978,13 +1009,15 @@ function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgr
   const entries = entriesByHabit.value[habit.id] || [];
   const status = getHabitPeriodStatus(habit, entries, referenceDate, periodOptions.value);
   const decision = getPeriodDecisionState(habit, status);
-  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports);
+  const visualTone = getHabitPeriodVisualState(habit, entries, referenceDate, todayKey.value, periodOptions.value).color;
+  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports, visualTone);
 }
 
 function buildHabitCard(habit: Habit): HabitCardSummary {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
   const currentDecision = getPeriodDecisionState(habit, currentStatus);
+  const currentVisualTone = getHabitPeriodVisualState(habit, entries, todayKey.value, todayKey.value, periodOptions.value).color;
   const progress = progressDisplayForPeriod(
     habit,
     currentStatus.actual,
@@ -992,7 +1025,8 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentStatus.start,
     currentStatus.end,
     currentDecision,
-    currentStatus.hasReports
+    currentStatus.hasReports,
+    currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
   // Give "Due today" a visible progress accent even at 0 progress.
@@ -1273,25 +1307,19 @@ function handleSaved() {
         <div class="flex justify-center pb-5">
           <UCard
             :ui="{
-              root: 'tracker-card-surface w-fit max-w-full overflow-hidden rounded-[1.75rem] border border-[color:var(--habit-banner-border)]',
-              body: 'px-4 py-4 sm:px-3 sm:py-5'
+              root: 'home-dashboard-card w-fit max-w-full overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+              body: 'px-3.5 py-3 sm:px-3 sm:py-3.5'
             }"
           >
-            <div class="grid gap-x-4 sm:grid-cols-[minmax(11.25rem,auto)_1fr] sm:grid-rows-[auto_1.2rem]">
-              <div class="flex flex-col px-5 justify-between gap-6 border-b border-[color:var(--habit-banner-divider)] pb-3 sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0 justify-center items-center">
-                <div class="space-y-1.5">
-                  <span class="block text-sm font-semibold uppercase leading-4 tracking-[0.12em] text-highlighted">Today's Snapshot</span>
-                </div>
-
-                <div class="flex flex-col space-y-0.5 justify-center items-center">
-                  <span class="flex text-[1.35rem] font-semibold leading-none tracking-[0.18em] text-highlighted">
-                    {{ loggedTodayCount }}/{{ loggedTodayTotal }}
-                  </span>
-                  <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Logged Today</span>
+            <div class="grid gap-x-1.5 sm:grid-cols-[8.25rem_minmax(0,1fr)] sm:grid-rows-[auto_auto]">
+              <div class="flex min-h-[4.85rem] items-center justify-center border-b border-[color:var(--habit-banner-divider)] px-1.5 text-center sm:row-span-2 sm:border-b-0 sm:border-r sm:pb-0">
+                <div class="mx-auto flex w-[4.7rem] flex-col items-center justify-center leading-4">
+                  <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Today's</span>
+                  <span class="block text-sm font-semibold uppercase tracking-[0.12em] text-highlighted">Snapshot</span>
                 </div>
               </div>
 
-              <div class="grid w-full px-2 gap-3 pb-4 sm:w-auto sm:grid-cols-4 sm:content-start">
+              <div class="grid w-full px-1 gap-3 pb-3 sm:w-auto sm:grid-cols-4 sm:content-start">
                 <button
                   v-for="section in bannerPills"
                   :key="section.key"
@@ -1313,7 +1341,7 @@ function handleSaved() {
                 </button>
               </div>
 
-              <div class="h-full pt-4 border-t border-[color:var(--habit-banner-divider)]">
+              <div class="h-full pt-3 border-t border-[color:var(--habit-banner-divider)]">
                 <div class="flex h-full items-center justify-center gap-3">
                   <UTooltip
                     v-if="useLoggedTodayFallback && loggedTodayTotal"

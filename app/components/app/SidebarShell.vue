@@ -409,7 +409,7 @@ watch(sidebarWidth, () => {
             @click="pendingView='story'"
           >
             <span class="flex flex-col items-center justify-center gap-2 text-center">
-              <UIcon name="i-lucide-flag" class="h-5 w-5 shrink-0" />
+              <UIcon name="i-lucide-book-heart" class="h-5 w-5 shrink-0" />
               <span class="truncate text-sm font-medium leading-tight">My Story</span>
             </span>
           </UButton>
