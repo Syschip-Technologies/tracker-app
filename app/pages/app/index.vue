@@ -164,8 +164,15 @@ const showMemorySavedFeedback = () => {
 };
 
 watch(
-  () => [persistedJournalSummary.value, persistedJournalColor.value] as const,
-  ([summary, color]) => {
+  () => [homePayload.value?.forDate ?? null, persistedJournalSummary.value, persistedJournalColor.value] as const,
+  ([forDate, summary, color], previous) => {
+    if (!forDate) return;
+    const prevForDate = previous?.[0] ?? null;
+
+    if (prevForDate && prevForDate !== forDate) {
+      journalDraftInitialized.value = false;
+    }
+
     if (!journalDraftInitialized.value || !isJournalDirty.value) {
       summaryDraft.value = summary;
       moodDraft.value = color;
