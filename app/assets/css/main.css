@@ -65,7 +65,7 @@
   --app-soft-primary-bg: color-mix(in srgb, var(--ui-primary) 12%, white 88%);
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 17%, white 83%);
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
-  --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 56%, var(--ui-text-highlighted));
+  --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 98%, white);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 58%, var(--light-palette-100) 42%);
   --habit-modal-flat-bg: color-mix(in srgb, white 18%, var(--light-palette-100) 82%);
   --habit-modal-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
@@ -341,8 +341,8 @@
   --ui-selected-soft-border: color-mix(in srgb, var(--ui-primary) 42%, var(--ui-border));
   --ui-selected-soft-text: var(--color-white);
   --ui-selected-soft-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 16%, transparent);
-  --app-soft-primary-bg: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-bg));
-  --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-bg));
+  --app-soft-primary-bg: color-mix(in srgb, var(--ui-primary) 62%, var(--ui-bg));
+  --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 50%, var(--ui-bg));
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   --app-soft-primary-text: var(--color-white);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 72%, var(--ui-color-neutral-700) 28%);
@@ -1018,7 +1018,7 @@ body {
 .app-soft-primary-action {
   border-width: 1px !important;
   border-style: solid !important;
-  border-color: var(--app-soft-primary-border) !important;
+  border-color: transparent !important;
   background: var(--app-soft-primary-bg) !important;
   color: var(--app-soft-primary-text) !important;
   box-shadow: none !important;
@@ -1031,7 +1031,7 @@ body {
 
 .app-soft-primary-action:hover,
 .app-soft-primary-action:focus-visible {
-  border-color: var(--app-soft-primary-border) !important;
+  border-color: transparent !important;
   background: var(--app-soft-primary-hover-bg) !important;
   color: var(--app-soft-primary-text) !important;
   box-shadow: none !important;
@@ -1046,6 +1046,9 @@ body {
 }
 
 .home-primary-action {
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: var(--app-soft-primary-border) !important;
   transition:
     background-color 160ms ease,
     border-color 160ms ease,
@@ -1054,6 +1057,7 @@ body {
 
 .home-primary-action:hover,
 .home-primary-action:focus-visible {
+  border-color: var(--app-soft-primary-border) !important;
   transform: none !important;
 }
 
