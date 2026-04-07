@@ -1,4 +1,5 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
+import { mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
 const STORAGE_KEY_PREFIX = 'tracker.journal.v2';
@@ -429,11 +430,19 @@ export function useJournalData() {
           text: '',
           journalEntry: null,
           color: 'neutral',
+          statusSelections: {},
+          tagIds: [],
           completedHabits: [],
           mediaCount: 0,
           createdAt: now,
           updatedAt: now
         };
+
+    const metadata = mergeJournalDayMetadata(baseEntry, {
+      color: patch.color,
+      statusSelections: patch.statusSelections,
+      tagIds: patch.tagIds
+    });
 
     const completedHabits = patch.completedHabits !== undefined
       ? Array.from(new Set(patch.completedHabits.filter(
@@ -445,7 +454,9 @@ export function useJournalData() {
       ...baseEntry,
       text: patch.text !== undefined ? patch.text : baseEntry.text ?? '',
       journalEntry: patch.journalEntry !== undefined ? patch.journalEntry : baseEntry.journalEntry ?? null,
-      color: patch.color ?? baseEntry.color ?? 'neutral',
+      color: metadata.color,
+      statusSelections: metadata.statusSelections,
+      tagIds: metadata.tagIds,
       completedHabits,
       createdAt: baseEntry.createdAt ?? now,
       updatedAt: now
@@ -455,7 +466,8 @@ export function useJournalData() {
       optimisticEntry.text.trim().length > 0 ||
       (optimisticEntry.journalEntry ?? '').trim().length > 0 ||
       optimisticEntry.completedHabits.length > 0 ||
-      optimisticEntry.color !== 'neutral';
+      Object.keys(optimisticEntry.statusSelections).length > 0 ||
+      optimisticEntry.tagIds.length > 0;
 
     const applyDay = (entry: DayEntry | null, targetDate: string) => {
       const localDays = data.value.days;

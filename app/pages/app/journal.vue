@@ -121,6 +121,8 @@ const modalEntry = computed<DayEntry | undefined>(() => {
     text: draft.text,
     journalEntry: draft.journalEntry ?? existing?.journalEntry ?? '',
     color: draft.color,
+    statusSelections: draft.statusSelections,
+    tagIds: draft.tagIds,
     completedHabits: existing?.completedHabits ?? [],
     mediaCount: existing?.mediaCount ?? 0,
     createdAt: existing?.createdAt ?? null,
@@ -243,7 +245,8 @@ const months = computed<MonthSummary[]>(() => {
       return text.length > 0
         || journal.length > 0
         || entry.completedHabits.length > 0
-        || entry.color !== 'neutral';
+        || Object.keys(entry.statusSelections ?? {}).length > 0
+        || (entry.tagIds?.length ?? 0) > 0;
     });
 
     const counts = entriesThisMonth.reduce(
@@ -628,6 +631,8 @@ const handleModalMediaCountChange = (count: number) => {
           text: '',
           journalEntry: null,
           color: 'neutral',
+          statusSelections: {},
+          tagIds: [],
           completedHabits: [],
           mediaCount: count,
           createdAt: now,
@@ -642,7 +647,8 @@ const handleModalMediaCountChange = (count: number) => {
     (existing.text ?? '').trim().length > 0 ||
     (existing.journalEntry ?? '').trim().length > 0 ||
     existing.completedHabits.length > 0 ||
-    existing.color !== 'neutral';
+    Object.keys(existing.statusSelections ?? {}).length > 0 ||
+    (existing.tagIds?.length ?? 0) > 0;
 
   if (count <= 0 && !hasOtherContent) {
     setData({

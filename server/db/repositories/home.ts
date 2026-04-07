@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { DayColor } from '~~/lib/domain/appData';
+import { normalizeJournalDayMetadata } from '~~/lib/domain/journal';
 import { classifyMeasuredMilestoneSemantics, type Habit, type HabitEntry } from '~~/lib/domain/habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
@@ -36,6 +37,15 @@ const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month:
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const HOME_RESURFACING_CACHE_VERSION = '2026-04-05-seen-aware-v1';
+
+const parseJsonColumn = (value: string | null | undefined): unknown => {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+};
 
 const HOME_RESURFACING = {
   scoreThreshold: 78,
@@ -281,6 +291,19 @@ function trimText(value: string | null | undefined): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function stripMarkdownToText(value: string | null | undefined): string {
+  return trimText(value)
+    .replace(/!\[[^\]]*]\([^)]+\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^>\s?/gm, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function cleanSnippet(value: string, maxLength = 160): string {
   const text = trimText(value).replace(/\s+/g, ' ');
   if (text.length <= maxLength) return text;
@@ -288,7 +311,7 @@ function cleanSnippet(value: string, maxLength = 160): string {
 }
 
 function excerptFromJournalEntry(journalEntry: string | null, maxLength = 280): string {
-  const text = trimText(journalEntry).replace(/\s+/g, ' ');
+  const text = stripMarkdownToText(journalEntry);
   if (!text) return '';
   if (text.length <= maxLength) return text;
 
@@ -1059,27 +1082,39 @@ async function loadTodayJournalCard(userId: string, forDate: string): Promise<Ho
       text: days.text,
       journalEntry: days.journalEntry,
       color: days.color,
+      statusSelectionsJson: days.statusSelectionsJson,
+      tagIdsJson: days.tagIdsJson,
       mediaCount: sql<number>`count(${dayMedia.mediaId})`
     })
     .from(days)
     .leftJoin(dayMedia, and(eq(dayMedia.userId, days.userId), eq(dayMedia.dayDate, days.date)))
     .where(and(eq(days.userId, userId), eq(days.date, forDate)))
-    .groupBy(days.date, days.text, days.journalEntry, days.color)
+    .groupBy(days.date, days.text, days.journalEntry, days.color, days.statusSelectionsJson, days.tagIdsJson)
     .get() as {
       date: string;
       text: string;
       journalEntry: string | null;
       color: DayColor;
+      statusSelectionsJson: string | null;
+      tagIdsJson: string | null;
       mediaCount: number;
     } | undefined;
+
+  const metadata = normalizeJournalDayMetadata({
+    color: row?.color ?? 'neutral',
+    statusSelections: parseJsonColumn(row?.statusSelectionsJson),
+    tagIds: parseJsonColumn(row?.tagIdsJson)
+  });
 
   return homeJournalCardSchema.parse({
     date: forDate,
     weekdayLabel: parseDateKey(forDate).toLocaleDateString('en-US', { weekday: 'long' }),
     dateLabel: formatHomeDateLabel(forDate),
-    color: row?.color ?? 'neutral',
+    color: metadata.color,
     summary: row?.text ?? '',
     journalEntry: row?.journalEntry ?? null,
+    statusSelections: metadata.statusSelections,
+    tagIds: metadata.tagIds,
     mediaCount: row?.mediaCount ?? 0,
     hasJournalEntry: trimText(row?.journalEntry).length > 0
   });

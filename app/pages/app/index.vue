@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { DayColor } from '~~/lib/domain/appData';
 import type { Habit } from '~~/lib/domain/habits';
 import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
+import type { JournalStatusSelections } from '~~/lib/domain/journal';
+import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 
@@ -28,11 +29,12 @@ const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay, getDay, loadData: loadJournalData } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
+const { journalStatusSeries } = useUserPreferences();
 
 const quickJournalPending = ref(false);
 const quickJournalAutosaveQueued = ref(false);
 const summaryDraft = ref('');
-const moodDraft = ref<DayColor>('neutral');
+const statusSelectionsDraft = ref<JournalStatusSelections>({});
 const journalDraftInitialized = ref(false);
 const journalDraftTouched = ref(false);
 const homeClientReady = ref(false);
@@ -115,16 +117,21 @@ const activePhaseStyle = computed(() => {
 });
 
 const journalDayEntry = computed(() => getDay(todayKey));
+const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
+const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
 const persistedJournalSummary = computed(() => {
   const day = journalDayEntry.value;
   if (day) return day.text ?? '';
   return homePayload.value?.journal.summary ?? '';
 });
-const persistedJournalColor = computed<DayColor>(() => {
+const persistedJournalStatusSelections = computed<JournalStatusSelections>(() => {
   const day = journalDayEntry.value;
-  if (day) return day.color ?? 'neutral';
-  return homePayload.value?.journal.color ?? 'neutral';
+  if (day) return { ...day.statusSelections };
+  return { ...(homePayload.value?.journal.statusSelections ?? {}) };
 });
+const persistedJournalStatusSignature = computed(() => JSON.stringify(persistedJournalStatusSelections.value));
+const draftStatusSignature = computed(() => JSON.stringify(statusSelectionsDraft.value));
 const persistedJournalHasDetails = computed(() => {
   const day = journalDayEntry.value;
   if (day) {
@@ -135,22 +142,22 @@ const persistedJournalHasDetails = computed(() => {
   return journal.hasJournalEntry || journal.mediaCount > 0;
 });
 const isJournalDirty = computed(() =>
-  summaryDraft.value !== persistedJournalSummary.value || moodDraft.value !== persistedJournalColor.value
+  summaryDraft.value !== persistedJournalSummary.value || draftStatusSignature.value !== persistedJournalStatusSignature.value
 );
 const hasSavedJournalCardState = computed(() => {
   return (
     persistedJournalSummary.value.trim().length > 0
-    || persistedJournalColor.value !== 'neutral'
+    || Object.keys(persistedJournalStatusSelections.value).length > 0
     || persistedJournalHasDetails.value
   );
 });
 const canSaveJournalDraft = computed(() => {
-  return summaryDraft.value.trim().length > 0 || moodDraft.value !== 'neutral';
+  return summaryDraft.value.trim().length > 0 || Object.keys(statusSelectionsDraft.value).length > 0;
 });
 
 watch(
-  () => [homePayload.value?.forDate ?? null, persistedJournalSummary.value, persistedJournalColor.value] as const,
-  ([forDate, summary, color], previous) => {
+  () => [homePayload.value?.forDate ?? null, persistedJournalSummary.value, persistedJournalStatusSignature.value] as const,
+  ([forDate, summary], previous) => {
     if (!forDate) return;
     const prevForDate = previous?.[0] ?? null;
 
@@ -160,7 +167,7 @@ watch(
 
     if (!journalDraftInitialized.value || !isJournalDirty.value) {
       summaryDraft.value = summary;
-      moodDraft.value = color;
+      statusSelectionsDraft.value = { ...persistedJournalStatusSelections.value };
       journalDraftInitialized.value = true;
       journalDraftTouched.value = false;
     }
@@ -169,7 +176,7 @@ watch(
 );
 
 watch(
-  () => [summaryDraft.value, moodDraft.value, hasSavedJournalCardState.value, isJournalDirty.value, journalDraftTouched.value] as const,
+  () => [summaryDraft.value, draftStatusSignature.value, hasSavedJournalCardState.value, isJournalDirty.value, journalDraftTouched.value] as const,
   ([, , hasSavedState, dirty, touched]) => {
     if (!hasSavedState || !dirty || !touched) {
       quickJournalAutosaveQueued.value = false;
@@ -318,7 +325,7 @@ const scheduleQuickJournalAutosave = () => {
   quickJournalAutosaveTimer = setTimeout(() => {
     void persistQuickJournal({
       text: summaryDraft.value,
-      color: moodDraft.value
+      statusSelections: statusSelectionsDraft.value
     });
   }, 700);
 };
@@ -328,27 +335,38 @@ const handleSummaryDraftUpdate = (value: string) => {
   journalDraftTouched.value = true;
 };
 
-const handleMoodSelect = (value: DayColor) => {
-  moodDraft.value = value;
+const handleStatusSelect = (seriesId: string, optionId: string | null) => {
+  const next = { ...statusSelectionsDraft.value };
+  if (optionId) {
+    next[seriesId] = optionId;
+  } else {
+    delete next[seriesId];
+  }
+  statusSelectionsDraft.value = next;
   journalDraftTouched.value = true;
 };
 
-const persistQuickJournal = async (next: { text: string; color: DayColor }) => {
-  const current = homePayload.value?.journal;
+const persistQuickJournal = async (next: { text: string; statusSelections: JournalStatusSelections }) => {
+  const current = journalDayEntry.value ?? homePayload.value?.journal;
   if (!current || quickJournalPending.value) return;
 
   quickJournalPending.value = true;
   quickJournalAutosaveQueued.value = false;
+  const metadata = mergeJournalDayMetadata(current, {
+    statusSelections: next.statusSelections
+  });
   try {
     await upsertDay(todayKey, {
       text: next.text,
       journalEntry: current.journalEntry,
-      color: next.color
+      statusSelections: metadata.statusSelections
     });
     patchHomeJournal({
       summary: next.text,
       journalEntry: current.journalEntry,
-      color: next.color
+      color: metadata.color,
+      statusSelections: metadata.statusSelections,
+      tagIds: current.tagIds
     });
   } finally {
     quickJournalPending.value = false;
@@ -363,33 +381,38 @@ const handleJournalSave = async () => {
   if (!canSaveJournalDraft.value) return;
   await persistQuickJournal({
     text: summaryDraft.value,
-    color: moodDraft.value
+    statusSelections: statusSelectionsDraft.value
   });
 };
 
 const handleJournalReset = async () => {
   resetQuickJournalAutosave();
   const previousSummary = summaryDraft.value;
-  const previousColor = moodDraft.value;
+  const previousSelections = { ...statusSelectionsDraft.value };
   summaryDraft.value = '';
-  moodDraft.value = 'neutral';
+  statusSelectionsDraft.value = {};
   try {
     await persistQuickJournal({
       text: '',
-      color: 'neutral'
+      statusSelections: {}
     });
   } catch (error) {
     summaryDraft.value = previousSummary;
-    moodDraft.value = previousColor;
+    statusSelectionsDraft.value = previousSelections;
     throw error;
   }
 };
 
 const openJournalDetails = async () => {
+  const draftMetadata = mergeJournalDayMetadata(homePayload.value?.journal ?? {}, {
+    statusSelections: statusSelectionsDraft.value
+  });
   setJournalDetailsDraft({
     dateKey: todayKey,
     text: summaryDraft.value,
-    color: moodDraft.value,
+    color: draftMetadata.color,
+    statusSelections: draftMetadata.statusSelections,
+    tagIds: journalDayEntry.value?.tagIds ?? homePayload.value?.journal.tagIds ?? [],
     journalEntry: journalDayEntry.value?.journalEntry ?? homePayload.value?.journal.journalEntry ?? null
   });
 
@@ -571,12 +594,14 @@ const handleHabitDayOptimistic = () => {
         <HomeJournalCard
           :journal="homePayload.journal"
           :summary-draft="summaryDraft"
-          :draft-color="moodDraft"
+          :draft-status-selections="statusSelectionsDraft"
+          :visible-status-series="visibleHomeStatusSeries"
+          :hidden-status-series-count="hiddenHomeStatusSeriesCount"
           :has-saved-card-state="hasSavedJournalCardState"
           :is-saving="quickJournalPending"
           :wide="hasResurfacing"
           @update:summary-draft="handleSummaryDraftUpdate"
-          @select-mood="handleMoodSelect"
+          @select-status="handleStatusSelect"
           @save="handleJournalSave"
           @reset="handleJournalReset"
           @open-details="openJournalDetails"
@@ -618,12 +643,14 @@ const handleHabitDayOptimistic = () => {
             <HomeJournalCard
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
-              :draft-color="moodDraft"
+              :draft-status-selections="statusSelectionsDraft"
+              :visible-status-series="visibleHomeStatusSeries"
+              :hidden-status-series-count="hiddenHomeStatusSeriesCount"
               :has-saved-card-state="hasSavedJournalCardState"
               :is-saving="quickJournalPending"
               :wide="hasResurfacing"
               @update:summary-draft="handleSummaryDraftUpdate"
-              @select-mood="handleMoodSelect"
+              @select-status="handleStatusSelect"
               @save="handleJournalSave"
               @reset="handleJournalReset"
               @open-details="openJournalDetails"

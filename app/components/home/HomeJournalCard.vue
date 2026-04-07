@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import type { DayColor } from '~~/lib/domain/appData';
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
+import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal';
+import { deriveLegacyColorFromStatusSelections, findJournalStatusOption } from '~~/lib/domain/journal';
+import { journalOutlineStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 
 const props = defineProps<{
   journal: HomeJournalCardModel;
   summaryDraft: string;
-  draftColor: DayColor;
+  draftStatusSelections: JournalStatusSelections;
+  visibleStatusSeries: JournalStatusSeries[];
+  hiddenStatusSeriesCount: number;
   hasSavedCardState: boolean;
   isSaving: boolean;
   wide?: boolean;
@@ -13,21 +17,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:summaryDraft': [value: string];
-  selectMood: [value: DayColor];
+  selectStatus: [seriesId: string, optionId: string | null];
   save: [];
   reset: [];
   openDetails: [];
   openPage: [];
 }>();
 
-const moodOptions: Array<{
-  value: DayColor;
-  label: string;
-}> = [
-  { value: 'green', label: 'Great' },
-  { value: 'yellow', label: 'Okay' },
-  { value: 'red', label: 'Challenging' }
-];
+const { tintJournalCards } = useUserPreferences();
 
 const savedButtonClass = computed(() => {
   return props.isSaving
@@ -35,51 +32,17 @@ const savedButtonClass = computed(() => {
     : 'border-[color:var(--home-journal-saved-border)] bg-[color:var(--home-journal-saved-bg)] text-[var(--home-journal-saved-text)]';
 });
 
-const selectedClass = (v: DayColor) => {
-  if (v === 'red') {
-    return [
-      'bg-[var(--journal-red-badge)] text-[var(--journal-red-fg)]',
-      'hover:!bg-[var(--journal-red-badge)] focus:!bg-[var(--journal-red-badge)] active:!bg-[var(--journal-red-badge)]',
-      'hover:brightness-90'
-    ].join(' ');
-  }
-  if (v === 'yellow') {
-    return [
-      'bg-[var(--journal-amber-badge)] text-[var(--journal-amber-fg)]',
-      'hover:!bg-[var(--journal-amber-badge)] focus:!bg-[var(--journal-amber-badge)] active:!bg-[var(--journal-amber-badge)]',
-      'hover:brightness-90'
-    ].join(' ');
-  }
-  if (v === 'green') {
-    return [
-      'bg-[var(--journal-green-badge)] text-[var(--journal-green-fg)]',
-      'hover:!bg-[var(--journal-green-badge)] focus:!bg-[var(--journal-green-badge)] active:!bg-[var(--journal-green-badge)]',
-      'hover:brightness-90'
-    ].join(' ');
-  }
-  return '';
-};
-
-const outlineClass = (v: DayColor) => {
-  if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
-  if (v === 'yellow') return 'text-[var(--journal-amber-fg)] ring-1 ring-inset ring-[var(--journal-amber-badge)] bg-transparent';
-  if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
-  return '';
-};
-
 const canSaveQuickEntry = computed(() => {
-  return props.summaryDraft.trim().length > 0 || props.draftColor !== 'neutral';
+  return props.summaryDraft.trim().length > 0 || Object.keys(props.draftStatusSelections).length > 0;
 });
 
-const activeMood = computed<DayColor>(() => {
-  if (props.draftColor !== 'neutral') return props.draftColor;
-  return props.journal.color;
-});
+const activeMoodColor = computed(() => deriveLegacyColorFromStatusSelections(props.draftStatusSelections));
 
 const journalAccent = computed(() => {
-  if (activeMood.value === 'red') return 'var(--journal-red-bg)';
-  if (activeMood.value === 'yellow') return 'var(--journal-amber-bg)';
-  if (activeMood.value === 'green') return 'var(--journal-green-bg)';
+  if (!tintJournalCards.value) return 'transparent';
+  if (activeMoodColor.value === 'red') return 'var(--journal-red-bg)';
+  if (activeMoodColor.value === 'yellow') return 'var(--journal-amber-bg)';
+  if (activeMoodColor.value === 'green') return 'var(--journal-green-bg)';
   return 'transparent';
 });
 
@@ -87,14 +50,21 @@ const journalCardStyle = computed<Record<string, string>>(() => {
   return {
     '--home-journal-accent': journalAccent.value,
     '--home-card-accent': journalAccent.value,
-    '--home-card-accent-top-strength': journalAccent.value === 'transparent' ? '0%' : '19%',
-    '--home-card-accent-bottom-strength': journalAccent.value === 'transparent' ? '0%' : '10%'
+    '--home-card-accent-top-strength': journalAccent.value === 'transparent' ? '0%' : '16%',
+    '--home-card-accent-bottom-strength': journalAccent.value === 'transparent' ? '0%' : '9%'
   };
 });
 
-const handleMoodClick = (value: DayColor) => {
-  emit('selectMood', props.draftColor === value ? 'neutral' : value);
+const selectedLabelForSeries = (series: JournalStatusSeries) => {
+  const option = findJournalStatusOption(props.visibleStatusSeries, series.id, props.draftStatusSelections[series.id]);
+  return option?.label ?? 'Unset';
 };
+
+const handleStatusClick = (seriesId: string, optionId: string) => {
+  emit('selectStatus', seriesId, props.draftStatusSelections[seriesId] === optionId ? null : optionId);
+};
+
+const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'Edit all' : 'Add Details');
 </script>
 
 <template>
@@ -118,25 +88,7 @@ const handleMoodClick = (value: DayColor) => {
       </button>
     </template>
 
-    <div class="space-y-5">
-      <div class="flex flex-wrap items-center justify-center gap-3">
-        <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Day Mood:</span>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <UButton
-            v-for="option in moodOptions"
-            :key="option.value"
-            color="neutral"
-            :variant="draftColor === option.value ? 'solid' : 'ghost'"
-            size="sm"
-            class="h-9 min-w-[5.9rem] justify-center rounded-full px-4 text-xs font-semibold leading-none transition-colors"
-            :class="draftColor === option.value ? selectedClass(option.value) : outlineClass(option.value)"
-            @click="handleMoodClick(option.value)"
-          >
-            {{ option.label }}
-          </UButton>
-        </div>
-      </div>
-
+    <div class="space-y-4">
       <UTextarea
         id="home-summary-input"
         class="w-full"
@@ -148,6 +100,59 @@ const handleMoodClick = (value: DayColor) => {
         @update:model-value="emit('update:summaryDraft', String($event ?? ''))"
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
+
+      <div class="space-y-3">
+        <div
+          v-for="series in visibleStatusSeries"
+          :key="series.id"
+          class="space-y-2 rounded-xl border border-default/70 bg-default/55 px-3 py-2.5"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{{ series.label }}</span>
+            <span class="text-[11px] text-muted">{{ selectedLabelForSeries(series) }}</span>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="option in series.options"
+              :key="option.id"
+              type="button"
+              class="inline-flex min-h-8 items-center justify-center rounded-full border px-3 text-xs font-semibold leading-none transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOutlineStyle(option.swatch)"
+              @click="handleStatusClick(series.id, option.id)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="visibleStatusSeries.length === 0"
+          class="rounded-xl border border-dashed border-default px-3 py-3 text-sm text-muted"
+        >
+          No active status series. Enable them from Settings to bring them onto Home.
+        </div>
+
+        <div v-if="hiddenStatusSeriesCount > 0" class="text-xs text-muted">
+          +{{ hiddenStatusSeriesCount }} more active {{ hiddenStatusSeriesCount === 1 ? 'status series remains' : 'status series remain' }} in the full journal details view.
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          v-if="journal.mediaCount > 0"
+          class="inline-flex items-center gap-1 rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
+        >
+          <UIcon name="i-lucide-image" class="size-3.5" />
+          {{ journal.mediaCount }}
+        </span>
+        <span
+          v-if="journal.hasJournalEntry"
+          class="inline-flex items-center rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
+        >
+          Long entry
+        </span>
+      </div>
 
       <div class="flex flex-wrap justify-end gap-2">
         <template v-if="hasSavedCardState">
@@ -203,27 +208,8 @@ const handleMoodClick = (value: DayColor) => {
           :disabled="isSaving"
           @click="emit('openDetails')"
         >
-          Add Details
+          {{ detailsButtonLabel }}
         </UButton>
-      </div>
-
-      <div
-        v-if="journal.mediaCount > 0 || journal.hasJournalEntry"
-        class="flex flex-wrap items-center justify-center gap-2"
-      >
-        <span
-          v-if="journal.mediaCount > 0"
-          class="inline-flex items-center gap-1 rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
-        >
-          <UIcon name="i-lucide-image" class="size-3.5" />
-          {{ journal.mediaCount }}
-        </span>
-        <span
-          v-if="journal.hasJournalEntry"
-          class="inline-flex items-center rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
-        >
-          Long entry
-        </span>
       </div>
     </div>
   </UCard>
