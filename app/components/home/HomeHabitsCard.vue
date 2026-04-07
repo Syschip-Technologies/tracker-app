@@ -175,7 +175,6 @@ const toggleSection = (key: SectionKey) => {
 };
 
 const effectiveProgressTone = (item: HomeHabitSummaryItem): 'success' | 'warning' | 'error' | 'neutral' => {
-  if (item.bucket === 'due-today' && item.progressTone === 'neutral') return 'warning';
   return item.progressTone;
 };
 
@@ -203,14 +202,14 @@ const progressFillClass = (item: HomeHabitSummaryItem) => {
 const progressLabelClass = (item: HomeHabitSummaryItem) => {
   const tone = effectiveProgressTone(item);
   if (tone === 'success') return 'text-[var(--journal-green-text)]';
-  if (tone === 'warning') return 'text-[var(--tone-amber-text)]';
+  if (tone === 'warning') return 'text-[var(--journal-amber-text)]';
   if (tone === 'error') return 'text-[var(--journal-red-text)]';
   return 'text-muted';
 };
 
 const statusDotClass = (item: HomeHabitSummaryItem) => {
   if ('transientCompletion' in item && item.transientCompletion) return 'bg-[var(--home-habit-dot-success)]';
-  if (item.bucket === 'due-today') return 'bg-[var(--home-habit-dot-warning)]';
+  if (item.bucket === 'due-today') return 'bg-[var(--home-habit-dot-attention)]';
   if (item.bucket === 'completed') return 'bg-[var(--home-habit-dot-success)]';
   if (item.bucket === 'behind') return 'bg-[var(--home-habit-dot-error)]';
 
@@ -243,7 +242,7 @@ const sectionCountClass = (section: { key: SectionKey; count: number }) => {
   const toneClass = section.count === 0
     ? 'bg-muted/55 text-muted opacity-80'
     : section.key === 'due-today'
-      ? 'border border-[color:var(--habit-count-warning-border)] bg-[var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]'
+      ? 'border border-[color:var(--habit-count-attention-border)] bg-[var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]'
       : section.key === 'completed'
         ? 'bg-[var(--habit-tile-success-bg)] text-[var(--journal-green-text)]'
         : section.key === 'behind'

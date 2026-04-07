@@ -96,7 +96,7 @@ const emptyStateWidth = computed(() => {
 // Color class mapping
 const colorClasses: Record<DayColor, string> = {
   red: 'bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]',
-  yellow: 'bg-[var(--tone-amber-surface)] text-[var(--tone-amber-text)]',
+  yellow: 'bg-[var(--journal-amber-bg)] text-[var(--journal-amber-text)]',
   green: 'bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]',
   neutral: 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]'
 };

@@ -226,8 +226,8 @@ const selectedClass = (v: DayColor) => {
   }
   if (v === 'yellow') {
     return [
-      'bg-[var(--tone-amber-badge)] text-[var(--tone-amber-ink)]',
-      'hover:!bg-[var(--tone-amber-badge)] focus:!bg-[var(--tone-amber-badge)] active:!bg-[var(--tone-amber-badge)]',
+      'bg-[var(--journal-amber-badge)] text-[var(--journal-amber-fg)]',
+      'hover:!bg-[var(--journal-amber-badge)] focus:!bg-[var(--journal-amber-badge)] active:!bg-[var(--journal-amber-badge)]',
       'hover:brightness-95'
     ].join(' ');
   }
@@ -244,7 +244,7 @@ const selectedClass = (v: DayColor) => {
 const outlineClass = (v: DayColor) => {
   if (v === 'neutral') return 'text-[var(--journal-neutral-fg)] ring-1 ring-inset ring-[var(--journal-neutral-bg)] bg-transparent';
   if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
-  if (v === 'yellow') return 'text-[var(--tone-amber-ink)] ring-1 ring-inset ring-[var(--tone-amber-badge)] bg-transparent';
+  if (v === 'yellow') return 'text-[var(--journal-amber-fg)] ring-1 ring-inset ring-[var(--journal-amber-badge)] bg-transparent';
   if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
   return '';
 };
