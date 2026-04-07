@@ -226,8 +226,8 @@ const selectedClass = (v: DayColor) => {
   }
   if (v === 'yellow') {
     return [
-      'bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)]',
-      'hover:!bg-[var(--journal-yellow-badge)] focus:!bg-[var(--journal-yellow-badge)] active:!bg-[var(--journal-yellow-badge)]',
+      'bg-[var(--tone-amber-badge)] text-[var(--tone-amber-ink)]',
+      'hover:!bg-[var(--tone-amber-badge)] focus:!bg-[var(--tone-amber-badge)] active:!bg-[var(--tone-amber-badge)]',
       'hover:brightness-95'
     ].join(' ');
   }
@@ -244,7 +244,7 @@ const selectedClass = (v: DayColor) => {
 const outlineClass = (v: DayColor) => {
   if (v === 'neutral') return 'text-[var(--journal-neutral-fg)] ring-1 ring-inset ring-[var(--journal-neutral-bg)] bg-transparent';
   if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
-  if (v === 'yellow') return 'text-[var(--journal-yellow-fg)] ring-1 ring-inset ring-[var(--journal-yellow-badge)] bg-transparent';
+  if (v === 'yellow') return 'text-[var(--tone-amber-ink)] ring-1 ring-inset ring-[var(--tone-amber-badge)] bg-transparent';
   if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
   return '';
 };
@@ -1111,7 +1111,7 @@ onBeforeUnmount(() => {
           <div class="min-w-0">
             <div class="pt-3 pb-3 border-b border-default">
               <div class="flex min-w-0 items-center gap-4">
-                <div class="flex shrink-0 items-center justify-center w-16 h-16 rounded-full bg-primary text-white text-2xl font-bold">
+                <div class="app-soft-primary-surface flex shrink-0 items-center justify-center w-16 h-16 rounded-full border text-2xl font-bold">
                   {{ dateInfo.dayNum }}
                 </div>
                 <div>
@@ -1295,8 +1295,9 @@ onBeforeUnmount(() => {
             :ui="{ content: 'p-2 w-44' }"
           >
             <UButton
-              color="primary"
-              variant="soft"
+              color="neutral"
+              variant="outline"
+              class="app-soft-primary-action"
               icon="i-lucide-image-plus"
               :disabled="!canUpload"
             >
@@ -1330,7 +1331,7 @@ onBeforeUnmount(() => {
             </template>
           </UPopover>
 
-          <UButton color="primary" @click="handleClose">
+          <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleClose">
             Done
           </UButton>
         </div>

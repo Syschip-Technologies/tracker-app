@@ -43,12 +43,17 @@ export default defineNuxtRouteMiddleware(() => {
   const bodyKey = getCookieValue(cookieHeader, 'tracker-font-body');
   const titleKey = getCookieValue(cookieHeader, 'tracker-font-title');
   const neutral = getCookieValue(cookieHeader, 'tracker-neutral');
+  const resolvedMode = getCookieValue(cookieHeader, 'nuxt-color-mode');
   const radius = getCookieValue(cookieHeader, 'tracker-ui-radius');
 
   const htmlAttrs: Record<string, any> = {};
 
   if (neutral) {
-    htmlAttrs['data-neutral'] = neutral;
+    htmlAttrs['data-neutral'] = (
+      neutral === 'neutral' && resolvedMode !== 'dark'
+        ? 'slate'
+        : neutral
+    );
   }
   htmlAttrs['data-app-view'] = routeViewFromPath(useRequestURL().pathname);
 

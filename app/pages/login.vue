@@ -450,7 +450,7 @@ async function tryDemo() {
               :class="[
                 'flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
                 activeTab === index
-                  ? 'bg-primary text-[var(--ui-primary-foreground)] shadow-sm ring ring-inset ring-primary/40'
+                  ? 'border border-[color:var(--ui-selected-soft-border)] bg-[color:var(--ui-selected-soft-bg)] text-[color:var(--ui-selected-soft-text)] shadow-[var(--ui-selected-soft-shadow)]'
                   : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
               ]"
               @click="activeTab = index"
@@ -500,7 +500,7 @@ async function tryDemo() {
               :fields="signInFields"
               :providers="providers"
               :schema="signInSchema"
-              :submit="{ label: 'Sign in', loading, color: 'primary', variant: 'solid' }"
+              :submit="{ label: 'Sign in', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
               @submit="handleSignIn"
               @update:model-value="handleEmailUpdate"
             />
@@ -523,7 +523,7 @@ async function tryDemo() {
               :fields="signUpFields"
               :providers="providers"
               :schema="signUpSchema"
-              :submit="{ label: 'Create account', loading, color: 'primary', variant: 'solid' }"
+              :submit="{ label: 'Create account', loading, color: 'neutral', variant: 'outline', class: 'app-soft-primary-action' }"
               @submit="handleSignUp"
             />
           </div>
@@ -539,8 +539,9 @@ async function tryDemo() {
             <h3 class="font-semibold mb-1">Try Demo</h3>
             <p class="text-sm text-muted mb-3">Explore the app with sample data.</p>
             <UButton
-              color="primary"
-              variant="soft"
+              color="neutral"
+              variant="outline"
+              class="app-soft-primary-action"
               trailing-icon="i-lucide-arrow-right"
               size="sm"
               :loading="demoLoading"

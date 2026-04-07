@@ -1705,8 +1705,7 @@ const barClass = (color: HabitTileColor) => {
   if (color === 'success') return 'bg-[var(--habit-tile-success-bg)]';
   if (color === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
   if (color === 'error') return 'bg-[var(--habit-tile-error-bg)]';
-  // Make neutral bars a touch darker in light theme for better contrast.
-  return 'bg-[color-mix(in_srgb,var(--habit-tile-neutral-bg)_88%,black)] dark:bg-[var(--habit-tile-neutral-bg)]';
+  return 'bg-[var(--habit-chart-neutral-bar)]';
 };
 
 const gridLineClass = 'bg-default/20';
@@ -2418,9 +2417,10 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
           <div class="flex items-center justify-center gap-3">
             <UButton
               icon="i-lucide-chevron-left"
-              color="primary"
-              variant="solid"
+              color="neutral"
+              variant="outline"
               size="xs"
+              class="app-soft-primary-action"
               :disabled="!canStepBack"
               @click="stepBack"
             />
@@ -2429,9 +2429,10 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
             </div>
             <UButton
               icon="i-lucide-chevron-right"
-              color="primary"
-              variant="solid"
+              color="neutral"
+              variant="outline"
               size="xs"
+              class="app-soft-primary-action"
               :disabled="!canStepForward"
               @click="stepForward"
             />
@@ -2494,9 +2495,10 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               <div v-else>
                 <UDropdownMenu :items="calendarDropdownItems">
                   <UButton
-                    color="primary"
-                    variant="subtle"
+                    color="neutral"
+                    variant="outline"
                     size="sm"
+                    class="app-soft-primary-action"
                     :label="calendarDropdownLabel"
                     trailing-icon="i-lucide-chevron-down"
                   />

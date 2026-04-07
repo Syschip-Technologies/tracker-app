@@ -344,10 +344,11 @@ const journalControlsStyle = computed(() => ({
       <div class="col-start-3 flex items-center justify-self-end gap-2">
         <UButton
           v-if="isDemoMode"
-          variant="subtle"
-          color="primary"
+          variant="outline"
+          color="neutral"
           size="sm"
           icon="i-lucide-flask-conical"
+          class="app-soft-primary-action"
           :loading="exitingDemo"
           @click="handleExitDemoButton"
         >

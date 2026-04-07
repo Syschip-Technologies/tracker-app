@@ -111,7 +111,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Story Event',
         detailLabel: 'Saved in My Story',
         icon: 'i-lucide-flag',
-        accent: 'var(--journal-yellow-bg)',
+        accent: 'var(--tone-amber-surface)',
         supportingLabel: 'Story event'
       };
     case 'phase-start':
@@ -119,7 +119,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase Start',
         detailLabel: 'A new phase began',
         icon: 'i-lucide-milestone',
-        accent: 'var(--journal-yellow-bg)',
+        accent: 'var(--tone-amber-surface)',
         supportingLabel: 'Story marker'
       };
     case 'phase-end':
@@ -127,7 +127,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase End',
         detailLabel: 'A phase came to a close',
         icon: 'i-lucide-milestone',
-        accent: 'var(--journal-yellow-bg)',
+        accent: 'var(--tone-amber-surface)',
         supportingLabel: 'Story marker'
       };
     case 'habit-milestone':
@@ -151,7 +151,9 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
   '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': sourceTheme.value.accent
+  '--home-card-accent': sourceTheme.value.accent,
+  '--home-card-accent-top-strength': '20%',
+  '--home-card-accent-bottom-strength': '11%'
 }));
 
 const captionHeadline = computed(() => {
@@ -178,7 +180,7 @@ const photoCaptionText = computed(() => {
 });
 
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
-const bodySectionLabelClass = 'text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_70%,var(--ui-text-muted))]';
+const bodySectionLabelClass = 'text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 
 const mediaFrameStyle = computed(() => {
   if (!hasMedia.value || mediaHeightPx.value == null) return undefined;
@@ -599,18 +601,16 @@ watch(
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="flex min-h-6 items-center gap-1.5 self-center">
-              <UIcon name="i-lucide-history" class="mr-1 size-4" />
-              <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">From Your Journey</h2>
+              <button
+                type="button"
+                class="inline-flex min-h-6 min-w-0 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                aria-label="Open resurfacing source"
+                @click="emit('openSource', card)"
+              >
+                <UIcon name="i-lucide-history" class="mr-1 size-4" />
+                <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">From Your Journey</h2>
+              </button>
               <div class="ml-1 flex items-center gap-0.5">
-                <UButton
-                  icon="i-lucide-arrow-up-right"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  class="rounded-full"
-                  aria-label="Open resurfacing source"
-                  @click="emit('openSource', card)"
-                />
                 <UButton
                   :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                   color="neutral"
@@ -710,18 +710,18 @@ watch(
           v-if="isHabitMetric"
           class="relative py-1"
         >
-          <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_8%,transparent)] blur-3xl" />
+          <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:var(--resurface-accent-glow)] blur-3xl" />
           <div class="relative mx-auto max-w-full space-y-3 text-center">
             <div class="space-y-2 text-center">
               <div class="flex justify-center">
-                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-yellow-500"/>
+                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-[var(--habit-mark-warning)]"/>
               </div>
               <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
             </div>
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
-                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:var(--resurface-accent-border)] bg-[color:var(--resurface-accent-surface)] p-4 shadow-[inset_0_1px_0_var(--resurface-accent-highlight)]">
                   <div class="text-center">
                     <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
@@ -735,7 +735,7 @@ watch(
 
               <p v-if="habitAchievementContext" class="mx-auto max-w-[24rem] text-[1.12rem] leading-[1.5] text-toned">
                 in your
-                <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
+                <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:var(--resurface-accent-decoration)]">
                   {{ habitAchievementContext }}
                 </span>
                 habit!
@@ -744,9 +744,9 @@ watch(
 
             <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
               <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
-                <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_54%,var(--ui-border))]" />
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]" />
+                <span class="h-px w-7 bg-[color:var(--resurface-accent-rule)]" />
+                <span class="h-1.5 w-1.5 rounded-full bg-[color:var(--resurface-accent-dot)]" />
+                <span class="h-px w-7 bg-[color:var(--resurface-accent-rule)]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
                 <div class="relative inline-flex max-w-full items-center justify-center px-9 py-5">
@@ -769,7 +769,7 @@ watch(
                         width="108"
                         height="44"
                         rx="21"
-                        style="fill: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));"
+                        style="fill: var(--resurface-accent-surface);"
                       />
                     </g>
                   </svg>
@@ -802,8 +802,8 @@ watch(
         >
           <div class="flex gap-4">
             <div class="flex flex-col items-center pt-1">
-              <span class="h-2.5 w-2.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_84%,var(--ui-border))]" />
-              <span class="mt-2 h-full min-h-8 w-px bg-[color:color-mix(in_srgb,var(--resurface-accent)_24%,var(--ui-border))]" />
+              <span class="h-2.5 w-2.5 rounded-full bg-[color:var(--resurface-accent-strong-dot)]" />
+              <span class="mt-2 h-full min-h-8 w-px bg-[color:var(--resurface-accent-line)]" />
             </div>
 
             <div class="min-w-0 space-y-3">
@@ -819,7 +819,7 @@ watch(
           v-else-if="isTextFeature"
           class="relative py-1 [--journal-quote-size:2.35rem]"
         >
-          <div class="pointer-events-none absolute left-2 top-4 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">“</div>
+          <div class="pointer-events-none absolute left-2 top-4 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">“</div>
 
           <div class="relative space-y-3">
             <div class="text-center" :class="bodySectionLabelClass">
@@ -834,7 +834,7 @@ watch(
                 {{ bodyText }}
               </p>
               <div class="pointer-events-none -mr-5 -mt-1 -mb-2 flex justify-end">
-                <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]">”</span>
+                <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">”</span>
               </div>
             </div>
             <h3

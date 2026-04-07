@@ -16,7 +16,7 @@ const excessOffset = computed(() => circumference.value * (1 - Math.max(0, Math.
 
 const progressColor = computed(() => {
   if (props.ring.tone === 'success') return 'var(--journal-green-bg)';
-  if (props.ring.tone === 'warning') return 'var(--journal-yellow-bg)';
+  if (props.ring.tone === 'warning') return 'var(--tone-amber-surface)';
   if (props.ring.tone === 'error') return 'var(--journal-red-bg)';
   return 'var(--ui-border)';
 });
@@ -24,14 +24,14 @@ const progressColor = computed(() => {
 const excessColor = computed(() => {
   if (props.ring.excessTone === 'success') return 'var(--habit-ring-success-overflow)';
   if (props.ring.excessTone === 'error') return 'var(--journal-red-bg)';
-  if (props.ring.excessTone === 'warning') return 'var(--journal-yellow-bg)';
+  if (props.ring.excessTone === 'warning') return 'var(--tone-amber-surface)';
   return 'var(--ui-border)';
 });
 
-const trackColor = computed(() => 'color-mix(in srgb, var(--ui-border) 55%, transparent)');
+const trackColor = computed(() => 'var(--habit-ring-track)');
 const textToneClass = computed(() => {
   if (props.ring.textTone === 'success') return 'text-[var(--habit-mark-success)]';
-  if (props.ring.textTone === 'error') return 'text-[var(--habit-mark-danger)]';
+  if (props.ring.textTone === 'error') return 'text-[var(--habit-mark-error)]';
   return 'text-highlighted';
 });
 </script>

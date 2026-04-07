@@ -32,7 +32,7 @@ const moodOptions: Array<{
 const savedButtonClass = computed(() => {
   return props.isSaving
     ? 'border-default/65 bg-default/55 text-muted'
-    : 'border-[color:color-mix(in_srgb,var(--journal-green-text)_18%,transparent)] bg-[color:color-mix(in_srgb,var(--journal-green-bg)_72%,var(--ui-bg))] text-[var(--journal-green-text)]';
+    : 'border-[color:var(--home-journal-saved-border)] bg-[color:var(--home-journal-saved-bg)] text-[var(--home-journal-saved-text)]';
 });
 
 const selectedClass = (v: DayColor) => {
@@ -45,8 +45,8 @@ const selectedClass = (v: DayColor) => {
   }
   if (v === 'yellow') {
     return [
-      'bg-[var(--journal-yellow-badge)] text-[var(--journal-yellow-fg)]',
-      'hover:!bg-[var(--journal-yellow-badge)] focus:!bg-[var(--journal-yellow-badge)] active:!bg-[var(--journal-yellow-badge)]',
+      'bg-[var(--tone-amber-badge)] text-[var(--tone-amber-ink)]',
+      'hover:!bg-[var(--tone-amber-badge)] focus:!bg-[var(--tone-amber-badge)] active:!bg-[var(--tone-amber-badge)]',
       'hover:brightness-90'
     ].join(' ');
   }
@@ -62,7 +62,7 @@ const selectedClass = (v: DayColor) => {
 
 const outlineClass = (v: DayColor) => {
   if (v === 'red') return 'text-[var(--journal-red-fg)] ring-1 ring-inset ring-[var(--journal-red-badge)] bg-transparent';
-  if (v === 'yellow') return 'text-[var(--journal-yellow-fg)] ring-1 ring-inset ring-[var(--journal-yellow-badge)] bg-transparent';
+  if (v === 'yellow') return 'text-[var(--tone-amber-ink)] ring-1 ring-inset ring-[var(--tone-amber-badge)] bg-transparent';
   if (v === 'green') return 'text-[var(--journal-green-fg)] ring-1 ring-inset ring-[var(--journal-green-badge)] bg-transparent';
   return '';
 };
@@ -78,7 +78,7 @@ const activeMood = computed<DayColor>(() => {
 
 const journalAccent = computed(() => {
   if (activeMood.value === 'red') return 'var(--journal-red-bg)';
-  if (activeMood.value === 'yellow') return 'var(--journal-yellow-bg)';
+  if (activeMood.value === 'yellow') return 'var(--tone-amber-surface)';
   if (activeMood.value === 'green') return 'var(--journal-green-bg)';
   return 'transparent';
 });
@@ -86,7 +86,9 @@ const journalAccent = computed(() => {
 const journalCardStyle = computed<Record<string, string>>(() => {
   return {
     '--home-journal-accent': journalAccent.value,
-    '--home-card-accent': journalAccent.value
+    '--home-card-accent': journalAccent.value,
+    '--home-card-accent-top-strength': journalAccent.value === 'transparent' ? '0%' : '19%',
+    '--home-card-accent-bottom-strength': journalAccent.value === 'transparent' ? '0%' : '10%'
   };
 });
 
@@ -105,18 +107,15 @@ const handleMoodClick = (value: DayColor) => {
     }"
   >
     <template #header>
-      <div class="flex items-center gap-1.5">
+      <button
+        type="button"
+        class="inline-flex min-h-6 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        aria-label="Open Journal page"
+        @click="emit('openPage')"
+      >
         <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
-        <UButton
-          icon="i-lucide-arrow-up-right"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          aria-label="Open Journal page"
-          @click="emit('openPage')"
-        />
-      </div>
+      </button>
     </template>
 
     <div class="space-y-5">
@@ -161,7 +160,7 @@ const handleMoodClick = (value: DayColor) => {
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
             <span
               class="inline-flex size-4 items-center justify-center rounded-full"
-              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:var(--journal-green-text)]/12 text-[var(--journal-green-text)]'"
+              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:var(--home-journal-saved-icon-bg)] text-[var(--home-journal-saved-text)]'"
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
@@ -184,10 +183,10 @@ const handleMoodClick = (value: DayColor) => {
 
         <UButton
           v-else
-          color="primary"
-          variant="solid"
+          color="neutral"
+          variant="outline"
           size="sm"
-          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="app-soft-primary-action home-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >

@@ -1441,11 +1441,13 @@ const isDuplicateTitleError = (error: any) =>
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
               <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
               <UButton
-                color="primary"
+                color="neutral"
+                variant="outline"
                 size="md"
+                class="app-soft-primary-action"
                 :disabled="saving"
                 :aria-disabled="!canSave"
-                :class="!canSave ? 'opacity-70 cursor-not-allowed' : ''"
+                :class="!canSave ? 'app-soft-primary-action opacity-70 cursor-not-allowed' : 'app-soft-primary-action'"
                 @click="handleSave"
               >
                 {{ primaryButtonLabel }}

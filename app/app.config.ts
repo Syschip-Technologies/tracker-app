@@ -48,7 +48,7 @@ export default defineAppConfig({
     },
     card: {
       slots: {
-        root: 'rounded-md border border-default/70 bg-elevated'
+        root: 'rounded-md border border-[color:var(--ui-card-border)] bg-[color:var(--ui-card-bg)]'
       }
     }
   }

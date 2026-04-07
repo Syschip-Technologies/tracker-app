@@ -201,10 +201,9 @@ const sidebarStyle = computed(() => {
   const transform = autoCollapse.value && !headerAnchored.value ? 'translateY(-50%)' : 'none';
   const bottom = autoCollapse.value ? 'auto' : '0';
   const minHeight = autoCollapse.value ? '66vh' : undefined;
-  const backgroundBase = 'rgb(241, 245, 249)'; // slate-100 fallback
   const backgroundColor = autoCollapse.value
-    ? `var(--app-sidebar-bg, ${backgroundBase})`
-    : `color-mix(in srgb, var(--app-sidebar-bg, ${backgroundBase}) 92%, transparent)`;
+    ? 'var(--app-sidebar-shell-bg)'
+    : 'var(--app-sidebar-shell-frost-bg)';
 
   return {
     width,
@@ -214,12 +213,12 @@ const sidebarStyle = computed(() => {
     bottom,
     minHeight,
     backgroundColor,
-    border: '1px solid var(--ui-border, rgba(148, 163, 184, 0.4))',
+    border: '1px solid var(--app-sidebar-shell-border)',
     borderTopLeftRadius: '0',
     borderBottomLeftRadius: '0',
     borderTopRightRadius: radius,
     borderBottomRightRadius: radius,
-    boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
+    boxShadow: 'var(--app-sidebar-shell-shadow)',
     backdropFilter: autoCollapse.value ? undefined : 'blur(12px)'
   } as Record<string, string | undefined>;
 });
@@ -445,9 +444,9 @@ watch(sidebarWidth, () => {
 	                  />
                   <UButton
                     icon="i-lucide-arrow-right"
-                    class="w-full justify-center rounded-full border"
-                    color="primary"
-                    variant="solid"
+                    class="app-soft-primary-action w-full justify-center rounded-full border"
+                    color="neutral"
+                    variant="outline"
                     size="xs"
                     :disabled="!editDayInput"
                     @click="submitEditDay"
@@ -540,7 +539,7 @@ watch(sidebarWidth, () => {
                     <span class="text-sm">Show Entire Year</span>
                     <USwitch
                       v-model="showEntireYearModel"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                     />
                   </div>
                   <div class="flex items-center justify-between gap-2">
@@ -552,7 +551,7 @@ watch(sidebarWidth, () => {
                     </div>
                     <USwitch
                       :model-value="showMonthFlowWeekSeparator"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                       @update:model-value="setMonthFlowWeekSeparator"
                     />
                   </div>
@@ -565,7 +564,7 @@ watch(sidebarWidth, () => {
                     </div>
                     <USwitch
                       :model-value="expandMonthsWithData"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                       @update:model-value="setExpandMonthsWithData"
                     />
                   </div>

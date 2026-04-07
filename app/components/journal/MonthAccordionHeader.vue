@@ -34,8 +34,8 @@ const moodStyle = (key: string) => {
   }
   if (key === 'yellow') {
     return {
-      backgroundColor: 'var(--journal-yellow-bg)',
-      color: 'var(--journal-yellow-fg)'
+      backgroundColor: 'var(--tone-amber-surface)',
+      color: 'var(--tone-amber-ink)'
     } as Record<string, string>;
   }
   if (key === 'red') {
