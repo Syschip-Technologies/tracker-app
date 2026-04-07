@@ -16,7 +16,7 @@ const excessOffset = computed(() => circumference.value * (1 - Math.max(0, Math.
 
 const progressColor = computed(() => {
   if (props.ring.tone === 'success') return 'var(--journal-green-bg)';
-  if (props.ring.tone === 'warning') return 'var(--tone-amber-surface)';
+  if (props.ring.tone === 'warning') return 'var(--journal-amber-bg)';
   if (props.ring.tone === 'error') return 'var(--journal-red-bg)';
   return 'var(--ui-border)';
 });
@@ -24,7 +24,7 @@ const progressColor = computed(() => {
 const excessColor = computed(() => {
   if (props.ring.excessTone === 'success') return 'var(--habit-ring-success-overflow)';
   if (props.ring.excessTone === 'error') return 'var(--journal-red-bg)';
-  if (props.ring.excessTone === 'warning') return 'var(--tone-amber-surface)';
+  if (props.ring.excessTone === 'warning') return 'var(--journal-amber-bg)';
   return 'var(--ui-border)';
 });
 

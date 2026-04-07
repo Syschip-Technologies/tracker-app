@@ -1030,10 +1030,6 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
-  // Give "Due today" a visible progress accent even at 0 progress.
-  if (classification.bucket === 'due-today' && progress.ring.tone === 'neutral') {
-    progress.ring.tone = 'warning';
-  }
   const historyItems = buildHistory(habit, entries);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
@@ -1126,7 +1122,7 @@ function bannerCardToneClass(tone: HabitCardTone): string {
     return 'border-[color:var(--habit-banner-success-outline)] bg-[color:var(--habit-glass-success-bg)]';
   }
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-banner-warning-outline)] bg-[color:var(--habit-glass-warning-bg)]';
+    return 'border-[color:var(--habit-attention-outline)] bg-[color:var(--habit-glass-attention-bg)]';
   }
   if (tone === 'error') {
     return 'border-[color:var(--habit-banner-error-outline)] bg-[color:var(--habit-glass-error-bg)]';
@@ -1139,7 +1135,7 @@ function sectionHeaderClass(tone: HabitCardTone): string {
     return 'text-[var(--habit-mark-success)]';
   }
   if (tone === 'warning') {
-    return 'text-[var(--habit-mark-warning)]';
+    return 'text-[var(--habit-attention-text)]';
   }
   if (tone === 'error') {
     return 'text-[var(--habit-mark-error)]';
@@ -1149,7 +1145,7 @@ function sectionHeaderClass(tone: HabitCardTone): string {
 
 function sectionAccentClass(tone: HabitCardTone): string {
   if (tone === 'success') return 'border-transparent bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]';
-  if (tone === 'warning') return 'border-[color:var(--habit-count-warning-border)] bg-[color:var(--habit-count-warning-bg)] text-[var(--habit-count-warning-text)]';
+  if (tone === 'warning') return 'border-[color:var(--habit-count-attention-border)] bg-[color:var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]';
   if (tone === 'error') return 'border-[color:var(--habit-count-error-border)] bg-[color:var(--habit-count-error-bg)] text-[var(--habit-count-error-text)]';
   return 'border-[color:var(--habit-in-progress-border)] bg-[color:var(--habit-in-progress-bg)] text-[var(--habit-in-progress-text)]';
 }

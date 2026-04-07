@@ -111,7 +111,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Story Event',
         detailLabel: 'Saved in My Story',
         icon: 'i-lucide-flag',
-        accent: 'var(--tone-amber-surface)',
+        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story event'
       };
     case 'phase-start':
@@ -119,7 +119,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase Start',
         detailLabel: 'A new phase began',
         icon: 'i-lucide-milestone',
-        accent: 'var(--tone-amber-surface)',
+        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story marker'
       };
     case 'phase-end':
@@ -127,7 +127,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Phase End',
         detailLabel: 'A phase came to a close',
         icon: 'i-lucide-milestone',
-        accent: 'var(--tone-amber-surface)',
+        accent: 'var(--journal-amber-bg)',
         supportingLabel: 'Story marker'
       };
     case 'habit-milestone':
