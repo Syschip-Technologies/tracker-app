@@ -108,9 +108,9 @@ const activePhaseStyle = computed(() => {
   if (!key) return {};
   const safe = safeColorKey(key);
   return {
-    background: `color-mix(in srgb, var(--ui-color-${safe}-500) 18%, var(--ui-bg))`,
-    color: `var(--ui-color-${safe}-400)`,
-    borderColor: `color-mix(in srgb, var(--ui-color-${safe}-500) 35%, transparent)`
+    background: `color-mix(in srgb, var(--ui-color-${safe}-500) var(--story-active-chip-fill-strength), var(--ui-card-bg))`,
+    color: `color-mix(in srgb, var(--ui-color-${safe}-500) var(--story-active-chip-text-strength), var(--ui-text))`,
+    borderColor: `color-mix(in srgb, var(--ui-color-${safe}-500) var(--story-active-chip-border-strength), transparent)`
   };
 });
 

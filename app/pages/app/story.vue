@@ -370,7 +370,7 @@ const handleConfirm = () => {
 
             <template #footer>
               <div class="flex justify-end">
-                <UButton color="primary" variant="solid" @click="handleConfirm">
+                <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleConfirm">
                   Confirm
                 </UButton>
               </div>
@@ -413,7 +413,7 @@ const handleConfirm = () => {
               class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
               :style="{
                 width: rightPanelWidthPx + 'px',
-                backgroundColor: 'color-mix(in srgb, var(--app-sidebar-bg, rgb(241, 245, 249)) 92%, transparent)'
+                backgroundColor: 'var(--story-right-panel-bg)'
               }"
             >
               <div class="h-full flex flex-col">

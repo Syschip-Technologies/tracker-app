@@ -55,6 +55,13 @@ const {
   persistNow
 } = useUserPreferences();
 
+const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
+const effectiveTheme = computed<'light' | 'dark'>(() => (
+  theme.value === 'system'
+    ? ((colorMode.value === 'dark') ? 'dark' : 'light')
+    : theme.value
+));
+
 const bodyFontOptions = [
   { label: 'IBM Plex Sans', value: 'ibm-plex-sans' },
   { label: 'Outfit', value: 'outfit' },
@@ -87,7 +94,7 @@ const titleFontModel = computed<TitleFont>({
   set: (val) => setTitleFont(val)
 });
 
-const neutralPaletteOptions = [
+const baseNeutralPaletteOptions = [
   { label: 'Neutral', value: 'neutral' },
   { label: 'Slate', value: 'slate' },
   { label: 'Gray', value: 'gray' },
@@ -95,9 +102,21 @@ const neutralPaletteOptions = [
   { label: 'Stone', value: 'stone' }
 ];
 
+const neutralPaletteOptions = computed(() => baseNeutralPaletteOptions.map((option) => ({
+  ...option,
+  disabled: effectiveTheme.value === 'light' && option.value === 'neutral'
+})));
+
 const neutralPaletteModel = computed({
-  get: () => neutralPalette.value,
-  set: (val) => setNeutralPalette(val as any)
+  get: () => (
+    effectiveTheme.value === 'light' && neutralPalette.value === 'neutral'
+      ? 'slate'
+      : neutralPalette.value
+  ),
+  set: (val) => {
+    if (effectiveTheme.value === 'light' && val === 'neutral') return;
+    setNeutralPalette(val as any);
+  }
 });
 
 const storyLifespanModel = computed<number>({
@@ -279,8 +298,8 @@ const open = computed({
                   />
                 </div>
 
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <label class="text-sm font-medium">Dark Theme Palette</label>
+                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                  <label class="pt-2 text-sm font-medium">Base Palette</label>
                   <USelect
                     v-model="neutralPaletteModel"
                     :items="neutralPaletteOptions"
@@ -357,7 +376,7 @@ const open = computed({
                     </div>
                     <USwitch
                       :model-value="habitsUsePartialFill"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                       @update:model-value="setHabitsUsePartialFill"
                     />
                   </div>
@@ -371,7 +390,7 @@ const open = computed({
                     </div>
                     <USwitch
                       :model-value="habitsShowStreakPill"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                       @update:model-value="setHabitsShowStreakPill"
                     />
                   </div>
@@ -385,7 +404,7 @@ const open = computed({
                     </div>
                     <USwitch
                       :model-value="habitsShowHistoryFooter"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                       @update:model-value="setHabitsShowHistoryFooter"
                     />
                   </div>
@@ -399,7 +418,7 @@ const open = computed({
                     </div>
                     <USwitch
                       :model-value="habitsSectionCollapse"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                       @update:model-value="setHabitsSectionCollapse"
                     />
                   </div>
@@ -432,7 +451,7 @@ const open = computed({
                     </div>
                     <USwitch
                       :model-value="storyShowStats"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-primary-500' }"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
                       @update:model-value="setStoryShowStats"
                     />
                   </div>
@@ -469,7 +488,7 @@ const open = computed({
                             This will re-anchor the life-weeks grid. Existing story data is not deleted.
                           </div>
                           <div class="flex items-center gap-2">
-                            <UButton size="sm" color="primary" variant="solid" @click="confirmStoryDobEditor">
+                            <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
                               Confirm change
                             </UButton>
                             <UButton size="sm" variant="ghost" color="neutral" @click="backStoryDobEditor">
@@ -479,7 +498,7 @@ const open = computed({
                         </div>
 
                         <div v-else class="flex items-center gap-2">
-                          <UButton size="sm" color="primary" variant="solid" @click="startConfirmStoryDobEditor">
+                          <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
                             Continue
                           </UButton>
                           <UButton size="sm" variant="ghost" color="neutral" @click="cancelStoryDobEditor">

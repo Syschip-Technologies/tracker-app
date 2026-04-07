@@ -15,49 +15,34 @@ const emit = defineEmits<{
     }"
   >
     <template #header>
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-1">
-          <UIcon name="i-lucide-book-heart" class="size-4 mr-1" />
-          <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">My Story</h2>
-          <UButton
-            icon="i-lucide-arrow-up-right"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            aria-label="Open My Story page"
-            @click="emit('openPage')"
-          />
-        </div>
-      </div>
+      <button
+        type="button"
+        class="inline-flex min-h-6 items-center self-center gap-1 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        aria-label="Open My Story page"
+        @click="emit('openPage')"
+      >
+        <UIcon name="i-lucide-book-heart" class="size-4 mr-1" />
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">My Story</h2>
+      </button>
     </template>
 
     <div class="grid grid-cols-2 gap-2">
       <button
         type="button"
-        class="flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-panel-elevated-bg)] px-3 py-3 text-left [box-shadow:none] transition-[background-color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[color-mix(in_srgb,var(--home-panel-elevated-bg)_88%,var(--ui-bg))]"
+        class="group relative flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
         @click="emit('createPhase')"
       >
-        <UIcon name="i-lucide-signpost" class="size-4 shrink-0 self-center text-[var(--ui-text-toned)]" />
-        <span class="min-w-0 flex-1 inline-flex items-center gap-1.5 text-[0.94rem] font-semibold leading-snug text-toned">
-          <span class="min-w-0">I started a new chapter in my life today</span>
-          <span class="inline-flex shrink-0 self-center text-muted pointer-events-none">
-            <UIcon name="i-lucide-arrow-up-right" class="size-3.5" />
-          </span>
-        </span>
+        <UIcon name="i-lucide-signpost" class="size-4 shrink-0 self-center text-default" />
+        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">I started a new chapter in my life today</span>
       </button>
 
       <button
         type="button"
-        class="flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-panel-elevated-bg)] px-3 py-3 text-left [box-shadow:none] transition-[background-color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[color-mix(in_srgb,var(--home-panel-elevated-bg)_88%,var(--ui-bg))]"
+        class="group relative flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
         @click="emit('createEvent')"
       >
-        <UIcon name="i-lucide-camera" class="size-4 shrink-0 self-center text-[var(--ui-text-toned)]" />
-        <span class="min-w-0 flex-1 inline-flex items-center gap-1.5 text-[0.94rem] font-semibold leading-snug text-toned">
-          <span class="min-w-0">Something memorable happened today</span>
-          <span class="inline-flex shrink-0 self-center text-muted pointer-events-none">
-            <UIcon name="i-lucide-arrow-up-right" class="size-3.5" />
-          </span>
-        </span>
+        <UIcon name="i-lucide-camera" class="size-4 shrink-0 self-center text-default" />
+        <span class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">Something memorable happened today</span>
       </button>
     </div>
   </UCard>

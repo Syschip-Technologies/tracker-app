@@ -585,7 +585,7 @@ async function confirm() {
 	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">
 	            <div class="flex flex-col items-center justify-center shrink-0 self-stretch">
-	              <div class="inline-flex h-full flex-col items-center justify-center rounded-lg bg-primary text-white font-semibold tracking-tight px-4 py-4 h-full">
+	              <div class="app-soft-primary-surface inline-flex h-full flex-col items-center justify-center rounded-lg font-semibold tracking-tight px-4 py-4 h-full">
 	                <div class="text-lg sm:text-xl leading-none">
 	                  {{ dayMonthPillLabel || '--' }}
 	                </div>
@@ -617,10 +617,12 @@ async function confirm() {
           </div>
         </div>
 	
-	        <div class="rounded-lg border border-default/60 overflow-hidden">
-	          <div class="grid grid-cols-1 divide-y divide-default/60">
+	        <div
+            class="rounded-lg border border-transparent bg-[color:var(--habit-modal-flat-bg)] overflow-hidden shadow-none"
+          >
+	          <div class="grid grid-cols-1 divide-y divide-[color:var(--habit-modal-divider)]">
 			            <!-- Summary -->
-			            <div class="p-7 bg-muted/20 dark:bg-muted/10 flex flex-col items-center justify-center text-center">
+			            <div class="p-7 flex flex-col items-center justify-center text-center">
 			              <p class="font-semibold tracking-[2px] text-md text-left">
 			                <span>{{ recordedSentenceParts.pre }}</span><span class="underline underline-offset-6 decoration-dotted decoration-primary/50">{{ recordedSentenceParts.title }}</span><span>{{ recordedSentenceParts.post }}</span>
 			              </p>
@@ -778,7 +780,7 @@ async function confirm() {
 	          <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
 	            Reset
 	          </UButton>
-	          <UButton color="primary" @click="confirm">
+	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="confirm">
 	            Confirm
 	          </UButton>
 	        </div>

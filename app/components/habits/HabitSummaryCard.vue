@@ -259,10 +259,6 @@ const centerPrimaryParts = computed(() => {
 });
 
 const centerToneClass = computed(() => {
-  return 'text-highlighted';
-});
-
-const centerToneStyle = computed(() => {
   const ring = activeProgress.value.ring;
   let tone = ring.textTone || ring.tone;
 
@@ -277,24 +273,18 @@ const centerToneStyle = computed(() => {
   }
 
   if (tone === 'success') {
-    return {
-      color: 'light-dark(color-mix(in srgb, var(--color-green-800) 88%, black), var(--habit-mark-success))'
-    } as const;
+    return 'text-[var(--habit-center-success)]';
   }
 
   if (tone === 'warning') {
-    return {
-      color: 'light-dark(color-mix(in srgb, var(--color-yellow-700) 72%, var(--color-orange-800)), var(--habit-mark-warning))'
-    } as const;
+    return 'text-[var(--habit-center-warning)]';
   }
 
   if (tone === 'error') {
-    return {
-      color: 'light-dark(color-mix(in srgb, var(--color-red-700) 90%, black), var(--habit-mark-error))'
-    } as const;
+    return 'text-[var(--habit-center-error)]';
   }
 
-  return undefined;
+  return 'text-highlighted';
 });
 
 const centerIsLabelOnly = computed(() => !!centerDisplay.value.compact);
@@ -319,33 +309,11 @@ const cardFillIsFull = computed(() => {
 });
 
 const cardFillStyle = computed(() => {
-  const tone = activeProgress.value.ring.tone;
   const heightPercent = Math.round(cardFillRatio.value * 100);
 
   if (heightPercent <= 0) {
     return { height: '0%' } as const;
   }
-
-  const byTheme = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
-  const accentFill = tone === 'success'
-    ? byTheme(
-        'color-mix(in srgb, var(--habit-fill-success-edge) 20%, var(--home-panel-bg))',
-        'color-mix(in srgb, var(--habit-fill-success-edge) 14%, var(--home-panel-bg))'
-      )
-    : tone === 'warning'
-      ? byTheme(
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 18%, var(--home-panel-bg))',
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 13%, var(--home-panel-bg))'
-        )
-      : tone === 'error'
-        ? byTheme(
-            'color-mix(in srgb, var(--habit-fill-error-edge) 16%, var(--home-panel-bg))',
-            'color-mix(in srgb, var(--habit-fill-error-edge) 12%, var(--home-panel-bg))'
-          )
-        : byTheme(
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 10%, var(--home-panel-bg))',
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 8%, var(--home-panel-bg))'
-          );
   const isFullFill = cardFillIsFull.value;
   return {
     height: isFullFill ? '100%' : `${heightPercent}%`,
@@ -356,26 +324,10 @@ const cardFillStyle = computed(() => {
 
 const cardFillSvgFill = computed(() => {
   const tone = activeProgress.value.ring.tone;
-  const byTheme = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
-  return tone === 'success'
-    ? byTheme(
-        'color-mix(in srgb, var(--habit-fill-success-edge) 20%, var(--home-panel-bg))',
-        'color-mix(in srgb, var(--habit-fill-success-edge) 14%, var(--home-panel-bg))'
-      )
-    : tone === 'warning'
-      ? byTheme(
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 18%, var(--home-panel-bg))',
-          'color-mix(in srgb, var(--habit-fill-warning-edge) 13%, var(--home-panel-bg))'
-        )
-      : tone === 'error'
-        ? byTheme(
-            'color-mix(in srgb, var(--habit-fill-error-edge) 16%, var(--home-panel-bg))',
-            'color-mix(in srgb, var(--habit-fill-error-edge) 12%, var(--home-panel-bg))'
-          )
-        : byTheme(
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 10%, var(--home-panel-bg))',
-            'color-mix(in srgb, var(--habit-fill-neutral-edge) 8%, var(--home-panel-bg))'
-          );
+  if (tone === 'success') return 'var(--habit-card-fill-success)';
+  if (tone === 'warning') return 'var(--habit-card-fill-warning)';
+  if (tone === 'error') return 'var(--habit-card-fill-error)';
+  return 'var(--habit-card-fill-neutral)';
 });
 
 const showTopStatusBorder = computed(() => (
@@ -384,9 +336,9 @@ const showTopStatusBorder = computed(() => (
 
 const topStatusBorderClass = computed(() => {
   const tone = props.summary.sectionTone;
-  if (tone === 'success') return 'bg-[color:var(--habit-glass-success-bg)]';
-  if (tone === 'warning') return 'bg-[color:var(--habit-count-warning-bg)]';
-  if (tone === 'error') return 'bg-[color:var(--habit-count-error-bg)]';
+  if (tone === 'success') return 'bg-[color:var(--habit-section-success-accent)]';
+  if (tone === 'warning') return 'bg-[color:var(--habit-topline-warning-accent)]';
+  if (tone === 'error') return 'bg-[color:var(--habit-section-error-accent)]';
   return '';
 });
 
@@ -463,15 +415,15 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
 
 const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
-    return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_22%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_82%,var(--ui-bg))]';
+    return 'border-[color:var(--habit-tile-idle-border)] bg-[color:var(--habit-tile-idle-bg)]';
   }
 
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
   if (noProgressUnmet || marker.tone === 'neutral') {
-    return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_74%,transparent)]';
+    return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)]';
   }
 
-  return 'border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] bg-transparent';
+  return 'border-[color:var(--habit-tile-active-border)] bg-transparent';
 };
 
 const cycleTileTodayClass = (marker: HabitPeriodMarker) => (
@@ -527,7 +479,7 @@ const activeSingleDayChipClass = computed(() => {
     return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)] text-[var(--habit-mark-error)]';
   }
 
-  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_74%,transparent)] text-muted';
+  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)] text-muted';
 });
 
 </script>
@@ -548,7 +500,7 @@ const activeSingleDayChipClass = computed(() => {
     >
       <div
         aria-hidden="true"
-        class="absolute inset-x-0 top-0 z-20 h-[2px] rounded-t-md"
+        class="absolute inset-x-0 top-0 z-20 h-[3px] rounded-t-md"
         :class="topStatusBorderClass"
       />
     </UTooltip>
@@ -616,9 +568,9 @@ const activeSingleDayChipClass = computed(() => {
 	            class="flex"
 	            aria-label="Streak"
 	          >
-            <span class="inline-flex items-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="solar:flame-bold-duotone" class="size-5 text-orange-400" />
-              <span class="text-[0.98rem] font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
+            <span class="flex items-end justify-center gap-0.5 text-[var(--habit-mark-warning)]">
+              <UIcon name="solar:flame-bold-duotone" class="size-5 text-orange-400 dark:text-orange-400" />
+              <span class="text-md pb-0.5 font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
 
@@ -651,7 +603,6 @@ const activeSingleDayChipClass = computed(() => {
 	                      ? 'text-[1.18rem] uppercase tracking-[0.16em]'
 	                      : 'text-[2.15rem] tracking-tight'
 	                  ]"
-                    :style="centerToneStyle"
 	                >
 	                  {{ centerPrimaryParts.main }}
 	                </span>
@@ -666,9 +617,10 @@ const activeSingleDayChipClass = computed(() => {
 	
 	            <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-350 ease-out group-hover/status:opacity-100 group-hover/status:translate-y-0 group-focus-within/status:opacity-100">
 	              <UButton
-	                color="primary"
+	                color="neutral"
+	                variant="outline"
 	                size="sm"
-	                class="pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full bg-[color:color-mix(in_srgb,var(--ui-primary)_92%,black_6%)] p-1 text-center font-semibold text-primary-foreground shadow-[0_10px_24px_color-mix(in_srgb,var(--ui-primary)_20%,transparent)] transition duration-200 hover:scale-[1.02] hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_42%,black_10%)] active:scale-[0.98] dark:bg-[color:color-mix(in_srgb,var(--ui-primary)_70%,black_34%)] dark:hover:bg-[color:color-mix(in_srgb,var(--ui-primary)_74%,black_30%)]"
+	                class="app-soft-primary-action pointer-events-auto flex size-[4.35rem] flex-col items-center justify-center gap-1 rounded-full p-1 text-center font-semibold transition duration-200 hover:scale-[1.02] active:scale-[0.98]"
 	                @click="openActiveDate"
 	              >
 	                <span class="block text-[0.95rem] leading-none">
@@ -685,7 +637,7 @@ const activeSingleDayChipClass = computed(() => {
         <div v-if="activeProgress.layout === 'single-day'" class="flex justify-center py-2">
           <button
             type="button"
-            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-[color:color-mix(in_srgb,var(--ui-border)_84%,transparent)] px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-[color:var(--habit-tile-active-border)] px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             :class="[activeSingleDayChipClass, activeSingleDayIsCurrent ? 'border-primary/50' : '']"
             @click="openActiveDate"
           >

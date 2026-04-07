@@ -680,8 +680,8 @@ const colorCssVar = (key: string | null | undefined) => {
   const safe = (key || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
   return `--ui-color-${safe}-500`;
 };
-const phaseFill = (phase: StoryPhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) 34%, transparent)`;
-const phaseStroke = (phase: StoryPhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) 72%, transparent)`;
+const phaseFill = (phase: StoryPhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) var(--story-phase-fill-strength), transparent)`;
+const phaseStroke = (phase: StoryPhase) => `color-mix(in srgb, var(${colorCssVar(phase.colorKey)}) var(--story-phase-stroke-strength), transparent)`;
 
 type RowPhaseSegment = {
   id: string;
@@ -1138,9 +1138,9 @@ const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
             <div class="flex flex-wrap items-center justify-center gap-2">
               <UButton
                 size="xs"
-                color="primary"
-                variant="solid"
-                class="rounded-full"
+                color="neutral"
+                variant="outline"
+                class="app-soft-primary-action rounded-full"
                 @click="handleHoverPanelAddPhase"
               >
                 Add phase
@@ -1148,9 +1148,9 @@ const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
               <UButton
                 v-if="hoverPanelModel.tone !== 'future'"
                 size="xs"
-                color="primary"
-                variant="solid"
-                class="rounded-full"
+                color="neutral"
+                variant="outline"
+                class="app-soft-primary-action rounded-full"
                 @click="handleHoverPanelAddMemory"
               >
                 Add memory
@@ -1158,9 +1158,9 @@ const handleHoverPanelEdit = (item: HoverPanelRowItem) => {
               <UButton
                 v-if="hoverPanelModel.tone !== 'past'"
                 size="xs"
-                color="primary"
-                variant="solid"
-                class="rounded-full"
+                color="neutral"
+                variant="outline"
+                class="app-soft-primary-action rounded-full"
                 @click="handleHoverPanelAddPlan"
               >
                 Add plan

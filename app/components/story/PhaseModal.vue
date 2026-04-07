@@ -239,7 +239,7 @@ const handleDelete = () => {
             <div v-else />
             <div class="flex items-center gap-2">
               <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
-              <UButton color="primary" variant="solid" @click="handleSave">
+              <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
                 {{ mode === 'edit' ? 'Save' : 'Create' }}
               </UButton>
             </div>

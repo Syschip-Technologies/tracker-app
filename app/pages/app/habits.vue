@@ -665,6 +665,7 @@ function markerVisualForDay(
     periodOptions.value
   ).color;
   const unreportedCadenceWindow = usesMultiDayCadence(habit) && !periodStatus.hasReports && actual <= 0;
+  const isCurrentCadenceWindow = periodStatus.start <= todayKey.value && periodStatus.end >= todayKey.value;
 
   let fill = 0;
   let overFill = 0;
@@ -721,7 +722,7 @@ function markerVisualForDay(
         } else if (decision.failureDecided) {
           tone = actual > 0 ? 'warning' : periodVisualTone;
         } else if (actual > 0) {
-          tone = 'warning';
+          tone = isCurrentCadenceWindow ? 'success' : 'warning';
         } else {
           tone = periodVisualTone;
         }
@@ -1295,8 +1296,9 @@ function handleSaved() {
             <UButton
               label="Create your first habit"
               icon="i-lucide-plus"
-              color="primary"
-              variant="solid"
+              color="neutral"
+              variant="outline"
+              class="app-soft-primary-action"
               @click="openCreate()"
             />
           </div>

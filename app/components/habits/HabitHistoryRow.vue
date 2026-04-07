@@ -65,13 +65,13 @@ const mostRecentHistoryKey = computed(() => {
 
 const toneClassFor = (item: HabitHistoryItem) => {
   if (item.isInactive) {
-    return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_30%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_78%,var(--ui-bg))]';
+    return 'border-[color:var(--habit-tile-idle-border)] bg-[color:var(--habit-tile-idle-bg)]';
   }
   if (item.isUndecided) return 'border-primary/70 bg-primary';
   if (item.tone === 'success') return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-surface)]';
   if (item.tone === 'warning') return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-surface)]';
   if (item.tone === 'error') return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-surface)]';
-  return 'border-[color:color-mix(in_srgb,var(--ui-text-muted)_26%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_74%,var(--ui-bg))]';
+  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)]';
 };
 
 const selectionClassFor = (item: HabitHistoryItem) => (
@@ -104,7 +104,7 @@ function neutralBarOutlineClassFor(item: HabitHistoryItem) {
   if (item.isUndecided) return '';
   if (item.tone !== 'neutral') return '';
   // Show "exists but not reported/undecided" without introducing a neutral fill.
-  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-[color:color-mix(in_srgb,var(--ui-text-muted)_28%,var(--ui-border))] after:bg-[color:color-mix(in_srgb,var(--ui-bg-elevated)_72%,transparent)] after:content-['']";
+  return "relative after:absolute after:inset-0 after:rounded-t-[0.25rem] after:rounded-b-none after:border after:border-[color:var(--habit-tile-muted-border)] after:bg-[color:var(--habit-tile-muted-bg)] after:content-['']";
 }
 
 function isMostRecentHistoryItem(item: HabitHistoryItem) {
@@ -154,7 +154,7 @@ function selectItem(key: string) {
 <template>
   <div
     class="pt-2"
-    :class="showDivider ? 'border-t border-[color:color-mix(in_srgb,var(--ui-border)_72%,transparent)]' : ''"
+    :class="showDivider ? 'border-t border-[color:var(--habit-history-divider)]' : ''"
   >
     <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-3">
       <div class="shrink-0 self-center text-center">

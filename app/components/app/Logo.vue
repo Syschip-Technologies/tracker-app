@@ -26,16 +26,16 @@
         <!-- Layout: block size 36x36, gap 12 -->
 
         <!-- Column 1: 1 block (bottom) -->
-        <rect x="62" y="158" width="36" height="36" rx="9"/>
+        <rect x="62" y="158" width="36" height="36" rx="20"/>
 
         <!-- Column 2: 2 blocks -->
-        <rect x="110" y="110" width="36" height="36" rx="9"/>
-        <rect x="110" y="158" width="36" height="36" rx="9"/>
+        <rect x="110" y="110" width="36" height="36" rx="20"/>
+        <rect x="110" y="158" width="36" height="36" rx="20"/>
 
         <!-- Column 3: 3 blocks -->
-        <rect x="158" y="62" width="36" height="36" rx="9"/>
-        <rect x="158" y="110" width="36" height="36" rx="9"/>
-        <rect x="158" y="158" width="36" height="36" rx="9"/>
+        <rect x="158" y="62" width="36" height="36" rx="20"/>
+        <rect x="158" y="110" width="36" height="36" rx="20"/>
+        <rect x="158" y="158" width="36" height="36" rx="20"/>
     </g>
     </svg>
 </template>

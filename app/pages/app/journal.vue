@@ -706,9 +706,10 @@ const handleModalMediaCountChange = (count: number) => {
                 :max="today"
               />
               <UButton
-                color="primary"
-                variant="solid"
+                color="neutral"
+                variant="outline"
                 size="md"
+                class="app-soft-primary-action"
                 :disabled="!editDayInput"
                 @click="submitEditDay"
               >

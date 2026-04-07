@@ -272,7 +272,7 @@ function displayMeasurement(habit: any) {
 		          <div class="flex items-center justify-between gap-3">
 		            <h2 class="text-lg font-semibold tracking-tight text-default">Habit Manager</h2>
 		            <div class="flex items-center gap-2">
-		              <UButton color="primary" icon="i-lucide-plus" class="shrink-0" @click="handleAddHabit">
+		              <UButton color="neutral" variant="outline" icon="i-lucide-plus" class="app-soft-primary-action shrink-0" @click="handleAddHabit">
 		                Add Habit
 		              </UButton>
 		              <UButton

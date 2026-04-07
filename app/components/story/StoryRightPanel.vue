@@ -182,7 +182,7 @@ const safeColorVar = (key: string | null | undefined) => {
 };
 const phaseChipStyle = (phase: StoryPhase) => ({ backgroundColor: `var(${safeColorVar(phase.colorKey)})` });
 
-const segmentActiveClass = 'bg-primary-600 dark:bg-primary-500 text-white shadow-sm';
+const segmentActiveClass = 'border border-[color:var(--ui-selected-soft-border)] bg-[color:var(--ui-selected-soft-bg)] text-[color:var(--ui-selected-soft-text)] shadow-[var(--ui-selected-soft-shadow)]';
 const segmentInactiveClass =
   'bg-default/70 text-muted hover:text-default hover:bg-default/90 ' +
   'dark:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_55%,transparent)] ' +
@@ -288,11 +288,11 @@ const segmentInactiveClass =
           </div>
           <div v-if="phasesThisYear.length === 0" class="px-1">
             <UButton
-              color="primary"
-              variant="soft"
+              color="neutral"
+              variant="outline"
               size="sm"
               icon="i-lucide-plus"
-              class="w-full justify-center"
+              class="app-soft-primary-action w-full justify-center"
               aria-label="Add phase"
               @click="emit('create-phase')"
             />
@@ -327,11 +327,11 @@ const segmentInactiveClass =
           </div>
           <div v-if="eventsThisYear.length === 0" class="px-1">
             <UButton
-              color="primary"
-              variant="soft"
+              color="neutral"
+              variant="outline"
               size="sm"
               icon="i-lucide-plus"
-              class="w-full justify-center"
+              class="app-soft-primary-action w-full justify-center"
               aria-label="Add event"
               @click="emit('create-event', todayDateKey)"
             />
@@ -362,7 +362,7 @@ const segmentInactiveClass =
       <div v-else-if="activeTab === 'phases'" class="space-y-3">
         <div class="flex items-center justify-between px-1">
           <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">All phases</div>
-          <UButton size="xs" color="primary" variant="soft" icon="i-lucide-plus" @click="emit('create-phase')" />
+          <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-plus" class="app-soft-primary-action" @click="emit('create-phase')" />
         </div>
         <div v-if="phasesSorted.length === 0" class="px-1 text-sm text-muted">
           No phases yet.
@@ -415,9 +415,10 @@ const segmentInactiveClass =
           <div class="flex justify-end">
             <UButton
               size="xs"
-              color="primary"
-              variant="soft"
+              color="neutral"
+              variant="outline"
               icon="i-lucide-plus"
+              class="app-soft-primary-action"
               :aria-label="eventsMode === 'events' ? 'Add memory' : 'Add plan'"
               @click="eventsMode === 'events' ? emit('create-event') : emit('create-plan')"
             />
