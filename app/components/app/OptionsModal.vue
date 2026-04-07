@@ -51,9 +51,13 @@ const {
   titleFont,
   setTitleFont,
   neutralPalette,
+  tintJournalCards,
+  setTintJournalCards,
   setNeutralPalette,
   persistNow
 } = useUserPreferences();
+
+const journalMetadataManagerOpen = ref(false);
 
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (
@@ -363,6 +367,34 @@ const open = computed({
                       :ui="{ wrapper: 'flex gap-4' }"
                     />
                   </div>
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-sm font-medium">Tint Journal Cards</label>
+                      <UTooltip text="When enabled, day cards use the Mood status to restore the full-card tint treatment." :content="{ side: 'top' }">
+                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                      </UTooltip>
+                    </div>
+                    <USwitch
+                      :model-value="tintJournalCards"
+                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                      @update:model-value="setTintJournalCards"
+                    />
+                  </div>
+                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                    <label class="text-sm font-medium">Statuses &amp; Tags</label>
+                    <div class="flex items-center justify-start">
+                      <UButton
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        class="app-soft-primary-action"
+                        trailing-icon="i-lucide-arrow-up-right"
+                        @click="journalMetadataManagerOpen = true"
+                      >
+                        Manage Statuses &amp; Tags
+                      </UButton>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="py-6 border-t border-default space-y-4">
@@ -539,4 +571,6 @@ const open = computed({
       </UCard>
     </template>
   </UModal>
+
+  <JournalMetadataManagerModal v-model:open="journalMetadataManagerOpen" />
 </template>

@@ -5,6 +5,12 @@ import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
+import {
+  mergeJournalDayMetadata,
+  normalizeJournalDayMetadata,
+  normalizeJournalStatusSelections,
+  normalizeJournalTagIds
+} from '~~/lib/domain/journal';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
 
 const nowIso = () => new Date().toISOString();
@@ -31,6 +37,25 @@ function parseAppData(payload: unknown) {
 type HabitRow = InferSelectModel<typeof habits>;
 type DayRow = InferSelectModel<typeof days>;
 type DayHabitRow = InferSelectModel<typeof dayHabits>;
+
+const parseJsonColumn = (value: string | null | undefined): unknown => {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+};
+
+const serializeStatusSelections = (value: unknown): string | null => {
+  const normalized = normalizeJournalStatusSelections(value);
+  return Object.keys(normalized).length > 0 ? JSON.stringify(normalized) : null;
+};
+
+const serializeTagIds = (value: unknown): string | null => {
+  const normalized = normalizeJournalTagIds(value);
+  return normalized.length > 0 ? JSON.stringify(normalized) : null;
+};
 
 function defaultRange(): AppDataRange {
   const now = new Date();
@@ -100,11 +125,18 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
 
     const dayEntries: AppData['days'] = [];
     for (const row of dayRows) {
+      const metadata = normalizeJournalDayMetadata({
+        color: row.color,
+        statusSelections: parseJsonColumn(row.statusSelectionsJson),
+        tagIds: parseJsonColumn(row.tagIdsJson)
+      });
       const result = dayEntrySchema.safeParse({
         date: row.date,
         text: row.text,
         journalEntry: row.journalEntry,
-        color: row.color,
+        color: metadata.color,
+        statusSelections: metadata.statusSelections,
+        tagIds: metadata.tagIds,
         completedHabits: completedMap.get(row.date) ?? [],
         mediaCount: mediaCountByDate.get(row.date) ?? 0,
         createdAt: row.createdAt,
@@ -251,12 +283,19 @@ export async function saveAppData(userId: string, payload: unknown) {
   }
 
   for (const day of parsed.days) {
+    const metadata = normalizeJournalDayMetadata({
+      color: day.color,
+      statusSelections: day.statusSelections,
+      tagIds: day.tagIds
+    });
     await db.insert(days)
       .values({
         date: day.date,
         text: day.text ?? '',
         journalEntry: day.journalEntry ?? null,
-        color: day.color,
+        color: metadata.color,
+        statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
+        tagIdsJson: serializeTagIds(metadata.tagIds),
         createdAt: day.createdAt ?? now,
         updatedAt: day.updatedAt ?? now,
         userId
@@ -266,7 +305,9 @@ export async function saveAppData(userId: string, payload: unknown) {
         set: {
           text: day.text ?? '',
           journalEntry: day.journalEntry ?? null,
-          color: day.color,
+          color: metadata.color,
+          statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
+          tagIdsJson: serializeTagIds(metadata.tagIds),
           updatedAt: day.updatedAt ?? now
         }
       })
@@ -296,46 +337,6 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   const now = nowIso();
   const db = getDb();
 
-  const normalizedPatchText = typeof patch.text === 'string' ? patch.text.trim() : undefined;
-  const normalizedPatchJournal = patch.journalEntry === undefined
-    ? undefined
-    : typeof patch.journalEntry === 'string'
-      ? patch.journalEntry.trim()
-      : '';
-  const guaranteedDirectContent =
-    (normalizedPatchText?.length ?? 0) > 0
-    || (normalizedPatchJournal?.length ?? 0) > 0
-    || (patch.color !== undefined && patch.color !== 'neutral');
-
-  if (patch.completedHabits === undefined && guaranteedDirectContent) {
-    const updatedAtValue = patch.updatedAt ?? now;
-
-    await db.insert(days)
-      .values({
-        date: dateKey,
-        text: normalizedPatchText ?? '',
-        journalEntry: normalizedPatchJournal ? normalizedPatchJournal : null,
-        color: patch.color ?? 'neutral',
-        createdAt: now,
-        updatedAt: updatedAtValue,
-        userId
-      })
-      .onConflictDoUpdate({
-        target: [days.userId, days.date],
-        set: {
-          ...(patch.text !== undefined ? { text: normalizedPatchText ?? '' } : {}),
-          ...(patch.journalEntry !== undefined ? { journalEntry: normalizedPatchJournal ? normalizedPatchJournal : null } : {}),
-          ...(patch.color !== undefined ? { color: patch.color } : {}),
-          updatedAt: updatedAtValue
-        }
-      })
-      .run();
-
-    invalidateAppDataCache(userId);
-    invalidateJournalMetaCache(userId);
-    return undefined;
-  }
-
   const existingDayResult = await db.select().from(days).where(and(eq(days.date, dateKey), eq(days.userId, userId))).all();
   const existingDay = unwrapRows<DayRow>(existingDayResult)[0];
   const habitLinkResult = await db
@@ -353,10 +354,28 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   const typedExistingMediaLink = existingMediaLink as { mediaId: string } | undefined;
   const hasExistingMedia = !!typedExistingMediaLink?.mediaId;
 
-  // Resolve final values combining existing entry with patch
-  const textValue = (patch.text ?? existingDay?.text ?? '').trim();
-  const journalValue = (patch.journalEntry ?? existingDay?.journalEntry ?? '').trim();
-  const colorValue = patch.color ?? existingDay?.color ?? 'neutral';
+  const baseMetadata = normalizeJournalDayMetadata({
+    color: existingDay?.color ?? 'neutral',
+    statusSelections: parseJsonColumn(existingDay?.statusSelectionsJson),
+    tagIds: parseJsonColumn(existingDay?.tagIdsJson)
+  });
+
+  const normalizedPatchText = typeof patch.text === 'string' ? patch.text.trim() : undefined;
+  const normalizedPatchJournal = patch.journalEntry === undefined
+    ? undefined
+    : typeof patch.journalEntry === 'string'
+      ? patch.journalEntry.trim()
+      : '';
+
+  const textValue = (patch.text !== undefined ? normalizedPatchText ?? '' : existingDay?.text ?? '').trim();
+  const journalValue = patch.journalEntry !== undefined
+    ? normalizedPatchJournal ?? ''
+    : (existingDay?.journalEntry ?? '').trim();
+  const metadata = mergeJournalDayMetadata(baseMetadata, {
+    color: patch.color,
+    statusSelections: patch.statusSelections,
+    tagIds: patch.tagIds
+  });
 
   // Build completed habits list
   let completedHabitsFinal: string[];
@@ -374,7 +393,8 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     textValue.length > 0 ||
     journalValue.length > 0 ||
     completedHabitsFinal.length > 0 ||
-    colorValue !== 'neutral' ||
+    Object.keys(metadata.statusSelections).length > 0 ||
+    metadata.tagIds.length > 0 ||
     hasExistingMedia;
 
   if (!hasContent) {
@@ -393,7 +413,9 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
       date: dateKey,
       text: textValue,
       journalEntry: journalValue || null,
-      color: colorValue,
+      color: metadata.color,
+      statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
+      tagIdsJson: serializeTagIds(metadata.tagIds),
       createdAt: createdAtValue,
       updatedAt: updatedAtValue,
       userId
@@ -403,7 +425,9 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
       set: {
         text: textValue,
         journalEntry: journalValue || null,
-        color: colorValue,
+        color: metadata.color,
+        statusSelectionsJson: serializeStatusSelections(metadata.statusSelections),
+        tagIdsJson: serializeTagIds(metadata.tagIds),
         updatedAt: updatedAtValue
       }
     })
@@ -425,7 +449,9 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     date: dateKey,
     text: textValue,
     journalEntry: journalValue || null,
-    color: colorValue,
+    color: metadata.color,
+    statusSelections: metadata.statusSelections,
+    tagIds: metadata.tagIds,
     completedHabits: completedHabitsFinal,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue

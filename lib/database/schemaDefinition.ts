@@ -188,12 +188,14 @@ export const expectedSchema = {
     )`
   },
   days: {
-    columns: ['date', 'summary', 'journal_entry', 'color', 'created_at', 'updated_at', 'user_id'],
+    columns: ['date', 'summary', 'journal_entry', 'color', 'status_selections_json', 'tag_ids_json', 'created_at', 'updated_at', 'user_id'],
     createSql: `CREATE TABLE days (
       date TEXT NOT NULL,
       summary TEXT NOT NULL,
       journal_entry TEXT,
       color TEXT NOT NULL,
+      status_selections_json TEXT,
+      tag_ids_json TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       user_id TEXT NOT NULL,

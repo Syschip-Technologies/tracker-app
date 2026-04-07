@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { DayEntry, DayColor } from '../../../lib/domain/appData';
+import type { DayEntry, DayColor } from '~~/lib/domain/appData';
+import { getJournalMetadataItems } from '~~/lib/domain/journal';
 
 const props = defineProps<{
   dateKey: string;
@@ -34,6 +35,7 @@ const dayNum = day;
 // Get entry data
 const color = computed<DayColor>(() => props.entry?.color ?? 'neutral');
 const text = computed(() => props.entry?.text ?? '');
+const { tintJournalCards, journalStatusSeries, journalTags } = useUserPreferences();
 const showWeekday = computed(() => (props.showWeekday === undefined ? true : props.showWeekday));
 const headerLabel = computed(() => {
   const dayLabel = String(dayNum);
@@ -93,13 +95,19 @@ const emptyStateWidth = computed(() => {
   return Math.max(64, headerWidth.value);
 });
 
-// Color class mapping
-const colorClasses: Record<DayColor, string> = {
+const tintedColorClasses: Record<DayColor, string> = {
   red: 'bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]',
   yellow: 'bg-[var(--journal-amber-bg)] text-[var(--journal-amber-text)]',
   green: 'bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]',
   neutral: 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]'
 };
+
+const cardSurfaceClass = computed(() => {
+  if (!tintJournalCards.value || color.value === 'neutral') {
+    return tintedColorClasses.neutral;
+  }
+  return tintedColorClasses[color.value];
+});
 
 const cardWidth = computed(() => {
   if (typeof props.calculatedWidth === 'number') {
@@ -159,14 +167,12 @@ const todayClasses = computed(() =>
   props.isToday ? 'ring-2 ring-primary/50' : ''
 );
 
-const hasJournalEntry = computed(() => {
-  const journal = props.entry?.journalEntry?.trim() ?? '';
-  return journal.length > 0;
-});
-
-const hasPhotos = computed(() => {
-  return (props.entry?.mediaCount ?? 0) > 0;
-});
+const metadataItems = computed(() => getJournalMetadataItems({
+  statusSeries: journalStatusSeries.value,
+  tags: journalTags.value,
+  statusSelections: props.entry?.statusSelections,
+  tagIds: props.entry?.tagIds
+}));
 
 const handleClick = () => {
   if (props.disabled) return;
@@ -183,7 +189,7 @@ const handleClick = () => {
       props.disabled ? 'shadow-sm' : 'shadow-sm hover:shadow-md hover:-translate-y-1',
       props.disabled ? 'dark:shadow-lg dark:shadow-black/40' : 'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
       'border border-black/5 dark:border-white/10',
-      colorClasses[color],
+      cardSurfaceClass,
       todayClasses
     ]"
     style="border-radius: var(--ui-radius)"
@@ -193,20 +199,7 @@ const handleClick = () => {
     <!-- Card header -->
     <div class="flex items-center justify-between gap-2 pb-2">
       <span class="text-xs font-medium">{{ headerLabel }}</span>
-      <div class="flex items-center gap-1.5">
-        <UIcon
-          v-if="hasPhotos"
-          name="i-lucide-image"
-          class="text-[13px] text-muted"
-          aria-hidden="true"
-        />
-        <UIcon
-          v-if="hasJournalEntry"
-          name="i-lucide-notebook-pen"
-          class="text-[13px] text-muted"
-          aria-hidden="true"
-        />
-      </div>
+      <JournalMetadataDots :items="metadataItems" />
     </div>
 
     <!-- Entry text -->
