@@ -29,6 +29,7 @@ export const dayEntrySchema = z.object({
   tagIds: journalTagIdsSchema.default([]),
   completedHabits: z.array(habitIdSchema).default([]),
   mediaCount: z.number().int().nonnegative().default(0),
+  mediaThumbUrl: z.string().min(1).optional().nullable(),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema
 });

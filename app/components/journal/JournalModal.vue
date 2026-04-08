@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onClickOutside } from '@vueuse/core';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { JournalStatusSelections, JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
 import {
@@ -7,7 +8,7 @@ import {
   mergeJournalDayMetadata,
   normalizeJournalDayMetadata
 } from '~~/lib/domain/journal';
-import { journalDotStyle } from '~~/app/utils/journalUi';
+import { journalDotStyle, journalOutlineStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
@@ -29,7 +30,7 @@ const emit = defineEmits<{
   'update:isOpen': [value: boolean];
   close: [];
   save: [patch: Partial<DayEntry>];
-  'media-count-change': [count: number];
+  'media-count-change': [payload: { count: number; firstThumbUrl: string | null }];
 }>();
 
 const summary = ref('');
@@ -37,6 +38,8 @@ const journalEntry = ref('');
 const statusSelections = ref<JournalStatusSelections>({});
 const tagIds = ref<string[]>([]);
 const activePanel = ref<'journal' | 'capture' | null>(null);
+const tagSearch = ref('');
+const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
@@ -117,6 +120,7 @@ const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 const modalScrollEl = ref<HTMLElement | null>(null);
+const tagPickerEl = ref<HTMLElement | null>(null);
 const photoGridColumns = ref<2 | 3>(2);
 let photoGridObserver: ResizeObserver | null = null;
 let photoGridRaf = 0;
@@ -139,6 +143,22 @@ const tagMenuItems = computed(() => visibleTagLibrary.value.map((tag) => ({
   swatch: tag.swatch
 })));
 const selectedTagCount = computed(() => tagIds.value.length);
+const selectedTagItems = computed<JournalTag[]>(() => (
+  tagIds.value
+    .map((tagId) => visibleTagLibrary.value.find((tag) => tag.id === tagId) ?? null)
+    .filter((tag): tag is JournalTag => Boolean(tag))
+));
+const filteredTagMenuItems = computed(() => {
+  const query = tagSearch.value.trim().toLowerCase();
+  if (!query) return tagMenuItems.value;
+  return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
+});
+const statusGridClass = computed(() => {
+  const count = enabledStatusSeries.value.length;
+  if (count >= 3) return 'grid-cols-3';
+  if (count === 2) return 'grid-cols-2';
+  return 'grid-cols-1';
+});
 const photoSkeletonCount = computed(() => Math.max(4, Math.min(6, expectedMediaCount.value || 4)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
 const slideshowActiveUrl = computed(() => {
@@ -147,7 +167,7 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 
-const modalContentClass = computed(() => '!p-0 overflow-hidden sm:max-w-[72rem]');
+const modalContentClass = computed(() => 'w-[calc(100vw-1.5rem)] !p-0 overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl sm:max-w-[36rem]');
 const editorToolbarItems = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' },
@@ -291,8 +311,61 @@ const selectStatus = (seriesId: string, rawValue: unknown) => {
   statusSelections.value = next;
 };
 
+const statusOptionForSeries = (seriesId: string) => (
+  findJournalStatusOption(enabledStatusSeries.value, seriesId, statusSelections.value[seriesId])
+);
+
 const togglePanel = (panel: 'journal' | 'capture') => {
   activePanel.value = activePanel.value === panel ? null : panel;
+};
+
+const closeActivePanel = () => {
+  activePanel.value = null;
+};
+
+const updateTagSearch = (value: string) => {
+  tagSearch.value = value;
+  tagPickerOpen.value = true;
+};
+
+const toggleTagSelection = (tagId: string) => {
+  if (tagIds.value.includes(tagId)) {
+    tagIds.value = tagIds.value.filter((value) => value !== tagId);
+  } else {
+    tagIds.value = [...tagIds.value, tagId];
+  }
+  tagSearch.value = '';
+  tagPickerOpen.value = true;
+};
+
+const chooseFirstMatchingTag = () => {
+  const first = filteredTagMenuItems.value[0];
+  if (!first) return;
+  toggleTagSelection(first.id);
+};
+
+const removeLastTagSelection = () => {
+  if (tagSearch.value.trim().length > 0) return;
+  if (tagIds.value.length === 0) return;
+  tagIds.value = tagIds.value.slice(0, -1);
+};
+
+const handleTagInputKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    chooseFirstMatchingTag();
+    return;
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    tagPickerOpen.value = false;
+    return;
+  }
+
+  if (event.key === 'Backspace') {
+    removeLastTagSelection();
+  }
 };
 
 const open = computed({
@@ -488,6 +561,10 @@ function withCacheVersion(url: string, version: string) {
   return url.includes('?') ? `${url}&v=${tag}` : `${url}?v=${tag}`;
 }
 
+onClickOutside(tagPickerEl, () => {
+  tagPickerOpen.value = false;
+});
+
 function uploadStatusLabel(item: UploadItem) {
   if (item.status === 'queued') return 'Queued';
   if (item.status === 'preparing') return 'Preparing';
@@ -526,7 +603,10 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     const items = res.items ?? [];
     mediaItems.value = items;
     upsertMediaCache(props.dateKey, items);
-    emit('media-count-change', items.length);
+    emit('media-count-change', {
+      count: items.length,
+      firstThumbUrl: items[0]?.thumbUrl ?? null
+    });
     void recomputePhotoGridColumns();
   } catch (err: any) {
     if (!silent) {
@@ -1054,6 +1134,15 @@ watch(
 );
 
 watch(
+  () => props.isOpen,
+  (isOpen) => {
+    if (isOpen) return;
+    tagSearch.value = '';
+    tagPickerOpen.value = false;
+  }
+);
+
+watch(
   [() => props.isOpen, () => props.dateKey, () => props.entry?.mediaCount],
   ([openNow]) => {
     if (!openNow) return;
@@ -1093,7 +1182,10 @@ watch(
 watch(
   () => mediaItems.value.length,
   (len) => {
-    emit('media-count-change', len);
+    emit('media-count-change', {
+      count: len,
+      firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null
+    });
     schedulePhotoGridRecompute();
     if (len <= 0) {
       slideshowOpen.value = false;
@@ -1197,13 +1289,14 @@ onBeforeUnmount(() => {
   <UModal
     v-model:open="open"
     title="Journal entry"
+    description="Edit the summary, metadata, notes, and photos for this day."
     :close="false"
     :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
   >
     <template #body>
       <div
         ref="modalScrollEl"
-        class="w-full max-h-[85vh] overflow-y-auto bg-default"
+        class="w-full max-h-[85vh] overflow-y-auto bg-[color:var(--habit-modal-flat-bg)]"
         style="scrollbar-gutter: stable both-edges"
       >
         <input
@@ -1217,7 +1310,7 @@ onBeforeUnmount(() => {
           @change="onDesktopFilesPicked"
         >
 
-        <div class="border-b border-default px-5 py-3 sm:px-6">
+        <div class="border-b border-default/60 bg-default/95 px-4 py-3 sm:px-5">
           <div class="flex items-center justify-between gap-4">
             <div class="flex min-w-0 items-center gap-3">
               <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
@@ -1235,9 +1328,9 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="space-y-3 px-5 py-4 sm:px-6">
-          <section class="grid gap-3 border-b border-default/80 pb-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-            <div class="space-y-2">
+        <div class="space-y-2.5 px-4 py-3.5 sm:px-5">
+          <section class="grid gap-2 border-b border-default/60 pb-2.5 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+            <div class="space-y-2 rounded-lg border border-default/70 bg-default/95 p-3 shadow-sm">
               <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
               <UTextarea
                 v-model="summary"
@@ -1246,14 +1339,14 @@ onBeforeUnmount(() => {
                 autoresize
                 autofocus
                 class="w-full"
-                :ui="{ base: 'min-h-[5.75rem] rounded-md border-default bg-default px-4 py-3 text-sm leading-6 shadow-none focus:ring-0' }"
+                :ui="{ base: 'min-h-[4.75rem] rounded-md border-default/70 bg-default px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0' }"
               />
             </div>
 
-            <div class="space-y-2.5">
+            <div class="space-y-2.5 rounded-lg border border-default/70 bg-muted/20 p-3 shadow-sm">
               <div v-if="enabledStatusSeries.length > 0" class="space-y-2">
                 <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
-                <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                <div class="grid gap-2" :class="statusGridClass">
                   <div
                     v-for="series in enabledStatusSeries"
                     :key="series.id"
@@ -1268,21 +1361,31 @@ onBeforeUnmount(() => {
                       size="sm"
                       variant="outline"
                       color="neutral"
-                      class="w-full min-w-0"
+                      class="w-full min-w-[8.5rem]"
                       :ui="{
-                        base: 'rounded-md',
-                        value: 'truncate text-sm',
+                        base: 'w-full rounded-full bg-default/95',
+                        value: 'truncate text-sm font-medium',
                         item: 'min-h-8',
                         itemLabel: 'flex items-center gap-2 text-sm'
                       }"
                       :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
                       @update:model-value="selectStatus(series.id, $event)"
                     >
+                      <template #default>
+                        <span class="flex min-w-0 items-center gap-2 truncate">
+                          <span
+                            v-if="statusOptionForSeries(series.id)"
+                            class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                            :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
+                          />
+                          <span class="truncate">{{ statusOptionForSeries(series.id)?.label ?? 'Unset' }}</span>
+                        </span>
+                      </template>
                       <template #item-label="{ item }">
                         <span class="flex items-center gap-2">
                           <span
                             v-if="item.swatch"
-                            class="h-2 w-2 rounded-full"
+                            class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
                             :style="journalDotStyle(item.swatch)"
                           />
                           <span>{{ item.label }}</span>
@@ -1296,75 +1399,135 @@ onBeforeUnmount(() => {
               <div v-if="tagMenuItems.length > 0" class="space-y-2">
                 <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
 
-                <div class="relative">
-                  <USelectMenu
-                    v-model="tagIds"
-                    multiple
-                    :items="tagMenuItems"
-                    value-key="id"
-                    label-key="label"
-                    size="sm"
-                    variant="outline"
-                    color="neutral"
-                    class="w-full"
-                    :search-input="{ placeholder: 'Find tags', size: 'sm', variant: 'none' }"
-                    :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
-                    :ui="{
-                      base: 'min-h-9 rounded-md',
-                      value: 'opacity-0',
-                      placeholder: 'opacity-0',
-                      item: 'min-h-8',
-                      itemLabel: 'flex items-center gap-2 text-sm'
-                    }"
-                    placeholder="Add tags"
-                  >
-                    <template #item-label="{ item }">
-                      <span class="flex items-center gap-2">
-                        <span class="h-2 w-2 rounded-full" :style="journalDotStyle(item.swatch)" />
-                        <span>{{ item.label }}</span>
-                      </span>
-                    </template>
-                  </USelectMenu>
+                <div ref="tagPickerEl" class="space-y-2">
+                  <div class="relative">
+                    <UInput
+                      :model-value="tagSearch"
+                      placeholder="Find or choose tags"
+                      color="neutral"
+                      variant="outline"
+                      size="sm"
+                      class="w-full"
+                      :ui="{ base: 'min-h-9 rounded-md border-default/70 bg-default/95 pr-10 shadow-none' }"
+                      @focus="tagPickerOpen = true"
+                      @update:model-value="updateTagSearch(String($event ?? ''))"
+                      @keydown="handleTagInputKeydown"
+                    />
 
-                  <div class="pointer-events-none absolute inset-y-0 left-3 right-10 flex items-center text-sm text-default">
-                    <span class="truncate">
-                      {{ selectedTagCount > 0 ? `${selectedTagCount} selected` : 'Add tags' }}
-                    </span>
+                    <button
+                      type="button"
+                      class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default"
+                      :aria-expanded="tagPickerOpen"
+                      aria-label="Toggle tag suggestions"
+                      @click="tagPickerOpen = !tagPickerOpen"
+                    >
+                      <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div
+                    v-if="tagPickerOpen"
+                    class="overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm"
+                  >
+                    <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
+                      <button
+                        v-for="tag in filteredTagMenuItems"
+                        :key="tag.id"
+                        type="button"
+                        class="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/30"
+                        :style="tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : journalOutlineStyle(tag.swatch)"
+                        @mousedown.prevent
+                        @click="toggleTagSelection(tag.id)"
+                      >
+                        <span class="flex min-w-0 items-center gap-2">
+                          <span class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+                          <span class="truncate">{{ tag.label }}</span>
+                        </span>
+                        <UIcon
+                          v-if="tagIds.includes(tag.id)"
+                          name="i-lucide-check"
+                          class="h-4 w-4 text-primary"
+                        />
+                      </button>
+                    </div>
+                    <div v-else class="px-3 py-2 text-sm text-muted">
+                      No matching tags.
+                    </div>
+                  </div>
+
+                  <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="tag in selectedTagItems"
+                      :key="tag.id"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
+                      :style="journalSelectedStyle(tag.swatch)"
+                      @click="toggleTagSelection(tag.id)"
+                    >
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+                      <span>{{ tag.label }}</span>
+                      <UIcon name="i-lucide-x" class="h-3 w-3 text-muted" />
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
           </section>
 
-          <section class="overflow-hidden rounded-md border border-default bg-default">
+          <section class="overflow-hidden rounded-lg border border-default/70 bg-muted/12 shadow-sm">
             <div class="grid grid-cols-2 divide-x divide-default">
               <button
                 type="button"
-                class="flex h-14 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                class="flex h-16 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="activePanel === 'journal'
-                  ? 'bg-primary/8 text-default'
-                  : 'bg-default text-default hover:bg-muted/20'"
+                  ? 'bg-default/95 text-default'
+                  : 'bg-transparent text-default hover:bg-muted/20'"
                 @click="togglePanel('journal')"
               >
-                <span class="text-sm font-semibold">Journal</span>
+                <span class="flex items-center gap-3">
+                  <span
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border"
+                    :class="activePanel === 'journal' ? 'border-primary/30 bg-primary/12 text-primary' : 'border-default/70 bg-default text-muted'"
+                  >
+                    <UIcon name="i-lucide-pen-line" class="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span class="block text-sm font-semibold">Journal</span>
+                    <span class="block text-[11px] text-muted">Notes</span>
+                  </span>
+                </span>
                 <span
-                  class="inline-flex h-6 w-6 items-center justify-center rounded-full border"
-                  :class="hasJournalContent ? 'border-primary/35 bg-primary/12 text-primary' : 'border-default/80 text-muted'"
+                  class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold"
+                  :class="activePanel === 'journal'
+                    ? 'border-primary/35 bg-primary/12 text-primary'
+                    : hasJournalContent
+                      ? 'border-primary/25 bg-primary/8 text-primary'
+                      : 'border-default/80 text-muted'"
                 >
-                  <span v-if="hasJournalContent" class="h-2 w-2 rounded-full bg-current" />
-                  <UIcon v-else name="i-lucide-pen-line" class="h-3.5 w-3.5" />
+                  <UIcon :name="activePanel === 'journal' ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3.5 w-3.5" />
                 </span>
               </button>
 
               <button
                 type="button"
-                class="flex h-14 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                class="flex h-16 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="activePanel === 'capture'
-                  ? 'bg-primary/8 text-default'
-                  : 'bg-default text-default hover:bg-muted/20'"
+                  ? 'bg-default/95 text-default'
+                  : 'bg-transparent text-default hover:bg-muted/20'"
                 @click="togglePanel('capture')"
               >
-                <span class="text-sm font-semibold">Capture</span>
+                <span class="flex items-center gap-3">
+                  <span
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border"
+                    :class="activePanel === 'capture' ? 'border-primary/30 bg-primary/12 text-primary' : 'border-default/70 bg-default text-muted'"
+                  >
+                    <UIcon name="i-lucide-images" class="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span class="block text-sm font-semibold">Capture</span>
+                    <span class="block text-[11px] text-muted">Photos</span>
+                  </span>
+                </span>
                 <span
                   class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold"
                   :class="expectedMediaCount > 0 ? 'border-primary/35 bg-primary/12 text-primary' : 'border-default/80 text-muted'"
@@ -1375,9 +1538,20 @@ onBeforeUnmount(() => {
             </div>
           </section>
 
-          <section v-if="activePanel === 'journal'" class="overflow-hidden rounded-md border border-default bg-default">
+          <section v-if="activePanel === 'journal'" class="overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm">
+            <div class="flex items-center justify-between border-b border-default/60 bg-muted/18 px-3 py-2">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                  <UIcon name="i-lucide-pen-line" class="h-3.5 w-3.5" />
+                </span>
+                <span class="text-sm font-semibold text-default">Journal</span>
+              </div>
+              <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" @click="closeActivePanel">
+                Collapse
+              </UButton>
+            </div>
             <ClientOnly>
-              <div class="overflow-hidden">
+              <div class="overflow-hidden bg-[color:var(--habit-modal-flat-bg)]">
                 <UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" placeholder="Write more..." class="w-full min-h-[18rem]">
                   <UEditorToolbar
                     :editor="editor"
@@ -1397,7 +1571,19 @@ onBeforeUnmount(() => {
             </ClientOnly>
           </section>
 
-          <section v-else-if="activePanel === 'capture'" class="space-y-4 overflow-hidden rounded-md border border-default bg-default p-3 sm:p-4">
+          <section v-else-if="activePanel === 'capture'" class="space-y-4 overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm">
+            <div class="flex items-center justify-between border-b border-default/60 bg-muted/18 px-3 py-2">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
+                  <UIcon name="i-lucide-images" class="h-3.5 w-3.5" />
+                </span>
+                <span class="text-sm font-semibold text-default">Capture</span>
+              </div>
+              <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" @click="closeActivePanel">
+                Collapse
+              </UButton>
+            </div>
+            <div class="space-y-4 bg-[color:var(--habit-modal-flat-bg)] p-3 sm:p-4">
             <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
 
             <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default p-3">
@@ -1455,18 +1641,18 @@ onBeforeUnmount(() => {
 
             <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
               <div class="text-xs text-muted">Loading photos…</div>
-              <div class="grid gap-3" :class="photoGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'">
+              <div class="flex flex-wrap gap-3">
                 <div
                   v-for="index in photoSkeletonCount"
                   :key="`photo-skeleton-${index}`"
-                  class="app-skeleton app-skeleton-card aspect-square rounded-md"
+                  class="app-skeleton app-skeleton-card aspect-square w-[7.25rem] rounded-md"
                 />
               </div>
             </div>
             <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
-            <div class="grid gap-3" :class="photoGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'">
-              <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
+            <div class="flex flex-wrap gap-3">
+              <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative w-[7.25rem]">
                 <button
                   type="button"
                   class="aspect-square w-full overflow-hidden rounded-md border border-default bg-default"
@@ -1492,7 +1678,7 @@ onBeforeUnmount(() => {
                 </button>
               </div>
 
-              <div class="relative aspect-square overflow-hidden rounded-md border border-dashed border-default bg-default">
+              <div class="relative aspect-square w-[7.25rem] overflow-hidden rounded-md border border-dashed border-default/80 bg-default/80">
                 <div class="absolute inset-y-3 left-1/2 w-px -translate-x-1/2 bg-default" />
                 <div class="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
                   <div class="flex h-10 w-10 items-center justify-center rounded-full border border-default bg-default text-default shadow-sm">
@@ -1522,6 +1708,7 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
               </div>
+            </div>
             </div>
           </section>
         </div>
@@ -1581,6 +1768,8 @@ onBeforeUnmount(() => {
 
   <UModal
     v-model:open="slideshowOpen"
+    title="Photo slideshow"
+    description="Review attached photos for the selected day."
     :close="false"
     :transition="false"
     :ui="{ overlay: 'z-[90] p-0', content: 'z-[95] !m-0 !w-[100vw] !min-w-[100vw] !max-w-[100vw] !h-[100dvh] !min-h-[100dvh] !max-h-[100dvh] rounded-none border-0 shadow-none bg-black/95 overflow-hidden', header: 'hidden', body: 'p-0 overflow-hidden' }"

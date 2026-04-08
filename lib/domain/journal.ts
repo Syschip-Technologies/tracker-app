@@ -94,8 +94,8 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     source: 'preset',
     enabled: false,
     options: [
-      { id: 'high', label: 'High', swatch: 'blue', sortOrder: 0 },
-      { id: 'medium', label: 'Medium', swatch: 'amber', sortOrder: 1 },
+      { id: 'high', label: 'High', swatch: 'cyan', sortOrder: 0 },
+      { id: 'medium', label: 'Medium', swatch: 'blue', sortOrder: 1 },
       { id: 'low', label: 'Low', swatch: 'violet', sortOrder: 2 }
     ]
   },
@@ -105,9 +105,9 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     source: 'preset',
     enabled: false,
     options: [
-      { id: 'deep', label: 'Deep', swatch: 'cyan', sortOrder: 0 },
-      { id: 'normal', label: 'Normal', swatch: 'blue', sortOrder: 1 },
-      { id: 'diffuse', label: 'Diffuse', swatch: 'orange', sortOrder: 2 }
+      { id: 'deep', label: 'Deep', swatch: 'lime', sortOrder: 0 },
+      { id: 'normal', label: 'Normal', swatch: 'orange', sortOrder: 1 },
+      { id: 'diffuse', label: 'Diffuse', swatch: 'pink', sortOrder: 2 }
     ]
   },
   {
@@ -118,7 +118,7 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     options: [
       { id: 'alone', label: 'Alone', swatch: 'violet', sortOrder: 0 },
       { id: 'mixed', label: 'Mixed', swatch: 'amber', sortOrder: 1 },
-      { id: 'social', label: 'Social', swatch: 'pink', sortOrder: 2 }
+      { id: 'social', label: 'Social', swatch: 'cyan', sortOrder: 2 }
     ]
   }
 ]);
