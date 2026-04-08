@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { JournalStatusSelections, JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
-import UEditor from '~~/app/components/ui/UEditorCompat.vue';
-import UEditorToolbar from '~~/app/components/ui/UEditorToolbarCompat.vue';
 import {
   findJournalStatusOption,
   getEnabledJournalStatusSeries,

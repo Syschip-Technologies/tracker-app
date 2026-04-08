@@ -1,7 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 
 const isLocalDev =
   process.env.npm_lifecycle_event === 'dev' ||
@@ -96,8 +95,6 @@ if (isLocalDev && (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN)) {
 
 const R2_ACCESS_KEY_ID = process.env.NUXT_HUB_R2_ACCESS_KEY_ID || null
 const R2_SECRET_ACCESS_KEY = process.env.NUXT_HUB_R2_SECRET_ACCESS_KEY || null
-const nuxtUiEditorThemeAlias = fileURLToPath(new URL('./app/ui/nuxt-ui-editor-theme.ts', import.meta.url))
-const nuxtUiEditorToolbarThemeAlias = fileURLToPath(new URL('./app/ui/nuxt-ui-editor-toolbar-theme.ts', import.meta.url))
 
 if (
   isLocalDev &&
@@ -174,8 +171,6 @@ export default defineNuxtConfig({
   alias: {
     'node:path': 'pathe',
     path: 'pathe',
-    '#build/ui/editor': nuxtUiEditorThemeAlias,
-    '#build/ui/editor-toolbar': nuxtUiEditorToolbarThemeAlias,
   },
   modules: [
     '@nuxthub/core',
@@ -559,12 +554,6 @@ export default defineNuxtConfig({
     }
   },
   vite: {
-    resolve: {
-      alias: {
-        '#build/ui/editor': nuxtUiEditorThemeAlias,
-        '#build/ui/editor-toolbar': nuxtUiEditorToolbarThemeAlias,
-      }
-    },
     server: disableHmr ? { hmr: false } : undefined,
     optimizeDeps: {
       include: [

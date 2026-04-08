@@ -274,16 +274,16 @@ const journalControlsStyle = computed(() => ({
         class="col-start-2 flex items-center justify-self-center transition-transform duration-300 ease-in-out"
         :style="journalControlsStyle"
       >
-        <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
-          <UButton
-            icon="i-lucide-chevron-left"
-            variant="subtle"
-            color="neutral"
-            size="xs"
-            :disabled="prevDisabled"
-            @click="handlePrev"
-          />
-          <Transition name="fade">
+        <ClientOnly>
+          <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
+            <UButton
+              icon="i-lucide-chevron-left"
+              variant="subtle"
+              color="neutral"
+              size="xs"
+              :disabled="prevDisabled"
+              @click="handlePrev"
+            />
             <USelect
               v-if="showMonths"
               v-model="monthModel"
@@ -305,40 +305,50 @@ const journalControlsStyle = computed(() => ({
                 />
               </template>
             </USelect>
-          </Transition>
-          <USelect
-            v-model="yearModel"
-            :items="yearItems"
-            placeholder="Year"
-            size="md"
-            class="w-fit min-w-0 font-medium"
-          />
-          <UButton
-            icon="i-lucide-chevron-right"
-            variant="subtle"
-            color="neutral"
-            size="xs"
-            :disabled="nextDisabled"
-            @click="handleNext"
-          />
-          <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
+            <USelect
+              v-model="yearModel"
+              :items="yearItems"
+              placeholder="Year"
+              size="md"
+              class="w-fit min-w-0 font-medium"
+            />
             <UButton
-              icon="i-lucide-chevron-down"
+              icon="i-lucide-chevron-right"
               variant="subtle"
               color="neutral"
               size="xs"
-              :aria-expanded="showMonthsPopover"
+              :disabled="nextDisabled"
+              @click="handleNext"
             />
-            <template #content>
-              <div class="w-fit mt-2 space-y-3 p-3">
-                <div class="flex items-center justify-between gap-3">
-                  <span class="text-sm font-medium">Show Entire Year</span>
-                  <USwitch v-model="showEntireYearModel" />
+            <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
+              <UButton
+                icon="i-lucide-chevron-down"
+                variant="subtle"
+                color="neutral"
+                size="xs"
+                :aria-expanded="showMonthsPopover"
+              />
+              <template #content>
+                <div class="w-fit mt-2 space-y-3 p-3">
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="text-sm font-medium">Show Entire Year</span>
+                    <USwitch v-model="showEntireYearModel" />
+                  </div>
                 </div>
+              </template>
+            </UPopover>
+          </div>
+          <template #fallback>
+            <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
+              <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
+                {{ showMonths ? (monthOptions[Math.max(month - 1, 0)]?.label ?? 'Month') : 'Year' }}
               </div>
-            </template>
-          </UPopover>
-        </div>
+              <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
+                {{ year }}
+              </div>
+            </div>
+          </template>
+        </ClientOnly>
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
