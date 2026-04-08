@@ -168,6 +168,7 @@ const todayClasses = computed(() =>
 );
 
 const metadataItems = computed(() => getJournalMetadataItems({
+  color: props.entry?.color,
   statusSeries: journalStatusSeries.value,
   tags: journalTags.value,
   statusSelections: props.entry?.statusSelections,

@@ -22,7 +22,10 @@ const overflowLabel = computed(() => hiddenItems.value.map((item) => item.label)
       :text="item.label"
       :content="{ side: 'top' }"
     >
-      <span class="inline-flex size-2.5 rounded-full" :style="journalDotStyle(item.swatch)" />
+      <span
+        class="inline-flex size-3.5 rounded-full border border-black/8 shadow-sm dark:border-white/15"
+        :style="journalDotStyle(item.swatch)"
+      />
     </UTooltip>
 
     <UTooltip

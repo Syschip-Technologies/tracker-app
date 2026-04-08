@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
 import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal';
-import { deriveLegacyColorFromStatusSelections, findJournalStatusOption } from '~~/lib/domain/journal';
+import { deriveLegacyColorFromStatusSelections } from '~~/lib/domain/journal';
 import { journalOutlineStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 
 const props = defineProps<{
@@ -55,24 +55,19 @@ const journalCardStyle = computed<Record<string, string>>(() => {
   };
 });
 
-const selectedLabelForSeries = (series: JournalStatusSeries) => {
-  const option = findJournalStatusOption(props.visibleStatusSeries, series.id, props.draftStatusSelections[series.id]);
-  return option?.label ?? 'Unset';
-};
-
 const handleStatusClick = (seriesId: string, optionId: string) => {
   emit('selectStatus', seriesId, props.draftStatusSelections[seriesId] === optionId ? null : optionId);
 };
 
-const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'Edit all' : 'Add Details');
+const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? `More ${props.hiddenStatusSeriesCount}` : 'Open');
 </script>
 
 <template>
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
-      header: 'relative px-5 py-3.5 sm:px-6',
+      root: 'home-dashboard-card overflow-hidden rounded-xl border border-transparent ring-0 shadow-none',
+      header: 'relative px-5 py-3 sm:px-6',
       body: '-my-2 -mx-1'
     }"
   >
@@ -88,7 +83,7 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'E
       </button>
     </template>
 
-    <div class="space-y-4">
+    <div class="space-y-3.5">
       <UTextarea
         id="home-summary-input"
         class="w-full"
@@ -101,40 +96,26 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'E
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
 
-      <div class="space-y-3">
+      <div v-if="visibleStatusSeries.length > 0" class="space-y-2.5">
         <div
           v-for="series in visibleStatusSeries"
           :key="series.id"
-          class="space-y-2 rounded-xl border border-default/70 bg-default/55 px-3 py-2.5"
+          class="space-y-1"
         >
-          <div class="flex items-center justify-between gap-3">
-            <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{{ series.label }}</span>
-            <span class="text-[11px] text-muted">{{ selectedLabelForSeries(series) }}</span>
-          </div>
+          <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
           <div class="flex flex-wrap gap-1.5">
             <button
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-8 items-center justify-center rounded-full border px-3 text-xs font-semibold leading-none transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              class="inline-flex min-h-7 items-center justify-center rounded-full border px-2.5 text-[11px] font-semibold leading-none transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOutlineStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
               {{ option.label }}
             </button>
           </div>
-        </div>
-
-        <div
-          v-if="visibleStatusSeries.length === 0"
-          class="rounded-xl border border-dashed border-default px-3 py-3 text-sm text-muted"
-        >
-          No active status series. Enable them from Settings to bring them onto Home.
-        </div>
-
-        <div v-if="hiddenStatusSeriesCount > 0" class="text-xs text-muted">
-          +{{ hiddenStatusSeriesCount }} more active {{ hiddenStatusSeriesCount === 1 ? 'status series remains' : 'status series remain' }} in the full journal details view.
         </div>
       </div>
 
@@ -148,9 +129,10 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'E
         </span>
         <span
           v-if="journal.hasJournalEntry"
-          class="inline-flex items-center rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
+          class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-default/60 bg-default/45 text-muted"
+          aria-label="Long journal entry saved"
         >
-          Long entry
+          <UIcon name="i-lucide-notebook-pen" class="size-3.5" />
         </span>
       </div>
 
@@ -159,7 +141,7 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'E
           <button
             type="button"
             disabled
-            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full border px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
+            class="inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-lg border px-4 text-xs font-semibold leading-none whitespace-nowrap opacity-100 sm:min-w-[6.9rem]"
             :class="savedButtonClass"
           >
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
@@ -177,7 +159,7 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'E
             color="neutral"
             variant="ghost"
             size="sm"
-            class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+            class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
             icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
@@ -191,7 +173,7 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'E
           color="neutral"
           variant="outline"
           size="sm"
-          class="app-soft-primary-action home-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="app-soft-primary-action home-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
@@ -203,7 +185,7 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? 'E
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-full px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
