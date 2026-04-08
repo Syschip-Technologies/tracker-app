@@ -273,17 +273,22 @@ export type JournalMetadataItem = {
 };
 
 export const getJournalMetadataItems = (value: {
+  color?: DayColor | null;
   statusSeries: JournalStatusSeries[];
   tags: JournalTag[];
   statusSelections?: unknown;
   tagIds?: unknown;
 }): JournalMetadataItem[] => {
-  const statusSelections = normalizeJournalStatusSelections(value.statusSelections);
-  const selectedTagIds = new Set(normalizeJournalTagIds(value.tagIds));
+  const metadata = normalizeJournalDayMetadata({
+    color: value.color,
+    statusSelections: value.statusSelections,
+    tagIds: value.tagIds
+  });
+  const selectedTagIds = new Set(metadata.tagIds);
 
   const statusItems = getEnabledJournalStatusSeries(value.statusSeries)
     .map((series) => {
-      const selectedOptionId = statusSelections[series.id];
+      const selectedOptionId = metadata.statusSelections[series.id];
       const selectedOption = series.options.find((item) => item.id === selectedOptionId);
       if (!selectedOption) return null;
       return {

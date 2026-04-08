@@ -31,10 +31,12 @@ const setHeaderVar = () => {
 
 const hoverHamburger = ref(false);
 const tooltipOpen = ref(false);
+const journalControlsMounted = ref(false);
 const onWindowFocus = () => { tooltipOpen.value = false; };
 const onVisibility = () => { if (document.visibilityState === 'visible') tooltipOpen.value = false; };
 
 onMounted(() => {
+  journalControlsMounted.value = true;
   setHeaderVar();
   window.addEventListener('resize', setHeaderVar);
   window.addEventListener('focus', onWindowFocus);
@@ -274,7 +276,7 @@ const journalControlsStyle = computed(() => ({
         class="col-start-2 flex items-center justify-self-center transition-transform duration-300 ease-in-out"
         :style="journalControlsStyle"
       >
-        <ClientOnly>
+        <template v-if="journalControlsMounted">
           <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
             <UButton
               icon="i-lucide-chevron-left"
@@ -329,7 +331,7 @@ const journalControlsStyle = computed(() => ({
                 :aria-expanded="showMonthsPopover"
               />
               <template #content>
-                <div class="w-fit mt-2 space-y-3 p-3">
+                <div class="mt-2 w-fit space-y-3 p-3">
                   <div class="flex items-center justify-between gap-3">
                     <span class="text-sm font-medium">Show Entire Year</span>
                     <USwitch v-model="showEntireYearModel" />
@@ -338,17 +340,15 @@ const journalControlsStyle = computed(() => ({
               </template>
             </UPopover>
           </div>
-          <template #fallback>
-            <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
-              <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
-                {{ showMonths ? (monthOptions[Math.max(month - 1, 0)]?.label ?? 'Month') : 'Year' }}
-              </div>
-              <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
-                {{ year }}
-              </div>
-            </div>
-          </template>
-        </ClientOnly>
+        </template>
+        <div v-else class="flex items-center gap-2 rounded-full px-2 py-1.5">
+          <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
+            {{ showMonths ? (monthOptions[Math.max(month - 1, 0)]?.label ?? 'Month') : 'Year' }}
+          </div>
+          <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
+            {{ year }}
+          </div>
+        </div>
       </div>
 
       <div class="col-start-3 flex items-center justify-self-end gap-2">
