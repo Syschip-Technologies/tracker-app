@@ -37,6 +37,7 @@ const color = computed<DayColor>(() => props.entry?.color ?? 'neutral');
 const text = computed(() => props.entry?.text ?? '');
 const mediaThumbUrl = computed(() => props.entry?.mediaThumbUrl ?? null);
 const hasMediaPreview = computed(() => typeof mediaThumbUrl.value === 'string' && mediaThumbUrl.value.length > 0);
+const hasJournalEntry = computed(() => typeof props.entry?.journalEntry === 'string' && props.entry.journalEntry.trim().length > 0);
 const { tintJournalCards, journalStatusSeries, journalTags } = useUserPreferences();
 const showWeekday = computed(() => (props.showWeekday === undefined ? true : props.showWeekday));
 const headerLabel = computed(() => {
@@ -214,7 +215,14 @@ const handleClick = () => {
     <!-- Card header -->
       <div class="flex items-center justify-between gap-2 pb-2">
         <span class="text-xs font-medium">{{ headerLabel }}</span>
-        <JournalMetadataDots :items="metadataItems" />
+        <div class="flex items-center gap-1.5">
+          <JournalMetadataDots :items="metadataItems" />
+          <UTooltip v-if="hasJournalEntry" text="Journal entry saved" :content="{ side: 'top', align: 'end' }">
+            <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/25 bg-primary/10 px-1 text-primary">
+              <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+            </span>
+          </UTooltip>
+        </div>
       </div>
 
       <!-- Entry text -->
