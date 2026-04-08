@@ -35,6 +35,8 @@ const dayNum = day;
 // Get entry data
 const color = computed<DayColor>(() => props.entry?.color ?? 'neutral');
 const text = computed(() => props.entry?.text ?? '');
+const mediaThumbUrl = computed(() => props.entry?.mediaThumbUrl ?? null);
+const hasMediaPreview = computed(() => typeof mediaThumbUrl.value === 'string' && mediaThumbUrl.value.length > 0);
 const { tintJournalCards, journalStatusSeries, journalTags } = useUserPreferences();
 const showWeekday = computed(() => (props.showWeekday === undefined ? true : props.showWeekday));
 const headerLabel = computed(() => {
@@ -185,7 +187,7 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card p-3 box-border transition-all duration-200',
+      'journal-card relative overflow-hidden p-3 box-border transition-all duration-200',
       props.disabled ? 'cursor-default' : 'cursor-pointer',
       props.disabled ? 'shadow-sm' : 'shadow-sm hover:shadow-md hover:-translate-y-1',
       props.disabled ? 'dark:shadow-lg dark:shadow-black/40' : 'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
@@ -197,20 +199,33 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
+    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0">
+      <img
+        :src="mediaThumbUrl!"
+        alt=""
+        class="h-full w-full scale-[1.04] object-cover opacity-[0.34] saturate-[0.92]"
+        loading="lazy"
+        decoding="async"
+      >
+      <div class="absolute inset-0 bg-gradient-to-b from-white/80 via-white/66 to-white/90 dark:from-black/56 dark:via-black/40 dark:to-black/68" />
+    </div>
+
+    <div class="relative z-[1]">
     <!-- Card header -->
-    <div class="flex items-center justify-between gap-2 pb-2">
-      <span class="text-xs font-medium">{{ headerLabel }}</span>
-      <JournalMetadataDots :items="metadataItems" />
-    </div>
+      <div class="flex items-center justify-between gap-2 pb-2">
+        <span class="text-xs font-medium">{{ headerLabel }}</span>
+        <JournalMetadataDots :items="metadataItems" />
+      </div>
 
-    <!-- Entry text -->
-    <div v-if="text" class="text-sm leading-relaxed break-normal hyphens-none">
-      {{ text }}
-    </div>
+      <!-- Entry text -->
+      <div v-if="text" class="text-sm leading-relaxed break-normal hyphens-none">
+        {{ text }}
+      </div>
 
-    <!-- Today prompt -->
-    <div v-if="isToday && !text" class="text-sm text-muted italic">
-      Today's entry
+      <!-- Today prompt -->
+      <div v-if="isToday && !text" class="text-sm text-muted italic">
+        Today's entry
+      </div>
     </div>
   </div>
 </template>

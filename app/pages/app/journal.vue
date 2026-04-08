@@ -125,6 +125,7 @@ const modalEntry = computed<DayEntry | undefined>(() => {
     tagIds: draft.tagIds,
     completedHabits: existing?.completedHabits ?? [],
     mediaCount: existing?.mediaCount ?? 0,
+    mediaThumbUrl: existing?.mediaThumbUrl ?? null,
     createdAt: existing?.createdAt ?? null,
     updatedAt: existing?.updatedAt ?? null
   };
@@ -610,12 +611,13 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 };
 
-const handleModalMediaCountChange = (count: number) => {
+const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: string | null }) => {
   if (!selectedEntry.value) {
     return;
   }
 
   const dateKey = selectedEntry.value;
+  const { count, firstThumbUrl } = payload;
   const existing = getDay(dateKey);
   const now = new Date().toISOString();
 
@@ -635,6 +637,7 @@ const handleModalMediaCountChange = (count: number) => {
           tagIds: [],
           completedHabits: [],
           mediaCount: count,
+          mediaThumbUrl: firstThumbUrl,
           createdAt: now,
           updatedAt: now
         }
@@ -660,7 +663,7 @@ const handleModalMediaCountChange = (count: number) => {
 
   setData({
     ...data.value,
-    days: data.value.days.map((day) => day.date === dateKey ? { ...day, mediaCount: count } : day)
+    days: data.value.days.map((day) => day.date === dateKey ? { ...day, mediaCount: count, mediaThumbUrl: firstThumbUrl } : day)
   });
 };
 

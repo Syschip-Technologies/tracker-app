@@ -89,7 +89,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
 
   try {
     const db = getDb();
-    const [dayRows, habitRows, dayHabitRows, dayMediaCountRows] = await Promise.all([
+    const [dayRows, habitRows, dayHabitRows, dayMediaCountRows, dayMediaPreviewRows] = await Promise.all([
       db.select()
         .from(days)
         .where(and(eq(days.userId, userId), gte(days.date, resolvedRange.from), lte(days.date, resolvedRange.to)))
@@ -106,8 +106,22 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         })
         .from(dayMedia)
         .where(and(eq(dayMedia.userId, userId), gte(dayMedia.dayDate, resolvedRange.from), lte(dayMedia.dayDate, resolvedRange.to)))
-        .groupBy(dayMedia.dayDate)
-    ]) as [DayRow[], HabitRow[], DayHabitRow[], Array<{ dayDate: string; count: number }>];
+        .groupBy(dayMedia.dayDate),
+      db
+        .select({
+          dayDate: dayMedia.dayDate,
+          mediaId: dayMedia.mediaId
+        })
+        .from(dayMedia)
+        .where(and(eq(dayMedia.userId, userId), gte(dayMedia.dayDate, resolvedRange.from), lte(dayMedia.dayDate, resolvedRange.to)))
+        .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
+    ]) as [
+      DayRow[],
+      HabitRow[],
+      DayHabitRow[],
+      Array<{ dayDate: string; count: number }>,
+      Array<{ dayDate: string; mediaId: string }>
+    ];
 
     const completedMap = new Map<string, string[]>();
     for (const row of dayHabitRows) {
@@ -121,6 +135,12 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
     for (const row of dayMediaCountRows ?? []) {
       const count = typeof row.count === 'number' && Number.isFinite(row.count) ? row.count : 0;
       mediaCountByDate.set(row.dayDate, Math.max(0, Math.trunc(count)));
+    }
+
+    const mediaPreviewByDate = new Map<string, string>();
+    for (const row of dayMediaPreviewRows ?? []) {
+      if (mediaPreviewByDate.has(row.dayDate)) continue;
+      mediaPreviewByDate.set(row.dayDate, `/api/media/${row.mediaId}/thumb`);
     }
 
     const dayEntries: AppData['days'] = [];
@@ -139,6 +159,7 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         tagIds: metadata.tagIds,
         completedHabits: completedMap.get(row.date) ?? [],
         mediaCount: mediaCountByDate.get(row.date) ?? 0,
+        mediaThumbUrl: mediaPreviewByDate.get(row.date) ?? null,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt
       });

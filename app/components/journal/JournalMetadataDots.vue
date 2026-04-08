@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { JournalMetadataItem } from '~~/lib/domain/journal';
-import { journalDotStyle } from '~~/app/utils/journalUi';
+import { journalDotStyle, journalSwatchCssVar } from '~~/app/utils/journalUi';
 
 const props = withDefaults(defineProps<{
   items: JournalMetadataItem[];
@@ -12,6 +12,11 @@ const props = withDefaults(defineProps<{
 const visibleItems = computed(() => props.items.slice(0, props.maxVisible));
 const hiddenItems = computed(() => props.items.slice(props.maxVisible));
 const overflowLabel = computed(() => hiddenItems.value.map((item) => item.label).join(', '));
+const metadataDotStyle = (item: JournalMetadataItem) => ({
+  ...journalDotStyle(item.swatch),
+  borderColor: `color-mix(in srgb, var(${journalSwatchCssVar(item.swatch)}) 68%, transparent)`,
+  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.12)'
+});
 </script>
 
 <template>
@@ -23,8 +28,8 @@ const overflowLabel = computed(() => hiddenItems.value.map((item) => item.label)
       :content="{ side: 'top' }"
     >
       <span
-        class="inline-flex size-3.5 rounded-full border border-black/8 shadow-sm dark:border-white/15"
-        :style="journalDotStyle(item.swatch)"
+        class="inline-flex size-3.5 rounded-full border shadow-sm"
+        :style="metadataDotStyle(item)"
       />
     </UTooltip>
 
