@@ -119,12 +119,7 @@ const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
-const modalScrollEl = ref<HTMLElement | null>(null);
 const tagPickerEl = ref<HTMLElement | null>(null);
-const photoGridColumns = ref<2 | 3>(2);
-let photoGridObserver: ResizeObserver | null = null;
-let photoGridRaf = 0;
-let photoGridLockedThreeColumns = false;
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let syncingFromEntry = false;
 const draftTouched = ref(false);
@@ -152,21 +147,44 @@ const filteredTagMenuItems = computed(() => {
   if (!query) return tagMenuItems.value;
   return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
 });
+const panelExpanded = computed(() => activePanel.value !== null);
 const statusGridClass = computed(() => {
   const count = enabledStatusSeries.value.length;
   if (count >= 3) return 'grid-cols-3';
   if (count === 2) return 'grid-cols-2';
   return 'grid-cols-1';
 });
-const photoSkeletonCount = computed(() => Math.max(4, Math.min(6, expectedMediaCount.value || 4)));
+const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaCount.value || 3)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
 const slideshowActiveUrl = computed(() => {
   const item = slideshowActiveItem.value;
   if (!item) return '';
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
-
 const modalContentClass = computed(() => 'w-[calc(100vw-1.5rem)] !p-0 overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl sm:max-w-[48rem]');
+const modalViewportClass = computed(() => (
+  panelExpanded.value
+    ? 'max-h-[calc(100dvh-1.25rem)]'
+    : 'max-h-[85vh]'
+));
+const modalBodyClass = computed(() => (
+  panelExpanded.value
+    ? 'space-y-4 px-4 py-5 sm:px-5 sm:py-6'
+    : 'space-y-2.5 px-4 py-3.5 sm:px-5'
+));
+const expandedPanelClass = computed(() => (
+  'overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm min-h-[min(40rem,calc(100dvh-16rem))]'
+));
+const captureGridColumns = computed<3 | 4>(() => mediaItems.value.length > 3 ? 4 : 3);
+const captureGridClass = computed(() => (
+  captureGridColumns.value === 4 ? 'grid-cols-4' : 'grid-cols-3'
+));
+const captureGridWrapClass = computed(() => (
+  mediaItems.value.length > 7 ? 'max-h-[22rem] overflow-y-auto pr-1' : 'overflow-visible'
+));
+const captureTileAspectClass = computed(() => (
+  captureGridColumns.value === 4 ? 'aspect-square' : 'aspect-[0.95]'
+));
 const editorToolbarItems = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' },
@@ -485,56 +503,6 @@ function normalizePhoneBaseUrl(base: string) {
   }
 }
 
-async function recomputePhotoGridColumns() {
-  if (!import.meta.client || !open.value || !hasPhotos.value) {
-    photoGridColumns.value = 2;
-    photoGridLockedThreeColumns = false;
-    return;
-  }
-
-  await nextTick();
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-  const scrollEl = modalScrollEl.value;
-  if (!scrollEl) return;
-
-  const needsThreeColumns = scrollEl.scrollHeight > scrollEl.clientHeight + 4;
-  if (needsThreeColumns) {
-    photoGridLockedThreeColumns = true;
-    if (photoGridColumns.value !== 3) photoGridColumns.value = 3;
-    return;
-  }
-
-  if (!photoGridLockedThreeColumns && photoGridColumns.value !== 2) {
-    photoGridColumns.value = 2;
-  }
-}
-
-function schedulePhotoGridRecompute() {
-  if (!import.meta.client) return;
-  if (photoGridRaf) cancelAnimationFrame(photoGridRaf);
-  photoGridRaf = requestAnimationFrame(() => {
-    photoGridRaf = 0;
-    void recomputePhotoGridColumns();
-  });
-}
-
-function resetPhotoGridObserver() {
-  if (!import.meta.client) return;
-  if (photoGridObserver) {
-    photoGridObserver.disconnect();
-    photoGridObserver = null;
-  }
-  if (!open.value || !hasPhotos.value) return;
-  const scrollEl = modalScrollEl.value;
-  if (!scrollEl) return;
-
-  photoGridObserver = new ResizeObserver(() => {
-    schedulePhotoGridRecompute();
-  });
-  photoGridObserver.observe(scrollEl);
-}
-
 function primeMediaStateForOpen() {
   if (!props.isOpen) return;
 
@@ -602,7 +570,6 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
       count: items.length,
       firstThumbUrl: items[0]?.thumbUrl ?? null
     });
-    void recomputePhotoGridColumns();
   } catch (err: any) {
     if (!silent) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load photos';
@@ -1151,7 +1118,6 @@ watch(
   async ([openNow]) => {
     if (!openNow) return;
     await refreshMedia();
-    schedulePhotoGridRecompute();
   }
 );
 
@@ -1181,7 +1147,6 @@ watch(
       count: len,
       firstThumbUrl: mediaItems.value[0]?.thumbUrl ?? null
     });
-    schedulePhotoGridRecompute();
     if (len <= 0) {
       slideshowOpen.value = false;
       slideshowIndex.value = 0;
@@ -1211,25 +1176,10 @@ watch(
 );
 
 watch(
-  () => activePanel.value,
-  async (panel) => {
-    if (panel !== 'capture') return;
-    await nextTick();
-    resetPhotoGridObserver();
-    schedulePhotoGridRecompute();
-  }
-);
-
-watch(
   () => props.isOpen,
   (isOpen, wasOpen) => {
     if (isOpen) {
       suppressCloseSave.value = false;
-      photoGridLockedThreeColumns = false;
-      nextTick(() => {
-        resetPhotoGridObserver();
-        schedulePhotoGridRecompute();
-      });
       return;
     }
 
@@ -1241,42 +1191,14 @@ watch(
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
-    if (photoGridObserver) {
-      photoGridObserver.disconnect();
-      photoGridObserver = null;
-    }
-    if (photoGridRaf) {
-      cancelAnimationFrame(photoGridRaf);
-      photoGridRaf = 0;
-    }
-    photoGridLockedThreeColumns = false;
   }
 );
 
-function handleWindowResize() {
-  schedulePhotoGridRecompute();
-}
-
-onMounted(() => {
-  if (!import.meta.client) return;
-  window.addEventListener('resize', handleWindowResize);
-});
-
 onBeforeUnmount(() => {
-  if (!import.meta.client) return;
-  window.removeEventListener('resize', handleWindowResize);
   clearAutosaveTimer();
   stopPhonePolling();
   clearAllUploadItemTimers();
   clearSlideshowPreloadCache();
-  if (photoGridObserver) {
-    photoGridObserver.disconnect();
-    photoGridObserver = null;
-  }
-  if (photoGridRaf) {
-    cancelAnimationFrame(photoGridRaf);
-    photoGridRaf = 0;
-  }
 });
 </script>
 
@@ -1290,8 +1212,8 @@ onBeforeUnmount(() => {
   >
     <template #body>
       <div
-        ref="modalScrollEl"
-        class="w-full max-h-[85vh] overflow-y-auto bg-[color:var(--habit-modal-flat-bg)]"
+        class="w-full overflow-y-auto bg-[color:var(--habit-modal-flat-bg)] transition-[max-height] duration-200"
+        :class="modalViewportClass"
         style="scrollbar-gutter: stable both-edges"
       >
         <input
@@ -1306,8 +1228,7 @@ onBeforeUnmount(() => {
         >
 
         <div
-          class="relative -mx-px -mt-px rounded-t-[calc(var(--ui-radius)+2px)] border-b border-default/60 px-4 py-3 sm:px-5"
-          style="background: color-mix(in srgb, var(--ui-primary) 5%, var(--home-panel-elevated-bg))"
+          class="relative -mx-px -mt-px rounded-t-[calc(var(--ui-radius)+2px)] border-b border-default/60 bg-default/95 px-4 py-3 sm:px-5"
         >
           <div class="flex items-center justify-between gap-4">
             <div class="flex min-w-0 items-center gap-3">
@@ -1326,7 +1247,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="space-y-2.5 px-4 py-3.5 sm:px-5">
+        <div :class="modalBodyClass">
           <section class="grid gap-2.5 border-b border-default/60 pb-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div class="space-y-2 rounded-lg border border-default/70 bg-default/95 p-3 shadow-sm">
               <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
@@ -1479,29 +1400,28 @@ onBeforeUnmount(() => {
                 type="button"
                 class="flex h-16 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="activePanel === 'journal'
-                  ? 'bg-primary/10 text-primary'
+                  ? 'bg-primary/6 text-default'
                   : 'bg-transparent text-default hover:bg-muted/20'"
                 @click="togglePanel('journal')"
               >
                 <span class="flex items-center gap-3">
-                  <span
-                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border"
-                    :class="activePanel === 'journal' ? 'border-primary/35 bg-primary/14 text-primary' : 'border-default/70 bg-default text-muted'"
-                  >
-                    <UIcon name="i-lucide-pen-line" class="h-4 w-4" />
-                  </span>
+                  <UIcon
+                    name="i-lucide-pen-line"
+                    class="h-4 w-4 shrink-0"
+                    :class="activePanel === 'journal' ? 'text-primary' : 'text-muted'"
+                  />
                   <span class="block text-sm font-semibold">Journal</span>
                 </span>
                 <span
                   class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold"
                   :class="activePanel === 'journal'
-                    ? 'border-primary/35 bg-primary/16 text-primary'
+                    ? 'border-primary/20 bg-primary/10 text-primary'
                     : hasJournalContent
                       ? 'border-primary/30 bg-primary/12 text-primary'
                       : 'border-default/80 text-muted'"
                 >
                   <UIcon
-                    :name="activePanel === 'journal' ? 'i-lucide-x' : hasJournalContent ? 'i-lucide-file-text' : 'i-lucide-pen-line'"
+                    :name="hasJournalContent ? 'i-lucide-file-text' : 'i-lucide-pen-line'"
                     class="h-3.5 w-3.5"
                   />
                 </span>
@@ -1511,58 +1431,70 @@ onBeforeUnmount(() => {
                 type="button"
                 class="flex h-16 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="activePanel === 'capture'
-                  ? 'bg-primary/10 text-primary'
+                  ? 'bg-primary/6 text-default'
                   : 'bg-transparent text-default hover:bg-muted/20'"
                 @click="togglePanel('capture')"
               >
                 <span class="flex items-center gap-3">
-                  <span
-                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border"
-                    :class="activePanel === 'capture' ? 'border-primary/35 bg-primary/14 text-primary' : 'border-default/70 bg-default text-muted'"
-                  >
-                    <UIcon name="i-lucide-images" class="h-4 w-4" />
-                  </span>
+                  <UIcon
+                    name="i-lucide-images"
+                    class="h-4 w-4 shrink-0"
+                    :class="activePanel === 'capture' ? 'text-primary' : 'text-muted'"
+                  />
                   <span class="block text-sm font-semibold">Capture</span>
                 </span>
                 <span
                   class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold"
                   :class="activePanel === 'capture'
-                    ? 'border-primary/35 bg-primary/16 text-primary'
+                    ? 'border-primary/20 bg-primary/10 text-primary'
                     : expectedMediaCount > 0
                       ? 'border-primary/35 bg-primary/12 text-primary'
                       : 'border-default/80 text-muted'"
                 >
-                  <UIcon v-if="activePanel === 'capture'" name="i-lucide-x" class="h-3.5 w-3.5" />
-                  <span v-else>{{ expectedMediaCount > 0 ? expectedMediaCount : 0 }}</span>
+                  <span>{{ expectedMediaCount > 0 ? expectedMediaCount : 0 }}</span>
                 </span>
               </button>
             </div>
           </section>
 
-          <section v-if="activePanel === 'journal'" class="overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm">
+          <section v-if="activePanel === 'journal'" :class="expandedPanelClass">
             <ClientOnly>
-              <div class="overflow-hidden bg-[color:var(--habit-modal-flat-bg)]">
-                <UEditor v-slot="{ editor }" v-model="journalEntry" content-type="markdown" placeholder="Write more..." class="w-full min-h-[18rem]">
+              <div class="overflow-hidden bg-[color:var(--habit-modal-flat-bg)] p-3 sm:p-4">
+                <UEditor
+                  v-slot="{ editor }"
+                  v-model="journalEntry"
+                  content-type="markdown"
+                  placeholder="Write more..."
+                  class="w-full"
+                  :ui="{
+                    root: 'overflow-hidden rounded-md border border-default/70 bg-default/98 shadow-sm',
+                    content: 'min-h-[min(34rem,calc(100dvh-24rem))] bg-default',
+                    base: 'min-h-[min(34rem,calc(100dvh-24rem))] px-5 py-4 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                  }"
+                >
                   <UEditorToolbar
                     :editor="editor"
                     :items="editorToolbarItems"
+                    size="xs"
+                    variant="ghost"
+                    active-variant="subtle"
                     :ui="{
-                      root: 'border-b border-default bg-muted/10 px-2 py-2',
-                      base: 'gap-1',
-                      group: 'gap-1',
-                      separator: 'bg-default/70'
+                      root: 'border-b border-default/70 bg-muted/12 px-3 py-2.5',
+                      base: 'gap-2',
+                      group: 'rounded-full border border-default/70 bg-default/90 px-1 py-1 gap-0.5',
+                      separator: 'mx-1 bg-default/70'
                     }"
                   />
                 </UEditor>
               </div>
               <template #fallback>
-                <div class="app-skeleton app-skeleton-card min-h-[18rem] rounded-lg" />
+                <div class="app-skeleton app-skeleton-card min-h-[min(34rem,calc(100dvh-24rem))] rounded-lg" />
               </template>
             </ClientOnly>
           </section>
 
-          <section v-else-if="activePanel === 'capture'" class="space-y-4 overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm">
-            <div class="space-y-4 bg-[color:var(--habit-modal-flat-bg)] p-3 sm:p-4">
+          <section v-else-if="activePanel === 'capture'" :class="expandedPanelClass">
+            <div class="space-y-4 bg-[color:var(--habit-modal-flat-bg)] p-4 sm:p-5">
             <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
 
             <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default p-3">
@@ -1620,21 +1552,23 @@ onBeforeUnmount(() => {
 
             <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
               <div class="text-xs text-muted">Loading photos…</div>
-              <div class="flex flex-wrap gap-3">
+              <div class="grid grid-cols-3 gap-3">
                 <div
                   v-for="index in photoSkeletonCount"
                   :key="`photo-skeleton-${index}`"
-                  class="app-skeleton app-skeleton-card aspect-square w-[7.25rem] rounded-md"
+                  class="app-skeleton app-skeleton-card aspect-[0.95] rounded-md"
                 />
               </div>
             </div>
             <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
-            <div class="flex flex-wrap gap-3">
-              <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative w-[7.25rem]">
+            <div :class="captureGridWrapClass">
+              <div class="grid gap-3" :class="captureGridClass">
+              <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
                 <button
                   type="button"
-                  class="aspect-square w-full overflow-hidden rounded-md border border-default bg-default"
+                  class="relative w-full overflow-hidden rounded-md border border-default bg-default"
+                  :class="captureTileAspectClass"
                   @click="openSlideshow(index)"
                 >
                   <img
@@ -1657,35 +1591,37 @@ onBeforeUnmount(() => {
                 </button>
               </div>
 
-              <div class="relative aspect-square w-[7.25rem] overflow-hidden rounded-md border border-dashed border-default/80 bg-default/80">
-                <div class="absolute inset-y-3 left-1/2 w-px -translate-x-1/2 bg-default" />
-                <div class="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
-                  <div class="flex h-10 w-10 items-center justify-center rounded-full border border-default bg-default text-default shadow-sm">
-                    <UIcon name="i-lucide-plus" class="h-5 w-5" />
-                  </div>
+              <div
+                class="relative overflow-hidden rounded-md border border-primary/20 bg-primary/10 text-primary"
+                :class="captureTileAspectClass"
+              >
+                <div class="pointer-events-none absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-primary/20" />
+                <div class="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 bg-[color:var(--habit-modal-flat-bg)] px-3 py-2 text-primary">
+                  <UIcon name="i-lucide-plus" class="h-6 w-6" />
                 </div>
 
                 <div class="grid h-full grid-cols-2">
                   <button
                     type="button"
-                    class="flex flex-col items-center justify-center gap-2 px-4 pr-8 text-center transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
+                    class="flex h-full flex-col justify-end gap-2 px-4 pb-4 pr-7 text-left transition-colors hover:bg-primary/6 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
                     :disabled="!canUpload"
                     @click="openAddPhotosFromPhone"
                   >
-                    <UIcon name="i-lucide-smartphone" class="h-5 w-5 text-muted" />
-                    <span class="text-xs font-semibold text-default">From Phone</span>
+                    <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary/70" />
+                    <span class="text-xs font-semibold text-primary">From Phone</span>
                   </button>
 
                   <button
                     type="button"
-                    class="flex flex-col items-center justify-center gap-2 px-4 pl-8 text-center transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
+                    class="flex h-full flex-col items-end justify-end gap-2 px-4 pb-4 pl-7 text-right transition-colors hover:bg-primary/6 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
                     :disabled="!canUpload"
                     @click="openAddPhotosFromComputer"
                   >
-                    <UIcon name="i-lucide-computer" class="h-5 w-5 text-muted" />
-                    <span class="text-xs font-semibold text-default">From Computer</span>
+                    <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary/70" />
+                    <span class="text-xs font-semibold text-primary">From Computer</span>
                   </button>
                 </div>
+              </div>
               </div>
             </div>
             </div>
