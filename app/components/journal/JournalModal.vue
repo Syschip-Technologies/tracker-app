@@ -161,19 +161,23 @@ const slideshowActiveUrl = computed(() => {
   if (!item) return '';
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
-const modalContentClass = computed(() => 'w-[calc(100vw-1.5rem)] !p-0 overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl sm:max-w-[48rem]');
+const modalContentClass = computed(() => (
+  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl sm:max-w-[48rem] ${
+    panelExpanded.value ? 'max-h-[calc(100dvh-1.25rem)]' : 'max-h-[85vh]'
+  }`
+));
 const modalViewportClass = computed(() => (
   panelExpanded.value
-    ? 'max-h-[calc(100dvh-1.25rem)]'
-    : 'max-h-[85vh]'
+    ? 'flex min-h-0 flex-1 overflow-hidden'
+    : 'max-h-[85vh] overflow-y-auto'
 ));
 const modalBodyClass = computed(() => (
   panelExpanded.value
-    ? 'space-y-4 px-4 py-5 sm:px-5 sm:py-6'
+    ? 'flex min-h-0 flex-1 flex-col space-y-4 px-4 py-5 sm:px-5 sm:py-6'
     : 'space-y-2.5 px-4 py-3.5 sm:px-5'
 ));
 const expandedPanelClass = computed(() => (
-  'overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm min-h-[min(40rem,calc(100dvh-16rem))]'
+  'flex min-h-0 flex-1 overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm'
 ));
 const captureGridColumns = computed<3 | 4>(() => mediaItems.value.length > 3 ? 4 : 3);
 const captureGridClass = computed(() => (
@@ -187,9 +191,13 @@ const captureTileAspectClass = computed(() => (
 ));
 const editorToolbarItems = [
   [
-    { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' },
-    { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic' },
-    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough' }
+    { kind: 'undo', icon: 'i-lucide-undo-2' },
+    { kind: 'redo', icon: 'i-lucide-redo-2' }
+  ],
+  [
+    { kind: 'paragraph', label: 'P' },
+    { kind: 'heading', level: 1, label: 'H1' },
+    { kind: 'heading', level: 2, label: 'H2' }
   ],
   [
     { kind: 'bulletList', icon: 'i-lucide-list' },
@@ -198,8 +206,14 @@ const editorToolbarItems = [
     { kind: 'codeBlock', icon: 'i-lucide-square-code' }
   ],
   [
-    { kind: 'undo', icon: 'i-lucide-undo-2' },
-    { kind: 'redo', icon: 'i-lucide-redo-2' }
+    { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' },
+    { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic' },
+    { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough' },
+    { kind: 'mark', mark: 'code', icon: 'i-lucide-code' }
+  ],
+  [
+    { kind: 'link', icon: 'i-lucide-link' },
+    { kind: 'image', icon: 'i-lucide-image' }
   ]
 ];
 
@@ -320,7 +334,7 @@ const selectStatus = (seriesId: string, rawValue: unknown) => {
       : '';
 
   const next = { ...statusSelections.value };
-  if (optionId && optionId !== STATUS_UNSET_VALUE) {
+  if (optionId && optionId !== STATUS_NONE_VALUE) {
     next[seriesId] = optionId;
   } else {
     delete next[seriesId];
@@ -397,16 +411,22 @@ const dateInfo = computed(() => {
   };
 });
 
-const STATUS_UNSET_VALUE = '__journal-status-unset__';
+const STATUS_NONE_VALUE = '__journal-status-none__';
 
-const statusOptionsForSeries = (series: JournalStatusSeries) => ([
-  { label: 'Unset', value: STATUS_UNSET_VALUE },
+const statusOptionsForSeries = (series: JournalStatusSeries) => {
+  const hasSelection = Boolean(statusSelections.value[series.id]);
+  return [
   ...series.options.map((option) => ({
     label: option.label,
     value: option.id,
     swatch: option.swatch
-  }))
-]);
+  })),
+    ...(hasSelection ? [
+      { type: 'separator' as const },
+      { label: 'None', value: STATUS_NONE_VALUE }
+    ] : [])
+  ];
+};
 
 function mediaStorageKey(uid: string) {
   return `${MEDIA_STORAGE_KEY_PREFIX}.${uid}`;
@@ -1212,7 +1232,7 @@ onBeforeUnmount(() => {
   >
     <template #body>
       <div
-        class="w-full overflow-y-auto bg-[color:var(--habit-modal-flat-bg)] transition-[max-height] duration-200"
+        class="flex w-full flex-col bg-[color:var(--habit-modal-flat-bg)] transition-[max-height,height] duration-200"
         :class="modalViewportClass"
         style="scrollbar-gutter: stable both-edges"
       >
@@ -1269,14 +1289,14 @@ onBeforeUnmount(() => {
                   <div
                     v-for="series in enabledStatusSeries"
                     :key="series.id"
-                    class="min-w-0 space-y-1"
+                    class="min-w-0"
                   >
-                    <div class="truncate text-[10px] font-medium uppercase tracking-[0.08em] text-muted">{{ series.label }}</div>
                     <USelect
-                      :model-value="statusSelections[series.id] ?? STATUS_UNSET_VALUE"
+                      :model-value="statusSelections[series.id] ?? undefined"
                       :items="statusOptionsForSeries(series)"
                       value-key="value"
                       label-key="label"
+                      :placeholder="series.label"
                       size="sm"
                       variant="outline"
                       color="neutral"
@@ -1293,16 +1313,18 @@ onBeforeUnmount(() => {
                     >
                       <template #default>
                         <span class="flex min-w-0 items-center gap-2 truncate">
-                          <span
-                            v-if="statusOptionForSeries(series.id)"
-                            class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                            :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
-                          />
-                          <span class="truncate">{{ statusOptionForSeries(series.id)?.label ?? 'Unset' }}</span>
+                          <template v-if="statusOptionForSeries(series.id)">
+                            <span
+                              class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                              :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
+                            />
+                            <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
+                          </template>
+                          <span v-else class="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ series.label }}</span>
                         </span>
                       </template>
                       <template #item-label="{ item }">
-                        <span class="flex items-center gap-2">
+                        <span v-if="item.type !== 'separator'" class="flex items-center gap-2">
                           <span
                             v-if="item.swatch"
                             class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
@@ -1347,7 +1369,7 @@ onBeforeUnmount(() => {
 
                   <div
                     v-if="tagPickerOpen"
-                    class="absolute inset-x-0 top-[calc(100%+0.45rem)] z-30 overflow-hidden rounded-lg border border-default/20 bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_92%,white_8%)] shadow-[0_18px_40px_-28px_rgba(15,23,42,0.28)] backdrop-blur-sm"
+                    class="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
                   >
                     <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
                       <button
@@ -1413,17 +1435,13 @@ onBeforeUnmount(() => {
                   <span class="block text-sm font-semibold">Journal</span>
                 </span>
                 <span
+                  v-if="hasJournalContent"
                   class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold"
                   :class="activePanel === 'journal'
                     ? 'border-primary/20 bg-primary/10 text-primary'
-                    : hasJournalContent
-                      ? 'border-primary/30 bg-primary/12 text-primary'
-                      : 'border-default/80 text-muted'"
+                    : 'border-primary/30 bg-primary/12 text-primary'"
                 >
-                  <UIcon
-                    :name="hasJournalContent ? 'i-lucide-file-text' : 'i-lucide-pen-line'"
-                    class="h-3.5 w-3.5"
-                  />
+                  <UIcon name="i-lucide-file-text" class="h-3.5 w-3.5" />
                 </span>
               </button>
 
@@ -1459,42 +1477,46 @@ onBeforeUnmount(() => {
 
           <section v-if="activePanel === 'journal'" :class="expandedPanelClass">
             <ClientOnly>
-              <div class="overflow-hidden bg-[color:var(--habit-modal-flat-bg)] p-3 sm:p-4">
+              <div class="flex min-h-0 flex-1 flex-col bg-[color:var(--habit-modal-flat-bg)] px-3 pb-3 sm:px-4 sm:pb-4">
                 <UEditor
                   v-slot="{ editor }"
                   v-model="journalEntry"
                   content-type="markdown"
-                  placeholder="Write more..."
-                  class="w-full"
+                  :placeholder="{ placeholder: 'Write more...', mode: 'firstLine' }"
+                  class="flex min-h-0 flex-1 flex-col"
                   :ui="{
-                    root: 'overflow-hidden rounded-md border border-default/70 bg-default/98 shadow-sm',
-                    content: 'min-h-[min(34rem,calc(100dvh-24rem))] bg-default',
-                    base: 'min-h-[min(34rem,calc(100dvh-24rem))] px-5 py-4 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                    root: 'flex min-h-0 flex-1 flex-col',
+                    content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
+                    base: 'mx-auto h-full w-full max-w-[42rem] overflow-y-auto px-5 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
                   }"
                 >
-                  <UEditorToolbar
-                    :editor="editor"
-                    :items="editorToolbarItems"
-                    size="xs"
-                    variant="ghost"
-                    active-variant="subtle"
-                    :ui="{
-                      root: 'border-b border-default/70 bg-muted/12 px-3 py-2.5',
-                      base: 'gap-2',
-                      group: 'rounded-full border border-default/70 bg-default/90 px-1 py-1 gap-0.5',
-                      separator: 'mx-1 bg-default/70'
-                    }"
-                  />
+                  <div class="border-b border-default/60 bg-muted/35 px-4 py-3.5">
+                    <div class="mx-auto flex w-full max-w-[42rem] justify-center">
+                      <UEditorToolbar
+                        :editor="editor"
+                        :items="editorToolbarItems"
+                        size="sm"
+                        variant="ghost"
+                        active-variant="soft"
+                        :ui="{
+                          root: 'w-full bg-transparent',
+                          base: 'flex-wrap items-center justify-center gap-2',
+                          group: 'items-center gap-1',
+                          separator: 'mx-1 h-5 bg-default/60'
+                        }"
+                      />
+                    </div>
+                  </div>
                 </UEditor>
               </div>
               <template #fallback>
-                <div class="app-skeleton app-skeleton-card min-h-[min(34rem,calc(100dvh-24rem))] rounded-lg" />
+                <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-lg" />
               </template>
             </ClientOnly>
           </section>
 
           <section v-else-if="activePanel === 'capture'" :class="expandedPanelClass">
-            <div class="space-y-4 bg-[color:var(--habit-modal-flat-bg)] p-4 sm:p-5">
+            <div class="flex min-h-0 flex-1 flex-col space-y-4 bg-[color:var(--habit-modal-flat-bg)] p-4 sm:p-5">
             <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
 
             <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default p-3">
@@ -1562,7 +1584,7 @@ onBeforeUnmount(() => {
             </div>
             <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
-            <div :class="captureGridWrapClass">
+            <div class="min-h-0 flex-1" :class="captureGridWrapClass">
               <div class="grid gap-3" :class="captureGridClass">
               <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
                 <button
