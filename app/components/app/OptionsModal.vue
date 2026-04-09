@@ -42,10 +42,6 @@ const {
   setWeekStartsOn,
   storyBirthDate,
   setStoryBirthDate,
-  storyExpectedLifespanYears,
-  setStoryExpectedLifespanYears,
-  storyShowStats,
-  setStoryShowStats,
   bodyFont,
   setBodyFont,
   titleFont,
@@ -117,11 +113,6 @@ const neutralPaletteModel = computed({
     if (effectiveTheme.value === 'light' && val === 'neutral') return;
     setNeutralPalette(val as any);
   }
-});
-
-const storyLifespanModel = computed<number>({
-  get: () => (storyExpectedLifespanYears.value as number) ?? 80,
-  set: (val) => setStoryExpectedLifespanYears(val)
 });
 
 const weekStartsOnModel = computed<WeekStartsOn>({
@@ -426,36 +417,6 @@ const open = computed({
 
                 <div class="py-6 border-t border-default space-y-4">
                   <div class="text-xs font-semibold uppercase tracking-wide text-muted">My Story</div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Lifespan</label>
-                      <UTooltip text="Years shown in the My Story life flow" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <UInput
-                      v-model.number="storyLifespanModel"
-                      type="number"
-                      :min="40"
-                      :max="120"
-                      class="w-24"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Life Progress</label>
-                      <UTooltip text="Show the life progress bar in the My Story Year panel" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="storyShowStats"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setStoryShowStats"
-                    />
-                  </div>
-
                   <div class="grid grid-cols-[160px_1fr] gap-4">
                     <div class="space-y-1">
                       <div class="flex items-center gap-1.5">
