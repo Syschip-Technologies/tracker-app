@@ -169,7 +169,7 @@ const modalContentClass = computed(() => (
 const modalViewportClass = computed(() => (
   panelExpanded.value
     ? 'flex min-h-0 flex-1 overflow-hidden'
-    : 'max-h-[85vh] overflow-y-auto'
+    : 'max-h-[85vh] overflow-x-hidden overflow-y-auto'
 ));
 const modalBodyClass = computed(() => (
   panelExpanded.value
@@ -1233,7 +1233,6 @@ onBeforeUnmount(() => {
       <div
         class="flex w-full flex-col bg-[color:var(--habit-modal-flat-bg)] transition-[max-height,height] duration-200"
         :class="modalViewportClass"
-        style="scrollbar-gutter: stable both-edges"
       >
         <input
           ref="desktopPicker"
