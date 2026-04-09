@@ -212,8 +212,7 @@ const editorToolbarItems = [
     { kind: 'mark', mark: 'code', icon: 'i-lucide-code' }
   ],
   [
-    { kind: 'link', icon: 'i-lucide-link' },
-    { kind: 'image', icon: 'i-lucide-image' }
+    { kind: 'link', icon: 'i-lucide-link' }
   ]
 ];
 
@@ -1248,9 +1247,9 @@ onBeforeUnmount(() => {
         >
 
         <div
-          class="relative -mx-px -mt-px rounded-t-[calc(var(--ui-radius)+2px)] border-b border-default/60 bg-default/95 px-4 py-3 sm:px-5"
+          class="relative -mx-px -mt-px overflow-hidden rounded-t-[calc(var(--ui-radius)+2px)] border-b border-default/60 bg-default/95"
         >
-          <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
             <div class="flex min-w-0 items-center gap-3">
               <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
                 {{ dateInfo.dayNum }}
@@ -1477,7 +1476,7 @@ onBeforeUnmount(() => {
 
           <section v-if="activePanel === 'journal'" :class="expandedPanelClass">
             <ClientOnly>
-              <div class="flex min-h-0 flex-1 flex-col bg-[color:var(--habit-modal-flat-bg)] px-3 pb-3 sm:px-4 sm:pb-4">
+              <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--habit-modal-flat-bg)]">
                 <UEditor
                   v-slot="{ editor }"
                   v-model="journalEntry"
@@ -1487,10 +1486,10 @@ onBeforeUnmount(() => {
                   :ui="{
                     root: 'flex min-h-0 flex-1 flex-col',
                     content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                    base: 'mx-auto h-full w-full max-w-[42rem] overflow-y-auto px-5 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                    base: 'mx-auto h-full w-full max-w-[42rem] overflow-y-auto px-5 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5 sm:px-6'
                   }"
                 >
-                  <div class="border-b border-default/60 bg-muted/35 px-4 py-3.5">
+                  <div class="border-b border-default/60 bg-muted/35 px-4 py-3.5 sm:px-5">
                     <div class="mx-auto flex w-full max-w-[42rem] justify-center">
                       <UEditorToolbar
                         :editor="editor"
