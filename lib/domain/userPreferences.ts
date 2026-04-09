@@ -33,12 +33,6 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
   if (value.storyBirthDate == null && value.milestonesBirthDate != null) {
     value.storyBirthDate = value.milestonesBirthDate;
   }
-  if (value.storyExpectedLifespanYears == null && value.milestonesExpectedLifespanYears != null) {
-    value.storyExpectedLifespanYears = value.milestonesExpectedLifespanYears;
-  }
-  if (value.storyShowStats == null && value.milestonesShowStats != null) {
-    value.storyShowStats = value.milestonesShowStats;
-  }
   if (value.storyTimeZone == null && value.milestonesTimeZone != null) {
     value.storyTimeZone = value.milestonesTimeZone;
   }
@@ -57,8 +51,6 @@ const userPreferencesShape = z.object({
   habitsShowStreakPill: z.boolean().default(false),
   habitsUsePartialFill: z.boolean().default(false),
   storyBirthDate: dateKeySchema.nullable().default(null),
-  storyExpectedLifespanYears: z.number().int().min(40).max(120).default(80),
-  storyShowStats: z.boolean().default(true),
   storyTimeZone: z.string().min(1).max(64).nullable().default(null),
   sidebarPinned: z.boolean().default(true),
   theme: themePreferenceSchema.default('system'),

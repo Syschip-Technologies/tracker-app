@@ -1,10 +1,8 @@
 import type {
   StoryEvent,
   StoryEventCreateInput,
+  StoryEventMediaItem,
   StoryEventUpdateInput,
-  StoryPlan,
-  StoryPlanCreateInput,
-  StoryPlanUpdateInput,
   StoryPhase,
   StoryPhaseCreateInput,
   StoryPhaseUpdateInput
@@ -13,13 +11,32 @@ import { storyPayloadSchema } from '~~/lib/domain/story';
 
 type LoadOptions = { silent?: boolean };
 
+type StoryEventMediaAttachInput = {
+  mediaId: string;
+  originalPathname: string;
+  thumbPathname: string;
+  originalFilename?: string | null;
+  source?: 'desktop' | 'phone';
+};
+
+type StoryEventMediaResponse = { items: StoryEventMediaItem[] };
+
 export function useStoryData() {
   const phases = useState<StoryPhase[]>('story.phases', () => []);
   const events = useState<StoryEvent[]>('story.events', () => []);
-  const plans = useState<StoryPlan[]>('story.plans', () => []);
   const isLoading = useState<boolean>('story.loading', () => false);
   const isReady = useState<boolean>('story.ready', () => false);
   const error = useState<string | null>('story.error', () => null);
+
+  const replaceEventMedia = (eventId: string, items: StoryEventMediaItem[]) => {
+    const idx = events.value.findIndex((e) => e.id === eventId);
+    if (idx === -1) return;
+    const existing = events.value[idx];
+    if (!existing) return;
+    const next = [...events.value];
+    next.splice(idx, 1, { ...existing, media: items });
+    events.value = next;
+  };
 
   const load = async (options: LoadOptions = {}) => {
     const silent = !!options.silent;
@@ -33,7 +50,6 @@ export function useStoryData() {
       const parsed = storyPayloadSchema.parse(payload ?? {});
       phases.value = parsed.phases;
       events.value = parsed.events;
-      plans.value = parsed.plans;
       isReady.value = true;
     } catch (err: any) {
       error.value = err?.message ? String(err.message) : 'Failed to load My Story';
@@ -128,9 +144,11 @@ export function useStoryData() {
       id: tempId,
       title: payload.title,
       eventDate: payload.eventDate,
+      category: payload.category ?? 'none',
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
       phaseId: payload.phaseId ?? null,
+      media: [],
       createdAt: nowIso,
       updatedAt: nowIso
     };
@@ -158,6 +176,7 @@ export function useStoryData() {
     const optimistic: StoryEvent = {
       ...existing,
       ...patch,
+      category: patch.category === undefined ? existing.category : patch.category,
       phaseId: patch.phaseId === undefined ? existing.phaseId : patch.phaseId,
       colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       description: patch.description === undefined ? existing.description : patch.description,
@@ -194,89 +213,38 @@ export function useStoryData() {
     }
   };
 
-  const createPlan = async (payload: StoryPlanCreateInput) => {
-    const nowIso = new Date().toISOString();
-    const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
-    const tempId = `temp-${tempSuffix}`;
-
-    const optimistic: StoryPlan = {
-      id: tempId,
-      title: payload.title,
-      targetDate: payload.targetDate ?? null,
-      status: payload.status ?? 'planned',
-      colorKey: payload.colorKey ?? 'violet',
-      description: payload.description ?? null,
-      createdAt: nowIso,
-      updatedAt: nowIso
-    };
-
-    plans.value = [...(plans.value || []), optimistic];
-    isReady.value = true;
-
-    try {
-      const created = await $fetch<StoryPlan>('/api/story/plans', { method: 'POST', body: payload });
-      plans.value = (plans.value || []).map((it) => (it.id === tempId ? created : it));
-      return created;
-    } catch (err) {
-      plans.value = (plans.value || []).filter((it) => it.id !== tempId);
-      throw err;
-    }
+  const listEventMedia = async (eventId: string) => {
+    const res = await $fetch<StoryEventMediaResponse>(`/api/story/events/${eventId}/media`);
+    const items = res.items ?? [];
+    replaceEventMedia(eventId, items);
+    return items;
   };
 
-  const updatePlan = async (id: string, patch: StoryPlanUpdateInput) => {
-    const snapshot = [...(plans.value || [])];
-    const idx = plans.value.findIndex((it) => it.id === id);
-    if (idx === -1) return null;
-
-    const existing = plans.value[idx];
-    if (!existing) return null;
-    const optimistic: StoryPlan = {
-      ...existing,
-      ...patch,
-      targetDate: patch.targetDate === undefined ? existing.targetDate : patch.targetDate,
-      description: patch.description === undefined ? existing.description : patch.description,
-      status: patch.status === undefined ? existing.status : patch.status,
-      colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
-      updatedAt: new Date().toISOString()
-    };
-    const next = [...plans.value];
-    next.splice(idx, 1, optimistic);
-    plans.value = next;
-
-    try {
-      const updated = await $fetch<StoryPlan>(`/api/story/plans/${id}`, { method: 'PUT', body: patch });
-      const idx2 = plans.value.findIndex((it) => it.id === id);
-      if (idx2 !== -1) {
-        const next2 = [...plans.value];
-        next2.splice(idx2, 1, updated);
-        plans.value = next2;
-      }
-      return updated;
-    } catch (err) {
-      plans.value = snapshot;
-      throw err;
-    }
+  const attachEventMedia = async (eventId: string, payload: StoryEventMediaAttachInput) => {
+    const res = await $fetch<StoryEventMediaResponse>(`/api/story/events/${eventId}/media`, {
+      method: 'POST',
+      body: payload
+    });
+    const items = res.items ?? [];
+    replaceEventMedia(eventId, items);
+    return items;
   };
 
-  const deletePlan = async (id: string) => {
-    const snapshot = [...(plans.value || [])];
-    plans.value = (plans.value || []).filter((it) => it.id !== id);
-
-    try {
-      await $fetch(`/api/story/plans/${id}`, { method: 'DELETE' });
-    } catch (err) {
-      plans.value = snapshot;
-      throw err;
-    }
+  const detachEventMedia = async (eventId: string, mediaId: string) => {
+    const res = await $fetch<StoryEventMediaResponse>(`/api/story/events/${eventId}/media/${mediaId}`, {
+      method: 'DELETE'
+    });
+    const items = res.items ?? [];
+    replaceEventMedia(eventId, items);
+    return items;
   };
 
   return {
     phases,
     events,
-    plans,
-    loading: computed(() => isLoading.value),
-    dataReady: computed(() => isReady.value),
-    error: computed(() => error.value),
+    loading: isLoading,
+    dataReady: isReady,
+    error,
     load,
     createPhase,
     updatePhase,
@@ -284,8 +252,8 @@ export function useStoryData() {
     createEvent,
     updateEvent,
     deleteEvent,
-    createPlan,
-    updatePlan,
-    deletePlan
+    listEventMedia,
+    attachEventMedia,
+    detachEventMedia
   };
 }

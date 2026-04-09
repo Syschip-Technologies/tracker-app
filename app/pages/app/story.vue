@@ -1,6 +1,31 @@
 <script setup lang="ts">
 import { z } from 'zod';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import type { StoryEventCategory } from '~~/lib/domain/story';
+import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
+import { extForType, makeJpegThumbnail, normalizeOriginalImage } from '~~/app/utils/mediaClient';
+
+type EventModalSavePayload = {
+  id?: string;
+  create?: {
+    title: string;
+    eventDate: string;
+    category: StoryEventCategory;
+    colorKey: string;
+    description: string | null;
+    phaseId: string | null;
+  };
+  patch?: {
+    title?: string;
+    eventDate?: string;
+    category?: StoryEventCategory;
+    colorKey?: string;
+    description?: string | null;
+    phaseId?: string | null;
+  };
+  addMediaFiles?: File[];
+  removeMediaIds?: string[];
+};
 
 definePageMeta({
   middleware: 'auth',
@@ -9,19 +34,18 @@ definePageMeta({
 
 const {
   storyBirthDate,
-  storyExpectedLifespanYears,
   storyTimeZone,
   weekStartsOn,
   setStoryBirthDate,
-  setStoryExpectedLifespanYears,
   persistNow,
   loading: prefsLoading
 } = useUserPreferences();
+const supabaseUser = useSupabaseUser();
+const toast = useToast();
 
 const {
   phases,
   events,
-  plans,
   loading,
   dataReady,
   load,
@@ -31,9 +55,8 @@ const {
   createEvent,
   updateEvent,
   deleteEvent,
-  createPlan,
-  updatePlan,
-  deletePlan
+  attachEventMedia,
+  detachEventMedia
 } = useStoryData();
 const route = useRoute();
 const router = useRouter();
@@ -48,13 +71,16 @@ const birthDateForCanvas = computed(() => storyBirthDate.value ?? '1970-01-01');
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
 
+const STORY_RIGHT_PANEL_DEFAULT_WIDTH = 260;
 const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
-const rightPanelWidthPx = useState<number>('story.rightPanelWidthPx', () => 260);
+const rightPanelWidthPx = useState<number>('story.rightPanelWidthPx', () => STORY_RIGHT_PANEL_DEFAULT_WIDTH);
+const rightPanelWidthClamped = computed(() => Math.min(STORY_RIGHT_PANEL_DEFAULT_WIDTH, rightPanelWidthPx.value));
+const sectionMode = useState<StorySectionMode>('story.sectionMode', () => 'calendar');
 const canvasReservedRight = computed(() => {
   if (!birthDateReady.value) return '0px';
   if (!rightPanelOpen.value) return '0px';
   // Reserve the full panel width so the story gutters never sit under the panel.
-  return `${Math.max(0, rightPanelWidthPx.value)}px`;
+  return `${Math.max(0, rightPanelWidthClamped.value)}px`;
 });
 
 const phaseModalOpen = ref(false);
@@ -69,14 +95,8 @@ const eventModalDefaultDate = ref<string | null>(null);
 const eventModalDraft = ref<{ title?: string; eventDate?: string | null; description?: string | null } | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
 
-const planModalOpen = ref(false);
-const planModalMode = ref<'create' | 'edit'>('create');
-const editingPlanId = ref<string | null>(null);
-const planModalDefaultDate = ref<string | null>(null);
-
 const editingPhase = computed(() => phases.value.find((p) => p.id === editingPhaseId.value) ?? null);
 const editingEvent = computed(() => events.value.find((e) => e.id === editingEventId.value) ?? null);
-const editingPlan = computed(() => plans.value.find((it) => it.id === editingPlanId.value) ?? null);
 
 const openCreatePhase = (startDate?: string | null) => {
   editingPhaseId.value = null;
@@ -107,7 +127,7 @@ const handleDeletePhase = async (id: string) => {
 const openCreateEvent = (dateKey?: string) => {
   editingEventId.value = null;
   eventModalMode.value = 'create';
-  eventModalDefaultDate.value = dateKey ?? null;
+  eventModalDefaultDate.value = dateKey ?? todayKey();
   eventModalOpen.value = true;
 };
 const openEditEvent = (id: string) => {
@@ -158,32 +178,124 @@ watch(
   { immediate: true }
 );
 
-const openCreatePlan = (targetDate?: string | null) => {
-  editingPlanId.value = null;
-  planModalMode.value = 'create';
-  planModalDefaultDate.value = targetDate ?? null;
-  planModalOpen.value = true;
-};
-const openEditPlan = (id: string) => {
-  editingPlanId.value = id;
-  planModalMode.value = 'edit';
-  planModalDefaultDate.value = null;
-  planModalOpen.value = true;
+const authUserId = computed<string | null>(() => {
+  const user = supabaseUser.value as any;
+  const id = (user?.sub ?? user?.id ?? null) as string | null;
+  return typeof id === 'string' && id.length > 0 ? id : null;
+});
+
+const encodePathForApi = (pathname: string) => {
+  return pathname
+    .split('/')
+    .filter((segment) => segment.length > 0)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
 };
 
-const handleSaveEvent = async (payload: any) => {
-  if (payload?.id && payload?.patch) {
-    await updateEvent(payload.id, payload.patch);
-    clearMemoryDetailsDraft();
-    eventModalDraft.value = null;
-    return;
+const cleanupUploadedPaths = async (pathnames: Array<string | null | undefined>) => {
+  const unique = Array.from(new Set(pathnames.filter((pathname): pathname is string => !!pathname)));
+  if (!unique.length) return;
+
+  await Promise.all(unique.map(async (pathname) => {
+    try {
+      await $fetch(`/api/media/blob/remove/${encodePathForApi(pathname)}`, { method: 'DELETE' });
+    } catch {
+      // Best-effort blob cleanup.
+    }
+  }));
+};
+
+const uploadAndAttachEventMedia = async (eventId: string, file: File) => {
+  const userId = authUserId.value;
+  if (!userId) {
+    throw new Error('Uploads are unavailable. Please sign in again.');
   }
-  if (payload?.create) {
-    await createEvent(payload.create);
-    clearMemoryDetailsDraft();
-    eventModalDraft.value = null;
+
+  const normalizedOriginal = await normalizeOriginalImage(file);
+  if (normalizedOriginal.size > 8 * 1024 * 1024) {
+    throw new Error('Original is larger than 8MB');
+  }
+  const thumb = await makeJpegThumbnail(normalizedOriginal);
+  const mediaId = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+
+  const originalExt = extForType(normalizedOriginal.type || 'image/jpeg');
+  const originalFile = new File([normalizedOriginal], `original.${originalExt}`, {
+    type: normalizedOriginal.type || 'image/jpeg',
+    lastModified: normalizedOriginal.lastModified
+  });
+  const thumbFile = new File([thumb], 'thumb.jpg', {
+    type: 'image/jpeg',
+    lastModified: Date.now()
+  });
+
+  const prefix = `users/${userId}/media/${mediaId}`;
+  const uploader = useMultipartUpload('/api/media/blob', { concurrent: 2, maxRetry: 3, prefix });
+
+  let originalPathname: string | null = null;
+  let thumbPathname: string | null = null;
+
+  try {
+    const [originalRes, thumbRes] = await Promise.all([
+      uploader(originalFile).completed,
+      uploader(thumbFile).completed
+    ]);
+    originalPathname = originalRes?.pathname ?? null;
+    thumbPathname = thumbRes?.pathname ?? null;
+    if (!originalPathname || !thumbPathname) {
+      throw new Error('Photo upload failed');
+    }
+
+    await attachEventMedia(eventId, {
+      mediaId,
+      originalPathname,
+      thumbPathname,
+      originalFilename: file.name || null,
+      source: 'desktop'
+    });
+  } catch (error) {
+    await cleanupUploadedPaths([originalPathname, thumbPathname]);
+    throw error;
   }
 };
+
+const handleSaveEvent = async (payload: EventModalSavePayload) => {
+  try {
+    let savedEventId: string | null = null;
+
+    if (payload?.id && payload?.patch) {
+      const updated = await updateEvent(payload.id, payload.patch);
+      savedEventId = updated?.id ?? payload.id;
+    } else if (payload?.create) {
+      const created = await createEvent(payload.create);
+      savedEventId = created?.id ?? null;
+    }
+
+    if (!savedEventId) {
+      throw new Error('Could not save memory');
+    }
+
+    const removeIds = (payload.removeMediaIds ?? []).filter((id): id is string => !!id);
+    for (const mediaId of removeIds) {
+      await detachEventMedia(savedEventId, mediaId);
+    }
+
+    const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
+    for (const file of files) {
+      await uploadAndAttachEventMedia(savedEventId, file);
+    }
+
+    clearMemoryDetailsDraft();
+    eventModalDraft.value = null;
+  } catch (error: any) {
+    toast.add({
+      title: 'Could not save memory',
+      description: error?.statusMessage ?? error?.message ?? 'Please try again.',
+      color: 'error'
+    });
+    throw error;
+  }
+};
+
 const handleDeleteEvent = async (id: string) => {
   await deleteEvent(id);
 };
@@ -194,26 +306,8 @@ watch(eventModalOpen, (isOpen) => {
   clearMemoryDetailsDraft();
 });
 
-const handleSavePlan = async (payload: any) => {
-  if (payload?.id && payload?.patch) {
-    await updatePlan(payload.id, payload.patch);
-    return;
-  }
-  if (payload?.create) {
-    await createPlan(payload.create);
-  }
-};
-const handleDeletePlan = async (id: string) => {
-  await deletePlan(id);
-};
-
-const handleCanvasSelectMonth = (payload: { defaultEventDate: string }) => {
-  openCreateEvent(payload.defaultEventDate);
-};
-
 // Setup form (only shown until birthdate is set)
-const formBirthDate = ref<string>('');
-const formLifespanYears = ref<number>(storyExpectedLifespanYears.value ?? 80);
+const formBirthDate = ref<string>(storyBirthDate.value ?? '');
 const formError = ref<string | null>(null);
 const didAttemptSubmit = ref(false);
 const maxBirthDateIso = computed(() => {
@@ -228,8 +322,7 @@ const minBirthDateIso = '1900-01-01';
 const setupSchema = z.object({
   birthDate: dateKeySchema.refine((d) => d <= maxBirthDateIso.value, {
     message: 'Birth date cannot be in the future'
-  }),
-  lifespanYears: z.number().int().min(40).max(120)
+  })
 });
 
 watch(birthDateReady, (ready) => {
@@ -242,18 +335,13 @@ const birthDateInvalid = computed(() => {
   if (!didAttemptSubmit.value) return false;
   return !setupSchema.shape.birthDate.safeParse(formBirthDate.value).success;
 });
-const lifespanInvalid = computed(() => {
-  if (!didAttemptSubmit.value) return false;
-  return !setupSchema.shape.lifespanYears.safeParse(formLifespanYears.value).success;
-});
 
 const handleConfirm = () => {
   didAttemptSubmit.value = true;
   formError.value = null;
 
   const parsed = setupSchema.safeParse({
-    birthDate: formBirthDate.value,
-    lifespanYears: formLifespanYears.value
+    birthDate: formBirthDate.value
   });
   if (!parsed.success) {
     formError.value = parsed.error.issues[0]?.message ?? 'Invalid values';
@@ -261,7 +349,6 @@ const handleConfirm = () => {
   }
 
   setStoryBirthDate(parsed.data.birthDate);
-  setStoryExpectedLifespanYears(parsed.data.lifespanYears);
   void persistNow();
 };
 </script>
@@ -309,14 +396,10 @@ const handleConfirm = () => {
               </div>
             </template>
             <div class="space-y-4">
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="space-y-2">
                 <div class="space-y-2">
                   <USkeleton class="app-skeleton h-4 w-28" />
                   <USkeleton class="app-skeleton h-9 w-36 rounded-lg" />
-                </div>
-                <div class="space-y-2">
-                  <USkeleton class="app-skeleton h-4 w-36" />
-                  <USkeleton class="app-skeleton h-9 w-full rounded-lg" />
                 </div>
               </div>
             </div>
@@ -332,35 +415,24 @@ const handleConfirm = () => {
               <div class="space-y-2">
                 <h1 class="font-display text-lg font-semibold tracking-tight">Set up My Story</h1>
                 <p class="text-sm text-muted leading-relaxed">
-                  Add your birth date and expected lifespan to start visualizing your story.
+                  Add your date of birth to start visualizing your story timeline.
                 </p>
               </div>
             </template>
 
             <div class="space-y-4">
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="space-y-2">
                 <div class="space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-	                  <DatePopoverPicker
-	                    v-model="formBirthDate"
-	                    :week-starts-on="weekStartsOn"
-	                    size="md"
-	                    trigger-class="w-36"
-	                    :min="minBirthDateIso"
-	                    :max="maxBirthDateIso"
-	                    :invalid="birthDateInvalid"
-	                    aria-label="Select date of birth"
-	                  />
-                </div>
-
-                <div class="space-y-2">
-                  <div class="text-sm font-medium text-default">Expected lifespan</div>
-                  <UInput
-                    v-model.number="formLifespanYears"
-                    type="number"
-                    :min="40"
-                    :max="120"
-                    :ui="lifespanInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                  <DatePopoverPicker
+                    v-model="formBirthDate"
+                    :week-starts-on="weekStartsOn"
+                    size="md"
+                    trigger-class="w-40"
+                    :min="minBirthDateIso"
+                    :max="maxBirthDateIso"
+                    :invalid="birthDateInvalid"
+                    aria-label="Select date of birth"
                   />
                 </div>
               </div>
@@ -385,23 +457,19 @@ const handleConfirm = () => {
           >
           <StoryCanvas
             :birth-date="birthDateForCanvas"
-            :lifespan-years="storyExpectedLifespanYears"
             :time-zone="storyTimeZone"
             :phases="phases"
             :events="events"
-            :plans="plans"
             :hovered-phase-id="hoveredPhaseId"
             :hovered-month-key="hoveredMonthKey"
+            :section-mode="sectionMode"
             class="min-h-[calc(100dvh-var(--app-header-h,56px)-5.5rem)]"
             @hover-phase="hoveredPhaseId = $event"
             @hover-month="hoveredMonthKey = $event"
-            @select-month="handleCanvasSelectMonth"
             @create-phase="openCreatePhase($event)"
             @create-event="openCreateEvent($event)"
-            @create-plan="openCreatePlan($event)"
             @edit-phase="openEditPhase"
             @edit-event="openEditEvent"
-            @edit-plan="openEditPlan"
           />
         </div>
       </div>
@@ -412,7 +480,7 @@ const handleConfirm = () => {
             <div
               class="h-full border-l border-default shadow-sm backdrop-blur-md overflow-hidden rounded-tl-lg rounded-tr-none rounded-br-none rounded-bl-none"
               :style="{
-                width: rightPanelWidthPx + 'px',
+                width: rightPanelWidthClamped + 'px',
                 backgroundColor: 'var(--story-right-panel-bg)'
               }"
             >
@@ -421,17 +489,16 @@ const handleConfirm = () => {
                   <StoryRightPanel
                     :phases="phases"
                     :events="events"
-                    :plans="plans"
                     :hovered-phase-id="hoveredPhaseId"
                     :hovered-month-key="hoveredMonthKey"
+                    :section-mode="sectionMode"
                     @hover-phase="hoveredPhaseId = $event"
                     @hover-month="hoveredMonthKey = $event"
+                    @update:section-mode="sectionMode = $event"
                     @create-phase="openCreatePhase"
                     @edit-phase="openEditPhase"
                     @create-event="openCreateEvent"
                     @edit-event="openEditEvent"
-                    @create-plan="openCreatePlan"
-                    @edit-plan="openEditPlan"
                   />
                 </div>
               </div>
@@ -457,15 +524,6 @@ const handleConfirm = () => {
         :default-draft="eventModalDraft"
         @save="handleSaveEvent"
         @delete="handleDeleteEvent"
-      />
-
-      <PlanModal
-        v-model:open="planModalOpen"
-        :mode="planModalMode"
-        :plan="editingPlan"
-        :default-date="planModalDefaultDate"
-        @save="handleSavePlan"
-        @delete="handleDeletePlan"
       />
     </ClientOnly>
   </section>

@@ -112,7 +112,7 @@ const writeLocalCache = (
 
 const readStorySetupCache = (
   userId: string | null | undefined
-): Pick<UserPreferences, 'storyBirthDate' | 'storyExpectedLifespanYears' | 'storyTimeZone'> | null => {
+): Pick<UserPreferences, 'storyBirthDate' | 'storyTimeZone'> | null => {
   if (!import.meta.client) {
     return null;
   }
@@ -129,9 +129,6 @@ const readStorySetupCache = (
     if (!prefs.storyBirthDate) return null;
     return {
       storyBirthDate: prefs.storyBirthDate ?? null,
-      storyExpectedLifespanYears: typeof prefs.storyExpectedLifespanYears === 'number'
-        ? prefs.storyExpectedLifespanYears
-        : 80,
       storyTimeZone: prefs.storyTimeZone ?? null
     };
   } catch {
@@ -157,7 +154,6 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
       JSON.stringify({
         prefs: {
           storyBirthDate: prefs.storyBirthDate ?? null,
-          storyExpectedLifespanYears: prefs.storyExpectedLifespanYears,
           storyTimeZone: prefs.storyTimeZone ?? null
         }
       })
@@ -439,7 +435,6 @@ export function useUserPreferences() {
       state.value = {
         ...state.value,
         storyBirthDate: storySetup.storyBirthDate,
-        storyExpectedLifespanYears: Math.min(Math.max(40, Math.round(storySetup.storyExpectedLifespanYears ?? 80)), 120),
         storyTimeZone: storySetup.storyTimeZone
       };
     }
@@ -549,7 +544,6 @@ export function useUserPreferences() {
           const nextPrefs = userPreferencesSchema.parse({
             ...response.prefs,
             storyBirthDate: state.value.storyBirthDate,
-            storyExpectedLifespanYears: state.value.storyExpectedLifespanYears,
             storyTimeZone: state.value.storyTimeZone
           });
           applyPreferences(nextPrefs, { updatedAt: response.updatedAt });
@@ -809,27 +803,10 @@ export function useUserPreferences() {
     state.value = { ...state.value, habitsUsePartialFill: value };
   };
 
-  const clampLifespan = (value: number) => {
-    if (!Number.isFinite(value)) return 80;
-    return Math.min(Math.max(40, Math.round(value)), 120);
-  };
-
   const setStoryBirthDate = (value: string | null) => {
     if (state.value.storyBirthDate === value) return;
     state.value = { ...state.value, storyBirthDate: value };
     writeStorySetupCache(authUserId.value ?? null, state.value);
-  };
-
-  const setStoryExpectedLifespanYears = (value: number) => {
-    const next = clampLifespan(value);
-    if (state.value.storyExpectedLifespanYears === next) return;
-    state.value = { ...state.value, storyExpectedLifespanYears: next };
-    writeStorySetupCache(authUserId.value ?? null, state.value);
-  };
-
-  const setStoryShowStats = (value: boolean) => {
-    if (state.value.storyShowStats === value) return;
-    state.value = { ...state.value, storyShowStats: value };
   };
 
   const setStoryTimeZone = (value: string | null) => {
@@ -1011,8 +988,6 @@ export function useUserPreferences() {
     habitsShowStreakPill: computed(() => state.value.habitsShowStreakPill),
     habitsUsePartialFill: computed(() => state.value.habitsUsePartialFill),
     storyBirthDate: computed(() => state.value.storyBirthDate),
-    storyExpectedLifespanYears: computed(() => state.value.storyExpectedLifespanYears),
-    storyShowStats: computed(() => state.value.storyShowStats),
     storyTimeZone: computed(() => state.value.storyTimeZone),
     sidebarPinned: computed(() => state.value.sidebarPinned),
     theme: computed(() => state.value.theme),
@@ -1040,8 +1015,6 @@ export function useUserPreferences() {
     setHabitsShowStreakPill,
     setHabitsUsePartialFill,
     setStoryBirthDate,
-    setStoryExpectedLifespanYears,
-    setStoryShowStats,
     setStoryTimeZone,
     setTheme,
     setBodyFont,
