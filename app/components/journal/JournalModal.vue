@@ -37,6 +37,7 @@ const summary = ref('');
 const journalEntry = ref('');
 const statusSelections = ref<JournalStatusSelections>({});
 const tagIds = ref<string[]>([]);
+const DEFAULT_WORKSPACE_PANEL = 'journal' as const;
 const activePanel = ref<'journal' | 'memories' | null>(null);
 const tagSearch = ref('');
 const tagPickerOpen = ref(false);
@@ -362,6 +363,10 @@ const togglePanel = (panel: 'journal' | 'memories') => {
 
 const activatePanel = (panel: 'journal' | 'memories') => {
   activePanel.value = panel;
+};
+
+const openDefaultPanel = () => {
+  activePanel.value = DEFAULT_WORKSPACE_PANEL;
 };
 
 const updateTagSearch = (value: string) => {
@@ -1267,7 +1272,7 @@ onBeforeUnmount(() => {
         <div :class="modalShellClass">
           <div :class="corePaneClass">
             <div class="relative -mx-px -mt-px overflow-hidden border-b border-default/60 bg-default/95 md:rounded-tr-none">
-              <div class="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
+              <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                 <div class="flex min-w-0 items-center gap-3">
                   <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
                     {{ dateInfo.dayNum }}
@@ -1280,7 +1285,17 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
+                <div class="flex items-center gap-1.5">
+                  <UButton
+                    v-if="!panelExpanded"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-lucide-arrow-right-to-line"
+                    aria-label="Open workspace panel"
+                    @click="openDefaultPanel"
+                  />
+                  <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
+                </div>
               </div>
             </div>
 
@@ -1435,52 +1450,47 @@ onBeforeUnmount(() => {
                 </div>
               </section>
 
-              <section class="mt-auto flex items-center justify-end gap-3 border-t border-default/60 pt-3">
-                <div class="flex items-center overflow-hidden rounded-md border border-default bg-default/95">
-                  <button
-                    type="button"
-                    class="flex h-11 items-center justify-between gap-2 px-4 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'journal'
-                      ? 'bg-primary/8 text-default'
-                      : 'bg-default text-default hover:bg-muted/20'"
-                    @click="togglePanel('journal')"
-                  >
-                    <span>Journal</span>
-                    <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
-                  </button>
+              <section class="mt-auto flex items-center justify-end gap-2 border-t border-default/60 pt-3">
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  class="app-soft-secondary-action"
+                  :class="activePanel === 'journal' ? 'border-primary/30 bg-primary/10 text-primary' : ''"
+                  trailing-icon="i-lucide-arrow-right"
+                  @click="togglePanel('journal')"
+                >
+                  Journal
+                </UButton>
 
-                  <button
-                    type="button"
-                    class="flex h-11 items-center justify-between gap-2 px-4 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'memories'
-                      ? 'bg-primary/8 text-default'
-                      : 'bg-default text-default hover:bg-muted/20'"
-                    @click="togglePanel('memories')"
-                  >
-                    <span>Memories</span>
-                    <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
-                  </button>
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  class="app-soft-secondary-action"
+                  :class="activePanel === 'memories' ? 'border-primary/30 bg-primary/10 text-primary' : ''"
+                  trailing-icon="i-lucide-arrow-right"
+                  @click="togglePanel('memories')"
+                >
+                  Memories
+                </UButton>
 
-                  <div class="h-5 w-px bg-default/70" />
-
-                  <button
-                    type="button"
-                    class="flex h-11 items-center px-4 text-sm font-semibold text-default transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    @click="handleDone"
-                  >
-                    Done
-                  </button>
-                </div>
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  class="app-soft-primary-action"
+                  @click="handleDone"
+                >
+                  Done
+                </UButton>
               </section>
             </div>
           </div>
 
           <div v-if="panelExpanded" :class="extensionPaneClass">
-            <div class="flex items-center justify-between gap-3 border-b border-primary/10 px-4 py-3 sm:px-5">
-              <div class="inline-flex items-center gap-1 rounded-full border border-primary/10 bg-white/55 p-1 dark:bg-black/10">
+            <div class="flex h-16 items-center justify-between gap-3 border-b border-primary/10 px-4 sm:px-5">
+              <div class="inline-flex h-11 items-center gap-1 rounded-full border border-primary/10 bg-white/55 p-1 dark:bg-black/10">
                 <button
                   type="button"
-                  class="inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   :class="activePanel === 'journal' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
                   @click="activatePanel('journal')"
                 >
@@ -1495,7 +1505,7 @@ onBeforeUnmount(() => {
 
                 <button
                   type="button"
-                  class="inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   :class="activePanel === 'memories' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
                   @click="activatePanel('memories')"
                 >
@@ -1509,7 +1519,7 @@ onBeforeUnmount(() => {
                 </button>
               </div>
 
-              <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close workspace panel" @click="activePanel = null" />
+              <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left-to-line" aria-label="Collapse workspace panel" @click="activePanel = null" />
             </div>
 
             <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
