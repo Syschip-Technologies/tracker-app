@@ -35,8 +35,12 @@ const dayNum = day;
 // Get entry data
 const color = computed<DayColor>(() => props.entry?.color ?? 'neutral');
 const text = computed(() => props.entry?.text ?? '');
+const mediaThumbPreviewUrl = computed(() => props.entry?.mediaThumbPreviewUrl ?? null);
 const mediaThumbUrl = computed(() => props.entry?.mediaThumbUrl ?? null);
-const hasMediaPreview = computed(() => typeof mediaThumbUrl.value === 'string' && mediaThumbUrl.value.length > 0);
+const cardMediaSrc = computed(() => mediaThumbPreviewUrl.value || mediaThumbUrl.value || null);
+const hasMediaPreview = computed(() => typeof cardMediaSrc.value === 'string' && cardMediaSrc.value.length > 0);
+const cardMediaLoading = computed<'eager' | 'lazy'>(() => mediaThumbPreviewUrl.value ? 'eager' : 'lazy');
+const cardMediaDecoding = computed<'sync' | 'async'>(() => mediaThumbPreviewUrl.value ? 'sync' : 'async');
 const hasJournalEntry = computed(() => typeof props.entry?.journalEntry === 'string' && props.entry.journalEntry.trim().length > 0);
 const { tintJournalCards, journalStatusSeries, journalTags } = useUserPreferences();
 const showWeekday = computed(() => (props.showWeekday === undefined ? true : props.showWeekday));
@@ -202,11 +206,11 @@ const handleClick = () => {
   >
     <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0">
       <img
-        :src="mediaThumbUrl!"
+        :src="cardMediaSrc!"
         alt=""
         class="h-full w-full scale-[1.04] object-cover opacity-[0.34] saturate-[0.92]"
-        loading="lazy"
-        decoding="async"
+        :loading="cardMediaLoading"
+        :decoding="cardMediaDecoding"
       >
       <div class="absolute inset-0 bg-gradient-to-b from-white/80 via-white/66 to-white/90 dark:from-black/56 dark:via-black/40 dark:to-black/68" />
     </div>

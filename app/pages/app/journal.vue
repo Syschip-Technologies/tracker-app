@@ -126,6 +126,7 @@ const modalEntry = computed<DayEntry | undefined>(() => {
     completedHabits: existing?.completedHabits ?? [],
     mediaCount: existing?.mediaCount ?? 0,
     mediaThumbUrl: existing?.mediaThumbUrl ?? null,
+    mediaThumbPreviewUrl: existing?.mediaThumbPreviewUrl ?? null,
     createdAt: existing?.createdAt ?? null,
     updatedAt: existing?.updatedAt ?? null
   };
@@ -638,6 +639,7 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
           completedHabits: [],
           mediaCount: count,
           mediaThumbUrl: firstThumbUrl,
+          mediaThumbPreviewUrl: null,
           createdAt: now,
           updatedAt: now
         }
@@ -663,7 +665,18 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
 
   setData({
     ...data.value,
-    days: data.value.days.map((day) => day.date === dateKey ? { ...day, mediaCount: count, mediaThumbUrl: firstThumbUrl } : day)
+    days: data.value.days.map((day) => (
+      day.date === dateKey
+        ? {
+            ...day,
+            mediaCount: count,
+            mediaThumbUrl: firstThumbUrl,
+            mediaThumbPreviewUrl: count > 0 && firstThumbUrl === day.mediaThumbUrl
+              ? day.mediaThumbPreviewUrl ?? null
+              : null
+          }
+        : day
+    ))
   });
 };
 

@@ -1,16 +1,18 @@
 import { getDb } from '../client';
-import { dayHabits, dayMedia, days, habits } from '../schema';
+import { dayHabits, dayMedia, days, habits, media } from '../schema';
 import { unwrapRows } from '../utils';
 import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/domain/appData';
 import type { AppData } from '~~/lib/domain/appData';
 import {
+  dayColorSchema,
   mergeJournalDayMetadata,
   normalizeJournalDayMetadata,
   normalizeJournalStatusSelections,
   normalizeJournalTagIds
 } from '~~/lib/domain/journal';
+import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getInternalCache, invalidateInternalCachePrefix, setInternalCache } from '~~/server/utils/internalCache';
 
 const nowIso = () => new Date().toISOString();
@@ -57,6 +59,11 @@ const serializeTagIds = (value: unknown): string | null => {
   return normalized.length > 0 ? JSON.stringify(normalized) : null;
 };
 
+const normalizeStoredDayColor = (value: unknown) => {
+  const parsed = dayColorSchema.safeParse(value);
+  return parsed.success ? parsed.data : 'neutral';
+};
+
 function defaultRange(): AppDataRange {
   const now = new Date();
   const year = now.getUTCFullYear();
@@ -78,6 +85,34 @@ function cacheKeyForRange(userId: string, range: AppDataRange) {
 }
 
 const APP_DATA_CACHE_TTL_MS = 20_000;
+const APP_DATA_THUMB_PREVIEW_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+function appDataThumbPreviewCacheKey(pathname: string, contentType: string, byteSize: number | null) {
+  return `app-data-thumb-preview:v1:${pathname}:${contentType}:${byteSize ?? 'unknown'}`;
+}
+
+async function buildInlineThumbPreview(
+  pathname: string,
+  contentType: string,
+  byteSize: number | null
+): Promise<string | null> {
+  const cacheKey = appDataThumbPreviewCacheKey(pathname, contentType, byteSize);
+  const cached = getInternalCache<string>(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const file = await readMediaBlob(pathname, contentType);
+  if (!file) {
+    return null;
+  }
+
+  const resolvedType = contentType || file.contentType || 'image/jpeg';
+  const buffer = Buffer.from(file.body);
+  const dataUrl = `data:${resolvedType};base64,${buffer.toString('base64')}`;
+  setInternalCache(cacheKey, dataUrl, APP_DATA_THUMB_PREVIEW_CACHE_TTL_MS);
+  return dataUrl;
+}
 
 export async function fetchAppData(userId: string, range?: Partial<AppDataRange> | null): Promise<AppData> {
   const resolvedRange = normalizeRange(range);
@@ -110,9 +145,13 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       db
         .select({
           dayDate: dayMedia.dayDate,
-          mediaId: dayMedia.mediaId
+          mediaId: dayMedia.mediaId,
+          thumbPathname: media.thumbPathname,
+          thumbContentType: media.thumbContentType,
+          thumbBytes: media.thumbBytes
         })
         .from(dayMedia)
+        .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
         .where(and(eq(dayMedia.userId, userId), gte(dayMedia.dayDate, resolvedRange.from), lte(dayMedia.dayDate, resolvedRange.to)))
         .orderBy(asc(dayMedia.dayDate), asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
     ]) as [
@@ -120,7 +159,13 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       HabitRow[],
       DayHabitRow[],
       Array<{ dayDate: string; count: number }>,
-      Array<{ dayDate: string; mediaId: string }>
+      Array<{
+        dayDate: string;
+        mediaId: string;
+        thumbPathname: string;
+        thumbContentType: string;
+        thumbBytes: number | null;
+      }>
     ];
 
     const completedMap = new Map<string, string[]>();
@@ -137,19 +182,49 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
       mediaCountByDate.set(row.dayDate, Math.max(0, Math.trunc(count)));
     }
 
-    const mediaPreviewByDate = new Map<string, string>();
+    const firstMediaByDate = new Map<string, {
+      thumbUrl: string;
+      thumbPathname: string;
+      thumbContentType: string;
+      thumbBytes: number | null;
+    }>();
     for (const row of dayMediaPreviewRows ?? []) {
-      if (mediaPreviewByDate.has(row.dayDate)) continue;
-      mediaPreviewByDate.set(row.dayDate, `/api/media/${row.mediaId}/thumb`);
+      if (firstMediaByDate.has(row.dayDate)) continue;
+      firstMediaByDate.set(row.dayDate, {
+        thumbUrl: `/api/media/${row.mediaId}/thumb`,
+        thumbPathname: row.thumbPathname,
+        thumbContentType: row.thumbContentType,
+        thumbBytes: typeof row.thumbBytes === 'number' ? row.thumbBytes : null
+      });
     }
+
+    const mediaPreviewByDate = new Map<string, { thumbUrl: string; thumbPreviewUrl: string | null }>();
+    await Promise.all(
+      Array.from(firstMediaByDate.entries()).map(async ([dayDate, row]) => {
+        const thumbPreviewUrl = await buildInlineThumbPreview(
+          row.thumbPathname,
+          row.thumbContentType,
+          row.thumbBytes
+        ).catch((error) => {
+          console.warn('[appData] Failed to build inline media preview', dayDate, error);
+          return null;
+        });
+
+        mediaPreviewByDate.set(dayDate, {
+          thumbUrl: row.thumbUrl,
+          thumbPreviewUrl
+        });
+      })
+    );
 
     const dayEntries: AppData['days'] = [];
     for (const row of dayRows) {
       const metadata = normalizeJournalDayMetadata({
-        color: row.color,
+        color: normalizeStoredDayColor(row.color),
         statusSelections: parseJsonColumn(row.statusSelectionsJson),
         tagIds: parseJsonColumn(row.tagIdsJson)
       });
+      const mediaPreview = mediaPreviewByDate.get(row.date);
       const result = dayEntrySchema.safeParse({
         date: row.date,
         text: row.text,
@@ -159,7 +234,8 @@ export async function fetchAppData(userId: string, range?: Partial<AppDataRange>
         tagIds: metadata.tagIds,
         completedHabits: completedMap.get(row.date) ?? [],
         mediaCount: mediaCountByDate.get(row.date) ?? 0,
-        mediaThumbUrl: mediaPreviewByDate.get(row.date) ?? null,
+        mediaThumbUrl: mediaPreview?.thumbUrl ?? null,
+        mediaThumbPreviewUrl: mediaPreview?.thumbPreviewUrl ?? null,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt
       });
@@ -376,7 +452,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
   const hasExistingMedia = !!typedExistingMediaLink?.mediaId;
 
   const baseMetadata = normalizeJournalDayMetadata({
-    color: existingDay?.color ?? 'neutral',
+    color: normalizeStoredDayColor(existingDay?.color),
     statusSelections: parseJsonColumn(existingDay?.statusSelectionsJson),
     tagIds: parseJsonColumn(existingDay?.tagIdsJson)
   });
