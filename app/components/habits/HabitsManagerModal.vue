@@ -257,13 +257,13 @@ function displayMeasurement(habit: any) {
   size="xl"
   :ui="{
     overlay: 'z-[60]',
-    content: 'max-w-3xl max-h-[calc(100vh-6rem)] max-h-[calc(100dvh-6rem)] overflow-hidden flex flex-col min-h-0 z-[65]'
+    content: 'max-w-3xl max-h-[calc(100vh-6rem)] max-h-[calc(100dvh-6rem)] overflow-hidden flex flex-col min-h-0 z-[65] border-0 ring-0 shadow-none'
   }"
 >
 	    <template #content>
 	      <UCard
 	        :ui="{
-	          root: 'flex flex-col flex-1 min-h-0 overflow-hidden',
+	          root: 'flex flex-col flex-1 min-h-0 overflow-hidden border-0 ring-0 shadow-none',
 	          header: 'shrink-0',
 	          body: 'flex flex-col flex-1 min-h-0 overflow-hidden'
 	        }"

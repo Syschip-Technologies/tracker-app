@@ -8,6 +8,7 @@ Created: 2026-04-07 16:39
 - Restructure `/app/journal` so the default card treatment is neutral cards with right-aligned colored metadata dots in the header instead of fully tinted cards.
 - Move the current full-card color treatment behind a user setting named `Tint Journal Cards`, default off.
 - Replace the current mood-only journal model with a configurable system of **Statuses** (multi-series, single select per series) and **Tags** (multi-select labels), with user management in Settings.
+- Redesign the home journal surface as well so it can neatly display and edit all active status series, not just Mood.
 - Redesign `JournalModal` into a shorter, wider composer with:
   - compact date header
   - two equal columns for summary and status/tag input
@@ -56,7 +57,12 @@ Created: 2026-04-07 16:39
   - summary
   - long-form journal entry
   - media
-  - home quick-journal compatibility
+  - home journal compatibility
+- [ ] The home journal card is redesigned to support the active status model:
+  - all enabled status series are visible in a compact, readable layout
+  - each active series can be selected/changed directly from home
+  - the home card remains low-height and does not become a second full journal modal
+- [ ] Home journal save state and optimistic updates continue to work with the new status payload.
 - [ ] UI: verify in Playwright MCP (headed `1536×768`) on `/app/journal` that:
   - cards render with dots by default
   - setting toggle switches between dots and tint
@@ -75,7 +81,8 @@ Created: 2026-04-07 16:39
 5. Rebuild `JournalModal` into the new wide composer structure with separate summary and status/tag columns.
 6. Replace the journal body textarea with `UEditor` using markdown content and debounced autosave.
 7. Rework the media section into the new `Capture` panel while reusing the existing upload pipeline and keeping the add-media tile last.
-8. Update legacy consumers and compatibility surfaces so old mood-based flows still function during rollout.
+8. Redesign the home journal card so it can show and edit all enabled status series cleanly.
+9. Update legacy consumers and compatibility surfaces so the rollout stays coherent.
 
 ### Critical Notes
 
@@ -133,9 +140,9 @@ Created: 2026-04-07 16:39
     - `Work`, `Health`, `Family`, `Friends`, `Exercise`, `Win`, `Challenge`, `Travel`, `Reflection`
 
 - **Migration and compatibility**
-  - Existing legacy `color` must map to `Mood` automatically:
-    - `green` → `Mood: Great`
-    - `yellow` → `Mood: Okay`
+- Existing legacy `color` must map to `Mood` automatically:
+  - `green` → `Mood: Great`
+  - `yellow` → `Mood: Okay`
     - `red` → `Mood: Challenging`
     - `neutral` → no mood selected
   - Do not leave old entries half-migrated in the UI.
@@ -211,8 +218,13 @@ Created: 2026-04-07 16:39
     - centered plus icon
 
 - **Cross-surface constraints**
-  - Home quick journal remains **Mood-only** in this ticket.
-  - Do not upgrade home quick-journal to multi-series/tags in this ticket.
+  - Home journal must be upgraded in this ticket to support the active status series.
+  - Home should support **statuses only**, not full tag editing. Tags remain journal-modal/page level to avoid overloading the home surface.
+  - Home should display all enabled status series in a compact stacked control area below the summary field.
+  - Home control type should stay fast and low-friction:
+    - segmented chips for short 3-option series such as Mood / Energy / Focus / Social
+    - no dropdown menus on the home card
+  - If more than 3 status series are enabled, home shows the first 3 inline and an `Edit all` / `Add Details` path opens the full journal modal for the rest.
   - Existing journal search behavior should remain intact unless the new data shape requires additive indexing only.
 
 ### Commands and Recursive Development

@@ -335,11 +335,8 @@ const showTopStatusBorder = computed(() => (
 ));
 
 const topStatusBorderClass = computed(() => {
-  const tone = props.summary.sectionTone;
-  if (tone === 'success') return 'bg-[color:var(--habit-section-success-accent)]';
-  if (tone === 'warning') return 'bg-[color:var(--habit-topline-attention-accent)]';
-  if (tone === 'error') return 'bg-[color:var(--habit-section-error-accent)]';
-  return '';
+  if (props.summary.sectionKey !== 'due-today') return '';
+  return 'bg-[color:var(--habit-topline-attention-accent)]';
 });
 
 const titleTooltip = computed(() => {

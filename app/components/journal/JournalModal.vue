@@ -123,8 +123,8 @@ const slideshowActiveUrl = computed(() => {
 });
 
 const modalContentClass = computed(() => {
-  if (hasPhotos.value) return '!p-0 overflow-hidden sm:max-w-[64rem]';
-  return '!p-0 overflow-hidden';
+  if (hasPhotos.value) return '!p-0 overflow-hidden sm:max-w-[64rem] border-0 ring-0 shadow-none';
+  return '!p-0 overflow-hidden border-0 ring-0 shadow-none';
 });
 
 const uploadCounters = computed(() => {
@@ -1331,7 +1331,7 @@ onBeforeUnmount(() => {
             </template>
           </UPopover>
 
-          <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleClose">
+          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="handleClose">
             Done
           </UButton>
         </div>
@@ -1343,7 +1343,7 @@ onBeforeUnmount(() => {
     v-model:open="phoneDialogOpen"
     title="Upload from phone"
     description="Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates."
-    :ui="{ content: 'sm:max-w-lg' }"
+    :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
   >
     <template #body>
       <div class="space-y-4">
@@ -1381,7 +1381,7 @@ onBeforeUnmount(() => {
         </template>
 
         <div class="flex justify-end">
-          <UButton color="neutral" variant="soft" @click="phoneDialogOpen = false">
+          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="phoneDialogOpen = false">
             Close
           </UButton>
         </div>

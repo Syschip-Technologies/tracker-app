@@ -195,9 +195,21 @@ const oncePerDayDisabled = computed(() => !booleanOncePerDay.value && !canEnable
 		// Form state
 const title = ref('');
 const description = ref('');
-		type NumericInputModel = number | string | null;
+		type NumericInputModel = number | string;
 	const frequencyCount = ref<NumericInputModel>(1);
 	const frequencyInterval = ref<NumericInputModel>(1);
+const frequencyCountInput = computed<string>({
+  get: () => String(frequencyCount.value ?? ''),
+  set: (value) => {
+    frequencyCount.value = value;
+  }
+});
+const frequencyIntervalInput = computed<string>({
+  get: () => String(frequencyInterval.value ?? ''),
+  set: (value) => {
+    frequencyInterval.value = value;
+  }
+});
 	const frequencyUnit = ref<'day' | 'week' | 'month'>('day');
 const trackingMode = ref<'boolean' | 'measured'>('boolean');
 const booleanOncePerDay = ref(false);
@@ -993,10 +1005,10 @@ const isDuplicateTitleError = (error: any) =>
     size="lg"
     :title="isEditMode ? 'Edit Habit' : 'New Habit'"
     :description="isEditMode ? 'Update habit details and tracking settings.' : 'Create a habit and choose how progress should be tracked.'"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-2xl z-[90]' }"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-2xl z-[90] border-0 ring-0 shadow-none' }"
   >
     <template #content>
-      <UCard :ui="{ root: 'min-h-0 max-h-[calc(100dvh-4rem)] overflow-y-auto' }">
+      <UCard :ui="{ root: 'min-h-0 max-h-[calc(100dvh-4rem)] overflow-y-auto border-0 ring-0 shadow-none' }">
         <div class="space-y-4 tracking-tight">
           <!-- Header -->
           <div>
@@ -1117,7 +1129,7 @@ const isDuplicateTitleError = (error: any) =>
                       </template>
                         </USelectMenu>
                           <UInput
-                            v-model="frequencyCount"
+                            v-model="frequencyCountInput"
                             type="number"
                             size="md"
                             class="w-16 sm:w-20 shrink-0"
@@ -1134,7 +1146,7 @@ const isDuplicateTitleError = (error: any) =>
                       <span class="text-sm text-default font-medium shrink-0">{{ frequencyCountLabel }}</span>
                       <span class="text-sm text-default font-medium shrink-0">every</span>
                           <UInput
-                            v-model="frequencyInterval"
+                            v-model="frequencyIntervalInput"
                             type="number"
                             size="md"
                             class="w-16 sm:w-20 shrink-0"
@@ -1439,7 +1451,7 @@ const isDuplicateTitleError = (error: any) =>
 
             <!-- Actions -->
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
-              <UButton color="neutral" variant="ghost" size="md" :disabled="saving" @click="close">Cancel</UButton>
+              <UButton color="neutral" variant="outline" size="md" class="app-soft-secondary-action" :disabled="saving" @click="close">Cancel</UButton>
               <UButton
                 color="neutral"
                 variant="outline"

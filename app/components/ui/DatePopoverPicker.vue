@@ -67,8 +67,8 @@ const parseIsoToCalendarDate = (s: string | null | undefined) => {
   return new CalendarDate(y, m, d)
 }
 
-const calendarMax = computed(() => parseIsoToCalendarDate(props.max))
-const calendarMin = computed(() => parseIsoToCalendarDate(props.min))
+const calendarMax = computed<any>(() => parseIsoToCalendarDate(props.max) ?? undefined)
+const calendarMin = computed<any>(() => parseIsoToCalendarDate(props.min) ?? undefined)
 const nowCalendarDate = computed(() => {
   const d = new Date()
   return new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate())

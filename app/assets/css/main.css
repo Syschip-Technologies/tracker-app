@@ -66,6 +66,10 @@
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 17%, white 83%);
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
   --app-soft-primary-text: color-mix(in srgb, var(--ui-primary) 98%, white);
+  --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 72%, var(--ui-border) 28%);
+  --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 62%, var(--ui-border) 38%);
+  --app-soft-secondary-border: transparent;
+  --app-soft-secondary-text: var(--ui-text);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 58%, var(--light-palette-100) 42%);
   --habit-modal-flat-bg: color-mix(in srgb, white 18%, var(--light-palette-100) 82%);
   --habit-modal-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
@@ -347,6 +351,10 @@
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 50%, var(--ui-bg));
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));
   --app-soft-primary-text: var(--color-white);
+  --app-soft-secondary-bg: color-mix(in srgb, var(--ui-bg) 76%, var(--ui-color-neutral-700) 24%);
+  --app-soft-secondary-hover-bg: color-mix(in srgb, var(--ui-bg) 66%, var(--ui-color-neutral-700) 34%);
+  --app-soft-secondary-border: transparent;
+  --app-soft-secondary-text: var(--ui-text);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 72%, var(--ui-color-neutral-700) 28%);
   --habit-modal-flat-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --habit-modal-divider: color-mix(in srgb, white 12%, var(--ui-border) 88%);
@@ -1039,7 +1047,7 @@ body {
   background: var(--app-soft-primary-hover-bg) !important;
   color: var(--app-soft-primary-text) !important;
   box-shadow: none !important;
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .app-soft-primary-surface {
@@ -1047,6 +1055,29 @@ body {
   background: var(--app-soft-primary-bg);
   color: var(--app-soft-primary-text);
   box-shadow: none;
+}
+
+.app-soft-secondary-action {
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: var(--app-soft-secondary-border) !important;
+  background: var(--app-soft-secondary-bg) !important;
+  color: var(--app-soft-secondary-text) !important;
+  box-shadow: none !important;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease,
+    color 160ms ease !important;
+}
+
+.app-soft-secondary-action:hover,
+.app-soft-secondary-action:focus-visible {
+  border-color: var(--app-soft-secondary-border) !important;
+  background: var(--app-soft-secondary-hover-bg) !important;
+  color: var(--app-soft-secondary-text) !important;
+  box-shadow: none !important;
+  transform: none;
 }
 
 .home-primary-action {
