@@ -30,6 +30,7 @@ export const dayEntrySchema = z.object({
   completedHabits: z.array(habitIdSchema).default([]),
   mediaCount: z.number().int().nonnegative().default(0),
   mediaThumbUrl: z.string().min(1).optional().nullable(),
+  mediaThumbPreviewUrl: z.string().min(1).optional().nullable(),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema
 });

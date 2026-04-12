@@ -20,7 +20,7 @@ const metadataDotStyle = (item: JournalMetadataItem) => ({
 </script>
 
 <template>
-  <div v-if="items.length > 0" class="flex items-center justify-end gap-1.5">
+  <div v-if="items.length > 0" class="flex items-center justify-end gap-1">
     <UTooltip
       v-for="item in visibleItems"
       :key="item.id"
@@ -28,7 +28,7 @@ const metadataDotStyle = (item: JournalMetadataItem) => ({
       :content="{ side: 'top' }"
     >
       <span
-        class="inline-flex size-3.5 rounded-full border shadow-sm"
+        class="inline-flex size-2.5 rounded-full border shadow-sm"
         :style="metadataDotStyle(item)"
       />
     </UTooltip>
@@ -38,7 +38,7 @@ const metadataDotStyle = (item: JournalMetadataItem) => ({
       :text="overflowLabel"
       :content="{ side: 'top', align: 'end' }"
     >
-      <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-default/70 px-1.5 text-[10px] font-semibold text-muted">
+      <span class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-default/70 px-1 text-[9px] font-semibold text-muted">
         +{{ hiddenItems.length }}
       </span>
     </UTooltip>

@@ -2,9 +2,9 @@ import type { AppData, DayEntry } from '../../lib/domain/appData';
 import { mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
-const STORAGE_KEY_PREFIX = 'tracker.journal.v2';
-const STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v2';
-const STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v2';
+const STORAGE_KEY_PREFIX = 'tracker.journal.v3';
+const STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v3';
+const STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v3';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 type JournalMeta = {
@@ -143,6 +143,9 @@ export function useJournalData() {
         localStorage.removeItem('tracker.journal.v1');
         localStorage.removeItem('tracker.journal.last.v1');
         localStorage.removeItem('tracker.journal.range.v1');
+        localStorage.removeItem('tracker.journal.v2');
+        localStorage.removeItem('tracker.journal.last.v2');
+        localStorage.removeItem('tracker.journal.range.v2');
       } catch (err) {
         console.warn('[useJournalData] Failed to clear journal cache', err);
       }
