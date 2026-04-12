@@ -180,7 +180,10 @@ const photoCaptionText = computed(() => {
 });
 
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
-const bodySectionLabelClass = 'text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
+const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]';
+const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
+const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
+const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 
 const mediaFrameStyle = computed(() => {
   if (!hasMedia.value || mediaHeightPx.value == null) return undefined;
@@ -530,7 +533,7 @@ function toggleResurfacingContentVisibility() {
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
 
-  const exportRoot = cardShell.value?.querySelector('.home-dashboard-card') as HTMLElement | null;
+  const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null;
   if (!exportRoot) return;
 
   exportingCard.value = true;
@@ -592,10 +595,11 @@ watch(
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+        root: 'home-dashboard-card group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
         header: 'relative px-5 py-4 sm:px-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
+      data-resurface-export-root="true"
     >
       <template #header>
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -644,10 +648,21 @@ watch(
       </template>
 
       <article class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+        <div v-if="hasMedia" class="space-y-2 text-center">
+          <div :class="bodySectionLabelRowClass">
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+            <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+          </div>
+          <p v-if="photoCaptionKicker" class="text-[0.74rem] font-semibold uppercase tracking-[0.18em] text-muted">
+            {{ photoCaptionKicker }}
+          </p>
+        </div>
+
         <div
           v-if="hasMedia"
           ref="mediaFrame"
-          class="relative overflow-hidden rounded-[0.7rem] border-0 bg-[var(--home-panel-elevated-bg)]"
+          class="relative overflow-hidden rounded-sm border-0 bg-[var(--home-panel-elevated-bg)]"
           :style="mediaFrameStyle"
         >
           <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-end gap-2 p-3">
@@ -698,7 +713,7 @@ watch(
             <img
               :src="primaryMediaItem.originalUrl"
               alt=""
-              class="block h-full w-full rounded-[0.7rem] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              class="block h-full w-full rounded-sm object-cover transition-transform duration-300 group-hover:scale-[1.02]"
               loading="lazy"
               decoding="async"
               @load="handleMediaLoad(primaryMediaItem.mediaId, $event)"
@@ -714,14 +729,18 @@ watch(
           <div class="relative mx-auto max-w-full space-y-3 text-center">
             <div class="space-y-2 text-center">
               <div class="flex justify-center">
-                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-[var(--habit-mark-warning)]"/>
+                <UIcon name="i-noto:glowing-star" class="h-6 w-6 text-yellow-500"/>
               </div>
-              <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+              <div :class="bodySectionLabelRowClass">
+                <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+                <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+                <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+              </div>
             </div>
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
-                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:var(--resurface-accent-border)] bg-[color:var(--resurface-accent-surface)] p-4 shadow-[inset_0_1px_0_var(--resurface-accent-highlight)]">
+                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
                   <div class="text-center">
                     <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
@@ -735,7 +754,7 @@ watch(
 
               <p v-if="habitAchievementContext" class="mx-auto max-w-[24rem] text-[1.12rem] leading-[1.5] text-toned">
                 in your
-                <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:var(--resurface-accent-decoration)]">
+                <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
                   {{ habitAchievementContext }}
                 </span>
                 habit!
@@ -744,38 +763,26 @@ watch(
 
             <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
               <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
-                <span class="h-px w-7 bg-[color:var(--resurface-accent-rule)]" />
-                <span class="h-1.5 w-1.5 rounded-full bg-[color:var(--resurface-accent-dot)]" />
-                <span class="h-px w-7 bg-[color:var(--resurface-accent-rule)]" />
+                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
+                <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
+                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
               </div>
               <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-9 py-5">
-                  <svg
-                    class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-                    viewBox="-10 0 120 56"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <filter id="resurface-message-brush" x="-60%" y="-120%" width="220%" height="320%" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.52" numOctaves="2" seed="17" result="noise" />
-                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G" />
-                      </filter>
-                    </defs>
-                    <g filter="url(#resurface-message-brush)" transform="rotate(-4.6 50 28)">
-                      <rect
-                        x="-4"
-                        y="6"
-                        width="108"
-                        height="44"
-                        rx="21"
-                        style="fill: var(--resurface-accent-surface);"
-                      />
-                    </g>
-                  </svg>
-                  <p class="relative whitespace-nowrap px-6 text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-none tracking-[-0.005em] text-toned">
-                    {{ habitAchievementMessage }}
-                  </p>
+                <div class="relative inline-flex max-w-full items-center justify-center px-4 py-2">
+                  <div class="pointer-events-none absolute inset-x-[20%] top-1/2 h-[68%] -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_10%,transparent)] blur-2xl" />
+                  <div class="relative inline-flex max-w-full items-center gap-3 rounded-[1.15rem] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--resurface-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_89%,var(--resurface-accent)_8%)_100%)] px-4 py-2.5 shadow-[inset_0_1px_0_color-mix(in_srgb,white_16%,transparent),0_12px_18px_-20px_color-mix(in_srgb,var(--resurface-accent)_34%,transparent)] ring-1 ring-[color:color-mix(in_srgb,var(--resurface-accent)_10%,var(--ui-border))]">
+                    <span class="inline-flex items-center gap-1.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_36%,var(--ui-text-muted))]">
+                      <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                      <span class="h-px w-4 bg-current/65" />
+                    </span>
+                    <p class="relative whitespace-nowrap text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-none tracking-[-0.005em] text-toned">
+                      {{ habitAchievementMessage }}
+                    </p>
+                    <span class="inline-flex items-center gap-1.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_36%,var(--ui-text-muted))]">
+                      <span class="h-px w-4 bg-current/65" />
+                      <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -784,74 +791,61 @@ watch(
 
         <div
           v-else-if="hasMedia"
-          class="space-y-3 text-center"
+          class="space-y-2 text-center"
         >
-          <div class="text-center" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
-          <p v-if="photoCaptionKicker" class="text-[0.74rem] font-semibold uppercase tracking-[0.18em] text-muted">
-            {{ photoCaptionKicker }}
-          </p>
-          <p v-if="photoCaptionText" class="mx-auto max-w-[32rem] line-clamp-3 text-[1.14rem] font-light leading-[1.55] text-toned">
-            {{ photoCaptionText }}
-          </p>
-          <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
+          <div
+            v-if="photoCaptionText || supportingText"
+            class="mx-auto w-full rounded-sm bg-[radial-gradient(138%_126%_at_50%_14%,color-mix(in_srgb,var(--resurface-accent)_11%,var(--home-panel-elevated-bg))_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
+          >
+            <div class="space-y-2 py-1 text-center">
+              <p v-if="photoCaptionText" class="line-clamp-5 text-[1.02rem] leading-relaxed text-toned">
+                {{ photoCaptionText }}
+              </p>
+              <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
+            </div>
+          </div>
         </div>
 
         <div
           v-else-if="isStoryFeature"
-          class="py-1"
+          class="space-y-2.5 py-1 text-center"
         >
-          <div class="flex gap-4">
-            <div class="flex flex-col items-center pt-1">
-              <span class="h-2.5 w-2.5 rounded-full bg-[color:var(--resurface-accent-strong-dot)]" />
-              <span class="mt-2 h-full min-h-8 w-px bg-[color:var(--resurface-accent-line)]" />
-            </div>
-
-            <div class="min-w-0 space-y-3">
-              <div class="text-center md:text-left" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
-              <h3 class="line-clamp-2 font-display text-[1.45rem] leading-[1.18] tracking-[-0.02em] text-highlighted">{{ card.headline }}</h3>
-              <p v-if="bodyText" class="line-clamp-3 text-[1rem] leading-relaxed text-toned">{{ bodyText }}</p>
-              <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
-            </div>
+          <div :class="bodySectionLabelRowClass">
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+            <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
           </div>
+          <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
+          <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
+          <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
 
         <div
           v-else-if="isTextFeature"
-          class="relative py-1 [--journal-quote-size:2.35rem]"
+          class="space-y-2 py-1 text-center"
         >
-          <div class="pointer-events-none absolute left-2 top-4 font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">“</div>
-
-          <div class="relative space-y-3">
-            <div class="text-center" :class="bodySectionLabelClass">
-              {{ sourceTheme.label }}
-            </div>
-
-            <div
-              v-if="bodyText"
-              class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
-            >
-              <p class="line-clamp-6 text-justify">
-                {{ bodyText }}
-              </p>
-              <div class="pointer-events-none -mr-5 -mt-1 -mb-2 flex justify-end">
-                <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">”</span>
-              </div>
-            </div>
-            <h3
-              v-else-if="captionHeadline"
-              class="pl-8 pr-7 font-display text-[clamp(1.06rem,1.55vw,1.3rem)] leading-[1.42] tracking-[-0.015em] text-highlighted line-clamp-4"
-            >
-              {{ captionHeadline }}
-            </h3>
-
-            <p v-if="supportingText" class="line-clamp-2 pl-8 pr-7 text-sm text-muted">{{ supportingText }}</p>
+          <div :class="bodySectionLabelRowClass">
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+            <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
           </div>
+          <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">
+            {{ captionHeadline }}
+          </h3>
+          <p v-if="bodyText" class="line-clamp-5 text-[1.02rem] leading-relaxed text-toned">
+            {{ bodyText }}
+          </p>
+          <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
 
-        <div v-else class="space-y-3">
-          <div class="text-center md:text-left" :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
-          <h3 v-if="captionHeadline" class="line-clamp-2 font-display text-[1.32rem] leading-[1.25] tracking-[-0.02em] text-highlighted">{{ captionHeadline }}</h3>
-          <p v-if="bodyText" class="line-clamp-3 text-base font-light leading-relaxed text-toned">{{ bodyText }}</p>
+        <div v-else class="space-y-2 text-center">
+          <div :class="bodySectionLabelRowClass">
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+            <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
+            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+          </div>
+          <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
+          <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
           <p class="text-sm text-toned">{{ metaLine }}</p>
           <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
         </div>

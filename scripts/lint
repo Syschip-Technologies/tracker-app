@@ -10,5 +10,4 @@ fi
 
 # ESLint v9 treats args after a file/dir as additional patterns. Keep user-supplied
 # flags before the default target (.) so `pnpm -s lint -- --fix` works.
-exec pnpm -s exec eslint "${ARGS[@]}" .
-
+exec node ./node_modules/eslint/bin/eslint.js "${ARGS[@]}" .

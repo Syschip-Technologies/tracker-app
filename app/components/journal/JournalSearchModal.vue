@@ -82,7 +82,11 @@ const handleSelect = (date: string) => {
 </script>
 
 <template>
-  <UModal v-model:open="open" :close="false">
+  <UModal
+    v-model:open="open"
+    :close="false"
+    :ui="{ content: 'border-0 ring-0 shadow-none' }"
+  >
     <template #body>
       <div class="flex h-[520px] flex-col">
         <div class="flex items-center gap-2">
