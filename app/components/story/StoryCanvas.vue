@@ -443,6 +443,7 @@ const quickNavRightOffset = computed(() => {
   if (!rightPanelOpen.value) return '1rem';
   return `${Math.max(16, rightPanelWidthPx.value + 12)}px`;
 });
+const baseRailStrokeWidth = computed(() => ribbonModel.value.bandThickness + 4);
 const baseRailD = computed(() => {
   if (ribbonModel.value.routeEndY <= ribbonModel.value.routeStartY) return '';
   return `M ${centerlineX.value} ${ribbonModel.value.routeStartY} L ${centerlineX.value} ${ribbonModel.value.routeEndY}`;
@@ -585,8 +586,7 @@ const baseRailD = computed(() => {
             </template>
 
             <template v-else>
-              <div class="mx-auto flex w-[92px] flex-col items-center gap-2 py-3 text-center">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">{{ entry.dateKey }}</div>
+              <div class="mx-auto flex w-[92px] flex-col items-center py-3 text-center">
                 <div class="h-3 w-3 rounded-full border border-white/10 bg-white/5" />
               </div>
             </template>
@@ -611,7 +611,7 @@ const baseRailD = computed(() => {
         fill="none"
         stroke="color-mix(in_srgb,var(--ui-bg)_72%,black)"
         stroke-linecap="round"
-        stroke-width="13"
+        :stroke-width="baseRailStrokeWidth"
       />
       <path
         v-if="baseRailD"

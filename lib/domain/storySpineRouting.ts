@@ -94,7 +94,7 @@ type CenterPoint = {
 };
 
 const MAX_PHASE_PIPES = 3;
-const BAND_THICKNESS_PX = 9;
+const BAND_THICKNESS_PX = 13;
 const SAMPLE_STEP_PX = 7;
 const CLUSTER_SAMPLE_STEP_PX = 3;
 const CLUSTER_MERGE_THRESHOLD_PX = BAND_THICKNESS_PX * 4;
