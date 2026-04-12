@@ -1695,7 +1695,7 @@ onBeforeUnmount(() => {
     v-model:open="phoneDialogOpen"
     title="Upload from phone"
     description="Scan the QR code or open the link on your phone. Keep the desktop modal open for live updates."
-    :ui="{ content: 'sm:max-w-lg' }"
+    :ui="{ content: 'sm:max-w-lg border-0 ring-0 shadow-none' }"
   >
     <template #body>
       <div class="space-y-4">
@@ -1733,7 +1733,7 @@ onBeforeUnmount(() => {
         </template>
 
         <div class="flex justify-end">
-          <UButton color="neutral" variant="soft" @click="phoneDialogOpen = false">
+          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="phoneDialogOpen = false">
             Close
           </UButton>
         </div>

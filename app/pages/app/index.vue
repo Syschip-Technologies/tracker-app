@@ -14,6 +14,7 @@ const todayKey = [
   String(today.getMonth() + 1).padStart(2, '0'),
   String(today.getDate()).padStart(2, '0')
 ].join('-');
+const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
 
 const supabaseUser = useSupabaseUser();
 const {
@@ -103,18 +104,34 @@ const mobileHeaderDateLabel = computed(() => {
   }).format(date);
 });
 
-const safeColorKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'violet';
-
-const activePhaseStyle = computed(() => {
-  const key = homePayload.value?.activePhase?.colorKey;
-  if (!key) return {};
-  const safe = safeColorKey(key);
-  return {
-    background: `color-mix(in srgb, var(--ui-color-${safe}-500) var(--story-active-chip-fill-strength), var(--ui-card-bg))`,
-    color: `color-mix(in srgb, var(--ui-color-${safe}-500) var(--story-active-chip-text-strength), var(--ui-text))`,
-    borderColor: `color-mix(in srgb, var(--ui-color-${safe}-500) var(--story-active-chip-border-strength), transparent)`
-  };
-});
+const activePhaseHeaderStyle = computed(() => ({
+  background: colorMode.value === 'dark'
+    ? 'color-mix(in srgb, var(--ui-primary) 34%, var(--home-panel-elevated-bg))'
+    : `
+      radial-gradient(
+        158% 138% at 50% 22%,
+        color-mix(in srgb, var(--ui-primary) 20%, var(--home-panel-glass-top)) 0%,
+        color-mix(in srgb, var(--ui-primary) 11%, transparent) 44%,
+        transparent 78%
+      ),
+      radial-gradient(
+        136% 124% at 50% 34%,
+        color-mix(in srgb, var(--home-panel-glass-top) 82%, transparent) 0%,
+        color-mix(in srgb, var(--home-panel-glass-mid) 74%, transparent) 42%,
+        transparent 86%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--home-panel-glass-top) 36%, transparent) 0%,
+        color-mix(in srgb, var(--home-panel-glass-mid) 42%, transparent) 22%,
+        transparent 100%
+      ),
+      linear-gradient(180deg, color-mix(in srgb, var(--home-panel-bg) 98%, var(--home-panel-glass-bottom) 2%) 0%, var(--home-panel-bg) 100%)
+    `,
+  color: colorMode.value === 'dark'
+    ? 'color-mix(in srgb, white 92%, var(--ui-primary))'
+    : 'var(--ui-text)'
+}));
 
 const journalDayEntry = computed(() => getDay(todayKey));
 const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
@@ -563,10 +580,19 @@ const handleHabitDayOptimistic = () => {
     <div v-else class="mx-auto  space-y-1.5">
       <header class="flex-1 space-y-1.5">
         <div class="flex flex-col gap-2 pr-1 pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <div class="flex min-w-0 items-end">
+          <div class="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
             <h1 class="font-display text-[clamp(1.85rem,3.4vw,2.7rem)] leading-none tracking-tight text-highlighted">
               {{ greetingPhrase }}, {{ greetingName }}
             </h1>
+            <button
+              v-if="homePayload.activePhase"
+              type="button"
+              class="inline-flex h-9 items-center rounded-sm px-3.5 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-opacity hover:opacity-85"
+              :style="activePhaseHeaderStyle"
+              @click="goTo('/app/story')"
+            >
+              <span class="line-clamp-1">{{ homePayload.activePhase.title }}</span>
+            </button>
           </div>
           <div class="hidden min-w-[12.5rem] self-stretch text-right sm:flex">
             <div class="flex h-full w-full flex-col gap-1 items-end">
@@ -577,15 +603,6 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-          <button
-            v-if="homePayload.activePhase"
-            type="button"
-            class="inline-flex h-9 items-center rounded-full border px-4 text-xs font-semibold tracking-wide transition-opacity hover:opacity-80"
-            :style="activePhaseStyle"
-            @click="goTo('/app/story')"
-          >
-            {{ homePayload.activePhase.title }}
-          </button>
           <span class="text-sm text-toned sm:hidden">{{ headerWeekdayLabel }}, {{ mobileHeaderDateLabel }}</span>
         </div>
       </header>

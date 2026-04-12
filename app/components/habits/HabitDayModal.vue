@@ -576,11 +576,11 @@ async function confirm() {
     :dismissible="true"
     :title="habitTitle"
     :description="modalDescription"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90]' }"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90] border-0 ring-0 shadow-none' }"
     @update:open="emit('update:open', $event)"
   >
 	    <template #content>
-	      <UCard :ui="{ body: 'p-5 sm:p-6 space-y-5' }">
+	      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
 	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">
@@ -777,7 +777,7 @@ async function confirm() {
 	        </div>
 
 	        <div class="flex items-center justify-end gap-2 pt-3">
-	          <UButton color="neutral" variant="ghost" :disabled="saving" @click="reset">
+	          <UButton color="neutral" variant="outline" class="app-soft-secondary-action" :disabled="saving" @click="reset">
 	            Reset
 	          </UButton>
 	          <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="confirm">
