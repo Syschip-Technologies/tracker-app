@@ -37,7 +37,7 @@ const summary = ref('');
 const journalEntry = ref('');
 const statusSelections = ref<JournalStatusSelections>({});
 const tagIds = ref<string[]>([]);
-const activePanel = ref<'journal' | 'capture' | null>(null);
+const activePanel = ref<'journal' | 'memories' | null>(null);
 const tagSearch = ref('');
 const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
@@ -162,22 +162,33 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl sm:max-w-[48rem] ${
-    panelExpanded.value ? 'max-h-[calc(100dvh-1.25rem)]' : 'max-h-[85vh]'
+  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-200 ${
+    panelExpanded.value
+      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[74rem]'
+      : 'max-h-[85vh] sm:max-w-[42rem]'
   }`
 ));
-const modalViewportClass = computed(() => (
+const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
+const modalShellClass = computed(() => (
   panelExpanded.value
-    ? 'flex min-h-0 flex-1 overflow-hidden'
-    : 'max-h-[85vh] overflow-x-hidden overflow-y-auto'
+    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[23rem_minmax(0,1fr)]'
+    : 'flex min-h-0 flex-1 flex-col'
 ));
-const modalBodyClass = computed(() => (
+const corePaneClass = computed(() => (
   panelExpanded.value
-    ? 'flex min-h-0 flex-1 flex-col space-y-4 px-4 py-5 sm:px-5 sm:py-6'
-    : 'space-y-2.5 px-4 py-3.5 sm:px-5'
+    ? 'flex min-h-0 flex-col border-b border-default/60 bg-[color:var(--habit-modal-flat-bg)] md:border-b-0 md:border-r'
+    : 'flex min-h-0 flex-1 flex-col bg-[color:var(--habit-modal-flat-bg)]'
 ));
-const expandedPanelClass = computed(() => (
-  'flex min-h-0 flex-1 overflow-hidden rounded-lg border border-default/70 bg-default/95 shadow-sm'
+const coreBodyClass = computed(() => (
+  panelExpanded.value
+    ? 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-5 sm:py-5'
+    : 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3.5 sm:px-5'
+));
+const extensionPaneClass = computed(() => (
+  'flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_88%,var(--ui-primary)_12%)]'
+));
+const extensionPanelClass = computed(() => (
+  'flex min-h-0 flex-1 flex-col overflow-hidden border-t border-primary/10 bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_92%,var(--ui-primary)_8%)] md:border-t-0 md:border-l border-default/40'
 ));
 const captureGridColumns = computed<3 | 4>(() => mediaItems.value.length > 3 ? 4 : 3);
 const captureGridClass = computed(() => (
@@ -345,8 +356,12 @@ const statusOptionForSeries = (seriesId: string) => (
   findJournalStatusOption(enabledStatusSeries.value, seriesId, statusSelections.value[seriesId])
 );
 
-const togglePanel = (panel: 'journal' | 'capture') => {
+const togglePanel = (panel: 'journal' | 'memories') => {
   activePanel.value = activePanel.value === panel ? null : panel;
+};
+
+const activatePanel = (panel: 'journal' | 'memories') => {
+  activePanel.value = panel;
 };
 
 const updateTagSearch = (value: string) => {
@@ -1074,6 +1089,10 @@ const handleClose = () => {
   emit('close');
 };
 
+const handleDone = () => {
+  handleClose();
+};
+
 watch(
   () => authUserId.value,
   (uid) => {
@@ -1265,387 +1284,402 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div :class="modalBodyClass">
-          <section class="grid gap-2.5 border-b border-default/60 pb-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <div class="space-y-2 rounded-lg border border-default/70 bg-default/95 p-3 shadow-sm">
-              <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
-              <UTextarea
-                v-model="summary"
-                placeholder="What defined the day?"
-                :rows="3"
-                autoresize
-                autofocus
-                class="w-full"
-                :ui="{ base: 'min-h-[4.75rem] rounded-md border-default/70 bg-default px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0' }"
-              />
-            </div>
+        <div :class="modalShellClass">
+          <div :class="corePaneClass">
+            <div :class="coreBodyClass">
+              <section class="space-y-3">
+                <div class="space-y-2 rounded-lg border border-default/70 bg-default/95 p-3 shadow-sm">
+                  <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
+                  <UTextarea
+                    v-model="summary"
+                    placeholder="What defined the day?"
+                    :rows="3"
+                    autoresize
+                    autofocus
+                    class="w-full"
+                    :ui="{ base: 'min-h-[4.9rem] rounded-md border-default/70 bg-default px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0' }"
+                  />
+                </div>
 
-            <div class="space-y-2.5 rounded-lg border border-default/70 bg-muted/20 p-3 shadow-sm">
-              <div v-if="enabledStatusSeries.length > 0" class="space-y-2">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
-                <div class="grid gap-2" :class="statusGridClass">
-                  <div
-                    v-for="series in enabledStatusSeries"
-                    :key="series.id"
-                    class="min-w-0"
-                  >
-                    <USelect
-                      :model-value="statusSelections[series.id] ?? undefined"
-                      :items="statusOptionsForSeries(series)"
-                      value-key="value"
-                      label-key="label"
-                      :placeholder="series.label"
-                      size="sm"
-                      variant="outline"
-                      color="neutral"
-                      class="w-full min-w-[8.5rem]"
-                      :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
-                      :ui="{
-                        base: 'w-full rounded-full border border-transparent bg-transparent shadow-none',
-                        value: 'truncate text-sm font-medium',
-                        item: 'min-h-8',
-                        itemLabel: 'flex items-center gap-2 text-sm'
-                      }"
-                      :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
-                      @update:model-value="selectStatus(series.id, $event)"
-                    >
-                      <template #default>
-                        <span class="flex min-w-0 items-center gap-2 truncate">
-                          <template v-if="statusOptionForSeries(series.id)">
-                            <span
-                              class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                              :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
-                            />
-                            <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
+                <div class="space-y-2.5 rounded-lg border border-default/70 bg-muted/20 p-3 shadow-sm">
+                  <div v-if="enabledStatusSeries.length > 0" class="space-y-2">
+                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
+                    <div class="grid gap-2" :class="statusGridClass">
+                      <div
+                        v-for="series in enabledStatusSeries"
+                        :key="series.id"
+                        class="min-w-0"
+                      >
+                        <USelect
+                          :model-value="statusSelections[series.id] ?? undefined"
+                          :items="statusOptionsForSeries(series)"
+                          value-key="value"
+                          label-key="label"
+                          :placeholder="series.label"
+                          size="sm"
+                          variant="outline"
+                          color="neutral"
+                          class="w-full min-w-[8.5rem]"
+                          :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
+                          :ui="{
+                            base: 'w-full rounded-full border border-transparent bg-transparent shadow-none',
+                            value: 'truncate text-sm font-medium',
+                            item: 'min-h-8',
+                            itemLabel: 'flex items-center gap-2 text-sm'
+                          }"
+                          :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
+                          @update:model-value="selectStatus(series.id, $event)"
+                        >
+                          <template #default>
+                            <span class="flex min-w-0 items-center gap-2 truncate">
+                              <template v-if="statusOptionForSeries(series.id)">
+                                <span
+                                  class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                  :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
+                                />
+                                <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
+                              </template>
+                              <span v-else class="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ series.label }}</span>
+                            </span>
                           </template>
-                          <span v-else class="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ series.label }}</span>
-                        </span>
-                      </template>
-                      <template #item-label="{ item }">
-                        <span v-if="item.type !== 'separator'" class="flex items-center gap-2">
-                          <span
-                            v-if="item.swatch"
-                            class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                            :style="journalDotStyle(item.swatch)"
-                          />
-                          <span>{{ item.label }}</span>
-                        </span>
-                      </template>
-                    </USelect>
+                          <template #item-label="{ item }">
+                            <span v-if="item.type !== 'separator'" class="flex items-center gap-2">
+                              <span
+                                v-if="item.swatch"
+                                class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                :style="journalDotStyle(item.swatch)"
+                              />
+                              <span>{{ item.label }}</span>
+                            </span>
+                          </template>
+                        </USelect>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="tagMenuItems.length > 0" class="space-y-2">
+                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
+
+                    <div ref="tagPickerEl" class="relative space-y-2">
+                      <div class="relative">
+                        <UInput
+                          :model-value="tagSearch"
+                          placeholder="Find or choose tags"
+                          color="neutral"
+                          variant="outline"
+                          size="sm"
+                          class="w-full"
+                          :ui="{ base: 'min-h-9 rounded-md border-default/70 bg-default/95 pr-10 shadow-none' }"
+                          @focus="tagPickerOpen = true"
+                          @update:model-value="updateTagSearch(String($event ?? ''))"
+                          @keydown="handleTagInputKeydown"
+                        />
+
+                        <button
+                          type="button"
+                          class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default"
+                          :aria-expanded="tagPickerOpen"
+                          aria-label="Toggle tag suggestions"
+                          @click="tagPickerOpen = !tagPickerOpen"
+                        >
+                          <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div
+                        v-if="tagPickerOpen"
+                        class="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
+                      >
+                        <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
+                          <button
+                            v-for="tag in filteredTagMenuItems"
+                            :key="tag.id"
+                            type="button"
+                            class="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+                            :style="tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : undefined"
+                            @mousedown.prevent
+                            @click="toggleTagSelection(tag.id)"
+                          >
+                            <span class="flex min-w-0 items-center gap-2">
+                              <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+                              <span class="truncate">{{ tag.label }}</span>
+                            </span>
+                            <UIcon
+                              v-if="tagIds.includes(tag.id)"
+                              name="i-lucide-check"
+                              class="h-4 w-4 text-primary"
+                            />
+                          </button>
+                        </div>
+                        <div v-else class="px-3 py-2 text-sm text-muted">
+                          No matching tags.
+                        </div>
+                      </div>
+
+                      <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="tag in selectedTagItems"
+                          :key="tag.id"
+                          type="button"
+                          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
+                          :style="journalSelectedStyle(tag.swatch)"
+                          @click="toggleTagSelection(tag.id)"
+                        >
+                          <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+                          <span>{{ tag.label }}</span>
+                          <UIcon name="i-lucide-x" class="h-3 w-3 text-muted" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
+              </section>
+
+              <section class="mt-auto flex items-center gap-2 border-t border-default/60 pt-3">
+                <button
+                  type="button"
+                  class="inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  :class="activePanel === 'journal' ? 'bg-primary/10 text-primary' : 'text-default hover:bg-muted/20'"
+                  @click="togglePanel('journal')"
+                >
+                  <span>Journal</span>
+                  <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  class="inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  :class="activePanel === 'memories' ? 'bg-primary/10 text-primary' : 'text-default hover:bg-muted/20'"
+                  @click="togglePanel('memories')"
+                >
+                  <span>Memories</span>
+                  <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
+                </button>
+
+                <div class="h-5 w-px bg-default/70" />
+
+                <button
+                  type="button"
+                  class="inline-flex h-10 items-center rounded-full px-3 text-sm font-semibold text-default transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  @click="handleDone"
+                >
+                  Done
+                </button>
+              </section>
+            </div>
+          </div>
+
+          <div v-if="panelExpanded" :class="extensionPaneClass">
+            <div class="flex items-center justify-between gap-3 border-b border-primary/10 px-4 py-3 sm:px-5">
+              <div class="inline-flex items-center gap-1 rounded-full border border-primary/10 bg-white/55 p-1 dark:bg-black/10">
+                <button
+                  type="button"
+                  class="inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  :class="activePanel === 'journal' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
+                  @click="activatePanel('journal')"
+                >
+                  <span>Journal</span>
+                  <span
+                    v-if="hasJournalContent"
+                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-primary"
+                  >
+                    <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  class="inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  :class="activePanel === 'memories' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
+                  @click="activatePanel('memories')"
+                >
+                  <span>Memories</span>
+                  <span
+                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
+                    :class="activePanel === 'memories' || expectedMediaCount > 0 ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                  >
+                    {{ expectedMediaCount }}
+                  </span>
+                </button>
               </div>
 
-              <div v-if="tagMenuItems.length > 0" class="space-y-2">
-                <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
+              <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close workspace panel" @click="activePanel = null" />
+            </div>
 
-                <div ref="tagPickerEl" class="relative space-y-2">
-                  <div class="relative">
-                    <UInput
-                      :model-value="tagSearch"
-                      placeholder="Find or choose tags"
-                      color="neutral"
-                      variant="outline"
-                      size="sm"
-                      class="w-full"
-                      :ui="{ base: 'min-h-9 rounded-md border-default/70 bg-default/95 pr-10 shadow-none' }"
-                      @focus="tagPickerOpen = true"
-                      @update:model-value="updateTagSearch(String($event ?? ''))"
-                      @keydown="handleTagInputKeydown"
-                    />
+            <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
+              <ClientOnly>
+                <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  <UEditor
+                    v-slot="{ editor }"
+                    v-model="journalEntry"
+                    content-type="markdown"
+                    :placeholder="{ placeholder: 'Write more...', mode: 'firstLine' }"
+                    class="flex min-h-0 flex-1 flex-col"
+                    :ui="{
+                      root: 'flex min-h-0 flex-1 flex-col',
+                      content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
+                      base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
+                    }"
+                  >
+                    <div class="border-b border-primary/10 bg-white/35 px-4 py-3 sm:px-5 dark:bg-black/10">
+                      <div class="mx-auto flex w-full max-w-[43rem] justify-center">
+                        <UEditorToolbar
+                          :editor="editor"
+                          :items="editorToolbarItems"
+                          size="sm"
+                          variant="ghost"
+                          active-variant="soft"
+                          :ui="{
+                            root: 'w-full bg-transparent',
+                            base: 'flex-wrap items-center justify-center gap-2',
+                            group: 'items-center gap-1',
+                            separator: 'mx-1 h-5 bg-default/50'
+                          }"
+                        />
+                      </div>
+                    </div>
+                  </UEditor>
+                </div>
+                <template #fallback>
+                  <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-lg" />
+                </template>
+              </ClientOnly>
+            </section>
 
-                    <button
-                      type="button"
-                      class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default"
-                      :aria-expanded="tagPickerOpen"
-                      aria-label="Toggle tag suggestions"
-                      @click="tagPickerOpen = !tagPickerOpen"
-                    >
-                      <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
-                    </button>
+            <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
+              <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
+                <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
+
+                <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default/90 p-3">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="text-sm font-medium text-default">{{ uploadSummaryText }}</div>
+                    <div class="flex items-center gap-2">
+                      <UButton
+                        v-if="uploadCounters.failed > 0"
+                        size="xs"
+                        color="neutral"
+                        variant="soft"
+                        icon="i-lucide-rotate-cw"
+                        @click="retryFailedUploads"
+                      >
+                        Retry
+                      </UButton>
+                      <UButton
+                        v-if="uploadCounters.done > 0"
+                        size="xs"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-lucide-check-check"
+                        @click="dismissCompletedUploads"
+                      >
+                        Clear
+                      </UButton>
+                    </div>
                   </div>
 
-                  <div
-                    v-if="tagPickerOpen"
-                    class="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
-                  >
-                    <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
+                  <UProgress :value="uploadOverallProgress" />
+
+                  <div class="space-y-2 max-h-52 overflow-auto pr-1">
+                    <div v-for="u in uploadItems" :key="u.localId" class="rounded-md border border-default bg-muted/10 p-2.5">
+                      <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="truncate text-sm text-default">{{ u.originalName }}</div>
+                          <div class="text-xs text-muted">{{ uploadStatusLabel(u) }}</div>
+                        </div>
+                        <UBadge :color="uploadStatusColor(u)" variant="soft">{{ u.status }}</UBadge>
+                      </div>
+
+                      <div v-if="u.status !== 'queued' && u.status !== 'preparing'" class="mt-2">
+                        <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
+                      </div>
+
+                      <div v-if="u.error" class="mt-2 text-xs text-red-500">{{ u.error }}</div>
+                      <div v-if="u.status === 'failed'" class="mt-2">
+                        <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" @click="retryUpload(u)">
+                          Retry
+                        </UButton>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
+                  <div class="text-xs text-muted">Loading photos…</div>
+                  <div class="grid grid-cols-3 gap-3">
+                    <div
+                      v-for="index in photoSkeletonCount"
+                      :key="`photo-skeleton-${index}`"
+                      class="app-skeleton app-skeleton-card aspect-[0.95] rounded-md"
+                    />
+                  </div>
+                </div>
+                <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
+
+                <div class="min-h-0 flex-1" :class="captureGridWrapClass">
+                  <div class="grid gap-3" :class="captureGridClass">
+                    <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
                       <button
-                        v-for="tag in filteredTagMenuItems"
-                        :key="tag.id"
                         type="button"
-                        class="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
-                        :style="tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : undefined"
-                        @mousedown.prevent
-                        @click="toggleTagSelection(tag.id)"
+                        class="relative w-full overflow-hidden rounded-md border border-default bg-default"
+                        :class="captureTileAspectClass"
+                        @click="openSlideshow(index)"
                       >
-                        <span class="flex min-w-0 items-center gap-2">
-                          <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
-                          <span class="truncate">{{ tag.label }}</span>
-                        </span>
-                        <UIcon
-                          v-if="tagIds.includes(tag.id)"
-                          name="i-lucide-check"
-                          class="h-4 w-4 text-primary"
-                        />
+                        <img
+                          :src="withCacheVersion(m.thumbUrl, m.createdAt)"
+                          alt=""
+                          class="h-full w-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                          :fetchpriority="index < 4 ? 'high' : 'auto'"
+                        >
+                      </button>
+
+                      <button
+                        type="button"
+                        class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
+                        :aria-label="`Remove photo ${index + 1}`"
+                        @click.stop="removeMedia(m.id)"
+                      >
+                        <UIcon name="i-lucide-x" class="h-4 w-4" />
                       </button>
                     </div>
-                    <div v-else class="px-3 py-2 text-sm text-muted">
-                      No matching tags.
-                    </div>
-                  </div>
 
-                  <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
-                    <button
-                      v-for="tag in selectedTagItems"
-                      :key="tag.id"
-                      type="button"
-                      class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
-                      :style="journalSelectedStyle(tag.swatch)"
-                      @click="toggleTagSelection(tag.id)"
+                    <div
+                      class="relative overflow-hidden rounded-md border border-primary/20 bg-primary/10 text-primary"
+                      :class="captureTileAspectClass"
                     >
-                      <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
-                      <span>{{ tag.label }}</span>
-                      <UIcon name="i-lucide-x" class="h-3 w-3 text-muted" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+                      <div class="pointer-events-none absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-primary/20" />
+                      <div class="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 bg-[color:var(--habit-modal-flat-bg)] px-3 py-2 text-primary">
+                        <UIcon name="i-lucide-plus" class="h-6 w-6" />
+                      </div>
 
-          <section class="overflow-hidden rounded-lg border border-default/70 bg-muted/12 shadow-sm">
-            <div class="grid grid-cols-2 divide-x divide-default">
-              <button
-                type="button"
-                class="flex h-16 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                :class="activePanel === 'journal'
-                  ? 'bg-primary/6 text-default'
-                  : 'bg-transparent text-default hover:bg-muted/20'"
-                @click="togglePanel('journal')"
-              >
-                <span class="flex items-center gap-3">
-                  <UIcon
-                    name="i-lucide-pen-line"
-                    class="h-4 w-4 shrink-0"
-                    :class="activePanel === 'journal' ? 'text-primary' : 'text-muted'"
-                  />
-                  <span class="block text-sm font-semibold">Journal</span>
-                </span>
-                <span
-                  v-if="hasJournalContent"
-                  class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold"
-                  :class="activePanel === 'journal'
-                    ? 'border-primary/20 bg-primary/10 text-primary'
-                    : 'border-primary/30 bg-primary/12 text-primary'"
-                >
-                  <UIcon name="i-lucide-file-text" class="h-3.5 w-3.5" />
-                </span>
-              </button>
+                      <div class="grid h-full grid-cols-2">
+                        <button
+                          type="button"
+                          class="flex h-full flex-col justify-end gap-2 px-4 pb-4 pr-7 text-left transition-colors hover:bg-primary/6 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
+                          :disabled="!canUpload"
+                          @click="openAddPhotosFromPhone"
+                        >
+                          <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary/70" />
+                          <span class="text-xs font-semibold text-primary">From Phone</span>
+                        </button>
 
-              <button
-                type="button"
-                class="flex h-16 items-center justify-between px-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                :class="activePanel === 'capture'
-                  ? 'bg-primary/6 text-default'
-                  : 'bg-transparent text-default hover:bg-muted/20'"
-                @click="togglePanel('capture')"
-              >
-                <span class="flex items-center gap-3">
-                  <UIcon
-                    name="i-lucide-images"
-                    class="h-4 w-4 shrink-0"
-                    :class="activePanel === 'capture' ? 'text-primary' : 'text-muted'"
-                  />
-                  <span class="block text-sm font-semibold">Capture</span>
-                </span>
-                <span
-                  class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold"
-                  :class="activePanel === 'capture'
-                    ? 'border-primary/20 bg-primary/10 text-primary'
-                    : expectedMediaCount > 0
-                      ? 'border-primary/35 bg-primary/12 text-primary'
-                      : 'border-default/80 text-muted'"
-                >
-                  <span>{{ expectedMediaCount > 0 ? expectedMediaCount : 0 }}</span>
-                </span>
-              </button>
-            </div>
-          </section>
-
-          <section v-if="activePanel === 'journal'" :class="expandedPanelClass">
-            <ClientOnly>
-              <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--habit-modal-flat-bg)]">
-                <UEditor
-                  v-slot="{ editor }"
-                  v-model="journalEntry"
-                  content-type="markdown"
-                  :placeholder="{ placeholder: 'Write more...', mode: 'firstLine' }"
-                  class="flex min-h-0 flex-1 flex-col"
-                  :ui="{
-                    root: 'flex min-h-0 flex-1 flex-col',
-                    content: 'min-h-0 flex-1 overflow-hidden bg-transparent',
-                    base: 'mx-auto h-full w-full max-w-[42rem] overflow-y-auto px-5 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5 sm:px-6'
-                  }"
-                >
-                  <div class="border-b border-default/60 bg-muted/35 px-4 py-3.5 sm:px-5">
-                    <div class="mx-auto flex w-full max-w-[42rem] justify-center">
-                      <UEditorToolbar
-                        :editor="editor"
-                        :items="editorToolbarItems"
-                        size="sm"
-                        variant="ghost"
-                        active-variant="soft"
-                        :ui="{
-                          root: 'w-full bg-transparent',
-                          base: 'flex-wrap items-center justify-center gap-2',
-                          group: 'items-center gap-1',
-                          separator: 'mx-1 h-5 bg-default/60'
-                        }"
-                      />
+                        <button
+                          type="button"
+                          class="flex h-full flex-col items-end justify-end gap-2 px-4 pb-4 pl-7 text-right transition-colors hover:bg-primary/6 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
+                          :disabled="!canUpload"
+                          @click="openAddPhotosFromComputer"
+                        >
+                          <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary/70" />
+                          <span class="text-xs font-semibold text-primary">From Computer</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </UEditor>
-              </div>
-              <template #fallback>
-                <div class="app-skeleton app-skeleton-card min-h-0 flex-1 rounded-lg" />
-              </template>
-            </ClientOnly>
-          </section>
-
-          <section v-else-if="activePanel === 'capture'" :class="expandedPanelClass">
-            <div class="flex min-h-0 flex-1 flex-col space-y-4 bg-[color:var(--habit-modal-flat-bg)] p-4 sm:p-5">
-            <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
-
-            <div v-if="uploadItems.length > 0" class="space-y-3 rounded-md border border-default bg-default p-3">
-              <div class="flex items-center justify-between gap-3">
-                <div class="text-sm font-medium text-default">{{ uploadSummaryText }}</div>
-                <div class="flex items-center gap-2">
-                  <UButton
-                    v-if="uploadCounters.failed > 0"
-                    size="xs"
-                    color="neutral"
-                    variant="soft"
-                    icon="i-lucide-rotate-cw"
-                    @click="retryFailedUploads"
-                  >
-                    Retry
-                  </UButton>
-                  <UButton
-                    v-if="uploadCounters.done > 0"
-                    size="xs"
-                    color="neutral"
-                    variant="ghost"
-                    icon="i-lucide-check-check"
-                    @click="dismissCompletedUploads"
-                  >
-                    Clear
-                  </UButton>
                 </div>
               </div>
-
-              <UProgress :value="uploadOverallProgress" />
-
-              <div class="space-y-2 max-h-52 overflow-auto pr-1">
-                <div v-for="u in uploadItems" :key="u.localId" class="rounded-md border border-default bg-muted/10 p-2.5">
-                  <div class="flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                      <div class="truncate text-sm text-default">{{ u.originalName }}</div>
-                      <div class="text-xs text-muted">{{ uploadStatusLabel(u) }}</div>
-                    </div>
-                    <UBadge :color="uploadStatusColor(u)" variant="soft">{{ u.status }}</UBadge>
-                  </div>
-
-                  <div v-if="u.status !== 'queued' && u.status !== 'preparing'" class="mt-2">
-                    <UProgress :value="Math.round((u.progressOriginal + u.progressThumb) / 2)" />
-                  </div>
-
-                  <div v-if="u.error" class="mt-2 text-xs text-red-500">{{ u.error }}</div>
-                  <div v-if="u.status === 'failed'" class="mt-2">
-                    <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-refresh-cw" @click="retryUpload(u)">
-                      Retry
-                    </UButton>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
-              <div class="text-xs text-muted">Loading photos…</div>
-              <div class="grid grid-cols-3 gap-3">
-                <div
-                  v-for="index in photoSkeletonCount"
-                  :key="`photo-skeleton-${index}`"
-                  class="app-skeleton app-skeleton-card aspect-[0.95] rounded-md"
-                />
-              </div>
-            </div>
-            <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
-
-            <div class="min-h-0 flex-1" :class="captureGridWrapClass">
-              <div class="grid gap-3" :class="captureGridClass">
-              <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
-                <button
-                  type="button"
-                  class="relative w-full overflow-hidden rounded-md border border-default bg-default"
-                  :class="captureTileAspectClass"
-                  @click="openSlideshow(index)"
-                >
-                  <img
-                    :src="withCacheVersion(m.thumbUrl, m.createdAt)"
-                    alt=""
-                    class="h-full w-full object-cover"
-                    loading="lazy"
-                    decoding="async"
-                    :fetchpriority="index < 4 ? 'high' : 'auto'"
-                  >
-                </button>
-
-                <button
-                  type="button"
-                  class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
-                  :aria-label="`Remove photo ${index + 1}`"
-                  @click.stop="removeMedia(m.id)"
-                >
-                  <UIcon name="i-lucide-x" class="h-4 w-4" />
-                </button>
-              </div>
-
-              <div
-                class="relative overflow-hidden rounded-md border border-primary/20 bg-primary/10 text-primary"
-                :class="captureTileAspectClass"
-              >
-                <div class="pointer-events-none absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-primary/20" />
-                <div class="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 bg-[color:var(--habit-modal-flat-bg)] px-3 py-2 text-primary">
-                  <UIcon name="i-lucide-plus" class="h-6 w-6" />
-                </div>
-
-                <div class="grid h-full grid-cols-2">
-                  <button
-                    type="button"
-                    class="flex h-full flex-col justify-end gap-2 px-4 pb-4 pr-7 text-left transition-colors hover:bg-primary/6 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
-                    :disabled="!canUpload"
-                    @click="openAddPhotosFromPhone"
-                  >
-                    <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary/70" />
-                    <span class="text-xs font-semibold text-primary">From Phone</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    class="flex h-full flex-col items-end justify-end gap-2 px-4 pb-4 pl-7 text-right transition-colors hover:bg-primary/6 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-55"
-                    :disabled="!canUpload"
-                    @click="openAddPhotosFromComputer"
-                  >
-                    <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary/70" />
-                    <span class="text-xs font-semibold text-primary">From Computer</span>
-                  </button>
-                </div>
-              </div>
-              </div>
-            </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
       </div>
     </template>
