@@ -149,12 +149,7 @@ const filteredTagMenuItems = computed(() => {
   return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
 });
 const panelExpanded = computed(() => activePanel.value !== null);
-const statusGridClass = computed(() => {
-  const count = enabledStatusSeries.value.length;
-  if (count >= 3) return 'grid-cols-3';
-  if (count === 2) return 'grid-cols-2';
-  return 'grid-cols-1';
-});
+const hasStatusSeries = computed(() => enabledStatusSeries.value.length > 0);
 const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaCount.value || 3)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
 const slideshowActiveUrl = computed(() => {
@@ -163,16 +158,16 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-200 ${
+  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
     panelExpanded.value
-      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[72rem]'
-      : 'max-h-[85vh] sm:max-w-[26.5rem]'
+      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[70rem]'
+      : 'max-h-[calc(100dvh-2rem)] sm:max-w-[24.75rem]'
   }`
 ));
 const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
 const modalShellClass = computed(() => (
   panelExpanded.value
-    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[26.5rem_minmax(0,1fr)]'
+    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[24.75rem_minmax(0,1fr)]'
     : 'flex min-h-0 flex-1 flex-col'
 ));
 const corePaneClass = computed(() => (
@@ -1301,11 +1296,24 @@ onBeforeUnmount(() => {
 
             <div :class="coreBodyClass">
               <section class="space-y-3">
+                <div class="space-y-2 rounded-lg bg-default/95 p-3">
+                  <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
+                  <UTextarea
+                    v-model="summary"
+                    placeholder="What defined the day?"
+                    :rows="5"
+                    autoresize
+                    autofocus
+                    class="w-full"
+                    :ui="{ base: 'min-h-[7.25rem] rounded-md border-transparent !ring-0 bg-[color:var(--habit-modal-flat-bg)] px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                  />
+                </div>
+
                 <div class="rounded-lg bg-default/95 p-3">
-                  <div class="grid gap-3 md:grid-cols-2">
-                    <div v-if="enabledStatusSeries.length > 0" class="space-y-2">
+                  <div class="grid gap-3" :class="hasStatusSeries ? 'md:grid-cols-2' : 'grid-cols-1'">
+                    <div v-if="hasStatusSeries" class="flex min-h-[8.75rem] flex-col rounded-md bg-[color:var(--habit-modal-flat-bg)] p-3">
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
-                      <div class="grid gap-2">
+                      <div class="mt-3 grid gap-2">
                         <div
                           v-for="series in enabledStatusSeries"
                           :key="series.id"
@@ -1323,7 +1331,7 @@ onBeforeUnmount(() => {
                             class="w-full min-w-[8.5rem]"
                             :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             :ui="{
-                              base: 'w-full rounded-full border border-transparent bg-[color:var(--habit-modal-flat-bg)] shadow-none',
+                              base: 'w-full rounded-md border border-transparent bg-default/95 shadow-none',
                               value: 'truncate text-sm font-medium',
                               item: 'min-h-8',
                               itemLabel: 'flex items-center gap-2 text-sm'
@@ -1358,19 +1366,20 @@ onBeforeUnmount(() => {
                       </div>
                     </div>
 
-                    <div v-if="tagMenuItems.length > 0" class="space-y-2">
+                    <div class="flex min-h-[8.75rem] flex-col rounded-md bg-[color:var(--habit-modal-flat-bg)] p-3">
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
 
-                      <div ref="tagPickerEl" class="relative space-y-2">
+                      <div ref="tagPickerEl" class="relative mt-3 flex flex-1 flex-col gap-2">
                         <div class="relative">
                           <UInput
                             :model-value="tagSearch"
-                            placeholder="Find or choose tags"
+                            :placeholder="tagMenuItems.length > 0 ? 'Find or choose tags' : 'No tags available yet'"
                             color="neutral"
                             variant="outline"
                             size="sm"
                             class="w-full"
-                            :ui="{ base: 'min-h-9 rounded-md border-transparent bg-[color:var(--habit-modal-flat-bg)] pr-10 shadow-none' }"
+                            :disabled="tagMenuItems.length === 0"
+                            :ui="{ base: 'min-h-9 rounded-md border-transparent bg-default/95 pr-10 shadow-none' }"
                             @focus="tagPickerOpen = true"
                             @update:model-value="updateTagSearch(String($event ?? ''))"
                             @keydown="handleTagInputKeydown"
@@ -1378,9 +1387,10 @@ onBeforeUnmount(() => {
 
                           <button
                             type="button"
-                            class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default"
+                            class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default disabled:cursor-default disabled:opacity-50"
                             :aria-expanded="tagPickerOpen"
                             aria-label="Toggle tag suggestions"
+                            :disabled="tagMenuItems.length === 0"
                             @click="tagPickerOpen = !tagPickerOpen"
                           >
                             <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
@@ -1388,7 +1398,7 @@ onBeforeUnmount(() => {
                         </div>
 
                         <div
-                          v-if="tagPickerOpen"
+                          v-if="tagPickerOpen && tagMenuItems.length > 0"
                           class="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
                         >
                           <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
@@ -1431,47 +1441,38 @@ onBeforeUnmount(() => {
                             <UIcon name="i-lucide-x" class="h-3 w-3 text-muted" />
                           </button>
                         </div>
+
+                        <div v-else-if="tagMenuItems.length === 0" class="mt-auto text-xs text-muted">
+                          Add tags from journal settings when you want another layer of filtering.
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-
-                <div class="space-y-2 rounded-lg bg-default/95 p-3">
-                  <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
-                  <UTextarea
-                    v-model="summary"
-                    placeholder="What defined the day?"
-                    :rows="4"
-                    autoresize
-                    autofocus
-                    class="w-full"
-                    :ui="{ base: 'min-h-[5.6rem] rounded-md border-transparent !ring-0 bg-[color:var(--habit-modal-flat-bg)] px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
-                  />
-                </div>
               </section>
 
               <section class="mt-auto flex items-center justify-end gap-2 border-t border-default/60 pt-3">
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  class="app-soft-secondary-action"
-                  :class="activePanel === 'journal' ? 'border-primary/30 bg-primary/10 text-primary' : ''"
-                  trailing-icon="i-lucide-arrow-right"
-                  @click="togglePanel('journal')"
-                >
-                  Journal
-                </UButton>
+                <div class="inline-flex items-center gap-1 rounded-full border border-primary/10 bg-white/55 p-1 dark:bg-black/10">
+                  <button
+                    type="button"
+                    class="inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'journal' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
+                    @click="togglePanel('journal')"
+                  >
+                    <span>Journal</span>
+                    <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
+                  </button>
 
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  class="app-soft-secondary-action"
-                  :class="activePanel === 'memories' ? 'border-primary/30 bg-primary/10 text-primary' : ''"
-                  trailing-icon="i-lucide-arrow-right"
-                  @click="togglePanel('memories')"
-                >
-                  Memories
-                </UButton>
+                  <button
+                    type="button"
+                    class="inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'memories' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
+                    @click="togglePanel('memories')"
+                  >
+                    <span>Memories</span>
+                    <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
+                  </button>
+                </div>
 
                 <UButton
                   color="neutral"
@@ -1485,44 +1486,52 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div v-if="panelExpanded" :class="extensionPaneClass">
-            <div class="flex h-16 items-center justify-between gap-3 border-b border-primary/10 px-4 sm:px-5">
-              <div class="inline-flex h-11 items-center gap-1 rounded-full border border-primary/10 bg-white/55 p-1 dark:bg-black/10">
-                <button
-                  type="button"
-                  class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                  :class="activePanel === 'journal' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
-                  @click="activatePanel('journal')"
-                >
-                  <span>Journal</span>
-                  <span
-                    v-if="hasJournalContent"
-                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-primary"
+          <Transition
+            enter-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            enter-from-class="translate-x-6 opacity-0"
+            enter-to-class="translate-x-0 opacity-100"
+            leave-active-class="transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            leave-from-class="translate-x-0 opacity-100"
+            leave-to-class="translate-x-4 opacity-0"
+          >
+            <div v-if="panelExpanded" :class="extensionPaneClass">
+              <div class="flex h-16 items-center justify-between gap-3 border-b border-primary/10 px-4 sm:px-5">
+                <div class="inline-flex h-11 items-center gap-1 rounded-full border border-primary/10 bg-white/55 p-1 dark:bg-black/10">
+                  <button
+                    type="button"
+                    class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'journal' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
+                    @click="activatePanel('journal')"
                   >
-                    <UIcon name="i-lucide-file-text" class="h-3 w-3" />
-                  </span>
-                </button>
+                    <span>Journal</span>
+                    <span
+                      v-if="hasJournalContent"
+                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-primary"
+                    >
+                      <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                  :class="activePanel === 'memories' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
-                  @click="activatePanel('memories')"
-                >
-                  <span>Memories</span>
-                  <span
-                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                    :class="activePanel === 'memories' || expectedMediaCount > 0 ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                  <button
+                    type="button"
+                    class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'memories' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
+                    @click="activatePanel('memories')"
                   >
-                    {{ expectedMediaCount }}
-                  </span>
-                </button>
+                    <span>Memories</span>
+                    <span
+                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
+                      :class="activePanel === 'memories' || expectedMediaCount > 0 ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                    >
+                      {{ expectedMediaCount }}
+                    </span>
+                  </button>
+                </div>
+
+                <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left-to-line" aria-label="Collapse workspace panel" @click="activePanel = null" />
               </div>
 
-              <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left-to-line" aria-label="Collapse workspace panel" @click="activePanel = null" />
-            </div>
-
-            <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
+              <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
               <ClientOnly>
                 <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <UEditor
@@ -1695,7 +1704,8 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </section>
-          </div>
+            </div>
+          </Transition>
         </div>
       </div>
     </template>
