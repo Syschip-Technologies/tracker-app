@@ -253,12 +253,12 @@ function transitionTrimSpanPx(args: { localLenPx: number; dxPx: number; compact:
   if (local <= 0.01) return 0;
   const maxByLocal = Math.max(0, local * 0.48);
   if (args.compact) {
-    const base = Math.max(1.3, (local * 0.26) + (Math.abs(args.dxPx) * 0.12));
-    return clampNumber(base, 1.1, Math.min(4.4, maxByLocal));
+    const base = Math.max(1.2, (local * 0.2) + (Math.abs(args.dxPx) * 0.1));
+    return clampNumber(base, 1, Math.min(3.8, maxByLocal));
   }
   const dx = Math.abs(args.dxPx);
-  const base = Math.max(1.45, (dx * 0.42) + (local * 0.1) + 0.55);
-  return clampNumber(base, 1.25, Math.min(9.2, maxByLocal));
+  const base = Math.max(1.35, (dx * 0.28) + (local * 0.08) + 0.45);
+  return clampNumber(base, 1.2, Math.min(7.2, maxByLocal));
 }
 
 function redistributeBoundaryCenters(boundaries: BoundaryTransition[], routeStartY: number, routeEndY: number) {
@@ -312,20 +312,18 @@ function evalBoundedInterp(xs: number[], ys: number[], x: number): number {
   return ys[ys.length - 1] ?? 0;
 }
 
-function projectClusterPhaseOffsets(order: string[], phaseOffsets: Map<string, number>) {
-  const activeOrder = order.filter((id) => phaseOffsets.has(id));
-  if (activeOrder.length <= 1) return phaseOffsets;
+function stateOffsetsForOrder(clusterOrder: string[], actualOrder: string[]) {
+  const activeSet = new Set(actualOrder);
+  const activeCount = activeSet.size;
+  let cursor = -(activeCount * BAND_THICKNESS_PX) / 2;
+  const offsets = [cursor];
 
-  const midIndex = (activeOrder.length - 1) / 2;
-  const anchorOffset = Number.isInteger(midIndex)
-    ? (phaseOffsets.get(activeOrder[midIndex]!) ?? 0)
-    : (((phaseOffsets.get(activeOrder[Math.floor(midIndex)]!) ?? 0) + (phaseOffsets.get(activeOrder[Math.ceil(midIndex)]!) ?? 0)) / 2);
-  const base = anchorOffset - (midIndex * BAND_THICKNESS_PX);
-  const projected = new Map<string, number>();
-  activeOrder.forEach((id, index) => {
-    projected.set(id, base + (index * BAND_THICKNESS_PX));
+  clusterOrder.forEach((phaseId) => {
+    if (activeSet.has(phaseId)) cursor += BAND_THICKNESS_PX;
+    offsets.push(cursor);
   });
-  return projected;
+
+  return offsets;
 }
 
 function appendRoundedBoundary(parts: string[], points: RibbonEdgePoint[], moveToStart = false) {
@@ -753,153 +751,99 @@ export function buildStoryRibbonModel(params: {
       });
     });
 
-    type CenterAnchor = { y: number; center: number; priority: number };
-    type ClusterPhaseGeometry = {
-      startY: number;
-      endY: number;
-      ys: number[];
-      centers: number[];
-      roundStart: boolean;
-      roundEnd: boolean;
-    };
-    const centerAnchorsByPhase = new Map<string, CenterAnchor[]>();
-    const pushCenterAnchor = (phaseId: string, y: number, center: number, priority: number) => {
-      const list = centerAnchorsByPhase.get(phaseId) ?? [];
-      list.push({ y, center, priority });
-      centerAnchorsByPhase.set(phaseId, list);
+    type BoundaryAnchor = { y: number; offsets: number[]; priority: number };
+    const boundaryAnchors: BoundaryAnchor[] = [];
+    const pushBoundaryAnchor = (y: number, actualOrder: string[], priority: number) => {
+      boundaryAnchors.push({
+        y,
+        offsets: stateOffsetsForOrder(clusterOrder, actualOrder),
+        priority
+      });
     };
 
-    const startOrder = slices[cluster.startSliceIndex]?.orderIds ?? [];
-    const endOrder = slices[cluster.endSliceIndex]?.orderIds ?? [];
-    const startCenters = new Map(startOrder.map((id, index) => [id, getLaneCenters(startOrder)[index] ?? 0]));
-    const endCenters = new Map(endOrder.map((id, index) => [id, getLaneCenters(endOrder)[index] ?? 0]));
+    pushBoundaryAnchor(cluster.renderStartY, slices[cluster.startSliceIndex]?.orderIds ?? [], 1);
+    cluster.boundaries.forEach((boundary) => {
+      pushBoundaryAnchor(boundary.startY, boundary.leftOrder, 3);
+      pushBoundaryAnchor(boundary.endY, boundary.rightOrder, 3);
+    });
 
     const stableAnchorMinLenPx = BAND_THICKNESS_PX * 3.25;
-    const phaseGeometry = new Map<string, ClusterPhaseGeometry>();
-    clusterOrder.forEach((phaseId) => {
-      let startY = Number.POSITIVE_INFINITY;
-      let endY = Number.NEGATIVE_INFINITY;
+    relevantSlices.forEach((slice) => {
+      const segStart = Math.max(cluster.renderStartY, slice.startY);
+      const segEnd = Math.min(cluster.renderEndY, slice.endY);
+      if (segEnd <= segStart + 0.01) return;
+      if (segEnd - segStart < stableAnchorMinLenPx) return;
+      pushBoundaryAnchor((segStart + segEnd) / 2, slice.orderIds, 2);
+    });
 
-      if (startOrder.includes(phaseId)) {
-        startY = Math.min(startY, cluster.renderStartY);
-        endY = Math.max(endY, cluster.renderStartY);
-        pushCenterAnchor(phaseId, cluster.renderStartY, startCenters.get(phaseId) ?? 0, 1);
-      }
+    pushBoundaryAnchor(cluster.renderEndY, slices[cluster.endSliceIndex]?.orderIds ?? [], 1);
 
-      if (endOrder.includes(phaseId)) {
-        startY = Math.min(startY, cluster.renderEndY);
-        endY = Math.max(endY, cluster.renderEndY);
-        pushCenterAnchor(phaseId, cluster.renderEndY, endCenters.get(phaseId) ?? 0, 1);
-      }
+    const mergedAnchors = [...boundaryAnchors]
+      .sort((left, right) => left.y - right.y || right.priority - left.priority)
+      .reduce<BoundaryAnchor[]>((acc, anchor) => {
+        const previous = acc[acc.length - 1];
+        if (!previous || Math.abs(previous.y - anchor.y) > 0.01) {
+          acc.push(anchor);
+        } else if (anchor.priority >= previous.priority) {
+          acc[acc.length - 1] = anchor;
+        }
+        return acc;
+      }, []);
 
-      relevantSlices.forEach((slice) => {
-        if (!slice.orderIds.includes(phaseId)) return;
-        const segStart = Math.max(cluster.renderStartY, slice.startY);
-        const segEnd = Math.min(cluster.renderEndY, slice.endY);
-        if (segEnd <= segStart + 0.01) return;
-        startY = Math.min(startY, segStart);
-        endY = Math.max(endY, segEnd);
-        if (segEnd - segStart < stableAnchorMinLenPx) return;
-        const laneIndex = slice.orderIds.indexOf(phaseId);
-        const centers = getLaneCenters(slice.orderIds);
-        pushCenterAnchor(phaseId, (segStart + segEnd) / 2, centers[laneIndex] ?? 0, 2);
-      });
-
-      cluster.boundaries.forEach((boundary) => {
-        const transition = boundary.transitions.find((entry) => entry.phaseId === phaseId);
-        if (!transition) return;
-        startY = Math.min(startY, transition.kind === 'start' ? boundary.startY : boundary.startY);
-        endY = Math.max(endY, transition.kind === 'end' ? boundary.endY : boundary.endY);
-        pushCenterAnchor(phaseId, boundary.boundaryY, (transition.leftCenter + transition.rightCenter) / 2, 4);
-      });
-
-      if (!Number.isFinite(startY) || !Number.isFinite(endY) || endY <= startY + 0.01) return;
-
-      const anchors = (centerAnchorsByPhase.get(phaseId) ?? [])
-        .sort((left, right) => left.y - right.y || right.priority - left.priority)
-        .reduce<CenterAnchor[]>((acc, anchor) => {
-          const previous = acc[acc.length - 1];
-          if (!previous || Math.abs(previous.y - anchor.y) > 0.01) {
-            acc.push(anchor);
-          } else if (anchor.priority > previous.priority) {
-            acc[acc.length - 1] = anchor;
-          }
-          return acc;
-        }, []);
-      if (!anchors.length) return;
-
-      if (Math.abs(anchors[0]!.y - startY) > 0.01) {
-        const fallbackCenter = anchors[0]!.center;
-        anchors.unshift({ y: startY, center: fallbackCenter, priority: 0 });
-      }
-      if (Math.abs(anchors[anchors.length - 1]!.y - endY) > 0.01) {
-        const fallbackCenter = anchors[anchors.length - 1]!.center;
-        anchors.push({ y: endY, center: fallbackCenter, priority: 0 });
-      }
-
-      phaseGeometry.set(phaseId, {
-        startY,
-        endY,
-        ys: anchors.map((anchor) => anchor.y),
-        centers: anchors.map((anchor) => anchor.center),
-        roundStart: !startOrder.includes(phaseId),
-        roundEnd: !endOrder.includes(phaseId)
+    const boundaryTracks = Array.from({ length: clusterOrder.length + 1 }, () => ({ ys: [] as number[], offsets: [] as number[] }));
+    mergedAnchors.forEach((anchor) => {
+      anchor.offsets.forEach((offset, index) => {
+        boundaryTracks[index]!.ys.push(anchor.y);
+        boundaryTracks[index]!.offsets.push(offset);
       });
     });
 
-    const sampledPointsByPhase = new Map<string, {
-      points: Array<{ x: number; y: number; offset: number }>;
-      sum: number;
-      count: number;
-    }>();
-    clusterOrder.forEach((phaseId) => {
-      if (!phaseGeometry.has(phaseId)) return;
-      sampledPointsByPhase.set(phaseId, {
-        points: [],
-        sum: 0,
-        count: 0
-      });
-    });
-
+    const boundaryPoints = Array.from({ length: clusterOrder.length + 1 }, () => [] as RibbonEdgePoint[]);
+    const offsetTotals = new Map<string, { sum: number; count: number }>();
+    const maxThicknessByPhase = new Map<string, number>();
     const steps = Math.max(12, Math.ceil((cluster.renderEndY - cluster.renderStartY) / CLUSTER_SAMPLE_STEP_PX));
+
     for (let step = 0; step <= steps; step += 1) {
       const y = cluster.renderStartY + (((cluster.renderEndY - cluster.renderStartY) * step) / steps);
-      const rawOffsets = new Map<string, number>();
-      phaseGeometry.forEach((geometry, phaseId) => {
-        if (y < geometry.startY - 0.01 || y > geometry.endY + 0.01) return;
-        rawOffsets.set(phaseId, evalBoundedInterp(geometry.ys, geometry.centers, y));
-      });
-      if (!rawOffsets.size) continue;
-
-      const projectedOffsets = projectClusterPhaseOffsets(clusterOrder, rawOffsets);
-      projectedOffsets.forEach((offset, phaseId) => {
-        const entry = sampledPointsByPhase.get(phaseId);
-        if (!entry) return;
-        entry.points.push({
+      const boundaryOffsets = boundaryTracks.map((track) => evalBoundedInterp(track.ys, track.offsets, y));
+      boundaryOffsets.forEach((offset, index) => {
+        boundaryPoints[index]!.push({
           x: centerX + offset,
-          y,
-          offset
+          y
         });
-        entry.sum += offset;
-        entry.count += 1;
+      });
+      clusterOrder.forEach((phaseId, phaseIndex) => {
+        const thickness = Math.max(0, boundaryOffsets[phaseIndex + 1]! - boundaryOffsets[phaseIndex]!);
+        const totals = offsetTotals.get(phaseId) ?? { sum: 0, count: 0 };
+        if (thickness > 0.001) {
+          totals.sum += (boundaryOffsets[phaseIndex]! + boundaryOffsets[phaseIndex + 1]!) / 2;
+          totals.count += 1;
+          offsetTotals.set(phaseId, totals);
+        }
+        maxThicknessByPhase.set(phaseId, Math.max(maxThicknessByPhase.get(phaseId) ?? 0, thickness));
       });
     }
 
-    sampledPointsByPhase.forEach((entry, phaseId) => {
-      const geometry = phaseGeometry.get(phaseId);
-      if (!geometry) return;
-      if (entry.points.length < 2) return;
-      const normalized = normalizeCenterPoints(entry.points);
-      const d = buildCenterRibbonPath(normalized, geometry.roundStart, geometry.roundEnd);
+    clusterOrder.forEach((phaseId, phaseIndex) => {
+      const leftPoints = boundaryPoints[phaseIndex] ?? [];
+      const rightPoints = boundaryPoints[phaseIndex + 1] ?? [];
+      if ((maxThicknessByPhase.get(phaseId) ?? 0) <= 0.2) return;
+      if (leftPoints.length < 2 || rightPoints.length < 2) return;
+      const d = pathForRibbonEdges(leftPoints, rightPoints);
       if (!d) return;
-      const hitD = buildCenterlinePath(normalized.map((point) => ({ x: point.x, y: point.y })));
+      const centerPoints = leftPoints.map((leftPoint, index) => ({
+        x: (leftPoint.x + (rightPoints[index]?.x ?? leftPoint.x)) / 2,
+        y: leftPoint.y
+      }));
+      const hitD = buildCenterlinePath(centerPoints);
+      const totals = offsetTotals.get(phaseId) ?? { sum: 0, count: 1 };
       const bucket = clusterPathsByPhase.get(phaseId) ?? [];
       bucket.push({
         fill: {
           id: `${cluster.id}-${phaseId}`,
           phaseId,
           d,
-          zIndex: entry.sum / Math.max(1, entry.count)
+          zIndex: totals.sum / Math.max(1, totals.count)
         },
         hit: {
           id: `${cluster.id}-${phaseId}-hit`,
