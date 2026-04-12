@@ -701,6 +701,10 @@ export function buildStoryRibbonModel(params: {
     if (previous && (boundary.startY <= previous.endY + 0.01 || (boundary.boundaryY - previous.boundaries[previous.boundaries.length - 1]!.boundaryY) < CLUSTER_MERGE_THRESHOLD_PX)) {
       previous.startY = Math.min(previous.startY, boundary.startY);
       previous.endY = Math.max(previous.endY, boundary.endY);
+      // Merged clusters must expand their sampled render window too, otherwise later
+      // absorbed boundaries fall outside the cluster and get redrawn as capped stable runs.
+      previous.renderStartY = Math.max(routeStartY, previous.startY - STABLE_CLUSTER_OVERLAP_PX);
+      previous.renderEndY = Math.min(routeEndY, previous.endY + STABLE_CLUSTER_OVERLAP_PX);
       previous.endSliceIndex = Math.max(previous.endSliceIndex, boundary.sliceIndex + 1);
       previous.order = transitionPhaseOrder(previous.order, transitionPhaseOrder(boundary.leftOrder, boundary.rightOrder));
       previous.boundaries.push(boundary);
