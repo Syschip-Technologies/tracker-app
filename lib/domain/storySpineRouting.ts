@@ -94,7 +94,7 @@ type CenterPoint = {
 };
 
 const MAX_PHASE_PIPES = 3;
-const BAND_THICKNESS_PX = 13;
+const BAND_THICKNESS_PX = 15;
 const SAMPLE_STEP_PX = 7;
 const CLUSTER_SAMPLE_STEP_PX = 3;
 const CLUSTER_MERGE_THRESHOLD_PX = BAND_THICKNESS_PX * 4;
@@ -607,7 +607,6 @@ export function buildStoryRibbonModel(params: {
 
   const orderedDatesDesc = [...boundaryKeys].sort(compareDateDesc);
   const slices: RibbonSlice[] = [];
-  let previousOrder: string[] = [];
 
   for (let index = 0; index < orderedDatesDesc.length - 1; index += 1) {
     const newerDate = orderedDatesDesc[index]!;
@@ -623,8 +622,6 @@ export function buildStoryRibbonModel(params: {
       .map(({ phase }) => phase)
       .sort(phaseSort)
       .slice(0, MAX_PHASE_PIPES);
-    const orderIds = activePhases.length > 0 ? resolveStablePhaseOrder(previousOrder, activePhases) : [];
-    if (activePhases.length > 0) previousOrder = orderIds;
 
     const startY = locateDateY(newerDate, anchors);
     const endY = locateDateY(olderDate, anchors);
@@ -635,8 +632,20 @@ export function buildStoryRibbonModel(params: {
       startY,
       endY,
       activePhases,
-      orderIds
+      orderIds: []
     });
+  }
+
+  // Resolve lane order in chronological time, then render that order on the
+  // top-down reverse-time route. This preserves archive semantics for which
+  // phase is "existing" versus "newly added" at overlap boundaries.
+  let previousOrder: string[] = [];
+  for (let index = slices.length - 1; index >= 0; index -= 1) {
+    const slice = slices[index]!;
+    slice.orderIds = slice.activePhases.length > 0
+      ? resolveStablePhaseOrder(previousOrder, slice.activePhases)
+      : [];
+    if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
   }
 
   const boundaryTransitions: BoundaryTransition[] = [];
