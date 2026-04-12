@@ -244,10 +244,10 @@ const open = computed({
     v-model:open="open"
     title="Settings"
     description="Update your tracker preferences."
-    :ui="{ header: 'sr-only', content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg shadow-lg ring ring-default overflow-hidden' }"
+    :ui="{ header: 'sr-only', content: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[70dvh] max-h-[90dvh] rounded-lg border-0 ring-0 shadow-none overflow-hidden' }"
   >
     <template #content>
-      <UCard :ui="{ root: 'flex flex-col w-full h-full min-h-0', header: 'p-3', body: 'flex-1 min-h-0 p-0' }">
+      <UCard :ui="{ root: 'flex flex-col w-full h-full min-h-0 border-0 ring-0 shadow-none', header: 'p-3', body: 'flex-1 min-h-0 p-0' }">
         <template #header>
           <div class="flex items-center justify-between px-2 py-2">
             <h2 class="text-xl font-semibold">Settings</h2>
@@ -523,7 +523,7 @@ const open = computed({
                             <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
                               Confirm change
                             </UButton>
-                            <UButton size="sm" variant="ghost" color="neutral" @click="backStoryDobEditor">
+                            <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="backStoryDobEditor">
                               Back
                             </UButton>
                           </div>
@@ -533,7 +533,7 @@ const open = computed({
                           <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
                             Continue
                           </UButton>
-                          <UButton size="sm" variant="ghost" color="neutral" @click="cancelStoryDobEditor">
+                          <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="cancelStoryDobEditor">
                             Cancel
                           </UButton>
                         </div>

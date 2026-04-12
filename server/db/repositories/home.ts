@@ -594,8 +594,8 @@ function habitMilestonePolicyFor(habit: Habit): HabitMilestonePolicy {
       allowStreak: false,
       allowLogCount: true,
       allowCumulativeTotal: false,
-      logCountLabelSingular: 'completion',
-      logCountLabelPlural: 'completions'
+      logCountLabelSingular: 'check-in',
+      logCountLabelPlural: 'check-ins'
     };
   }
 
@@ -605,18 +605,18 @@ function habitMilestonePolicyFor(habit: Habit): HabitMilestonePolicy {
       allowStreak: isOncePerDay,
       allowLogCount: !isOncePerDay,
       allowCumulativeTotal: false,
-      logCountLabelSingular: 'completion',
-      logCountLabelPlural: 'completions'
+      logCountLabelSingular: 'check-in',
+      logCountLabelPlural: 'check-ins'
     };
   }
 
   const measuredSemantics = classifyMeasuredMilestoneSemantics(config.measured);
   return {
     allowStreak: false,
-    allowLogCount: true,
+    allowLogCount: measuredSemantics !== 'cumulative-total',
     allowCumulativeTotal: measuredSemantics === 'cumulative-total',
-    logCountLabelSingular: 'entry logged',
-    logCountLabelPlural: 'entries logged'
+    logCountLabelSingular: 'check-in',
+    logCountLabelPlural: 'check-ins'
   };
 }
 

@@ -2374,12 +2374,12 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     :dismissible="true"
     :close="false"
     :transition="false"
-    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)]' }"
+    :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)] border-0 ring-0 shadow-none' }"
   >
     <template #content>
       <UCard
         :ui="{
-          root: 'h-full min-h-0 overflow-hidden flex flex-col',
+          root: 'h-full min-h-0 overflow-hidden flex flex-col border-0 ring-0 shadow-none',
           body: 'flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto px-4 py-3'
         }"
       >

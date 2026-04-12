@@ -125,9 +125,10 @@ const handleDelete = () => {
     v-model:open="open"
     :title="mode === 'edit' ? 'Edit Memory' : 'New Memory'"
     :description="mode === 'edit' ? 'Update the date, category, phase, and notes for this memory.' : 'Capture a new memory with a date, category, optional phase, and notes.'"
+    :ui="{ content: 'border-0 ring-0 shadow-none' }"
   >
     <template #content>
-      <UCard class="w-full max-w-xl">
+      <UCard class="w-full max-w-xl" :ui="{ root: 'border-0 ring-0 shadow-none' }">
         <template #header>
           <div class="flex items-center justify-between">
             <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Memory' : 'New Memory' }}</h3>
@@ -184,7 +185,7 @@ const handleDelete = () => {
             </UButton>
             <div v-else />
             <div class="flex items-center gap-2">
-              <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
+              <UButton variant="outline" color="neutral" class="app-soft-secondary-action" @click="open = false">Cancel</UButton>
               <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
                 {{ mode === 'edit' ? 'Save' : 'Create' }}
               </UButton>
