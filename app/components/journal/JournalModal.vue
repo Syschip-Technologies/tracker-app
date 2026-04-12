@@ -164,19 +164,19 @@ const slideshowActiveUrl = computed(() => {
 const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-200 ${
     panelExpanded.value
-      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[74rem]'
-      : 'max-h-[85vh] sm:max-w-[42rem]'
+      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[70rem]'
+      : 'max-h-[85vh] sm:max-w-[37rem]'
   }`
 ));
 const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
 const modalShellClass = computed(() => (
   panelExpanded.value
-    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[23rem_minmax(0,1fr)]'
+    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[21.5rem_minmax(0,1fr)]'
     : 'flex min-h-0 flex-1 flex-col'
 ));
 const corePaneClass = computed(() => (
   panelExpanded.value
-    ? 'flex min-h-0 flex-col border-b border-default/60 bg-[color:var(--habit-modal-flat-bg)] md:border-b-0 md:border-r'
+    ? 'flex min-h-0 flex-col overflow-hidden border-b border-default/60 bg-[color:var(--habit-modal-flat-bg)] md:border-b-0 md:border-r'
     : 'flex min-h-0 flex-1 flex-col bg-[color:var(--habit-modal-flat-bg)]'
 ));
 const coreBodyClass = computed(() => (
@@ -1264,31 +1264,29 @@ onBeforeUnmount(() => {
           @change="onDesktopFilesPicked"
         >
 
-        <div
-          class="relative -mx-px -mt-px overflow-hidden rounded-t-[calc(var(--ui-radius)+2px)] border-b border-default/60 bg-default/95"
-        >
-          <div class="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
-            <div class="flex min-w-0 items-center gap-3">
-              <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
-                {{ dateInfo.dayNum }}
-              </div>
-              <div class="min-w-0">
-                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{{ dateInfo.weekday }}</p>
-                <h3 class="truncate text-base font-semibold text-default">
-                  {{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}
-                </h3>
+        <div :class="modalShellClass">
+          <div :class="corePaneClass">
+            <div class="relative -mx-px -mt-px overflow-hidden border-b border-default/60 bg-default/95 md:rounded-tr-none">
+              <div class="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
+                <div class="flex min-w-0 items-center gap-3">
+                  <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
+                    {{ dateInfo.dayNum }}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{{ dateInfo.weekday }}</p>
+                    <h3 class="truncate text-base font-semibold text-default">
+                      {{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}
+                    </h3>
+                  </div>
+                </div>
+
+                <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
               </div>
             </div>
 
-            <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
-          </div>
-        </div>
-
-        <div :class="modalShellClass">
-          <div :class="corePaneClass">
             <div :class="coreBodyClass">
               <section class="space-y-3">
-                <div class="space-y-2 rounded-lg border border-default/70 bg-default/95 p-3 shadow-sm">
+                <div class="space-y-2 rounded-lg bg-muted/18 p-3">
                   <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
                   <UTextarea
                     v-model="summary"
@@ -1297,11 +1295,11 @@ onBeforeUnmount(() => {
                     autoresize
                     autofocus
                     class="w-full"
-                    :ui="{ base: 'min-h-[4.9rem] rounded-md border-default/70 bg-default px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0' }"
+                    :ui="{ base: 'min-h-[4.9rem] rounded-md border-transparent !ring-0 bg-default/90 px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
                   />
                 </div>
 
-                <div class="space-y-2.5 rounded-lg border border-default/70 bg-muted/20 p-3 shadow-sm">
+                <div class="space-y-2.5 rounded-lg bg-muted/18 p-3">
                   <div v-if="enabledStatusSeries.length > 0" class="space-y-2">
                     <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
                     <div class="grid gap-2" :class="statusGridClass">
@@ -1369,7 +1367,7 @@ onBeforeUnmount(() => {
                           variant="outline"
                           size="sm"
                           class="w-full"
-                          :ui="{ base: 'min-h-9 rounded-md border-default/70 bg-default/95 pr-10 shadow-none' }"
+                          :ui="{ base: 'min-h-9 rounded-md border-transparent bg-default/90 pr-10 shadow-none' }"
                           @focus="tagPickerOpen = true"
                           @update:model-value="updateTagSearch(String($event ?? ''))"
                           @keydown="handleTagInputKeydown"
@@ -1435,36 +1433,42 @@ onBeforeUnmount(() => {
                 </div>
               </section>
 
-              <section class="mt-auto flex items-center gap-2 border-t border-default/60 pt-3">
-                <button
-                  type="button"
-                  class="inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                  :class="activePanel === 'journal' ? 'bg-primary/10 text-primary' : 'text-default hover:bg-muted/20'"
-                  @click="togglePanel('journal')"
-                >
-                  <span>Journal</span>
-                  <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
-                </button>
+              <section class="mt-auto flex items-center justify-end gap-3 border-t border-default/60 pt-3">
+                <div class="flex items-center overflow-hidden rounded-md border border-default bg-default/95">
+                  <button
+                    type="button"
+                    class="flex h-11 items-center justify-between gap-2 px-4 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'journal'
+                      ? 'bg-primary/8 text-default'
+                      : 'bg-default text-default hover:bg-muted/20'"
+                    @click="togglePanel('journal')"
+                  >
+                    <span>Journal</span>
+                    <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
+                  </button>
 
-                <button
-                  type="button"
-                  class="inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                  :class="activePanel === 'memories' ? 'bg-primary/10 text-primary' : 'text-default hover:bg-muted/20'"
-                  @click="togglePanel('memories')"
-                >
-                  <span>Memories</span>
-                  <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
-                </button>
+                  <button
+                    type="button"
+                    class="flex h-11 items-center justify-between gap-2 px-4 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'memories'
+                      ? 'bg-primary/8 text-default'
+                      : 'bg-default text-default hover:bg-muted/20'"
+                    @click="togglePanel('memories')"
+                  >
+                    <span>Memories</span>
+                    <UIcon name="i-lucide-arrow-right" class="h-4 w-4" />
+                  </button>
 
-                <div class="h-5 w-px bg-default/70" />
+                  <div class="h-5 w-px bg-default/70" />
 
-                <button
-                  type="button"
-                  class="inline-flex h-10 items-center rounded-full px-3 text-sm font-semibold text-default transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                  @click="handleDone"
-                >
-                  Done
-                </button>
+                  <button
+                    type="button"
+                    class="flex h-11 items-center px-4 text-sm font-semibold text-default transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    @click="handleDone"
+                  >
+                    Done
+                  </button>
+                </div>
               </section>
             </div>
           </div>
