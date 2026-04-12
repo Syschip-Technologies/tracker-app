@@ -162,16 +162,16 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-200 ${
+  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-200 ${
     panelExpanded.value
-      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[70rem]'
-      : 'max-h-[85vh] sm:max-w-[37rem]'
+      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[72rem]'
+      : 'max-h-[85vh] sm:max-w-[26.5rem]'
   }`
 ));
 const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
 const modalShellClass = computed(() => (
   panelExpanded.value
-    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[21.5rem_minmax(0,1fr)]'
+    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[26.5rem_minmax(0,1fr)]'
     : 'flex min-h-0 flex-1 flex-col'
 ));
 const corePaneClass = computed(() => (
@@ -1286,150 +1286,152 @@ onBeforeUnmount(() => {
 
             <div :class="coreBodyClass">
               <section class="space-y-3">
-                <div class="space-y-2 rounded-lg bg-muted/18 p-3">
+                <div class="rounded-lg bg-default/95 p-3">
+                  <div class="grid gap-3 md:grid-cols-2">
+                    <div v-if="enabledStatusSeries.length > 0" class="space-y-2">
+                      <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
+                      <div class="grid gap-2">
+                        <div
+                          v-for="series in enabledStatusSeries"
+                          :key="series.id"
+                          class="min-w-0"
+                        >
+                          <USelect
+                            :model-value="statusSelections[series.id] ?? undefined"
+                            :items="statusOptionsForSeries(series)"
+                            value-key="value"
+                            label-key="label"
+                            :placeholder="series.label"
+                            size="sm"
+                            variant="outline"
+                            color="neutral"
+                            class="w-full min-w-[8.5rem]"
+                            :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
+                            :ui="{
+                              base: 'w-full rounded-full border border-transparent bg-[color:var(--habit-modal-flat-bg)] shadow-none',
+                              value: 'truncate text-sm font-medium',
+                              item: 'min-h-8',
+                              itemLabel: 'flex items-center gap-2 text-sm'
+                            }"
+                            :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
+                            @update:model-value="selectStatus(series.id, $event)"
+                          >
+                            <template #default>
+                              <span class="flex min-w-0 items-center gap-2 truncate">
+                                <template v-if="statusOptionForSeries(series.id)">
+                                  <span
+                                    class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                    :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
+                                  />
+                                  <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
+                                </template>
+                                <span v-else class="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ series.label }}</span>
+                              </span>
+                            </template>
+                            <template #item-label="{ item }">
+                              <span v-if="item.type !== 'separator'" class="flex items-center gap-2">
+                                <span
+                                  v-if="item.swatch"
+                                  class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                  :style="journalDotStyle(item.swatch)"
+                                />
+                                <span>{{ item.label }}</span>
+                              </span>
+                            </template>
+                          </USelect>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div v-if="tagMenuItems.length > 0" class="space-y-2">
+                      <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
+
+                      <div ref="tagPickerEl" class="relative space-y-2">
+                        <div class="relative">
+                          <UInput
+                            :model-value="tagSearch"
+                            placeholder="Find or choose tags"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            class="w-full"
+                            :ui="{ base: 'min-h-9 rounded-md border-transparent bg-[color:var(--habit-modal-flat-bg)] pr-10 shadow-none' }"
+                            @focus="tagPickerOpen = true"
+                            @update:model-value="updateTagSearch(String($event ?? ''))"
+                            @keydown="handleTagInputKeydown"
+                          />
+
+                          <button
+                            type="button"
+                            class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default"
+                            :aria-expanded="tagPickerOpen"
+                            aria-label="Toggle tag suggestions"
+                            @click="tagPickerOpen = !tagPickerOpen"
+                          >
+                            <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        <div
+                          v-if="tagPickerOpen"
+                          class="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
+                        >
+                          <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
+                            <button
+                              v-for="tag in filteredTagMenuItems"
+                              :key="tag.id"
+                              type="button"
+                              class="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+                              :style="tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : undefined"
+                              @mousedown.prevent
+                              @click="toggleTagSelection(tag.id)"
+                            >
+                              <span class="flex min-w-0 items-center gap-2">
+                                <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+                                <span class="truncate">{{ tag.label }}</span>
+                              </span>
+                              <UIcon
+                                v-if="tagIds.includes(tag.id)"
+                                name="i-lucide-check"
+                                class="h-4 w-4 text-primary"
+                              />
+                            </button>
+                          </div>
+                          <div v-else class="px-3 py-2 text-sm text-muted">
+                            No matching tags.
+                          </div>
+                        </div>
+
+                        <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
+                          <button
+                            v-for="tag in selectedTagItems"
+                            :key="tag.id"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
+                            :style="journalSelectedStyle(tag.swatch)"
+                            @click="toggleTagSelection(tag.id)"
+                          >
+                            <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+                            <span>{{ tag.label }}</span>
+                            <UIcon name="i-lucide-x" class="h-3 w-3 text-muted" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-2 rounded-lg bg-default/95 p-3">
                   <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
                   <UTextarea
                     v-model="summary"
                     placeholder="What defined the day?"
-                    :rows="3"
+                    :rows="4"
                     autoresize
                     autofocus
                     class="w-full"
-                    :ui="{ base: 'min-h-[4.9rem] rounded-md border-transparent !ring-0 bg-default/90 px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                    :ui="{ base: 'min-h-[5.6rem] rounded-md border-transparent !ring-0 bg-[color:var(--habit-modal-flat-bg)] px-3.5 py-2.5 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
                   />
-                </div>
-
-                <div class="space-y-2.5 rounded-lg bg-muted/18 p-3">
-                  <div v-if="enabledStatusSeries.length > 0" class="space-y-2">
-                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
-                    <div class="grid gap-2" :class="statusGridClass">
-                      <div
-                        v-for="series in enabledStatusSeries"
-                        :key="series.id"
-                        class="min-w-0"
-                      >
-                        <USelect
-                          :model-value="statusSelections[series.id] ?? undefined"
-                          :items="statusOptionsForSeries(series)"
-                          value-key="value"
-                          label-key="label"
-                          :placeholder="series.label"
-                          size="sm"
-                          variant="outline"
-                          color="neutral"
-                          class="w-full min-w-[8.5rem]"
-                          :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
-                          :ui="{
-                            base: 'w-full rounded-full border border-transparent bg-transparent shadow-none',
-                            value: 'truncate text-sm font-medium',
-                            item: 'min-h-8',
-                            itemLabel: 'flex items-center gap-2 text-sm'
-                          }"
-                          :content="{ side: 'bottom', align: 'start', sideOffset: 6 }"
-                          @update:model-value="selectStatus(series.id, $event)"
-                        >
-                          <template #default>
-                            <span class="flex min-w-0 items-center gap-2 truncate">
-                              <template v-if="statusOptionForSeries(series.id)">
-                                <span
-                                  class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                                  :style="journalDotStyle(statusOptionForSeries(series.id)!.swatch)"
-                                />
-                                <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
-                              </template>
-                              <span v-else class="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ series.label }}</span>
-                            </span>
-                          </template>
-                          <template #item-label="{ item }">
-                            <span v-if="item.type !== 'separator'" class="flex items-center gap-2">
-                              <span
-                                v-if="item.swatch"
-                                class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                                :style="journalDotStyle(item.swatch)"
-                              />
-                              <span>{{ item.label }}</span>
-                            </span>
-                          </template>
-                        </USelect>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div v-if="tagMenuItems.length > 0" class="space-y-2">
-                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
-
-                    <div ref="tagPickerEl" class="relative space-y-2">
-                      <div class="relative">
-                        <UInput
-                          :model-value="tagSearch"
-                          placeholder="Find or choose tags"
-                          color="neutral"
-                          variant="outline"
-                          size="sm"
-                          class="w-full"
-                          :ui="{ base: 'min-h-9 rounded-md border-transparent bg-default/90 pr-10 shadow-none' }"
-                          @focus="tagPickerOpen = true"
-                          @update:model-value="updateTagSearch(String($event ?? ''))"
-                          @keydown="handleTagInputKeydown"
-                        />
-
-                        <button
-                          type="button"
-                          class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default"
-                          :aria-expanded="tagPickerOpen"
-                          aria-label="Toggle tag suggestions"
-                          @click="tagPickerOpen = !tagPickerOpen"
-                        >
-                          <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
-                        </button>
-                      </div>
-
-                      <div
-                        v-if="tagPickerOpen"
-                        class="absolute inset-x-0 top-[calc(100%+0.375rem)] z-30 overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
-                      >
-                        <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
-                          <button
-                            v-for="tag in filteredTagMenuItems"
-                            :key="tag.id"
-                            type="button"
-                            class="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
-                            :style="tagIds.includes(tag.id) ? journalSelectedStyle(tag.swatch) : undefined"
-                            @mousedown.prevent
-                            @click="toggleTagSelection(tag.id)"
-                          >
-                            <span class="flex min-w-0 items-center gap-2">
-                              <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
-                              <span class="truncate">{{ tag.label }}</span>
-                            </span>
-                            <UIcon
-                              v-if="tagIds.includes(tag.id)"
-                              name="i-lucide-check"
-                              class="h-4 w-4 text-primary"
-                            />
-                          </button>
-                        </div>
-                        <div v-else class="px-3 py-2 text-sm text-muted">
-                          No matching tags.
-                        </div>
-                      </div>
-
-                      <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
-                        <button
-                          v-for="tag in selectedTagItems"
-                          :key="tag.id"
-                          type="button"
-                          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
-                          :style="journalSelectedStyle(tag.swatch)"
-                          @click="toggleTagSelection(tag.id)"
-                        >
-                          <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
-                          <span>{{ tag.label }}</span>
-                          <UIcon name="i-lucide-x" class="h-3 w-3 text-muted" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </section>
 
