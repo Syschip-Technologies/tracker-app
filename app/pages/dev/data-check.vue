@@ -46,6 +46,8 @@ const samplePayload: AppData = {
       text: 'First journal entry',
       journalEntry: 'Testing the drizzle-backed autosave layer.',
       color: 'green',
+      statusSelections: {},
+      tagIds: [],
       completedHabits: ['h_sample'],
       mediaCount: 0,
       createdAt: new Date().toISOString(),
