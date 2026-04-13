@@ -326,6 +326,111 @@ function stateOffsetsForOrder(clusterOrder: string[], actualOrder: string[]) {
   return offsets;
 }
 
+function uniquePhaseIds(ids: string[]) {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  ids.forEach((id) => {
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    out.push(id);
+  });
+  return out;
+}
+
+function compareResolvedOrders(left: number[], right: number[], ids: string[]) {
+  const len = Math.min(left.length, right.length);
+  for (let index = 0; index < len; index += 1) {
+    const leftId = ids[left[index]!] ?? '';
+    const rightId = ids[right[index]!] ?? '';
+    if (leftId === rightId) continue;
+    return leftId < rightId ? -1 : 1;
+  }
+  return left.length - right.length;
+}
+
+function resolveClusterPhaseOrder(args: {
+  orders: Array<{ order: string[]; weight: number }>;
+  fallback: string[];
+}) {
+  const fallback = uniquePhaseIds(args.fallback);
+  const ids = uniquePhaseIds([
+    ...fallback,
+    ...args.orders.flatMap(({ order }) => order)
+  ]);
+
+  if (ids.length <= 1) return ids;
+
+  if (ids.length > 15) {
+    const merged = [...fallback];
+    args.orders.forEach(({ order }) => {
+      uniquePhaseIds(order).forEach((phaseId) => {
+        if (!merged.includes(phaseId)) merged.push(phaseId);
+      });
+    });
+    return merged;
+  }
+
+  const indexById = new Map(ids.map((id, index) => [id, index]));
+  const pairWeights = Array.from({ length: ids.length }, () => Array<number>(ids.length).fill(0));
+  const accumulate = (order: string[], weight: number) => {
+    const cleaned = uniquePhaseIds(order).filter((phaseId) => indexById.has(phaseId));
+    for (let leftIndex = 0; leftIndex < cleaned.length; leftIndex += 1) {
+      const leftPhaseId = cleaned[leftIndex]!;
+      const leftResolvedIndex = indexById.get(leftPhaseId);
+      if (leftResolvedIndex == null) continue;
+      for (let rightIndex = leftIndex + 1; rightIndex < cleaned.length; rightIndex += 1) {
+        const rightPhaseId = cleaned[rightIndex]!;
+        const rightResolvedIndex = indexById.get(rightPhaseId);
+        if (rightResolvedIndex == null) continue;
+        pairWeights[leftResolvedIndex]![rightResolvedIndex]! += weight;
+      }
+    }
+  };
+
+  args.orders.forEach(({ order, weight }) => {
+    if (weight <= 0.001 || order.length <= 1) return;
+    accumulate(order, weight);
+  });
+  accumulate(fallback, 0.001);
+
+  type DpState = { score: number; order: number[] };
+  const stateCount = 1 << ids.length;
+  const dp = Array<DpState | undefined>(stateCount).fill(undefined);
+  dp[0] = { score: 0, order: [] };
+
+  for (let mask = 0; mask < stateCount; mask += 1) {
+    const state = dp[mask];
+    if (!state) continue;
+
+    for (let nextIndex = 0; nextIndex < ids.length; nextIndex += 1) {
+      if ((mask & (1 << nextIndex)) !== 0) continue;
+
+      let addScore = 0;
+      for (let placedIndex = 0; placedIndex < ids.length; placedIndex += 1) {
+        if ((mask & (1 << placedIndex)) === 0) continue;
+        addScore += pairWeights[placedIndex]![nextIndex] ?? 0;
+      }
+
+      const nextMask = mask | (1 << nextIndex);
+      const candidate: DpState = {
+        score: state.score + addScore,
+        order: [...state.order, nextIndex]
+      };
+      const existing = dp[nextMask];
+      if (!existing
+        || candidate.score > existing.score + 1e-9
+        || (
+          Math.abs(candidate.score - existing.score) <= 1e-9
+          && compareResolvedOrders(candidate.order, existing.order, ids) < 0
+        )) {
+        dp[nextMask] = candidate;
+      }
+    }
+  }
+
+  return (dp[stateCount - 1]?.order ?? ids.map((_, index) => index)).map((index) => ids[index]!);
+}
+
 function appendRoundedBoundary(parts: string[], points: RibbonEdgePoint[], moveToStart = false) {
   if (!points.length) return;
   const first = points[0]!;
@@ -737,28 +842,20 @@ export function buildStoryRibbonModel(params: {
 
   clusters.forEach((cluster) => {
     const relevantSlices = slices.slice(cluster.startSliceIndex, cluster.endSliceIndex + 1);
-    const scoredOrders = new Map<string, { order: string[]; score: number }>();
-    relevantSlices.forEach((slice) => {
-      if (slice.orderIds.length <= 1) return;
-      const key = slice.orderIds.join('|');
-      const score = Math.abs(slice.endY - slice.startY);
-      const existing = scoredOrders.get(key);
-      if (existing) {
-        existing.score += score;
-        return;
-      }
-      scoredOrders.set(key, { order: [...slice.orderIds], score });
-    });
-
-    const preferred = [...scoredOrders.values()].sort((left, right) => right.score - left.score)[0]?.order ?? [...cluster.order];
-    const clusterOrder = [...preferred];
-    cluster.order.forEach((phaseId) => {
-      if (!clusterOrder.includes(phaseId)) clusterOrder.push(phaseId);
-    });
+    const fallbackOrder = [...cluster.order];
     relevantSlices.forEach((slice) => {
       slice.orderIds.forEach((phaseId) => {
-        if (!clusterOrder.includes(phaseId)) clusterOrder.push(phaseId);
+        if (!fallbackOrder.includes(phaseId)) fallbackOrder.push(phaseId);
       });
+    });
+    const clusterOrder = resolveClusterPhaseOrder({
+      orders: relevantSlices
+        .filter((slice) => slice.orderIds.length > 1)
+        .map((slice) => ({
+          order: slice.orderIds,
+          weight: Math.abs(slice.endY - slice.startY)
+        })),
+      fallback: fallbackOrder
     });
 
     type BoundaryAnchor = { y: number; offsets: number[]; priority: number };
