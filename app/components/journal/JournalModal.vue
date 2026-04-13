@@ -151,8 +151,9 @@ const filteredTagMenuItems = computed(() => {
   if (!query) return tagMenuItems.value;
   return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
 });
+const panelLayoutExpanded = ref(false);
 const panelExpanded = computed(() => activePanel.value !== null);
-const modalExpanded = computed(() => panelExpanded.value);
+const modalExpanded = computed(() => panelExpanded.value || panelLayoutExpanded.value);
 const hasStatusSeries = computed(() => enabledStatusSeries.value.length > 0);
 const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaCount.value || 3)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
@@ -352,6 +353,7 @@ const syncDraftFromEntry = (entry?: DayEntry) => {
   statusSelections.value = { ...metadata.statusSelections };
   tagIds.value = [...metadata.tagIds];
   activePanel.value = null;
+  panelLayoutExpanded.value = false;
   draftTouched.value = false;
   lastEmittedSignature.value = draftSignature();
   queueMicrotask(() => {
@@ -384,10 +386,12 @@ const togglePanel = (panel: 'journal' | 'memories') => {
     activePanel.value = null;
     return;
   }
+  panelLayoutExpanded.value = true;
   activePanel.value = panel;
 };
 
 const openDefaultPanel = () => {
+  panelLayoutExpanded.value = true;
   activePanel.value = DEFAULT_WORKSPACE_PANEL;
 };
 
@@ -397,6 +401,10 @@ const toggleWorkspacePanel = () => {
     return;
   }
   openDefaultPanel();
+};
+
+const handlePanelAfterLeave = () => {
+  panelLayoutExpanded.value = false;
 };
 
 const updateTagSearch = (value: string) => {
@@ -1281,6 +1289,7 @@ watch(
     suppressCloseSave.value = false;
     phoneDialogOpen.value = false;
     slideshowOpen.value = false;
+    panelLayoutExpanded.value = false;
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
@@ -1317,7 +1326,7 @@ if (import.meta.client) {
   >
     <template #body>
       <div
-        class="flex w-full flex-col bg-[color:var(--habit-modal-flat-bg)] transition-[max-height,height] duration-200"
+        class="flex w-full flex-col bg-[color:var(--habit-modal-flat-bg)]"
         :class="modalViewportClass"
       >
         <input
@@ -1516,11 +1525,12 @@ if (import.meta.client) {
               </section>
 
               <section class="relative mt-auto min-h-11 border-t border-default/60 pt-3">
-                <div class="mx-auto inline-flex h-11 max-w-[calc(100%-7.5rem)] items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
+                <div class="flex justify-center px-[3.75rem]">
+                  <div class="flex h-11 max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'journal' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/20 hover:text-default'"
+                    :class="activePanel === 'journal' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
@@ -1536,7 +1546,7 @@ if (import.meta.client) {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'memories' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/20 hover:text-default'"
+                    :class="activePanel === 'memories' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('memories')"
                   >
                     <span>Memories</span>
@@ -1548,6 +1558,7 @@ if (import.meta.client) {
                       {{ expectedMediaCount }}
                     </span>
                   </button>
+                  </div>
                 </div>
 
                 <UButton
@@ -1569,6 +1580,7 @@ if (import.meta.client) {
             leave-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             leave-from-class="translate-x-0 opacity-100"
             leave-to-class="translate-x-6 opacity-0"
+            @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelExpanded" :class="extensionPaneClass">
               <div class="relative flex h-16 items-center justify-between gap-3 border-b border-default/60 bg-default/95 px-4 sm:px-5">
