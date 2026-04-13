@@ -153,10 +153,10 @@ const filteredTagMenuItems = computed(() => {
   return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
 });
 const panelShellOpen = ref(false);
-const panelLayoutExpanded = ref(false);
-const panelExpanded = computed(() => activePanel.value !== null);
-const modalExpanded = computed(() => panelExpanded.value || panelLayoutExpanded.value);
-const panelShellActive = computed(() => panelExpanded.value || panelShellOpen.value);
+const panelLeaving = ref(false);
+const panelExpanded = computed(() => panelShellOpen.value);
+const panelShellActive = computed(() => panelShellOpen.value || panelLeaving.value);
+const footerActivePanel = computed(() => (panelShellOpen.value ? activePanel.value : null));
 const hasStatusSeries = computed(() => enabledStatusSeries.value.length > 0);
 const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaCount.value || 3)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
@@ -166,33 +166,28 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width,max-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] !top-[8dvh] !-translate-y-0 ${
-    modalExpanded.value
-      ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[70rem]'
-      : 'max-h-[calc(100dvh-2rem)] sm:max-w-[26.5rem]'
+  `w-[calc(100vw-1.5rem)] !top-[8dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[max-width] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+    panelShellOpen.value ? 'sm:max-w-[76rem]' : 'sm:max-w-[26.5rem]'
   }`
 ));
-const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
+const modalViewportClass = computed(() => 'w-full overflow-visible');
 const modalShellClass = computed(() => (
-  panelShellActive.value
-    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[26.5rem_minmax(0,1fr)] md:items-start'
-    : 'flex min-h-0 flex-1 flex-col'
+  'grid w-full grid-cols-1 gap-0 md:grid-cols-[26.5rem_minmax(0,1fr)] md:items-start'
 ));
-const corePaneClass = computed(() => (
-  modalExpanded.value
-    ? 'flex min-h-0 flex-col overflow-hidden border-b border-default/60 bg-[color:var(--habit-modal-flat-bg)] md:border-b-0 md:border-r md:self-start'
-    : 'flex min-h-0 flex-col bg-[color:var(--habit-modal-flat-bg)]'
+const corePaneClass = computed(() => 'relative w-full md:w-[26.5rem] md:self-start');
+const coreSurfaceClass = computed(() => (
+  panelShellActive.value
+    ? 'overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const coreBodyClass = computed(() => (
-  modalExpanded.value
-    ? 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-5 sm:py-5'
-    : 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3.5 sm:px-5'
+  'flex flex-col px-4 py-3.5 sm:px-5'
 ));
 const extensionPaneClass = computed(() => (
-  'flex min-h-0 flex-1 flex-col overflow-hidden border-l border-default/60 bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_98%,var(--ui-bg)_2%)] md:h-[78dvh] md:max-h-[78dvh] md:self-start'
+  'min-h-0 w-full self-start md:min-w-0 md:w-full md:self-start'
 ));
 const extensionPanelClass = computed(() => (
-  'flex min-h-0 flex-1 flex-col overflow-hidden border-t border-default/60 bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_99%,var(--ui-bg)_1%)] md:border-t-0'
+  'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_99%,var(--ui-bg)_1%)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh]'
 ));
 const captureGridColumns = computed<3 | 4>(() => mediaItems.value.length > 3 ? 4 : 3);
 const captureGridClass = computed(() => (
@@ -357,7 +352,7 @@ const syncDraftFromEntry = (entry?: DayEntry) => {
   tagIds.value = [...metadata.tagIds];
   activePanel.value = null;
   panelShellOpen.value = false;
-  panelLayoutExpanded.value = false;
+  panelLeaving.value = false;
   draftTouched.value = false;
   lastEmittedSignature.value = draftSignature();
   queueMicrotask(() => {
@@ -386,34 +381,34 @@ const statusOptionForSeries = (seriesId: string) => (
 );
 
 const togglePanel = (panel: 'journal' | 'memories') => {
-  if (activePanel.value === panel) {
-    panelLayoutExpanded.value = false;
-    activePanel.value = null;
+  if (panelShellOpen.value && activePanel.value === panel) {
+    panelLeaving.value = true;
+    panelShellOpen.value = false;
     return;
   }
+  panelLeaving.value = false;
   panelShellOpen.value = true;
-  panelLayoutExpanded.value = true;
   lastPanel.value = panel;
   activePanel.value = panel;
 };
 
 const openDefaultPanel = () => {
+  panelLeaving.value = false;
   panelShellOpen.value = true;
-  panelLayoutExpanded.value = true;
   activePanel.value = lastPanel.value;
 };
 
 const toggleWorkspacePanel = () => {
-  if (modalExpanded.value) {
-    panelLayoutExpanded.value = false;
-    activePanel.value = null;
+  if (panelShellOpen.value) {
+    panelLeaving.value = true;
+    panelShellOpen.value = false;
     return;
   }
   openDefaultPanel();
 };
 
 const handlePanelAfterLeave = () => {
-  panelShellOpen.value = false;
+  panelLeaving.value = false;
 };
 
 const updateTagSearch = (value: string) => {
@@ -1299,7 +1294,7 @@ watch(
     phoneDialogOpen.value = false;
     slideshowOpen.value = false;
     panelShellOpen.value = false;
-    panelLayoutExpanded.value = false;
+    panelLeaving.value = false;
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
@@ -1332,13 +1327,10 @@ if (import.meta.client) {
     title="Journal entry"
     description="Edit the summary, metadata, notes, and photos for this day."
     :close="false"
-    :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0' }"
+    :ui="{ header: 'sr-only', content: modalContentClass, body: '!p-0 overflow-visible' }"
   >
     <template #body>
-      <div
-        class="flex w-full flex-col bg-[color:var(--habit-modal-flat-bg)]"
-        :class="modalViewportClass"
-      >
+      <div :class="modalViewportClass">
         <input
           ref="desktopPicker"
           type="file"
@@ -1352,49 +1344,50 @@ if (import.meta.client) {
 
         <div :class="modalShellClass">
           <div :class="corePaneClass">
-            <div class="relative -mx-px -mt-px overflow-hidden border-b border-default/60 bg-default/95 md:rounded-tr-none">
-              <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
-                <div class="flex min-w-0 items-center gap-3">
-                  <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
-                    {{ dateInfo.dayNum }}
+            <div :class="coreSurfaceClass">
+              <div class="relative overflow-hidden border-b border-default/60 bg-default/95">
+                <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
+                      {{ dateInfo.dayNum }}
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{{ dateInfo.weekday }}</p>
+                      <h3 class="truncate text-base font-semibold text-default">
+                        {{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}
+                      </h3>
+                    </div>
                   </div>
-                  <div class="min-w-0">
-                    <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{{ dateInfo.weekday }}</p>
-                    <h3 class="truncate text-base font-semibold text-default">
-                      {{ dateInfo.monthName }} {{ dateInfo.dayNum }}, {{ dateInfo.year }}
-                    </h3>
-                  </div>
-                </div>
 
-                <div class="flex items-center gap-1.5">
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    :icon="modalExpanded ? 'i-lucide-arrow-left-to-line' : 'i-lucide-arrow-right-to-line'"
-                    :aria-label="modalExpanded ? 'Collapse workspace panel' : 'Open workspace panel'"
-                    @click="toggleWorkspacePanel"
-                  />
-                  <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
+                  <div class="flex items-center gap-1.5">
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      :icon="panelShellActive ? 'i-lucide-arrow-left-to-line' : 'i-lucide-arrow-right-to-line'"
+                      :aria-label="panelShellActive ? 'Collapse workspace panel' : 'Open workspace panel'"
+                      @click="toggleWorkspacePanel"
+                    />
+                    <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div :class="coreBodyClass">
-              <section class="space-y-3">
-                <div class="space-y-2">
-                  <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
-                  <UTextarea
-                    v-model="summary"
-                    placeholder="What defined the day?"
-                    :rows="5"
-                    autoresize
-                    autofocus
-                    class="w-full"
-                    :ui="{ base: 'min-h-[7.25rem] rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
-                  />
-                </div>
+              <div :class="coreBodyClass">
+                <section class="space-y-3">
+                  <div class="space-y-2">
+                    <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
+                    <UTextarea
+                      v-model="summary"
+                      placeholder="What defined the day?"
+                      :rows="5"
+                      autoresize
+                      autofocus
+                      class="w-full"
+                      :ui="{ base: 'min-h-[7.25rem] rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                    />
+                  </div>
 
-                <div class="grid gap-3" :class="hasStatusSeries ? 'md:grid-cols-2' : 'grid-cols-1'">
+                  <div class="grid gap-3" :class="hasStatusSeries ? 'md:grid-cols-2' : 'grid-cols-1'">
                     <div v-if="hasStatusSeries" class="space-y-2">
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
                       <div class="grid gap-2">
@@ -1531,23 +1524,23 @@ if (import.meta.client) {
                         </div>
                       </div>
                     </div>
-                </div>
-              </section>
+                  </div>
+                </section>
 
-              <section class="relative mt-auto min-h-11 border-t border-default/60 pt-3">
-                <div class="flex justify-center px-[3.75rem]">
-                  <div class="flex h-11 max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
+                <section class="relative mt-3 min-h-11 border-t border-default/60 pt-3">
+                  <div class="flex justify-center px-[3.75rem]">
+                    <div class="flex h-11 max-w-full items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    :class="footerActivePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
                     <span
                       v-if="hasJournalContent"
                       class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="activePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      :class="footerActivePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       <UIcon name="i-lucide-file-text" class="h-3 w-3" />
                     </span>
@@ -1556,98 +1549,56 @@ if (import.meta.client) {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    :class="footerActivePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('memories')"
                   >
                     <span>Memories</span>
                     <span
                       v-if="expectedMediaCount > 0"
                       class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       {{ expectedMediaCount }}
                     </span>
                   </button>
+                    </div>
                   </div>
-                </div>
 
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  class="app-soft-primary-action absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2"
-                  @click="handleDone"
-                >
-                  Done
-                </UButton>
-              </section>
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    class="app-soft-primary-action absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2"
+                    @click="handleDone"
+                  >
+                    Done
+                  </UButton>
+                </section>
+              </div>
             </div>
           </div>
 
           <Transition
-            enter-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            enter-from-class="translate-x-6"
-            enter-to-class="translate-x-0"
-            leave-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            leave-from-class="translate-x-0"
-            leave-to-class="translate-x-6"
+            enter-active-class="transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            enter-from-class="translate-x-6 opacity-0"
+            enter-to-class="translate-x-0 opacity-100"
+            leave-active-class="transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            leave-from-class="translate-x-0 opacity-100"
+            leave-to-class="translate-x-6 opacity-0"
             @after-leave="handlePanelAfterLeave"
           >
-            <div v-if="panelExpanded" :class="extensionPaneClass">
-              <div class="relative flex h-16 items-center justify-between gap-3 border-b border-default/60 bg-default/95 px-4 sm:px-5">
-                <div class="flex min-w-[8rem] items-center gap-2">
-                  <UPopover v-if="activePanel === 'memories'" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
-                    <UButton
-                      color="neutral"
-                      variant="outline"
-                      trailing-icon="i-lucide-chevron-down"
-                      class="app-soft-primary-action"
-                      :disabled="!canUpload"
-                    >
-                      Add
-                    </UButton>
-                    <template #content>
-                      <div class="w-44 space-y-1 p-1.5">
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
-                          :disabled="!canUpload"
-                          @click="openAddPhotosFromPhone"
-                        >
-                          <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
-                          <span>From phone</span>
-                        </button>
-                        <button
-                          type="button"
-                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
-                          :disabled="!canUpload"
-                          @click="openAddPhotosFromComputer"
-                        >
-                          <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
-                          <span>From computer</span>
-                        </button>
-                      </div>
-                    </template>
-                  </UPopover>
-                </div>
-
-                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div class="inline-flex items-center gap-2 text-base font-semibold text-default">
-                    <span>{{ selectedPanelLabel }}</span>
-                    <span
-                      v-if="activePanel === 'memories' ? expectedMediaCount > 0 : hasJournalContent"
-                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-primary/20 bg-primary/10 text-primary'"
-                    >
-                      <template v-if="activePanel === 'memories'">{{ expectedMediaCount }}</template>
-                      <UIcon v-else name="i-lucide-file-text" class="h-3 w-3" />
-                    </span>
-                  </div>
-                </div>
-
-                <div class="flex min-w-[8rem] justify-end" />
-              </div>
-
+            <div v-if="panelShellOpen" :class="extensionPaneClass">
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
+              <div class="relative flex h-16 items-center justify-center border-b border-[color:color-mix(in_srgb,var(--ui-selected-soft-border)_60%,transparent)] bg-[color:var(--ui-selected-soft-bg)] px-4 sm:px-5">
+                <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+                  <span>{{ selectedPanelLabel }}</span>
+                  <span
+                    v-if="hasJournalContent"
+                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-[11px] font-semibold text-primary"
+                  >
+                    <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+                  </span>
+                </div>
+              </div>
               <ClientOnly>
                 <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <UEditor
@@ -1688,6 +1639,57 @@ if (import.meta.client) {
             </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
+              <div class="relative flex h-16 items-center justify-between gap-3 border-b border-[color:color-mix(in_srgb,var(--ui-selected-soft-border)_60%,transparent)] bg-[color:var(--ui-selected-soft-bg)] px-4 sm:px-5">
+                <div class="flex min-w-[8rem] items-center gap-2">
+                  <UPopover :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+                    <UButton
+                      color="neutral"
+                      variant="outline"
+                      trailing-icon="i-lucide-chevron-down"
+                      class="app-soft-primary-action"
+                      :disabled="!canUpload"
+                    >
+                      Add
+                    </UButton>
+                    <template #content>
+                      <div class="w-44 space-y-1 p-1.5">
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
+                          :disabled="!canUpload"
+                          @click="openAddPhotosFromPhone"
+                        >
+                          <UIcon name="i-lucide-smartphone" class="h-4 w-4 text-primary" />
+                          <span>From phone</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-default transition-colors hover:bg-muted/20 disabled:cursor-not-allowed disabled:opacity-50"
+                          :disabled="!canUpload"
+                          @click="openAddPhotosFromComputer"
+                        >
+                          <UIcon name="i-lucide-computer" class="h-4 w-4 text-primary" />
+                          <span>From computer</span>
+                        </button>
+                      </div>
+                    </template>
+                  </UPopover>
+                </div>
+
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+                    <span>{{ selectedPanelLabel }}</span>
+                    <span
+                      v-if="expectedMediaCount > 0"
+                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-[11px] font-semibold text-primary"
+                    >
+                      {{ expectedMediaCount }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="flex min-w-[8rem] justify-end" />
+              </div>
               <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
                 <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
 
