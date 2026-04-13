@@ -166,8 +166,8 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] !top-[8dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[max-width] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-    panelShellOpen.value ? 'sm:max-w-[76rem]' : 'sm:max-w-[26.5rem]'
+  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[8dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
+    panelShellOpen.value ? 'sm:w-[min(76rem,calc(100vw-1.5rem))]' : 'sm:w-[min(26.5rem,calc(100vw-1.5rem))]'
   }`
 ));
 const modalViewportClass = computed(() => 'w-full overflow-visible');
@@ -1578,17 +1578,17 @@ if (import.meta.client) {
           </div>
 
           <Transition
-            enter-active-class="transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            enter-from-class="translate-x-6 opacity-0"
-            enter-to-class="translate-x-0 opacity-100"
-            leave-active-class="transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            leave-from-class="translate-x-0 opacity-100"
-            leave-to-class="translate-x-6 opacity-0"
+            enter-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            enter-from-class="translate-x-6"
+            enter-to-class="translate-x-0"
+            leave-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            leave-from-class="translate-x-0"
+            leave-to-class="translate-x-6"
             @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-center border-b border-[color:color-mix(in_srgb,var(--ui-selected-soft-border)_60%,transparent)] bg-[color:var(--ui-selected-soft-bg)] px-4 sm:px-5">
+              <div class="relative flex h-16 items-center justify-center border-b border-[color:color-mix(in_srgb,var(--app-soft-primary-border)_62%,transparent)] bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
                 <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
                   <span>{{ selectedPanelLabel }}</span>
                   <span
@@ -1639,7 +1639,7 @@ if (import.meta.client) {
             </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-between gap-3 border-b border-[color:color-mix(in_srgb,var(--ui-selected-soft-border)_60%,transparent)] bg-[color:var(--ui-selected-soft-bg)] px-4 sm:px-5">
+              <div class="relative flex h-16 items-center justify-between gap-3 border-b border-[color:color-mix(in_srgb,var(--app-soft-primary-border)_62%,transparent)] bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
                 <div class="flex min-w-[8rem] items-center gap-2">
                   <UPopover :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
                     <UButton
