@@ -166,7 +166,7 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+  `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width,max-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] !top-[8dvh] !-translate-y-0 ${
     modalExpanded.value
       ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[70rem]'
       : 'max-h-[calc(100dvh-2rem)] sm:max-w-[26.5rem]'
@@ -175,13 +175,13 @@ const modalContentClass = computed(() => (
 const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
 const modalShellClass = computed(() => (
   panelShellActive.value
-    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[26.5rem_minmax(0,1fr)]'
+    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[26.5rem_minmax(0,1fr)] md:items-start'
     : 'flex min-h-0 flex-1 flex-col'
 ));
 const corePaneClass = computed(() => (
   modalExpanded.value
-    ? 'flex min-h-0 flex-col overflow-hidden border-b border-default/60 bg-[color:var(--habit-modal-flat-bg)] md:border-b-0 md:border-r'
-    : 'flex min-h-0 flex-1 flex-col bg-[color:var(--habit-modal-flat-bg)]'
+    ? 'flex min-h-0 flex-col overflow-hidden border-b border-default/60 bg-[color:var(--habit-modal-flat-bg)] md:border-b-0 md:border-r md:self-start'
+    : 'flex min-h-0 flex-col bg-[color:var(--habit-modal-flat-bg)]'
 ));
 const coreBodyClass = computed(() => (
   modalExpanded.value
@@ -189,7 +189,7 @@ const coreBodyClass = computed(() => (
     : 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3.5 sm:px-5'
 ));
 const extensionPaneClass = computed(() => (
-  'flex min-h-0 flex-1 flex-col overflow-hidden border-l border-default/60 bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_98%,var(--ui-bg)_2%)]'
+  'flex min-h-0 flex-1 flex-col overflow-hidden border-l border-default/60 bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_98%,var(--ui-bg)_2%)] md:h-[78dvh] md:max-h-[78dvh] md:self-start'
 ));
 const extensionPanelClass = computed(() => (
   'flex min-h-0 flex-1 flex-col overflow-hidden border-t border-default/60 bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_99%,var(--ui-bg)_1%)] md:border-t-0'
@@ -1540,7 +1540,7 @@ if (import.meta.client) {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'journal' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    :class="activePanel === 'journal' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
@@ -1556,7 +1556,7 @@ if (import.meta.client) {
                   <button
                     type="button"
                     class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'memories' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
+                    :class="activePanel === 'memories' ? 'gap-2 bg-primary/15 text-primary ring-1 ring-primary/30 shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/35 hover:text-default hover:ring-1 hover:ring-default/80'"
                     @click="togglePanel('memories')"
                   >
                     <span>Memories</span>
