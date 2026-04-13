@@ -166,7 +166,7 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[8dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
+  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-1/2 !-translate-y-1/2 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
     panelShellOpen.value ? 'sm:w-[min(76rem,calc(100vw-1.5rem))]' : 'sm:w-[min(26.5rem,calc(100vw-1.5rem))]'
   }`
 ));
@@ -1345,7 +1345,7 @@ if (import.meta.client) {
         <div :class="modalShellClass">
           <div :class="corePaneClass">
             <div :class="coreSurfaceClass">
-              <div class="relative overflow-hidden border-b border-default/60 bg-default/95">
+              <div class="relative overflow-hidden bg-default/95">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-5">
                   <div class="flex min-w-0 items-center gap-3">
                     <div class="app-soft-primary-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-semibold">
@@ -1613,7 +1613,7 @@ if (import.meta.client) {
                       base: 'mx-auto h-full w-full max-w-[43rem] overflow-y-auto px-6 py-6 text-[15px] leading-7 text-default outline-none selection:bg-primary/15 [&_p]:my-3 [&_p]:leading-7 [&_ul]:ps-5 [&_ol]:ps-5 [&_li]:my-1 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/30 [&_blockquote]:ps-4 [&_blockquote]:italic [&_pre]:rounded-md [&_pre]:border [&_pre]:border-default/70 [&_pre]:bg-muted/20 [&_pre]:px-4 [&_pre]:py-3 [&_code]:rounded-md [&_code]:border [&_code]:border-default/70 [&_code]:bg-muted/20 [&_code]:px-1.5 [&_code]:py-0.5'
                     }"
                   >
-                    <div class="border-b border-default/60 bg-default/95 px-4 py-3 sm:px-5">
+                    <div class="bg-default/95 px-4 py-3 sm:px-5">
                       <div class="mx-auto flex w-full max-w-[43rem] justify-center">
                         <UEditorToolbar
                           :editor="editor"
@@ -1639,9 +1639,23 @@ if (import.meta.client) {
             </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-between gap-3 border-b border-[color:color-mix(in_srgb,var(--app-soft-primary-border)_62%,transparent)] bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
-                <div class="flex min-w-[8rem] items-center gap-2">
-                  <UPopover :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
+              <div class="relative flex h-16 items-center justify-between gap-3 bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
+                <div class="flex min-w-[8rem]" />
+
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
+                    <span>{{ selectedPanelLabel }}</span>
+                    <span
+                      v-if="expectedMediaCount > 0"
+                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-[11px] font-semibold text-primary"
+                    >
+                      {{ expectedMediaCount }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="flex min-w-[8rem] justify-end">
+                  <UPopover :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
                     <UButton
                       color="neutral"
                       variant="outline"
@@ -1675,20 +1689,6 @@ if (import.meta.client) {
                     </template>
                   </UPopover>
                 </div>
-
-                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
-                    <span>{{ selectedPanelLabel }}</span>
-                    <span
-                      v-if="expectedMediaCount > 0"
-                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-[11px] font-semibold text-primary"
-                    >
-                      {{ expectedMediaCount }}
-                    </span>
-                  </div>
-                </div>
-
-                <div class="flex min-w-[8rem] justify-end" />
               </div>
               <div class="flex min-h-0 flex-1 flex-col space-y-4 p-4 sm:p-5">
                 <div v-if="!canUpload" class="text-xs text-muted">Uploads are disabled in demo mode.</div>
