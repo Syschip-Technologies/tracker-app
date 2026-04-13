@@ -636,11 +636,8 @@ export function buildStoryRibbonModel(params: {
     });
   }
 
-  // Resolve lane order in chronological time, then render that order on the
-  // top-down reverse-time route. This preserves archive semantics for which
-  // phase is "existing" versus "newly added" at overlap boundaries.
   let previousOrder: string[] = [];
-  for (let index = slices.length - 1; index >= 0; index -= 1) {
+  for (let index = 0; index < slices.length; index += 1) {
     const slice = slices[index]!;
     slice.orderIds = slice.activePhases.length > 0
       ? resolveStablePhaseOrder(previousOrder, slice.activePhases)
