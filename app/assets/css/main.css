@@ -59,9 +59,9 @@
   --sidebar-view-active-text: var(--ui-text-highlighted);
   --sidebar-view-active-shadow: 0 12px 20px -18px rgb(15 23 42 / 0.14);
   --ui-selected-soft-bg: var(--sidebar-view-active-bg);
-  --ui-selected-soft-border: var(--sidebar-view-active-border);
+  --ui-selected-soft-border: transparent;
   --ui-selected-soft-text: var(--sidebar-view-active-text);
-  --ui-selected-soft-shadow: var(--sidebar-view-active-shadow);
+  --ui-selected-soft-shadow: none;
   --app-soft-primary-bg: color-mix(in srgb, var(--ui-primary) 12%, white 88%);
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 17%, white 83%);
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
@@ -344,9 +344,9 @@
   --sidebar-view-active-text: var(--ui-primary-foreground);
   --sidebar-view-active-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --ui-selected-soft-bg: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg));
-  --ui-selected-soft-border: color-mix(in srgb, var(--ui-primary) 42%, var(--ui-border));
+  --ui-selected-soft-border: transparent;
   --ui-selected-soft-text: var(--color-white);
-  --ui-selected-soft-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 16%, transparent);
+  --ui-selected-soft-shadow: none;
   --app-soft-primary-bg: color-mix(in srgb, var(--ui-primary) 62%, var(--ui-bg));
   --app-soft-primary-hover-bg: color-mix(in srgb, var(--ui-primary) 50%, var(--ui-bg));
   --app-soft-primary-border: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-border));

@@ -184,6 +184,9 @@ const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
 const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
+const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
+const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed text-toned';
+const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
 
 const mediaFrameStyle = computed(() => {
   if (!hasMedia.value || mediaHeightPx.value == null) return undefined;
@@ -607,12 +610,12 @@ watch(
             <div class="flex min-h-6 items-center gap-1.5 self-center">
               <button
                 type="button"
-                class="inline-flex min-h-6 min-w-0 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                class="inline-flex min-h-6 min-w-0 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-1 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 aria-label="Open resurfacing source"
                 @click="emit('openSource', card)"
               >
-                <UIcon name="i-lucide-history" class="mr-1 size-4" />
-                <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">From Your Journey</h2>
+                <UIcon name="game-icons:journey" class="mr-1 size-5" />
+                <h2 class="text-xs font-semibold pt-0.5 uppercase tracking-[0.12em] text-default">From Your Journey</h2>
               </button>
               <div class="ml-1 flex items-center gap-0.5">
                 <UButton
@@ -791,63 +794,85 @@ watch(
 
         <div
           v-else-if="hasMedia"
-          class="space-y-2 text-center"
+          class="pt-2 text-center"
         >
           <div
             v-if="photoCaptionText || supportingText"
             class="mx-auto w-full rounded-sm bg-[radial-gradient(138%_126%_at_50%_14%,color-mix(in_srgb,var(--resurface-accent)_11%,var(--home-panel-elevated-bg))_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
           >
-            <div class="space-y-2 py-1 text-center">
-              <p v-if="photoCaptionText" class="line-clamp-5 text-[1.02rem] leading-relaxed text-toned">
+            <div :class="resurfacingTextSectionClass">
+              <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
                 {{ photoCaptionText }}
               </p>
-              <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
+              <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
             </div>
           </div>
         </div>
 
         <div
           v-else-if="isStoryFeature"
-          class="space-y-2.5 py-1 text-center"
+          class="py-1 text-center"
         >
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
             <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
           </div>
-          <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
-          <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
-          <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
+          <div :class="resurfacingTextSectionClass">
+            <h3 class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ card.headline }}</h3>
+            <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
+            <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
+          </div>
         </div>
 
         <div
           v-else-if="isTextFeature"
-          class="space-y-2 py-1 text-center"
+          class="pb-5 [--journal-quote-size:2.35rem]"
         >
-          <div :class="bodySectionLabelRowClass">
-            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
-            <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
-            <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
+          <div class="relative space-y-3">
+            <div class="text-center" :class="bodySectionLabelClass">
+              {{ sourceTheme.label }}
+            </div>
+
+            <div class="flex-1">
+              <div class="pointer-events-none flex h-2 justify-start">
+                <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">“</span>
+              </div>
+              <div
+                v-if="bodyText"
+                class="pl-8 pr-8 font-display text-[clamp(1.04rem,1.5vw,1.28rem)] leading-[1.55] tracking-[-0.01em] text-highlighted"
+              >
+                <p class="line-clamp-6 hyphens-auto text-justify  [text-justify:inter-word] [text-wrap:pretty]">
+                  {{ bodyText }}
+                </p>
+              </div>
+              <h3
+                v-else-if="captionHeadline"
+                class="pl-8 pr-7 font-display text-[clamp(1.06rem,1.55vw,1.3rem)] leading-[1.42] tracking-[-0.015em] text-highlighted line-clamp-4"
+              >
+                {{ captionHeadline }}
+              </h3>
+              <div class="pointer-events-none flex -mt-4 h-2 justify-end">
+                <span class="font-display text-[length:var(--journal-quote-size)] leading-none text-[color:var(--resurface-quote)]">”</span>
+              </div>
+
+              <p v-if="supportingText" class="line-clamp-2 pl-8 pr-7 text-sm text-muted">{{ supportingText }}</p>
+            </div>
           </div>
-          <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">
-            {{ captionHeadline }}
-          </h3>
-          <p v-if="bodyText" class="line-clamp-5 text-[1.02rem] leading-relaxed text-toned">
-            {{ bodyText }}
-          </p>
-          <p v-if="supportingText" class="line-clamp-2 text-xs text-muted">{{ supportingText }}</p>
         </div>
 
-        <div v-else class="space-y-2 text-center">
+        <div v-else class="py-1 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
             <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
           </div>
-          <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
-          <p v-if="bodyText" class="line-clamp-3 text-sm leading-relaxed text-toned">{{ bodyText }}</p>
-          <p class="text-sm text-toned">{{ metaLine }}</p>
-          <p v-if="supportingText" class="line-clamp-2 text-sm text-muted">{{ supportingText }}</p>
+          <div :class="resurfacingTextSectionClass">
+            <h3 v-if="captionHeadline" class="line-clamp-2 text-[1.2rem] font-semibold leading-snug text-highlighted">{{ captionHeadline }}</h3>
+            <p v-if="bodyText" :class="resurfacingBodyTextClass">{{ bodyText }}</p>
+            <p class="text-sm text-toned">{{ metaLine }}</p>
+            <p v-if="supportingText" :class="resurfacingSupportingTextClass">{{ supportingText }}</p>
+          </div>
         </div>
       </article>
     </UCard>
