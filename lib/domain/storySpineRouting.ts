@@ -532,20 +532,42 @@ function appendSmoothEdge(parts: string[], points: RibbonEdgePoint[], moveToStar
   parts.push(`L ${last.x} ${last.y}`);
 }
 
-function sampleCap(center: CenterPoint, direction: 1 | -1) {
-  const points: RibbonEdgePoint[] = [];
-  const steps = 24;
-  const halfWidth = BAND_THICKNESS_PX / 2;
-  for (let index = 1; index < steps; index += 1) {
-    const angle = (Math.PI * index) / steps;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    points.push({
-      x: center.x + (center.nx * halfWidth * cos) + (center.tx * halfWidth * sin * direction),
-      y: center.y + (center.ny * halfWidth * cos) + (center.ty * halfWidth * sin * direction)
-    });
+function appendRoundCapSymmetric(
+  parts: string[],
+  center: CenterPoint,
+  args: { from: 'left-to-right' | 'right-to-left'; direction: 1 | -1 }
+) {
+  const radius = BAND_THICKNESS_PX / 2;
+  const kappa = 0.5522847498307936;
+  const forwardX = center.tx * args.direction;
+  const forwardY = center.ty * args.direction;
+  const normalX = center.nx;
+  const normalY = center.ny;
+  const toWorld = (localX: number, localY: number) => ({
+    x: center.x + (forwardX * localX) + (normalX * localY),
+    y: center.y + (forwardY * localX) + (normalY * localY)
+  });
+
+  if (args.from === 'left-to-right') {
+    const c1 = toWorld(kappa * radius, radius);
+    const c2 = toWorld(radius, kappa * radius);
+    const tip = toWorld(radius, 0);
+    const c3 = toWorld(radius, -kappa * radius);
+    const c4 = toWorld(kappa * radius, -radius);
+    const end = toWorld(0, -radius);
+    parts.push(`C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${tip.x} ${tip.y}`);
+    parts.push(`C ${c3.x} ${c3.y}, ${c4.x} ${c4.y}, ${end.x} ${end.y}`);
+    return;
   }
-  return points;
+
+  const c1 = toWorld(kappa * radius, -radius);
+  const c2 = toWorld(radius, -kappa * radius);
+  const tip = toWorld(radius, 0);
+  const c3 = toWorld(radius, kappa * radius);
+  const c4 = toWorld(kappa * radius, radius);
+  const end = toWorld(0, radius);
+  parts.push(`C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${tip.x} ${tip.y}`);
+  parts.push(`C ${c3.x} ${c3.y}, ${c4.x} ${c4.y}, ${end.x} ${end.y}`);
 }
 
 function centerlineLength(points: Array<{ x: number; y: number }>) {
@@ -640,18 +662,13 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, round
   const parts: string[] = [];
   appendSmoothEdge(parts, left, true);
   if (roundEnd) {
-    for (const point of sampleCap(end, 1)) {
-      parts.push(`L ${point.x} ${point.y}`);
-    }
-    parts.push(`L ${endRight.x} ${endRight.y}`);
+    appendRoundCapSymmetric(parts, end, { from: 'left-to-right', direction: 1 });
   } else {
     parts.push(`L ${endRight.x} ${endRight.y}`);
   }
   appendSmoothEdge(parts, [...right].reverse(), false);
   if (roundStart) {
-    for (const point of sampleCap(start, -1)) {
-      parts.push(`L ${point.x} ${point.y}`);
-    }
+    appendRoundCapSymmetric(parts, start, { from: 'right-to-left', direction: -1 });
   } else {
     parts.push(`L ${left[0]!.x} ${left[0]!.y}`);
   }
