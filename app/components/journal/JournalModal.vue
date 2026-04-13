@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onClickOutside } from '@vueuse/core';
 import type { DayEntry } from '../../../lib/domain/appData';
-import type { JournalStatusSelections, JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
+import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
   findJournalStatusOption,
   getEnabledJournalStatusSeries,
@@ -131,7 +131,6 @@ const draftTouched = ref(false);
 const lastEmittedSignature = ref('');
 
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
-const hasPhotos = computed(() => expectedMediaCount.value > 0);
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const visibleTagLibrary = computed<JournalTag[]>(() => (
@@ -154,7 +153,6 @@ const filteredTagMenuItems = computed(() => {
 });
 const panelShellOpen = ref(false);
 const panelLeaving = ref(false);
-const panelExpanded = computed(() => panelShellOpen.value);
 const panelShellActive = computed(() => panelShellOpen.value || panelLeaving.value);
 const footerActivePanel = computed(() => (panelShellOpen.value ? activePanel.value : null));
 const hasStatusSeries = computed(() => enabledStatusSeries.value.length > 0);
@@ -179,7 +177,7 @@ const modalShellClass = computed(() => (
 const corePaneClass = computed(() => 'relative w-full md:w-[26.5rem] md:self-start');
 const coreSurfaceClass = computed(() => (
   panelShellActive.value
-    ? 'overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none border-r border-[color:color-mix(in_srgb,var(--ui-border)_78%,transparent)] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
     : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const coreBodyClass = computed(() => (
@@ -189,7 +187,7 @@ const extensionPaneClass = computed(() => (
   'min-h-0 w-full self-start md:min-w-0 md:w-full md:self-start'
 ));
 const extensionPanelClass = computed(() => (
-  'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_99%,var(--ui-bg)_1%)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh]'
+  'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_99%,var(--ui-bg)_1%)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh] md:shadow-none'
 ));
 const captureGridColumns = computed<3 | 4>(() => mediaItems.value.length > 3 ? 4 : 3);
 const captureGridClass = computed(() => (
@@ -369,13 +367,15 @@ const selectStatus = (seriesId: string, rawValue: unknown) => {
       ? String((rawValue as { value?: unknown }).value ?? '')
       : '';
 
-  const next = { ...statusSelections.value };
   if (optionId && optionId !== STATUS_NONE_VALUE) {
-    next[seriesId] = optionId;
+    statusSelections.value = {
+      ...statusSelections.value,
+      [seriesId]: optionId
+    };
   } else {
-    delete next[seriesId];
+    const { [seriesId]: _removed, ...rest } = statusSelections.value;
+    statusSelections.value = rest;
   }
-  statusSelections.value = next;
 };
 
 const statusOptionForSeries = (seriesId: string) => (
@@ -491,6 +491,16 @@ const statusOptionsForSeries = (series: JournalStatusSeries) => {
       { label: 'None', value: STATUS_NONE_VALUE }
     ] : [])
   ];
+};
+
+const statusItemSwatch = (item: unknown): JournalSwatch | undefined => {
+  if (!item || typeof item !== 'object' || !('swatch' in item)) return undefined;
+  return (item as { swatch?: JournalSwatch }).swatch;
+};
+
+const isStatusSeparator = (item: unknown): item is { type: 'separator' } => {
+  if (!item || typeof item !== 'object' || !('type' in item)) return false;
+  return (item as { type?: unknown }).type === 'separator';
 };
 
 function mediaStorageKey(uid: string) {
@@ -1431,11 +1441,11 @@ if (import.meta.client) {
                               </span>
                             </template>
                             <template #item-label="{ item }">
-                              <span v-if="item.type !== 'separator'" class="flex items-center gap-2">
+                              <span v-if="!isStatusSeparator(item)" class="flex items-center gap-2">
                                 <span
-                                  v-if="item.swatch"
+                                  v-if="statusItemSwatch(item)"
                                   class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                                  :style="journalDotStyle(item.swatch)"
+                                  :style="journalDotStyle(statusItemSwatch(item)!)"
                                 />
                                 <span>{{ item.label }}</span>
                               </span>

@@ -353,13 +353,15 @@ const handleSummaryDraftUpdate = (value: string) => {
 };
 
 const handleStatusSelect = (seriesId: string, optionId: string | null) => {
-  const next = { ...statusSelectionsDraft.value };
   if (optionId) {
-    next[seriesId] = optionId;
+    statusSelectionsDraft.value = {
+      ...statusSelectionsDraft.value,
+      [seriesId]: optionId
+    };
   } else {
-    delete next[seriesId];
+    const { [seriesId]: _removed, ...rest } = statusSelectionsDraft.value;
+    statusSelectionsDraft.value = rest;
   }
-  statusSelectionsDraft.value = next;
   journalDraftTouched.value = true;
 };
 

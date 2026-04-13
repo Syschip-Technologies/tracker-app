@@ -185,14 +185,15 @@ const applyLegacyMoodToSelections = (
   selections: JournalStatusSelections,
   color: DayColor | null | undefined
 ): JournalStatusSelections => {
-  const next = { ...selections };
   const moodOptionId = legacyColorToMoodOptionId(color);
   if (moodOptionId) {
-    next[JOURNAL_MOOD_SERIES_ID] = moodOptionId;
-  } else {
-    delete next[JOURNAL_MOOD_SERIES_ID];
+    return {
+      ...selections,
+      [JOURNAL_MOOD_SERIES_ID]: moodOptionId
+    };
   }
-  return next;
+  const { [JOURNAL_MOOD_SERIES_ID]: _removed, ...rest } = selections;
+  return rest;
 };
 
 export const normalizeJournalDayMetadata = (value: {
@@ -300,7 +301,7 @@ export const getJournalMetadataItems = (value: {
         optionId: selectedOption.id
       };
     })
-    .filter((item): item is JournalMetadataItem => Boolean(item));
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
   const tagItems = cloneJournalTags(value.tags)
     .filter((tag) => selectedTagIds.has(tag.id))
