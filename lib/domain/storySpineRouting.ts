@@ -896,11 +896,11 @@ export function buildStoryRibbonModel(params: {
 
     let segmentIndex = 0;
     runs.forEach((run) => {
-      const overlappingClusters = clusters.filter((cluster) => cluster.renderEndY > run.startY + 0.01 && cluster.renderStartY < run.endY - 0.01);
+      const overlappingClusters = clusters.filter((cluster) => cluster.endY > run.startY + 0.01 && cluster.startY < run.endY - 0.01);
       const stableRanges: Array<{ startY: number; endY: number; roundStart: boolean; roundEnd: boolean }> = [];
       let cursor = run.startY;
       overlappingClusters.forEach((cluster) => {
-        const stableEnd = Math.min(run.endY, cluster.renderStartY);
+        const stableEnd = Math.min(run.endY, cluster.startY);
         if (stableEnd > cursor + 0.01) {
           stableRanges.push({
             startY: cursor,
@@ -909,7 +909,7 @@ export function buildStoryRibbonModel(params: {
             roundEnd: false
           });
         }
-        cursor = Math.max(cursor, cluster.renderEndY);
+        cursor = Math.max(cursor, cluster.endY);
       });
       if (cursor < run.endY - 0.01) {
         stableRanges.push({
