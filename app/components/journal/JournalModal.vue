@@ -166,7 +166,7 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width,top,transform] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,top,transform] sm:max-w-none ${
+  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
     panelShellOpen.value
       ? 'sm:!top-1/2 sm:!-translate-y-1/2 sm:w-[min(76rem,calc(100vw-1.5rem))]'
       : 'sm:!top-[8dvh] sm:!-translate-y-0 sm:w-[min(26.5rem,calc(100vw-1.5rem))]'
@@ -1590,7 +1590,7 @@ if (import.meta.client) {
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-center border-b border-[color:color-mix(in_srgb,var(--app-soft-primary-border)_62%,transparent)] bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
+              <div class="relative flex h-16 items-center justify-center bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
                 <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
                   <span>{{ selectedPanelLabel }}</span>
                   <span
