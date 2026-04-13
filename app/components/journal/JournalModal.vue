@@ -151,9 +151,8 @@ const filteredTagMenuItems = computed(() => {
   if (!query) return tagMenuItems.value;
   return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
 });
-const panelShellOpen = ref(false);
 const panelExpanded = computed(() => activePanel.value !== null);
-const modalExpanded = computed(() => panelShellOpen.value || panelExpanded.value);
+const modalExpanded = computed(() => panelExpanded.value);
 const hasStatusSeries = computed(() => enabledStatusSeries.value.length > 0);
 const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaCount.value || 3)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
@@ -166,13 +165,13 @@ const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] !p-0 flex flex-col overflow-hidden rounded-xl bg-[color:var(--habit-modal-flat-bg)] shadow-xl transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
     modalExpanded.value
       ? 'max-h-[calc(100dvh-1.25rem)] sm:max-w-[70rem]'
-      : 'max-h-[calc(100dvh-2rem)] sm:max-w-[24.75rem]'
+      : 'max-h-[calc(100dvh-2rem)] sm:max-w-[26.5rem]'
   }`
 ));
 const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
 const modalShellClass = computed(() => (
   modalExpanded.value
-    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[24.75rem_minmax(0,1fr)]'
+    ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[26.5rem_minmax(0,1fr)]'
     : 'flex min-h-0 flex-1 flex-col'
 ));
 const corePaneClass = computed(() => (
@@ -353,7 +352,6 @@ const syncDraftFromEntry = (entry?: DayEntry) => {
   statusSelections.value = { ...metadata.statusSelections };
   tagIds.value = [...metadata.tagIds];
   activePanel.value = null;
-  panelShellOpen.value = false;
   draftTouched.value = false;
   lastEmittedSignature.value = draftSignature();
   queueMicrotask(() => {
@@ -386,17 +384,19 @@ const togglePanel = (panel: 'journal' | 'memories') => {
     activePanel.value = null;
     return;
   }
-  panelShellOpen.value = true;
   activePanel.value = panel;
 };
 
 const openDefaultPanel = () => {
-  panelShellOpen.value = true;
   activePanel.value = DEFAULT_WORKSPACE_PANEL;
 };
 
-const handlePanelAfterLeave = () => {
-  panelShellOpen.value = false;
+const toggleWorkspacePanel = () => {
+  if (modalExpanded.value) {
+    activePanel.value = null;
+    return;
+  }
+  openDefaultPanel();
 };
 
 const updateTagSearch = (value: string) => {
@@ -1268,10 +1268,6 @@ watch(
   }
 );
 
-watch(panelExpanded, (isExpanded) => {
-  if (isExpanded) panelShellOpen.value = true;
-});
-
 watch(
   () => props.isOpen,
   (isOpen, wasOpen) => {
@@ -1285,7 +1281,6 @@ watch(
     suppressCloseSave.value = false;
     phoneDialogOpen.value = false;
     slideshowOpen.value = false;
-    panelShellOpen.value = false;
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
@@ -1354,12 +1349,11 @@ if (import.meta.client) {
 
                 <div class="flex items-center gap-1.5">
                   <UButton
-                    v-if="!modalExpanded"
                     color="neutral"
                     variant="ghost"
-                    icon="i-lucide-arrow-right-to-line"
-                    aria-label="Open workspace panel"
-                    @click="openDefaultPanel"
+                    :icon="modalExpanded ? 'i-lucide-arrow-left-to-line' : 'i-lucide-arrow-right-to-line'"
+                    :aria-label="modalExpanded ? 'Collapse workspace panel' : 'Open workspace panel'"
+                    @click="toggleWorkspacePanel"
                   />
                   <UButton color="neutral" variant="ghost" icon="i-lucide-x" aria-label="Close journal composer" @click="handleClose" />
                 </div>
@@ -1521,18 +1515,19 @@ if (import.meta.client) {
                 </div>
               </section>
 
-              <section class="mt-auto grid grid-cols-[1fr_auto_1fr] items-center border-t border-default/60 pt-3">
-                <div class="col-start-2 inline-flex h-11 items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1 justify-self-center">
+              <section class="relative mt-auto min-h-11 border-t border-default/60 pt-3">
+                <div class="mx-auto inline-flex h-11 max-w-[calc(100%-7.5rem)] items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
                   <button
                     type="button"
-                    class="inline-flex h-full items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary shadow-sm' : 'border-default/70 bg-transparent text-muted hover:bg-muted/20 hover:text-default'"
+                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'journal' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/20 hover:text-default'"
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
                     <span
+                      v-if="hasJournalContent"
                       class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="hasJournalContent ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      :class="activePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       <UIcon name="i-lucide-file-text" class="h-3 w-3" />
                     </span>
@@ -1540,14 +1535,15 @@ if (import.meta.client) {
 
                   <button
                     type="button"
-                    class="inline-flex h-full items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary shadow-sm' : 'border-default/70 bg-transparent text-muted hover:bg-muted/20 hover:text-default'"
+                    class="inline-flex h-full items-center rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'memories' ? 'gap-2 bg-primary/10 text-primary shadow-sm' : 'gap-2 bg-[color:var(--habit-modal-flat-bg)] text-muted hover:bg-muted/20 hover:text-default'"
                     @click="togglePanel('memories')"
                   >
                     <span>Memories</span>
                     <span
+                      v-if="expectedMediaCount > 0"
                       class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="activePanel === 'memories' || expectedMediaCount > 0 ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       {{ expectedMediaCount }}
                     </span>
@@ -1557,7 +1553,7 @@ if (import.meta.client) {
                 <UButton
                   color="neutral"
                   variant="outline"
-                  class="app-soft-primary-action col-start-3 justify-self-end"
+                  class="app-soft-primary-action absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2"
                   @click="handleDone"
                 >
                   Done
@@ -1573,7 +1569,6 @@ if (import.meta.client) {
             leave-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             leave-from-class="translate-x-0 opacity-100"
             leave-to-class="translate-x-6 opacity-0"
-            @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelExpanded" :class="extensionPaneClass">
               <div class="relative flex h-16 items-center justify-between gap-3 border-b border-default/60 bg-default/95 px-4 sm:px-5">
@@ -1582,12 +1577,11 @@ if (import.meta.client) {
                     <UButton
                       color="neutral"
                       variant="outline"
-                      icon="i-lucide-plus"
                       trailing-icon="i-lucide-chevron-down"
                       class="app-soft-primary-action"
                       :disabled="!canUpload"
                     >
-                      Add photos
+                      Add
                     </UButton>
                     <template #content>
                       <div class="w-44 space-y-1 p-1.5">
@@ -1615,11 +1609,12 @@ if (import.meta.client) {
                 </div>
 
                 <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div class="inline-flex items-center gap-2 text-sm font-semibold text-default">
+                  <div class="inline-flex items-center gap-2 text-base font-semibold text-default">
                     <span>{{ selectedPanelLabel }}</span>
                     <span
+                      v-if="activePanel === 'memories' ? expectedMediaCount > 0 : hasJournalContent"
                       class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : hasJournalContent ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-primary/20 bg-primary/10 text-primary'"
                     >
                       <template v-if="activePanel === 'memories'">{{ expectedMediaCount }}</template>
                       <UIcon v-else name="i-lucide-file-text" class="h-3 w-3" />
@@ -1627,9 +1622,7 @@ if (import.meta.client) {
                   </div>
                 </div>
 
-                <div class="flex min-w-[8rem] justify-end">
-                  <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left-to-line" aria-label="Collapse workspace panel" @click="activePanel = null" />
-                </div>
+                <div class="flex min-w-[8rem] justify-end" />
               </div>
 
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
