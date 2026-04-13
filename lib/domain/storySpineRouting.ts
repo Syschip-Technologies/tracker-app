@@ -510,9 +510,31 @@ function pathForRibbonEdges(leftPoints: RibbonEdgePoint[], rightPoints: RibbonEd
   return parts.join(' ');
 }
 
+function appendSmoothEdge(parts: string[], points: RibbonEdgePoint[], moveToStart = false) {
+  if (!points.length) return;
+  const first = points[0]!;
+  if (moveToStart) {
+    parts.push(`M ${first.x} ${first.y}`);
+  } else {
+    parts.push(`L ${first.x} ${first.y}`);
+  }
+
+  if (points.length === 1) return;
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const current = points[index]!;
+    const next = points[index + 1]!;
+    const midX = (current.x + next.x) / 2;
+    const midY = (current.y + next.y) / 2;
+    parts.push(`Q ${current.x} ${current.y}, ${midX} ${midY}`);
+  }
+
+  const last = points[points.length - 1]!;
+  parts.push(`L ${last.x} ${last.y}`);
+}
+
 function sampleCap(center: CenterPoint, direction: 1 | -1) {
   const points: RibbonEdgePoint[] = [];
-  const steps = 14;
+  const steps = 24;
   const halfWidth = BAND_THICKNESS_PX / 2;
   for (let index = 1; index < steps; index += 1) {
     const angle = (Math.PI * index) / steps;
@@ -526,23 +548,97 @@ function sampleCap(center: CenterPoint, direction: 1 | -1) {
   return points;
 }
 
+function centerlineLength(points: Array<{ x: number; y: number }>) {
+  if (points.length < 2) return 0;
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const prev = points[index - 1]!;
+    const current = points[index]!;
+    total += Math.hypot(current.x - prev.x, current.y - prev.y);
+  }
+  return total;
+}
+
+function trimCenterPointsForCaps(points: CenterPoint[], trimStartPx: number, trimEndPx: number) {
+  if (points.length < 2) return points;
+  const cumulative = [0];
+  for (let index = 1; index < points.length; index += 1) {
+    const prev = points[index - 1]!;
+    const current = points[index]!;
+    cumulative.push((cumulative[index - 1] ?? 0) + Math.hypot(current.x - prev.x, current.y - prev.y));
+  }
+  const total = cumulative[cumulative.length - 1] ?? 0;
+  if (total <= 0.01) return points;
+
+  const startS = clampNumber(trimStartPx, 0, total);
+  const endS = clampNumber(total - trimEndPx, startS, total);
+  if (endS - startS <= 0.01) return points;
+
+  const interpolate = (distance: number) => {
+    if (distance <= 0) {
+      const first = points[0]!;
+      return { x: first.x, y: first.y, offset: first.offset };
+    }
+    if (distance >= total) {
+      const last = points[points.length - 1]!;
+      return { x: last.x, y: last.y, offset: last.offset };
+    }
+    for (let index = 1; index < cumulative.length; index += 1) {
+      const right = cumulative[index] ?? 0;
+      const left = cumulative[index - 1] ?? 0;
+      if (distance > right + 1e-6) continue;
+      const span = Math.max(1e-6, right - left);
+      const t = clampNumber((distance - left) / span, 0, 1);
+      const start = points[index - 1]!;
+      const end = points[index]!;
+      return {
+        x: start.x + ((end.x - start.x) * t),
+        y: start.y + ((end.y - start.y) * t),
+        offset: start.offset + ((end.offset - start.offset) * t)
+      };
+    }
+    const fallback = points[points.length - 1]!;
+    return { x: fallback.x, y: fallback.y, offset: fallback.offset };
+  };
+
+  const trimmed: Array<{ x: number; y: number; offset: number }> = [];
+  trimmed.push(interpolate(startS));
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const distance = cumulative[index] ?? 0;
+    if (distance <= startS + 0.001 || distance >= endS - 0.001) continue;
+    const point = points[index]!;
+    trimmed.push({ x: point.x, y: point.y, offset: point.offset });
+  }
+  trimmed.push(interpolate(endS));
+
+  if (trimmed.length < 2) return points;
+  return normalizeCenterPoints(trimmed);
+}
+
 function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, roundEnd: boolean) {
   if (points.length < 2) return '';
+  const capInsetPx = BAND_THICKNESS_PX / 2;
+  const totalLen = centerlineLength(points);
+  const startInset = roundStart ? Math.min(capInsetPx, totalLen * 0.45) : 0;
+  const endInset = roundEnd ? Math.min(capInsetPx, Math.max(0, totalLen - startInset) * 0.45) : 0;
+  const effectivePoints = trimCenterPointsForCaps(points, startInset, endInset);
+  if (effectivePoints.length < 2) return '';
+
   const halfWidth = BAND_THICKNESS_PX / 2;
-  const left = points.map((point) => ({
+  const left = effectivePoints.map((point) => ({
     x: point.x + (point.nx * halfWidth),
     y: point.y + (point.ny * halfWidth)
   }));
-  const right = points.map((point) => ({
+  const right = effectivePoints.map((point) => ({
     x: point.x - (point.nx * halfWidth),
     y: point.y - (point.ny * halfWidth)
   }));
-  const start = points[0]!;
-  const end = points[points.length - 1]!;
+  const start = effectivePoints[0]!;
+  const end = effectivePoints[effectivePoints.length - 1]!;
   const startRight = right[0]!;
   const endRight = right[right.length - 1]!;
   const parts: string[] = [];
-  appendRoundedBoundary(parts, left, true);
+  appendSmoothEdge(parts, left, true);
   if (roundEnd) {
     for (const point of sampleCap(end, 1)) {
       parts.push(`L ${point.x} ${point.y}`);
@@ -551,7 +647,7 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, round
   } else {
     parts.push(`L ${endRight.x} ${endRight.y}`);
   }
-  appendRoundedBoundary(parts, [...right].reverse(), false);
+  appendSmoothEdge(parts, [...right].reverse(), false);
   if (roundStart) {
     for (const point of sampleCap(start, -1)) {
       parts.push(`L ${point.x} ${point.y}`);
