@@ -166,8 +166,10 @@ const slideshowActiveUrl = computed(() => {
   return withCacheVersion(item.originalUrl, item.createdAt);
 });
 const modalContentClass = computed(() => (
-  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-1/2 !-translate-y-1/2 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
-    panelShellOpen.value ? 'sm:w-[min(76rem,calc(100vw-1.5rem))]' : 'sm:w-[min(26.5rem,calc(100vw-1.5rem))]'
+  `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
+    panelShellOpen.value
+      ? 'sm:w-[min(76rem,calc(100vw-1.5rem))]'
+      : 'sm:w-[min(26.5rem,calc(100vw-1.5rem))]'
   }`
 ));
 const modalViewportClass = computed(() => 'w-full overflow-visible');
