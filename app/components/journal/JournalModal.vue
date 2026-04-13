@@ -121,6 +121,9 @@ const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 const tagPickerEl = ref<HTMLElement | null>(null);
+const tagPickerAnchorEl = ref<HTMLElement | null>(null);
+const tagPickerMenuEl = ref<HTMLElement | null>(null);
+const tagMenuStyle = ref<Record<string, string>>({});
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 let syncingFromEntry = false;
 const draftTouched = ref(false);
@@ -224,6 +227,29 @@ const editorToolbarItems = [
     { kind: 'link', icon: 'i-lucide-link' }
   ]
 ];
+
+const selectedPanelLabel = computed(() => (
+  activePanel.value === 'memories' ? 'Memories' : 'Journal'
+));
+
+const syncTagMenuPosition = () => {
+  if (!import.meta.client || !tagPickerAnchorEl.value) return;
+  const rect = tagPickerAnchorEl.value.getBoundingClientRect();
+  tagMenuStyle.value = {
+    position: 'fixed',
+    left: `${Math.round(rect.left)}px`,
+    top: `${Math.round(rect.bottom + 4)}px`,
+    width: `${Math.round(rect.width)}px`,
+    zIndex: '90'
+  };
+};
+
+const scheduleTagMenuPosition = () => {
+  if (!import.meta.client || !tagPickerOpen.value) return;
+  requestAnimationFrame(() => {
+    syncTagMenuPosition();
+  });
+};
 
 const uploadCounters = computed(() => {
   let queued = 0;
@@ -364,11 +390,6 @@ const togglePanel = (panel: 'journal' | 'memories') => {
   activePanel.value = panel;
 };
 
-const activatePanel = (panel: 'journal' | 'memories') => {
-  panelShellOpen.value = true;
-  activePanel.value = panel;
-};
-
 const openDefaultPanel = () => {
   panelShellOpen.value = true;
   activePanel.value = DEFAULT_WORKSPACE_PANEL;
@@ -381,6 +402,7 @@ const handlePanelAfterLeave = () => {
 const updateTagSearch = (value: string) => {
   tagSearch.value = value;
   tagPickerOpen.value = true;
+  scheduleTagMenuPosition();
 };
 
 const toggleTagSelection = (tagId: string) => {
@@ -391,6 +413,7 @@ const toggleTagSelection = (tagId: string) => {
   }
   tagSearch.value = '';
   tagPickerOpen.value = true;
+  scheduleTagMenuPosition();
 };
 
 const chooseFirstMatchingTag = () => {
@@ -574,7 +597,7 @@ function withCacheVersion(url: string, version: string) {
 
 onClickOutside(tagPickerEl, () => {
   tagPickerOpen.value = false;
-});
+}, { ignore: [tagPickerMenuEl] });
 
 function uploadStatusLabel(item: UploadItem) {
   if (item.status === 'queued') return 'Queued';
@@ -1153,6 +1176,24 @@ watch(
     if (isOpen) return;
     tagSearch.value = '';
     tagPickerOpen.value = false;
+    tagMenuStyle.value = {};
+  }
+);
+
+watch(tagPickerOpen, (isOpen) => {
+  if (!isOpen) {
+    tagMenuStyle.value = {};
+    return;
+  }
+  nextTick(() => {
+    syncTagMenuPosition();
+  });
+});
+
+watch(
+  () => filteredTagMenuItems.value.length,
+  () => {
+    if (tagPickerOpen.value) nextTick(() => syncTagMenuPosition());
   }
 );
 
@@ -1257,6 +1298,18 @@ onBeforeUnmount(() => {
   clearAllUploadItemTimers();
   clearSlideshowPreloadCache();
 });
+
+if (import.meta.client) {
+  onMounted(() => {
+    window.addEventListener('resize', scheduleTagMenuPosition, { passive: true });
+    window.addEventListener('scroll', scheduleTagMenuPosition, { passive: true, capture: true });
+  });
+
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', scheduleTagMenuPosition);
+    window.removeEventListener('scroll', scheduleTagMenuPosition, true);
+  });
+}
 </script>
 
 <template>
@@ -1315,7 +1368,7 @@ onBeforeUnmount(() => {
 
             <div :class="coreBodyClass">
               <section class="space-y-3">
-                <div class="space-y-2 rounded-lg bg-default/95 p-3">
+                <div class="space-y-2">
                   <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
                   <UTextarea
                     v-model="summary"
@@ -1324,12 +1377,11 @@ onBeforeUnmount(() => {
                     autoresize
                     autofocus
                     class="w-full"
-                    :ui="{ base: 'min-h-[7.25rem] rounded-md border-transparent !ring-0 bg-[color:var(--habit-modal-flat-bg)] px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                    :ui="{ base: 'min-h-[7.25rem] rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
                   />
                 </div>
 
-                <div class="rounded-lg bg-default/95 p-3">
-                  <div class="grid gap-3" :class="hasStatusSeries ? 'md:grid-cols-2' : 'grid-cols-1'">
+                <div class="grid gap-3" :class="hasStatusSeries ? 'md:grid-cols-2' : 'grid-cols-1'">
                     <div v-if="hasStatusSeries" class="space-y-2">
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status</div>
                       <div class="grid gap-2">
@@ -1389,7 +1441,7 @@ onBeforeUnmount(() => {
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
 
                       <div ref="tagPickerEl" class="space-y-2">
-                        <div class="relative">
+                        <div ref="tagPickerAnchorEl" class="relative z-10">
                           <UInput
                             :model-value="tagSearch"
                             :placeholder="tagMenuItems.length > 0 ? 'Find or choose tags' : 'No tags available yet'"
@@ -1399,7 +1451,7 @@ onBeforeUnmount(() => {
                             class="w-full"
                             :disabled="tagMenuItems.length === 0"
                             :ui="{ base: 'min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] pr-10 shadow-none' }"
-                            @focus="tagPickerOpen = true"
+                            @focus="tagPickerOpen = true; scheduleTagMenuPosition()"
                             @update:model-value="updateTagSearch(String($event ?? ''))"
                             @keydown="handleTagInputKeydown"
                           />
@@ -1410,14 +1462,18 @@ onBeforeUnmount(() => {
                             :aria-expanded="tagPickerOpen"
                             aria-label="Toggle tag suggestions"
                             :disabled="tagMenuItems.length === 0"
-                            @click="tagPickerOpen = !tagPickerOpen"
+                            @click="tagPickerOpen = !tagPickerOpen; scheduleTagMenuPosition()"
                           >
                             <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
                           </button>
+                        </div>
 
+                        <Teleport to="body">
                           <div
                             v-if="tagPickerOpen && tagMenuItems.length > 0"
-                            class="absolute inset-x-0 top-[calc(100%+0.2rem)] z-30 overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
+                            ref="tagPickerMenuEl"
+                            class="overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
+                            :style="tagMenuStyle"
                           >
                             <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
                               <button
@@ -1444,7 +1500,7 @@ onBeforeUnmount(() => {
                               No matching tags.
                             </div>
                           </div>
-                        </div>
+                        </Teleport>
 
                         <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
                           <button
@@ -1462,16 +1518,15 @@ onBeforeUnmount(() => {
                         </div>
                       </div>
                     </div>
-                  </div>
                 </div>
               </section>
 
               <section class="mt-auto grid grid-cols-[1fr_auto_1fr] items-center border-t border-default/60 pt-3">
-                <div class="col-start-2 inline-flex items-center gap-2 justify-self-center">
+                <div class="col-start-2 inline-flex h-11 items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1 justify-self-center">
                   <button
                     type="button"
-                    class="inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'journal' ? 'border-primary/25 bg-primary/10 text-primary' : 'border-default/70 bg-default/90 text-default hover:bg-muted/20'"
+                    class="inline-flex h-full items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary shadow-sm' : 'border-default/70 bg-transparent text-muted hover:bg-muted/20 hover:text-default'"
                     @click="togglePanel('journal')"
                   >
                     <span>Journal</span>
@@ -1485,8 +1540,8 @@ onBeforeUnmount(() => {
 
                   <button
                     type="button"
-                    class="inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'memories' ? 'border-primary/25 bg-primary/10 text-primary' : 'border-default/70 bg-default/90 text-default hover:bg-muted/20'"
+                    class="inline-flex h-full items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary shadow-sm' : 'border-default/70 bg-transparent text-muted hover:bg-muted/20 hover:text-default'"
                     @click="togglePanel('memories')"
                   >
                     <span>Memories</span>
@@ -1515,47 +1570,15 @@ onBeforeUnmount(() => {
             enter-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             enter-from-class="translate-x-6 opacity-0"
             enter-to-class="translate-x-0 opacity-100"
-            leave-active-class="transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            leave-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             leave-from-class="translate-x-0 opacity-100"
-            leave-to-class="translate-x-3 opacity-0"
+            leave-to-class="translate-x-6 opacity-0"
             @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelExpanded" :class="extensionPaneClass">
-              <div class="flex h-16 items-center justify-between gap-3 border-b border-default/60 bg-default/95 px-4 sm:px-5">
-                <div class="inline-flex h-11 items-center gap-1 rounded-full border border-default/70 bg-default/90 p-1">
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'journal' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
-                    @click="activatePanel('journal')"
-                  >
-                    <span>Journal</span>
-                    <span
-                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="hasJournalContent ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
-                    >
-                      <UIcon name="i-lucide-file-text" class="h-3 w-3" />
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    class="inline-flex h-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="activePanel === 'memories' ? 'bg-primary/12 text-primary shadow-sm' : 'text-muted hover:text-default'"
-                    @click="activatePanel('memories')"
-                  >
-                    <span>Memories</span>
-                    <span
-                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
-                      :class="activePanel === 'memories' || expectedMediaCount > 0 ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
-                    >
-                      {{ expectedMediaCount }}
-                    </span>
-                  </button>
-                </div>
-
-                <div class="flex items-center gap-2">
-                  <UPopover v-if="activePanel === 'memories'" :content="{ side: 'bottom', align: 'end', sideOffset: 6 }">
+              <div class="relative flex h-16 items-center justify-between gap-3 border-b border-default/60 bg-default/95 px-4 sm:px-5">
+                <div class="flex min-w-[8rem] items-center gap-2">
+                  <UPopover v-if="activePanel === 'memories'" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
                     <UButton
                       color="neutral"
                       variant="outline"
@@ -1589,7 +1612,22 @@ onBeforeUnmount(() => {
                       </div>
                     </template>
                   </UPopover>
+                </div>
 
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div class="inline-flex items-center gap-2 text-sm font-semibold text-default">
+                    <span>{{ selectedPanelLabel }}</span>
+                    <span
+                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
+                      :class="activePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : hasJournalContent ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                    >
+                      <template v-if="activePanel === 'memories'">{{ expectedMediaCount }}</template>
+                      <UIcon v-else name="i-lucide-file-text" class="h-3 w-3" />
+                    </span>
+                  </div>
+                </div>
+
+                <div class="flex min-w-[8rem] justify-end">
                   <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left-to-line" aria-label="Collapse workspace panel" @click="activePanel = null" />
                 </div>
               </div>
