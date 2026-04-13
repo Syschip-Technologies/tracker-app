@@ -555,6 +555,20 @@ export default defineNuxtConfig({
   },
   vite: {
     server: disableHmr ? { hmr: false } : undefined,
+    optimizeDeps: {
+      include: [
+        '@nuxt/ui > prosemirror-state',
+        '@nuxt/ui > prosemirror-transform',
+        '@nuxt/ui > prosemirror-model',
+        '@nuxt/ui > prosemirror-view',
+        '@nuxt/ui > prosemirror-gapcursor',
+        'prosemirror-state',
+        'prosemirror-transform',
+        'prosemirror-model',
+        'prosemirror-view',
+        'prosemirror-gapcursor',
+      ]
+    },
     plugins: [
       {
         name: 'fix-cookie-cjs-in-browser',

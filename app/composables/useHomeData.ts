@@ -1,5 +1,6 @@
 import { homePayloadSchema, type HomeHabitsSummary, type HomePayload } from '~~/lib/domain/home';
 import type { DayColor } from '~~/lib/domain/appData';
+import type { JournalStatusSelections } from '~~/lib/domain/journal';
 
 type RefreshOptions = {
   force?: boolean;
@@ -64,7 +65,14 @@ export function useHomeData() {
     await request;
   };
 
-  const patchJournal = (patch: { summary?: string; journalEntry?: string | null; color?: DayColor; mediaCount?: number }) => {
+  const patchJournal = (patch: {
+    summary?: string;
+    journalEntry?: string | null;
+    color?: DayColor;
+    statusSelections?: JournalStatusSelections;
+    tagIds?: string[];
+    mediaCount?: number;
+  }) => {
     const current = payload.value;
     if (!current) return;
     const journal = current.journal;
@@ -75,6 +83,8 @@ export function useHomeData() {
         summary: patch.summary ?? journal.summary,
         journalEntry: patch.journalEntry === undefined ? journal.journalEntry : patch.journalEntry,
         color: patch.color ?? journal.color,
+        statusSelections: patch.statusSelections ?? journal.statusSelections,
+        tagIds: patch.tagIds ?? journal.tagIds,
         mediaCount: patch.mediaCount ?? journal.mediaCount,
         hasJournalEntry: patch.journalEntry === undefined ? journal.hasJournalEntry : !!(patch.journalEntry && patch.journalEntry.trim())
       }

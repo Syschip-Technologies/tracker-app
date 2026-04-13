@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
+import {
+  createDefaultJournalStatusSeries,
+  createDefaultJournalTags,
+  journalStatusSeriesSchema,
+  journalTagSchema
+} from './journal';
 
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
@@ -65,6 +71,9 @@ const userPreferencesShape = z.object({
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
   neutralPalette: neutralPaletteSchema.default('neutral'),
+  tintJournalCards: z.boolean().default(false),
+  journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
+  journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),
   journalYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
   journalMonth: z.number().int().min(1).max(12).default(CURRENT_MONTH),
   journalShowMonths: z.boolean().default(true),

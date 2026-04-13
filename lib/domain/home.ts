@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateKeySchema } from './appData';
+import { journalStatusSelectionsSchema, journalTagIdsSchema } from './journal';
 
 export const homeToneSchema = z.enum(['success', 'warning', 'error', 'neutral']);
 export const homeHabitBucketSchema = z.enum(['due-today', 'in-progress', 'completed', 'behind']);
@@ -37,6 +38,8 @@ export const homeJournalCardSchema = z.object({
   color: z.enum(['red', 'yellow', 'green', 'neutral']),
   summary: z.string().default(''),
   journalEntry: z.string().nullable(),
+  statusSelections: journalStatusSelectionsSchema.default({}),
+  tagIds: journalTagIdsSchema.default([]),
   mediaCount: z.number().int().nonnegative().default(0),
   hasJournalEntry: z.boolean().default(false)
 });

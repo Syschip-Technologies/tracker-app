@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import type { JournalMetadataItem } from '~~/lib/domain/journal';
+import { journalDotStyle, journalSwatchCssVar } from '~~/app/utils/journalUi';
+
+const props = withDefaults(defineProps<{
+  items: JournalMetadataItem[];
+  maxVisible?: number;
+}>(), {
+  maxVisible: 4
+});
+
+const visibleItems = computed(() => props.items.slice(0, props.maxVisible));
+const hiddenItems = computed(() => props.items.slice(props.maxVisible));
+const overflowLabel = computed(() => hiddenItems.value.map((item) => item.label).join(', '));
+const metadataDotStyle = (item: JournalMetadataItem) => ({
+  ...journalDotStyle(item.swatch),
+  borderColor: `color-mix(in srgb, var(${journalSwatchCssVar(item.swatch)}) 68%, transparent)`,
+  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.12)'
+});
+</script>
+
+<template>
+  <div v-if="items.length > 0" class="flex items-center justify-end gap-1">
+    <UTooltip
+      v-for="item in visibleItems"
+      :key="item.id"
+      :text="item.label"
+      :content="{ side: 'top' }"
+    >
+      <span
+        class="inline-flex size-2.5 rounded-full border shadow-sm"
+        :style="metadataDotStyle(item)"
+      />
+    </UTooltip>
+
+    <UTooltip
+      v-if="hiddenItems.length > 0"
+      :text="overflowLabel"
+      :content="{ side: 'top', align: 'end' }"
+    >
+      <span class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-default/70 px-1 text-[9px] font-semibold text-muted">
+        +{{ hiddenItems.length }}
+      </span>
+    </UTooltip>
+  </div>
+</template>
