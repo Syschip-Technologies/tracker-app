@@ -39,6 +39,7 @@ const statusSelections = ref<JournalStatusSelections>({});
 const tagIds = ref<string[]>([]);
 const DEFAULT_WORKSPACE_PANEL = 'journal' as const;
 const activePanel = ref<'journal' | 'memories' | null>(null);
+const lastPanel = ref<'journal' | 'memories'>(DEFAULT_WORKSPACE_PANEL);
 const tagSearch = ref('');
 const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
@@ -151,9 +152,11 @@ const filteredTagMenuItems = computed(() => {
   if (!query) return tagMenuItems.value;
   return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
 });
+const panelShellOpen = ref(false);
 const panelLayoutExpanded = ref(false);
 const panelExpanded = computed(() => activePanel.value !== null);
 const modalExpanded = computed(() => panelExpanded.value || panelLayoutExpanded.value);
+const panelShellActive = computed(() => panelExpanded.value || panelShellOpen.value);
 const hasStatusSeries = computed(() => enabledStatusSeries.value.length > 0);
 const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaCount.value || 3)));
 const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
@@ -171,7 +174,7 @@ const modalContentClass = computed(() => (
 ));
 const modalViewportClass = computed(() => 'flex min-h-0 flex-1 overflow-hidden');
 const modalShellClass = computed(() => (
-  modalExpanded.value
+  panelShellActive.value
     ? 'grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[26.5rem_minmax(0,1fr)]'
     : 'flex min-h-0 flex-1 flex-col'
 ));
@@ -353,6 +356,7 @@ const syncDraftFromEntry = (entry?: DayEntry) => {
   statusSelections.value = { ...metadata.statusSelections };
   tagIds.value = [...metadata.tagIds];
   activePanel.value = null;
+  panelShellOpen.value = false;
   panelLayoutExpanded.value = false;
   draftTouched.value = false;
   lastEmittedSignature.value = draftSignature();
@@ -383,20 +387,25 @@ const statusOptionForSeries = (seriesId: string) => (
 
 const togglePanel = (panel: 'journal' | 'memories') => {
   if (activePanel.value === panel) {
+    panelLayoutExpanded.value = false;
     activePanel.value = null;
     return;
   }
+  panelShellOpen.value = true;
   panelLayoutExpanded.value = true;
+  lastPanel.value = panel;
   activePanel.value = panel;
 };
 
 const openDefaultPanel = () => {
+  panelShellOpen.value = true;
   panelLayoutExpanded.value = true;
-  activePanel.value = DEFAULT_WORKSPACE_PANEL;
+  activePanel.value = lastPanel.value;
 };
 
 const toggleWorkspacePanel = () => {
   if (modalExpanded.value) {
+    panelLayoutExpanded.value = false;
     activePanel.value = null;
     return;
   }
@@ -404,7 +413,7 @@ const toggleWorkspacePanel = () => {
 };
 
 const handlePanelAfterLeave = () => {
-  panelLayoutExpanded.value = false;
+  panelShellOpen.value = false;
 };
 
 const updateTagSearch = (value: string) => {
@@ -1289,6 +1298,7 @@ watch(
     suppressCloseSave.value = false;
     phoneDialogOpen.value = false;
     slideshowOpen.value = false;
+    panelShellOpen.value = false;
     panelLayoutExpanded.value = false;
     stopPhonePolling();
     clearAllUploadItemTimers();
@@ -1575,11 +1585,11 @@ if (import.meta.client) {
 
           <Transition
             enter-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            enter-from-class="translate-x-6 opacity-0"
-            enter-to-class="translate-x-0 opacity-100"
+            enter-from-class="translate-x-6"
+            enter-to-class="translate-x-0"
             leave-active-class="transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            leave-from-class="translate-x-0 opacity-100"
-            leave-to-class="translate-x-6 opacity-0"
+            leave-from-class="translate-x-0"
+            leave-to-class="translate-x-6"
             @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelExpanded" :class="extensionPaneClass">
