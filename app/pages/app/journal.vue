@@ -121,8 +121,12 @@ const modalEntry = computed<DayEntry | undefined>(() => {
     text: draft.text,
     journalEntry: draft.journalEntry ?? existing?.journalEntry ?? '',
     color: draft.color,
+    statusSelections: draft.statusSelections,
+    tagIds: draft.tagIds,
     completedHabits: existing?.completedHabits ?? [],
     mediaCount: existing?.mediaCount ?? 0,
+    mediaThumbUrl: existing?.mediaThumbUrl ?? null,
+    mediaThumbPreviewUrl: existing?.mediaThumbPreviewUrl ?? null,
     createdAt: existing?.createdAt ?? null,
     updatedAt: existing?.updatedAt ?? null
   };
@@ -243,7 +247,8 @@ const months = computed<MonthSummary[]>(() => {
       return text.length > 0
         || journal.length > 0
         || entry.completedHabits.length > 0
-        || entry.color !== 'neutral';
+        || Object.keys(entry.statusSelections ?? {}).length > 0
+        || (entry.tagIds?.length ?? 0) > 0;
     });
 
     const counts = entriesThisMonth.reduce(
@@ -607,12 +612,13 @@ const handleModalSave = async (patch: Partial<DayEntry>) => {
   }
 };
 
-const handleModalMediaCountChange = (count: number) => {
+const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: string | null }) => {
   if (!selectedEntry.value) {
     return;
   }
 
   const dateKey = selectedEntry.value;
+  const { count, firstThumbUrl } = payload;
   const existing = getDay(dateKey);
   const now = new Date().toISOString();
 
@@ -628,8 +634,12 @@ const handleModalMediaCountChange = (count: number) => {
           text: '',
           journalEntry: null,
           color: 'neutral',
+          statusSelections: {},
+          tagIds: [],
           completedHabits: [],
           mediaCount: count,
+          mediaThumbUrl: firstThumbUrl,
+          mediaThumbPreviewUrl: null,
           createdAt: now,
           updatedAt: now
         }
@@ -642,7 +652,8 @@ const handleModalMediaCountChange = (count: number) => {
     (existing.text ?? '').trim().length > 0 ||
     (existing.journalEntry ?? '').trim().length > 0 ||
     existing.completedHabits.length > 0 ||
-    existing.color !== 'neutral';
+    Object.keys(existing.statusSelections ?? {}).length > 0 ||
+    (existing.tagIds?.length ?? 0) > 0;
 
   if (count <= 0 && !hasOtherContent) {
     setData({
@@ -654,7 +665,18 @@ const handleModalMediaCountChange = (count: number) => {
 
   setData({
     ...data.value,
-    days: data.value.days.map((day) => day.date === dateKey ? { ...day, mediaCount: count } : day)
+    days: data.value.days.map((day) => (
+      day.date === dateKey
+        ? {
+            ...day,
+            mediaCount: count,
+            mediaThumbUrl: firstThumbUrl,
+            mediaThumbPreviewUrl: count > 0 && firstThumbUrl === day.mediaThumbUrl
+              ? day.mediaThumbPreviewUrl ?? null
+              : null
+          }
+        : day
+    ))
   });
 };
 

@@ -1,0 +1,325 @@
+import { z } from 'zod';
+
+export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
+
+export const journalSwatchSchema = z.enum([
+  'emerald',
+  'amber',
+  'rose',
+  'blue',
+  'violet',
+  'cyan',
+  'lime',
+  'orange',
+  'pink'
+]);
+
+export const journalStatusSeriesSourceSchema = z.enum(['preset', 'custom']);
+
+export const journalStatusOptionSchema = z.object({
+  id: z.string().min(1).max(48),
+  label: z.string().min(1).max(40),
+  swatch: journalSwatchSchema,
+  sortOrder: z.number().int().min(0)
+});
+
+export const journalStatusSeriesSchema = z.object({
+  id: z.string().min(1).max(48),
+  label: z.string().min(1).max(40),
+  source: journalStatusSeriesSourceSchema,
+  enabled: z.boolean(),
+  options: z.array(journalStatusOptionSchema).min(2).max(8)
+});
+
+export const journalTagSchema = z.object({
+  id: z.string().min(1).max(48),
+  label: z.string().min(1).max(40),
+  swatch: journalSwatchSchema,
+  enabled: z.boolean(),
+  sortOrder: z.number().int().min(0)
+});
+
+export const journalStatusSelectionsSchema = z.record(z.string().min(1), z.string().min(1));
+export const journalTagIdsSchema = z.array(z.string().min(1));
+
+export const JOURNAL_MOOD_SERIES_ID = 'mood';
+
+export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalSwatch; label: string }> = [
+  { value: 'emerald', label: 'Emerald' },
+  { value: 'amber', label: 'Amber' },
+  { value: 'rose', label: 'Rose' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'lime', label: 'Lime' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'pink', label: 'Pink' }
+];
+
+const cloneStatusOption = (option: JournalStatusOption): JournalStatusOption => ({
+  ...option
+});
+
+export const cloneJournalStatusOptions = (options: JournalStatusOption[]): JournalStatusOption[] =>
+  [...options]
+    .map(cloneStatusOption)
+    .sort((left, right) => left.sortOrder - right.sortOrder || left.label.localeCompare(right.label));
+
+export const cloneJournalStatusSeries = (series: JournalStatusSeries[]): JournalStatusSeries[] =>
+  [...series].map((item) => ({
+    ...item,
+    options: cloneJournalStatusOptions(item.options)
+  }));
+
+export const cloneJournalTags = (tags: JournalTag[]): JournalTag[] =>
+  [...tags]
+    .map((tag) => ({ ...tag }))
+    .sort((left, right) => left.sortOrder - right.sortOrder || left.label.localeCompare(right.label));
+
+const defaultStatusSeries = (): JournalStatusSeries[] => ([
+  {
+    id: 'mood',
+    label: 'Mood',
+    source: 'preset',
+    enabled: true,
+    options: [
+      { id: 'great', label: 'Great', swatch: 'emerald', sortOrder: 0 },
+      { id: 'okay', label: 'Okay', swatch: 'amber', sortOrder: 1 },
+      { id: 'challenging', label: 'Challenging', swatch: 'rose', sortOrder: 2 }
+    ]
+  },
+  {
+    id: 'energy',
+    label: 'Energy',
+    source: 'preset',
+    enabled: false,
+    options: [
+      { id: 'high', label: 'High', swatch: 'cyan', sortOrder: 0 },
+      { id: 'medium', label: 'Medium', swatch: 'blue', sortOrder: 1 },
+      { id: 'low', label: 'Low', swatch: 'violet', sortOrder: 2 }
+    ]
+  },
+  {
+    id: 'focus',
+    label: 'Focus',
+    source: 'preset',
+    enabled: false,
+    options: [
+      { id: 'deep', label: 'Deep', swatch: 'lime', sortOrder: 0 },
+      { id: 'normal', label: 'Normal', swatch: 'orange', sortOrder: 1 },
+      { id: 'diffuse', label: 'Diffuse', swatch: 'pink', sortOrder: 2 }
+    ]
+  },
+  {
+    id: 'social',
+    label: 'Social',
+    source: 'preset',
+    enabled: false,
+    options: [
+      { id: 'alone', label: 'Alone', swatch: 'violet', sortOrder: 0 },
+      { id: 'mixed', label: 'Mixed', swatch: 'amber', sortOrder: 1 },
+      { id: 'social', label: 'Social', swatch: 'cyan', sortOrder: 2 }
+    ]
+  }
+]);
+
+const defaultTags = (): JournalTag[] => ([
+  { id: 'work', label: 'Work', swatch: 'blue', enabled: true, sortOrder: 0 },
+  { id: 'health', label: 'Health', swatch: 'emerald', enabled: true, sortOrder: 1 },
+  { id: 'family', label: 'Family', swatch: 'rose', enabled: true, sortOrder: 2 },
+  { id: 'friends', label: 'Friends', swatch: 'pink', enabled: true, sortOrder: 3 },
+  { id: 'exercise', label: 'Exercise', swatch: 'lime', enabled: true, sortOrder: 4 },
+  { id: 'win', label: 'Win', swatch: 'amber', enabled: true, sortOrder: 5 },
+  { id: 'challenge', label: 'Challenge', swatch: 'orange', enabled: true, sortOrder: 6 },
+  { id: 'travel', label: 'Travel', swatch: 'cyan', enabled: true, sortOrder: 7 },
+  { id: 'reflection', label: 'Reflection', swatch: 'violet', enabled: true, sortOrder: 8 }
+]);
+
+export const createDefaultJournalStatusSeries = () => cloneJournalStatusSeries(defaultStatusSeries());
+export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
+
+export const normalizeJournalStatusSelections = (value: unknown): JournalStatusSelections => {
+  const parsed = journalStatusSelectionsSchema.safeParse(value ?? {});
+  if (!parsed.success) {
+    return {};
+  }
+
+  return Object.entries(parsed.data).reduce<JournalStatusSelections>((acc, [seriesId, optionId]) => {
+    const safeSeriesId = seriesId.trim();
+    const safeOptionId = optionId.trim();
+    if (!safeSeriesId || !safeOptionId) {
+      return acc;
+    }
+    acc[safeSeriesId] = safeOptionId;
+    return acc;
+  }, {});
+};
+
+export const normalizeJournalTagIds = (value: unknown): string[] => {
+  const parsed = journalTagIdsSchema.safeParse(value ?? []);
+  if (!parsed.success) {
+    return [];
+  }
+
+  return Array.from(new Set(parsed.data.map((item) => item.trim()).filter(Boolean)));
+};
+
+export const legacyColorToMoodOptionId = (color: DayColor | null | undefined): string | null => {
+  if (color === 'green') return 'great';
+  if (color === 'yellow') return 'okay';
+  if (color === 'red') return 'challenging';
+  return null;
+};
+
+export const deriveLegacyColorFromStatusSelections = (statusSelections: unknown): DayColor => {
+  const normalized = normalizeJournalStatusSelections(statusSelections);
+  const moodOptionId = normalized[JOURNAL_MOOD_SERIES_ID];
+
+  if (moodOptionId === 'great') return 'green';
+  if (moodOptionId === 'okay') return 'yellow';
+  if (moodOptionId === 'challenging') return 'red';
+  return 'neutral';
+};
+
+const applyLegacyMoodToSelections = (
+  selections: JournalStatusSelections,
+  color: DayColor | null | undefined
+): JournalStatusSelections => {
+  const moodOptionId = legacyColorToMoodOptionId(color);
+  if (moodOptionId) {
+    return {
+      ...selections,
+      [JOURNAL_MOOD_SERIES_ID]: moodOptionId
+    };
+  }
+  const { [JOURNAL_MOOD_SERIES_ID]: _removed, ...rest } = selections;
+  return rest;
+};
+
+export const normalizeJournalDayMetadata = (value: {
+  color?: DayColor | null;
+  statusSelections?: unknown;
+  tagIds?: unknown;
+}): {
+  color: DayColor;
+  statusSelections: JournalStatusSelections;
+  tagIds: string[];
+} => {
+  let statusSelections = normalizeJournalStatusSelections(value.statusSelections);
+  if (!statusSelections[JOURNAL_MOOD_SERIES_ID]) {
+    statusSelections = applyLegacyMoodToSelections(statusSelections, value.color ?? 'neutral');
+  }
+
+  return {
+    color: deriveLegacyColorFromStatusSelections(statusSelections),
+    statusSelections,
+    tagIds: normalizeJournalTagIds(value.tagIds)
+  };
+};
+
+export const mergeJournalDayMetadata = (
+  base: {
+    color?: DayColor | null;
+    statusSelections?: unknown;
+    tagIds?: unknown;
+  },
+  patch: {
+    color?: DayColor | null;
+    statusSelections?: unknown;
+    tagIds?: unknown;
+  }
+): {
+  color: DayColor;
+  statusSelections: JournalStatusSelections;
+  tagIds: string[];
+} => {
+  const normalizedBase = normalizeJournalDayMetadata(base);
+
+  let statusSelections = normalizedBase.statusSelections;
+  if (patch.statusSelections !== undefined) {
+    statusSelections = normalizeJournalStatusSelections(patch.statusSelections);
+  } else if (patch.color !== undefined) {
+    statusSelections = applyLegacyMoodToSelections(statusSelections, patch.color ?? 'neutral');
+  }
+
+  return {
+    color: deriveLegacyColorFromStatusSelections(statusSelections),
+    statusSelections,
+    tagIds: patch.tagIds !== undefined ? normalizeJournalTagIds(patch.tagIds) : normalizedBase.tagIds
+  };
+};
+
+export const getEnabledJournalStatusSeries = (series: JournalStatusSeries[]): JournalStatusSeries[] =>
+  cloneJournalStatusSeries(series).filter((item) => item.enabled);
+
+export const findJournalStatusOption = (
+  series: JournalStatusSeries[],
+  seriesId: string,
+  optionId: string | null | undefined
+): JournalStatusOption | null => {
+  if (!optionId) return null;
+  const source = series.find((item) => item.id === seriesId);
+  if (!source) return null;
+  return source.options.find((item) => item.id === optionId) ?? null;
+};
+
+export type JournalMetadataItem = {
+  id: string;
+  kind: 'status' | 'tag';
+  label: string;
+  swatch: JournalSwatch;
+  seriesId?: string;
+  optionId?: string;
+  tagId?: string;
+};
+
+export const getJournalMetadataItems = (value: {
+  color?: DayColor | null;
+  statusSeries: JournalStatusSeries[];
+  tags: JournalTag[];
+  statusSelections?: unknown;
+  tagIds?: unknown;
+}): JournalMetadataItem[] => {
+  const metadata = normalizeJournalDayMetadata({
+    color: value.color,
+    statusSelections: value.statusSelections,
+    tagIds: value.tagIds
+  });
+  const selectedTagIds = new Set(metadata.tagIds);
+
+  const statusItems = getEnabledJournalStatusSeries(value.statusSeries)
+    .map((series) => {
+      const selectedOptionId = metadata.statusSelections[series.id];
+      const selectedOption = series.options.find((item) => item.id === selectedOptionId);
+      if (!selectedOption) return null;
+      return {
+        id: `status:${series.id}:${selectedOption.id}`,
+        kind: 'status' as const,
+        label: `${series.label}: ${selectedOption.label}`,
+        swatch: selectedOption.swatch,
+        seriesId: series.id,
+        optionId: selectedOption.id
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const tagItems = cloneJournalTags(value.tags)
+    .filter((tag) => selectedTagIds.has(tag.id))
+    .map((tag) => ({
+      id: `tag:${tag.id}`,
+      kind: 'tag' as const,
+      label: tag.label,
+      swatch: tag.swatch,
+      tagId: tag.id
+    }));
+
+  return [...statusItems, ...tagItems];
+};
+
+export type DayColor = z.infer<typeof dayColorSchema>;
+export type JournalSwatch = z.infer<typeof journalSwatchSchema>;
+export type JournalStatusSeriesSource = z.infer<typeof journalStatusSeriesSourceSchema>;
+export type JournalStatusOption = z.infer<typeof journalStatusOptionSchema>;
+export type JournalStatusSeries = z.infer<typeof journalStatusSeriesSchema>;
+export type JournalTag = z.infer<typeof journalTagSchema>;
+export type JournalStatusSelections = z.infer<typeof journalStatusSelectionsSchema>;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { DayEntry, DayColor } from '../../../lib/domain/appData';
+import type { DayEntry, DayColor } from '~~/lib/domain/appData';
+import { getJournalMetadataItems } from '~~/lib/domain/journal';
 
 const props = defineProps<{
   dateKey: string;
@@ -34,6 +35,14 @@ const dayNum = day;
 // Get entry data
 const color = computed<DayColor>(() => props.entry?.color ?? 'neutral');
 const text = computed(() => props.entry?.text ?? '');
+const mediaThumbPreviewUrl = computed(() => props.entry?.mediaThumbPreviewUrl ?? null);
+const mediaThumbUrl = computed(() => props.entry?.mediaThumbUrl ?? null);
+const cardMediaSrc = computed(() => mediaThumbPreviewUrl.value || mediaThumbUrl.value || null);
+const hasMediaPreview = computed(() => typeof cardMediaSrc.value === 'string' && cardMediaSrc.value.length > 0);
+const cardMediaLoading = computed<'eager' | 'lazy'>(() => mediaThumbPreviewUrl.value ? 'eager' : 'lazy');
+const cardMediaDecoding = computed<'sync' | 'async'>(() => mediaThumbPreviewUrl.value ? 'sync' : 'async');
+const hasJournalEntry = computed(() => typeof props.entry?.journalEntry === 'string' && props.entry.journalEntry.trim().length > 0);
+const { tintJournalCards, journalStatusSeries, journalTags } = useUserPreferences();
 const showWeekday = computed(() => (props.showWeekday === undefined ? true : props.showWeekday));
 const headerLabel = computed(() => {
   const dayLabel = String(dayNum);
@@ -93,13 +102,19 @@ const emptyStateWidth = computed(() => {
   return Math.max(64, headerWidth.value);
 });
 
-// Color class mapping
-const colorClasses: Record<DayColor, string> = {
+const tintedColorClasses: Record<DayColor, string> = {
   red: 'bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]',
   yellow: 'bg-[var(--journal-amber-bg)] text-[var(--journal-amber-text)]',
   green: 'bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]',
   neutral: 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]'
 };
+
+const cardSurfaceClass = computed(() => {
+  if (!tintJournalCards.value || color.value === 'neutral') {
+    return tintedColorClasses.neutral;
+  }
+  return tintedColorClasses[color.value];
+});
 
 const cardWidth = computed(() => {
   if (typeof props.calculatedWidth === 'number') {
@@ -159,14 +174,13 @@ const todayClasses = computed(() =>
   props.isToday ? 'ring-2 ring-primary/50' : ''
 );
 
-const hasJournalEntry = computed(() => {
-  const journal = props.entry?.journalEntry?.trim() ?? '';
-  return journal.length > 0;
-});
-
-const hasPhotos = computed(() => {
-  return (props.entry?.mediaCount ?? 0) > 0;
-});
+const metadataItems = computed(() => getJournalMetadataItems({
+  color: props.entry?.color,
+  statusSeries: journalStatusSeries.value,
+  tags: journalTags.value,
+  statusSelections: props.entry?.statusSelections,
+  tagIds: props.entry?.tagIds
+}));
 
 const handleClick = () => {
   if (props.disabled) return;
@@ -178,45 +192,52 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card p-3 box-border transition-all duration-200',
+      'journal-card relative overflow-hidden p-3 box-border transition-all duration-200',
       props.disabled ? 'cursor-default' : 'cursor-pointer',
       props.disabled ? 'shadow-sm' : 'shadow-sm hover:shadow-md hover:-translate-y-1',
       props.disabled ? 'dark:shadow-lg dark:shadow-black/40' : 'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
       'border border-black/5 dark:border-white/10',
-      colorClasses[color],
+      cardSurfaceClass,
       todayClasses
     ]"
     style="border-radius: var(--ui-radius)"
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
+    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0">
+      <img
+        :src="cardMediaSrc!"
+        alt=""
+        class="h-full w-full scale-[1.04] object-cover opacity-[0.34] saturate-[0.92]"
+        :loading="cardMediaLoading"
+        :decoding="cardMediaDecoding"
+      >
+      <div class="absolute inset-0 bg-gradient-to-b from-white/80 via-white/66 to-white/90 dark:from-black/56 dark:via-black/40 dark:to-black/68" />
+    </div>
+
+    <div class="relative z-[1]">
     <!-- Card header -->
-    <div class="flex items-center justify-between gap-2 pb-2">
-      <span class="text-xs font-medium">{{ headerLabel }}</span>
-      <div class="flex items-center gap-1.5">
-        <UIcon
-          v-if="hasPhotos"
-          name="i-lucide-image"
-          class="text-[13px] text-muted"
-          aria-hidden="true"
-        />
-        <UIcon
-          v-if="hasJournalEntry"
-          name="i-lucide-notebook-pen"
-          class="text-[13px] text-muted"
-          aria-hidden="true"
-        />
+      <div class="flex items-center justify-between gap-2 pb-2">
+        <span class="text-xs font-medium">{{ headerLabel }}</span>
+        <div class="flex items-center gap-1.5">
+          <JournalMetadataDots :items="metadataItems" />
+          <UTooltip v-if="hasJournalEntry" text="Journal entry saved" :content="{ side: 'top', align: 'end' }">
+            <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/25 bg-primary/10 px-1 text-primary">
+              <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+            </span>
+          </UTooltip>
+        </div>
       </div>
-    </div>
 
-    <!-- Entry text -->
-    <div v-if="text" class="text-sm leading-relaxed break-normal hyphens-none">
-      {{ text }}
-    </div>
+      <!-- Entry text -->
+      <div v-if="text" class="text-sm leading-relaxed break-normal hyphens-none">
+        {{ text }}
+      </div>
 
-    <!-- Today prompt -->
-    <div v-if="isToday && !text" class="text-sm text-muted italic">
-      Today's entry
+      <!-- Today prompt -->
+      <div v-if="isToday && !text" class="text-sm text-muted italic">
+        Today's entry
+      </div>
     </div>
   </div>
 </template>

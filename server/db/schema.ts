@@ -78,6 +78,8 @@ export const days = sqliteTable('days', {
   text: text('summary').notNull(),
   journalEntry: text('journal_entry'),
   color: text('color').notNull(),
+  statusSelectionsJson: text('status_selections_json'),
+  tagIdsJson: text('tag_ids_json'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   userId: text('user_id').notNull()

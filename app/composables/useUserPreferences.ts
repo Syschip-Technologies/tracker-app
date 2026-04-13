@@ -14,6 +14,8 @@ import {
   type WeekStartsOn,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
+import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
+import { cloneJournalStatusSeries, cloneJournalTags } from '~~/lib/domain/journal';
 
 const LOCAL_CACHE_KEY_PREFIX = 'tracker.user.preferences.v2';
 const LEGACY_LOCAL_CACHE_KEY = LOCAL_CACHE_KEY_PREFIX;
@@ -871,6 +873,27 @@ export function useUserPreferences() {
     }
   };
 
+  const setTintJournalCards = (value: boolean) => {
+    if (state.value.tintJournalCards === value) return;
+    state.value = { ...state.value, tintJournalCards: value };
+  };
+
+  const setJournalStatusSeries = (value: JournalStatusSeries[]) => {
+    const next = cloneJournalStatusSeries(value);
+    state.value = {
+      ...state.value,
+      journalStatusSeries: next
+    };
+  };
+
+  const setJournalTags = (value: JournalTag[]) => {
+    const next = cloneJournalTags(value);
+    state.value = {
+      ...state.value,
+      journalTags: next
+    };
+  };
+
   const setJournalYear = (value: number) => {
     const nextYear = clampYear(value);
     const nextMonth = clampMonth(state.value.journalMonth, nextYear);
@@ -1019,6 +1042,9 @@ export function useUserPreferences() {
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
     neutralPalette: computed(() => state.value.neutralPalette),
+    tintJournalCards: computed(() => state.value.tintJournalCards),
+    journalStatusSeries: computed(() => state.value.journalStatusSeries),
+    journalTags: computed(() => state.value.journalTags),
     journalYear: computed(() => state.value.journalYear),
     journalMonth: computed(() => state.value.journalMonth),
     journalShowMonths: computed(() => state.value.journalShowMonths),
@@ -1047,6 +1073,9 @@ export function useUserPreferences() {
     setBodyFont,
     setTitleFont,
     setNeutralPalette,
+    setTintJournalCards,
+    setJournalStatusSeries,
+    setJournalTags,
     setJournalYear,
     setJournalMonth,
     setJournalShowMonths,
