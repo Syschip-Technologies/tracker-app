@@ -117,9 +117,9 @@ const armTooltips = () => {
       aria-label="Select color"
     >
       <span class="inline-flex items-center gap-1.5">
-        <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15 aspect-square" :style="journalDotStyle(modelValue)" />
+        <span class="h-3 w-3 shrink-0 rounded-full border border-default aspect-square " :style="journalDotStyle(modelValue)" />
         <span class="sr-only">Color</span>
-        <UIcon name="i-lucide-chevron-down" class="size-3.5 text-muted" />
+        <UIcon name="i-lucide-chevron-down" class="size-3 text-muted" />
       </span>
     </button>
 
@@ -141,10 +141,10 @@ const armTooltips = () => {
               :aria-label="option.label"
               @click="selectPreset(option.value)"
             >
-              <span class="h-3.5 w-3.5 rounded-full aspect-square" :style="journalDotStyle(option.value)" />
+              <span class="h-3 w-3 rounded-full aspect-square" :style="journalDotStyle(option.value)" />
               <span
                 v-if="isSelected(option.value)"
-                class="absolute -right-0.5 -top-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-default text-primary aspect-square"
+                class="absolute -right-0.5 -top-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-default text-primary aspect-square"
               >
                 <UIcon name="i-lucide-check" class="h-2.5 w-2.5" />
               </span>
@@ -163,7 +163,7 @@ const armTooltips = () => {
             <span class="h-3 w-3 rounded-full border border-black/10 dark:border-white/15 aspect-square" :style="{ backgroundColor: customColor }" />
             <span>Custom color…</span>
           </span>
-          <UIcon name="i-lucide-external-link" class="size-3.5 text-muted" />
+          <UIcon name="i-lucide-external-link" class="size-3 text-muted" />
         </button>
       </div>
     </template>
