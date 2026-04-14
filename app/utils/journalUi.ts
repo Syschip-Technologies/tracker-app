@@ -1,6 +1,6 @@
-import type { JournalSwatch } from '~~/lib/domain/journal';
+import { isJournalPresetSwatch, type JournalPresetSwatch, type JournalSwatch } from '~~/lib/domain/journal';
 
-const JOURNAL_SWATCH_VARS: Record<JournalSwatch, string> = {
+const JOURNAL_SWATCH_VARS: Record<JournalPresetSwatch, string> = {
   emerald: '--color-emerald-500',
   amber: '--color-amber-500',
   rose: '--color-rose-500',
@@ -12,20 +12,34 @@ const JOURNAL_SWATCH_VARS: Record<JournalSwatch, string> = {
   pink: '--color-pink-500'
 };
 
-export const journalSwatchCssVar = (swatch: JournalSwatch) => JOURNAL_SWATCH_VARS[swatch];
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const JOURNAL_FALLBACK_COLOR_VAR = '--ui-primary';
+
+export const journalSwatchCssVar = (swatch: JournalSwatch) =>
+  isJournalPresetSwatch(swatch) ? JOURNAL_SWATCH_VARS[swatch] : JOURNAL_FALLBACK_COLOR_VAR;
+
+export const journalSwatchColorValue = (swatch: JournalSwatch) => {
+  if (isJournalPresetSwatch(swatch)) {
+    return `var(${JOURNAL_SWATCH_VARS[swatch]})`;
+  }
+  if (HEX_COLOR_PATTERN.test(swatch)) {
+    return swatch;
+  }
+  return `var(${JOURNAL_FALLBACK_COLOR_VAR})`;
+};
 
 export const journalDotStyle = (swatch: JournalSwatch) => ({
-  backgroundColor: `var(${journalSwatchCssVar(swatch)})`
+  backgroundColor: journalSwatchColorValue(swatch)
 });
 
 export const journalSelectedStyle = (swatch: JournalSwatch) => ({
-  backgroundColor: `color-mix(in srgb, var(${journalSwatchCssVar(swatch)}) 18%, var(--habit-modal-flat-bg))`,
-  borderColor: `color-mix(in srgb, var(${journalSwatchCssVar(swatch)}) 58%, var(--ui-border))`,
-  color: `color-mix(in srgb, var(${journalSwatchCssVar(swatch)}) 78%, var(--ui-text))`
+  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 18%, var(--habit-modal-flat-bg))`,
+  borderColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 58%, var(--ui-border))`,
+  color: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--ui-text))`
 });
 
 export const journalOutlineStyle = (swatch: JournalSwatch) => ({
-  backgroundColor: `color-mix(in srgb, var(${journalSwatchCssVar(swatch)}) 8%, transparent)`,
-  borderColor: `color-mix(in srgb, var(${journalSwatchCssVar(swatch)}) 40%, transparent)`,
-  color: `color-mix(in srgb, var(${journalSwatchCssVar(swatch)}) 78%, var(--ui-text))`
+  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 8%, transparent)`,
+  borderColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 40%, transparent)`,
+  color: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--ui-text))`
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { JournalMetadataItem } from '~~/lib/domain/journal';
-import { journalDotStyle, journalSwatchCssVar } from '~~/app/utils/journalUi';
+import { journalDotStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 const props = withDefaults(defineProps<{
   items: JournalMetadataItem[];
@@ -14,7 +14,7 @@ const hiddenItems = computed(() => props.items.slice(props.maxVisible));
 const overflowLabel = computed(() => hiddenItems.value.map((item) => item.label).join(', '));
 const metadataDotStyle = (item: JournalMetadataItem) => ({
   ...journalDotStyle(item.swatch),
-  borderColor: `color-mix(in srgb, var(${journalSwatchCssVar(item.swatch)}) 68%, transparent)`,
+  borderColor: `color-mix(in srgb, ${journalSwatchColorValue(item.swatch)} 68%, transparent)`,
   boxShadow: '0 1px 2px rgba(15, 23, 42, 0.12)'
 });
 </script>

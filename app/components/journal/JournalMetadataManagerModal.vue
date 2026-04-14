@@ -356,7 +356,7 @@ const handleSave = async () => {
                 <div
                   v-for="option in selectedSeries.options"
                   :key="option.id"
-                  class="grid items-center gap-2 rounded-md border border-default/60 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto]"
+                  class="grid items-center gap-2 rounded-md border border-default/60 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_11rem_auto]"
                 >
                   <UInput v-model="option.label" placeholder="Option label" />
                   <JournalSwatchPicker v-model="option.swatch" />
@@ -407,15 +407,15 @@ const handleSave = async () => {
             <div
               v-for="tag in tagsDraft"
               :key="tag.id"
-              class="grid items-center gap-2 rounded-lg border border-default/60 bg-default/80 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
+              class="grid items-center gap-2 rounded-lg border border-default/60 bg-default/80 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_11rem_auto]"
             >
               <UInput v-model="tag.label" placeholder="Tag label" />
               <JournalSwatchPicker v-model="tag.swatch" />
-              <USwitch
-                v-model="tag.enabled"
-                :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-              />
-              <div class="flex items-center justify-end">
+              <div class="flex items-center justify-end gap-3">
+                <USwitch
+                  v-model="tag.enabled"
+                  :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                />
                 <UButton
                   color="error"
                   variant="ghost"
