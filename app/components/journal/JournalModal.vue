@@ -187,7 +187,7 @@ const extensionPaneClass = computed(() => (
   'min-h-0 w-full self-start md:min-w-0 md:w-full md:self-start'
 ));
 const extensionPanelClass = computed(() => (
-  'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:color-mix(in_srgb,var(--habit-modal-flat-bg)_99%,var(--ui-bg)_1%)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh] md:shadow-none'
+  'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh] md:shadow-none'
 ));
 const captureGridColumns = computed<3 | 4>(() => mediaItems.value.length > 3 ? 4 : 3);
 const captureGridClass = computed(() => (
@@ -1600,7 +1600,7 @@ if (import.meta.client) {
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-center bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
+              <div class="relative flex h-16 items-center justify-center bg-[color:var(--habit-modal-flat-bg)] px-4 sm:px-5">
                 <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
                   <span>{{ selectedPanelLabel }}</span>
                   <span
@@ -1651,7 +1651,7 @@ if (import.meta.client) {
             </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-between gap-3 bg-[color:var(--sidebar-view-hover-bg)] px-4 sm:px-5">
+              <div class="relative flex h-16 items-center justify-between gap-3 bg-[color:var(--habit-modal-flat-bg)] px-4 sm:px-5">
                 <div class="flex min-w-[8rem]" />
 
                 <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
