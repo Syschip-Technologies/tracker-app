@@ -347,10 +347,10 @@ const handleSave = async () => {
                   variant="ghost"
                   size="sm"
                   icon="i-lucide-trash-2"
+                  aria-label="Delete status group"
+                  title="Delete status group"
                   @click="removeCustomSeries(selectedSeries.id)"
-                >
-                  Delete
-                </UButton>
+                />
               </div>
 
               <div class="space-y-2 border-t border-default/60 pt-2">
@@ -418,10 +418,10 @@ const handleSave = async () => {
                   variant="ghost"
                   size="sm"
                   icon="i-lucide-trash-2"
+                  aria-label="Delete tag"
+                  title="Delete tag"
                   @click="removeTag(tag.id)"
-                >
-                  Delete
-                </UButton>
+                />
               </div>
             </div>
           </div>
