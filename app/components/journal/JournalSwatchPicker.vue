@@ -74,9 +74,19 @@ const selectPreset = (value: JournalSwatch) => {
 
 const openCustomPicker = () => {
   if (props.disabled) return;
-  pickerOpen.value = false;
   customModalOpen.value = true;
+  setTimeout(() => {
+    pickerOpen.value = true;
+  }, 0);
 };
+
+watch(customModalOpen, (isOpen) => {
+  if (!isOpen || props.disabled) return;
+  if (pickerOpen.value) return;
+  setTimeout(() => {
+    pickerOpen.value = true;
+  }, 0);
+});
 
 const onCustomColorUpdate = (value: string | undefined) => {
   if (props.disabled || !value) return;
