@@ -41,6 +41,8 @@ const saving = ref(false);
 const newSeriesLabel = ref('');
 const newTagLabel = ref('');
 const newTagSwatch = ref<JournalTag['swatch']>('amber');
+const statusTabHelp = 'Each day can select one option from every enabled status group.';
+const tagsTabHelp = 'Tags are multi-select labels and can be combined on the same day.';
 
 const makeId = (prefix: string) => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -293,10 +295,10 @@ const handleSave = async () => {
 <template>
   <UModal
     v-model:open="open"
-    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-5xl max-h-[calc(100vh-6rem)] max-h-[calc(100dvh-6rem)] overflow-hidden border-0 ring-0 shadow-none rounded-xl' }"
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-5xl h-[calc(100vh-6rem)] h-[calc(100dvh-6rem)] max-h-[46rem] overflow-hidden border-0 ring-0 shadow-none rounded-xl' }"
   >
     <template #content>
-      <UCard :ui="{ root: 'flex min-h-0 w-full flex-col border-0 ring-0 shadow-none', header: 'shrink-0 p-4', body: 'flex min-h-0 flex-1 flex-col gap-5 p-4', footer: 'shrink-0 p-4' }">
+      <UCard :ui="{ root: 'flex h-full min-h-0 w-full flex-col border-0 ring-0 shadow-none', header: 'shrink-0 p-4', body: 'flex min-h-0 flex-1 flex-col gap-4 p-4', footer: 'shrink-0 p-4' }">
         <template #header>
           <div class="flex items-center justify-between gap-4">
             <h2 class="text-lg font-semibold tracking-tight text-default">Statuses and Tags</h2>
@@ -305,22 +307,32 @@ const handleSave = async () => {
         </template>
 
         <div class="flex w-full justify-center">
-          <div class="inline-flex w-full max-w-xs items-center gap-1 rounded-full border border-default/70 bg-default/60 p-1">
+          <div class="inline-flex h-11 w-full max-w-xs items-center gap-1 rounded-full border border-default/70 bg-default/60 p-1">
             <button
               type="button"
-              class="flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
+              class="flex h-full flex-1 items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
               :class="activeTab === 'statuses' ? 'app-soft-primary-surface ring-1 ring-[color:var(--app-soft-primary-border)] shadow-sm' : 'text-muted hover:bg-default/70 hover:text-default'"
               @click="activeTab = 'statuses'"
             >
-              Statuses
+              <span class="inline-flex items-center gap-1.5">
+                <span>Statuses</span>
+                <UTooltip :text="statusTabHelp" :content="{ side: 'top' }">
+                  <UIcon name="i-lucide-info" class="size-3.5 text-muted" />
+                </UTooltip>
+              </span>
             </button>
             <button
               type="button"
-              class="flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
+              class="flex h-full flex-1 items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
               :class="activeTab === 'tags' ? 'app-soft-primary-surface ring-1 ring-[color:var(--app-soft-primary-border)] shadow-sm' : 'text-muted hover:bg-default/70 hover:text-default'"
               @click="activeTab = 'tags'"
             >
-              Tags
+              <span class="inline-flex items-center gap-1.5">
+                <span>Tags</span>
+                <UTooltip :text="tagsTabHelp" :content="{ side: 'top' }">
+                  <UIcon name="i-lucide-info" class="size-3.5 text-muted" />
+                </UTooltip>
+              </span>
             </button>
           </div>
         </div>
@@ -392,6 +404,20 @@ const handleSave = async () => {
                   </div>
                 </div>
               </div>
+
+              <div class="flex justify-end pt-1">
+                <UButton
+                  v-if="selectedSeries?.source === 'custom'"
+                  color="neutral"
+                  variant="outline"
+                  class="app-soft-secondary-action"
+                  size="sm"
+                  icon="i-lucide-plus"
+                  @click="addCustomOption(selectedSeries.id)"
+                >
+                  Add option
+                </UButton>
+              </div>
             </div>
           </div>
 
@@ -405,17 +431,6 @@ const handleSave = async () => {
               />
               <UButton color="neutral" variant="outline" class="app-soft-primary-action" icon="i-lucide-plus" @click="addCustomSeries">
                 Add group
-              </UButton>
-              <UButton
-                v-if="selectedSeries?.source === 'custom'"
-                color="neutral"
-                variant="outline"
-                class="app-soft-secondary-action"
-                size="sm"
-                icon="i-lucide-plus"
-                @click="addCustomOption(selectedSeries.id)"
-              >
-                Add option
               </UButton>
             </div>
           </div>
