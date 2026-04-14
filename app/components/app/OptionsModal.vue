@@ -296,13 +296,13 @@ const open = computed({
         </template>
 
         <div class="flex h-full min-h-0">
-          <nav class="h-full w-44 shrink-0 overflow-y-auto border-r border-default pr-4 pt-1 min-h-0">
+          <nav class="flex h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default pr-4 pt-1 min-h-0">
             <div class="space-y-1.5">
               <button
                 v-for="section in topSections"
                 :key="section.value"
                 :class="[
-                  'w-full rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors',
+                  'w-fit rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted text-left transition-colors',
                   activeSection === section.value
                     ? 'bg-muted text-default'
                     : 'text-muted hover:bg-muted/60'
@@ -314,7 +314,7 @@ const open = computed({
             </div>
 
             <div class="pt-3">
-              <div class="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <div class="px-3 pb-2 text-xs font-semibold uppercase tracking-widest text-muted">
                 Views
               </div>
               <div class="ml-4 mt-1 space-y-1 border-l border-default/70 pl-2">
@@ -322,7 +322,7 @@ const open = computed({
                   v-for="view in viewSections"
                   :key="view.value"
                   :class="[
-                    'w-full rounded-md px-2.5 py-1.5 text-left text-sm transition-colors',
+                    'w-fit rounded-md px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors',
                     activeSection === 'views' && activeViewSection === view.value
                       ? 'bg-muted text-default font-medium'
                       : 'text-muted hover:bg-muted/50 hover:text-default'
