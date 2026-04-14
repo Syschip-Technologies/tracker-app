@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { JournalSwatch } from '~~/lib/domain/journal';
-import { journalDotStyle } from '~~/app/utils/journalUi';
+import { journalDotStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 type MonthStatusOptionSummary = {
   id: string;
@@ -54,6 +54,11 @@ const metrics = computed(() => ([
 
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));
 
+const statusCountStyle = (swatch: JournalSwatch) => ({
+  backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 88%, var(--home-panel-elevated-bg))`,
+  color: 'white'
+});
+
 const handleClick = () => {
   if (props.disabled) {
     return;
@@ -63,7 +68,7 @@ const handleClick = () => {
 </script>
 
 <template>
-  <div class="relative flex min-h-8 w-full items-center justify-center">
+  <div class="relative flex pt-8 pb-6 w-vh items-center justify-center">
     <button
       v-if="!props.disabled"
       type="button"
@@ -82,12 +87,12 @@ const handleClick = () => {
       :open-delay="110"
       :close-delay="140"
       :content="{ side: 'bottom', align: 'center', sideOffset: -2 }"
-      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-2xl border-0 bg-[color:var(--state-neutral-surface)] ring-1 ring-[color:var(--home-panel-divider)] shadow-lg' }"
+      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none border-none bg-[color:var(--state-neutral-surface)] shadow-lg' }"
     >
       <button
         type="button"
-        class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-2xl px-5 py-2.5 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        :class="detailsOpen ? 'rounded-b-none bg-[color:var(--state-neutral-surface)] ring-1 ring-[color:var(--home-panel-divider)] shadow-lg' : 'hover:bg-[color:var(--state-neutral-fill)]'"
+        class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border-0 pt-3 pb-4 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        :class="detailsOpen ? 'rounded-b-none bg-[color:var(--state-neutral-surface)] shadow-lg after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-[color:var(--home-panel-divider)] after:content-[\"\"]' : 'hover:bg-[color:var(--state-neutral-fill)]'"
         :aria-label="`Open ${label} details`"
       >
         <span
@@ -130,9 +135,8 @@ const handleClick = () => {
                     :key="option.id"
                     class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] text-muted"
                   >
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="journalDotStyle(option.swatch)" />
                     <span class="text-default/90">{{ option.label }}</span>
-                    <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--state-neutral-fill)] px-1.5 text-[10px] font-semibold text-default">{{ option.count }}</span>
+                    <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
                   </span>
                 </div>
               </div>
