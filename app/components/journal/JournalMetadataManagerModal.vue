@@ -29,12 +29,15 @@ const {
   setJournalTags,
   persistNow
 } = useUserPreferences();
+const colorMode = useColorMode();
 
 const activeTab = ref<ManagerTab>('statuses');
 const seriesDraft = ref<JournalStatusSeries[]>([]);
 const tagsDraft = ref<JournalTag[]>([]);
 const selectedSeriesId = ref<string>('');
 const resetConfirmOpen = ref(false);
+const initialSeriesSnapshot = ref('');
+const initialTagsSnapshot = ref('');
 const error = ref<string | null>(null);
 const saving = ref(false);
 
@@ -43,6 +46,7 @@ const newTagLabel = ref('');
 const newTagSwatch = ref<JournalTag['swatch']>('amber');
 const statusTabHelp = 'For each day, pick one status in every active group.';
 const tagsTabHelp = 'For each day, you can add as many tags as you want.';
+const MAX_OPTIONS_PER_SERIES = 8;
 
 const makeId = (prefix: string) => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -92,9 +96,56 @@ const normalizeTagsForDraft = (tags: JournalTag[]): JournalTag[] => {
   return next.map((tag, index) => ({ ...tag, sortOrder: index }));
 };
 
+const serializeSeries = (series: JournalStatusSeries[]) => JSON.stringify(
+  series.map((item) => ({
+    ...item,
+    label: item.label.trim(),
+    options: item.options.map((option, index) => ({
+      ...option,
+      label: option.label.trim(),
+      sortOrder: index
+    }))
+  }))
+);
+
+const serializeTags = (tags: JournalTag[]) => JSON.stringify(
+  tags.map((tag, index) => ({
+    ...tag,
+    label: tag.label.trim(),
+    sortOrder: index
+  }))
+);
+
+const hasChanges = computed(() => (
+  serializeSeries(seriesDraft.value) !== initialSeriesSnapshot.value
+  || serializeTags(tagsDraft.value) !== initialTagsSnapshot.value
+));
+
+const canAddOption = computed(() => (
+  !!selectedSeries.value && selectedSeries.value.options.length < MAX_OPTIONS_PER_SERIES
+));
+
+const lightContainerStyle = computed<Record<string, string>>(() => (
+  colorMode.value === 'dark'
+    ? {}
+    : {
+      background: 'var(--home-panel-bg)'
+    }
+));
+
+const lightInsetStyle = computed<Record<string, string>>(() => (
+  colorMode.value === 'dark'
+    ? {}
+    : {
+      background: 'var(--home-panel-elevated-bg)'
+    }
+));
+
 const hydrateDraft = () => {
   seriesDraft.value = cloneJournalStatusSeries(journalStatusSeries.value);
   tagsDraft.value = normalizeTagsForDraft(cloneJournalTags(journalTags.value));
+  initialSeriesSnapshot.value = serializeSeries(seriesDraft.value);
+  initialTagsSnapshot.value = serializeTags(tagsDraft.value);
   ensureSelectedSeries();
   error.value = null;
   newSeriesLabel.value = '';
@@ -146,7 +197,7 @@ const removeCustomSeries = (seriesId: string) => {
 const addCustomOption = (seriesId: string) => {
   const target = seriesDraft.value.find((series) => series.id === seriesId);
   if (!target) return;
-  if (target.options.length >= 8) return;
+  if (target.options.length >= MAX_OPTIONS_PER_SERIES) return;
   target.options.push(buildCustomOption(`Option ${target.options.length + 1}`, 'cyan', target.options.length));
 };
 
@@ -339,7 +390,7 @@ const handleSave = async () => {
 
         <section v-if="activeTab === 'statuses'" class="flex min-h-0 flex-1 flex-col gap-4">
           <div class="grid min-h-0 flex-1 gap-4 md:grid-cols-[13rem_minmax(0,1fr)]">
-            <div class="min-h-0 overflow-y-auto rounded-lg bg-muted/20 p-1.5">
+            <div class="min-h-0 overflow-y-auto rounded-lg p-1.5" :style="lightContainerStyle">
               <div class="space-y-1">
                 <button
                   v-for="series in seriesDraft"
@@ -362,15 +413,17 @@ const handleSave = async () => {
               </div>
             </div>
 
-            <div v-if="selectedSeries" class="min-h-0 overflow-y-auto rounded-lg bg-muted/20 p-3">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0 flex-1">
+            <div v-if="selectedSeries" class="min-h-0 overflow-y-auto rounded-lg p-3" :style="lightContainerStyle">
+              <div class="relative flex items-center justify-center pb-1">
+                <div class="min-w-0 w-full max-w-sm">
                   <UInput
                     v-if="selectedSeries.source === 'custom'"
                     v-model="selectedSeries.label"
                     placeholder="Series label"
+                    class="text-center"
+                    :ui="{ base: 'text-center' }"
                   />
-                  <div v-else class="text-sm font-semibold text-default">{{ selectedSeries.label }}</div>
+                  <div v-else class="text-center text-sm font-semibold text-default">{{ selectedSeries.label }}</div>
                 </div>
                 <UButton
                   v-if="selectedSeries"
@@ -380,6 +433,7 @@ const handleSave = async () => {
                   icon="i-lucide-trash-2"
                   aria-label="Delete status group"
                   title="Delete status group"
+                  class="absolute right-0 top-1/2 -translate-y-1/2"
                   @click="removeCustomSeries(selectedSeries.id)"
                 />
               </div>
@@ -388,7 +442,8 @@ const handleSave = async () => {
                 <div
                   v-for="option in selectedSeries.options"
                   :key="option.id"
-                  class="flex items-center gap-2 rounded-md bg-default/75 px-2.5 py-2"
+                  class="flex items-center gap-2 rounded-md px-2.5 py-2"
+                  :style="lightInsetStyle"
                 >
                   <UInput v-model="option.label" placeholder="Option label" class="min-w-0 flex-1" />
                   <JournalSwatchPicker v-model="option.swatch" />
@@ -405,14 +460,15 @@ const handleSave = async () => {
                 </div>
               </div>
 
-              <div class="flex justify-end pt-1">
+              <div class="flex justify-center pt-2">
                 <UButton
-                  v-if="selectedSeries?.source === 'custom'"
+                  v-if="selectedSeries"
                   color="neutral"
                   variant="outline"
-                  class="app-soft-secondary-action"
+                  class="app-soft-primary-action min-w-[10.5rem] justify-center"
                   size="sm"
                   icon="i-lucide-plus"
+                  :disabled="!canAddOption"
                   @click="addCustomOption(selectedSeries.id)"
                 >
                   Add option
@@ -421,7 +477,7 @@ const handleSave = async () => {
             </div>
           </div>
 
-          <div class="rounded-lg bg-muted/20 p-3">
+          <div class="rounded-lg p-3" :style="lightContainerStyle">
             <div class="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted">Add Status Group</div>
             <div class="flex flex-wrap items-end gap-2">
               <UInput
@@ -437,12 +493,13 @@ const handleSave = async () => {
         </section>
 
         <section v-else class="flex min-h-0 flex-1 flex-col gap-4">
-          <div class="min-h-0 flex-1 overflow-y-auto rounded-lg bg-muted/20 p-2">
+          <div class="min-h-0 flex-1 overflow-y-auto rounded-lg p-2" :style="lightContainerStyle">
             <div class="grid gap-2 md:grid-cols-3">
               <div
                 v-for="tag in tagsDraft"
                 :key="tag.id"
-                class="flex items-center gap-2 rounded-md bg-default/75 px-2.5 py-2"
+                class="flex items-center gap-2 rounded-md px-2.5 py-2"
+                :style="lightInsetStyle"
               >
                 <UInput v-model="tag.label" placeholder="Tag label" class="min-w-0 flex-1" />
                 <JournalSwatchPicker v-model="tag.swatch" />
@@ -461,7 +518,7 @@ const handleSave = async () => {
             </div>
           </div>
 
-          <div class="rounded-lg bg-muted/20 p-3">
+          <div class="rounded-lg p-3" :style="lightContainerStyle">
             <div class="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted">Add Tag</div>
             <div class="flex flex-wrap items-end gap-2">
               <UInput
@@ -485,7 +542,7 @@ const handleSave = async () => {
               <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="requestResetDefaults">
                 Reset
               </UButton>
-              <div aria-hidden="true" class="w-px self-stretch bg-default/80" />
+              <div aria-hidden="true" class="w-px self-stretch bg-[var(--ui-border)]" />
               <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="open = false">
                 Cancel
               </UButton>
@@ -494,6 +551,7 @@ const handleSave = async () => {
                 variant="outline"
                 class="app-soft-primary-action"
                 :loading="saving"
+                :disabled="!hasChanges || saving"
                 @click="handleSave"
               >
                 Save
