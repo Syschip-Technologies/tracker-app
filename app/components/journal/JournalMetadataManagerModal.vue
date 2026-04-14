@@ -227,6 +227,7 @@ const validateAndBuildTags = (): JournalTag[] | null => {
     return {
       ...tag,
       label,
+      enabled: true,
       sortOrder: index
     };
   });
@@ -306,7 +307,7 @@ const handleSave = async () => {
             </UButton>
           </div>
 
-          <div class="grid gap-4 md:grid-cols-[13rem_minmax(0,1fr)]">
+          <div class="grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)]">
             <div class="max-h-[46vh] overflow-y-auto pr-1">
               <div class="space-y-1.5">
                 <button
@@ -330,7 +331,7 @@ const handleSave = async () => {
               </div>
             </div>
 
-            <div v-if="selectedSeries" class="space-y-3 rounded-lg border border-default/70 bg-default/80 p-3">
+            <div v-if="selectedSeries" class="space-y-3">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
                   <UInput
@@ -352,21 +353,21 @@ const handleSave = async () => {
                 </UButton>
               </div>
 
-              <div class="space-y-2">
+              <div class="space-y-2 border-t border-default/60 pt-2">
                 <div
                   v-for="option in selectedSeries.options"
                   :key="option.id"
-                  class="grid items-center gap-2 rounded-md border border-default/60 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_11rem_auto]"
+                  class="grid items-center gap-2 rounded-md border border-default/60 bg-default/70 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_11rem_auto]"
                 >
                   <UInput v-model="option.label" placeholder="Option label" />
                   <JournalSwatchPicker v-model="option.swatch" />
                   <div class="flex items-center justify-end">
                     <UButton
-                      v-if="selectedSeries.source === 'custom' && selectedSeries.options.length > 2"
+                      v-if="selectedSeries.options.length > 2"
                       color="neutral"
                       variant="ghost"
                       size="sm"
-                      icon="i-lucide-minus"
+                      icon="i-lucide-trash-2"
                       @click="removeCustomOption(selectedSeries.id, option.id)"
                     />
                   </div>
@@ -403,19 +404,15 @@ const handleSave = async () => {
             </UButton>
           </div>
 
-          <div class="max-h-[46vh] space-y-2 overflow-y-auto pr-1">
+          <div class="grid max-h-[46vh] gap-2 overflow-y-auto pr-1 md:grid-cols-2">
             <div
               v-for="tag in tagsDraft"
               :key="tag.id"
-              class="grid items-center gap-2 rounded-lg border border-default/60 bg-default/80 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_11rem_auto]"
+              class="grid items-center gap-2 rounded-lg border border-default/60 bg-default/80 px-2.5 py-2 grid-cols-[minmax(0,1fr)_11rem_auto]"
             >
               <UInput v-model="tag.label" placeholder="Tag label" />
               <JournalSwatchPicker v-model="tag.swatch" />
-              <div class="flex items-center justify-end gap-3">
-                <USwitch
-                  v-model="tag.enabled"
-                  :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                />
+              <div class="flex items-center justify-end">
                 <UButton
                   color="error"
                   variant="ghost"

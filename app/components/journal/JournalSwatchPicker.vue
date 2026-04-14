@@ -12,7 +12,7 @@ const emit = defineEmits<{
 }>();
 
 const pickerOpen = ref(false);
-const customOpen = ref(false);
+const customModalOpen = ref(false);
 const customColor = ref('#3B82F6');
 
 const HEX_SWATCH_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -72,6 +72,12 @@ const selectPreset = (value: JournalSwatch) => {
   pickerOpen.value = false;
 };
 
+const openCustomPicker = () => {
+  if (props.disabled) return;
+  pickerOpen.value = false;
+  customModalOpen.value = true;
+};
+
 const onCustomColorUpdate = (value: string | undefined) => {
   if (props.disabled || !value) return;
   const next = normalizeHex(value);
@@ -106,41 +112,71 @@ const onCustomColorUpdate = (value: string | undefined) => {
           >
             <button
               type="button"
-              class="flex size-7 items-center justify-center rounded-full border transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              :class="isSelected(option.value) ? 'border-default shadow-sm' : 'border-default/60'"
+              class="relative flex size-7 items-center justify-center rounded-full border transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="isSelected(option.value) ? 'border-primary ring-1 ring-primary/35 shadow-sm' : 'border-default/60'"
               @click="selectPreset(option.value)"
             >
               <span class="size-3.5 rounded-full" :style="journalDotStyle(option.value)" />
+              <UIcon
+                v-if="isSelected(option.value)"
+                name="i-lucide-check"
+                class="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-default text-primary"
+              />
             </button>
           </UTooltip>
         </div>
 
         <div class="h-px bg-default/70" />
 
-        <div class="space-y-2">
-          <button
-            type="button"
-            class="inline-flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm font-medium text-default transition-colors hover:bg-muted/25"
-            @click="customOpen = !customOpen"
-          >
-            <span>Custom color</span>
-            <span class="flex items-center gap-2">
-              <span class="size-3 rounded-full border border-black/10 dark:border-white/15" :style="{ backgroundColor: customColor }" />
-              <UIcon :name="customOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-4 text-muted" />
-            </span>
-          </button>
-
-          <div v-if="customOpen" class="rounded-md border border-default/70 bg-muted/10 p-2.5">
-            <UColorPicker
-              format="hex"
-              size="sm"
-              :model-value="customColor"
-              @update:model-value="onCustomColorUpdate"
-            />
-            <div class="mt-2 text-[11px] text-muted">{{ customColor }}</div>
-          </div>
-        </div>
+        <button
+          type="button"
+          class="inline-flex w-full items-center justify-between rounded-md border border-default/70 bg-muted/15 px-2.5 py-2 text-left text-sm font-medium text-default transition-colors hover:bg-muted/30"
+          @click="openCustomPicker"
+        >
+          <span class="inline-flex items-center gap-2">
+            <span class="size-3 rounded-full border border-black/10 dark:border-white/15" :style="{ backgroundColor: customColor }" />
+            <span>Custom color…</span>
+          </span>
+          <UIcon name="i-lucide-external-link" class="size-3.5 text-muted" />
+        </button>
       </div>
     </template>
   </UPopover>
+
+  <UModal
+    v-model:open="customModalOpen"
+    title="Custom color"
+    description="Pick a color for this item."
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm rounded-lg' }"
+  >
+    <template #content>
+      <UCard :ui="{ root: 'w-full', header: 'p-3', body: 'space-y-3 p-3', footer: 'p-3' }">
+        <template #header>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">Custom color</h3>
+            <UButton color="neutral" variant="ghost" icon="i-lucide-x" size="xs" @click="customModalOpen = false" />
+          </div>
+        </template>
+
+        <UColorPicker
+          format="hex"
+          size="sm"
+          :model-value="customColor"
+          @update:model-value="onCustomColorUpdate"
+        />
+        <div class="inline-flex items-center gap-2 rounded-md border border-default/70 bg-muted/15 px-2 py-1 text-xs text-muted">
+          <span class="size-2.5 rounded-full border border-black/10 dark:border-white/15" :style="{ backgroundColor: customColor }" />
+          <span>{{ customColor }}</span>
+        </div>
+
+        <template #footer>
+          <div class="flex justify-end">
+            <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="customModalOpen = false">
+              Done
+            </UButton>
+          </div>
+        </template>
+      </UCard>
+    </template>
+  </UModal>
 </template>
