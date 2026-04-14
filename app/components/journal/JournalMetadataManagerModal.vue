@@ -67,9 +67,31 @@ const ensureSelectedSeries = () => {
 
 const selectedSeries = computed(() => seriesDraft.value.find((series) => series.id === selectedSeriesId.value) ?? null);
 
+const LEGACY_REMOVED_TAG_IDS = new Set(['exercise', 'challenge', 'win', 'reflection']);
+
+const normalizeTagsForDraft = (tags: JournalTag[]): JournalTag[] => {
+  const filtered = tags.filter((tag) => !LEGACY_REMOVED_TAG_IDS.has(tag.id.toLocaleLowerCase()));
+  const hasPersonal = filtered.some((tag) => tag.id.toLocaleLowerCase() === 'personal' || tag.label.trim().toLocaleLowerCase() === 'personal');
+
+  const next = (!hasPersonal && filtered.length < tags.length)
+    ? [
+      ...filtered,
+      {
+        id: 'personal',
+        label: 'Personal',
+        swatch: 'amber',
+        enabled: true,
+        sortOrder: filtered.length
+      }
+    ]
+    : filtered;
+
+  return next.map((tag, index) => ({ ...tag, sortOrder: index }));
+};
+
 const hydrateDraft = () => {
   seriesDraft.value = cloneJournalStatusSeries(journalStatusSeries.value);
-  tagsDraft.value = cloneJournalTags(journalTags.value);
+  tagsDraft.value = normalizeTagsForDraft(cloneJournalTags(journalTags.value));
   ensureSelectedSeries();
   error.value = null;
   newSeriesLabel.value = '';
@@ -350,13 +372,13 @@ const handleSave = async () => {
                 />
               </div>
 
-              <div class="space-y-2 border-t border-default/60 pt-2">
+              <div class="grid gap-2 border-t border-default/60 pt-2 md:grid-cols-2">
                 <div
                   v-for="option in selectedSeries.options"
                   :key="option.id"
-                  class="grid items-center gap-2 rounded-md border border-default/60 bg-default/70 px-2.5 py-2 md:grid-cols-[minmax(0,1fr)_11rem_auto]"
+                  class="flex items-center gap-2 rounded-md border border-default/60 bg-default/70 px-2.5 py-2"
                 >
-                  <UInput v-model="option.label" placeholder="Option label" />
+                  <UInput v-model="option.label" placeholder="Option label" class="min-w-0 flex-1" />
                   <JournalSwatchPicker v-model="option.swatch" />
                   <div class="flex items-center justify-end">
                     <UButton
@@ -401,13 +423,13 @@ const handleSave = async () => {
             </UButton>
           </div>
 
-          <div class="grid max-h-[46vh] gap-2 overflow-y-auto pr-1 md:grid-cols-2">
+          <div class="grid max-h-[46vh] gap-2 overflow-y-auto pr-1 md:grid-cols-3">
             <div
               v-for="tag in tagsDraft"
               :key="tag.id"
-              class="grid items-center gap-2 rounded-lg border border-default/60 bg-default/80 px-2.5 py-2 grid-cols-[minmax(0,1fr)_11rem_auto]"
+              class="flex items-center gap-2 rounded-lg border border-default/60 bg-default/80 px-2.5 py-2"
             >
-              <UInput v-model="tag.label" placeholder="Tag label" />
+              <UInput v-model="tag.label" placeholder="Tag label" class="min-w-0 flex-1" />
               <JournalSwatchPicker v-model="tag.swatch" />
               <div class="flex items-center justify-end">
                 <UButton
