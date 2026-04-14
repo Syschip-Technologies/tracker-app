@@ -382,6 +382,11 @@ const statusOptionForSeries = (seriesId: string) => (
   findJournalStatusOption(enabledStatusSeries.value, seriesId, statusSelections.value[seriesId])
 );
 
+const journalControlSelectedStyle = (swatch: JournalSwatch) => ({
+  ...journalSelectedStyle(swatch),
+  boxShadow: 'inset 0 0 0 1px var(--app-soft-primary-border)'
+});
+
 const togglePanel = (panel: 'journal' | 'memories') => {
   if (panelShellOpen.value && activePanel.value === panel) {
     panelLeaving.value = true;
@@ -1418,7 +1423,7 @@ if (import.meta.client) {
                             variant="outline"
                             color="neutral"
                             class="w-full min-w-[8.5rem]"
-                            :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
+                            :style="statusOptionForSeries(series.id) ? journalControlSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             :ui="{
                               base: 'min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none',
                               value: 'truncate text-sm font-medium',
