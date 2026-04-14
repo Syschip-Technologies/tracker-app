@@ -482,10 +482,10 @@ const handleSave = async () => {
             <UAlert v-if="error" color="error" variant="soft" :title="error" />
 
             <div class="flex items-center justify-end gap-2">
-              <UButton color="neutral" variant="ghost" @click="requestResetDefaults">
-                Reset defaults
+              <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="requestResetDefaults">
+                Reset
               </UButton>
-              <div class="h-5 w-px bg-default/70" />
+              <div class="h-5 w-px bg-default" />
               <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="open = false">
                 Cancel
               </UButton>
