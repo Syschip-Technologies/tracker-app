@@ -109,9 +109,7 @@ const defaultTags = (): JournalTag[] => ([
   { id: 'work', label: 'Work', swatch: 'blue', enabled: true, sortOrder: 0 },
   { id: 'health', label: 'Health', swatch: 'emerald', enabled: true, sortOrder: 1 },
   { id: 'family', label: 'Family', swatch: 'rose', enabled: true, sortOrder: 2 },
-  { id: 'exercise', label: 'Exercise', swatch: 'lime', enabled: true, sortOrder: 3 },
-  { id: 'win', label: 'Win', swatch: 'amber', enabled: true, sortOrder: 4 },
-  { id: 'reflection', label: 'Reflection', swatch: 'violet', enabled: true, sortOrder: 5 }
+  { id: 'personal', label: 'Personal', swatch: 'amber', enabled: true, sortOrder: 3 }
 ]);
 
 export const createDefaultJournalStatusSeries = () => cloneJournalStatusSeries(defaultStatusSeries());
