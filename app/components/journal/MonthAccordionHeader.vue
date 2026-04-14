@@ -92,7 +92,7 @@ const handleClick = () => {
       <button
         type="button"
         class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border-0 pt-3 pb-4 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        :class="detailsOpen ? 'rounded-b-none bg-[color:var(--state-neutral-surface)] shadow-lg after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-[color:var(--home-panel-divider)] after:content-[\"\"]' : 'hover:bg-[color:var(--state-neutral-fill)]'"
+        :class="detailsOpen ? 'rounded-b-none bg-[color:var(--state-neutral-surface)] shadow-lg' : 'hover:bg-[color:var(--state-neutral-fill)]'"
         :aria-label="`Open ${label} details`"
       >
         <span
@@ -103,6 +103,11 @@ const handleClick = () => {
         >
           {{ label }}
         </span>
+        <span
+          v-if="detailsOpen"
+          aria-hidden="true"
+          class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
+        />
       </button>
 
       <template #content>
