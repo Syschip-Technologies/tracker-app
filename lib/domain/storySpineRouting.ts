@@ -100,8 +100,9 @@ const CLUSTER_SAMPLE_STEP_PX = 3;
 const CLUSTER_MERGE_THRESHOLD_PX = BAND_THICKNESS_PX * 4;
 const TRANSITION_MIN_RENDER_PX = 18;
 const TRANSITION_COMPACT_MIN_PX = 4;
-const STABLE_CLUSTER_OVERLAP_PX = 1.15;
+const STABLE_CLUSTER_OVERLAP_PX = BAND_THICKNESS_PX * 1.1;
 const BOUNDARY_MIN_GAP_PX = Math.max(16, BAND_THICKNESS_PX * 2.1);
+const PATH_JOIN_OVERLAP_PX = 0.9;
 
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -253,12 +254,12 @@ function transitionTrimSpanPx(args: { localLenPx: number; dxPx: number; compact:
   if (local <= 0.01) return 0;
   const maxByLocal = Math.max(0, local * 0.48);
   if (args.compact) {
-    const base = Math.max(1.2, (local * 0.2) + (Math.abs(args.dxPx) * 0.1));
-    return clampNumber(base, 1, Math.min(3.8, maxByLocal));
+    const base = Math.max(1.3, (local * 0.26) + (Math.abs(args.dxPx) * 0.12));
+    return clampNumber(base, 1.1, Math.min(4.4, maxByLocal));
   }
   const dx = Math.abs(args.dxPx);
-  const base = Math.max(1.35, (dx * 0.28) + (local * 0.08) + 0.45);
-  return clampNumber(base, 1.2, Math.min(7.2, maxByLocal));
+  const base = Math.max(1.45, (dx * 0.42) + (local * 0.1) + 0.55);
+  return clampNumber(base, 1.25, Math.min(9.2, maxByLocal));
 }
 
 function redistributeBoundaryCenters(boundaries: BoundaryTransition[], routeStartY: number, routeEndY: number) {
@@ -447,7 +448,7 @@ function appendRoundedBoundary(parts: string[], points: RibbonEdgePoint[], moveT
   }
 
   let currentEnd = first;
-  const radius = BAND_THICKNESS_PX * 0.45;
+  const radius = BAND_THICKNESS_PX * 0.72;
   for (let index = 1; index < points.length - 1; index += 1) {
     const prev = points[index - 1]!;
     const current = points[index]!;
@@ -469,13 +470,13 @@ function appendRoundedBoundary(parts: string[], points: RibbonEdgePoint[], moveT
     const inUy = inDy / inLen;
     const outUx = outDx / outLen;
     const outUy = outDy / outLen;
-    const cornerRadius = Math.min(radius, inLen * 0.38, outLen * 0.38);
-    const shouldRound = Math.abs((inUx * outUx) + (inUy * outUy)) < 0.992 && cornerRadius >= 0.75;
+    const cornerRadius = Math.min(radius, inLen * 0.46, outLen * 0.46);
+    const turnDot = (inUx * outUx) + (inUy * outUy);
+    const shouldRound = Math.abs(turnDot) < 0.997 && cornerRadius >= 0.85;
 
     if (!shouldRound) {
-      const mid = { x: (current.x + next.x) / 2, y: (current.y + next.y) / 2 };
-      parts.push(`Q ${current.x} ${current.y}, ${mid.x} ${mid.y}`);
-      currentEnd = mid;
+      parts.push(`L ${current.x} ${current.y}`);
+      currentEnd = current;
       continue;
     }
 
@@ -490,7 +491,16 @@ function appendRoundedBoundary(parts: string[], points: RibbonEdgePoint[], moveT
     if (Math.hypot(entry.x - currentEnd.x, entry.y - currentEnd.y) > 0.01) {
       parts.push(`L ${entry.x} ${entry.y}`);
     }
-    parts.push(`Q ${current.x} ${current.y}, ${exit.x} ${exit.y}`);
+    const handleScale = cornerRadius * 0.58;
+    const c1 = {
+      x: entry.x + (inUx * handleScale),
+      y: entry.y + (inUy * handleScale)
+    };
+    const c2 = {
+      x: exit.x - (outUx * handleScale),
+      y: exit.y - (outUy * handleScale)
+    };
+    parts.push(`C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${exit.x} ${exit.y}`);
     currentEnd = exit;
   }
 
@@ -500,12 +510,60 @@ function appendRoundedBoundary(parts: string[], points: RibbonEdgePoint[], moveT
   }
 }
 
+function distanceToSegment(point: RibbonEdgePoint, start: RibbonEdgePoint, end: RibbonEdgePoint) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lenSq = (dx * dx) + (dy * dy);
+  if (lenSq <= 1e-6) return Math.hypot(point.x - start.x, point.y - start.y);
+  const t = clampNumber((((point.x - start.x) * dx) + ((point.y - start.y) * dy)) / lenSq, 0, 1);
+  const projX = start.x + (dx * t);
+  const projY = start.y + (dy * t);
+  return Math.hypot(point.x - projX, point.y - projY);
+}
+
+function simplifyBoundaryPoints(points: RibbonEdgePoint[]) {
+  if (points.length <= 3) return points;
+
+  const keep = new Array(points.length).fill(false);
+  keep[0] = true;
+  keep[points.length - 1] = true;
+  const epsilon = 0.85;
+
+  const markSegment = (startIndex: number, endIndex: number) => {
+    if (endIndex <= startIndex + 1) return;
+    let maxDistance = -1;
+    let splitIndex = -1;
+    const start = points[startIndex]!;
+    const end = points[endIndex]!;
+
+    for (let index = startIndex + 1; index < endIndex; index += 1) {
+      const distance = distanceToSegment(points[index]!, start, end);
+      if (distance > maxDistance) {
+        maxDistance = distance;
+        splitIndex = index;
+      }
+    }
+
+    if (maxDistance > epsilon && splitIndex !== -1) {
+      keep[splitIndex] = true;
+      markSegment(startIndex, splitIndex);
+      markSegment(splitIndex, endIndex);
+    }
+  };
+
+  markSegment(0, points.length - 1);
+
+  const simplified = points.filter((_, index) => keep[index]);
+  if (simplified.length < 2) return [points[0]!, points[points.length - 1]!];
+  return simplified;
+}
+
 function pathForRibbonEdges(leftPoints: RibbonEdgePoint[], rightPoints: RibbonEdgePoint[]) {
   if (leftPoints.length < 2 || rightPoints.length < 2) return '';
   const reversedRight = [...rightPoints].reverse();
   const parts: string[] = [];
-  appendRoundedBoundary(parts, leftPoints, true);
-  appendRoundedBoundary(parts, reversedRight, false);
+  appendRoundedBoundary(parts, simplifyBoundaryPoints(leftPoints), true);
+  appendRoundedBoundary(parts, simplifyBoundaryPoints(reversedRight), false);
   parts.push('Z');
   return parts.join(' ');
 }
@@ -983,8 +1041,8 @@ export function buildStoryRibbonModel(params: {
 
     pushBoundaryAnchor(cluster.renderStartY, slices[cluster.startSliceIndex]?.orderIds ?? [], 1);
     cluster.boundaries.forEach((boundary) => {
-      pushBoundaryAnchor(boundary.startY, boundary.leftOrder, 3);
-      pushBoundaryAnchor(boundary.endY, boundary.rightOrder, 3);
+        pushBoundaryAnchor(boundary.startY, boundary.leftOrder, 3);
+        pushBoundaryAnchor(boundary.endY, boundary.rightOrder, 3);
     });
 
     const stableAnchorMinLenPx = BAND_THICKNESS_PX * 3.25;
@@ -1103,11 +1161,11 @@ export function buildStoryRibbonModel(params: {
 
     let segmentIndex = 0;
     runs.forEach((run) => {
-      const overlappingClusters = clusters.filter((cluster) => cluster.endY > run.startY + 0.01 && cluster.startY < run.endY - 0.01);
+      const overlappingClusters = clusters.filter((cluster) => cluster.renderEndY > run.startY + 0.01 && cluster.renderStartY < run.endY - 0.01);
       const stableRanges: Array<{ startY: number; endY: number; roundStart: boolean; roundEnd: boolean }> = [];
       let cursor = run.startY;
       overlappingClusters.forEach((cluster) => {
-        const stableEnd = Math.min(run.endY, cluster.startY);
+        const stableEnd = Math.min(run.endY, cluster.renderStartY + PATH_JOIN_OVERLAP_PX);
         if (stableEnd > cursor + 0.01) {
           stableRanges.push({
             startY: cursor,
@@ -1116,7 +1174,7 @@ export function buildStoryRibbonModel(params: {
             roundEnd: false
           });
         }
-        cursor = Math.max(cursor, cluster.endY);
+        cursor = Math.max(cursor, cluster.renderEndY - PATH_JOIN_OVERLAP_PX);
       });
       if (cursor < run.endY - 0.01) {
         stableRanges.push({
