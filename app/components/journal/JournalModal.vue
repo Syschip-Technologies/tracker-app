@@ -177,7 +177,7 @@ const modalShellClass = computed(() => (
 const corePaneClass = computed(() => 'relative w-full md:w-[26.5rem] md:self-start');
 const coreSurfaceClass = computed(() => (
   panelShellActive.value
-    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none border-r border-[color:color-mix(in_srgb,var(--ui-border)_78%,transparent)] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
+    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
     : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const coreBodyClass = computed(() => (
@@ -1600,7 +1600,7 @@ if (import.meta.client) {
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
               <section v-if="activePanel === 'journal'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-center bg-[color:var(--habit-modal-flat-bg)] px-4 sm:px-5">
+              <div class="relative flex h-16 items-center justify-center bg-[color:var(--journal-panel-header-bg)] px-4 sm:px-5">
                 <div class="inline-flex items-center gap-2 text-lg font-semibold text-default">
                   <span>{{ selectedPanelLabel }}</span>
                   <span
@@ -1651,7 +1651,7 @@ if (import.meta.client) {
             </section>
 
             <section v-else-if="activePanel === 'memories'" :class="extensionPanelClass">
-              <div class="relative flex h-16 items-center justify-between gap-3 bg-[color:var(--habit-modal-flat-bg)] px-4 sm:px-5">
+              <div class="relative flex h-16 items-center justify-between gap-3 bg-[color:var(--journal-panel-header-bg)] px-4 sm:px-5">
                 <div class="flex min-w-[8rem]" />
 
                 <div class="pointer-events-none absolute inset-0 flex items-center justify-center">

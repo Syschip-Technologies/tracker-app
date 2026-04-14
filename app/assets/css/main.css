@@ -71,8 +71,9 @@
   --app-soft-secondary-border: transparent;
   --app-soft-secondary-text: var(--ui-text);
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 58%, var(--light-palette-100) 42%);
-  --habit-modal-flat-bg: color-mix(in srgb, white 18%, var(--light-palette-100) 82%);
+  --habit-modal-flat-bg: color-mix(in srgb, white 10%, var(--light-palette-300) 90%);
   --habit-modal-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
+  --journal-panel-header-bg: color-mix(in srgb, var(--ui-primary) 10%, var(--habit-modal-flat-bg));
   --state-neutral-surface: color-mix(in srgb, white 36%, var(--light-palette-100) 64%);
   --state-neutral-border: color-mix(in srgb, var(--light-palette-300) 36%, white 64%);
   --state-neutral-fill: color-mix(in srgb, white 30%, var(--light-palette-100) 70%);
@@ -358,6 +359,7 @@
   --app-toggle-active-bg: color-mix(in srgb, var(--ui-primary) 72%, var(--ui-color-neutral-700) 28%);
   --habit-modal-flat-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --habit-modal-divider: color-mix(in srgb, white 12%, var(--ui-border) 88%);
+  --journal-panel-header-bg: color-mix(in srgb, var(--ui-primary) 18%, var(--habit-modal-flat-bg));
   --state-neutral-surface: color-mix(in srgb, var(--ui-bg-muted) 72%, black 28%);
   --state-neutral-border: color-mix(in srgb, var(--ui-text-muted) 18%, var(--ui-border));
   --state-neutral-fill: color-mix(in srgb, var(--ui-color-neutral-300) 10%, transparent);

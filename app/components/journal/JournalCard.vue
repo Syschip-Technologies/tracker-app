@@ -209,7 +209,7 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0 bg-neutral-400 dark:bg-neutral-700">
+    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0 bg-neutral-400 dark:bg-neutral-900">
       <img
         :src="cardMediaSrc!"
         alt=""
