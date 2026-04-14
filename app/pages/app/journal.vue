@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AppData, DayEntry } from '~~/lib/domain/appData';
+import type { JournalSwatch } from '~~/lib/domain/journal';
+import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
 
 // Components are auto-imported via Nuxt components configuration (moved to /app)
@@ -16,7 +18,9 @@ const {
   mode,
   journalLayout,
   expandMonthsWithData,
-  weekStartsOn
+  weekStartsOn,
+  journalStatusSeries,
+  journalTags
 } = useUserPreferences();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
@@ -211,8 +215,36 @@ type MonthSummary = {
   label: string;
   days: string[];
   visibleDays: string[];
-  counts: { green: number; yellow: number; red: number };
+  overview: {
+    capturedDays: number;
+    journalDays: number;
+    memoryDays: number;
+    tagVariety: number;
+    topTags: Array<{ id: string; label: string; swatch: JournalSwatch; count: number }>;
+    statusSeries: Array<{
+      id: string;
+      label: string;
+      total: number;
+      options: Array<{ id: string; label: string; swatch: JournalSwatch; count: number }>;
+    }>;
+  };
   isEmpty: boolean;
+};
+
+const enabledMonthStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const monthTagLookup = computed(() => new Map(
+  cloneJournalTags(journalTags.value).map((tag) => [tag.id, tag] as const)
+));
+
+const hasMeaningfulMonthEntry = (entry: DayEntry | null | undefined) => {
+  if (!entry) return false;
+  const text = (entry.text ?? '').trim();
+  const journal = (entry.journalEntry ?? '').trim();
+  return text.length > 0
+    || journal.length > 0
+    || entry.completedHabits.length > 0
+    || Object.keys(entry.statusSelections ?? {}).length > 0
+    || (entry.tagIds?.length ?? 0) > 0;
 };
 
 const months = computed<MonthSummary[]>(() => {
@@ -241,25 +273,48 @@ const months = computed<MonthSummary[]>(() => {
       .map((dk) => getDay(dk))
       .filter((entry): entry is NonNullable<typeof entry> => !!entry);
 
-    const hasEntries = entriesThisMonth.some((entry) => {
-      const text = (entry.text ?? '').trim();
-      const journal = (entry.journalEntry ?? '').trim();
-      return text.length > 0
-        || journal.length > 0
-        || entry.completedHabits.length > 0
-        || Object.keys(entry.statusSelections ?? {}).length > 0
-        || (entry.tagIds?.length ?? 0) > 0;
-    });
+    const capturedEntries = entriesThisMonth.filter((entry) => hasMeaningfulMonthEntry(entry));
+    const hasEntries = capturedEntries.length > 0;
 
-    const counts = entriesThisMonth.reduce(
-      (acc, e) => {
-        if (e.color === 'green') acc.green++;
-        else if (e.color === 'yellow') acc.yellow++;
-        else if (e.color === 'red') acc.red++;
-        return acc;
-      },
-      { green: 0, yellow: 0, red: 0 }
-    );
+    const tagCounts = new Map<string, number>();
+    for (const entry of entriesThisMonth) {
+      for (const tagId of new Set(entry.tagIds ?? [])) {
+        tagCounts.set(tagId, (tagCounts.get(tagId) ?? 0) + 1);
+      }
+    }
+
+    const topTags = [...tagCounts.entries()]
+      .map(([tagId, count]) => {
+        const source = monthTagLookup.value.get(tagId);
+        return {
+          id: tagId,
+          label: source?.label ?? tagId,
+          swatch: source?.swatch ?? 'blue',
+          count
+        };
+      })
+      .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label))
+      .slice(0, 3);
+
+    const statusSeries = enabledMonthStatusSeries.value
+      .map((series) => {
+        const options = series.options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          swatch: option.swatch,
+          count: entriesThisMonth.reduce((sum, entry) => (
+            sum + (entry.statusSelections?.[series.id] === option.id ? 1 : 0)
+          ), 0)
+        }));
+        const total = options.reduce((sum, option) => sum + option.count, 0);
+        return {
+          id: series.id,
+          label: series.label,
+          total,
+          options
+        };
+      })
+      .filter((series) => series.total > 0);
 
     const label = monthLabel(ymYear, ymMonth);
     const isEmpty = !hasEntries;
@@ -270,7 +325,14 @@ const months = computed<MonthSummary[]>(() => {
       label,
       days,
       visibleDays,
-      counts,
+      overview: {
+        capturedDays: capturedEntries.length,
+        journalDays: entriesThisMonth.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
+        memoryDays: entriesThisMonth.filter((entry) => (entry.mediaCount ?? 0) > 0).length,
+        tagVariety: tagCounts.size,
+        topTags,
+        statusSeries
+      },
       isEmpty
     };
   });
@@ -750,7 +812,7 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
-              :counts="monthSummary.counts"
+              :overview="monthSummary.overview"
               :is-empty="monthSummary.isEmpty"
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
@@ -778,7 +840,7 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
-              :counts="monthSummary.counts"
+              :overview="monthSummary.overview"
               :is-empty="monthSummary.isEmpty"
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
@@ -836,7 +898,7 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
           >
             <MonthAccordionHeader
               :label="monthSummary.label"
-              :counts="monthSummary.counts"
+              :overview="monthSummary.overview"
               :is-empty="monthSummary.isEmpty"
               :expanded="isMonthExpanded(monthSummary.year, monthSummary.month)"
               :is-current="monthSummary.year === todayYear && monthSummary.month === todayMonth"
