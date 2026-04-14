@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
 
-export const journalSwatchSchema = z.enum([
+export const JOURNAL_PRESET_SWATCH_VALUES = [
   'emerald',
   'amber',
   'rose',
@@ -12,7 +12,11 @@ export const journalSwatchSchema = z.enum([
   'lime',
   'orange',
   'pink'
-]);
+] as const;
+
+export const journalPresetSwatchSchema = z.enum(JOURNAL_PRESET_SWATCH_VALUES);
+const journalCustomSwatchSchema = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);
+export const journalSwatchSchema = z.union([journalPresetSwatchSchema, journalCustomSwatchSchema]);
 
 export const journalStatusSeriesSourceSchema = z.enum(['preset', 'custom']);
 
@@ -44,7 +48,7 @@ export const journalTagIdsSchema = z.array(z.string().min(1));
 
 export const JOURNAL_MOOD_SERIES_ID = 'mood';
 
-export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalSwatch; label: string }> = [
+export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: string }> = [
   { value: 'emerald', label: 'Emerald' },
   { value: 'amber', label: 'Amber' },
   { value: 'rose', label: 'Rose' },
@@ -112,6 +116,9 @@ const defaultTags = (): JournalTag[] => ([
 
 export const createDefaultJournalStatusSeries = () => cloneJournalStatusSeries(defaultStatusSeries());
 export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
+
+export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalPresetSwatch =>
+  JOURNAL_PRESET_SWATCH_VALUES.includes(swatch as JournalPresetSwatch);
 
 export const normalizeJournalStatusSelections = (value: unknown): JournalStatusSelections => {
   const parsed = journalStatusSelectionsSchema.safeParse(value ?? {});
@@ -293,6 +300,7 @@ export const getJournalMetadataItems = (value: {
 
 export type DayColor = z.infer<typeof dayColorSchema>;
 export type JournalSwatch = z.infer<typeof journalSwatchSchema>;
+export type JournalPresetSwatch = z.infer<typeof journalPresetSwatchSchema>;
 export type JournalStatusSeriesSource = z.infer<typeof journalStatusSeriesSourceSchema>;
 export type JournalStatusOption = z.infer<typeof journalStatusOptionSchema>;
 export type JournalStatusSeries = z.infer<typeof journalStatusSeriesSchema>;
