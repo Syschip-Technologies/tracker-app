@@ -219,7 +219,6 @@ type MonthSummary = {
     capturedDays: number;
     journalDays: number;
     memoryDays: number;
-    tagVariety: number;
     topTags: Array<{ id: string; label: string; swatch: JournalSwatch; count: number }>;
     statusSeries: Array<{
       id: string;
@@ -329,7 +328,6 @@ const months = computed<MonthSummary[]>(() => {
         capturedDays: capturedEntries.length,
         journalDays: entriesThisMonth.filter((entry) => (entry.journalEntry ?? '').trim().length > 0).length,
         memoryDays: entriesThisMonth.filter((entry) => (entry.mediaCount ?? 0) > 0).length,
-        tagVariety: tagCounts.size,
         topTags,
         statusSeries
       },
@@ -438,7 +436,13 @@ function ensureMonthSummary(targetYear: number, targetMonth: number): MonthSumma
     label,
     days,
     visibleDays: days,
-    counts: { green: 0, yellow: 0, red: 0 },
+    overview: {
+      capturedDays: 0,
+      journalDays: 0,
+      memoryDays: 0,
+      topTags: [],
+      statusSeries: []
+    },
     isEmpty: true
   };
 }
