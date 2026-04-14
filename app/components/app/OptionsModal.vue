@@ -145,10 +145,6 @@ const resolveRouteViewSection = (): ViewSection => {
   return 'journal';
 };
 
-const activeViewLabel = computed(() => (
-  viewSections.find((section) => section.value === activeViewSection.value)?.label ?? 'Journal'
-));
-
 watch(
   () => props.open,
   (isOpen) => {
@@ -296,8 +292,8 @@ const open = computed({
         </template>
 
         <div class="flex h-full min-h-0">
-          <nav class="flex h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default pr-4 pt-1 min-h-0">
-            <div class="space-y-1.5">
+          <nav class="flex pr-8 h-full w-max shrink-0 flex-col overflow-y-auto border-r border-default min-h-0">
+            <div class="space-y-1">
               <button
                 v-for="section in topSections"
                 :key="section.value"
@@ -322,7 +318,7 @@ const open = computed({
                   v-for="view in viewSections"
                   :key="view.value"
                   :class="[
-                    'block w-fit rounded-md px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors',
+                    'block w-fit rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors',
                     activeSection === 'views' && activeViewSection === view.value
                       ? 'bg-muted text-default font-medium'
                       : 'text-muted hover:bg-muted/50 hover:text-default'
@@ -389,12 +385,6 @@ const open = computed({
             </div>
 
             <div v-else-if="activeSection === 'views'" class="space-y-5">
-              <div class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-muted">
-                <span>Views</span>
-                <UIcon name="i-lucide-chevron-right" class="size-3" />
-                <span class="text-default">{{ activeViewLabel }}</span>
-              </div>
-
               <div v-if="activeViewSection === 'journal'" class="space-y-4">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Default Scroll</label>
