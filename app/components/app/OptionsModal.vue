@@ -414,7 +414,7 @@ const open = computed({
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Tint Journal Cards</label>
-                    <UTooltip text="When enabled, day cards use the Mood status to restore the full-card tint treatment." :content="{ side: 'top' }">
+                    <UTooltip text="When enabled, day cards use the Mood status color for a full-card tint background." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>

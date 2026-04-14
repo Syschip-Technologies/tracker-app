@@ -98,28 +98,6 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
       { id: 'medium', label: 'Medium', swatch: 'blue', sortOrder: 1 },
       { id: 'low', label: 'Low', swatch: 'violet', sortOrder: 2 }
     ]
-  },
-  {
-    id: 'focus',
-    label: 'Focus',
-    source: 'preset',
-    enabled: false,
-    options: [
-      { id: 'deep', label: 'Deep', swatch: 'lime', sortOrder: 0 },
-      { id: 'normal', label: 'Normal', swatch: 'orange', sortOrder: 1 },
-      { id: 'diffuse', label: 'Diffuse', swatch: 'pink', sortOrder: 2 }
-    ]
-  },
-  {
-    id: 'social',
-    label: 'Social',
-    source: 'preset',
-    enabled: false,
-    options: [
-      { id: 'alone', label: 'Alone', swatch: 'violet', sortOrder: 0 },
-      { id: 'mixed', label: 'Mixed', swatch: 'amber', sortOrder: 1 },
-      { id: 'social', label: 'Social', swatch: 'cyan', sortOrder: 2 }
-    ]
   }
 ]);
 
@@ -127,12 +105,9 @@ const defaultTags = (): JournalTag[] => ([
   { id: 'work', label: 'Work', swatch: 'blue', enabled: true, sortOrder: 0 },
   { id: 'health', label: 'Health', swatch: 'emerald', enabled: true, sortOrder: 1 },
   { id: 'family', label: 'Family', swatch: 'rose', enabled: true, sortOrder: 2 },
-  { id: 'friends', label: 'Friends', swatch: 'pink', enabled: true, sortOrder: 3 },
-  { id: 'exercise', label: 'Exercise', swatch: 'lime', enabled: true, sortOrder: 4 },
-  { id: 'win', label: 'Win', swatch: 'amber', enabled: true, sortOrder: 5 },
-  { id: 'challenge', label: 'Challenge', swatch: 'orange', enabled: true, sortOrder: 6 },
-  { id: 'travel', label: 'Travel', swatch: 'cyan', enabled: true, sortOrder: 7 },
-  { id: 'reflection', label: 'Reflection', swatch: 'violet', enabled: true, sortOrder: 8 }
+  { id: 'exercise', label: 'Exercise', swatch: 'lime', enabled: true, sortOrder: 3 },
+  { id: 'win', label: 'Win', swatch: 'amber', enabled: true, sortOrder: 4 },
+  { id: 'reflection', label: 'Reflection', swatch: 'violet', enabled: true, sortOrder: 5 }
 ]);
 
 export const createDefaultJournalStatusSeries = () => cloneJournalStatusSeries(defaultStatusSeries());
