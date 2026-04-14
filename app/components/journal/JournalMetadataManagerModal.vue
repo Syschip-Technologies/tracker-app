@@ -485,7 +485,7 @@ const handleSave = async () => {
               <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="requestResetDefaults">
                 Reset
               </UButton>
-              <div class="h-5 w-px bg-default" />
+              <div aria-hidden="true" class="w-px self-stretch bg-default/80" />
               <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="open = false">
                 Cancel
               </UButton>
