@@ -213,11 +213,11 @@ const handleClick = () => {
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="h-full w-full scale-[1.03] object-cover opacity-[0.45] saturate-[1] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4] dark:group-hover:opacity-100"
+        class="h-full w-full scale-[1.03] object-cover opacity-[0.45] saturate-[1] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
-      <div class="absolute inset-0 bg-gradient-to-b from-white/66 via-white/58 to-white/74 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
+      <div class="absolute inset-0 bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out group-hover:opacity-0 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
     </div>
 
     <div
