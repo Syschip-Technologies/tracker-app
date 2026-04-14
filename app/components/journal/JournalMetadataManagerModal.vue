@@ -373,7 +373,7 @@ const handleSave = async () => {
 
         <section v-if="activeTab === 'statuses'" class="flex min-h-0 flex-1 flex-col gap-4">
           <div class="grid min-h-0 flex-1 gap-4 md:grid-cols-[13rem_minmax(0,1fr)]">
-            <div class="min-h-0 overflow-y-auto rounded-lg bg-muted/20 p-1.5">
+            <div class="min-h-0 overflow-y-auto rounded-lg bg-[color:var(--state-neutral-surface)] p-1.5">
               <div class="space-y-1">
                 <button
                   v-for="series in seriesDraft"
@@ -396,7 +396,7 @@ const handleSave = async () => {
               </div>
             </div>
 
-            <div v-if="selectedSeries" class="min-h-0 overflow-y-auto rounded-lg bg-muted/20 p-3">
+            <div v-if="selectedSeries" class="min-h-0 overflow-y-auto rounded-lg bg-[color:var(--state-neutral-surface)] p-3">
               <div class="relative flex items-center justify-center pb-1">
                 <div class="min-w-0 w-full max-w-sm">
                   <UInput
@@ -425,7 +425,7 @@ const handleSave = async () => {
                 <div
                   v-for="option in selectedSeries.options"
                   :key="option.id"
-                  class="flex items-center gap-2 rounded-md bg-default/75 px-2.5 py-2"
+                  class="flex items-center gap-2 rounded-md bg-[color:var(--state-neutral-fill)] px-2.5 py-2"
                 >
                   <UInput v-model="option.label" placeholder="Option label" class="min-w-0 flex-1" />
                   <JournalSwatchPicker v-model="option.swatch" />
@@ -459,7 +459,7 @@ const handleSave = async () => {
             </div>
           </div>
 
-          <div class="rounded-lg bg-muted/20 p-3">
+          <div class="rounded-lg bg-[color:var(--state-neutral-surface)] p-3">
             <div class="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted">Add Status Group</div>
             <div class="flex flex-wrap items-end gap-2">
               <UInput
@@ -475,12 +475,12 @@ const handleSave = async () => {
         </section>
 
         <section v-else class="flex min-h-0 flex-1 flex-col gap-4">
-          <div class="min-h-0 flex-1 overflow-y-auto rounded-lg bg-muted/20 p-2">
+          <div class="min-h-0 flex-1 overflow-y-auto rounded-lg bg-[color:var(--state-neutral-surface)] p-2">
             <div class="grid gap-2 md:grid-cols-3">
               <div
                 v-for="tag in tagsDraft"
                 :key="tag.id"
-                class="flex items-center gap-2 rounded-md bg-default/75 px-2.5 py-2"
+                class="flex items-center gap-2 rounded-md bg-[color:var(--state-neutral-fill)] px-2.5 py-2"
               >
                 <UInput v-model="tag.label" placeholder="Tag label" class="min-w-0 flex-1" />
                 <JournalSwatchPicker v-model="tag.swatch" />
@@ -499,7 +499,7 @@ const handleSave = async () => {
             </div>
           </div>
 
-          <div class="rounded-lg bg-muted/20 p-3">
+          <div class="rounded-lg bg-[color:var(--state-neutral-surface)] p-3">
             <div class="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted">Add Tag</div>
             <div class="flex flex-wrap items-end gap-2">
               <UInput
