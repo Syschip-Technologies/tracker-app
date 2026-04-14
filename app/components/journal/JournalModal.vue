@@ -1420,7 +1420,7 @@ if (import.meta.client) {
                             class="w-full min-w-[8.5rem]"
                             :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             :ui="{
-                              base: 'min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none data-[state=open]:ring-2 data-[state=open]:ring-inset data-[state=open]:!ring-[color:var(--app-soft-primary-border)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:!ring-[color:var(--app-soft-primary-border)]',
+                              base: 'min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none data-[state=open]:focus:ring-0 data-[state=open]:focus-visible:ring-0 data-[state=closed]:focus:ring-2 data-[state=closed]:focus:ring-inset data-[state=closed]:focus:!ring-[color:var(--app-soft-primary-border)] data-[state=closed]:focus-visible:ring-2 data-[state=closed]:focus-visible:ring-inset data-[state=closed]:focus-visible:!ring-[color:var(--app-soft-primary-border)]',
                               value: 'truncate text-sm font-medium',
                               item: 'min-h-8',
                               itemLabel: 'flex items-center gap-2 text-sm'
@@ -1468,7 +1468,7 @@ if (import.meta.client) {
                             size="sm"
                             class="w-full"
                             :disabled="tagMenuItems.length === 0"
-                            :ui="{ base: 'min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] pr-10 shadow-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:!ring-[color:var(--app-soft-primary-border)]' }"
+                            :ui="{ base: `min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] pr-10 shadow-none ${tagPickerOpen ? 'focus:ring-0 focus-visible:ring-0' : 'focus:ring-2 focus:ring-inset focus:!ring-[color:var(--app-soft-primary-border)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:!ring-[color:var(--app-soft-primary-border)]'}` }"
                             @focus="tagPickerOpen = true; scheduleTagMenuPosition()"
                             @update:model-value="updateTagSearch(String($event ?? ''))"
                             @keydown="handleTagInputKeydown"
