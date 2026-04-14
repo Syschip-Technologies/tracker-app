@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { JOURNAL_SWATCH_OPTIONS, type JournalSwatch } from '~~/lib/domain/journal';
+import { type JournalSwatch } from '~~/lib/domain/journal';
 import { journalDotStyle } from '~~/app/utils/journalUi';
 
 const props = defineProps<{
@@ -17,29 +17,32 @@ const customColor = ref('#3B82F6');
 
 const HEX_SWATCH_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
-const ADDITIONAL_PRESET_SWATCHES: Array<{ value: JournalSwatch; label: string }> = [
+const PRESET_SWATCH_GRID: Array<{ value: JournalSwatch; label: string }> = [
+  { value: 'rose', label: 'Rose' },
   { value: '#EF4444', label: 'Red' },
   { value: '#F97316', label: 'Orange' },
+  { value: 'orange', label: 'Tangerine' },
+  { value: 'amber', label: 'Amber' },
   { value: '#EAB308', label: 'Yellow' },
   { value: '#84CC16', label: 'Lime' },
+  { value: 'lime', label: 'Leaf' },
+  { value: 'emerald', label: 'Emerald' },
   { value: '#22C55E', label: 'Green' },
   { value: '#14B8A6', label: 'Teal' },
-  { value: '#06B6D4', label: 'Cyan' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: '#06B6D4', label: 'Aqua' },
   { value: '#0EA5E9', label: 'Sky' },
-  { value: '#3B82F6', label: 'Blue' },
+  { value: 'blue', label: 'Blue' },
+  { value: '#3B82F6', label: 'Cobalt' },
   { value: '#6366F1', label: 'Indigo' },
-  { value: '#8B5CF6', label: 'Violet' },
+  { value: 'violet', label: 'Violet' },
+  { value: '#8B5CF6', label: 'Lavender' },
   { value: '#A855F7', label: 'Purple' },
   { value: '#D946EF', label: 'Fuchsia' },
-  { value: '#EC4899', label: 'Pink' },
-  { value: '#F43F5E', label: 'Rose' },
-  { value: '#78716C', label: 'Stone' }
+  { value: 'pink', label: 'Pink' },
+  { value: '#78716C', label: 'Stone' },
+  { value: '#111827', label: 'Slate' }
 ];
-
-const presetSwatches = computed<Array<{ value: JournalSwatch; label: string }>>(() => [
-  ...JOURNAL_SWATCH_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
-  ...ADDITIONAL_PRESET_SWATCHES
-]);
 
 const normalizeHex = (value: string) => {
   if (!HEX_SWATCH_PATTERN.test(value)) return null;
@@ -50,7 +53,7 @@ const normalizedValue = (value: JournalSwatch) => value.toLocaleLowerCase();
 const isSelected = (value: JournalSwatch) => normalizedValue(props.modelValue) === normalizedValue(value);
 
 const selectedLabel = computed(() => (
-  presetSwatches.value.find((option) => isSelected(option.value))?.label ?? 'Custom'
+  PRESET_SWATCH_GRID.find((option) => isSelected(option.value))?.label ?? 'Custom'
 ));
 
 watch(
@@ -113,27 +116,24 @@ const onCustomColorUpdate = (value: string | undefined) => {
 
     <template #content>
       <div class="w-[20rem] space-y-3 p-3">
-        <div class="grid grid-cols-8 gap-1.5">
-          <UTooltip
-            v-for="option in presetSwatches"
+        <div class="grid grid-cols-6 gap-2">
+          <button
+            v-for="option in PRESET_SWATCH_GRID"
             :key="option.value"
-            :text="option.label"
-            :content="{ side: 'top' }"
+            type="button"
+            class="relative flex size-7 items-center justify-center rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+            :class="isSelected(option.value) ? 'border-primary ring-1 ring-primary/35 shadow-sm' : 'border-default/60'"
+            :title="option.label"
+            :aria-label="option.label"
+            @click="selectPreset(option.value)"
           >
-            <button
-              type="button"
-              class="relative flex size-7 items-center justify-center rounded-full border transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              :class="isSelected(option.value) ? 'border-primary ring-1 ring-primary/35 shadow-sm' : 'border-default/60'"
-              @click="selectPreset(option.value)"
-            >
-              <span class="size-3.5 rounded-full" :style="journalDotStyle(option.value)" />
-              <UIcon
-                v-if="isSelected(option.value)"
-                name="i-lucide-check"
-                class="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-default text-primary"
-              />
-            </button>
-          </UTooltip>
+            <span class="size-3.5 rounded-full" :style="journalDotStyle(option.value)" />
+            <UIcon
+              v-if="isSelected(option.value)"
+              name="i-lucide-check"
+              class="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-default text-primary"
+            />
+          </button>
         </div>
 
         <div class="h-px bg-default/70" />

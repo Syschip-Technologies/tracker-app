@@ -265,10 +265,7 @@ const handleSave = async () => {
       <UCard :ui="{ root: 'w-full', header: 'p-4', body: 'space-y-5 p-4', footer: 'p-4' }">
         <template #header>
           <div class="flex items-center justify-between gap-4">
-            <div class="space-y-1">
-              <h3 class="text-base font-semibold tracking-tight">Statuses and tags</h3>
-              <p class="text-xs text-muted">Keep this short and reusable. You can add or remove anything later.</p>
-            </div>
+            <h2 class="text-lg font-semibold tracking-tight text-default">Statuses and tags</h2>
             <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
           </div>
         </template>
@@ -342,7 +339,7 @@ const handleSave = async () => {
                   <div v-else class="text-sm font-semibold text-default">{{ selectedSeries.label }}</div>
                 </div>
                 <UButton
-                  v-if="selectedSeries.source === 'custom'"
+                  v-if="selectedSeries"
                   color="error"
                   variant="ghost"
                   size="sm"
