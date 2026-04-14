@@ -1420,7 +1420,7 @@ if (import.meta.client) {
                             class="w-full min-w-[8.5rem]"
                             :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             :ui="{
-                              base: 'min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:!ring-[color:var(--app-soft-primary-border)]',
+                              base: 'min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none data-[state=open]:ring-2 data-[state=open]:ring-inset data-[state=open]:!ring-[color:var(--app-soft-primary-border)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:!ring-[color:var(--app-soft-primary-border)]',
                               value: 'truncate text-sm font-medium',
                               item: 'min-h-8',
                               itemLabel: 'flex items-center gap-2 text-sm'
