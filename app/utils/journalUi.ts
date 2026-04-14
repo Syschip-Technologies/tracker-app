@@ -34,7 +34,7 @@ export const journalDotStyle = (swatch: JournalSwatch) => ({
 
 export const journalSelectedStyle = (swatch: JournalSwatch) => ({
   backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 18%, var(--habit-modal-flat-bg))`,
-  borderColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 58%, var(--ui-border))`,
+  borderColor: `var(--app-soft-primary-border)`,
   color: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--ui-text))`
 });
 
