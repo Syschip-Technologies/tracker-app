@@ -45,16 +45,10 @@ const emit = defineEmits<{
   (event: 'toggle'): void;
 }>();
 
-const summaryLabel = computed(() => {
-  const count = props.overview.capturedDays;
-  return `${count} ${count === 1 ? 'captured' : 'captured'}`;
-});
-
 const metrics = computed(() => ([
-  { label: 'Captured', value: props.overview.capturedDays },
-  { label: 'Journal', value: props.overview.journalDays },
-  { label: 'Memories', value: props.overview.memoryDays },
-  { label: 'Tags used', value: props.overview.tagVariety }
+  { label: 'Captures', value: props.overview.capturedDays, icon: 'i-lucide-calendar-heart' },
+  { label: 'Journal', value: props.overview.journalDays, icon: 'i-lucide-notebook-pen' },
+  { label: 'Memories', value: props.overview.memoryDays, icon: 'i-lucide-image' }
 ]));
 
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));
@@ -68,94 +62,75 @@ const handleClick = () => {
 </script>
 
 <template>
-  <div class="flex w-full items-center justify-between gap-3 sm:gap-4">
+  <div class="grid w-full grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-2">
     <button
+      v-if="!props.disabled"
       type="button"
-      class="group flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 transition-colors sm:gap-3.5"
-      :class="[
-        props.disabled
-          ? 'cursor-default opacity-95'
-          : 'hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
-      ]"
+      class="group flex h-8 w-8 items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       :aria-expanded="expanded"
-      :aria-disabled="props.disabled"
-      :tabindex="props.disabled ? -1 : 0"
       @click="handleClick"
     >
-      <span
-        v-if="!props.disabled"
-        class="flex h-6 w-6 items-center justify-center rounded-full bg-muted/40 text-muted transition-transform duration-200 group-focus-visible:ring-1 group-focus-visible:ring-primary/40"
-        :class="expanded && !props.disabled ? 'rotate-180' : ''"
-      >
-        <UIcon name="i-lucide-chevron-down" class="h-4 w-4" />
-      </span>
-
-      <span
-        class="truncate text-base font-semibold tracking-tight"
-        :class="[
-          isEmpty ? 'text-muted' : 'text-default',
-          isCurrent ? 'text-default' : ''
-        ]"
-      >
-        {{ label }}
-      </span>
+      <UIcon name="i-lucide-chevron-down" class="h-4 w-4 transition-transform duration-200" :class="expanded ? 'rotate-180' : ''" />
     </button>
+    <span v-else aria-hidden="true" class="block h-8 w-8" />
 
     <UPopover
       v-if="!isEmpty"
-      :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+      class="justify-self-center"
+      mode="hover"
+      :open-delay="90"
+      :close-delay="120"
+      :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
       :ui="{ content: 'w-[min(28rem,calc(100vw-1rem))] overflow-hidden rounded-xl border-0 bg-[color:var(--home-panel-elevated-bg)] ring-1 ring-[color:var(--home-panel-divider)] shadow-lg' }"
     >
       <button
         type="button"
-        class="inline-flex h-8 shrink-0 items-center gap-2 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-3 text-[11px] font-semibold text-default ring-1 ring-[color:var(--home-panel-divider)] transition-colors hover:bg-[color:var(--state-neutral-fill)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="group/title inline-flex justify-self-center min-w-0 flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-center transition-colors hover:bg-[color:var(--state-neutral-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         :aria-label="`Open ${label} details`"
       >
-        <span class="inline-flex h-2.5 w-2.5 rounded-full bg-primary/50" />
-        <span>{{ summaryLabel }}</span>
-        <UIcon name="i-lucide-chevron-down" class="h-3.5 w-3.5 text-muted" />
+        <span
+          class="truncate text-[1.02rem] font-semibold tracking-[0.01em]"
+          :class="[
+            isCurrent ? 'text-default' : 'text-default',
+            props.isEmpty ? 'text-muted' : 'text-default'
+          ]"
+        >
+          {{ label }}
+        </span>
+        <span class="flex items-center gap-1 opacity-60 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100">
+          <span class="h-1.5 w-1.5 rounded-full bg-[color:var(--home-panel-divider)]" />
+          <span class="h-px w-5 bg-[color:var(--home-panel-divider)]" />
+          <UIcon name="i-lucide-chart-column" class="h-3 w-3 text-muted" />
+        </span>
       </button>
 
       <template #content>
-        <div class="flex flex-col">
-          <div class="flex items-start justify-between gap-3 px-4 py-3">
-            <div class="min-w-0">
-              <div class="truncate text-sm font-semibold text-default">{{ label }}</div>
-              <div class="text-[11px] text-muted">Monthly overview</div>
-            </div>
-            <div class="rounded-full bg-[color:var(--state-neutral-surface)] px-2.5 py-1 text-[11px] font-medium text-muted">
-              {{ summaryLabel }}
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-px bg-[color:var(--home-panel-divider)]">
+        <div class="flex flex-col px-4 py-4">
+          <div class="grid grid-cols-3 gap-2">
             <div
               v-for="metric in metrics"
               :key="metric.label"
-              class="bg-[color:var(--home-panel-bg)] px-4 py-3"
+              class="rounded-xl bg-[color:var(--state-neutral-surface)] px-3 py-3"
             >
-              <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{{ metric.label }}</div>
+              <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                <UIcon :name="metric.icon" class="h-3.5 w-3.5" />
+                <span>{{ metric.label }}</span>
+              </div>
               <div class="mt-1 text-lg font-semibold tracking-tight text-default">{{ metric.value }}</div>
             </div>
           </div>
 
           <div
             v-if="visibleStatusSeries.length > 0"
-            class="space-y-3 border-t border-[color:var(--home-panel-divider)] px-4 py-3"
+            class="mt-4 space-y-2.5 border-t border-[color:var(--home-panel-divider)] pt-4"
           >
-            <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Status Pulse</div>
-
             <div
               v-for="series in visibleStatusSeries"
               :key="series.id"
-              class="space-y-1.5"
+              class="flex flex-wrap items-start gap-x-3 gap-y-1 text-[11px]"
             >
-              <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span class="font-medium text-default">{{ series.label }}</span>
-                <span class="text-muted">{{ series.total }}</span>
-              </div>
-
-              <div class="flex flex-wrap gap-1.5">
+              <span class="min-w-[4.5rem] pt-0.5 font-medium text-default">{{ series.label }}</span>
+              <div class="flex flex-1 flex-wrap gap-1.5">
                 <span
                   v-for="option in series.options.filter((option) => option.count > 0)"
                   :key="option.id"
@@ -171,27 +146,35 @@ const handleClick = () => {
 
           <div
             v-if="props.overview.topTags.length > 0"
-            class="space-y-2 border-t border-[color:var(--home-panel-divider)] px-4 py-3"
+            class="mt-4 space-y-2 border-t border-[color:var(--home-panel-divider)] pt-4"
           >
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Top Tags</div>
-              <div class="text-[11px] text-muted">{{ props.overview.tagVariety }} used</div>
-            </div>
-
-            <div class="flex flex-wrap gap-1.5">
-              <span
-                v-for="tag in props.overview.topTags"
-                :key="tag.id"
-                class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--state-neutral-surface)] px-2.5 py-1 text-[11px] text-muted"
-              >
-                <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="journalDotStyle(tag.swatch)" />
-                <span>{{ tag.label }}</span>
-                <span class="font-semibold text-default">{{ tag.count }}</span>
-              </span>
+            <div class="flex flex-wrap items-start gap-x-3 gap-y-1 text-[11px]">
+              <span class="min-w-[4.5rem] pt-0.5 font-medium text-default">Tags</span>
+              <div class="flex flex-1 flex-wrap gap-1.5">
+                <span
+                  v-for="tag in props.overview.topTags"
+                  :key="tag.id"
+                  class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--state-neutral-surface)] px-2.5 py-1 text-[11px] text-muted"
+                >
+                  <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="journalDotStyle(tag.swatch)" />
+                  <span>{{ tag.label }}</span>
+                  <span class="font-semibold text-default">{{ tag.count }}</span>
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </template>
     </UPopover>
+    <div v-else class="justify-self-center min-w-0">
+      <span
+        class="block truncate text-center text-[1.02rem] font-semibold tracking-[0.01em]"
+        :class="[props.isEmpty ? 'text-muted' : 'text-default']"
+      >
+        {{ label }}
+      </span>
+    </div>
+
+    <span aria-hidden="true" class="block h-8 w-8" />
   </div>
 </template>
