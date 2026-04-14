@@ -16,14 +16,23 @@ const user = useSupabaseUser()
 const { signOut, signingOut } = useSignOut()
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode()
 
-const activeCategory = ref<string>('general');
+type TopSection = 'appearance' | 'views' | 'profile' | 'account';
+type ViewSection = 'journal' | 'habits' | 'story';
 
-const categories = [
-  { value: 'general', label: 'General' },
+const topSections = [
   { value: 'appearance', label: 'Appearance' },
-  { value: 'view', label: 'View' },
+  { value: 'profile', label: 'Profile' },
   { value: 'account', label: 'Account' }
 ] as const;
+
+const viewSections = [
+  { value: 'journal', label: 'Journal' },
+  { value: 'habits', label: 'Habits' },
+  { value: 'story', label: 'My Story' }
+] as const;
+
+const activeSection = ref<TopSection>('views');
+const activeViewSection = ref<ViewSection>('journal');
 
 const {
   mode,
@@ -42,8 +51,6 @@ const {
   setWeekStartsOn,
   storyBirthDate,
   setStoryBirthDate,
-  storyExpectedLifespanYears,
-  setStoryExpectedLifespanYears,
   storyShowStats,
   setStoryShowStats,
   bodyFont,
@@ -123,15 +130,42 @@ const neutralPaletteModel = computed({
   }
 });
 
-const storyLifespanModel = computed<number>({
-  get: () => (storyExpectedLifespanYears.value as number) ?? 80,
-  set: (val) => setStoryExpectedLifespanYears(val)
-});
-
 const weekStartsOnModel = computed<WeekStartsOn>({
   get: () => weekStartsOn.value as WeekStartsOn,
   set: (value) => setWeekStartsOn(value)
 });
+
+const route = useRoute();
+
+const resolveRouteViewSection = (): ViewSection => {
+  const path = route.path;
+  if (path.startsWith('/app/journal')) return 'journal';
+  if (path.startsWith('/app/habits')) return 'habits';
+  if (path.startsWith('/app/story')) return 'story';
+  return 'journal';
+};
+
+const activeViewLabel = computed(() => (
+  viewSections.find((section) => section.value === activeViewSection.value)?.label ?? 'Journal'
+));
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (!isOpen) return;
+    activeSection.value = 'views';
+    activeViewSection.value = resolveRouteViewSection();
+  }
+);
+
+const openTopSection = (section: TopSection) => {
+  activeSection.value = section;
+};
+
+const openViewSection = (section: ViewSection) => {
+  activeSection.value = 'views';
+  activeViewSection.value = section;
+};
 
 const todayKey = new Date().toISOString().slice(0, 10);
 const isEditingStoryDob = ref(false);
@@ -262,30 +296,47 @@ const open = computed({
         </template>
 
         <div class="flex h-full min-h-0">
-          <!-- Sidebar navigation -->
-          <nav class="w-36 h-full shrink-0 border-r border-default pr-6 space-y-1.5 overflow-y-auto min-h-0">
-            <button
-              v-for="category in categories"
-              :key="category.value"
-              :class="[
-                'w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                activeCategory === category.value
-                  ? 'bg-muted text-default'
-                  : 'text-muted hover:bg-muted/60'
-              ]"
-              @click="activeCategory = category.value"
-            >
-              {{ category.label }}
-            </button>
-          </nav>
-
-          <!-- Content area -->
-          <div class="flex-1 h-full pl-8 pr-2 pt-2 overflow-y-auto min-h-0">
-            <div v-if="activeCategory === 'general'" class="max-w-4xl">
-              <div class="text-sm text-gray-500">General settings coming soon...</div>
+          <nav class="h-full w-44 shrink-0 overflow-y-auto border-r border-default pr-4 pt-1 min-h-0">
+            <div class="space-y-1.5">
+              <button
+                v-for="section in topSections"
+                :key="section.value"
+                :class="[
+                  'w-full rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors',
+                  activeSection === section.value
+                    ? 'bg-muted text-default'
+                    : 'text-muted hover:bg-muted/60'
+                ]"
+                @click="openTopSection(section.value)"
+              >
+                {{ section.label }}
+              </button>
             </div>
 
-            <div v-else-if="activeCategory === 'appearance'">
+            <div class="pt-3">
+              <div class="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                Views
+              </div>
+              <div class="ml-4 mt-1 space-y-1 border-l border-default/70 pl-2">
+                <button
+                  v-for="view in viewSections"
+                  :key="view.value"
+                  :class="[
+                    'w-full rounded-md px-2.5 py-1.5 text-left text-sm transition-colors',
+                    activeSection === 'views' && activeViewSection === view.value
+                      ? 'bg-muted text-default font-medium'
+                      : 'text-muted hover:bg-muted/50 hover:text-default'
+                  ]"
+                  @click="openViewSection(view.value)"
+                >
+                  {{ view.label }}
+                </button>
+              </div>
+            </div>
+          </nav>
+
+          <div class="flex-1 h-full overflow-y-auto pl-8 pr-2 pt-2 min-h-0">
+            <div v-if="activeSection === 'appearance'">
               <div class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Theme</label>
@@ -334,209 +385,197 @@ const open = computed({
                     class="w-fit min-w-0"
                   />
                 </div>
-
               </div>
             </div>
 
-            <div v-else-if="activeCategory === 'view'">
-              <div class="space-y-0">
-                <div class="pb-6 space-y-4">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Journal</div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <label class="text-sm font-medium">Default Scroll</label>
-                    <URadioGroup
-                      :model-value="mode"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Most Recent', value: 'recent' },
-                        { label: 'No Scroll', value: 'none' }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
-                      @update:model-value="(val) => setMode(val as ViewMode)"
-                    />
+            <div v-else-if="activeSection === 'views'" class="space-y-5">
+              <div class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                <span>Views</span>
+                <UIcon name="i-lucide-chevron-right" class="size-3" />
+                <span class="text-default">{{ activeViewLabel }}</span>
+              </div>
+
+              <div v-if="activeViewSection === 'journal'" class="space-y-4">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <label class="text-sm font-medium">Default Scroll</label>
+                  <URadioGroup
+                    :model-value="mode"
+                    orientation="horizontal"
+                    :items="[
+                      { label: 'Most Recent', value: 'recent' },
+                      { label: 'No Scroll', value: 'none' }
+                    ]"
+                    :ui="{ wrapper: 'flex gap-4' }"
+                    @update:model-value="(val) => setMode(val as ViewMode)"
+                  />
+                </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <label class="text-sm font-medium">Week Starts On</label>
+                  <URadioGroup
+                    v-model="weekStartsOnModel"
+                    orientation="horizontal"
+                    :items="[
+                      { label: 'Monday', value: 1 },
+                      { label: 'Sunday', value: 0 }
+                    ]"
+                    :ui="{ wrapper: 'flex gap-4' }"
+                  />
+                </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Tint Journal Cards</label>
+                    <UTooltip text="When enabled, day cards use the Mood status to restore the full-card tint treatment." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
                   </div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <label class="text-sm font-medium">Week Starts On</label>
-                    <URadioGroup
-                      v-model="weekStartsOnModel"
-                      orientation="horizontal"
-                      :items="[
-                        { label: 'Monday', value: 1 },
-                        { label: 'Sunday', value: 0 }
-                      ]"
-                      :ui="{ wrapper: 'flex gap-4' }"
-                    />
+                  <USwitch
+                    :model-value="tintJournalCards"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="setTintJournalCards"
+                  />
+                </div>
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <label class="text-sm font-medium">Statuses &amp; Tags</label>
+                  <div class="flex items-center justify-start">
+                    <UButton
+                      color="neutral"
+                      variant="outline"
+                      size="sm"
+                      class="app-soft-primary-action"
+                      trailing-icon="i-lucide-arrow-up-right"
+                      @click="journalMetadataManagerOpen = true"
+                    >
+                      Manage Statuses &amp; Tags
+                    </UButton>
                   </div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                </div>
+              </div>
+
+              <div v-else-if="activeViewSection === 'habits'" class="space-y-4">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Partial Fill</label>
+                    <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsUsePartialFill"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="setHabitsUsePartialFill"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Streak Pill</label>
+                    <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsShowStreakPill"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="setHabitsShowStreakPill"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Card Footer</label>
+                    <UTooltip text="Show the history footer at the bottom of each habit card" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsShowHistoryFooter"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="setHabitsShowHistoryFooter"
+                  />
+                </div>
+
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Divide Into Sections</label>
+                    <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="habitsSectionCollapse"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="setHabitsSectionCollapse"
+                  />
+                </div>
+              </div>
+
+              <div v-else-if="activeViewSection === 'story'" class="space-y-4">
+                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Life Progress</label>
+                    <UTooltip text="Show the life progress bar in the My Story Year panel" :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USwitch
+                    :model-value="storyShowStats"
+                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                    @update:model-value="setStoryShowStats"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div v-else-if="activeSection === 'profile'" class="max-w-5xl">
+              <div class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] gap-4">
+                  <div class="space-y-1">
                     <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Tint Journal Cards</label>
-                      <UTooltip text="When enabled, day cards use the Mood status to restore the full-card tint treatment." :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
+                      <label class="text-sm font-medium">Birth Date</label>
                     </div>
-                    <USwitch
-                      :model-value="tintJournalCards"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setTintJournalCards"
-                    />
+                    <div class="text-xs text-muted">
+                      Current: {{ storyBirthDate || 'Not set' }}
+                    </div>
                   </div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <label class="text-sm font-medium">Statuses &amp; Tags</label>
-                    <div class="flex items-center justify-start">
-                      <UButton
-                        color="neutral"
-                        variant="outline"
-                        size="sm"
-                        class="app-soft-primary-action"
-                        trailing-icon="i-lucide-arrow-up-right"
-                        @click="journalMetadataManagerOpen = true"
-                      >
-                        Manage Statuses &amp; Tags
+
+                  <div class="flex flex-col gap-2">
+                    <div v-if="!isEditingStoryDob" class="flex items-center justify-start">
+                      <UButton size="sm" variant="soft" color="neutral" @click="openStoryDobEditor">
+                        Change
                       </UButton>
                     </div>
-                  </div>
-                </div>
 
-                <div class="py-6 border-t border-default space-y-4">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">Habits</div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Partial Fill</label>
-                      <UTooltip text="Use proportional fill in cadence/day tiles. Turn off for simpler full-fill states." :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsUsePartialFill"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsUsePartialFill"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Streak Pill</label>
-                      <UTooltip text="Show the streak indicator on habit cards" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsShowStreakPill"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsShowStreakPill"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Card Footer</label>
-                      <UTooltip text="Show the history footer at the bottom of each habit card" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsShowHistoryFooter"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsShowHistoryFooter"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Divide Into Sections</label>
-                      <UTooltip text="Split habits into Due Today, Current, and Behind sections" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="habitsSectionCollapse"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setHabitsSectionCollapse"
-                    />
-                  </div>
-                </div>
-
-                <div class="py-6 border-t border-default space-y-4">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted">My Story</div>
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Lifespan</label>
-                      <UTooltip text="Years shown in the My Story life flow" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <UInput
-                      v-model.number="storyLifespanModel"
-                      type="number"
-                      :min="40"
-                      :max="120"
-                      class="w-24"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-sm font-medium">Life Progress</label>
-                      <UTooltip text="Show the life progress bar in the My Story Year panel" :content="{ side: 'top' }">
-                        <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
-                      </UTooltip>
-                    </div>
-                    <USwitch
-                      :model-value="storyShowStats"
-                      :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                      @update:model-value="setStoryShowStats"
-                    />
-                  </div>
-
-                  <div class="grid grid-cols-[160px_1fr] gap-4">
-                    <div class="space-y-1">
-                      <div class="flex items-center gap-1.5">
-                        <label class="text-sm font-medium">Birth Date</label>
+                    <div v-else class="space-y-2">
+                      <UInput
+                        v-model="storyDobDraft"
+                        type="date"
+                        :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
+                      />
+                      <div v-if="storyDobError" class="text-xs text-error">
+                        {{ storyDobError }}
                       </div>
-                      <div class="text-xs text-muted">
-                        Current: {{ storyBirthDate || 'Not set' }}
-                      </div>
-                    </div>
 
-                    <div class="flex flex-col gap-2">
-                      <div v-if="!isEditingStoryDob" class="flex items-center justify-start">
-                        <UButton size="sm" variant="soft" color="neutral" @click="openStoryDobEditor">
-                          Change
+                      <div v-if="isConfirmingStoryDob" class="space-y-2">
+                        <div class="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted">
+                          This will re-anchor the life-weeks grid. Existing story data is not deleted.
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
+                            Confirm change
+                          </UButton>
+                          <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="backStoryDobEditor">
+                            Back
+                          </UButton>
+                        </div>
+                      </div>
+
+                      <div v-else class="flex items-center gap-2">
+                        <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
+                          Continue
                         </UButton>
-                      </div>
-
-                      <div v-else class="space-y-2">
-                        <UInput
-                          v-model="storyDobDraft"
-                          type="date"
-                          :ui="storyDobInvalid ? { base: 'ring-2 ring-error' } : undefined"
-                        />
-                        <div v-if="storyDobError" class="text-xs text-error">
-                          {{ storyDobError }}
-                        </div>
-
-                        <div v-if="isConfirmingStoryDob" class="space-y-2">
-                          <div class="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted">
-                            This will re-anchor the life-weeks grid. Existing story data is not deleted.
-                          </div>
-                          <div class="flex items-center gap-2">
-                            <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmStoryDobEditor">
-                              Confirm change
-                            </UButton>
-                            <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="backStoryDobEditor">
-                              Back
-                            </UButton>
-                          </div>
-                        </div>
-
-                        <div v-else class="flex items-center gap-2">
-                          <UButton size="sm" color="neutral" variant="outline" class="app-soft-primary-action" @click="startConfirmStoryDobEditor">
-                            Continue
-                          </UButton>
-                          <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="cancelStoryDobEditor">
-                            Cancel
-                          </UButton>
-                        </div>
+                        <UButton size="sm" variant="outline" color="neutral" class="app-soft-secondary-action" @click="cancelStoryDobEditor">
+                          Cancel
+                        </UButton>
                       </div>
                     </div>
                   </div>
@@ -544,7 +583,7 @@ const open = computed({
               </div>
             </div>
 
-            <div v-else-if="activeCategory === 'account'" class="max-w-5xl">
+            <div v-else-if="activeSection === 'account'" class="max-w-5xl">
               <div class="space-y-6">
                 <div v-if="user && !isDemoMode" class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Email</label>
