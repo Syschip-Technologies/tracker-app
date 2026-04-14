@@ -41,8 +41,8 @@ const saving = ref(false);
 const newSeriesLabel = ref('');
 const newTagLabel = ref('');
 const newTagSwatch = ref<JournalTag['swatch']>('amber');
-const statusTabHelp = 'Each day can select one option from every enabled status group.';
-const tagsTabHelp = 'Tags are multi-select labels and can be combined on the same day.';
+const statusTabHelp = 'For each day, pick one status in every active group.';
+const tagsTabHelp = 'For each day, you can add as many tags as you want.';
 
 const makeId = (prefix: string) => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -295,7 +295,7 @@ const handleSave = async () => {
 <template>
   <UModal
     v-model:open="open"
-    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-5xl h-[calc(100vh-6rem)] h-[calc(100dvh-6rem)] max-h-[46rem] overflow-hidden border-0 ring-0 shadow-none rounded-xl' }"
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-5xl h-[calc(100vh-9.5rem)] h-[calc(100dvh-9.5rem)] max-h-[40rem] overflow-hidden border-0 ring-0 shadow-none rounded-xl' }"
   >
     <template #content>
       <UCard :ui="{ root: 'flex h-full min-h-0 w-full flex-col border-0 ring-0 shadow-none', header: 'shrink-0 p-4', body: 'flex min-h-0 flex-1 flex-col gap-4 p-4', footer: 'shrink-0 p-4' }">
