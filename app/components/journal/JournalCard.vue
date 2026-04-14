@@ -201,7 +201,7 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-[transform,background-color,box-shadow] duration-[460ms] ease-[cubic-bezier(0.19,1,0.22,1)]',
+      'journal-card relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-[transform,background-color,box-shadow] duration-[680ms] ease-[cubic-bezier(0.19,1,0.22,1)]',
       cardSurfaceClass,
       cardInteractionClass,
       todayClasses
