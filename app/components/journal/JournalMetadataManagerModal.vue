@@ -425,7 +425,7 @@ const handleSave = async () => {
                 <div
                   v-for="option in selectedSeries.options"
                   :key="option.id"
-                  class="flex items-center gap-2 rounded-md bg-[color:var(--habit-modal-flat-bg)] px-2.5 py-2 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)] dark:shadow-[inset_0_1px_0_color-mix(in_srgb,white_6%,transparent)]"
+                  class="flex items-center gap-2 rounded-md bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-2"
                 >
                   <UInput v-model="option.label" placeholder="Option label" class="min-w-0 flex-1" />
                   <JournalSwatchPicker v-model="option.swatch" />
@@ -480,7 +480,7 @@ const handleSave = async () => {
               <div
                 v-for="tag in tagsDraft"
                 :key="tag.id"
-                class="flex items-center gap-2 rounded-md bg-[color:var(--habit-modal-flat-bg)] px-2.5 py-2 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)] dark:shadow-[inset_0_1px_0_color-mix(in_srgb,white_6%,transparent)]"
+                class="flex items-center gap-2 rounded-md bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-2"
               >
                 <UInput v-model="tag.label" placeholder="Tag label" class="min-w-0 flex-1" />
                 <JournalSwatchPicker v-model="tag.swatch" />
