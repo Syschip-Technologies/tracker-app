@@ -102,6 +102,28 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
       { id: 'medium', label: 'Medium', swatch: 'blue', sortOrder: 1 },
       { id: 'low', label: 'Low', swatch: 'violet', sortOrder: 2 }
     ]
+  },
+  {
+    id: 'focus',
+    label: 'Focus',
+    source: 'preset',
+    enabled: false,
+    options: [
+      { id: 'deep', label: 'Deep', swatch: 'cyan', sortOrder: 0 },
+      { id: 'normal', label: 'Normal', swatch: 'blue', sortOrder: 1 },
+      { id: 'diffuse', label: 'Diffuse', swatch: 'amber', sortOrder: 2 }
+    ]
+  },
+  {
+    id: 'social',
+    label: 'Social',
+    source: 'preset',
+    enabled: false,
+    options: [
+      { id: 'alone', label: 'Alone', swatch: 'violet', sortOrder: 0 },
+      { id: 'mixed', label: 'Mixed', swatch: 'blue', sortOrder: 1 },
+      { id: 'social', label: 'Social', swatch: 'emerald', sortOrder: 2 }
+    ]
   }
 ]);
 
@@ -109,7 +131,9 @@ const defaultTags = (): JournalTag[] => ([
   { id: 'work', label: 'Work', swatch: 'blue', enabled: true, sortOrder: 0 },
   { id: 'health', label: 'Health', swatch: 'emerald', enabled: true, sortOrder: 1 },
   { id: 'family', label: 'Family', swatch: 'rose', enabled: true, sortOrder: 2 },
-  { id: 'personal', label: 'Personal', swatch: 'amber', enabled: true, sortOrder: 3 }
+  { id: 'friends', label: 'Friends', swatch: 'violet', enabled: true, sortOrder: 3 },
+  { id: 'travel', label: 'Travel', swatch: 'cyan', enabled: true, sortOrder: 4 },
+  { id: 'personal', label: 'Personal', swatch: 'amber', enabled: true, sortOrder: 5 }
 ]);
 
 export const createDefaultJournalStatusSeries = () => cloneJournalStatusSeries(defaultStatusSeries());

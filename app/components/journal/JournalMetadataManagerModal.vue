@@ -34,6 +34,7 @@ const activeTab = ref<ManagerTab>('statuses');
 const seriesDraft = ref<JournalStatusSeries[]>([]);
 const tagsDraft = ref<JournalTag[]>([]);
 const selectedSeriesId = ref<string>('');
+const resetConfirmOpen = ref(false);
 const error = ref<string | null>(null);
 const saving = ref(false);
 
@@ -185,8 +186,21 @@ const restoreStatusDefaults = () => {
 };
 
 const restoreTagDefaults = () => {
-  tagsDraft.value = createDefaultJournalTags();
+  tagsDraft.value = normalizeTagsForDraft(createDefaultJournalTags());
   error.value = null;
+};
+
+const requestResetDefaults = () => {
+  resetConfirmOpen.value = true;
+};
+
+const confirmResetDefaults = () => {
+  if (activeTab.value === 'statuses') {
+    restoreStatusDefaults();
+  } else {
+    restoreTagDefaults();
+  }
+  resetConfirmOpen.value = false;
 };
 
 const validateAndBuildSeries = (): JournalStatusSeries[] | null => {
@@ -290,49 +304,37 @@ const handleSave = async () => {
           </div>
         </template>
 
-        <div class="inline-flex w-full max-w-xs items-center gap-1 rounded-full border border-default/70 bg-default/60 p-1">
-          <button
-            type="button"
-            class="flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
-            :class="activeTab === 'statuses' ? 'bg-default text-default ring-1 ring-primary/25 shadow-sm' : 'text-muted hover:bg-default/70 hover:text-default'"
-            @click="activeTab = 'statuses'"
-          >
-            Statuses
-          </button>
-          <button
-            type="button"
-            class="flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
-            :class="activeTab === 'tags' ? 'bg-default text-default ring-1 ring-primary/25 shadow-sm' : 'text-muted hover:bg-default/70 hover:text-default'"
-            @click="activeTab = 'tags'"
-          >
-            Tags
-          </button>
+        <div class="flex w-full justify-center">
+          <div class="inline-flex w-full max-w-xs items-center gap-1 rounded-full border border-default/70 bg-default/60 p-1">
+            <button
+              type="button"
+              class="flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
+              :class="activeTab === 'statuses' ? 'app-soft-primary-surface ring-1 ring-[color:var(--app-soft-primary-border)] shadow-sm' : 'text-muted hover:bg-default/70 hover:text-default'"
+              @click="activeTab = 'statuses'"
+            >
+              Statuses
+            </button>
+            <button
+              type="button"
+              class="flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
+              :class="activeTab === 'tags' ? 'app-soft-primary-surface ring-1 ring-[color:var(--app-soft-primary-border)] shadow-sm' : 'text-muted hover:bg-default/70 hover:text-default'"
+              @click="activeTab = 'tags'"
+            >
+              Tags
+            </button>
+          </div>
         </div>
 
         <section v-if="activeTab === 'statuses'" class="flex min-h-0 flex-1 flex-col gap-4">
-          <div class="flex flex-wrap items-end gap-2">
-            <UInput
-              v-model="newSeriesLabel"
-              placeholder="New status group"
-              class="w-full min-w-0 flex-1 md:w-auto"
-            />
-            <UButton color="neutral" variant="outline" class="app-soft-primary-action" icon="i-lucide-plus" @click="addCustomSeries">
-              Add group
-            </UButton>
-            <UButton color="neutral" variant="ghost" size="sm" @click="restoreStatusDefaults">
-              Reset defaults
-            </UButton>
-          </div>
-
-          <div class="grid min-h-0 gap-4 md:grid-cols-[13rem_minmax(0,1fr)]">
-            <div class="min-h-0 overflow-y-auto rounded-lg border border-default/60 bg-default/40 p-1.5">
+          <div class="grid min-h-0 flex-1 gap-4 md:grid-cols-[13rem_minmax(0,1fr)]">
+            <div class="min-h-0 overflow-y-auto rounded-lg bg-muted/20 p-1.5">
               <div class="space-y-1">
                 <button
                   v-for="series in seriesDraft"
                   :key="series.id"
                   type="button"
-                  class="flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left transition-colors"
-                  :class="selectedSeriesId === series.id ? 'border-primary/25 bg-default text-default ring-1 ring-primary/25' : 'border-transparent text-muted hover:border-default/70 hover:bg-default/70 hover:text-default'"
+                  class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors"
+                  :class="selectedSeriesId === series.id ? 'app-soft-primary-surface ring-1 ring-[color:var(--app-soft-primary-border)]' : 'bg-default/70 text-muted hover:bg-default hover:text-default'"
                   @click="selectedSeriesId = series.id"
                 >
                   <span class="min-w-0">
@@ -348,7 +350,7 @@ const handleSave = async () => {
               </div>
             </div>
 
-            <div v-if="selectedSeries" class="min-h-0 space-y-3 rounded-lg border border-default/60 bg-default/40 p-3">
+            <div v-if="selectedSeries" class="min-h-0 overflow-y-auto rounded-lg bg-muted/20 p-3">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
                   <UInput
@@ -374,7 +376,7 @@ const handleSave = async () => {
                 <div
                   v-for="option in selectedSeries.options"
                   :key="option.id"
-                  class="flex items-center gap-2 rounded-md border border-default/60 bg-default/70 px-2.5 py-2"
+                  class="flex items-center gap-2 rounded-md bg-default/75 px-2.5 py-2"
                 >
                   <UInput v-model="option.label" placeholder="Option label" class="min-w-0 flex-1" />
                   <JournalSwatchPicker v-model="option.swatch" />
@@ -390,12 +392,25 @@ const handleSave = async () => {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
 
+          <div class="rounded-lg bg-muted/20 p-3">
+            <div class="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted">Add Status Group</div>
+            <div class="flex flex-wrap items-end gap-2">
+              <UInput
+                v-model="newSeriesLabel"
+                placeholder="New status group"
+                class="w-full min-w-0 flex-1 md:w-auto"
+              />
+              <UButton color="neutral" variant="outline" class="app-soft-primary-action" icon="i-lucide-plus" @click="addCustomSeries">
+                Add group
+              </UButton>
               <UButton
-                v-if="selectedSeries.source === 'custom'"
+                v-if="selectedSeries?.source === 'custom'"
                 color="neutral"
                 variant="outline"
-                class="app-soft-secondary-action w-fit"
+                class="app-soft-secondary-action"
                 size="sm"
                 icon="i-lucide-plus"
                 @click="addCustomOption(selectedSeries.id)"
@@ -407,27 +422,12 @@ const handleSave = async () => {
         </section>
 
         <section v-else class="flex min-h-0 flex-1 flex-col gap-4">
-          <div class="flex flex-wrap items-end gap-2">
-            <UInput
-              v-model="newTagLabel"
-              placeholder="New tag"
-              class="w-full min-w-0 flex-1 md:w-auto"
-            />
-            <JournalSwatchPicker v-model="newTagSwatch" />
-            <UButton color="neutral" variant="outline" class="app-soft-primary-action" icon="i-lucide-plus" @click="addTag">
-              Add tag
-            </UButton>
-            <UButton color="neutral" variant="ghost" size="sm" @click="restoreTagDefaults">
-              Reset defaults
-            </UButton>
-          </div>
-
-          <div class="min-h-0 overflow-y-auto rounded-lg border border-default/60 bg-default/40 p-2">
+          <div class="min-h-0 flex-1 overflow-y-auto rounded-lg bg-muted/20 p-2">
             <div class="grid gap-2 md:grid-cols-3">
               <div
                 v-for="tag in tagsDraft"
                 :key="tag.id"
-                class="flex items-center gap-2 rounded-md border border-default/60 bg-default/70 px-2.5 py-2"
+                class="flex items-center gap-2 rounded-md bg-default/75 px-2.5 py-2"
               >
                 <UInput v-model="tag.label" placeholder="Tag label" class="min-w-0 flex-1" />
                 <JournalSwatchPicker v-model="tag.swatch" />
@@ -445,6 +445,21 @@ const handleSave = async () => {
               </div>
             </div>
           </div>
+
+          <div class="rounded-lg bg-muted/20 p-3">
+            <div class="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted">Add Tag</div>
+            <div class="flex flex-wrap items-end gap-2">
+              <UInput
+                v-model="newTagLabel"
+                placeholder="New tag"
+                class="w-full min-w-0 flex-1 md:w-auto"
+              />
+              <JournalSwatchPicker v-model="newTagSwatch" />
+              <UButton color="neutral" variant="outline" class="app-soft-primary-action" icon="i-lucide-plus" @click="addTag">
+                Add tag
+              </UButton>
+            </div>
+          </div>
         </section>
 
         <template #footer>
@@ -452,6 +467,10 @@ const handleSave = async () => {
             <UAlert v-if="error" color="error" variant="soft" :title="error" />
 
             <div class="flex items-center justify-end gap-2">
+              <UButton color="neutral" variant="ghost" @click="requestResetDefaults">
+                Reset defaults
+              </UButton>
+              <div class="h-5 w-px bg-default/70" />
               <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="open = false">
                 Cancel
               </UButton>
@@ -465,6 +484,34 @@ const handleSave = async () => {
                 Save
               </UButton>
             </div>
+          </div>
+        </template>
+      </UCard>
+    </template>
+  </UModal>
+
+  <UModal
+    v-model:open="resetConfirmOpen"
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none' }"
+  >
+    <template #content>
+      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', header: 'p-4', body: 'p-4', footer: 'p-4' }">
+        <template #header>
+          <div class="text-base font-semibold tracking-tight text-default">Reset defaults?</div>
+        </template>
+
+        <p class="text-sm text-muted">
+          This will reset {{ activeTab === 'statuses' ? 'statuses' : 'tags' }} to the default set.
+        </p>
+
+        <template #footer>
+          <div class="flex items-center justify-end gap-2">
+            <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="resetConfirmOpen = false">
+              Cancel
+            </UButton>
+            <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="confirmResetDefaults">
+              Confirm
+            </UButton>
           </div>
         </template>
       </UCard>
