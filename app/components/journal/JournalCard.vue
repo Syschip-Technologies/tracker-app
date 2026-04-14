@@ -201,7 +201,7 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
+      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
       cardSurfaceClass,
       cardInteractionClass,
       todayClasses
@@ -209,18 +209,23 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0 bg-neutral-400 dark:bg-neutral-900">
+    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0 bg-neutral-100 dark:bg-neutral-900">
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="h-full w-full scale-[1.03] object-cover opacity-[0.4] saturate-[1] dark:opacity-[0.4] dark:saturate-[1]"
+        class="h-full w-full scale-[1.03] object-cover opacity-[0.45] saturate-[1] dark:opacity-[0.4]"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
       <div class="absolute inset-0 bg-gradient-to-b from-white/66 via-white/58 to-white/74 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
     </div>
 
-    <div class="relative z-[1]">
+    <div
+      :class="[
+        'relative z-[1] transition-opacity duration-200 ease-out',
+        hasMediaPreview ? 'group-hover:opacity-0' : ''
+      ]"
+    >
     <!-- Card header -->
       <div class="flex items-center justify-between gap-2 pb-2">
         <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{{ headerLabel }}</span>
