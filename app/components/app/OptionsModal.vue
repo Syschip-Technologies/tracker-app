@@ -302,7 +302,7 @@ const open = computed({
                 v-for="section in topSections"
                 :key="section.value"
                 :class="[
-                  'w-fit rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted text-left transition-colors',
+                  'block w-fit rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted text-left transition-colors',
                   activeSection === section.value
                     ? 'bg-muted text-default'
                     : 'text-muted hover:bg-muted/60'
@@ -322,7 +322,7 @@ const open = computed({
                   v-for="view in viewSections"
                   :key="view.value"
                   :class="[
-                    'w-fit rounded-md px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors',
+                    'block w-fit rounded-md px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-widest text-muted transition-colors',
                     activeSection === 'views' && activeViewSection === view.value
                       ? 'bg-muted text-default font-medium'
                       : 'text-muted hover:bg-muted/50 hover:text-default'
