@@ -180,7 +180,7 @@ const todayClasses = computed(() =>
 
 const cardInteractionClass = computed(() => {
   if (props.disabled) return 'cursor-default';
-  return 'cursor-pointer hover:z-20 hover:-translate-y-[3px] hover:scale-[1.008] hover:brightness-[1.03] hover:shadow-[0_18px_32px_-18px_rgba(15,23,42,0.46)] dark:hover:shadow-[0_20px_36px_-20px_rgba(0,0,0,0.74)]';
+  return 'cursor-pointer hover:z-20 hover:-translate-y-[3px] hover:scale-[1.008] hover:shadow-md';
 });
 
 const metadataItems = computed(() => getJournalMetadataItems({
@@ -201,7 +201,7 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-[transform,background-color,box-shadow] duration-[680ms] ease-[cubic-bezier(0.19,1,0.22,1)]',
+      'journal-card relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
       cardSurfaceClass,
       cardInteractionClass,
       todayClasses
@@ -209,15 +209,15 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0">
+    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0 bg-neutral-400 dark:bg-neutral-700">
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="h-full w-full scale-[1.03] object-cover opacity-[0.28] saturate-[0.95]"
+        class="h-full w-full scale-[1.03] object-cover opacity-[0.4] saturate-[1] dark:opacity-[0.4] dark:saturate-[1]"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
-      <div class="absolute inset-0 bg-gradient-to-b from-white/76 via-white/68 to-white/84 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
+      <div class="absolute inset-0 bg-gradient-to-b from-white/66 via-white/58 to-white/74 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
     </div>
 
     <div class="relative z-[1]">
