@@ -1579,7 +1579,7 @@ if (import.meta.client) {
                   <UButton
                     color="neutral"
                     variant="outline"
-                    class="app-soft-primary-action absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2"
+                    class="app-soft-primary-action absolute right-0 top-[calc(50%+0.375rem)] -translate-y-1/2 !border !border-[color:var(--app-soft-primary-border)] dark:!border-transparent"
                     @click="handleDone"
                   >
                     Done
