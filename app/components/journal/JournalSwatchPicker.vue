@@ -14,6 +14,7 @@ const emit = defineEmits<{
 const pickerOpen = ref(false);
 const customModalOpen = ref(false);
 const customColor = ref('#3B82F6');
+const tooltipArmed = ref(false);
 
 const HEX_SWATCH_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
@@ -51,10 +52,6 @@ const normalizeHex = (value: string) => {
 
 const normalizedValue = (value: JournalSwatch) => value.toLocaleLowerCase();
 const isSelected = (value: JournalSwatch) => normalizedValue(props.modelValue) === normalizedValue(value);
-
-const selectedLabel = computed(() => (
-  PRESET_SWATCH_GRID.find((option) => isSelected(option.value))?.label ?? 'Custom'
-));
 
 watch(
   () => props.modelValue,
@@ -98,42 +95,60 @@ const onCustomColorUpdate = (value: string | undefined) => {
   customColor.value = next;
   updateValue(next);
 };
+
+watch(pickerOpen, (isOpen) => {
+  if (!isOpen) {
+    tooltipArmed.value = false;
+  }
+});
+
+const armTooltips = () => {
+  if (tooltipArmed.value) return;
+  tooltipArmed.value = true;
+};
 </script>
 
 <template>
   <UPopover v-model:open="pickerOpen" :content="{ side: 'bottom', align: 'start', sideOffset: 6 }">
     <button
       type="button"
-      class="inline-flex h-9 min-w-[9rem] items-center justify-between gap-2 rounded-md border border-default/70 bg-default px-2.5 text-sm text-default transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-not-allowed disabled:opacity-50"
+      class="inline-flex h-9 w-11 items-center justify-center rounded-md border border-default/70 bg-default text-default transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-not-allowed disabled:opacity-50"
       :disabled="disabled"
+      aria-label="Select color"
     >
-      <span class="flex min-w-0 items-center gap-2">
-        <span class="size-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(modelValue)" />
-        <span class="truncate">{{ selectedLabel }}</span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-3.5 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(modelValue)" />
+        <span class="sr-only">Color</span>
+        <UIcon name="i-lucide-chevron-down" class="size-3.5 text-muted" />
       </span>
-      <UIcon name="i-lucide-chevron-down" class="size-4 text-muted" />
     </button>
 
     <template #content>
       <div class="w-[20rem] space-y-3 p-3">
-        <div class="grid grid-cols-6 gap-2">
-          <button
+        <div class="grid grid-cols-6 gap-2" @pointermove="armTooltips" @keydown="armTooltips">
+          <UTooltip
             v-for="option in PRESET_SWATCH_GRID"
             :key="option.value"
-            type="button"
-            class="relative flex size-7 items-center justify-center rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-            :class="isSelected(option.value) ? 'border-primary ring-1 ring-primary/35 shadow-sm' : 'border-default/60'"
-            :title="option.label"
-            :aria-label="option.label"
-            @click="selectPreset(option.value)"
+            :text="option.label"
+            :content="{ side: 'top' }"
+            :delay-duration="110"
+            :disabled="!tooltipArmed"
           >
-            <span class="size-3.5 rounded-full" :style="journalDotStyle(option.value)" />
-            <UIcon
-              v-if="isSelected(option.value)"
-              name="i-lucide-check"
-              class="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-default text-primary"
-            />
-          </button>
+            <button
+              type="button"
+              class="relative flex size-7 items-center justify-center rounded-full border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+              :class="isSelected(option.value) ? 'border-primary ring-1 ring-primary/35 shadow-sm' : 'border-default/60'"
+              :aria-label="option.label"
+              @click="selectPreset(option.value)"
+            >
+              <span class="size-3.5 rounded-full" :style="journalDotStyle(option.value)" />
+              <UIcon
+                v-if="isSelected(option.value)"
+                name="i-lucide-check"
+                class="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-default text-primary"
+              />
+            </button>
+          </UTooltip>
         </div>
 
         <div class="h-px bg-default/70" />

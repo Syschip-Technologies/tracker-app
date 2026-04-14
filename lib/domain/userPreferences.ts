@@ -49,6 +49,38 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     value.storyTimeZone = value.milestonesTimeZone;
   }
 
+  if (Array.isArray(value.journalTags)) {
+    const LEGACY_REMOVED_TAG_IDS = new Set(['exercise', 'challenge', 'win', 'reflection']);
+    const rawTags = (value.journalTags as unknown[]).filter((tag): tag is Record<string, unknown> => (
+      !!tag && typeof tag === 'object' && !Array.isArray(tag)
+    ));
+    const filtered = rawTags.filter((tag) => {
+      const id = typeof tag?.id === 'string' ? tag.id.trim().toLowerCase() : '';
+      return !id || !LEGACY_REMOVED_TAG_IDS.has(id);
+    });
+
+    const hasPersonal = filtered.some((tag) => {
+      const id = typeof tag?.id === 'string' ? tag.id.trim().toLowerCase() : '';
+      const label = typeof tag?.label === 'string' ? tag.label.trim().toLowerCase() : '';
+      return id === 'personal' || label === 'personal';
+    });
+
+    if (!hasPersonal && filtered.length < rawTags.length) {
+      filtered.push({
+        id: 'personal',
+        label: 'Personal',
+        swatch: 'amber',
+        enabled: true,
+        sortOrder: filtered.length
+      });
+    }
+
+    value.journalTags = filtered.map((tag, index) => ({
+      ...tag,
+      sortOrder: index
+    }));
+  }
+
   return value;
 };
 
