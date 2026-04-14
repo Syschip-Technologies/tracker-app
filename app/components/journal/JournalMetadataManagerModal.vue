@@ -383,7 +383,7 @@ const handleSave = async () => {
                   <div class="flex items-center justify-end">
                     <UButton
                       v-if="selectedSeries.options.length > 2"
-                      color="neutral"
+                      color="error"
                       variant="ghost"
                       size="sm"
                       icon="i-lucide-trash-2"

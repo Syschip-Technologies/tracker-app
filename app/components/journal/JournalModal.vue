@@ -1551,7 +1551,7 @@ if (import.meta.client) {
                     <span>Journal</span>
                     <span
                       v-if="hasJournalContent"
-                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
+                      class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
                       :class="footerActivePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       <UIcon name="i-lucide-file-text" class="h-3 w-3" />
@@ -1567,7 +1567,7 @@ if (import.meta.client) {
                     <span>Memories</span>
                     <span
                       v-if="expectedMediaCount > 0"
-                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[11px] font-semibold"
+                      class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
                       :class="footerActivePanel === 'memories' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
                       {{ expectedMediaCount }}
@@ -1605,7 +1605,7 @@ if (import.meta.client) {
                   <span>{{ selectedPanelLabel }}</span>
                   <span
                     v-if="hasJournalContent"
-                    class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-[11px] font-semibold text-primary"
+                    class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
                   >
                     <UIcon name="i-lucide-file-text" class="h-3 w-3" />
                   </span>
@@ -1659,7 +1659,7 @@ if (import.meta.client) {
                     <span>{{ selectedPanelLabel }}</span>
                     <span
                       v-if="expectedMediaCount > 0"
-                      class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 px-1 text-[11px] font-semibold text-primary"
+                      class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
                     >
                       {{ expectedMediaCount }}
                     </span>
