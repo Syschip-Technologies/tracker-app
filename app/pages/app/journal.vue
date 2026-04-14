@@ -693,9 +693,9 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
               <USkeleton class="app-skeleton h-6 w-36" />
               <USkeleton class="app-skeleton h-6 w-20" />
             </div>
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+            <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-md" />
           </div>
         </div>
       </template>
@@ -706,9 +706,9 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
             <USkeleton class="app-skeleton h-6 w-36" />
             <USkeleton class="app-skeleton h-4 w-20" />
           </div>
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-xl" />
-          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-xl" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-full rounded-md" />
+          <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-md" />
         </div>
       </div>
       <div>
