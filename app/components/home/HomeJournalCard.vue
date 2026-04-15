@@ -63,8 +63,8 @@ const detailsButtonLabel = computed(() => 'Add Details');
 
 const journalHoverStyle = (swatch: JournalSwatch) => ({
   ...journalOutlineStyle(swatch),
-  '--home-journal-status-hover-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 18%, var(--habit-modal-flat-bg))`,
-  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 58%, var(--ui-border))`,
+  '--home-journal-status-hover-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 24%, var(--home-panel-input-bg))`,
+  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 48%, var(--home-panel-input-bg))`,
   '--home-journal-status-hover-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 90%, var(--ui-text))`
 });
 </script>
@@ -197,7 +197,7 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg border border-transparent bg-[color:var(--home-panel-input-bg)] px-4 text-xs font-semibold leading-none whitespace-nowrap hover:bg-[color:var(--home-panel-input-bg)] sm:min-w-[6.9rem]"
+          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg border-0 bg-[color:var(--home-panel-input-bg)] px-4 text-xs font-semibold leading-none whitespace-nowrap shadow-none hover:bg-[color:color-mix(in_srgb,var(--home-panel-input-bg)_78%,var(--ui-border)_22%)] sm:min-w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
