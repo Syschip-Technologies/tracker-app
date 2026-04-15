@@ -93,6 +93,8 @@ type CenterPoint = {
   offset: number;
 };
 
+type EndCapMode = 'none' | 'full' | 'outer-left' | 'outer-right' | 'flat';
+
 const MAX_PHASE_PIPES = 3;
 const BAND_THICKNESS_PX = 15;
 const SAMPLE_STEP_PX = 7;
@@ -247,6 +249,18 @@ function isSinglePhaseToDefaultTransition(args: {
       && args.leftActual.length === 0;
   }
   return false;
+}
+
+function isExactSameStartMultiPhaseBoundary(args: {
+  slice: RibbonSlice;
+  activeOrder: string[];
+  inactiveOrder: string[];
+}) {
+  const { slice, activeOrder, inactiveOrder } = args;
+  if (inactiveOrder.length !== 0) return false;
+  if (activeOrder.length <= 1) return false;
+  const startDates = new Set(slice.activePhases.map((phase) => phase.startDate));
+  return startDates.size === 1;
 }
 
 function transitionTrimSpanPx(args: { localLenPx: number; dxPx: number; compact: boolean }) {
@@ -628,6 +642,48 @@ function appendRoundCapSymmetric(
   parts.push(`C ${c3.x} ${c3.y}, ${c4.x} ${c4.y}, ${end.x} ${end.y}`);
 }
 
+function appendEndCapSplit(
+  parts: string[],
+  center: CenterPoint,
+  endLeft: RibbonEdgePoint,
+  endRight: RibbonEdgePoint,
+  outerSide: 'left' | 'right'
+) {
+  const radius = BAND_THICKNESS_PX;
+  const halfWidth = BAND_THICKNESS_PX / 2;
+  const kappa = 0.5522847498307936;
+  const forward = {
+    x: center.tx * radius,
+    y: center.ty * radius
+  };
+  const toWorld = (localX: number, localY: number) => ({
+    x: center.x + (center.tx * localX) + (center.nx * localY),
+    y: center.y + (center.ty * localX) + (center.ny * localY)
+  });
+
+  if (outerSide === 'left') {
+    const inner = endRight;
+    const tip = {
+      x: inner.x + forward.x,
+      y: inner.y + forward.y
+    };
+    const c1 = toWorld(kappa * radius, halfWidth);
+    const c2 = toWorld(radius, (-halfWidth + (kappa * radius)));
+    parts.push(`C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${tip.x} ${tip.y}`);
+    return;
+  }
+
+  const inner = endLeft;
+  const tip = {
+    x: inner.x + forward.x,
+    y: inner.y + forward.y
+  };
+  const c1 = toWorld(radius, (halfWidth - (kappa * radius)));
+  const c2 = toWorld(kappa * radius, -halfWidth);
+  parts.push(`L ${tip.x} ${tip.y}`);
+  parts.push(`C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${endRight.x} ${endRight.y}`);
+}
+
 function centerlineLength(points: Array<{ x: number; y: number }>) {
   if (points.length < 2) return 0;
   let total = 0;
@@ -695,12 +751,14 @@ function trimCenterPointsForCaps(points: CenterPoint[], trimStartPx: number, tri
   return normalizeCenterPoints(trimmed);
 }
 
-function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, roundEnd: boolean) {
+function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, endCapMode: EndCapMode) {
   if (points.length < 2) return '';
   const capInsetPx = BAND_THICKNESS_PX / 2;
   const totalLen = centerlineLength(points);
   const startInset = roundStart ? Math.min(capInsetPx, totalLen * 0.45) : 0;
-  const endInset = roundEnd ? Math.min(capInsetPx, Math.max(0, totalLen - startInset) * 0.45) : 0;
+  const roundEnd = endCapMode !== 'none' && endCapMode !== 'flat';
+  const endCapInset = endCapMode === 'full' ? capInsetPx : BAND_THICKNESS_PX;
+  const endInset = roundEnd ? Math.min(endCapInset, Math.max(0, totalLen - startInset) * 0.45) : 0;
   const effectivePoints = trimCenterPointsForCaps(points, startInset, endInset);
   if (effectivePoints.length < 2) return '';
 
@@ -715,12 +773,17 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, round
   }));
   const start = effectivePoints[0]!;
   const end = effectivePoints[effectivePoints.length - 1]!;
+  const endLeft = left[left.length - 1]!;
   const startRight = right[0]!;
   const endRight = right[right.length - 1]!;
   const parts: string[] = [];
   appendSmoothEdge(parts, left, true);
-  if (roundEnd) {
+  if (endCapMode === 'full') {
     appendRoundCapSymmetric(parts, end, { from: 'left-to-right', direction: 1 });
+  } else if (endCapMode === 'outer-left') {
+    appendEndCapSplit(parts, end, endLeft, endRight, 'left');
+  } else if (endCapMode === 'outer-right') {
+    appendEndCapSplit(parts, end, endLeft, endRight, 'right');
   } else {
     parts.push(`L ${endRight.x} ${endRight.y}`);
   }
@@ -732,6 +795,27 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, round
   }
   parts.push('Z');
   return parts.join(' ');
+}
+
+function resolveSharedEndCapMode(args: {
+  phaseId: string;
+  phase: StoryPhase | undefined;
+  endSlice: RibbonSlice | undefined;
+}) {
+  const { phaseId, phase, endSlice } = args;
+  if (!phase || !endSlice) return 'full' satisfies EndCapMode;
+
+  const sameStartIds = endSlice.orderIds.filter((candidateId) => {
+    if (candidateId === phaseId) return true;
+    const candidate = endSlice.activePhases.find((item) => item.id === candidateId);
+    return candidate?.startDate === phase.startDate;
+  });
+
+  if (sameStartIds.length <= 1 || !sameStartIds.includes(phaseId)) return 'full' satisfies EndCapMode;
+  const phaseIndex = sameStartIds.indexOf(phaseId);
+  if (phaseIndex === 0) return 'outer-left' satisfies EndCapMode;
+  if (phaseIndex === sameStartIds.length - 1) return 'outer-right' satisfies EndCapMode;
+  return 'flat' satisfies EndCapMode;
 }
 
 function buildCenterlinePath(points: RibbonEdgePoint[]) {
@@ -927,6 +1011,8 @@ export function buildStoryRibbonModel(params: {
     const next = slices[index + 1]!;
     const leftActual = slice.orderIds;
     const rightActual = next.orderIds;
+    if (isExactSameStartMultiPhaseBoundary({ slice, activeOrder: leftActual, inactiveOrder: rightActual })) return;
+    if (isExactSameStartMultiPhaseBoundary({ slice: next, activeOrder: rightActual, inactiveOrder: leftActual })) return;
     const unionOrder = transitionPhaseOrder(leftActual, rightActual);
     const transitions: BoundaryPhaseTransition[] = [];
     unionOrder.forEach((phaseId) => {
@@ -1188,6 +1274,11 @@ export function buildStoryRibbonModel(params: {
       stableRanges.forEach((range, rangeIndex) => {
         const relevantSlices = slices.filter((slice) => slice.orderIds.includes(phaseId) && slice.endY > range.startY && slice.startY < range.endY);
         if (!relevantSlices.length) return;
+        const endSlice = slices[run.endSliceIndex];
+        const phase = phases.find((item) => item.id === phaseId);
+        const endCapMode = range.roundEnd && rangeIndex === stableRanges.length - 1
+          ? resolveSharedEndCapMode({ phaseId, phase, endSlice })
+          : 'none';
         const sampledPoints: Array<{ x: number; y: number; offset: number }> = [];
         relevantSlices.forEach((slice) => {
           const segStart = Math.max(range.startY, slice.startY);
@@ -1213,7 +1304,7 @@ export function buildStoryRibbonModel(params: {
         const d = buildCenterRibbonPath(
           normalized,
           range.roundStart,
-          range.roundEnd && rangeIndex === stableRanges.length - 1
+          endCapMode
         );
         if (!d) return;
         fillPaths.push({
