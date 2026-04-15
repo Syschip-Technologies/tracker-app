@@ -91,8 +91,7 @@ const handleClick = () => {
     >
       <button
         type="button"
-        class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md pt-3 pb-4 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        :class="detailsOpen ? 'rounded-b-none bg-[color:var(--state-neutral-surface)] shadow-none' : 'hover:bg-[color:var(--state-neutral-fill)]'"
+        class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md bg-[color:var(--state-neutral-surface)] pt-3 pb-4 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         :aria-label="`Open ${label} details`"
       >
         <span
@@ -103,15 +102,11 @@ const handleClick = () => {
         >
           {{ label }}
         </span>
-        <span
-          v-if="detailsOpen"
-          aria-hidden="true"
-          class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
-        />
       </button>
 
       <template #content>
         <div class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
+          <div aria-hidden="true" class="mb-4 h-px bg-[color:var(--home-panel-divider)]" />
           <div class="flex justify-center gap-1">
             <div
               v-for="metric in metrics"
