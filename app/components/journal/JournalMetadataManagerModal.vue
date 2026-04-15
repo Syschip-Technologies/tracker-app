@@ -73,26 +73,8 @@ const ensureSelectedSeries = () => {
 
 const selectedSeries = computed(() => seriesDraft.value.find((series) => series.id === selectedSeriesId.value) ?? null);
 
-const LEGACY_REMOVED_TAG_IDS = new Set(['exercise', 'challenge', 'win', 'reflection']);
-
 const normalizeTagsForDraft = (tags: JournalTag[]): JournalTag[] => {
-  const filtered = tags.filter((tag) => !LEGACY_REMOVED_TAG_IDS.has(tag.id.toLocaleLowerCase()));
-  const hasPersonal = filtered.some((tag) => tag.id.toLocaleLowerCase() === 'personal' || tag.label.trim().toLocaleLowerCase() === 'personal');
-
-  const next = (!hasPersonal && filtered.length < tags.length)
-    ? [
-      ...filtered,
-      {
-        id: 'personal',
-        label: 'Personal',
-        swatch: 'amber',
-        enabled: true,
-        sortOrder: filtered.length
-      }
-    ]
-    : filtered;
-
-  return next.map((tag, index) => ({ ...tag, sortOrder: index }));
+  return tags.map((tag, index) => ({ ...tag, sortOrder: index }));
 };
 
 const serializeSeries = (series: JournalStatusSeries[]) => JSON.stringify(

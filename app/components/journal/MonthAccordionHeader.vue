@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
                       <span
                         v-for="option in series.options.filter((option) => option.count > 0)"
                         :key="option.id"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
+                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
                       >
                         <span class="text-default/90">{{ option.label }}</span>
                         <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
                       <span
                         v-for="tag in props.overview.topTags"
                         :key="tag.id"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
+                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
                       >
                         <span class="text-default/90">{{ tag.label }}</span>
                         <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(tag.swatch)">{{ tag.count }}</span>
