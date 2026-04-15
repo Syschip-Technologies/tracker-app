@@ -87,7 +87,7 @@ const handleClick = () => {
       :open-delay="110"
       :close-delay="140"
       :content="{ side: 'bottom', align: 'center', sideOffset: -2 }"
-      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none !bg-transparent !ring-0 !shadow-none p-0' }"
+      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none !bg-transparent !ring-0 !shadow-none p-0 data-[state=open]:animate-none data-[state=closed]:animate-none' }"
     >
       <button
         type="button"
