@@ -126,79 +126,88 @@ onBeforeUnmount(() => {
         </span>
       </button>
 
-        <div
-          v-show="detailsOpen"
-          class="absolute inset-x-0 top-0 z-[80] flex flex-col"
+        <Transition
+          enter-active-class="transition-[opacity,transform] duration-180 ease-out"
+          enter-from-class="translate-y-1 opacity-0"
+          enter-to-class="translate-y-0 opacity-100"
+          leave-active-class="transition-[opacity,transform] duration-140 ease-in"
+          leave-from-class="translate-y-0 opacity-100"
+          leave-to-class="translate-y-1 opacity-0"
         >
-          <div class="relative flex items-center justify-center rounded-t-md bg-[color:var(--state-neutral-surface)] py-3 text-center">
-            <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">
-              {{ label }}
-            </span>
-            <span
-              aria-hidden="true"
-              class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
-            />
-          </div>
-
-        <div class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
-          <div class="flex justify-center gap-2 w-full">
-            <div
-              v-for="metric in metrics"
-              :key="metric.label"
-              class="flex flex-col w-1/3 items-center justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] px-2.5 py-3 gap-1 text-center"
-            >
-              <div
-                class="flex items-center justify-center gap-1 whitespace-nowrap text-[11px] font-semibold uppercase tracking-widest"
-                style="color: color-mix(in srgb, var(--app-soft-primary-text) 78%, transparent)"
-              >
-                <span>{{ metric.label }}</span>
-              </div>
-              <div class="mt-1 text-lg font-semibold tracking-tight text-[color:var(--app-soft-primary-text)]">{{ metric.value }}</div>
+          <div
+            v-if="detailsOpen"
+            class="absolute inset-x-0 top-0 z-[80] flex flex-col will-change-transform"
+          >
+            <div class="relative flex items-center justify-center rounded-t-md bg-[color:var(--state-neutral-surface)] py-3 text-center">
+              <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">
+                {{ label }}
+              </span>
+              <span
+                aria-hidden="true"
+                class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
+              />
             </div>
-          </div>
 
-          <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-4">
-            <div
-              v-for="series in visibleStatusSeries"
-              :key="series.id"
-              class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3"
-            >
-              <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">{{ series.label }}</span>
-              <div class="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <div class="flex min-w-max items-center gap-1.5 whitespace-nowrap py-0.5">
-                  <span
-                    v-for="option in series.options.filter((option) => option.count > 0)"
-                    :key="option.id"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
+            <div class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
+              <div class="flex justify-center gap-2 w-full">
+                <div
+                  v-for="metric in metrics"
+                  :key="metric.label"
+                  class="flex flex-col w-1/3 items-center justify-center rounded-md bg-[color:var(--app-soft-primary-bg)] px-2.5 py-3 gap-1 text-center"
+                >
+                  <div
+                    class="flex items-center justify-center gap-1 whitespace-nowrap text-[11px] font-semibold uppercase tracking-widest"
+                    style="color: color-mix(in srgb, var(--app-soft-primary-text) 78%, transparent)"
                   >
-                    <span class="text-default/90">{{ option.label }}</span>
-                    <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
-                  </span>
+                    <span>{{ metric.label }}</span>
+                  </div>
+                  <div class="mt-1 text-lg font-semibold tracking-tight text-[color:var(--app-soft-primary-text)]">{{ metric.value }}</div>
+                </div>
+              </div>
+
+              <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-4">
+                <div
+                  v-for="series in visibleStatusSeries"
+                  :key="series.id"
+                  class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3"
+                >
+                  <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">{{ series.label }}</span>
+                  <div class="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div class="flex min-w-max items-center gap-1.5 whitespace-nowrap py-0.5">
+                      <span
+                        v-for="option in series.options.filter((option) => option.count > 0)"
+                        :key="option.id"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
+                      >
+                        <span class="text-default/90">{{ option.label }}</span>
+                        <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="props.overview.topTags.length > 0" class="mt-4 pt-4">
+                <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
+                  <span class="self-center text-[0.9rem] font-semibold tracking-[0.01em] text-default">Tags</span>
+                  <div class="min-w-0 overflow-x-auto pb-1 pt-px [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div class="flex min-w-max items-center gap-1.5 whitespace-nowrap">
+                      <span
+                        v-for="tag in props.overview.topTags"
+                        :key="tag.id"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] text-muted"
+                      >
+                        <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="journalDotStyle(tag.swatch)" />
+                        <span class="text-default/90">{{ tag.label }}</span>
+                        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--state-neutral-fill)] px-1.5 text-[10px] font-semibold text-default">{{ tag.count }}</span>
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-
-          <div v-if="props.overview.topTags.length > 0" class="mt-4 pt-4">
-            <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
-              <span class="self-center text-[0.9rem] font-semibold tracking-[0.01em] text-default">Tags</span>
-              <div class="min-w-0 overflow-x-auto pb-1 pt-px [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <div class="flex min-w-max items-center gap-1.5 whitespace-nowrap">
-                  <span
-                    v-for="tag in props.overview.topTags"
-                    :key="tag.id"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] text-muted"
-                  >
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="journalDotStyle(tag.swatch)" />
-                    <span class="text-default/90">{{ tag.label }}</span>
-                    <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--state-neutral-fill)] px-1.5 text-[10px] font-semibold text-default">{{ tag.count }}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        </div>
+        </Transition>
     </div>
     <div v-else class="min-w-0">
       <span class="block truncate text-center text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85" :class="[props.isEmpty ? 'text-muted' : '']">
