@@ -107,14 +107,13 @@ onBeforeUnmount(() => {
 
     <div
       v-if="!isEmpty"
-      class="absolute left-1/2 top-1/2 z-20 w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2"
+      class="relative z-[70] flex items-center justify-center"
       @mouseenter="openDetails"
       @mouseleave="closeDetails"
     >
       <button
         type="button"
-        class="group/title relative inline-flex w-full items-center justify-center rounded-md bg-[color:var(--state-neutral-surface)] pt-3 pb-4 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        :class="detailsOpen ? 'rounded-b-none' : ''"
+        class="group/title relative inline-flex items-center justify-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         :aria-label="`Open ${label} details`"
       >
         <span
@@ -125,14 +124,23 @@ onBeforeUnmount(() => {
         >
           {{ label }}
         </span>
-        <span
-          v-if="detailsOpen"
-          aria-hidden="true"
-          class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
-        />
       </button>
 
-        <div v-show="detailsOpen" class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
+        <div
+          v-show="detailsOpen"
+          class="absolute left-1/2 top-1/2 z-[80] flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 flex-col"
+        >
+          <div class="relative flex items-center justify-center rounded-t-md bg-[color:var(--state-neutral-surface)] pt-3 pb-4 text-center">
+            <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">
+              {{ label }}
+            </span>
+            <span
+              aria-hidden="true"
+              class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
+            />
+          </div>
+
+        <div class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
           <div class="flex justify-center gap-1">
             <div
               v-for="metric in metrics"
@@ -187,6 +195,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </div>
+        </div>
         </div>
     </div>
     <div v-else class="min-w-0">
