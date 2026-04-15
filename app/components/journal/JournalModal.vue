@@ -7,7 +7,8 @@ import {
   findJournalStatusOption,
   getEnabledJournalStatusSeries,
   mergeJournalDayMetadata,
-  normalizeJournalDayMetadata
+  normalizeJournalDayMetadata,
+  resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
@@ -134,8 +135,9 @@ const lastEmittedSignature = ref('');
 const expectedMediaCount = computed(() => Math.max(mediaItems.value.length, props.entry?.mediaCount ?? 0));
 const hasJournalContent = computed(() => journalEntry.value.trim().length > 0);
 const enabledStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const resolvedTagLibrary = computed<JournalTag[]>(() => resolveJournalTags(journalTags.value, tagIds.value));
 const visibleTagLibrary = computed<JournalTag[]>(() => (
-  journalTags.value.filter((tag) => tag.enabled || tagIds.value.includes(tag.id))
+  resolvedTagLibrary.value.filter((tag) => tag.enabled || tagIds.value.includes(tag.id))
 ));
 const tagMenuItems = computed(() => visibleTagLibrary.value.map((tag) => ({
   id: tag.id,
@@ -189,7 +191,7 @@ const modalShellClass = computed(() => (
 const corePaneClass = computed(() => 'relative w-full md:w-[26.5rem] md:self-start');
 const coreSurfaceClass = computed(() => (
   panelShellActive.value
-    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-primary-border)]'
+    ? 'relative z-10 overflow-hidden rounded-l-[1.25rem] rounded-r-none bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:shadow-none md:after:pointer-events-none md:after:absolute md:after:bottom-0 md:after:right-0 md:after:top-0 md:after:w-px md:after:bg-[color:var(--app-soft-secondary-bg)]'
     : 'overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl'
 ));
 const coreBodyClass = computed(() => (

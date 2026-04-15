@@ -142,6 +142,30 @@ export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
 export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalPresetSwatch =>
   JOURNAL_PRESET_SWATCH_VALUES.includes(swatch as JournalPresetSwatch);
 
+const titleCaseJournalTagLabel = (value: string) => value
+  .split(' ')
+  .filter(Boolean)
+  .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+  .join(' ');
+
+export const fallbackJournalTagLabel = (tagId: string) => {
+  const normalized = tagId.replace(/[-_]+/g, ' ').trim();
+  return titleCaseJournalTagLabel(normalized) || tagId;
+};
+
+const fallbackJournalTagSwatch = (tagId: string): JournalPresetSwatch => {
+  const hash = Array.from(tagId).reduce((sum, char, index) => sum + char.charCodeAt(0) * (index + 1), 0);
+  return JOURNAL_PRESET_SWATCH_VALUES[hash % JOURNAL_PRESET_SWATCH_VALUES.length] ?? 'blue';
+};
+
+export const buildFallbackJournalTag = (tagId: string): JournalTag => ({
+  id: tagId,
+  label: fallbackJournalTagLabel(tagId),
+  swatch: fallbackJournalTagSwatch(tagId),
+  enabled: true,
+  sortOrder: Number.MAX_SAFE_INTEGER
+});
+
 export const normalizeJournalStatusSelections = (value: unknown): JournalStatusSelections => {
   const parsed = journalStatusSelectionsSchema.safeParse(value ?? {});
   if (!parsed.success) {
@@ -256,6 +280,19 @@ export const mergeJournalDayMetadata = (
 export const getEnabledJournalStatusSeries = (series: JournalStatusSeries[]): JournalStatusSeries[] =>
   cloneJournalStatusSeries(series).filter((item) => item.enabled);
 
+export const resolveJournalTags = (tags: JournalTag[], selectedTagIdsLike?: unknown): JournalTag[] => {
+  const resolved = cloneJournalTags(tags);
+  const existingIds = new Set(resolved.map((tag) => tag.id));
+
+  for (const tagId of normalizeJournalTagIds(selectedTagIdsLike)) {
+    if (existingIds.has(tagId)) continue;
+    resolved.push(buildFallbackJournalTag(tagId));
+    existingIds.add(tagId);
+  }
+
+  return resolved;
+};
+
 export const findJournalStatusOption = (
   series: JournalStatusSeries[],
   seriesId: string,
@@ -290,6 +327,7 @@ export const getJournalMetadataItems = (value: {
     tagIds: value.tagIds
   });
   const selectedTagIds = new Set(metadata.tagIds);
+  const resolvedTags = resolveJournalTags(value.tags, metadata.tagIds);
 
   const statusItems = getEnabledJournalStatusSeries(value.statusSeries)
     .map((series) => {
@@ -307,7 +345,7 @@ export const getJournalMetadataItems = (value: {
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  const tagItems = cloneJournalTags(value.tags)
+  const tagItems = resolvedTags
     .filter((tag) => selectedTagIds.has(tag.id))
     .map((tag) => ({
       id: `tag:${tag.id}`,
