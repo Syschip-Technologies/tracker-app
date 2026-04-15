@@ -3,6 +3,7 @@ import { onClickOutside } from '@vueuse/core';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
+  JOURNAL_PRESET_SWATCH_VALUES,
   findJournalStatusOption,
   getEnabledJournalStatusSeries,
   mergeJournalDayMetadata,
@@ -45,7 +46,7 @@ const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
-const { journalStatusSeries, journalTags } = useUserPreferences();
+const { journalStatusSeries, journalTags, setJournalTags } = useUserPreferences();
 
 type DayMediaItem = {
   id: string;
@@ -151,6 +152,17 @@ const filteredTagMenuItems = computed(() => {
   if (!query) return tagMenuItems.value;
   return tagMenuItems.value.filter((tag) => tag.label.toLowerCase().includes(query));
 });
+const normalizedTagSearch = computed(() => normalizeTagLabel(tagSearch.value));
+const hasExactTagMatch = computed(() => {
+  const search = normalizedTagSearch.value;
+  if (!search) return false;
+  const normalizedId = normalizeTagId(search);
+  return journalTags.value.some((tag) => (
+    normalizeTagLabel(tag.label) === search
+    || normalizeTagId(tag.id) === normalizedId
+  ));
+});
+const canCreateTagFromSearch = computed(() => normalizedTagSearch.value.length > 0 && !hasExactTagMatch.value);
 const panelShellOpen = ref(false);
 const panelLeaving = ref(false);
 const panelShellActive = computed(() => panelShellOpen.value || panelLeaving.value);
@@ -233,11 +245,22 @@ const selectedPanelLabel = computed(() => (
 const syncTagMenuPosition = () => {
   if (!import.meta.client || !tagPickerAnchorEl.value) return;
   const rect = tagPickerAnchorEl.value.getBoundingClientRect();
+  const viewportPadding = 12;
+  const availableBelow = Math.floor(window.innerHeight - rect.bottom - viewportPadding);
+  const availableAbove = Math.floor(rect.top - viewportPadding);
+  const openAbove = availableBelow < 180 && availableAbove > availableBelow;
+  const availableHeight = openAbove ? availableAbove : availableBelow;
+  const maxHeight = Math.max(120, Math.min(320, availableHeight));
   tagMenuStyle.value = {
     position: 'fixed',
     left: `${Math.round(rect.left)}px`,
-    top: `${Math.round(rect.bottom + 4)}px`,
+    top: openAbove
+      ? `${Math.round(rect.top - maxHeight - 4)}px`
+      : `${Math.round(rect.bottom + 4)}px`,
     width: `${Math.round(rect.width)}px`,
+    maxHeight: `${maxHeight}px`,
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
     zIndex: '90'
   };
 };
@@ -430,6 +453,94 @@ const toggleTagSelection = (tagId: string) => {
   scheduleTagMenuPosition();
 };
 
+const normalizeTagLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+
+const normalizeTagId = (value: string) => (
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+);
+
+const buildUniqueTagId = (label: string) => {
+  const existingIds = new Set(journalTags.value.map((tag) => tag.id));
+  const base = normalizeTagId(label) || 'tag';
+  if (!existingIds.has(base)) return base;
+
+  let suffix = 2;
+  while (suffix < 1000) {
+    const candidate = `${base.slice(0, Math.max(1, 48 - String(suffix).length - 1))}-${suffix}`;
+    if (!existingIds.has(candidate)) return candidate;
+    suffix += 1;
+  }
+
+  return `${base.slice(0, 42)}-${Date.now().toString(36).slice(-5)}`.slice(0, 48);
+};
+
+const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'orange', 'lime', 'pink'] as const;
+
+const pickAutoTagSwatch = (label: string): JournalSwatch => {
+  const usage = new Map<JournalSwatch, number>(
+    JOURNAL_PRESET_SWATCH_VALUES.map((swatch) => [swatch, 0])
+  );
+
+  for (const tag of journalTags.value) {
+    if (!usage.has(tag.swatch)) continue;
+    usage.set(tag.swatch, (usage.get(tag.swatch) ?? 0) + 1);
+  }
+
+  const unused = AUTO_TAG_SWATCH_ORDER.find((swatch) => (usage.get(swatch) ?? 0) === 0);
+  if (unused) return unused;
+
+  const lowestUsage = Math.min(...AUTO_TAG_SWATCH_ORDER.map((swatch) => usage.get(swatch) ?? 0));
+  const candidates = AUTO_TAG_SWATCH_ORDER.filter((swatch) => (usage.get(swatch) ?? 0) === lowestUsage);
+  const hash = Array.from(label).reduce((sum, char, index) => sum + char.charCodeAt(0) * (index + 1), 0);
+  return candidates[hash % candidates.length];
+};
+
+const createOrSelectTagFromSearch = () => {
+  const label = normalizedTagSearch.value;
+  if (!label) return false;
+
+  const normalizedId = normalizeTagId(label);
+  const existing = journalTags.value.find((tag) => (
+    normalizeTagLabel(tag.label) === label
+    || normalizeTagId(tag.id) === normalizedId
+  ));
+
+  if (existing) {
+    if (!existing.enabled) {
+      setJournalTags(journalTags.value.map((tag) => (
+        tag.id === existing.id ? { ...tag, enabled: true } : tag
+      )));
+    }
+    if (!tagIds.value.includes(existing.id)) {
+      tagIds.value = [...tagIds.value, existing.id];
+    }
+    tagSearch.value = '';
+    tagPickerOpen.value = true;
+    nextTick(() => syncTagMenuPosition());
+    return true;
+  }
+
+  const sortOrder = journalTags.value.reduce((max, tag) => Math.max(max, tag.sortOrder), -1) + 1;
+  const nextTag: JournalTag = {
+    id: buildUniqueTagId(label),
+    label,
+    swatch: pickAutoTagSwatch(label),
+    enabled: true,
+    sortOrder
+  };
+
+  setJournalTags([...journalTags.value, nextTag]);
+  tagIds.value = [...tagIds.value, nextTag.id];
+  tagSearch.value = '';
+  tagPickerOpen.value = true;
+  nextTick(() => syncTagMenuPosition());
+  return true;
+};
+
 const chooseFirstMatchingTag = () => {
   const first = filteredTagMenuItems.value[0];
   if (!first) return;
@@ -445,6 +556,10 @@ const removeLastTagSelection = () => {
 const handleTagInputKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Enter') {
     event.preventDefault();
+    if (tagSearch.value.trim().length > 0) {
+      createOrSelectTagFromSearch();
+      return;
+    }
     chooseFirstMatchingTag();
     return;
   }
@@ -1462,12 +1577,11 @@ if (import.meta.client) {
                         <div ref="tagPickerAnchorEl" class="relative z-10">
                           <UInput
                             :model-value="tagSearch"
-                            :placeholder="tagMenuItems.length > 0 ? 'Find or choose tags' : 'No tags available yet'"
+                            :placeholder="tagMenuItems.length > 0 ? 'Find or choose tags' : 'Type to add a tag'"
                             color="neutral"
                             variant="outline"
                             size="sm"
                             class="w-full"
-                            :disabled="tagMenuItems.length === 0"
                             :ui="{ base: 'min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] pr-10 shadow-none focus:ring-0 focus-visible:ring-0' }"
                             @focus="tagPickerOpen = true; scheduleTagMenuPosition()"
                             @update:model-value="updateTagSearch(String($event ?? ''))"
@@ -1479,7 +1593,6 @@ if (import.meta.client) {
                             class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-default disabled:cursor-default disabled:opacity-50"
                             :aria-expanded="tagPickerOpen"
                             aria-label="Toggle tag suggestions"
-                            :disabled="tagMenuItems.length === 0"
                             @click="tagPickerOpen = !tagPickerOpen; scheduleTagMenuPosition()"
                           >
                             <UIcon :name="tagPickerOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-4 w-4" />
@@ -1488,12 +1601,12 @@ if (import.meta.client) {
 
                         <Teleport to="body">
                           <div
-                            v-if="tagPickerOpen && tagMenuItems.length > 0"
+                            v-if="tagPickerOpen && (tagMenuItems.length > 0 || canCreateTagFromSearch)"
                             ref="tagPickerMenuEl"
-                            class="overflow-hidden rounded-md bg-default shadow-lg ring ring-default"
+                            class="overflow-y-auto overscroll-contain rounded-md bg-default shadow-lg ring ring-default"
                             :style="tagMenuStyle"
                           >
-                            <div v-if="filteredTagMenuItems.length > 0" class="max-h-40 overflow-y-auto p-1.5">
+                            <div v-if="filteredTagMenuItems.length > 0" class="p-1.5">
                               <button
                                 v-for="tag in filteredTagMenuItems"
                                 :key="tag.id"
@@ -1514,7 +1627,24 @@ if (import.meta.client) {
                                 />
                               </button>
                             </div>
-                            <div v-else class="px-3 py-2 text-sm text-muted">
+                            <div
+                              v-if="canCreateTagFromSearch"
+                              class="border-t border-default/70 p-1.5"
+                            >
+                              <button
+                                type="button"
+                                class="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+                                @mousedown.prevent
+                                @click="createOrSelectTagFromSearch()"
+                              >
+                                <span class="flex min-w-0 items-center gap-2">
+                                  <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(pickAutoTagSwatch(normalizedTagSearch))" />
+                                  <span class="truncate">Add “{{ normalizedTagSearch }}”</span>
+                                </span>
+                                <UIcon name="i-lucide-plus" class="h-4 w-4 text-primary" />
+                              </button>
+                            </div>
+                            <div v-else-if="filteredTagMenuItems.length === 0" class="px-3 py-2 text-sm text-muted">
                               No matching tags.
                             </div>
                           </div>
