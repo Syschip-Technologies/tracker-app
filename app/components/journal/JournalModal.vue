@@ -3,11 +3,11 @@ import { onClickOutside } from '@vueuse/core';
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
-  JOURNAL_PRESET_SWATCH_VALUES,
   findJournalStatusOption,
   getEnabledJournalStatusSeries,
   mergeJournalDayMetadata,
   normalizeJournalDayMetadata,
+  pickAutoJournalTagSwatch,
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
@@ -47,7 +47,7 @@ const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
-const { journalStatusSeries, journalTags, setJournalTags } = useUserPreferences();
+const { journalStatusSeries, journalTags, setJournalTags, persistNow } = useUserPreferences();
 
 type DayMediaItem = {
   id: string;
@@ -480,28 +480,9 @@ const buildUniqueTagId = (label: string) => {
   return `${base.slice(0, 42)}-${Date.now().toString(36).slice(-5)}`.slice(0, 48);
 };
 
-const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'orange', 'lime', 'pink'] as const;
+const pickAutoTagSwatch = (label: string): JournalSwatch => pickAutoJournalTagSwatch(journalTags.value, label);
 
-const pickAutoTagSwatch = (label: string): JournalSwatch => {
-  const usage = new Map<JournalSwatch, number>(
-    JOURNAL_PRESET_SWATCH_VALUES.map((swatch) => [swatch, 0])
-  );
-
-  for (const tag of journalTags.value) {
-    if (!usage.has(tag.swatch)) continue;
-    usage.set(tag.swatch, (usage.get(tag.swatch) ?? 0) + 1);
-  }
-
-  const unused = AUTO_TAG_SWATCH_ORDER.find((swatch) => (usage.get(swatch) ?? 0) === 0);
-  if (unused) return unused;
-
-  const lowestUsage = Math.min(...AUTO_TAG_SWATCH_ORDER.map((swatch) => usage.get(swatch) ?? 0));
-  const candidates = AUTO_TAG_SWATCH_ORDER.filter((swatch) => (usage.get(swatch) ?? 0) === lowestUsage);
-  const hash = Array.from(label).reduce((sum, char, index) => sum + char.charCodeAt(0) * (index + 1), 0);
-  return candidates[hash % candidates.length];
-};
-
-const createOrSelectTagFromSearch = () => {
+const createOrSelectTagFromSearch = async () => {
   const label = normalizedTagSearch.value;
   if (!label) return false;
 
@@ -516,6 +497,7 @@ const createOrSelectTagFromSearch = () => {
       setJournalTags(journalTags.value.map((tag) => (
         tag.id === existing.id ? { ...tag, enabled: true } : tag
       )));
+      void persistNow();
     }
     if (!tagIds.value.includes(existing.id)) {
       tagIds.value = [...tagIds.value, existing.id];
@@ -536,6 +518,7 @@ const createOrSelectTagFromSearch = () => {
   };
 
   setJournalTags([...journalTags.value, nextTag]);
+  void persistNow();
   tagIds.value = [...tagIds.value, nextTag.id];
   tagSearch.value = '';
   tagPickerOpen.value = true;
