@@ -1468,8 +1468,8 @@ onBeforeUnmount(() => {
                         class="w-full"
                         :ui="{
                           base: 'min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
-                          tagsInput: 'min-h-8 px-0 text-sm',
-                          tagsItem: 'border border-default/70 bg-default/90 text-default',
+                          tagsInput: 'min-h-8 w-full px-0 text-sm',
+                          tagsItem: 'hidden',
                           tagsItemText: 'text-[11px] font-medium',
                           tagsItemDelete: 'text-muted hover:text-default',
                           content: 'max-h-72 overflow-y-auto overscroll-contain rounded-md bg-default shadow-lg ring ring-default',
@@ -1510,6 +1510,21 @@ onBeforeUnmount(() => {
                           </span>
                         </template>
                       </UInputMenu>
+
+                      <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="tag in selectedTagItems"
+                          :key="tag.id"
+                          type="button"
+                          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90"
+                          :style="journalSelectedStyle(tag.swatch)"
+                          @click="tagIds = tagIds.filter((value) => value !== tag.id)"
+                        >
+                          <span class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(tag.swatch)" />
+                          <span>{{ tag.label }}</span>
+                          <UIcon name="i-lucide-x" class="h-3 w-3 text-muted" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </section>
