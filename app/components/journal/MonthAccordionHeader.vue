@@ -127,16 +127,16 @@ onBeforeUnmount(() => {
       </button>
 
         <Transition
-          enter-active-class="transition-[opacity,transform] duration-180 ease-out"
-          enter-from-class="translate-y-1 opacity-0"
-          enter-to-class="translate-y-0 opacity-100"
-          leave-active-class="transition-[opacity,transform] duration-140 ease-in"
-          leave-from-class="translate-y-0 opacity-100"
-          leave-to-class="translate-y-1 opacity-0"
+          enter-active-class="transition-opacity duration-220 ease-out"
+          enter-from-class="opacity-0"
+          enter-to-class="opacity-100"
+          leave-active-class="transition-opacity duration-180 ease-in"
+          leave-from-class="opacity-100"
+          leave-to-class="opacity-0"
         >
           <div
             v-if="detailsOpen"
-            class="absolute inset-x-0 top-0 z-[80] flex flex-col will-change-transform"
+            class="absolute inset-x-0 top-0 z-[80] flex flex-col"
           >
             <div class="relative flex items-center justify-center rounded-t-md bg-[color:var(--state-neutral-surface)] py-3 text-center">
               <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">
