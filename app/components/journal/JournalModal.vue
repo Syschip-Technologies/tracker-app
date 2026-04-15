@@ -484,6 +484,16 @@ const createOrSelectTagFromSearch = async (searchValue = tagSearch.value) => {
 
 const handleTagCreate = async (value: string) => {
   await createOrSelectTagFromSearch(value);
+  tagPickerOpen.value = false;
+  tagSearch.value = '';
+};
+
+const handleTagIdsChange = (value: unknown) => {
+  tagIds.value = Array.isArray(value)
+    ? value.map((item) => String(item)).filter(Boolean)
+    : [];
+  tagPickerOpen.value = false;
+  tagSearch.value = '';
 };
 
 const open = computed({
@@ -1383,12 +1393,12 @@ onBeforeUnmount(() => {
                     <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Summary</div>
                     <UTextarea
                       v-model="summary"
-                      placeholder="What defined the day?"
-                      :rows="5"
+                      placeholder="How was your day?"
+                      :rows="2"
                       autoresize
                       autofocus
                       class="w-full"
-                      :ui="{ base: 'min-h-[7.25rem] rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
+                      :ui="{ base: 'rounded-md border-transparent !ring-0 bg-default/95 px-3.5 py-3 text-sm leading-6 shadow-none focus:ring-0 focus-visible:!ring-0' }"
                     />
                   </div>
 
@@ -1413,7 +1423,7 @@ onBeforeUnmount(() => {
                             class="w-full min-w-[8.5rem]"
                             :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
                             :ui="{
-                              base: 'min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
+                              base: 'h-10 min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
                               value: 'truncate text-sm font-medium',
                               item: 'min-h-8',
                               itemLabel: 'flex items-center gap-2 text-sm'
@@ -1452,11 +1462,11 @@ onBeforeUnmount(() => {
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
 
                       <UInputMenu
-                        v-model="tagIds"
+                        :model-value="tagIds"
                         v-model:open="tagPickerOpen"
                         v-model:search-term="tagSearch"
                         :items="tagMenuItems"
-                        :placeholder="tagMenuItems.length > 0 ? 'Find or choose tags' : 'Type to add a tag'"
+                        :placeholder="tagMenuItems.length > 0 ? 'Find or create tags' : 'Type to add a tag'"
                         :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12, position: 'popper' }"
                         :create-item="tagCreateItemConfig"
                         value-key="id"
@@ -1467,8 +1477,8 @@ onBeforeUnmount(() => {
                         size="sm"
                         class="w-full"
                         :ui="{
-                          base: 'min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
-                          tagsInput: 'min-h-8 w-full px-0 text-sm',
+                          base: 'h-10 min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
+                          tagsInput: 'h-full w-full px-0 text-sm',
                           tagsItem: 'hidden',
                           tagsItemText: 'text-[11px] font-medium',
                           tagsItemDelete: 'text-muted hover:text-default',
@@ -1477,6 +1487,7 @@ onBeforeUnmount(() => {
                           itemLabel: 'flex items-center gap-2 text-sm'
                         }"
                         @update:search-term="updateTagSearch(String($event ?? ''))"
+                        @update:model-value="handleTagIdsChange"
                         @create="handleTagCreate"
                       >
                         <template #tags-item-text="{ item }">
