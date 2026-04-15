@@ -115,14 +115,14 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           class="grid grid-cols-[auto_minmax(0,1fr)] justify-center gap-x-2 gap-y-1.5"
           :class="visibleStatusSeries.length === 1 ? 'sm:col-span-2 sm:justify-self-center sm:w-fit sm:max-w-full' : ''"
         >
-          <div class="flex h-full items-center shrink-0 text-[11px] justify-center font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
+          <div class="flex h-full items-center shrink-0 text-[12px] justify-center font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
           <div class="flex min-w-0 flex-wrap gap-1.5">
             <button
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[11px] font-semibold leading-none text-[color:var(--home-journal-status-text)] transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[12px] font-semibold leading-none text-[color:var(--home-journal-status-text)] transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOptionStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
