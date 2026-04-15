@@ -526,6 +526,11 @@ const createOrSelectTagFromSearch = async () => {
   return true;
 };
 
+const handleCreateTagPointerDown = async (event: MouseEvent) => {
+  event.preventDefault();
+  await createOrSelectTagFromSearch();
+};
+
 const chooseFirstMatchingTag = () => {
   const first = filteredTagMenuItems.value[0];
   if (!first) return;
@@ -1619,8 +1624,7 @@ if (import.meta.client) {
                               <button
                                 type="button"
                                 class="flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
-                                @mousedown.prevent
-                                @click="createOrSelectTagFromSearch()"
+                                @mousedown="handleCreateTagPointerDown"
                               >
                                 <span class="flex min-w-0 items-center gap-2">
                                   <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15" :style="journalDotStyle(pickAutoTagSwatch(normalizedTagSearch))" />
