@@ -75,7 +75,6 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
     :ui="{
       root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3 sm:px-6',
-      body: '-my-2 -mx-1'
     }"
   >
     <template #header>
@@ -90,7 +89,7 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
       </button>
     </template>
 
-    <div class="space-y-3.5">
+    <div class="space-y-3">
       <UTextarea
         id="home-summary-input"
         class="w-full"
@@ -105,21 +104,21 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
 
       <div
         v-if="visibleStatusSeries.length > 0"
-        class="grid gap-y-2.5 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
+        class="grid gap-y-2.5 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l-2 sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0 border"
       >
         <div
           v-for="series in visibleStatusSeries"
           :key="series.id"
-          class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5"
+          class="grid grid-cols-[auto_minmax(0,1fr)] justify-center gap-x-2 gap-y-1.5"
         >
-          <div class="pt-1 shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
+          <div class="flex h-full items-center shrink-0 text-[11px] justify-center font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
           <div class="flex min-w-0 flex-wrap gap-1.5">
             <button
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-7 items-center justify-center whitespace-nowrap rounded-full border px-2.5 text-[11px] font-semibold leading-none transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border px-2.5 text-[11px] font-semibold leading-none transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalHoverStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
@@ -129,24 +128,27 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          v-if="journal.mediaCount > 0"
-          class="inline-flex items-center gap-1 rounded-full border border-default/60 bg-default/45 px-2.5 py-1 text-[11px] text-muted"
-        >
-          <UIcon name="i-lucide-image" class="size-3.5" />
-          {{ journal.mediaCount }}
-        </span>
-        <span
-          v-if="journal.hasJournalEntry"
-          class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-default/60 bg-default/45 text-muted"
-          aria-label="Long journal entry saved"
-        >
-          <UIcon name="i-lucide-notebook-pen" class="size-3.5" />
-        </span>
-      </div>
-
       <div class="flex flex-wrap justify-end gap-2">
+        <div
+          v-if="journal.mediaCount > 0 || journal.hasJournalEntry"
+          class="mr-auto flex flex-wrap items-center gap-2"
+        >
+          <span
+            v-if="journal.mediaCount > 0"
+            class="inline-flex h-9 min-w-[3.9rem] items-center justify-center gap-1.5 rounded-full border border-default/60 bg-default/45 px-3 text-xs font-semibold leading-none text-muted"
+          >
+            <UIcon name="i-lucide-image" class="size-3.5" />
+            <span>{{ journal.mediaCount }}</span>
+          </span>
+          <span
+            v-if="journal.hasJournalEntry"
+            class="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-default/60 bg-default/45 px-3 text-xs font-semibold leading-none text-muted"
+            aria-label="Long journal entry saved"
+          >
+            <UIcon name="i-lucide-notebook-pen" class="size-3.5" />
+          </span>
+        </div>
+
         <template v-if="hasSavedCardState">
           <button
             type="button"
