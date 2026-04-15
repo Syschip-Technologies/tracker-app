@@ -105,7 +105,7 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
 
       <div
         v-if="visibleStatusSeries.length > 0"
-        class="grid gap-y-2.5 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l sm:[&>*:nth-child(2n)]:border-default/70 sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
+        class="grid gap-y-2.5 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
       >
         <div
           v-for="series in visibleStatusSeries"
@@ -195,7 +195,7 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg border border-transparent bg-[color:var(--home-panel-input-bg)] px-4 text-xs font-semibold leading-none whitespace-nowrap hover:bg-[color:var(--home-panel-input-bg)] sm:min-w-[6.9rem]"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
