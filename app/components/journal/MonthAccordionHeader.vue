@@ -145,13 +145,16 @@ onBeforeUnmount(() => {
             <div
               v-for="metric in metrics"
               :key="metric.label"
-              class="flex min-w-[7.45rem] flex-1 flex-col items-center justify-center rounded-xl bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-3 gap-1 text-center"
+              class="flex min-w-[7.45rem] flex-1 flex-col items-center justify-center rounded-xl bg-[color:var(--app-soft-primary-bg)] px-2.5 py-3 gap-1 text-center"
             >
-              <div class="flex items-center justify-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.09em] text-muted">
+              <div
+                class="flex items-center justify-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.09em]"
+                style="color: color-mix(in srgb, var(--app-soft-primary-text) 78%, transparent)"
+              >
                 <UIcon :name="metric.icon" class="h-3.5 w-3.5" />
                 <span>{{ metric.label }}</span>
               </div>
-              <div class="mt-1 text-lg font-semibold tracking-tight text-primary">{{ metric.value }}</div>
+              <div class="mt-1 text-lg font-semibold tracking-tight text-[color:var(--app-soft-primary-text)]">{{ metric.value }}</div>
             </div>
           </div>
 
