@@ -63,8 +63,8 @@ const detailsButtonLabel = computed(() => 'Add Details');
 
 const journalHoverStyle = (swatch: JournalSwatch) => ({
   ...journalOutlineStyle(swatch),
-  '--home-journal-status-hover-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 14%, transparent)`,
-  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 52%, transparent)`,
+  '--home-journal-status-hover-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 18%, var(--habit-modal-flat-bg))`,
+  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 58%, var(--ui-border))`,
   '--home-journal-status-hover-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 90%, var(--ui-text))`
 });
 </script>
@@ -103,20 +103,20 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
 
-      <div v-if="visibleStatusSeries.length > 0" class="space-y-2.5">
+      <div v-if="visibleStatusSeries.length > 0" class="flex flex-wrap gap-x-3 gap-y-2.5">
         <div
           v-for="series in visibleStatusSeries"
           :key="series.id"
-          class="space-y-1"
+          class="inline-flex max-w-full flex-nowrap items-center gap-2 rounded-sm"
         >
-          <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
+          <div class="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex flex-nowrap gap-1.5">
             <button
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-7 items-center justify-center rounded-full border px-2.5 text-[11px] font-semibold leading-none transition-colors hover:bg-[var(--home-journal-status-hover-bg)] hover:border-[var(--home-journal-status-hover-border)] hover:text-[var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              class="inline-flex min-h-7 items-center justify-center whitespace-nowrap rounded-full border px-2.5 text-[11px] font-semibold leading-none transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalHoverStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
