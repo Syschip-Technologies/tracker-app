@@ -113,7 +113,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           v-for="series in visibleStatusSeries"
           :key="series.id"
           class="grid grid-cols-[auto_minmax(0,1fr)] justify-center gap-x-2 gap-y-1.5"
-          :class="visibleStatusSeries.length === 1 ? 'sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-[34rem]' : ''"
+          :class="visibleStatusSeries.length === 1 ? 'sm:col-span-2 sm:justify-self-center sm:w-fit sm:max-w-full' : ''"
         >
           <div class="flex h-full items-center shrink-0 text-[11px] justify-center font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
