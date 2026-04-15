@@ -68,7 +68,7 @@ const handleClick = () => {
 </script>
 
 <template>
-  <div class="relative flex pt-8 pb-6 w-vh items-center justify-center">
+  <div class="relative flex h-5 mt-4 w-vh items-center justify-center">
     <button
       v-if="!props.disabled"
       type="button"
@@ -87,12 +87,12 @@ const handleClick = () => {
       :open-delay="110"
       :close-delay="140"
       :content="{ side: 'bottom', align: 'center', sideOffset: -2 }"
-      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none border-none bg-[color:var(--state-neutral-surface)] shadow-lg' }"
+      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none bg-[color:var(--state-neutral-surface)] shadow-none' }"
     >
       <button
         type="button"
-        class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border-0 pt-3 pb-4 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        :class="detailsOpen ? 'rounded-b-none bg-[color:var(--state-neutral-surface)] shadow-lg' : 'hover:bg-[color:var(--state-neutral-fill)]'"
+        class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md pt-3 pb-4 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        :class="detailsOpen ? 'rounded-b-none bg-[color:var(--state-neutral-surface)] shadow-none' : 'hover:bg-[color:var(--state-neutral-fill)]'"
         :aria-label="`Open ${label} details`"
       >
         <span
@@ -111,14 +111,14 @@ const handleClick = () => {
       </button>
 
       <template #content>
-        <div class="flex flex-col px-4 pb-4 pt-4">
-          <div class="flex justify-center gap-1.5">
+        <div class="flex flex-col p-4">
+          <div class="flex justify-center gap-1">
             <div
               v-for="metric in metrics"
               :key="metric.label"
-              class="flex min-w-[7.45rem] flex-1 flex-col items-center justify-center rounded-xl bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-3 text-center"
+              class="flex min-w-[7.45rem] flex-1 flex-col items-center justify-center rounded-xl bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-3 gap-1 text-center"
             >
-              <div class="flex items-center justify-center gap-1 whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.09em] text-muted">
+              <div class="flex items-center justify-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.09em] text-muted">
                 <UIcon :name="metric.icon" class="h-3.5 w-3.5" />
                 <span>{{ metric.label }}</span>
               </div>
@@ -130,15 +130,15 @@ const handleClick = () => {
             <div
               v-for="series in visibleStatusSeries"
               :key="series.id"
-              class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3"
+              class="grid grid-cols-[max-content_minmax(0,1fr)] items-center"
             >
-              <span class="self-center text-[0.9rem] font-semibold tracking-[0.01em] text-default">{{ series.label }}</span>
-              <div class="min-w-0 overflow-x-auto pb-1 pt-px [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <span class="flex px-1 uppercase w-fit self-center text-[14px] tracking-wider font-medium text-muted">{{ series.label}}</span>
+              <div class="flex items-center justify-center py-1 min-w-0 overflow-x-auto[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <div class="flex min-w-max items-center gap-1.5 whitespace-nowrap">
                   <span
                     v-for="option in series.options.filter((option) => option.count > 0)"
                     :key="option.id"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] text-muted"
+                    class="inline-flex font-medium items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] uppercase px-2.5 py-1 text-[11px] tracking-wide text-muted"
                   >
                     <span class="text-default/90">{{ option.label }}</span>
                     <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
@@ -148,7 +148,7 @@ const handleClick = () => {
             </div>
           </div>
 
-          <div v-if="props.overview.topTags.length > 0" class="mt-4 border-t border-[color:var(--home-panel-divider)] pt-4">
+          <div v-if="props.overview.topTags.length > 0" class="mt-4 pt-4">
             <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
               <span class="self-center text-[0.9rem] font-semibold tracking-[0.01em] text-default">Tags</span>
               <div class="min-w-0 overflow-x-auto pb-1 pt-px [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
