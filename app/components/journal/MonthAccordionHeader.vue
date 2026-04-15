@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { JournalSwatch } from '~~/lib/domain/journal';
-import { journalDotStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
+import { journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 type MonthStatusOptionSummary = {
   id: string;
@@ -189,17 +189,16 @@ onBeforeUnmount(() => {
 
               <div v-if="props.overview.topTags.length > 0" class="mt-4 pt-4">
                 <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
-                  <span class="self-center text-[0.9rem] font-semibold tracking-[0.01em] text-default">Tags</span>
-                  <div class="min-w-0 overflow-x-auto pb-1 pt-px [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    <div class="flex min-w-max items-center gap-1.5 whitespace-nowrap">
+                  <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">Tags</span>
+                  <div class="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div class="flex min-w-max items-center gap-1.5 whitespace-nowrap py-0.5">
                       <span
                         v-for="tag in props.overview.topTags"
                         :key="tag.id"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] text-muted"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--home-panel-elevated-bg)] px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
                       >
-                        <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="journalDotStyle(tag.swatch)" />
                         <span class="text-default/90">{{ tag.label }}</span>
-                        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--state-neutral-fill)] px-1.5 text-[10px] font-semibold text-default">{{ tag.count }}</span>
+                        <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(tag.swatch)">{{ tag.count }}</span>
                       </span>
                     </div>
                   </div>
