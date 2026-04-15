@@ -6,7 +6,7 @@ const props = withDefaults(defineProps<{
   items: JournalMetadataItem[];
   maxVisible?: number;
 }>(), {
-  maxVisible: 4
+  maxVisible: 5
 });
 
 const visibleItems = computed(() => props.items.slice(0, props.maxVisible));
@@ -27,10 +27,12 @@ const metadataDotStyle = (item: JournalMetadataItem) => ({
       :text="item.label"
       :content="{ side: 'top' }"
     >
-      <span
-        class="inline-flex size-2.5 shrink-0 self-center rounded-full border align-middle shadow-sm"
-        :style="metadataDotStyle(item)"
-      />
+      <span class="inline-flex h-4.5 shrink-0 items-center justify-center">
+        <span
+          class="inline-flex size-2.5 shrink-0 rounded-full border shadow-sm"
+          :style="metadataDotStyle(item)"
+        />
+      </span>
     </UTooltip>
 
     <UTooltip
@@ -38,7 +40,7 @@ const metadataDotStyle = (item: JournalMetadataItem) => ({
       :text="overflowLabel"
       :content="{ side: 'top', align: 'end' }"
     >
-      <span class="inline-flex h-4.5 min-w-4.5 shrink-0 self-center items-center justify-center rounded-full border border-default/70 px-1 align-middle text-[9px] font-semibold leading-none text-muted">
+      <span class="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full border border-default/70 px-1 text-[9px] font-semibold leading-none text-muted">
         +{{ hiddenItems.length }}
       </span>
     </UTooltip>
