@@ -2,7 +2,7 @@
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal';
 import { deriveLegacyColorFromStatusSelections } from '~~/lib/domain/journal';
-import { journalOutlineStyle, journalSelectedStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
+import { journalSelectedStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 const props = defineProps<{
   journal: HomeJournalCardModel;
@@ -61,10 +61,12 @@ const handleStatusClick = (seriesId: string, optionId: string) => {
 
 const detailsButtonLabel = computed(() => 'Add Details');
 
-const journalHoverStyle = (swatch: JournalSwatch) => ({
-  ...journalOutlineStyle(swatch),
+const journalOptionStyle = (swatch: JournalSwatch) => ({
+  '--home-journal-status-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 8%, transparent)`,
+  '--home-journal-status-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 40%, transparent)`,
+  '--home-journal-status-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 78%, var(--ui-text))`,
   '--home-journal-status-hover-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 24%, var(--home-panel-input-bg))`,
-  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 48%, var(--home-panel-input-bg))`,
+  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 56%, var(--ui-border))`,
   '--home-journal-status-hover-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 90%, var(--ui-text))`
 });
 </script>
@@ -118,8 +120,8 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border px-2.5 text-[11px] font-semibold leading-none transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalHoverStyle(option.swatch)"
+              class="inline-flex min-h-6 items-center justify-center whitespace-nowrap rounded-sm border border-[color:var(--home-journal-status-border)] bg-[color:var(--home-journal-status-bg)] px-2.5 text-[11px] font-semibold leading-none text-[color:var(--home-journal-status-text)] transition-colors hover:bg-[color:var(--home-journal-status-hover-bg)] hover:border-[color:var(--home-journal-status-hover-border)] hover:text-[color:var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOptionStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
               {{ option.label }}
@@ -198,6 +200,7 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
           variant="ghost"
           size="sm"
           class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg border-0 bg-[color:var(--home-panel-input-bg)] px-4 text-xs font-semibold leading-none whitespace-nowrap shadow-none hover:bg-[color:color-mix(in_srgb,var(--home-panel-input-bg)_78%,var(--ui-border)_22%)] sm:min-w-[6.9rem]"
+          :ui="{ base: 'border-0 ring-0 shadow-none outline-none focus:outline-none focus-visible:ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
