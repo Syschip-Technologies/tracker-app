@@ -8,6 +8,7 @@ import {
   type StorySectionMode,
   type StoryTimelineSection
 } from '~~/lib/domain/storySpineLayout';
+import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import {
   buildStoryRibbonModel,
   type StoryRibbonDateAnchor
@@ -22,6 +23,7 @@ type TimelineEntry =
     phaseStarts: StoryPhase[];
     sectionKey: string;
     sectionLabel: string;
+    spacerBefore: number;
     top: number;
     height: number;
     centerY: number;
@@ -33,6 +35,7 @@ type TimelineEntry =
     phaseStarts: StoryPhase[];
     sectionKey: string;
     sectionLabel: string;
+    spacerBefore: number;
     top: number;
     height: number;
     centerY: number;
@@ -74,6 +77,8 @@ const MARKER_ROW_HEIGHT = 92;
 const SECTION_HEADER_HEIGHT = 60;
 const ROW_GAP = 32;
 const SECTION_GAP = 30;
+const SECTION_BODY_EDGE_INSET = 18;
+const MIN_SECTION_BODY_HEIGHT = 168;
 const colorFallbackByKey: Record<string, string> = {
   blue: '#3b82f6',
   rose: '#f43f5e',
@@ -136,6 +141,14 @@ const sectionByDate = (dateKey: string) => {
   return sections.value.find((section) => dateKey >= section.startDate && dateKey <= section.endDate) ?? null;
 };
 
+const dateFractionWithinSection = (section: StoryTimelineSection, dateKey: string) => {
+  const startMs = parseDateKeyToUTC(section.startDate).getTime();
+  const endMs = parseDateKeyToUTC(section.endDate).getTime();
+  const targetMs = parseDateKeyToUTC(dateKey).getTime();
+  const span = Math.max(1, endMs - startMs);
+  return Math.min(1, Math.max(0, (endMs - targetMs) / span));
+};
+
 const groupedRows = computed(() => {
   const baseRows = buildStoryTimelineRows({
     events: props.events ?? [],
@@ -164,36 +177,27 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     const isExpanded = !collapsedSections.value[section.key];
     const sourceRows = groupedRows.value.get(section.key) ?? [];
     const rows: TimelineEntry[] = [];
+    const bodyTop = cursor + SECTION_HEADER_HEIGHT;
 
     if (isExpanded) {
+      const draftRows: Array<Omit<TimelineEntry, 'top' | 'centerY'>> = [];
+
       for (const row of sourceRows) {
         if (row.events.length === 0) {
-          const height = MARKER_ROW_HEIGHT;
-          const top = cursor + SECTION_HEADER_HEIGHT + rows.reduce((sum, item, idx) => {
-            const gap = idx === 0 ? 0 : ROW_GAP;
-            return sum + gap + item.height;
-          }, 0);
-          rows.push({
+          draftRows.push({
             id: `marker-${section.key}-${row.dateKey}`,
             kind: 'marker',
             dateKey: row.dateKey,
             phaseStarts: row.phaseStarts,
             sectionKey: section.key,
             sectionLabel: section.label,
-            top,
-            height,
-            centerY: top + (height / 2)
+            height: MARKER_ROW_HEIGHT
           });
           continue;
         }
 
         row.events.forEach((event, eventIndex) => {
-          const height = EVENT_ROW_HEIGHT;
-          const top = cursor + SECTION_HEADER_HEIGHT + rows.reduce((sum, item, idx) => {
-            const gap = idx === 0 ? 0 : ROW_GAP;
-            return sum + gap + item.height;
-          }, 0);
-          rows.push({
+          draftRows.push({
             id: `event-${event.id}`,
             kind: 'event',
             dateKey: row.dateKey,
@@ -201,18 +205,46 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
             phaseStarts: eventIndex === 0 ? row.phaseStarts : [],
             sectionKey: section.key,
             sectionLabel: section.label,
-            top,
-            height,
-            centerY: top + (height / 2)
+            height: EVENT_ROW_HEIGHT
           });
         });
       }
+
+      const packedHeight = draftRows.reduce((sum, row, index) => sum + row.height + (index === 0 ? 0 : ROW_GAP), 0);
+      const bodyHeight = draftRows.length ? Math.max(MIN_SECTION_BODY_HEIGHT, packedHeight) : 0;
+      const bodyBottom = bodyTop + bodyHeight;
+      const axisSpan = Math.max(16, bodyHeight - (SECTION_BODY_EDGE_INSET * 2));
+      const remainingHeights = draftRows.map((_, index) => {
+        return draftRows.slice(index).reduce((sum, row, remainingIndex) => {
+          return sum + row.height + (remainingIndex === 0 ? 0 : ROW_GAP);
+        }, 0);
+      });
+
+      let minTop = bodyTop;
+      let flowCursor = bodyTop;
+      draftRows.forEach((row, index) => {
+        const desiredCenterY = bodyTop + SECTION_BODY_EDGE_INSET + (dateFractionWithinSection(section, row.dateKey) * axisSpan);
+        const desiredTop = desiredCenterY - (row.height / 2);
+        const maxTop = bodyBottom - remainingHeights[index]!;
+        const top = Math.max(minTop, Math.min(desiredTop, maxTop));
+        rows.push({
+          ...row,
+          spacerBefore: Math.max(0, top - flowCursor),
+          top,
+          centerY: top + (row.height / 2)
+        });
+        minTop = top + row.height + ROW_GAP;
+        flowCursor = top + row.height;
+      });
     }
 
     const bodyHeight = rows.length === 0
       ? 0
-      : rows.reduce((sum, row, idx) => sum + row.height + (idx === 0 ? 0 : ROW_GAP), 0);
-    const end = cursor + SECTION_HEADER_HEIGHT + bodyHeight;
+      : Math.max(
+        MIN_SECTION_BODY_HEIGHT,
+        rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop
+      );
+    const end = bodyTop + bodyHeight;
 
     layouts.push({
       section,
@@ -220,7 +252,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       top: cursor,
       headerTop: cursor,
       headerHeight: SECTION_HEADER_HEIGHT,
-      bodyTop: cursor + SECTION_HEADER_HEIGHT,
+      bodyTop,
       bodyHeight,
       end,
       isExpanded
@@ -254,8 +286,10 @@ const eventCardWidthPx = computed(() => Math.max(240, Math.min(380, Math.round((
 const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   const anchors: StoryRibbonDateAnchor[] = [];
   sectionLayouts.value.forEach((layout) => {
-    const topY = layout.bodyTop + 10;
-    const bottomY = Math.max(topY + 16, layout.end - 10);
+    const topY = layout.bodyHeight > 0 ? layout.bodyTop + SECTION_BODY_EDGE_INSET : layout.bodyTop + 10;
+    const bottomY = layout.bodyHeight > 0
+      ? Math.max(topY + 16, layout.end - SECTION_BODY_EDGE_INSET)
+      : Math.max(topY + 16, layout.end - 10);
     anchors.push({
       id: `section-top-${layout.section.key}`,
       dateKey: layout.section.endDate,
@@ -265,13 +299,6 @@ const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
       id: `section-bottom-${layout.section.key}`,
       dateKey: layout.section.startDate,
       y: bottomY
-    });
-    layout.rows.forEach((entry) => {
-      anchors.push({
-        id: `entry-${entry.id}`,
-        dateKey: entry.dateKey,
-        y: entry.centerY
-      });
     });
   });
   return anchors;
@@ -476,13 +503,16 @@ const baseRailD = computed(() => {
           <div class="h-px flex-1 bg-white/8" />
         </button>
 
-        <div v-if="layout.isExpanded" class="mt-1 space-y-6">
+        <div v-if="layout.isExpanded" class="mt-1">
           <div
             v-for="entry in layout.rows"
             :key="entry.id"
             class="relative"
             :class="entry.kind === 'event' ? 'py-6' : 'py-2'"
-            :style="entry.kind === 'event' ? { minHeight: `${EVENT_ROW_HEIGHT}px` } : undefined"
+            :style="{
+              marginTop: `${entry.spacerBefore}px`,
+              minHeight: `${entry.height}px`
+            }"
           >
             <div
               v-if="entry.phaseStarts.length"
