@@ -187,7 +187,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div v-if="props.overview.topTags.length > 0" class="mt-4 pt-4">
+              <div v-if="props.overview.topTags.length > 0" class="pt-4">
                 <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
                   <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">Tags</span>
                   <div class="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
-import type { JournalStatusSelections, JournalStatusSeries } from '~~/lib/domain/journal';
+import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal';
 import { deriveLegacyColorFromStatusSelections } from '~~/lib/domain/journal';
-import { journalOutlineStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
+import { journalOutlineStyle, journalSelectedStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 const props = defineProps<{
   journal: HomeJournalCardModel;
@@ -59,14 +59,21 @@ const handleStatusClick = (seriesId: string, optionId: string) => {
   emit('selectStatus', seriesId, props.draftStatusSelections[seriesId] === optionId ? null : optionId);
 };
 
-const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? `More ${props.hiddenStatusSeriesCount}` : 'Open');
+const detailsButtonLabel = computed(() => 'Add Details');
+
+const journalHoverStyle = (swatch: JournalSwatch) => ({
+  ...journalOutlineStyle(swatch),
+  '--home-journal-status-hover-bg': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 14%, transparent)`,
+  '--home-journal-status-hover-border': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 52%, transparent)`,
+  '--home-journal-status-hover-text': `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 90%, var(--ui-text))`
+});
 </script>
 
 <template>
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-xl border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3 sm:px-6',
       body: '-my-2 -mx-1'
     }"
@@ -109,8 +116,8 @@ const detailsButtonLabel = computed(() => props.hiddenStatusSeriesCount > 0 ? `M
               v-for="option in series.options"
               :key="option.id"
               type="button"
-              class="inline-flex min-h-7 items-center justify-center rounded-full border px-2.5 text-[11px] font-semibold leading-none transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalOutlineStyle(option.swatch)"
+              class="inline-flex min-h-7 items-center justify-center rounded-full border px-2.5 text-[11px] font-semibold leading-none transition-colors hover:bg-[var(--home-journal-status-hover-bg)] hover:border-[var(--home-journal-status-hover-border)] hover:text-[var(--home-journal-status-hover-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              :style="draftStatusSelections[series.id] === option.id ? journalSelectedStyle(option.swatch) : journalHoverStyle(option.swatch)"
               @click="handleStatusClick(series.id, option.id)"
             >
               {{ option.label }}
