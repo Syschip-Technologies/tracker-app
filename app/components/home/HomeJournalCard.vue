@@ -77,6 +77,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
     :ui="{
       root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3 sm:px-6',
+      body: '-mt-0'
     }"
   >
     <template #header>
@@ -91,7 +92,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
       </button>
     </template>
 
-    <div class="space-y-3">
+    <div class="space-y-6">
       <UTextarea
         id="home-summary-input"
         class="w-full"
@@ -106,7 +107,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
 
       <div
         v-if="visibleStatusSeries.length > 0"
-        class="grid gap-y-2.5 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l-2 sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0 border"
+        class="grid gap-y-3 px-1 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l-2 sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
       >
         <div
           v-for="series in visibleStatusSeries"
@@ -199,8 +200,8 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           color="neutral"
           variant="ghost"
           size="sm"
-          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg border-0 bg-[color:var(--home-panel-input-bg)] px-4 text-xs font-semibold leading-none whitespace-nowrap shadow-none hover:bg-[color:color-mix(in_srgb,var(--home-panel-input-bg)_78%,var(--ui-border)_22%)] sm:min-w-[6.9rem]"
-          :ui="{ base: 'border-0 ring-0 shadow-none outline-none focus:outline-none focus-visible:ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
+          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg bg-[color:var(--home-panel-input-bg)] px-4 text-xs font-semibold leading-none whitespace-nowrap text-default shadow-none hover:bg-[color:color-mix(in_srgb,var(--home-panel-input-bg)_78%,var(--ui-border)_22%)] sm:min-w-[6.9rem]"
+          :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"
           @click="emit('openDetails')"
