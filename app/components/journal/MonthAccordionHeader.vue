@@ -87,7 +87,7 @@ const handleClick = () => {
       :open-delay="110"
       :close-delay="140"
       :content="{ side: 'bottom', align: 'center', sideOffset: -2 }"
-      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none bg-[color:var(--state-neutral-surface)] shadow-none' }"
+      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none !bg-transparent !ring-0 !shadow-none p-0' }"
     >
       <button
         type="button"
@@ -111,7 +111,7 @@ const handleClick = () => {
       </button>
 
       <template #content>
-        <div class="flex flex-col p-4">
+        <div class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
           <div class="flex justify-center gap-1">
             <div
               v-for="metric in metrics"
