@@ -103,15 +103,18 @@ const journalHoverStyle = (swatch: JournalSwatch) => ({
         @keydown.enter.meta.prevent="canSaveQuickEntry && emit('save')"
       />
 
-      <div v-if="visibleStatusSeries.length > 0" class="flex flex-wrap gap-x-3 gap-y-2.5">
+      <div
+        v-if="visibleStatusSeries.length > 0"
+        class="grid gap-y-2.5 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l sm:[&>*:nth-child(2n)]:border-default/70 sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
+      >
         <div
           v-for="series in visibleStatusSeries"
           :key="series.id"
-          class="inline-flex max-w-full flex-nowrap items-center gap-2 rounded-sm"
+          class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5"
         >
-          <div class="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
+          <div class="pt-1 shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
-          <div class="flex flex-nowrap gap-1.5">
+          <div class="flex min-w-0 flex-wrap gap-1.5">
             <button
               v-for="option in series.options"
               :key="option.id"
