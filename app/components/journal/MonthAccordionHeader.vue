@@ -45,6 +45,7 @@ const emit = defineEmits<{
 }>();
 
 const detailsOpen = ref(false);
+let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const metrics = computed(() => ([
   { label: 'Entries', value: props.overview.capturedDays, icon: 'i-lucide-calendar-heart' },
@@ -65,6 +66,30 @@ const handleClick = () => {
   }
   emit('toggle');
 };
+
+const openDetails = () => {
+  if (closeTimer) {
+    clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+  detailsOpen.value = true;
+};
+
+const closeDetails = () => {
+  if (closeTimer) {
+    clearTimeout(closeTimer);
+  }
+  closeTimer = setTimeout(() => {
+    detailsOpen.value = false;
+    closeTimer = null;
+  }, 90);
+};
+
+onBeforeUnmount(() => {
+  if (closeTimer) {
+    clearTimeout(closeTimer);
+  }
+});
 </script>
 
 <template>
@@ -80,18 +105,16 @@ const handleClick = () => {
     </button>
     <span v-else aria-hidden="true" class="absolute left-0 block h-8 w-8" />
 
-    <UPopover
+    <div
       v-if="!isEmpty"
-      v-model:open="detailsOpen"
-      mode="hover"
-      :open-delay="110"
-      :close-delay="140"
-      :content="{ side: 'bottom', align: 'center', sideOffset: -2 }"
-      :ui="{ content: 'z-20 w-[min(24.5rem,calc(100vw-1rem))] overflow-hidden rounded-b-md rounded-t-none !bg-transparent !ring-0 !shadow-none p-0 data-[state=open]:animate-none data-[state=closed]:animate-none' }"
+      class="absolute left-1/2 top-1/2 z-20 w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2"
+      @mouseenter="openDetails"
+      @mouseleave="closeDetails"
     >
       <button
         type="button"
-        class="group/title absolute left-1/2 top-1/2 inline-flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md bg-[color:var(--state-neutral-surface)] pt-3 pb-4 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="group/title relative inline-flex w-full items-center justify-center rounded-md bg-[color:var(--state-neutral-surface)] pt-3 pb-4 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        :class="detailsOpen ? 'rounded-b-none' : ''"
         :aria-label="`Open ${label} details`"
       >
         <span
@@ -102,11 +125,14 @@ const handleClick = () => {
         >
           {{ label }}
         </span>
+        <span
+          v-if="detailsOpen"
+          aria-hidden="true"
+          class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
+        />
       </button>
 
-      <template #content>
-        <div class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
-          <div aria-hidden="true" class="mb-4 h-px bg-[color:var(--home-panel-divider)]" />
+        <div v-show="detailsOpen" class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
           <div class="flex justify-center gap-1">
             <div
               v-for="metric in metrics"
@@ -162,8 +188,7 @@ const handleClick = () => {
             </div>
           </div>
         </div>
-      </template>
-    </UPopover>
+    </div>
     <div v-else class="min-w-0">
       <span class="block truncate text-center text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85" :class="[props.isEmpty ? 'text-muted' : '']">
         {{ label }}
