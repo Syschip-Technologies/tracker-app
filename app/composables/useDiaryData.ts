@@ -1,9 +1,9 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
 import {
-  buildFallbackJournalTag,
   cloneJournalTags,
   mergeJournalDayMetadata,
-  normalizeJournalTagIds
+  normalizeJournalTagIds,
+  pickAutoJournalTagSwatch
 } from '~~/lib/domain/journal';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
@@ -77,7 +77,10 @@ export function useJournalData() {
     const nextTags = [...currentTags];
     for (const tagId of missingIds) {
       nextTags.push({
-        ...buildFallbackJournalTag(tagId),
+        id: tagId,
+        label: tagId.replace(/[-_]+/g, ' ').trim().replace(/\b\w/g, (char) => char.toUpperCase()) || tagId,
+        swatch: pickAutoJournalTagSwatch(nextTags, tagId),
+        enabled: true,
         sortOrder: nextTags.length
       });
     }

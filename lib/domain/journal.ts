@@ -142,6 +142,8 @@ export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
 export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalPresetSwatch =>
   JOURNAL_PRESET_SWATCH_VALUES.includes(swatch as JournalPresetSwatch);
 
+export const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'orange', 'lime', 'pink'] as const;
+
 const titleCaseJournalTagLabel = (value: string) => value
   .split(' ')
   .filter(Boolean)
@@ -165,6 +167,28 @@ export const buildFallbackJournalTag = (tagId: string): JournalTag => ({
   enabled: true,
   sortOrder: Number.MAX_SAFE_INTEGER
 });
+
+export const pickAutoJournalTagSwatch = (
+  tags: Array<Pick<JournalTag, 'id' | 'swatch'>>,
+  seed = ''
+): JournalSwatch => {
+  const usage = new Map<JournalSwatch, number>(
+    JOURNAL_PRESET_SWATCH_VALUES.map((swatch) => [swatch, 0])
+  );
+
+  for (const tag of tags) {
+    if (!usage.has(tag.swatch)) continue;
+    usage.set(tag.swatch, (usage.get(tag.swatch) ?? 0) + 1);
+  }
+
+  const unused = AUTO_TAG_SWATCH_ORDER.find((swatch) => (usage.get(swatch) ?? 0) === 0);
+  if (unused) return unused;
+
+  const lowestUsage = Math.min(...AUTO_TAG_SWATCH_ORDER.map((swatch) => usage.get(swatch) ?? 0));
+  const candidates = AUTO_TAG_SWATCH_ORDER.filter((swatch) => (usage.get(swatch) ?? 0) === lowestUsage);
+  const hash = Array.from(seed).reduce((sum, char, index) => sum + char.charCodeAt(0) * (index + 1), 0);
+  return candidates[hash % candidates.length] ?? 'blue';
+};
 
 export const normalizeJournalStatusSelections = (value: unknown): JournalStatusSelections => {
   const parsed = journalStatusSelectionsSchema.safeParse(value ?? {});
