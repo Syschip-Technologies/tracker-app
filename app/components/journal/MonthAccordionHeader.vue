@@ -107,13 +107,13 @@ onBeforeUnmount(() => {
 
     <div
       v-if="!isEmpty"
-      class="relative z-[70] flex items-center justify-center"
+      class="relative z-[70] flex w-[min(24.5rem,calc(100vw-1rem))] items-center justify-center"
       @mouseenter="openDetails"
       @mouseleave="closeDetails"
     >
       <button
         type="button"
-        class="group/title relative inline-flex items-center justify-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        class="group/title relative inline-flex w-full items-center justify-center pt-3 pb-4 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         :aria-label="`Open ${label} details`"
       >
         <span
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
 
         <div
           v-show="detailsOpen"
-          class="absolute left-1/2 top-1/2 z-[80] flex w-[min(24.5rem,calc(100vw-1rem))] -translate-x-1/2 -translate-y-1/2 flex-col"
+          class="absolute inset-x-0 top-0 z-[80] flex flex-col"
         >
           <div class="relative flex items-center justify-center rounded-t-md bg-[color:var(--state-neutral-surface)] pt-3 pb-4 text-center">
             <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">
