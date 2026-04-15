@@ -559,8 +559,16 @@ export function useJournalData() {
         const responsePayload = res as { data?: unknown; _data?: unknown } | null | undefined;
         const saved = responsePayload?.data ?? responsePayload?._data ?? null;
         if (saved && typeof saved === 'object') {
-          applyDay(saved as DayEntry, (saved as DayEntry).date);
-          ensureKnownJournalTags([saved as DayEntry]);
+          const savedEntry = saved as DayEntry;
+          const mergedSavedEntry: DayEntry = {
+            ...optimisticEntry,
+            ...savedEntry,
+            mediaCount: savedEntry.mediaCount ?? optimisticEntry.mediaCount ?? 0,
+            mediaThumbUrl: savedEntry.mediaThumbUrl ?? optimisticEntry.mediaThumbUrl ?? null,
+            mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null
+          };
+          applyDay(mergedSavedEntry, mergedSavedEntry.date);
+          ensureKnownJournalTags([mergedSavedEntry]);
         } else if (hasContent) {
           applyDay(optimisticEntry, dateKey);
         } else {
