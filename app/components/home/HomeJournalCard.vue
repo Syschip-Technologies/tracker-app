@@ -107,12 +107,13 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
 
       <div
         v-if="visibleStatusSeries.length > 0"
-        class="grid gap-y-3 px-1 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l-2 sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
+        class="grid gap-y-4 px-1 sm:grid-cols-2 sm:gap-x-0 sm:[&>*]:min-w-0 sm:[&>*]:pr-4 sm:[&>*:nth-child(2n)]:border-l-2 sm:[&>*:nth-child(2n)]:border-[color:var(--home-panel-input-bg)] sm:[&>*:nth-child(2n)]:pl-4 sm:[&>*:nth-child(2n)]:pr-0"
       >
         <div
           v-for="series in visibleStatusSeries"
           :key="series.id"
           class="grid grid-cols-[auto_minmax(0,1fr)] justify-center gap-x-2 gap-y-1.5"
+          :class="visibleStatusSeries.length === 1 ? 'sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-[34rem]' : ''"
         >
           <div class="flex h-full items-center shrink-0 text-[11px] justify-center font-semibold uppercase tracking-[0.12em] text-muted">{{ series.label }}</div>
 
