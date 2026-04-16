@@ -450,7 +450,7 @@ async function tryDemo() {
               :class="[
                 'flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
                 activeTab === index
-                  ? 'bg-[color:var(--ui-selected-soft-bg)] text-[color:var(--ui-selected-soft-text)] shadow-[var(--ui-selected-soft-shadow)]'
+                  ? 'bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-none'
                   : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
               ]"
               @click="activeTab = index"

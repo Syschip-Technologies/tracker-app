@@ -458,11 +458,23 @@ export function getHomeHabitStatusSummary(
   });
 
   if (direction === 'at-most') {
+    const atMostWithinLimitWithReports = (
+      currentStatus.required != null
+      && currentStatus.hasReports
+      && currentStatus.actual <= currentStatus.required
+    );
+    const atMostWindowCanBeCompletedNow = atMostWithinLimitWithReports && isLastSchedulableDay;
+
     if (currentStatus.required != null && currentStatus.actual > currentStatus.required) {
       return makeSummary('behind-goal', 'Over limit', 'error', 'behind');
     }
     if (dueToday) {
       return makeSummary('not-logged-today', 'Due today', 'warning', 'due-today');
+    }
+    // At-most windows should only show completed on their last schedulable day.
+    // Earlier in the window, keep progress as in-progress even if currently under cap.
+    if (atMostWindowCanBeCompletedNow) {
+      return makeSummary('completed', 'Completed', 'success', 'completed');
     }
     if (decision.successDecided) {
       return makeSummary('completed', 'Completed', 'success', 'completed');

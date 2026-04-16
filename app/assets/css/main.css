@@ -490,7 +490,7 @@
   --habit-tile-active-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
   --habit-ring-track: color-mix(in srgb, var(--ui-border) 55%, transparent);
   --habit-history-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
-  --habit-chart-neutral-bar: var(--habit-tile-neutral-bg);
+  --habit-chart-neutral-bar: color-mix(in srgb, var(--ui-color-neutral-300) 28%, var(--habit-tile-neutral-bg));
   --habit-action-bg: color-mix(in srgb, var(--ui-primary) 70%, black 34%);
   --habit-action-hover-bg: color-mix(in srgb, var(--ui-primary) 74%, black 30%);
   --habit-action-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 20%, transparent);
@@ -749,11 +749,16 @@ body {
   font-feature-settings: "liga", "kern";
   background: var(--ui-bg);
   color: var(--ui-text);
+  scrollbar-gutter: stable;
 }
 
 :is(html, #__nuxt) {
   background: var(--ui-bg);
   color: var(--ui-text);
+}
+
+html {
+  scrollbar-gutter: stable;
 }
 
 :is(h1, h2, h3, h4, h5, h6) {
