@@ -20,7 +20,7 @@ const metadataDotStyle = (item: JournalMetadataItem) => ({
 </script>
 
 <template>
-  <div v-if="items.length > 0" class="flex h-4 flex-row-reverse items-center gap-1 leading-none">
+  <div v-if="items.length > 0" class="flex h-4 flex-row-reverse items-center gap-1.5 leading-none">
     <span
       v-for="item in visibleItems"
       :key="item.id"
