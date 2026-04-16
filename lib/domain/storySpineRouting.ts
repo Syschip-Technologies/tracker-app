@@ -115,6 +115,7 @@ const TRANSITION_COMPACT_MIN_PX = 4;
 const STABLE_CLUSTER_OVERLAP_PX = BAND_THICKNESS_PX * 1.1;
 const PATH_JOIN_OVERLAP_PX = 0.9;
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
+const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -830,7 +831,10 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, endCa
   if (points.length < 2) return '';
   const capInsetPx = BAND_THICKNESS_PX / 2;
   const totalLen = centerlineLength(points);
-  const startInset = roundStart ? Math.min(capInsetPx, totalLen * 0.45) : 0;
+  // Very short stable runs (common with proportional date mapping) cannot host a clean
+  // rounded start cap and create wing-like artifacts at overlap handoffs.
+  const canRoundStart = roundStart && totalLen >= (BAND_THICKNESS_PX * 0.85);
+  const startInset = canRoundStart ? Math.min(capInsetPx, totalLen * 0.45) : 0;
   const roundEnd = endCapMode !== 'none' && endCapMode !== 'flat';
   const endCapInset = endCapMode === 'full' ? capInsetPx : BAND_THICKNESS_PX;
   const endInset = roundEnd ? Math.min(endCapInset, Math.max(0, totalLen - startInset) * 0.45) : 0;
@@ -863,7 +867,7 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, endCa
     parts.push(`L ${endRight.x} ${endRight.y}`);
   }
   appendSmoothEdge(parts, [...right].reverse(), false);
-  if (roundStart) {
+  if (canRoundStart) {
     appendRoundCapSymmetric(parts, start, { from: 'right-to-left', direction: -1 });
   } else {
     parts.push(`L ${left[0]!.x} ${left[0]!.y}`);
@@ -1372,34 +1376,64 @@ export function buildStoryRibbonModel(params: {
     let segmentIndex = 0;
     runs.forEach((run) => {
       const overlappingClusters = clusters.filter((cluster) => cluster.renderEndY > run.startY + 0.01 && cluster.renderStartY < run.endY - 0.01);
-      const stableRanges: Array<{ startY: number; endY: number; roundStart: boolean; roundEnd: boolean }> = [];
+      const stableRanges: Array<{
+        startY: number;
+        endY: number;
+        roundStart: boolean;
+        roundEnd: boolean;
+        touchesPrevCluster: boolean;
+        touchesNextCluster: boolean;
+        sampleStartSliceIndex: number;
+        sampleEndSliceIndex: number;
+      }> = [];
       let cursor = run.startY;
-      overlappingClusters.forEach((cluster) => {
+      let currentSliceStartIndex = run.startSliceIndex;
+      overlappingClusters.forEach((cluster, clusterIndex) => {
         const stableEnd = Math.min(run.endY, cluster.renderStartY + PATH_JOIN_OVERLAP_PX);
-        if (stableEnd > cursor + 0.01) {
+        // Stable segments should only sample slices on their own side of the cluster seam.
+        // Otherwise the seam-side points inherit the neighboring transition state and create
+        // false elbows/caps just outside the cluster.
+        const sampleEndSliceIndex = Math.min(run.endSliceIndex, cluster.startSliceIndex);
+        if (stableEnd > cursor + 0.01 && sampleEndSliceIndex >= currentSliceStartIndex) {
           stableRanges.push({
             startY: cursor,
             endY: stableEnd,
             roundStart: Math.abs(cursor - run.startY) <= 0.01,
-            roundEnd: false
+            roundEnd: false,
+            touchesPrevCluster: clusterIndex > 0,
+            touchesNextCluster: true,
+            sampleStartSliceIndex: currentSliceStartIndex,
+            sampleEndSliceIndex
           });
         }
         cursor = Math.max(cursor, cluster.renderEndY - PATH_JOIN_OVERLAP_PX);
+        currentSliceStartIndex = Math.max(currentSliceStartIndex, cluster.endSliceIndex);
       });
-      if (cursor < run.endY - 0.01) {
+      if (cursor < run.endY - 0.01 && currentSliceStartIndex <= run.endSliceIndex) {
         stableRanges.push({
           startY: cursor,
           endY: run.endY,
           roundStart: Math.abs(cursor - run.startY) <= 0.01,
-          roundEnd: true
+          roundEnd: true,
+          touchesPrevCluster: overlappingClusters.length > 0,
+          touchesNextCluster: false,
+          sampleStartSliceIndex: currentSliceStartIndex,
+          sampleEndSliceIndex: run.endSliceIndex
         });
       }
 
       stableRanges.forEach((range, rangeIndex) => {
-        const relevantSlices = slices.filter((slice) => slice.orderIds.includes(phaseId) && slice.endY > range.startY && slice.startY < range.endY);
+        const relevantSlices = slices
+          .slice(range.sampleStartSliceIndex, range.sampleEndSliceIndex + 1)
+          .filter((slice) => slice.orderIds.includes(phaseId) && slice.endY > range.startY && slice.startY < range.endY);
         if (!relevantSlices.length) return;
         const endSlice = slices[run.endSliceIndex];
         const phase = phases.find((item) => item.id === phaseId);
+        // If a run starts or ends inside the cluster overlap cushion, the leftover "stable"
+        // fragment is just seam residue already covered by the neighboring cluster geometry.
+        const isTerminalSeamResidual = (range.endY - range.startY) < MIN_STABLE_SEAM_RUN_PX
+          && ((range.roundStart && range.touchesNextCluster) || (range.roundEnd && range.touchesPrevCluster));
+        if (isTerminalSeamResidual) return;
         const extendsToPresent = !phase?.endDate || phase.endDate >= todayDate;
         const isPresentTerminalRange = range.roundStart
           && rangeIndex === 0
