@@ -292,8 +292,7 @@ const months = computed<MonthSummary[]>(() => {
           count
         };
       })
-      .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label))
-      .slice(0, 3);
+      .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
 
     const statusSeries = enabledMonthStatusSeries.value
       .map((series) => {
