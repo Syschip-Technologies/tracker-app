@@ -19,6 +19,16 @@ export type StoryRibbonFillPath = {
   phaseId: string;
   d: string;
   zIndex: number;
+  fillOpacity?: number;
+  gradient?: {
+    id: string;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    startOpacity: number;
+    endOpacity: number;
+  };
 };
 
 export type StoryRibbonHitPath = {
@@ -104,6 +114,7 @@ const TRANSITION_MIN_RENDER_PX = 18;
 const TRANSITION_COMPACT_MIN_PX = 4;
 const STABLE_CLUSTER_OVERLAP_PX = BAND_THICKNESS_PX * 1.1;
 const PATH_JOIN_OVERLAP_PX = 0.9;
+const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -861,6 +872,47 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, endCa
   return parts.join(' ');
 }
 
+function buildLinearFadeExtension(args: {
+  start: CenterPoint;
+  lengthPx: number;
+}) {
+  const { start, lengthPx } = args;
+  const halfWidth = BAND_THICKNESS_PX / 2;
+  const tipCenter = {
+    x: start.x - (start.tx * lengthPx),
+    y: start.y - (start.ty * lengthPx)
+  };
+  const tipLeft = {
+    x: tipCenter.x + (start.nx * halfWidth),
+    y: tipCenter.y + (start.ny * halfWidth)
+  };
+  const startLeft = {
+    x: start.x + (start.nx * halfWidth),
+    y: start.y + (start.ny * halfWidth)
+  };
+  const startRight = {
+    x: start.x - (start.nx * halfWidth),
+    y: start.y - (start.ny * halfWidth)
+  };
+  const tipRight = {
+    x: tipCenter.x - (start.nx * halfWidth),
+    y: tipCenter.y - (start.ny * halfWidth)
+  };
+
+  return {
+    d: `M ${tipLeft.x} ${tipLeft.y} L ${startLeft.x} ${startLeft.y} L ${startRight.x} ${startRight.y} L ${tipRight.x} ${tipRight.y} Z`,
+    hitD: `M ${tipCenter.x} ${tipCenter.y} L ${start.x} ${start.y}`,
+    gradient: {
+      x1: tipCenter.x,
+      y1: tipCenter.y,
+      x2: start.x,
+      y2: start.y,
+      startOpacity: 0,
+      endOpacity: 1
+    }
+  };
+}
+
 function resolveSharedEndCapMode(args: {
   phaseId: string;
   phase: StoryPhase | undefined;
@@ -1348,6 +1400,11 @@ export function buildStoryRibbonModel(params: {
         if (!relevantSlices.length) return;
         const endSlice = slices[run.endSliceIndex];
         const phase = phases.find((item) => item.id === phaseId);
+        const extendsToPresent = !phase?.endDate || phase.endDate >= todayDate;
+        const isPresentTerminalRange = range.roundStart
+          && rangeIndex === 0
+          && Math.abs(run.startY - routeStartY) <= 0.01
+          && extendsToPresent;
         const endCapMode = range.roundEnd && rangeIndex === stableRanges.length - 1
           ? resolveSharedEndCapMode({ phaseId, phase, endSlice })
           : 'none';
@@ -1373,9 +1430,31 @@ export function buildStoryRibbonModel(params: {
         });
         if (sampledPoints.length < 2) return;
         const normalized = normalizeCenterPoints(sampledPoints);
+        if (isPresentTerminalRange) {
+          const extension = buildLinearFadeExtension({
+            start: normalized[0]!,
+            lengthPx: PRESENT_FADE_EXTENSION_PX
+          });
+          fillPaths.push({
+            id: `stable-${phaseId}-${segmentIndex}-present-fade`,
+            phaseId,
+            d: extension.d,
+            zIndex: (normalized.reduce((sum, point) => sum + point.offset, 0) / normalized.length) + 0.001,
+            gradient: {
+              ...extension.gradient,
+              id: `stable-${phaseId}-${segmentIndex}-present-fade-gradient`
+            }
+          });
+          hitPaths.push({
+            id: `stable-${phaseId}-${segmentIndex}-present-fade-hit`,
+            phaseId,
+            d: extension.hitD,
+            strokeWidth: BAND_THICKNESS_PX + 12
+          });
+        }
         const d = buildCenterRibbonPath(
           normalized,
-          range.roundStart,
+          isPresentTerminalRange ? false : range.roundStart,
           endCapMode
         );
         if (!d) return;
