@@ -635,6 +635,29 @@ const baseRailD = computed(() => {
       :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(canvasHeight, 1)}`"
       preserveAspectRatio="none"
     >
+      <defs>
+        <linearGradient
+          v-for="path in ribbonModel.fillPaths.filter((item) => item.gradient)"
+          :id="path.gradient!.id"
+          :key="`${path.id}-gradient`"
+          gradientUnits="userSpaceOnUse"
+          :x1="path.gradient!.x1"
+          :y1="path.gradient!.y1"
+          :x2="path.gradient!.x2"
+          :y2="path.gradient!.y2"
+        >
+          <stop
+            offset="0%"
+            :stop-color="phaseColor(phaseById.get(path.phaseId)?.colorKey)"
+            :stop-opacity="path.gradient!.startOpacity"
+          />
+          <stop
+            offset="100%"
+            :stop-color="phaseColor(phaseById.get(path.phaseId)?.colorKey)"
+            :stop-opacity="path.gradient!.endOpacity"
+          />
+        </linearGradient>
+      </defs>
       <path
         v-if="baseRailD"
         :d="baseRailD"
@@ -655,7 +678,8 @@ const baseRailD = computed(() => {
         v-for="path in ribbonModel.fillPaths"
         :key="path.id"
         :d="path.d"
-        :fill="phaseColor(phaseById.get(path.phaseId)?.colorKey)"
+        :fill="path.gradient ? `url(#${path.gradient.id})` : phaseColor(phaseById.get(path.phaseId)?.colorKey)"
+        :fill-opacity="path.fillOpacity ?? 1"
         class="transition-opacity duration-150"
         :class="hoveredPhaseId && hoveredPhaseId !== path.phaseId ? 'opacity-50' : 'opacity-100'"
       />
