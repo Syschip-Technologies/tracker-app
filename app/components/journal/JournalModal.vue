@@ -410,7 +410,9 @@ const handlePanelAfterLeave = () => {
 
 const updateTagSearch = (value: string) => {
   tagSearch.value = value;
-  tagPickerOpen.value = true;
+  if (value.trim()) {
+    tagPickerOpen.value = true;
+  }
 };
 
 const normalizeTagLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
@@ -461,7 +463,6 @@ const createOrSelectTagFromSearch = async (searchValue = tagSearch.value) => {
       tagIds.value = [...tagIds.value, existing.id];
     }
     tagSearch.value = '';
-    tagPickerOpen.value = true;
     return true;
   }
 
@@ -478,7 +479,6 @@ const createOrSelectTagFromSearch = async (searchValue = tagSearch.value) => {
   void persistNow();
   tagIds.value = [...tagIds.value, nextTag.id];
   tagSearch.value = '';
-  tagPickerOpen.value = true;
   return true;
 };
 

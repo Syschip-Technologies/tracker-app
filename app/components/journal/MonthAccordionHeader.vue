@@ -169,15 +169,15 @@ onBeforeUnmount(() => {
                 <div
                   v-for="series in visibleStatusSeries"
                   :key="series.id"
-                  class="grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-3"
+                  class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3"
                 >
                   <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">{{ series.label }}</span>
                   <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5 py-0.5">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <span
                         v-for="option in series.options.filter((option) => option.count > 0)"
                         :key="option.id"
-                        class="inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
+                        class="inline-flex max-w-full items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-muted"
                       >
                         <span class="text-default/90 whitespace-nowrap">{{ option.label }}</span>
                         <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(option.swatch)">{{ option.count }}</span>
@@ -188,14 +188,14 @@ onBeforeUnmount(() => {
               </div>
 
               <div v-if="props.overview.topTags.length > 0" class="pt-4">
-                <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-3">
+                <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
                   <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">Tags</span>
                   <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5 py-0.5">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <span
                         v-for="tag in props.overview.topTags"
                         :key="tag.id"
-                        class="inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-muted"
+                        class="inline-flex max-w-full items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-muted"
                       >
                         <span class="text-default/90 whitespace-nowrap">{{ tag.label }}</span>
                         <span class="inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 text-[12px] font-semibold" :style="statusCountStyle(tag.swatch)">{{ tag.count }}</span>
