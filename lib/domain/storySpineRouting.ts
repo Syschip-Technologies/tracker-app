@@ -103,7 +103,6 @@ const CLUSTER_MERGE_THRESHOLD_PX = BAND_THICKNESS_PX * 4;
 const TRANSITION_MIN_RENDER_PX = 18;
 const TRANSITION_COMPACT_MIN_PX = 4;
 const STABLE_CLUSTER_OVERLAP_PX = BAND_THICKNESS_PX * 1.1;
-const BOUNDARY_MIN_GAP_PX = Math.max(16, BAND_THICKNESS_PX * 2.1);
 const PATH_JOIN_OVERLAP_PX = 0.9;
 
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -282,11 +281,17 @@ function redistributeBoundaryCenters(boundaries: BoundaryTransition[], routeStar
   const centers = boundaries.map((boundary) => boundary.boundaryY);
   const minBounds = boundaries.map((boundary) => routeStartY + boundary.spanPx);
   const maxBounds = boundaries.map((boundary) => routeEndY - boundary.spanPx);
+  const minCenterGaps = boundaries.slice(1).map((boundary, index) => {
+    const previous = boundaries[index]!;
+    const rawGap = Math.max(0, boundary.boundaryY - previous.boundaryY);
+    const requiredWindowGap = previous.spanPx + boundary.spanPx + PATH_JOIN_OVERLAP_PX;
+    return Math.max(requiredWindowGap, rawGap);
+  });
 
   for (let pass = 0; pass < 3; pass += 1) {
     centers[0] = clampNumber(centers[0]!, minBounds[0]!, maxBounds[0]!);
     for (let index = 1; index < centers.length; index += 1) {
-      const minAllowed = Math.max(minBounds[index]!, centers[index - 1]! + BOUNDARY_MIN_GAP_PX);
+      const minAllowed = Math.max(minBounds[index]!, centers[index - 1]! + minCenterGaps[index - 1]!);
       centers[index] = clampNumber(Math.max(centers[index]!, minAllowed), minAllowed, maxBounds[index]!);
     }
 
@@ -296,7 +301,7 @@ function redistributeBoundaryCenters(boundaries: BoundaryTransition[], routeStar
       maxBounds[maxBounds.length - 1]!
     );
     for (let index = centers.length - 2; index >= 0; index -= 1) {
-      const maxAllowed = Math.min(maxBounds[index]!, centers[index + 1]! - BOUNDARY_MIN_GAP_PX);
+      const maxAllowed = Math.min(maxBounds[index]!, centers[index + 1]! - minCenterGaps[index]!);
       centers[index] = clampNumber(Math.min(centers[index]!, maxAllowed), minBounds[index]!, maxAllowed);
     }
   }
@@ -1066,7 +1071,8 @@ export function buildStoryRibbonModel(params: {
   const clusters: GlobalCluster[] = [];
   alignedBoundaryTransitions.forEach((boundary, index) => {
     const previous = clusters[clusters.length - 1];
-    if (previous && (boundary.startY <= previous.endY + 0.01 || (boundary.boundaryY - previous.boundaries[previous.boundaries.length - 1]!.boundaryY) < CLUSTER_MERGE_THRESHOLD_PX)) {
+    const previousBoundary = previous?.boundaries[previous.boundaries.length - 1];
+    if (previous && (boundary.startY <= previous.endY + 0.01 || (previousBoundary && (boundary.boundaryY - previousBoundary.boundaryY) < CLUSTER_MERGE_THRESHOLD_PX))) {
       previous.startY = Math.min(previous.startY, boundary.startY);
       previous.endY = Math.max(previous.endY, boundary.endY);
       // Merged clusters must expand their sampled render window too, otherwise later
