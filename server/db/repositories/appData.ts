@@ -114,6 +114,61 @@ async function buildInlineThumbPreview(
   return dataUrl;
 }
 
+async function resolveDayMediaSummary(
+  userId: string,
+  dayDate: string
+): Promise<{ mediaCount: number; mediaThumbUrl: string | null; mediaThumbPreviewUrl: string | null }> {
+  const db = getDb();
+
+  const [countRow, firstMediaRow] = await Promise.all([
+    db
+      .select({
+        count: sql<number>`count(*)`
+      })
+      .from(dayMedia)
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate)))
+      .get(),
+    db
+      .select({
+        mediaId: dayMedia.mediaId,
+        thumbPathname: media.thumbPathname,
+        thumbContentType: media.thumbContentType,
+        thumbBytes: media.thumbBytes
+      })
+      .from(dayMedia)
+      .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
+      .where(and(eq(dayMedia.userId, userId), eq(dayMedia.dayDate, dayDate)))
+      .orderBy(asc(dayMedia.sortOrder), asc(dayMedia.createdAt))
+      .limit(1)
+      .get()
+  ]);
+
+  const mediaCount = Math.max(0, Math.trunc(Number(countRow?.count ?? 0) || 0));
+  if (!firstMediaRow?.mediaId) {
+    return {
+      mediaCount,
+      mediaThumbUrl: null,
+      mediaThumbPreviewUrl: null
+    };
+  }
+
+  const mediaThumbUrl = `/api/media/${firstMediaRow.mediaId}/thumb`;
+  const mediaThumbPreviewUrl = await buildInlineThumbPreview(
+    firstMediaRow.thumbPathname,
+    firstMediaRow.thumbContentType,
+    typeof firstMediaRow.thumbBytes === 'number' ? firstMediaRow.thumbBytes : null
+  ).catch((error) => {
+    console.warn('[appData] Failed to build inline media preview', dayDate, error);
+    return null;
+  });
+
+  return {
+    mediaCount,
+    mediaThumbUrl,
+    mediaThumbPreviewUrl
+  };
+}
+
 export async function fetchAppData(userId: string, range?: Partial<AppDataRange> | null): Promise<AppData> {
   const resolvedRange = normalizeRange(range);
   const cacheKey = cacheKeyForRange(userId, resolvedRange);
@@ -542,6 +597,7 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
 
   invalidateAppDataCache(userId);
   invalidateJournalMetaCache(userId);
+  const mediaSummary = await resolveDayMediaSummary(userId, dateKey);
   return dayEntrySchema.parse({
     date: dateKey,
     text: textValue,
@@ -550,6 +606,9 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     statusSelections: metadata.statusSelections,
     tagIds: metadata.tagIds,
     completedHabits: completedHabitsFinal,
+    mediaCount: mediaSummary.mediaCount,
+    mediaThumbUrl: mediaSummary.mediaThumbUrl,
+    mediaThumbPreviewUrl: mediaSummary.mediaThumbPreviewUrl,
     createdAt: createdAtValue,
     updatedAt: updatedAtValue
   });
