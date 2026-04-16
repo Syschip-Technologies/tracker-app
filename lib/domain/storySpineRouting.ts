@@ -332,6 +332,65 @@ function evalBoundedInterp(xs: number[], ys: number[], x: number): number {
   return ys[ys.length - 1] ?? 0;
 }
 
+function buildSplineTangents(xs: number[], ys: number[]) {
+  if (xs.length <= 1) return ys.map(() => 0);
+  if (xs.length === 2) {
+    const span = Math.max(1e-6, xs[1]! - xs[0]!);
+    const slope = (ys[1]! - ys[0]!) / span;
+    return [slope, slope];
+  }
+
+  const secants = xs.slice(1).map((x, index) => {
+    const span = Math.max(1e-6, x - xs[index]!);
+    return (ys[index + 1]! - ys[index]!) / span;
+  });
+  const tangents = new Array(xs.length).fill(0);
+  tangents[0] = secants[0] ?? 0;
+  tangents[tangents.length - 1] = secants[secants.length - 1] ?? 0;
+
+  for (let index = 1; index < xs.length - 1; index += 1) {
+    const left = secants[index - 1] ?? 0;
+    const right = secants[index] ?? 0;
+    if (Math.abs(left) <= 1e-6 || Math.abs(right) <= 1e-6 || Math.sign(left) !== Math.sign(right)) {
+      tangents[index] = 0;
+      continue;
+    }
+    const avg = (left + right) / 2;
+    const limit = Math.min(Math.abs(left), Math.abs(right)) * 1.5;
+    tangents[index] = clampNumber(avg, -limit, limit);
+  }
+
+  return tangents;
+}
+
+function evalSplineInterp(xs: number[], ys: number[], tangents: number[], x: number): number {
+  if (xs.length < 3) return evalBoundedInterp(xs, ys, x);
+  if (x <= xs[0]!) return ys[0] ?? 0;
+  if (x >= xs[xs.length - 1]!) return ys[ys.length - 1] ?? 0;
+
+  for (let index = 1; index < xs.length; index += 1) {
+    if (x > xs[index]!) continue;
+    const x0 = xs[index - 1]!;
+    const x1 = xs[index]!;
+    const y0 = ys[index - 1]!;
+    const y1 = ys[index]!;
+    const span = Math.max(1e-6, x1 - x0);
+    const t = clampNumber((x - x0) / span, 0, 1);
+    const t2 = t * t;
+    const t3 = t2 * t;
+    const h00 = (2 * t3) - (3 * t2) + 1;
+    const h10 = t3 - (2 * t2) + t;
+    const h01 = (-2 * t3) + (3 * t2);
+    const h11 = t3 - t2;
+    return (h00 * y0)
+      + (h10 * span * (tangents[index - 1] ?? 0))
+      + (h01 * y1)
+      + (h11 * span * (tangents[index] ?? 0));
+  }
+
+  return ys[ys.length - 1] ?? 0;
+}
+
 function stateOffsetsForOrder(clusterOrder: string[], actualOrder: string[]) {
   const activeSet = new Set(actualOrder);
   const activeCount = activeSet.size;
@@ -546,7 +605,7 @@ function simplifyBoundaryPoints(points: RibbonEdgePoint[]) {
   const keep = new Array(points.length).fill(false);
   keep[0] = true;
   keep[points.length - 1] = true;
-  const epsilon = 0.85;
+  const epsilon = Math.max(0.85, BAND_THICKNESS_PX * 0.09);
 
   const markSegment = (startIndex: number, endIndex: number) => {
     if (endIndex <= startIndex + 1) return;
@@ -1160,12 +1219,19 @@ export function buildStoryRibbonModel(params: {
         return acc;
       }, []);
 
-    const boundaryTracks = Array.from({ length: clusterOrder.length + 1 }, () => ({ ys: [] as number[], offsets: [] as number[] }));
+    const boundaryTracks = Array.from({ length: clusterOrder.length + 1 }, () => ({
+      ys: [] as number[],
+      offsets: [] as number[],
+      tangents: [] as number[]
+    }));
     mergedAnchors.forEach((anchor) => {
       anchor.offsets.forEach((offset, index) => {
         boundaryTracks[index]!.ys.push(anchor.y);
         boundaryTracks[index]!.offsets.push(offset);
       });
+    });
+    boundaryTracks.forEach((track) => {
+      track.tangents = buildSplineTangents(track.ys, track.offsets);
     });
 
     const boundaryPoints = Array.from({ length: clusterOrder.length + 1 }, () => [] as RibbonEdgePoint[]);
@@ -1175,7 +1241,7 @@ export function buildStoryRibbonModel(params: {
 
     for (let step = 0; step <= steps; step += 1) {
       const y = cluster.renderStartY + (((cluster.renderEndY - cluster.renderStartY) * step) / steps);
-      const boundaryOffsets = boundaryTracks.map((track) => evalBoundedInterp(track.ys, track.offsets, y));
+      const boundaryOffsets = boundaryTracks.map((track) => evalSplineInterp(track.ys, track.offsets, track.tangents, y));
       boundaryOffsets.forEach((offset, index) => {
         boundaryPoints[index]!.push({
           x: centerX + offset,
