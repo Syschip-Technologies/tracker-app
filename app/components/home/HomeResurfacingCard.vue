@@ -515,7 +515,7 @@ watch(
       </template>
 
       <article class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
-        <div v-if="hasMedia" class="space-y-2 text-center">
+        <div v-if="hasMedia" class="space-y-1.5 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
             <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
@@ -571,7 +571,7 @@ watch(
             <img
               :src="primaryMediaItem.originalUrl"
               alt=""
-              class="block h-full w-full rounded-none object-contain transition-transform duration-300 group-hover:scale-[1.01]"
+              class="block h-full w-full rounded-none object-cover object-center transition-transform duration-300 group-hover:scale-[1.01]"
               loading="lazy"
               decoding="async"
             >

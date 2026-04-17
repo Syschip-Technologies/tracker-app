@@ -15,6 +15,7 @@ const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
 const route = useRoute();
 const toast = useToast();
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
+const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
 watch(user, () => {
   if (!authBootstrapReady.value) {
@@ -52,12 +53,7 @@ const forgotPasswordError = ref('');
 const signInForm = useTemplateRef<{ formRef?: { clear?: () => void }; state?: Record<string, unknown> }>('signInForm');
 let oauthPopupMonitor: number | null = null;
 
-const handleAuthMessage = (event: MessageEvent<{ type?: string; status?: string; message?: string }>) => {
-  if (event.origin !== window.location.origin) {
-    return;
-  }
-
-  const payload = event.data;
+const handleOAuthResult = (payload?: { type?: string; status?: string; message?: string } | null) => {
   if (payload?.type !== 'supabase:auth:oauth') {
     return;
   }
@@ -77,15 +73,43 @@ const handleAuthMessage = (event: MessageEvent<{ type?: string; status?: string;
   }
 };
 
+const handleAuthMessage = (event: MessageEvent<{ type?: string; status?: string; message?: string }>) => {
+  if (event.origin !== window.location.origin) {
+    return;
+  }
+
+  handleOAuthResult(event.data);
+};
+
+const handleAuthStorage = (event: StorageEvent) => {
+  if (event.key !== OAUTH_POPUP_SIGNAL_KEY || !event.newValue) {
+    return;
+  }
+
+  try {
+    handleOAuthResult(JSON.parse(event.newValue) as { type?: string; status?: string; message?: string });
+  } catch {
+    // ignore malformed values
+  } finally {
+    try {
+      localStorage.removeItem(OAUTH_POPUP_SIGNAL_KEY);
+    } catch {
+      // ignore
+    }
+  }
+};
+
 onMounted(() => {
   if (import.meta.client) {
     window.addEventListener('message', handleAuthMessage);
+    window.addEventListener('storage', handleAuthStorage);
   }
 });
 
 onBeforeUnmount(() => {
   if (import.meta.client) {
     window.removeEventListener('message', handleAuthMessage);
+    window.removeEventListener('storage', handleAuthStorage);
   }
 });
 

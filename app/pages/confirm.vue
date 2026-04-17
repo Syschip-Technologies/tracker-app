@@ -12,6 +12,7 @@ const { ready: authBootstrapReady } = useAuthBootstrap();
 const route = useRoute();
 const goToLogin = () => { void navigateTo('/login'); };
 const trackedSignupCompletionKeys = new Set<string>();
+const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
 const isInvalidSessionError = (value: unknown) => {
   const message = String((value as any)?.message ?? value ?? '');
@@ -140,17 +141,41 @@ const verifyOtp = async () => {
   }
 };
 
-// Helper to notify parent window (if this page opened in a popup) and close it
-const notifyPopupAndClose = async (status: 'success' | 'error', message?: string) => {
+const publishPopupAuthResult = (status: 'success' | 'error', message?: string) => {
+  const payload = { type: 'supabase:auth:oauth', status, message, sentAt: Date.now() };
+
   try {
     if (typeof window !== 'undefined' && window.opener && !window.opener.closed) {
-      window.opener.postMessage({ type: 'supabase:auth:oauth', status, message }, window.location.origin);
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      window.close();
-      return true;
+      window.opener.postMessage(payload, window.location.origin);
     }
   } catch { /* ignore */ }
-  return false;
+
+  try {
+    localStorage.setItem(OAUTH_POPUP_SIGNAL_KEY, JSON.stringify(payload));
+  } catch { /* ignore */ }
+};
+
+const attemptPopupClose = () => {
+  try {
+    window.close();
+  } catch { /* ignore */ }
+
+  try {
+    window.open('', '_self');
+    window.close();
+  } catch { /* ignore */ }
+};
+
+// Helper to notify parent window (if this page opened in a popup) and close it
+const notifyPopupAndClose = async (status: 'success' | 'error', message?: string) => {
+  if (!isPopup.value) {
+    return false;
+  }
+
+  publishPopupAuthResult(status, message);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  attemptPopupClose();
+  return true;
 };
 
 // Handle link-based verification
