@@ -182,7 +182,7 @@ const safeColorVar = (key: string | null | undefined) => {
 };
 const phaseChipStyle = (phase: StoryPhase) => ({ backgroundColor: `var(${safeColorVar(phase.colorKey)})` });
 
-const segmentActiveClass = 'border border-[color:var(--ui-selected-soft-border)] bg-[color:var(--ui-selected-soft-bg)] text-[color:var(--ui-selected-soft-text)] shadow-[var(--ui-selected-soft-shadow)]';
+const segmentActiveClass = 'bg-[color:var(--ui-selected-soft-bg)] text-[color:var(--ui-selected-soft-text)] shadow-[var(--ui-selected-soft-shadow)]';
 const segmentInactiveClass =
   'bg-default/70 text-muted hover:text-default hover:bg-default/90 ' +
   'dark:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_55%,transparent)] ' +
