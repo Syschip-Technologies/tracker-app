@@ -370,22 +370,9 @@ const habitsCardStyle = computed<CSSProperties>(() => {
                   <div
                     v-if="transitionTargetBucket(item)"
                     aria-hidden="true"
-                    class="pointer-events-none absolute -inset-px"
+                    class="pointer-events-none absolute inset-0 rounded-sm"
                     :class="completionGlowClass(item)"
-                  >
-                    <svg viewBox="0 0 100 100" class="h-full w-full overflow-visible" preserveAspectRatio="none">
-                      <rect
-                        x="0.75"
-                        y="0.75"
-                        width="98.5"
-                        height="98.5"
-                        rx="2.5"
-                        ry="2.5"
-                        pathLength="100"
-                        class="home-habit-resolution-ring-path"
-                      />
-                    </svg>
-                  </div>
+                  />
 		                <div class="flex flex-col gap-1.5">
 		                  <div class="flex min-w-0 items-start gap-2">
                         <span
@@ -439,29 +426,53 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 
 <style scoped>
 .home-habit-resolution-ring {
+  --home-habit-resolution-ring-color: currentColor;
+  --home-habit-resolution-ring-width: 1.25px;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   opacity: 0;
   animation: homeHabitResolutionRingFade 1680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .home-habit-resolution-ring-success {
-  color: color-mix(in srgb, var(--habit-tile-success-bg) 82%, white 18%);
+  --home-habit-resolution-ring-color: color-mix(in srgb, var(--habit-tile-success-bg) 82%, white 18%);
 }
 
 .home-habit-resolution-ring-error {
-  color: color-mix(in srgb, var(--habit-tile-error-bg) 82%, white 18%);
+  --home-habit-resolution-ring-color: color-mix(in srgb, var(--habit-tile-error-bg) 82%, white 18%);
 }
 
-.home-habit-resolution-ring-path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.25;
-  vector-effect: non-scaling-stroke;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  shape-rendering: geometricPrecision;
-  stroke-dasharray: 0 100;
-  stroke-dashoffset: 100;
-  animation: homeHabitResolutionTrace 1680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.home-habit-resolution-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: var(--home-habit-resolution-ring-width) solid var(--home-habit-resolution-ring-color);
+  box-shadow:
+    0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
+    inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
+  opacity: 0;
+  animation: homeHabitResolutionBorderPulse 1480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.home-habit-resolution-ring::after {
+  content: '';
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  left: -34%;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    color-mix(in srgb, white 52%, transparent) 42%,
+    transparent 74%
+  );
+  opacity: 0;
+  transform: translateX(0) skewX(-16deg);
+  animation: homeHabitResolutionSheen 1120ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
 }
 
 .home-habit-completion-dot {
@@ -492,18 +503,44 @@ const habitsCardStyle = computed<CSSProperties>(() => {
   transform: translateY(-4px) scale(0.985);
 }
 
-@keyframes homeHabitResolutionTrace {
+@keyframes homeHabitResolutionBorderPulse {
   0% {
-    stroke-dasharray: 0 100;
-    stroke-dashoffset: 100;
+    opacity: 0;
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
   }
-  82% {
-    stroke-dasharray: 100 0;
-    stroke-dashoffset: 0;
+  16% {
+    opacity: 1;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--home-habit-resolution-ring-color) 22%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
+  }
+  62% {
+    opacity: 1;
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--home-habit-resolution-ring-color) 14%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
   }
   100% {
-    stroke-dasharray: 100 0;
-    stroke-dashoffset: 0;
+    opacity: 0;
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent),
+      inset 0 0 0 0 color-mix(in srgb, var(--home-habit-resolution-ring-color) 0%, transparent);
+  }
+}
+
+@keyframes homeHabitResolutionSheen {
+  0% {
+    opacity: 0;
+    transform: translateX(0) skewX(-16deg);
+  }
+  18% {
+    opacity: 0.48;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(360%) skewX(-16deg);
   }
 }
 
