@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '#imports';
 import HabitChartModal from '~/components/habits/HabitChartModal.vue';
 import HabitDayModal from '~/components/habits/HabitDayModal.vue';
 import DeleteHabitConfirmModal from '~/components/habits/DeleteHabitConfirmModal.vue';
@@ -17,21 +18,22 @@ import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHa
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeSecondsSmart, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
-import { todayKey as makeTodayKey } from '~/utils/dates';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
 
 const habitsApi = useHabitsApi();
-const { items: habits, loading: habitsLoading } = habitsApi;
-const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
+const { items: habits } = habitsApi;
+const { map: entriesMap, byDate, fetchEntries } = useHabitEntries();
 const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
+const { isDemoMode } = useDemoMode();
 
 const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
 
-const todayKey = computed(() => makeTodayKey());
+const todayKey = useTodayKeyState();
+const { status: habitsPageStatus } = await useHabitsPageData(todayKey.value, weekStartsOn);
 
 const modalOpen = ref(false);
 const modalHabit = ref<Habit | null>(null);
@@ -41,9 +43,6 @@ const chartHabit = ref<Habit | null>(null);
 const deleteConfirmOpen = ref(false);
 const deleteConfirmHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
-const pageMounted = ref(false);
-const bootstrapped = ref(false);
-const initialEntriesReady = ref(false);
 const dueTodaySectionEl = ref<HTMLElement | null>(null);
 const inProgressSectionEl = ref<HTMLElement | null>(null);
 const completedSectionEl = ref<HTMLElement | null>(null);
@@ -94,10 +93,6 @@ const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 const entryPreloadRequests = computed(() =>
   buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value, weekStartsOn.value)
 );
-const entriesPrimedForHabits = computed(() => {
-  if (!activeHabitIds.value.length) return true;
-  return areRangesLoaded(entryPreloadRequests.value);
-});
 
 const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
   const next: Record<string, HabitEntry[]> = {};
@@ -108,9 +103,7 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
 });
 
 const loading = computed(() => {
-  if (!pageMounted.value) return true;
-  if (!bootstrapped.value) return true;
-  return !initialEntriesReady.value;
+  return habitsPageStatus.value === 'pending' && activeHabits.value.length === 0;
 });
 
 const confirmDeleting = computed(() => {
@@ -1151,39 +1144,13 @@ function sectionAccentClass(tone: HabitCardTone): string {
 }
 
 watch(
-  () => entryPreloadRequests.value.map((request) => request.key).join('|'),
-  async () => {
+  () => [entryPreloadRequests.value.map((request) => request.key).join('|'), habitsPageStatus.value] as const,
+  async ([, status]) => {
+    if (isDemoMode.value) return;
+    if (status === 'pending') return;
     const requests = entryPreloadRequests.value;
     if (!requests.length) return;
     await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
-  },
-  { immediate: true }
-);
-
-onMounted(async () => {
-  pageMounted.value = true;
-  const hasCachedHabits = activeHabits.value.length > 0;
-  if (hasCachedHabits) bootstrapped.value = true;
-  if (!hasCachedHabits) initialEntriesReady.value = true;
-
-  const refreshPromise = habitsApi.refresh({ silent: hasCachedHabits });
-  if (!hasCachedHabits) {
-    await refreshPromise;
-    bootstrapped.value = true;
-    return;
-  }
-
-  void refreshPromise;
-});
-
-watch(
-  () => [habitsLoading.value, entriesPrimedForHabits.value, activeHabits.value.length] as const,
-  ([isHabitsLoading, entriesPrimed, habitCount]) => {
-    if (!bootstrapped.value && !isHabitsLoading) bootstrapped.value = true;
-    if (activeHabits.value.length === 0 && !isHabitsLoading) bootstrapped.value = true;
-    if (!initialEntriesReady.value && !isHabitsLoading && (habitCount === 0 || entriesPrimed)) {
-      initialEntriesReady.value = true;
-    }
   },
   { immediate: true }
 );

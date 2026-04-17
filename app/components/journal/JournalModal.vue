@@ -1462,9 +1462,9 @@ onBeforeUnmount(() => {
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
 
                       <UInputMenu
-                        :model-value="tagIds"
                         v-model:open="tagPickerOpen"
                         v-model:search-term="tagSearch"
+                        :model-value="tagIds"
                         :items="tagMenuItems"
                         :placeholder="tagMenuItems.length > 0 ? 'Find or create tags' : 'Type to add a tag'"
                         :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12, position: 'popper' }"

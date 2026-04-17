@@ -238,6 +238,34 @@ export function useHabitEntries() {
     map.value = { ...map.value, [habitId]: next };
   };
 
+  const setEntries = (
+    nextEntries: Record<string, HabitEntry[]>,
+    options: { requests?: Array<{ ids: string[]; from: string; to: string }>; fetchedAt?: number } = {}
+  ) => {
+    const mergedMap = { ...(map.value || {}) } as Record<string, HabitEntry[]>;
+
+    for (const [habitId, entries] of Object.entries(nextEntries)) {
+      mergedMap[habitId] = mergeEntries(mergedMap[habitId], entries);
+    }
+
+    map.value = mergedMap;
+    error.value = null;
+    lastFetchedAt.value = options.fetchedAt ?? Date.now();
+
+    if (options.requests?.length) {
+      const nextRanges = { ...loadedRanges.value };
+      for (const request of options.requests) {
+        for (const habitId of request.ids) {
+          nextRanges[habitId] = mergeLoadedRanges(nextRanges[habitId], {
+            from: request.from,
+            to: request.to
+          });
+        }
+      }
+      loadedRanges.value = nextRanges;
+    }
+  };
+
   if (import.meta.client) {
     const authListenerKey = '__trackerHabitEntriesAuthListenerAttached';
     const supabase = useSupabaseClient();
@@ -273,5 +301,5 @@ export function useHabitEntries() {
     }
   }
 
-  return { map, byDate, loading, error, fetchEntries, upsertLocal, removeLocal, isRangeLoaded, areRangesLoaded };
+  return { map, byDate, loading, error, fetchEntries, setEntries, upsertLocal, removeLocal, isRangeLoaded, areRangesLoaded };
 }

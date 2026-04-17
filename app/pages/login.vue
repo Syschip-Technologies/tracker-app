@@ -448,9 +448,9 @@ async function tryDemo() {
               v-for="(tab, index) in tabs"
               :key="index"
               :class="[
-                'flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
+                'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
                 activeTab === index
-                  ? 'bg-[color:var(--ui-selected-soft-bg)] text-[color:var(--ui-selected-soft-text)] shadow-[var(--ui-selected-soft-shadow)]'
+                  ? 'app-selected-soft-surface'
                   : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
               ]"
               @click="activeTab = index"

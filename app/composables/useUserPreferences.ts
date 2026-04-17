@@ -184,9 +184,9 @@ export function useUserPreferences() {
   const baseDefaults: UserPreferences = {
     ...schemaDefaults
   };
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+  const today = useTodayDateParts();
+  const currentYear = today.value.year;
+  const currentMonth = today.value.month;
 
   const clampYear = (value: number) => {
     if (Number.isNaN(value)) return currentYear;
@@ -275,7 +275,7 @@ export function useUserPreferences() {
   }
   if (monthCookie) {
     const m = Number(monthCookie);
-    if (Number.isFinite(m)) cookieDefaults.journalMonth = clampMonth(m, cookieDefaults.journalYear ?? clampYear(new Date().getFullYear()));
+    if (Number.isFinite(m)) cookieDefaults.journalMonth = clampMonth(m, cookieDefaults.journalYear ?? currentYear);
   }
   if (weekStartsOnCookie != null) {
     const raw = String(weekStartsOnCookie).trim().toLowerCase();

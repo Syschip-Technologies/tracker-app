@@ -12,7 +12,7 @@ const STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v3';
 const STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v3';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
-type JournalMeta = {
+export type JournalMeta = {
   earliestDate: string | null;
   yearsWithEntries: number[];
 };
@@ -287,6 +287,44 @@ export function useJournalData() {
         return;
       }
       console.warn('[useJournalData] Failed to load journal meta', err);
+    }
+  };
+
+  const setMetaData = (next: JournalMeta) => {
+    meta.value = {
+      earliestDate: next.earliestDate,
+      yearsWithEntries: Array.from(new Set(next.yearsWithEntries.filter((year) => Number.isFinite(year)))).sort((a, b) => a - b)
+    };
+  };
+
+  const applyFetchedData = (
+    incoming: AppData,
+    options: { range?: DateRange | null; fetchedAt?: number; persistCache?: boolean } = {}
+  ) => {
+    const range = options.range ?? null;
+    const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
+    const keepOutsideRange =
+      range?.from && range?.to
+        ? existingDays.filter((day) => day.date < range.from || day.date > range.to)
+        : [];
+    const mergedDays = [...keepOutsideRange, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const MAX_CACHED_DAYS = 1800;
+    const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
+
+    data.value = {
+      version: incoming.version ?? data.value.version ?? 1,
+      habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
+      days: prunedDays
+    };
+    ensureKnownJournalTags(prunedDays);
+    initialLoaded.value = true;
+    error.value = null;
+    lastFetchedAt.value = options.fetchedAt ?? Date.now();
+    if (range) {
+      loadedRange.value = range;
+    }
+    if (options.persistCache !== false) {
+      persist();
     }
   };
 
@@ -609,6 +647,8 @@ export function useJournalData() {
     dataReady,
     loadData,
     loadMeta,
+    setMetaData,
+    applyFetchedData,
     getDay,
     upsertDay,
     setData

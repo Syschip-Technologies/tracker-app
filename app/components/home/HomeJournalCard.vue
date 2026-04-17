@@ -12,6 +12,7 @@ const props = defineProps<{
   hiddenStatusSeriesCount: number;
   hasSavedCardState: boolean;
   isSaving: boolean;
+  pageTo: string;
   wide?: boolean;
 }>();
 
@@ -21,7 +22,6 @@ const emit = defineEmits<{
   save: [];
   reset: [];
   openDetails: [];
-  openPage: [];
 }>();
 
 const { tintJournalCards } = useUserPreferences();
@@ -81,15 +81,14 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
     }"
   >
     <template #header>
-      <button
-        type="button"
-        class="inline-flex min-h-6 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      <NuxtLink
+        :to="pageTo"
+        class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Journal page"
-        @click="emit('openPage')"
       >
         <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
-      </button>
+      </NuxtLink>
     </template>
 
     <div class="space-y-6">
@@ -189,7 +188,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           color="neutral"
           variant="outline"
           size="sm"
-          class="app-soft-primary-action home-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
+          class="app-soft-primary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center gap-2 rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           :disabled="isSaving || !canSaveQuickEntry"
           @click="emit('save')"
         >
@@ -201,7 +200,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
           color="neutral"
           variant="ghost"
           size="sm"
-          class="inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg bg-[color:var(--home-panel-input-bg)] px-4 text-xs font-semibold leading-none whitespace-nowrap text-default shadow-none hover:bg-[color:color-mix(in_srgb,var(--home-panel-input-bg)_78%,var(--ui-border)_22%)] sm:min-w-[6.9rem]"
+          class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
           :ui="{ base: '!border-0 !ring-0 !shadow-none outline-none focus:outline-none focus-visible:!ring-0 focus-visible:outline-none', trailingIcon: 'shrink-0' }"
           trailing-icon="i-lucide-arrow-up-right"
           :disabled="isSaving"

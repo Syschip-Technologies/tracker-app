@@ -17,9 +17,9 @@ const MONTH_LABELS = [
 ] as const;
 
 export function useJournalScope() {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+  const today = useTodayDateParts();
+  const currentYear = today.value.year;
+  const currentMonth = today.value.month;
 
   const {
     journalYear,
@@ -60,7 +60,6 @@ export function useJournalScope() {
   });
 
   const setAvailableYears = (years: number[]) => {
-    const currentYear = now.getFullYear();
     // Provided range based on user data
     const provided = Array.from(new Set(years.filter((y) => y <= currentYear)));
     const earliestProvided = provided.length > 0 ? Math.min(...provided) : currentYear;

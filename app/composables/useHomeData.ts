@@ -28,6 +28,14 @@ export function useHomeData() {
     return now - ts > 30_000;
   };
 
+  const setPayload = (next: HomePayload, options: { fetchedAt?: number } = {}) => {
+    payload.value = next;
+    ready.value = true;
+    loading.value = false;
+    error.value = null;
+    lastFetchedAt.value = options.fetchedAt ?? Date.now();
+  };
+
   const refresh = async (options: RefreshOptions = {}) => {
     const existing = getInFlight();
     if (existing) return existing;
@@ -106,6 +114,7 @@ export function useHomeData() {
     error: computed(() => error.value),
     ready: computed(() => ready.value),
     refresh,
+    setPayload,
     patchJournal,
     patchHabits
   };

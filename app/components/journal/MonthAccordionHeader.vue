@@ -149,7 +149,7 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="flex flex-col rounded-b-md bg-[color:var(--state-neutral-surface)] p-4">
-              <div class="flex justify-center gap-2 w-full">
+              <div class="flex justify-center gap-3 w-full py-2">
                 <div
                   v-for="metric in metrics"
                   :key="metric.label"
@@ -165,13 +165,13 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-4">
+              <div v-if="visibleStatusSeries.length > 0" class="mt-4 space-y-3 border-t border-[color:var(--home-panel-divider)] pt-6">
                 <div
                   v-for="series in visibleStatusSeries"
                   :key="series.id"
                   class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3"
                 >
-                  <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">{{ series.label }}</span>
+                  <span class="inline-flex self-start px-1 uppercase text-[15px] tracking-wider font-medium text-muted">{{ series.label }}</span>
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <span
@@ -187,9 +187,9 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div v-if="props.overview.topTags.length > 0" class="pt-4">
+              <div v-if="props.overview.topTags.length > 0" class="pt-6">
                 <div class="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-3">
-                  <span class="inline-flex items-center px-1 uppercase text-[15px] tracking-wider font-medium text-muted">Tags</span>
+                  <span class="inline-flex self-start px-1 uppercase text-[15px] tracking-wider font-medium text-muted">Tags</span>
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                       <span

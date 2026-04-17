@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '#imports';
 import { z } from 'zod';
 import { dateKeySchema } from '~~/lib/domain/appData';
 
@@ -24,7 +25,6 @@ const {
   plans,
   loading,
   dataReady,
-  load,
   createPhase,
   updatePhase,
   deletePhase,
@@ -44,6 +44,9 @@ const {
 
 const birthDateReady = computed(() => !!storyBirthDate.value);
 const birthDateForCanvas = computed(() => storyBirthDate.value ?? '1970-01-01');
+const todayDateKey = useTodayKeyState().value;
+
+await useStoryPageData(storyBirthDate);
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
@@ -81,7 +84,7 @@ const editingPlan = computed(() => plans.value.find((it) => it.id === editingPla
 const openCreatePhase = (startDate?: string | null) => {
   editingPhaseId.value = null;
   phaseModalMode.value = 'create';
-  phaseModalDefaultStartDate.value = startDate ?? todayKey();
+  phaseModalDefaultStartDate.value = startDate ?? todayDateKey;
   phaseModalOpen.value = true;
 };
 const openEditPhase = (id: string) => {
@@ -145,13 +148,13 @@ watch(
             description: memoryDetailsDraft.value.description ?? null
           }
         : {
-            eventDate: todayKey()
+            eventDate: todayDateKey
           };
-      openCreateEvent(eventModalDraft.value.eventDate ?? todayKey());
+      openCreateEvent(eventModalDraft.value.eventDate ?? todayDateKey);
     } else {
       eventModalDraft.value = null;
       clearMemoryDetailsDraft();
-      openCreatePhase(todayKey());
+      openCreatePhase(todayDateKey);
     }
     await clearHomeEventComposeQuery();
   },
@@ -231,12 +234,6 @@ const setupSchema = z.object({
   }),
   lifespanYears: z.number().int().min(40).max(120)
 });
-
-watch(birthDateReady, (ready) => {
-  if (!ready) return;
-  // When setup completes, load story data once.
-  load({ silent: dataReady.value });
-}, { immediate: true });
 
 const birthDateInvalid = computed(() => {
   if (!didAttemptSubmit.value) return false;

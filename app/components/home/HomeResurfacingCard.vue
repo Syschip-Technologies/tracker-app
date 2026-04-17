@@ -610,7 +610,7 @@ watch(
             <div class="flex min-h-6 items-center gap-1.5 self-center">
               <button
                 type="button"
-                class="inline-flex min-h-6 min-w-0 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-1 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                class="home-section-link min-w-0 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 aria-label="Open resurfacing source"
                 @click="emit('openSource', card)"
               >

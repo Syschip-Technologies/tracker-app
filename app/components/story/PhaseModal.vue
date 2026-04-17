@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '#imports';
 import { z } from 'zod';
 import type { StoryPhase } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
@@ -30,6 +31,7 @@ const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
+const todayDateKey = useTodayKeyState();
 
 const categoryOptions = [
   { label: 'Work', value: 'blue' },
@@ -59,7 +61,7 @@ const addYearsToKey = (key: string, years: number) => {
   return utcDateToKey(next);
 };
 const shouldDefaultOngoing = (startKey: string) => {
-  const today = todayKey();
+  const today = todayDateKey.value;
   if (!startKey || startKey > today) return false;
   const msPerDay = 86400000;
   const deltaDays = Math.floor((dateKeyToUTC(today).getTime() - dateKeyToUTC(startKey).getTime()) / msPerDay);
@@ -164,10 +166,10 @@ const handleDelete = () => {
     v-model:open="open"
     :title="mode === 'edit' ? 'Edit Phase' : 'New Phase'"
     :description="mode === 'edit' ? 'Update the phase dates, category, and notes.' : 'Create a new phase with start and end dates, a category, and optional notes.'"
-    :ui="{ content: 'border-0 ring-0 shadow-none' }"
+    :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-xl' }"
   >
     <template #content>
-      <UCard class="w-full max-w-xl" :ui="{ root: 'border-0 ring-0 shadow-none' }">
+      <UCard class="w-full max-w-xl" :ui="{ root: 'app-modal-card' }">
         <template #header>
           <div class="flex items-center justify-between">
             <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Phase' : 'New Phase' }}</h3>

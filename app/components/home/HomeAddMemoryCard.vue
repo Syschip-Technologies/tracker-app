@@ -1,8 +1,11 @@
 <script setup lang="ts">
+defineProps<{
+  pageTo: string;
+}>();
+
 const emit = defineEmits<{
   createPhase: [];
   createEvent: [];
-  openPage: [];
 }>();
 </script>
 
@@ -15,15 +18,14 @@ const emit = defineEmits<{
     }"
   >
     <template #header>
-      <button
-        type="button"
-        class="inline-flex min-h-6 items-center self-center gap-1 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      <NuxtLink
+        :to="pageTo"
+        class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open My Story page"
-        @click="emit('openPage')"
       >
         <UIcon name="i-lucide-book-heart" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">My Story</h2>
-      </button>
+      </NuxtLink>
     </template>
 
     <div class="grid grid-cols-2 gap-2">

@@ -43,6 +43,20 @@ export function useStoryData() {
     }
   };
 
+  const setPayload = (
+    payload: Pick<ReturnType<typeof storyPayloadSchema.parse>, 'phases' | 'events' | 'plans'>,
+    options: { markReady?: boolean } = {}
+  ) => {
+    phases.value = payload.phases;
+    events.value = payload.events;
+    plans.value = payload.plans;
+    error.value = null;
+    isLoading.value = false;
+    if (options.markReady !== false) {
+      isReady.value = true;
+    }
+  };
+
   const createPhase = async (payload: StoryPhaseCreateInput) => {
     const nowIso = new Date().toISOString();
     const tempSuffix = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
@@ -278,6 +292,7 @@ export function useStoryData() {
     dataReady: computed(() => isReady.value),
     error: computed(() => error.value),
     load,
+    setPayload,
     createPhase,
     updatePhase,
     deletePhase,

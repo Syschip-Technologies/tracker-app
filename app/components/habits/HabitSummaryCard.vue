@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
-import { watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -40,8 +40,13 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
   }
 ]]);
 
-const showStreak = computed(() => props.showStreakPill !== false && props.summary.streak > 0);
+const hasMounted = ref(false);
+const showStreak = computed(() => hasMounted.value && props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
+
+onMounted(() => {
+  hasMounted.value = true;
+});
 
 const titleTextClass = computed(() => {
   const length = props.summary.title.trim().length;
@@ -566,7 +571,7 @@ const activeSingleDayChipClass = computed(() => {
 	            aria-label="Streak"
 	          >
             <span class="flex items-end justify-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="solar:flame-bold-duotone" class="size-5 text-orange-400 dark:text-orange-400" />
+              <UIcon name="i-lucide-flame" class="size-5 text-orange-400 dark:text-orange-400" />
               <span class="text-md pb-0.5 font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
