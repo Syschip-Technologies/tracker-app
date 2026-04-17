@@ -7,11 +7,11 @@ const journalMetaSchema = z.object({
   yearsWithEntries: z.array(z.number())
 });
 
-export async function useJournalPageData(range: Readonly<Ref<{ from: string; to: string }>>) {
+export function useJournalPageData(range: Readonly<Ref<{ from: string; to: string }>>) {
   const requestFetch = useRequestFetch();
   const journalData = useJournalData();
 
-  const result = await useAsyncData(
+  const result = useAsyncData(
     computed(() => `page:journal:${range.value.from}:${range.value.to}`),
     async (_nuxtApp, { signal }) => {
       const currentRange = range.value;
@@ -30,6 +30,8 @@ export async function useJournalPageData(range: Readonly<Ref<{ from: string; to:
       };
     },
     {
+      lazy: true,
+      dedupe: 'defer',
       watch: [range]
     }
   );

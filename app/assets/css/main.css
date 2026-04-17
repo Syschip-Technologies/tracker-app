@@ -1048,6 +1048,9 @@ body {
   border: 1px solid var(--app-modal-shell-border) !important;
   background: var(--app-modal-shell-bg) !important;
   box-shadow: var(--app-modal-shell-shadow) !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  pointer-events: auto;
   overflow: hidden;
 }
 

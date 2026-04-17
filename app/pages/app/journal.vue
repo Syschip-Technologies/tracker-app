@@ -365,7 +365,7 @@ const desiredRange = computed(() => {
   return { from, to };
 });
 
-await useJournalPageData(desiredRange);
+useJournalPageData(desiredRange);
 
 const prefetchedRanges = useState<Record<string, boolean>>('journal.prefetchedRanges', () => ({}));
 const prefetchKey = (range: { from: string; to: string }) => `${range.from}:${range.to}`;

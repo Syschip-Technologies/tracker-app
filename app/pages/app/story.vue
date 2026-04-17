@@ -46,7 +46,7 @@ const birthDateReady = computed(() => !!storyBirthDate.value);
 const birthDateForCanvas = computed(() => storyBirthDate.value ?? '1970-01-01');
 const todayDateKey = useTodayKeyState().value;
 
-await useStoryPageData(storyBirthDate);
+useStoryPageData(storyBirthDate);
 
 const hoveredPhaseId = ref<string | null>(null);
 const hoveredMonthKey = ref<string | null>(null);
