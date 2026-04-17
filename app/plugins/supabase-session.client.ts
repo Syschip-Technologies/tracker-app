@@ -9,21 +9,8 @@ export default defineNuxtPlugin(async () => {
   const enableAutoRefresh = !isDemoMode.value
   authBootstrapReady.value = false
 
-  const toPOJOSession = (session: any | null) => {
-    if (!session) return null
-    const { access_token, refresh_token, expires_at, token_type, user } = session as any
-    return {
-      access_token,
-      refresh_token,
-      expires_at,
-      token_type,
-      user: user ? { id: user.id, email: user.email, role: user.role, app_metadata: user.app_metadata } : null
-    }
-  }
-
   const clearInvalidLocalSession = async () => {
     try { await supabase.auth.signOut({ scope: 'local' as any }) } catch { /* ignore */ }
-    try { await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'SIGNED_OUT' } }) } catch { /* ignore */ }
   }
 
   // Ensure auto refresh is off initially (we enable only after a valid session is confirmed)
@@ -67,7 +54,6 @@ export default defineNuxtPlugin(async () => {
       serviceUnavailable.value = false
     } else {
       serviceUnavailable.value = false
-      await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'INITIAL_SESSION', session: toPOJOSession(session) } })
       // Valid session present -> re-enable auto refresh
       if (enableAutoRefresh) {
         try { (supabase.auth as any).startAutoRefresh?.() } catch { /* ignore */ }
@@ -85,15 +71,8 @@ export default defineNuxtPlugin(async () => {
     authBootstrapReady.value = true
   }
 
-  // Sync on auth state changes (use a serializable subset to avoid dev log serialization warnings)
-  supabase.auth.onAuthStateChange(async (event, session) => {
-    try {
-      await $fetch('/api/_supabase/session', {
-        method: 'POST',
-        body: { event, session: toPOJOSession(session) }
-      })
-    } catch { /* ignore */ }
-
+  // React to auth state changes after bootstrap.
+  supabase.auth.onAuthStateChange(async (event) => {
     // When user signs in or token refreshes, (re)enable auto refresh. When signed out, stop it.
     if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
       authBootstrapReady.value = true
