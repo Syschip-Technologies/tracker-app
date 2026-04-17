@@ -32,12 +32,14 @@ import {
   type StoryPlanCreateInput,
   type StoryPlanUpdateInput
 } from '~~/lib/domain/story';
+import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 
 type StoryPhaseRow = InferSelectModel<typeof storyPhases>;
 type StoryEventRow = InferSelectModel<typeof storyEvents>;
 type StoryBucketItemRow = InferSelectModel<typeof storyBucketItems>;
 
 const nowIso = () => new Date().toISOString();
+const todayDateKey = () => new Date().toISOString().slice(0, 10);
 
 type DeletedMediaPaths = { originalPathname: string; thumbPathname: string } | null;
 
@@ -198,6 +200,18 @@ export async function createPhase(userId: string, input: StoryPhaseCreateInput):
   const startDate = payload.startDate;
 
   const db = getDb();
+  const existingPhases = await listPhases(userId);
+  const phaseRules = evaluateStoryPhaseRules({
+    phases: existingPhases,
+    draft: {
+      startDate: payload.startDate,
+      endDate: payload.endDate ?? null
+    },
+    todayDate: todayDateKey()
+  });
+  if (phaseRules.blockingMessage) {
+    throw createError({ statusCode: 400, statusMessage: phaseRules.blockingMessage });
+  }
 
   let sortOrder = typeof payload.sortOrder === 'number' ? payload.sortOrder : null;
   if (sortOrder === null) {
@@ -238,6 +252,32 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
   }
 
   const db = getDb();
+  const existingRow = (await db
+    .select()
+    .from(storyPhases)
+    .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId)))
+    .get()) as StoryPhaseRow | undefined;
+
+  if (!existingRow) {
+    throw createError({ statusCode: 404, statusMessage: 'Phase not found' });
+  }
+
+  if (payload.startDate !== undefined || payload.endDate !== undefined) {
+    const existingPhases = await listPhases(userId);
+    const phaseRules = evaluateStoryPhaseRules({
+      phases: existingPhases,
+      phaseId,
+      draft: {
+        startDate: payload.startDate ?? existingRow.startDate,
+        endDate: payload.endDate === undefined ? (existingRow.endDate ?? null) : (payload.endDate ?? null)
+      },
+      todayDate: todayDateKey()
+    });
+    if (phaseRules.blockingMessage) {
+      throw createError({ statusCode: 400, statusMessage: phaseRules.blockingMessage });
+    }
+  }
+
   const updatedAt = nowIso();
 
   await db
@@ -259,10 +299,6 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
     .from(storyPhases)
     .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId)))
     .get()) as StoryPhaseRow | undefined;
-
-  if (!row) {
-    throw createError({ statusCode: 404, statusMessage: 'Phase not found' });
-  }
 
   return mapPhase(row);
 }
