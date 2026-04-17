@@ -1317,7 +1317,11 @@ export function buildStoryRibbonModel(params: {
 
     for (let step = 0; step <= steps; step += 1) {
       const y = cluster.renderStartY + (((cluster.renderEndY - cluster.renderStartY) * step) / steps);
-      const boundaryOffsets = boundaryTracks.map((track) => evalSplineInterp(track.ys, track.offsets, track.tangents, y));
+      const collapseScale = collapseScaleAtY(y, params.collapseZones, collapseFactor);
+      const boundaryOffsets = boundaryTracks.map((track) => {
+        const offset = evalSplineInterp(track.ys, track.offsets, track.tangents, y);
+        return offset * collapseScale;
+      });
       boundaryOffsets.forEach((offset, index) => {
         boundaryPoints[index]!.push({
           x: centerX + offset,
