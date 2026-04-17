@@ -9,6 +9,9 @@ export type JournalSearchResult = {
   date: string;
   snippet: string;
   fallback: string;
+  tagIds?: string[];
+  tags?: Array<{ id: string; label: string }>;
+  matchedTagIds?: string[];
 };
 
 type SearchResponse = {

@@ -12,9 +12,13 @@ const emit = defineEmits<{
 
 const cardShell = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
-const mediaHeightPx = ref<number | null>(null);
 const mediaWidthPx = ref<number | null>(null);
 const mediaRatios = ref<Record<string, number>>({});
+const renderedMediaLoadState = ref<Record<string, boolean>>({});
+const lockedShellTopPx = ref<number | null>(null);
+const lockedViewportHeightPx = ref<number | null>(null);
+const lockedCandidateKey = ref<string | null>(null);
+const lockedPhotoPresentation = ref<PhotoPresentation | null>(null);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const resurfacingContentHidden = ref(false);
@@ -53,6 +57,43 @@ type PhotoPresentation = {
   mode: PhotoLayoutMode;
   items: ResurfacingMedia[];
 };
+type ResurfacingLayoutSnapshot = {
+  candidateKey: string;
+  mediaHeightPx: number;
+};
+
+const layoutSnapshotCookie = useCookie<string | null>('tracker-home-resurfacing-layout', {
+  default: () => null,
+  watch: false,
+  sameSite: 'lax',
+  maxAge: 60 * 60 * 24 * 30
+});
+
+const parseLayoutSnapshot = (raw: unknown): ResurfacingLayoutSnapshot | null => {
+  if (!raw) return null;
+  try {
+    const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Partial<ResurfacingLayoutSnapshot>;
+    if (typeof parsed.candidateKey !== 'string') return null;
+    if (!Number.isFinite(parsed.mediaHeightPx) || (parsed.mediaHeightPx ?? 0) <= 0) return null;
+    return {
+      candidateKey: parsed.candidateKey,
+      mediaHeightPx: Math.round(parsed.mediaHeightPx as number)
+    };
+  } catch {
+    return null;
+  }
+};
+
+const initialLayoutSnapshot = parseLayoutSnapshot(layoutSnapshotCookie.value);
+const hasPersistedLayoutSeed = ref(
+  initialLayoutSnapshot?.candidateKey === props.card.candidateKey
+  && initialLayoutSnapshot.mediaHeightPx > 0
+);
+const mediaHeightPx = ref<number | null>(
+  initialLayoutSnapshot?.candidateKey === props.card.candidateKey
+    ? initialLayoutSnapshot.mediaHeightPx
+    : null
+);
 
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
@@ -189,7 +230,12 @@ const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed te
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
 
 const mediaFrameStyle = computed(() => {
-  if (!hasMedia.value || mediaHeightPx.value == null) return undefined;
+  if (!hasMedia.value) return undefined;
+  if (mediaHeightPx.value == null) {
+    return {
+      minHeight: 'clamp(18rem, 44vh, 32rem)'
+    };
+  }
   return {
     height: `${Math.max(0, Math.floor(mediaHeightPx.value))}px`
   };
@@ -237,7 +283,7 @@ const bestSinglePhoto = computed(() => {
   return best;
 });
 
-const bestPhotoPresentation = computed<PhotoPresentation>(() => {
+const computedPhotoPresentation = computed<PhotoPresentation>(() => {
   if (!hasMedia.value) return { mode: 'single', items: [] };
 
   const bestSingle = bestSinglePhoto.value;
@@ -297,11 +343,16 @@ const bestPhotoPresentation = computed<PhotoPresentation>(() => {
   };
 });
 
-const isRenderedPhotoDuo = computed(() => bestPhotoPresentation.value.mode !== 'single' && bestPhotoPresentation.value.items.length >= 2);
-const primaryMediaItem = computed(() => bestPhotoPresentation.value.items[0] ?? bestSinglePhoto.value?.item ?? mediaItems.value[0] ?? null);
+const activePhotoPresentation = computed<PhotoPresentation>(() => lockedPhotoPresentation.value ?? computedPhotoPresentation.value);
+const isRenderedPhotoDuo = computed(() => activePhotoPresentation.value.mode !== 'single' && activePhotoPresentation.value.items.length >= 2);
+const primaryMediaItem = computed(() => activePhotoPresentation.value.items[0] ?? bestSinglePhoto.value?.item ?? mediaItems.value[0] ?? null);
 const renderedMediaItems = computed(() => {
-  if (isRenderedPhotoDuo.value) return bestPhotoPresentation.value.items.slice(0, 2);
+  if (isRenderedPhotoDuo.value) return activePhotoPresentation.value.items.slice(0, 2);
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
+});
+const renderedMediaReady = computed(() => {
+  if (!renderedMediaItems.value.length) return true;
+  return renderedMediaItems.value.every((item) => renderedMediaLoadState.value[item.mediaId]);
 });
 
 const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowIndex.value] ?? null);
@@ -318,11 +369,40 @@ const exportFileName = computed(() => {
   return `from-your-journey-${sourcePart}-${datePart}.png`;
 });
 const duoGridClass = computed(() => {
-  if (bestPhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
-  if (bestPhotoPresentation.value.mode === 'duo-feature-left') return 'grid-cols-[1.24fr_0.76fr]';
-  if (bestPhotoPresentation.value.mode === 'duo-feature-right') return 'grid-cols-[0.76fr_1.24fr]';
+  if (activePhotoPresentation.value.mode === 'duo-stack') return 'grid-rows-2';
+  if (activePhotoPresentation.value.mode === 'duo-feature-left') return 'grid-cols-[1.24fr_0.76fr]';
+  if (activePhotoPresentation.value.mode === 'duo-feature-right') return 'grid-cols-[0.76fr_1.24fr]';
   return 'grid-cols-2';
 });
+
+const clonePresentation = (presentation: PhotoPresentation): PhotoPresentation => ({
+  mode: presentation.mode,
+  items: [...presentation.items]
+});
+
+const lockPhotoPresentation = () => {
+  if (lockedPhotoPresentation.value || !hasMedia.value || mediaHeightPx.value == null || mediaHeightPx.value <= 0) return;
+  lockedPhotoPresentation.value = clonePresentation(computedPhotoPresentation.value);
+};
+
+const isShellVisibleForMeasurement = () => {
+  if (!import.meta.client) return false;
+  const shell = cardShell.value;
+  if (!shell) return false;
+
+  const rect = shell.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+
+  return window.getComputedStyle(shell).display !== 'none';
+};
+
+const persistLayoutSnapshot = () => {
+  if (!import.meta.client || mediaHeightPx.value == null || mediaHeightPx.value <= 0 || !isShellVisibleForMeasurement()) return;
+  layoutSnapshotCookie.value = JSON.stringify({
+    candidateKey: props.card.candidateKey,
+    mediaHeightPx: Math.round(mediaHeightPx.value)
+  } satisfies ResurfacingLayoutSnapshot);
+};
 
 const syncMediaHeight = () => {
   if (!import.meta.client || !hasMedia.value) return;
@@ -333,16 +413,60 @@ const syncMediaHeight = () => {
     mediaHeightPx.value = null;
     return;
   }
+  if (!isShellVisibleForMeasurement()) return;
 
   const shellRect = shell.getBoundingClientRect();
   const mediaRect = media.getBoundingClientRect();
+  if (lockedCandidateKey.value !== props.card.candidateKey) {
+    lockedCandidateKey.value = props.card.candidateKey;
+    lockedShellTopPx.value = null;
+    lockedViewportHeightPx.value = null;
+  }
+  if (lockedShellTopPx.value == null) {
+    lockedShellTopPx.value = shellRect.top;
+  }
+  if (lockedViewportHeightPx.value == null) {
+    lockedViewportHeightPx.value = window.innerHeight;
+  }
   mediaWidthPx.value = mediaRect.width;
   const nonMediaHeight = Math.max(0, shellRect.height - mediaRect.height);
-  const remainingHeight = window.innerHeight - shellRect.top - VIEWPORT_BOTTOM_GUTTER_PX - nonMediaHeight;
+  const remainingHeight = lockedViewportHeightPx.value - lockedShellTopPx.value - VIEWPORT_BOTTOM_GUTTER_PX - nonMediaHeight;
   mediaHeightPx.value = Math.max(0, remainingHeight);
+  lockPhotoPresentation();
+  persistLayoutSnapshot();
+};
+
+const syncRenderedMediaLoadStateFromDom = () => {
+  if (!import.meta.client || !mediaFrame.value) return;
+
+  const nextLoadState = { ...renderedMediaLoadState.value };
+  const images = mediaFrame.value.querySelectorAll<HTMLImageElement>('img[data-resurfacing-media-id]');
+  for (const image of images) {
+    const mediaId = image.dataset.resurfacingMediaId;
+    if (!mediaId) continue;
+    if (image.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
+      nextLoadState[mediaId] = true;
+    }
+  }
+  renderedMediaLoadState.value = nextLoadState;
+};
+
+const resetMediaViewportLock = () => {
+  lockedShellTopPx.value = null;
+  lockedViewportHeightPx.value = null;
+  lockedCandidateKey.value = props.card.candidateKey;
 };
 
 const handleMediaLoad = (mediaId: string, event: Event) => {
+  renderedMediaLoadState.value = {
+    ...renderedMediaLoadState.value,
+    [mediaId]: true
+  };
+
+  if (hasPersistedLayoutSeed.value) {
+    return;
+  }
+
   const target = event.target as HTMLImageElement | null;
   if (!target?.naturalWidth || !target?.naturalHeight) {
     syncMediaHeight();
@@ -434,36 +558,56 @@ function observeSeenState() {
 }
 
 onMounted(() => {
-  nextTick(() => {
+  resetMediaViewportLock();
+  if (!hasPersistedLayoutSeed.value) {
     syncMediaHeight();
-    observeSeenState();
-
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => {
-        syncMediaHeight();
-      });
-
-      if (cardShell.value) resizeObserver.observe(cardShell.value);
-      if (mediaFrame.value) resizeObserver.observe(mediaFrame.value);
-    }
+  }
+  observeSeenState();
+  nextTick(() => {
+    syncRenderedMediaLoadStateFromDom();
   });
 
-  window.addEventListener('resize', syncMediaHeight);
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      if (hasPersistedLayoutSeed.value) return;
+      syncMediaHeight();
+    });
+
+    if (cardShell.value) resizeObserver.observe(cardShell.value);
+    if (mediaFrame.value) resizeObserver.observe(mediaFrame.value);
+  }
+
+  window.addEventListener('resize', handleViewportResize);
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', syncMediaHeight);
+  window.removeEventListener('resize', handleViewportResize);
   resizeObserver?.disconnect();
   visibilityObserver?.disconnect();
   clearSeenTimer();
 });
 
+function handleViewportResize() {
+  hasPersistedLayoutSeed.value = false;
+  lockedPhotoPresentation.value = null;
+  resetMediaViewportLock();
+  syncMediaHeight();
+}
+
 watch(
   () => [props.card.candidateKey, props.card.layout, bodyText.value, supportingText.value, mediaItems.value.length] as const,
   () => {
     seenCandidateKey = null;
+    lockedPhotoPresentation.value = null;
+    renderedMediaLoadState.value = {};
+    const snapshot = parseLayoutSnapshot(layoutSnapshotCookie.value);
+    hasPersistedLayoutSeed.value = snapshot?.candidateKey === props.card.candidateKey && (snapshot.mediaHeightPx ?? 0) > 0;
+    mediaHeightPx.value = snapshot?.candidateKey === props.card.candidateKey ? snapshot.mediaHeightPx : null;
+    resetMediaViewportLock();
     nextTick(() => {
-      syncMediaHeight();
+      if (!hasPersistedLayoutSeed.value) {
+        syncMediaHeight();
+      }
       observeSeenState();
     });
   },
@@ -471,6 +615,14 @@ watch(
 );
 
 watch(renderedMediaItems, (items) => {
+  const nextLoadState: Record<string, boolean> = {};
+  for (const item of items) {
+    if (renderedMediaLoadState.value[item.mediaId]) {
+      nextLoadState[item.mediaId] = true;
+    }
+  }
+  renderedMediaLoadState.value = nextLoadState;
+
   if (!items.length) {
     slideshowOpen.value = false;
     slideshowIndex.value = 0;
@@ -480,6 +632,10 @@ watch(renderedMediaItems, (items) => {
   if (slideshowIndex.value >= items.length) {
     slideshowIndex.value = items.length - 1;
   }
+
+  nextTick(() => {
+    syncRenderedMediaLoadStateFromDom();
+  });
 });
 
 type ResurfacingVisibilityPreference = {
@@ -665,9 +821,14 @@ watch(
         <div
           v-if="hasMedia"
           ref="mediaFrame"
+          data-home-resurfacing-media-frame="true"
           class="relative overflow-hidden rounded-sm border-0 bg-[var(--home-panel-elevated-bg)]"
           :style="mediaFrameStyle"
         >
+          <div
+            v-if="!renderedMediaReady"
+            class="pointer-events-none absolute inset-0 z-20 app-skeleton animate-pulse"
+          />
           <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-end gap-2 p-3">
             <span
               v-if="isRenderedPhotoDuo"
@@ -696,10 +857,13 @@ watch(
               >
                 <img
                   :src="item.originalUrl"
+                  :data-resurfacing-media-id="item.mediaId"
                   alt=""
-                  class="block h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  loading="lazy"
+                  class="block h-full w-full object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
+                  :class="renderedMediaLoadState[item.mediaId] ? 'opacity-100' : 'opacity-0'"
+                  loading="eager"
                   decoding="async"
+                  fetchpriority="high"
                   @load="handleMediaLoad(item.mediaId, $event)"
                 >
               </button>
@@ -715,10 +879,13 @@ watch(
           >
             <img
               :src="primaryMediaItem.originalUrl"
+              :data-resurfacing-media-id="primaryMediaItem.mediaId"
               alt=""
-              class="block h-full w-full rounded-sm object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-              loading="lazy"
+              class="block h-full w-full rounded-sm object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
+              :class="renderedMediaLoadState[primaryMediaItem.mediaId] ? 'opacity-100' : 'opacity-0'"
+              loading="eager"
               decoding="async"
+              fetchpriority="high"
               @load="handleMediaLoad(primaryMediaItem.mediaId, $event)"
             >
           </button>

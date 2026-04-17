@@ -57,8 +57,8 @@ const formatter = new Intl.DateTimeFormat('en-US', {
   year: 'numeric'
 });
 
-const parseSearchResultDate = (raw: string): Date | null => {
-  const normalized = raw.trim();
+const parseSearchResultDate = (raw: string | null | undefined): Date | null => {
+  const normalized = typeof raw === 'string' ? raw.trim() : '';
   if (!normalized) return null;
 
   const dateKeyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
@@ -93,10 +93,16 @@ const formatDate = (date: string) => {
 const decoratedResults = computed(() =>
   results.value.map((result) => {
     const snippetSegments = parseJournalSnippetSegments(result);
+    const matchedTagIdSet = new Set(result.matchedTagIds ?? []);
+    const tags = (result.tags ?? []).map((tag) => ({
+      ...tag,
+      match: matchedTagIdSet.has(tag.id)
+    }));
     return {
       ...result,
       snippetSegments,
-      matchCount: countJournalSnippetMatches(snippetSegments)
+      matchCount: countJournalSnippetMatches(snippetSegments),
+      tags
     };
   })
 	);
@@ -194,6 +200,18 @@ const handleSelect = (date: string) => {
                       <template v-else>{{ segment.text }}</template>
                     </template>
                   </p>
+                  <div v-if="result.tags.length" class="mt-2 flex flex-wrap gap-1.5">
+                    <span
+                      v-for="tag in result.tags"
+                      :key="`${result.date}-${tag.id}`"
+                      class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none"
+                      :class="tag.match
+                        ? 'border-primary/40 bg-primary/15 text-default'
+                        : 'border-default/70 bg-default/50 text-muted'"
+                    >
+                      #{{ tag.label }}
+                    </span>
+                  </div>
                 </button>
               </div>
             </div>

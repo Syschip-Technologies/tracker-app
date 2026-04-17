@@ -12,13 +12,15 @@ export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
         return null;
       }
 
-      return storyPayloadSchema.parse(
+      const resolved = storyPayloadSchema.parse(
         await requestFetch('/api/story', { signal })
       );
+      storyData.setPayload(resolved);
+      return resolved;
     },
     {
-      lazy: true,
       dedupe: 'defer',
+      lazy: true,
       watch: [storyBirthDate]
     }
   );

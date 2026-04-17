@@ -6,18 +6,25 @@ import type { JournalStatusSelections } from '~~/lib/domain/journal';
 import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/domain/journal';
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
+import { resolveThemeMode } from '~~/lib/utils/themePreferences';
 
 definePageMeta({ appView: 'home' });
 
 const todayKey = useTodayKeyState().value;
 const currentHour = useCurrentHourState();
-const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
+const ssrModeCookie = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
+const ssrResolvedThemeCookie = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
+const ssrTheme = import.meta.server
+  ? resolveThemeMode(ssrModeCookie, ssrResolvedThemeCookie)
+  : 'light';
+const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: ssrTheme } as any);
 
 const supabaseUser = useSupabaseUser();
 const {
-  payload: homePayload,
+  payload: homeStorePayload,
   error: homeError,
   refresh: refreshHome,
+  setPayload: setHomePayload,
   patchJournal: patchHomeJournal,
   patchHabits: patchHomeHabits
 } = useHomeData();
@@ -29,7 +36,8 @@ const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
 const { journalStatusSeries } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
-const { error: initialHomeError } = useHomePageData(todayKey);
+const { data: initialHomeData, error: initialHomeError } = useHomePageData(todayKey);
+const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value?.home ?? null);
 
 const quickJournalPending = ref(false);
 const quickJournalAutosaveQueued = ref(false);
@@ -57,6 +65,18 @@ onMounted(() => {
   currentHour.value = new Date().getHours();
   void reconnectBaseColumnsObserver();
 });
+
+watch(
+  () => initialHomeData.value?.home ?? null,
+  (next) => {
+    if (!next) return;
+    const current = homeStorePayload.value;
+    if (!current || current.forDate !== next.forDate) {
+      setHomePayload(next);
+    }
+  },
+  { immediate: true }
+);
 
 const homePageError = computed(() => {
   if (homeError.value) return homeError.value;
