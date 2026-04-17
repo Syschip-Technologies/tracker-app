@@ -31,11 +31,8 @@
 You are expected to use these MCP tools liberally and as an when needed to get the relevant information for any changes or information.
 
 - nuxt/nuxt_ui mcp for general nuxt and nuxt UI relevant documentation.
-
 - deepcon mcp or context7 mcp to look up relevant documentation. Its a tool that allows you to look up docs, details and info for the project.
-
 - serena MCP for semantic code search (symbols/references) to avoid missed renames and reduce unnecessary file reads.
-
 - desktop_commander MCP for fast partial reads, directory listings, and safe file operations.
 
 - Playwright MCP (UI verification):
