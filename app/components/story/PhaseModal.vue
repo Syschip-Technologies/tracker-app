@@ -2,12 +2,16 @@
 import { z } from 'zod';
 import type { StoryPhase } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { evaluateStoryPhaseRules } from '~~/lib/domain/storyPhaseRules';
 
 const props = defineProps<{
   open: boolean;
   mode: 'create' | 'edit';
   phase?: StoryPhase | null;
   defaultStartDate?: string | null;
+  phases: StoryPhase[];
+  saving?: boolean;
+  submitError?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -109,6 +113,35 @@ const endInvalid = computed(() => {
   return !dateKeySchema.safeParse(endDate.value).success;
 });
 
+const phaseRuleEvaluation = computed(() => {
+  const parsed = schema.safeParse({
+    title: title.value.trim(),
+    startDate: startDate.value,
+    endDate: isOngoing.value ? null : (endDate.value ? endDate.value : null)
+  });
+  if (!parsed.success) {
+    return {
+      blockingMessage: null,
+      advisoryMessage: null,
+      durationDays: null
+    };
+  }
+
+  return evaluateStoryPhaseRules({
+    phases: props.phases,
+    phaseId: props.mode === 'edit' ? (props.phase?.id ?? null) : null,
+    draft: {
+      id: props.mode === 'edit' ? (props.phase?.id ?? null) : null,
+      startDate: parsed.data.startDate,
+      endDate: parsed.data.endDate
+    },
+    todayDate: todayKey()
+  });
+});
+
+const visibleError = computed(() => error.value ?? props.submitError ?? phaseRuleEvaluation.value.blockingMessage);
+const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
+
 watch(isOngoing, (v) => {
   if (v) {
     endDate.value = '';
@@ -132,6 +165,10 @@ const handleSave = () => {
     error.value = parsed.error.issues[0]?.message ?? 'Invalid values';
     return;
   }
+  if (phaseRuleEvaluation.value.blockingMessage) {
+    error.value = phaseRuleEvaluation.value.blockingMessage;
+    return;
+  }
 
   const payload = {
     title: parsed.data.title,
@@ -146,8 +183,6 @@ const handleSave = () => {
   } else {
     emit('save', { create: payload });
   }
-
-  emit('update:open', false);
 };
 
 const handleDelete = () => {
@@ -223,7 +258,8 @@ const handleDelete = () => {
             <UTextarea v-model="description" :rows="4" placeholder="Optional" />
           </div>
 
-          <UAlert v-if="error" color="error" variant="soft" :title="error" />
+          <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
+          <UAlert v-else-if="durationWarning" color="warning" variant="soft" :title="durationWarning" />
         </div>
 
         <template #footer>
@@ -239,7 +275,7 @@ const handleDelete = () => {
             <div v-else />
             <div class="flex items-center gap-2">
               <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
-              <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleSave">
+              <UButton color="neutral" variant="outline" class="app-soft-primary-action" :loading="!!saving" :disabled="!!saving || !!phaseRuleEvaluation.blockingMessage" @click="handleSave">
                 {{ mode === 'edit' ? 'Save' : 'Create' }}
               </UButton>
             </div>

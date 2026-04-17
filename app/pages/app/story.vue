@@ -87,6 +87,8 @@ const phaseModalOpen = ref(false);
 const phaseModalMode = ref<'create' | 'edit'>('create');
 const editingPhaseId = ref<string | null>(null);
 const phaseModalDefaultStartDate = ref<string | null>(null);
+const phaseModalSaving = ref(false);
+const phaseModalSubmitError = ref<string | null>(null);
 
 const eventModalOpen = ref(false);
 const eventModalMode = ref<'create' | 'edit'>('create');
@@ -102,27 +104,46 @@ const openCreatePhase = (startDate?: string | null) => {
   editingPhaseId.value = null;
   phaseModalMode.value = 'create';
   phaseModalDefaultStartDate.value = startDate ?? todayKey();
+  phaseModalSubmitError.value = null;
   phaseModalOpen.value = true;
 };
 const openEditPhase = (id: string) => {
   editingPhaseId.value = id;
   phaseModalMode.value = 'edit';
   phaseModalDefaultStartDate.value = null;
+  phaseModalSubmitError.value = null;
   phaseModalOpen.value = true;
 };
 
 const handleSavePhase = async (payload: any) => {
-  if (payload?.id && payload?.patch) {
-    await updatePhase(payload.id, payload.patch);
-    return;
-  }
-  if (payload?.create) {
-    await createPhase(payload.create);
+  phaseModalSaving.value = true;
+  phaseModalSubmitError.value = null;
+
+  try {
+    if (payload?.id && payload?.patch) {
+      await updatePhase(payload.id, payload.patch);
+      phaseModalOpen.value = false;
+      return;
+    }
+    if (payload?.create) {
+      await createPhase(payload.create);
+      phaseModalOpen.value = false;
+    }
+  } catch (error: any) {
+    phaseModalSubmitError.value = error?.statusMessage ?? error?.message ?? 'Could not save phase.';
+  } finally {
+    phaseModalSaving.value = false;
   }
 };
 const handleDeletePhase = async (id: string) => {
   await deletePhase(id);
 };
+
+watch(phaseModalOpen, (isOpen) => {
+  if (isOpen) return;
+  phaseModalSaving.value = false;
+  phaseModalSubmitError.value = null;
+});
 
 const openCreateEvent = (dateKey?: string) => {
   editingEventId.value = null;
@@ -510,7 +531,10 @@ const handleConfirm = () => {
         v-model:open="phaseModalOpen"
         :mode="phaseModalMode"
         :phase="editingPhase"
+        :phases="phases"
         :default-start-date="phaseModalDefaultStartDate"
+        :saving="phaseModalSaving"
+        :submit-error="phaseModalSubmitError"
         @save="handleSavePhase"
         @delete="handleDeletePhase"
       />

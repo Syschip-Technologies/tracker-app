@@ -1,4 +1,5 @@
 import type { StoryPhase } from './story';
+import { STORY_PHASE_MAX_SIMULTANEOUS } from './storyPhaseRules';
 import { addDaysUTC, parseDateKeyToUTC, utcDateToDateKey } from './storyLayout';
 
 export type StoryRibbonDateAnchor = {
@@ -113,7 +114,7 @@ type CenterPoint = {
 
 type EndCapMode = 'none' | 'full';
 
-const MAX_PHASE_PIPES = 3;
+const MAX_PHASE_PIPES = STORY_PHASE_MAX_SIMULTANEOUS;
 const BAND_THICKNESS_PX = 15;
 const SAMPLE_STEP_PX = 7;
 const CLUSTER_SAMPLE_STEP_PX = 3;
@@ -125,6 +126,7 @@ const PATH_JOIN_OVERLAP_PX = 0.9;
 const STABLE_SEAM_COVER_PX = Math.max(1.25, BAND_THICKNESS_PX * 0.12);
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
+const MIN_STABLE_BODY_PX = BAND_THICKNESS_PX * 1.15;
 const SHARED_END_MULTI_PHASE_CAP_RUN_PX = BAND_THICKNESS_PX * 1.35;
 
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -321,16 +323,46 @@ function transitionTrimSpanPx(args: { localLenPx: number; dxPx: number; compact:
   return clampNumber(base, 1.25, Math.min(9.2, maxByLocal));
 }
 
-function redistributeBoundaryCenters(boundaries: BoundaryTransition[], routeStartY: number, routeEndY: number) {
-  if (boundaries.length <= 1) return boundaries.map((boundary) => boundary.boundaryY);
+function sliceRangeHasActivePhases(slices: RibbonSlice[] | undefined, startIndex: number, endIndex: number) {
+  if (!Array.isArray(slices) || startIndex > endIndex) return false;
+  const lastIndex = slices.length - 1;
+  for (let index = Math.max(0, startIndex); index <= Math.min(endIndex, lastIndex); index += 1) {
+    const slice = slices[index];
+    if (slice && Array.isArray(slice.orderIds) && slice.orderIds.length > 0) return true;
+  }
+  return false;
+}
+
+function redistributeBoundaryCenters(boundaries: BoundaryTransition[], routeStartY: number, routeEndY: number, slices: RibbonSlice[]) {
+  if (!boundaries.length) return [];
 
   const centers = boundaries.map((boundary) => boundary.boundaryY);
-  const minBounds = boundaries.map((boundary) => routeStartY + boundary.spanPx);
-  const maxBounds = boundaries.map((boundary) => routeEndY - boundary.spanPx);
+  const minBounds = boundaries.map((boundary, index) => {
+    const leadingBody = index === 0 && sliceRangeHasActivePhases(slices, 0, boundary.sliceIndex) ? MIN_STABLE_BODY_PX : 0;
+    return routeStartY + boundary.spanPx + leadingBody;
+  });
+  const maxBounds = boundaries.map((boundary, index) => {
+    const trailingBody = index === boundaries.length - 1 && sliceRangeHasActivePhases(slices, boundary.sliceIndex + 1, slices.length - 1)
+      ? MIN_STABLE_BODY_PX
+      : 0;
+    return routeEndY - boundary.spanPx - trailingBody;
+  });
+  maxBounds.forEach((value, index) => {
+    if (value < minBounds[index]!) {
+      maxBounds[index] = minBounds[index]!;
+    }
+  });
+  if (boundaries.length === 1) {
+    centers[0] = clampNumber(centers[0]!, minBounds[0]!, maxBounds[0]!);
+    return centers;
+  }
   const minCenterGaps = boundaries.slice(1).map((boundary, index) => {
     const previous = boundaries[index]!;
     const rawGap = Math.max(0, boundary.boundaryY - previous.boundaryY);
-    const requiredWindowGap = previous.spanPx + boundary.spanPx + PATH_JOIN_OVERLAP_PX;
+    const stableBody = sliceRangeHasActivePhases(slices, previous.sliceIndex + 1, boundary.sliceIndex)
+      ? MIN_STABLE_BODY_PX
+      : 0;
+    const requiredWindowGap = previous.spanPx + boundary.spanPx + Math.max(PATH_JOIN_OVERLAP_PX, stableBody);
     return Math.max(requiredWindowGap, rawGap);
   });
 
@@ -1155,7 +1187,7 @@ export function buildStoryRibbonModel(params: {
     });
   });
 
-  const adjustedBoundaryCenters = redistributeBoundaryCenters(boundaryTransitions, routeStartY, routeEndY);
+  const adjustedBoundaryCenters = redistributeBoundaryCenters(boundaryTransitions, routeStartY, routeEndY, slices);
   const alignedBoundaryTransitions = boundaryTransitions.map((boundary, index) => {
     const centerY = adjustedBoundaryCenters[index] ?? boundary.boundaryY;
     const leadingSlice = slices[boundary.sliceIndex];
