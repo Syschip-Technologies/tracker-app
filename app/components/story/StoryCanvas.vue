@@ -11,6 +11,7 @@ import {
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import {
   buildStoryRibbonModel,
+  type StoryRibbonCollapseZone,
   type StoryRibbonDateAnchor
 } from '~~/lib/domain/storySpineRouting';
 
@@ -79,6 +80,9 @@ const ROW_GAP = 32;
 const SECTION_GAP = 30;
 const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
+const COLLAPSED_SECTION_BODY_HEIGHT = 30;
+const COLLAPSED_SECTION_EDGE_INSET = 4;
+const MIN_SECTION_ANCHOR_SPAN = 14;
 const colorFallbackByKey: Record<string, string> = {
   blue: '#3b82f6',
   rose: '#f43f5e',
@@ -238,12 +242,16 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       });
     }
 
-    const bodyHeight = rows.length === 0
-      ? 0
-      : Math.max(
-        MIN_SECTION_BODY_HEIGHT,
-        rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop
-      );
+    const bodyHeight = isExpanded
+      ? (
+          rows.length === 0
+            ? 0
+            : Math.max(
+              MIN_SECTION_BODY_HEIGHT,
+              rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop
+            )
+        )
+      : COLLAPSED_SECTION_BODY_HEIGHT;
     const end = bodyTop + bodyHeight;
 
     layouts.push({
@@ -283,13 +291,20 @@ const canvasWidth = ref(1280);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
 const eventCardGapPx = computed(() => Math.max(46, Math.min(72, Math.round(canvasWidth.value * 0.05))));
 const eventCardWidthPx = computed(() => Math.max(240, Math.min(380, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 116))));
+
+const sectionAnchorBand = (layout: SectionLayout) => {
+  const edgeInset = layout.isExpanded
+    ? SECTION_BODY_EDGE_INSET
+    : COLLAPSED_SECTION_EDGE_INSET;
+  const topY = layout.bodyTop + edgeInset;
+  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - edgeInset);
+  return { topY, bottomY };
+};
+
 const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   const anchors: StoryRibbonDateAnchor[] = [];
   sectionLayouts.value.forEach((layout) => {
-    const topY = layout.bodyHeight > 0 ? layout.bodyTop + SECTION_BODY_EDGE_INSET : layout.bodyTop + 10;
-    const bottomY = layout.bodyHeight > 0
-      ? Math.max(topY + 16, layout.end - SECTION_BODY_EDGE_INSET)
-      : Math.max(topY + 16, layout.end - 10);
+    const { topY, bottomY } = sectionAnchorBand(layout);
     anchors.push({
       id: `section-top-${layout.section.key}`,
       dateKey: layout.section.endDate,
@@ -303,14 +318,30 @@ const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   });
   return anchors;
 });
+
+const ribbonCollapseZones = computed<StoryRibbonCollapseZone[]>(() => {
+  return sectionLayouts.value
+    .filter((layout) => !layout.isExpanded && layout.bodyHeight > 0)
+    .map((layout) => {
+      const { topY, bottomY } = sectionAnchorBand(layout);
+      return {
+        id: `collapse-${layout.section.key}`,
+        startY: topY,
+        centerY: (topY + bottomY) / 2,
+        endY: bottomY
+      };
+    });
+});
+
 const ribbonModel = computed(() => {
   return buildStoryRibbonModel({
     birthDate: props.birthDate,
     todayDate: nowKey.value,
     phases: props.phases ?? [],
     anchors: ribbonAnchors.value,
-    collapseZones: [],
-    centerX: centerlineX.value
+    collapseZones: ribbonCollapseZones.value,
+    centerX: centerlineX.value,
+    collapseFactor: 0.14
   });
 });
 
