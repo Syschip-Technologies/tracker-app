@@ -23,15 +23,20 @@ export function useJournalPageData(range: Readonly<Ref<{ from: string; to: strin
         })
       ]);
 
-      return {
+      const resolved = {
         meta: journalMetaSchema.parse(metaResponse),
         appData: appDataSchema.parse(appDataResponse),
         range: currentRange
       };
+      journalData.setMetaData(resolved.meta);
+      journalData.applyFetchedData(resolved.appData, {
+        range: resolved.range
+      });
+      return resolved;
     },
     {
-      lazy: true,
       dedupe: 'defer',
+      lazy: true,
       watch: [range]
     }
   );

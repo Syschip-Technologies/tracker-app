@@ -20,13 +20,17 @@ export function useHomePageData(forDate: string) {
         })
       ]);
 
-      return {
+      const resolved = {
         home: homePayloadSchema.parse(homeResponse),
         journal: appDataSchema.parse(journalResponse)
       };
+      homeData.setPayload(resolved.home);
+      journalData.applyFetchedData(resolved.journal, {
+        range: { from: forDate, to: forDate }
+      });
+      return resolved;
     },
     {
-      lazy: true,
       dedupe: 'defer'
     }
   );

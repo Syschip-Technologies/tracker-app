@@ -25,7 +25,6 @@ const HabitDayModal = defineAsyncComponent(() => import('~/components/habits/Hab
 const DeleteHabitConfirmModal = defineAsyncComponent(() => import('~/components/habits/DeleteHabitConfirmModal.vue'));
 
 const habitsApi = useHabitsApi();
-const _nuxtApp = useNuxtApp();
 const { items: habits } = habitsApi;
 const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
 const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
@@ -107,43 +106,11 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
 });
 
 const loading = computed(() => {
-  if (import.meta.server) return true;
-  if (_nuxtApp.isHydrating) return true;
-  if (habitsPageStatus.value === 'pending') return true;
+  if (habitsPageStatus.value === 'pending' && activeHabits.value.length === 0) return true;
   if (!activeHabits.value.length) return false;
   if (isDemoMode.value) return false;
   return !entriesReadyForView.value;
 });
-const cardsRenderReady = ref(true);
-
-watch(
-  () => [loading.value, activeHabits.value.length] as const,
-  ([isLoading, habitCount], _previous, onCleanup) => {
-    if (import.meta.server || (import.meta.client && _nuxtApp.isHydrating)) {
-      cardsRenderReady.value = true;
-      return;
-    }
-
-    if (isLoading || habitCount === 0) {
-      cardsRenderReady.value = false;
-      return;
-    }
-
-    cardsRenderReady.value = false;
-    let innerFrame = 0;
-    const outerFrame = requestAnimationFrame(() => {
-      innerFrame = requestAnimationFrame(() => {
-        cardsRenderReady.value = true;
-      });
-    });
-
-    onCleanup(() => {
-      cancelAnimationFrame(outerFrame);
-      if (innerFrame) cancelAnimationFrame(innerFrame);
-    });
-  },
-  { immediate: true }
-);
 
 const confirmDeleting = computed(() => {
   const id = deleteConfirmHabit.value?.id;
@@ -1137,7 +1104,7 @@ const sectionCards = computed(() => ([
   { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, cards: inProgressCards.value },
   { key: 'completed' as const, title: 'Completed', tone: 'success' as const, cards: completedCards.value },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
-]).filter((section) => section.cards.length));
+]).filter((section) => Array.isArray(section.cards) && section.cards.length > 0));
 const bannerPills = computed(() => ([
   { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
   { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: inProgressCards.value.length },
@@ -1297,7 +1264,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading || (activeHabits.length > 0 && !cardsRenderReady)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+      <div v-if="loading" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
@@ -1405,7 +1372,7 @@ function handleSaved() {
                   <div
                     v-else
                     class="grid items-center"
-                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots?.length || 0, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
                   >
                     <div
                       v-for="(filled, idx) in loggedTodayDots"
@@ -1464,7 +1431,7 @@ function handleSaved() {
                   class="inline-flex items-center justify-center rounded-full text-sm font-semibold tabular-nums py-1.5 min-w-[1.75rem] leading-none"
                   :class="sectionAccentClass(section.tone)"
                 >
-                  {{ section.cards.length }}
+                  {{ section.cards?.length || 0 }}
                 </span>
                 <span
                   class="inline-flex size-7 items-center justify-center rounded-full border border-default/60 bg-[var(--ui-bg)] text-muted transition-transform duration-200"
@@ -1477,7 +1444,7 @@ function handleSaved() {
 
             <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
               <HabitSummaryCard
-                v-for="card in section.cards"
+                v-for="card in section.cards || []"
                 :key="card.habit.id"
                 :summary="card"
                 :show-history-footer="habitsShowHistoryFooter"

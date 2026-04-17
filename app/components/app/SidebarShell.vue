@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { resolveThemeMode } from '~~/lib/utils/themePreferences';
+
 withDefaults(defineProps<{
   // start expanded as per spec
   defaultAutoCollapse?: boolean
@@ -254,8 +256,10 @@ const showEntireYearModel = computed({
 });
 
 // Theme selection highlights: resolve system from cookie on SSR
-const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light'|'dark'|null)) : null;
-const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serverMode ?? 'light' } as any);
+const serverModeCookie = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
+const serverResolvedThemeCookie = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
+const serverMode = import.meta.server ? resolveThemeMode(serverModeCookie, serverResolvedThemeCookie) : 'light';
+const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: serverMode } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (theme.value === 'system' ? (colorMode.value as 'light' | 'dark') : (theme.value as 'light' | 'dark')));
 const sidebarLightThemeButtonClasses = computed(() => [
   'rounded-l-full rounded-r-none px-2 transition-colors flex-1 h-full',

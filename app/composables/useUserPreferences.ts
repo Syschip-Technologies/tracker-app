@@ -172,8 +172,19 @@ const writeStorySetupCache = (userId: string | null | undefined, prefs: UserPref
 
 export function useUserPreferences() {
   const nuxtApp = useNuxtApp();
-  const serverMode = import.meta.server ? (useCookie<string | null>('nuxt-color-mode').value as ('light' | 'dark' | null)) : null;
-  const colorMode = import.meta.client ? useColorMode() : ({ preference: 'system' as const, value: serverMode ?? 'light' } as const);
+  const normalizeThemeMode = (value: string | null | undefined): 'light' | 'dark' | null => {
+    return value === 'light' || value === 'dark' ? value : null;
+  };
+  const serverModeRaw = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
+  const serverResolvedThemeRaw = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
+  const serverMode = normalizeThemeMode(serverModeRaw);
+  const serverResolvedTheme = normalizeThemeMode(serverResolvedThemeRaw);
+  const colorMode = import.meta.client
+    ? useColorMode()
+    : ({
+        preference: 'system' as const,
+        value: serverMode ?? serverResolvedTheme ?? 'light'
+      } as const);
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
   const authUserId = computed<string | null>(() => {
@@ -298,7 +309,9 @@ export function useUserPreferences() {
       return preference;
     }
 
-    return serverMode === 'dark' ? 'dark' : 'light';
+    if (serverMode) return serverMode;
+    if (serverResolvedTheme) return serverResolvedTheme;
+    return 'light';
   };
 
   const resolveNeutralPalette = (palette: NeutralPalette) => (
@@ -360,17 +373,30 @@ export function useUserPreferences() {
     } catch { /* ignore */ }
   };
 
+  const getCurrentConfiguredNeutral = () => {
+    if (!import.meta.client) return null;
+    const app = useAppConfig() as { ui?: { colors?: Record<string, string> } };
+    return typeof app.ui?.colors?.neutral === 'string' ? app.ui.colors.neutral : null;
+  };
+
   const applyNeutralPalette = (palette: NeutralPalette) => {
     if (!import.meta.client) return;
     const app = useAppConfig() as any;
     if (!app.ui) app.ui = {};
     const effectivePalette = resolveNeutralPalette(palette);
+    const currentConfiguredNeutral = getCurrentConfiguredNeutral();
+    const currentHtmlNeutral = document.documentElement.getAttribute('data-neutral') || null;
+
+    if (currentConfiguredNeutral !== effectivePalette) {
+      app.ui.colors = { ...(app.ui.colors || {}), neutral: effectivePalette };
+    }
     // In light mode, "neutral" intentionally falls back to slate so the
     // light theme keeps sufficient hierarchy while dark can still use true neutral.
-    app.ui.colors = { ...(app.ui.colors || {}), neutral: effectivePalette };
     // Keep SSR and pre-paint in sync (but do not persist cookies in demo mode)
     try {
-      document.documentElement.setAttribute('data-neutral', effectivePalette as unknown as string);
+      if (currentHtmlNeutral !== effectivePalette) {
+        document.documentElement.setAttribute('data-neutral', effectivePalette as unknown as string);
+      }
       if (!isDemoMode.value) {
         document.cookie = `tracker-neutral=${encodeURIComponent(String(palette))};path=/;max-age=31536000`;
       }
@@ -399,9 +425,16 @@ export function useUserPreferences() {
       const currentDisplay = html.style.getPropertyValue('--font-display');
       const effectiveNeutral = resolveNeutralPalette(merged.neutralPalette);
       const currentNeutral = html.getAttribute('data-neutral') || 'neutral';
+      const currentConfiguredNeutral = getCurrentConfiguredNeutral();
 
       if (typeof colorMode === 'object' && 'preference' in colorMode && colorMode.preference !== merged.theme) {
         (colorMode as { preference: ThemePreference }).preference = merged.theme;
+      }
+      if (!isDemoMode.value) {
+        const resolvedTheme = (colorMode as any).value === 'dark' ? 'dark' : 'light';
+        try {
+          document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+        } catch { /* ignore */ }
       }
       // Always ensure the active fonts are requested, even when CSS vars match,
       // otherwise the browser can remain on fallback until a user-triggered change.
@@ -410,7 +443,7 @@ export function useUserPreferences() {
       if (currentSans.trim() !== expectedBody || currentDisplay.trim() !== expectedTitle) {
         applyFonts(merged.bodyFont, merged.titleFont);
       }
-      if (currentNeutral !== effectiveNeutral) {
+      if (currentNeutral !== effectiveNeutral || currentConfiguredNeutral !== effectiveNeutral) {
         applyNeutralPalette(merged.neutralPalette);
       }
       if (!isDemoMode.value) {
@@ -447,7 +480,12 @@ export function useUserPreferences() {
     }
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
     // even before theme toggles or any settings interaction.
-    applyNeutralPalette(state.value.neutralPalette);
+    const effectiveNeutral = resolveNeutralPalette(state.value.neutralPalette);
+    const currentNeutral = document.documentElement.getAttribute('data-neutral') || null;
+    const currentConfiguredNeutral = getCurrentConfiguredNeutral();
+    if (currentNeutral !== effectiveNeutral || currentConfiguredNeutral !== effectiveNeutral) {
+      applyNeutralPalette(state.value.neutralPalette);
+    }
     // On a true first load there may be no cache yet, and we still want the selected
     // fonts to be requested immediately (and set CSS vars for consistent rendering).
     try {
@@ -713,6 +751,12 @@ export function useUserPreferences() {
       () => (colorMode as any).value,
       (mode) => {
         if (!mode || isApplying.value) return;
+        if (!isDemoMode.value) {
+          const resolvedTheme = mode === 'dark' ? 'dark' : 'light';
+          try {
+            document.cookie = `tracker-theme-resolved=${resolvedTheme};path=/;max-age=31536000`;
+          } catch { /* ignore */ }
+        }
         // Keep theme state and re-apply neutral palette scoped to dark only
         const pref = (colorMode as any).preference as ThemePreference | undefined;
         if (pref && state.value.theme !== pref) {
@@ -1050,6 +1094,8 @@ export function useUserPreferences() {
     journalShowMonths: computed(() => state.value.journalShowMonths),
     habitChartModalByHabitId: computed(() => state.value.habitChartModalByHabitId),
     // neutralColor removed
+    hydrated: computed(() => isHydrated.value),
+    applying: computed(() => isApplying.value),
     loading: computed(() => isFetching.value),
     saving: computed(() => isSaving.value),
     lastSyncedAt: computed(() => manualUpdatedAt.value),
