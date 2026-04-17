@@ -88,6 +88,14 @@ type GlobalCluster = {
   boundaries: BoundaryTransition[];
 };
 
+type PhaseClusterSpan = {
+  clusterId: string;
+  renderStartY: number;
+  renderEndY: number;
+  startSliceIndex: number;
+  endSliceIndex: number;
+};
+
 type RibbonEdgePoint = {
   x: number;
   y: number;
@@ -114,6 +122,7 @@ const TRANSITION_MIN_RENDER_PX = 18;
 const TRANSITION_COMPACT_MIN_PX = 4;
 const STABLE_CLUSTER_OVERLAP_PX = BAND_THICKNESS_PX * 1.1;
 const PATH_JOIN_OVERLAP_PX = 0.9;
+const STABLE_SEAM_COVER_PX = Math.max(1.25, BAND_THICKNESS_PX * 0.12);
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 
@@ -1040,6 +1049,22 @@ function collapseScaleAtY(y: number, zones: StoryRibbonCollapseZone[], collapseF
   return scale;
 }
 
+function phaseClusterSpan(cluster: GlobalCluster, phaseId: string): PhaseClusterSpan | null {
+  const relatedBoundaries = cluster.boundaries.filter((boundary) => boundary.transitions.some((transition) => transition.phaseId === phaseId));
+  if (!relatedBoundaries.length) return null;
+
+  const first = relatedBoundaries[0]!;
+  const last = relatedBoundaries[relatedBoundaries.length - 1]!;
+
+  return {
+    clusterId: cluster.id,
+    renderStartY: Math.max(cluster.renderStartY, first.startY - STABLE_CLUSTER_OVERLAP_PX),
+    renderEndY: Math.min(cluster.renderEndY, last.endY + STABLE_CLUSTER_OVERLAP_PX),
+    startSliceIndex: first.sliceIndex,
+    endSliceIndex: last.sliceIndex + 1
+  };
+}
+
 export function buildStoryRibbonModel(params: {
   birthDate: string;
   todayDate: string;
@@ -1375,7 +1400,11 @@ export function buildStoryRibbonModel(params: {
 
     let segmentIndex = 0;
     runs.forEach((run) => {
-      const overlappingClusters = clusters.filter((cluster) => cluster.renderEndY > run.startY + 0.01 && cluster.renderStartY < run.endY - 0.01);
+      const overlappingClusters = clusters
+        .map((cluster) => phaseClusterSpan(cluster, phaseId))
+        .filter((cluster): cluster is PhaseClusterSpan => !!cluster)
+        .filter((cluster) => cluster.endSliceIndex >= run.startSliceIndex && cluster.startSliceIndex <= run.endSliceIndex)
+        .sort((left, right) => left.renderStartY - right.renderStartY);
       const stableRanges: Array<{
         startY: number;
         endY: number;
@@ -1383,11 +1412,14 @@ export function buildStoryRibbonModel(params: {
         roundEnd: boolean;
         touchesPrevCluster: boolean;
         touchesNextCluster: boolean;
+        prevClusterRenderEndY: number | null;
+        nextClusterRenderStartY: number | null;
         sampleStartSliceIndex: number;
         sampleEndSliceIndex: number;
       }> = [];
       let cursor = run.startY;
       let currentSliceStartIndex = run.startSliceIndex;
+      let previousClusterRenderEndY: number | null = null;
       overlappingClusters.forEach((cluster, clusterIndex) => {
         const stableEnd = Math.min(run.endY, cluster.renderStartY + PATH_JOIN_OVERLAP_PX);
         // Stable segments should only sample slices on their own side of the cluster seam.
@@ -1402,12 +1434,15 @@ export function buildStoryRibbonModel(params: {
             roundEnd: false,
             touchesPrevCluster: clusterIndex > 0,
             touchesNextCluster: true,
+            prevClusterRenderEndY: previousClusterRenderEndY,
+            nextClusterRenderStartY: cluster.renderStartY,
             sampleStartSliceIndex: currentSliceStartIndex,
             sampleEndSliceIndex
           });
         }
         cursor = Math.max(cursor, cluster.renderEndY - PATH_JOIN_OVERLAP_PX);
         currentSliceStartIndex = Math.max(currentSliceStartIndex, cluster.endSliceIndex);
+        previousClusterRenderEndY = cluster.renderEndY;
       });
       if (cursor < run.endY - 0.01 && currentSliceStartIndex <= run.endSliceIndex) {
         stableRanges.push({
@@ -1417,6 +1452,8 @@ export function buildStoryRibbonModel(params: {
           roundEnd: true,
           touchesPrevCluster: overlappingClusters.length > 0,
           touchesNextCluster: false,
+          prevClusterRenderEndY: previousClusterRenderEndY,
+          nextClusterRenderStartY: null,
           sampleStartSliceIndex: currentSliceStartIndex,
           sampleEndSliceIndex: run.endSliceIndex
         });
@@ -1442,10 +1479,24 @@ export function buildStoryRibbonModel(params: {
         const endCapMode = range.roundEnd && rangeIndex === stableRanges.length - 1
           ? resolveSharedEndCapMode({ phaseId, phase, endSlice })
           : 'none';
+        const firstRelevantSlice = relevantSlices[0]!;
+        const lastRelevantSlice = relevantSlices[relevantSlices.length - 1]!;
+        const renderStartY = range.touchesPrevCluster
+          ? Math.min(range.startY - STABLE_SEAM_COVER_PX, (range.prevClusterRenderEndY ?? range.startY) - PATH_JOIN_OVERLAP_PX)
+          : range.startY;
+        const renderEndY = range.touchesNextCluster
+          ? Math.max(range.endY + STABLE_SEAM_COVER_PX, (range.nextClusterRenderStartY ?? range.endY) + PATH_JOIN_OVERLAP_PX)
+          : range.endY;
         const sampledPoints: Array<{ x: number; y: number; offset: number }> = [];
         relevantSlices.forEach((slice) => {
-          const segStart = Math.max(range.startY, slice.startY);
-          const segEnd = Math.min(range.endY, slice.endY);
+          const isFirstRelevantSlice = slice === firstRelevantSlice;
+          const isLastRelevantSlice = slice === lastRelevantSlice;
+          const segStart = isFirstRelevantSlice && range.touchesPrevCluster
+            ? renderStartY
+            : Math.max(renderStartY, slice.startY);
+          const segEnd = isLastRelevantSlice && range.touchesNextCluster
+            ? renderEndY
+            : Math.min(renderEndY, slice.endY);
           if (segEnd <= segStart + 0.01) return;
           const laneIndex = slice.orderIds.indexOf(phaseId);
           if (laneIndex === -1) return;
@@ -1488,7 +1539,7 @@ export function buildStoryRibbonModel(params: {
         }
         const d = buildCenterRibbonPath(
           normalized,
-          isPresentTerminalRange ? false : range.roundStart,
+          isPresentTerminalRange ? false : (range.roundStart && !range.touchesPrevCluster),
           endCapMode
         );
         if (!d) return;
@@ -1514,11 +1565,13 @@ export function buildStoryRibbonModel(params: {
     });
   });
 
-  return {
+  const model = {
     bandThickness: BAND_THICKNESS_PX,
     routeStartY,
     routeEndY,
     fillPaths: [...fillPaths].sort((left, right) => right.zIndex - left.zIndex),
     hitPaths
   } satisfies StoryRibbonModel;
+
+  return model;
 }
