@@ -55,9 +55,14 @@ const sentryDist =
 const sentryOrg = process.env.SENTRY_ORG || 'dayweave'
 const sentryProject = process.env.SENTRY_PROJECT || 'javascript-nuxt'
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN || ''
-const sentrySourceMapsUploadEnabled =
+const sentrySourceMapsConfigured =
   sentryEnabled && !isLocalDev && Boolean(sentryAuthToken && sentryOrg && sentryProject)
-const sentryBuildSourceMapsEnabled = sentrySourceMapsUploadEnabled
+// Cloudflare CI builds can OOM when generating/uploading large client sourcemaps.
+// Keep this opt-in so default preview/prod pipelines stay stable.
+const sentryClientSourceMapsOptIn =
+  process.env.NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS === '1'
+  || process.env.NUXT_ENABLE_SENTRY_CLIENT_SOURCEMAPS === 'true'
+const sentryBuildSourceMapsEnabled = sentrySourceMapsConfigured && sentryClientSourceMapsOptIn
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.NUXT_HUB_CLOUDFLARE_ACCOUNT_ID || null
 const CLOUDFLARE_API_TOKEN = process.env.NUXT_HUB_CLOUDFLARE_API_TOKEN || null
@@ -220,7 +225,7 @@ export default defineNuxtConfig({
       ? { name: sentryRelease }
       : undefined,
     sourcemaps: {
-      disable: !sentrySourceMapsUploadEnabled,
+      disable: !sentryBuildSourceMapsEnabled,
       filesToDeleteAfterUpload: ['.output/**/public/**/*.map']
     }
   },
