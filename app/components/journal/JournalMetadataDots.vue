@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { JournalMetadataItem } from '~~/lib/domain/journal';
-import { journalDotStyle, journalSwatchCssVar } from '~~/app/utils/journalUi';
+import { journalDotStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 const props = withDefaults(defineProps<{
   items: JournalMetadataItem[];
   maxVisible?: number;
 }>(), {
-  maxVisible: 4
+  maxVisible: 5
 });
 
 const visibleItems = computed(() => props.items.slice(0, props.maxVisible));
@@ -14,33 +14,33 @@ const hiddenItems = computed(() => props.items.slice(props.maxVisible));
 const overflowLabel = computed(() => hiddenItems.value.map((item) => item.label).join(', '));
 const metadataDotStyle = (item: JournalMetadataItem) => ({
   ...journalDotStyle(item.swatch),
-  borderColor: `color-mix(in srgb, var(${journalSwatchCssVar(item.swatch)}) 68%, transparent)`,
+  borderColor: `color-mix(in srgb, ${journalSwatchColorValue(item.swatch)} 68%, transparent)`,
   boxShadow: '0 1px 2px rgba(15, 23, 42, 0.12)'
 });
 </script>
 
 <template>
-  <div v-if="items.length > 0" class="flex items-center justify-end gap-1">
-    <UTooltip
+  <div v-if="items.length > 0" class="flex h-4 flex-row-reverse items-center gap-1.5 leading-none">
+    <span
       v-for="item in visibleItems"
       :key="item.id"
-      :text="item.label"
-      :content="{ side: 'top' }"
+      class="inline-flex h-4 shrink-0 items-center justify-center"
+      :title="item.label"
+      :aria-label="item.label"
     >
       <span
-        class="inline-flex size-2.5 rounded-full border shadow-sm"
+        class="inline-flex size-[10px] shrink-0 rounded-full shadow-sm"
         :style="metadataDotStyle(item)"
       />
-    </UTooltip>
+    </span>
 
-    <UTooltip
+    <span
       v-if="hiddenItems.length > 0"
-      :text="overflowLabel"
-      :content="{ side: 'top', align: 'end' }"
+      class="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full border border-default/70 px-1 text-[9px] font-semibold leading-none text-muted"
+      :title="overflowLabel"
+      :aria-label="overflowLabel"
     >
-      <span class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-default/70 px-1 text-[9px] font-semibold text-muted">
-        +{{ hiddenItems.length }}
-      </span>
-    </UTooltip>
+      +{{ hiddenItems.length }}
+    </span>
   </div>
 </template>

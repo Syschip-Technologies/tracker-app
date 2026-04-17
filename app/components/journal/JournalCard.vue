@@ -102,18 +102,20 @@ const emptyStateWidth = computed(() => {
   return Math.max(64, headerWidth.value);
 });
 
-const tintedColorClasses: Record<DayColor, string> = {
-  red: 'bg-[var(--journal-red-bg)] text-[var(--journal-red-text)]',
-  yellow: 'bg-[var(--journal-amber-bg)] text-[var(--journal-amber-text)]',
-  green: 'bg-[var(--journal-green-bg)] text-[var(--journal-green-text)]',
-  neutral: 'bg-[var(--journal-neutral-bg)] text-[var(--journal-neutral-fg)]'
+const daySurfaceClass: Record<DayColor, string> = {
+  red: 'bg-[color:color-mix(in_srgb,var(--journal-red-bg)_24%,var(--home-panel-bg)_76%)]',
+  yellow: 'bg-[color:color-mix(in_srgb,var(--journal-amber-bg)_28%,var(--home-panel-bg)_72%)]',
+  green: 'bg-[color:color-mix(in_srgb,var(--journal-green-bg)_24%,var(--home-panel-bg)_76%)]',
+  neutral: 'bg-[var(--home-panel-bg)]'
 };
 
+const hasTintAccent = computed(() => tintJournalCards.value && color.value !== 'neutral');
+
 const cardSurfaceClass = computed(() => {
-  if (!tintJournalCards.value || color.value === 'neutral') {
-    return tintedColorClasses.neutral;
+  if (!hasTintAccent.value) {
+    return daySurfaceClass.neutral;
   }
-  return tintedColorClasses[color.value];
+  return daySurfaceClass[color.value];
 });
 
 const cardWidth = computed(() => {
@@ -157,7 +159,7 @@ const computedMinHeight = computed(() => {
   return Math.max(100, Math.round(contentHeight + headerArea + verticalPadding));
 });
 
-const cardStyle = computed(() => {
+const cardSizeStyle = computed(() => {
   if (props.layout === 'fill') {
     return {
       minHeight: `${Math.max(80, fillMinHeight)}px`
@@ -166,13 +168,20 @@ const cardStyle = computed(() => {
 
   return {
     width: `${cardWidth.value}px`,
-    minHeight: `${computedMinHeight.value}px`
+      minHeight: `${computedMinHeight.value}px`
   };
 });
+
+const cardStyle = computed<Record<string, string>>(() => ({ ...cardSizeStyle.value }));
 
 const todayClasses = computed(() =>
   props.isToday ? 'ring-2 ring-primary/50' : ''
 );
+
+const cardInteractionClass = computed(() => {
+  if (props.disabled) return 'cursor-default';
+  return 'cursor-pointer hover:z-20 hover:-translate-y-[3px] hover:scale-[1.008] hover:shadow-md';
+});
 
 const metadataItems = computed(() => getJournalMetadataItems({
   color: props.entry?.color,
@@ -192,37 +201,38 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card relative overflow-hidden p-3 box-border transition-all duration-200',
-      props.disabled ? 'cursor-default' : 'cursor-pointer',
-      props.disabled ? 'shadow-sm' : 'shadow-sm hover:shadow-md hover:-translate-y-1',
-      props.disabled ? 'dark:shadow-lg dark:shadow-black/40' : 'dark:shadow-lg dark:shadow-black/40 dark:hover:shadow-xl dark:hover:shadow-black/50',
-      'border border-black/5 dark:border-white/10',
+      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
       cardSurfaceClass,
+      cardInteractionClass,
       todayClasses
     ]"
-    style="border-radius: var(--ui-radius)"
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
-    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0">
+    <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0 bg-neutral-100 dark:bg-neutral-900">
       <img
         :src="cardMediaSrc!"
         alt=""
-        class="h-full w-full scale-[1.04] object-cover opacity-[0.34] saturate-[0.92]"
+        class="h-full w-full scale-[1.03] object-cover opacity-[0.45] saturate-[1] transition-opacity duration-300 ease-out group-hover:opacity-100 dark:opacity-[0.4]"
         :loading="cardMediaLoading"
         :decoding="cardMediaDecoding"
       >
-      <div class="absolute inset-0 bg-gradient-to-b from-white/80 via-white/66 to-white/90 dark:from-black/56 dark:via-black/40 dark:to-black/68" />
+      <div class="absolute inset-0 bg-gradient-to-b from-white/66 via-white/58 to-white/74 transition-opacity duration-300 ease-out group-hover:opacity-0 dark:from-black/46 dark:via-black/38 dark:to-black/56" />
     </div>
 
-    <div class="relative z-[1]">
+    <div
+      :class="[
+        'relative z-[1] transition-opacity duration-200 ease-out',
+        hasMediaPreview ? 'group-hover:opacity-0' : ''
+      ]"
+    >
     <!-- Card header -->
       <div class="flex items-center justify-between gap-2 pb-2">
-        <span class="text-xs font-medium">{{ headerLabel }}</span>
+        <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{{ headerLabel }}</span>
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots :items="metadataItems" />
           <UTooltip v-if="hasJournalEntry" text="Journal entry saved" :content="{ side: 'top', align: 'end' }">
-            <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary/25 bg-primary/10 px-1 text-primary">
+            <span class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-default/60 bg-default/55 px-1 text-muted">
               <UIcon name="i-lucide-file-text" class="h-3 w-3" />
             </span>
           </UTooltip>
@@ -230,7 +240,7 @@ const handleClick = () => {
       </div>
 
       <!-- Entry text -->
-      <div v-if="text" class="text-sm leading-relaxed break-normal hyphens-none">
+      <div v-if="text" class="text-sm leading-relaxed text-default break-normal hyphens-none">
         {{ text }}
       </div>
 

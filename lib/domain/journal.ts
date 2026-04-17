@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const dayColorSchema = z.enum(['red', 'yellow', 'green', 'neutral']);
 
-export const journalSwatchSchema = z.enum([
+export const JOURNAL_PRESET_SWATCH_VALUES = [
   'emerald',
   'amber',
   'rose',
@@ -12,7 +12,11 @@ export const journalSwatchSchema = z.enum([
   'lime',
   'orange',
   'pink'
-]);
+] as const;
+
+export const journalPresetSwatchSchema = z.enum(JOURNAL_PRESET_SWATCH_VALUES);
+const journalCustomSwatchSchema = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);
+export const journalSwatchSchema = z.union([journalPresetSwatchSchema, journalCustomSwatchSchema]);
 
 export const journalStatusSeriesSourceSchema = z.enum(['preset', 'custom']);
 
@@ -44,7 +48,7 @@ export const journalTagIdsSchema = z.array(z.string().min(1));
 
 export const JOURNAL_MOOD_SERIES_ID = 'mood';
 
-export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalSwatch; label: string }> = [
+export const JOURNAL_SWATCH_OPTIONS: Array<{ value: JournalPresetSwatch; label: string }> = [
   { value: 'emerald', label: 'Emerald' },
   { value: 'amber', label: 'Amber' },
   { value: 'rose', label: 'Rose' },
@@ -105,9 +109,9 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     source: 'preset',
     enabled: false,
     options: [
-      { id: 'deep', label: 'Deep', swatch: 'lime', sortOrder: 0 },
-      { id: 'normal', label: 'Normal', swatch: 'orange', sortOrder: 1 },
-      { id: 'diffuse', label: 'Diffuse', swatch: 'pink', sortOrder: 2 }
+      { id: 'deep', label: 'Deep', swatch: 'cyan', sortOrder: 0 },
+      { id: 'normal', label: 'Normal', swatch: 'blue', sortOrder: 1 },
+      { id: 'diffuse', label: 'Diffuse', swatch: 'amber', sortOrder: 2 }
     ]
   },
   {
@@ -117,8 +121,8 @@ const defaultStatusSeries = (): JournalStatusSeries[] => ([
     enabled: false,
     options: [
       { id: 'alone', label: 'Alone', swatch: 'violet', sortOrder: 0 },
-      { id: 'mixed', label: 'Mixed', swatch: 'amber', sortOrder: 1 },
-      { id: 'social', label: 'Social', swatch: 'cyan', sortOrder: 2 }
+      { id: 'mixed', label: 'Mixed', swatch: 'blue', sortOrder: 1 },
+      { id: 'social', label: 'Social', swatch: 'emerald', sortOrder: 2 }
     ]
   }
 ]);
@@ -127,16 +131,64 @@ const defaultTags = (): JournalTag[] => ([
   { id: 'work', label: 'Work', swatch: 'blue', enabled: true, sortOrder: 0 },
   { id: 'health', label: 'Health', swatch: 'emerald', enabled: true, sortOrder: 1 },
   { id: 'family', label: 'Family', swatch: 'rose', enabled: true, sortOrder: 2 },
-  { id: 'friends', label: 'Friends', swatch: 'pink', enabled: true, sortOrder: 3 },
-  { id: 'exercise', label: 'Exercise', swatch: 'lime', enabled: true, sortOrder: 4 },
-  { id: 'win', label: 'Win', swatch: 'amber', enabled: true, sortOrder: 5 },
-  { id: 'challenge', label: 'Challenge', swatch: 'orange', enabled: true, sortOrder: 6 },
-  { id: 'travel', label: 'Travel', swatch: 'cyan', enabled: true, sortOrder: 7 },
-  { id: 'reflection', label: 'Reflection', swatch: 'violet', enabled: true, sortOrder: 8 }
+  { id: 'friends', label: 'Friends', swatch: 'violet', enabled: true, sortOrder: 3 },
+  { id: 'travel', label: 'Travel', swatch: 'cyan', enabled: true, sortOrder: 4 },
+  { id: 'personal', label: 'Personal', swatch: 'amber', enabled: true, sortOrder: 5 }
 ]);
 
 export const createDefaultJournalStatusSeries = () => cloneJournalStatusSeries(defaultStatusSeries());
 export const createDefaultJournalTags = () => cloneJournalTags(defaultTags());
+
+export const isJournalPresetSwatch = (swatch: JournalSwatch): swatch is JournalPresetSwatch =>
+  JOURNAL_PRESET_SWATCH_VALUES.includes(swatch as JournalPresetSwatch);
+
+export const AUTO_TAG_SWATCH_ORDER = ['blue', 'emerald', 'rose', 'violet', 'cyan', 'amber', 'orange', 'lime', 'pink'] as const;
+
+const titleCaseJournalTagLabel = (value: string) => value
+  .split(' ')
+  .filter(Boolean)
+  .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+  .join(' ');
+
+export const fallbackJournalTagLabel = (tagId: string) => {
+  const normalized = tagId.replace(/[-_]+/g, ' ').trim();
+  return titleCaseJournalTagLabel(normalized) || tagId;
+};
+
+const fallbackJournalTagSwatch = (tagId: string): JournalPresetSwatch => {
+  const hash = Array.from(tagId).reduce((sum, char, index) => sum + char.charCodeAt(0) * (index + 1), 0);
+  return JOURNAL_PRESET_SWATCH_VALUES[hash % JOURNAL_PRESET_SWATCH_VALUES.length] ?? 'blue';
+};
+
+export const buildFallbackJournalTag = (tagId: string): JournalTag => ({
+  id: tagId,
+  label: fallbackJournalTagLabel(tagId),
+  swatch: fallbackJournalTagSwatch(tagId),
+  enabled: true,
+  sortOrder: Number.MAX_SAFE_INTEGER
+});
+
+export const pickAutoJournalTagSwatch = (
+  tags: Array<Pick<JournalTag, 'id' | 'swatch'>>,
+  seed = ''
+): JournalSwatch => {
+  const usage = new Map<JournalSwatch, number>(
+    JOURNAL_PRESET_SWATCH_VALUES.map((swatch) => [swatch, 0])
+  );
+
+  for (const tag of tags) {
+    if (!usage.has(tag.swatch)) continue;
+    usage.set(tag.swatch, (usage.get(tag.swatch) ?? 0) + 1);
+  }
+
+  const unused = AUTO_TAG_SWATCH_ORDER.find((swatch) => (usage.get(swatch) ?? 0) === 0);
+  if (unused) return unused;
+
+  const lowestUsage = Math.min(...AUTO_TAG_SWATCH_ORDER.map((swatch) => usage.get(swatch) ?? 0));
+  const candidates = AUTO_TAG_SWATCH_ORDER.filter((swatch) => (usage.get(swatch) ?? 0) === lowestUsage);
+  const hash = Array.from(seed).reduce((sum, char, index) => sum + char.charCodeAt(0) * (index + 1), 0);
+  return candidates[hash % candidates.length] ?? 'blue';
+};
 
 export const normalizeJournalStatusSelections = (value: unknown): JournalStatusSelections => {
   const parsed = journalStatusSelectionsSchema.safeParse(value ?? {});
@@ -252,6 +304,19 @@ export const mergeJournalDayMetadata = (
 export const getEnabledJournalStatusSeries = (series: JournalStatusSeries[]): JournalStatusSeries[] =>
   cloneJournalStatusSeries(series).filter((item) => item.enabled);
 
+export const resolveJournalTags = (tags: JournalTag[], selectedTagIdsLike?: unknown): JournalTag[] => {
+  const resolved = cloneJournalTags(tags);
+  const existingIds = new Set(resolved.map((tag) => tag.id));
+
+  for (const tagId of normalizeJournalTagIds(selectedTagIdsLike)) {
+    if (existingIds.has(tagId)) continue;
+    resolved.push(buildFallbackJournalTag(tagId));
+    existingIds.add(tagId);
+  }
+
+  return resolved;
+};
+
 export const findJournalStatusOption = (
   series: JournalStatusSeries[],
   seriesId: string,
@@ -286,6 +351,7 @@ export const getJournalMetadataItems = (value: {
     tagIds: value.tagIds
   });
   const selectedTagIds = new Set(metadata.tagIds);
+  const resolvedTags = resolveJournalTags(value.tags, metadata.tagIds);
 
   const statusItems = getEnabledJournalStatusSeries(value.statusSeries)
     .map((series) => {
@@ -303,7 +369,7 @@ export const getJournalMetadataItems = (value: {
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  const tagItems = cloneJournalTags(value.tags)
+  const tagItems = resolvedTags
     .filter((tag) => selectedTagIds.has(tag.id))
     .map((tag) => ({
       id: `tag:${tag.id}`,
@@ -318,6 +384,7 @@ export const getJournalMetadataItems = (value: {
 
 export type DayColor = z.infer<typeof dayColorSchema>;
 export type JournalSwatch = z.infer<typeof journalSwatchSchema>;
+export type JournalPresetSwatch = z.infer<typeof journalPresetSwatchSchema>;
 export type JournalStatusSeriesSource = z.infer<typeof journalStatusSeriesSourceSchema>;
 export type JournalStatusOption = z.infer<typeof journalStatusOptionSchema>;
 export type JournalStatusSeries = z.infer<typeof journalStatusSeriesSchema>;
