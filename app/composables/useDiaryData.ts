@@ -1,5 +1,10 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
-import { mergeJournalDayMetadata } from '~~/lib/domain/journal';
+import {
+  cloneJournalTags,
+  mergeJournalDayMetadata,
+  normalizeJournalTagIds,
+  pickAutoJournalTagSwatch
+} from '~~/lib/domain/journal';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
 const STORAGE_KEY_PREFIX = 'tracker.journal.v3';
@@ -23,6 +28,7 @@ export function useJournalData() {
   const supabase = useSupabaseClient();
   const user = useSupabaseUser();
   const { isDemoMode } = useDemoMode();
+  const { journalTags, setJournalTags } = useUserPreferences();
 
   const authUserId = computed<string | null>(() => {
     const u = user.value as any;
@@ -52,6 +58,35 @@ export function useJournalData() {
   };
 
   const isClient = import.meta.client;
+
+  const ensureKnownJournalTags = (entries: Array<Pick<DayEntry, 'tagIds'>>) => {
+    const currentTags = cloneJournalTags(journalTags.value);
+    const existingIds = new Set(currentTags.map((tag) => tag.id));
+    const missingIds = new Set<string>();
+
+    for (const entry of entries) {
+      for (const tagId of normalizeJournalTagIds(entry.tagIds)) {
+        if (!existingIds.has(tagId)) {
+          missingIds.add(tagId);
+        }
+      }
+    }
+
+    if (missingIds.size === 0) return;
+
+    const nextTags = [...currentTags];
+    for (const tagId of missingIds) {
+      nextTags.push({
+        id: tagId,
+        label: tagId.replace(/[-_]+/g, ' ').trim().replace(/\b\w/g, (char) => char.toUpperCase()) || tagId,
+        swatch: pickAutoJournalTagSwatch(nextTags, tagId),
+        enabled: true,
+        sortOrder: nextTags.length
+      });
+    }
+
+    setJournalTags(nextTags);
+  };
 
   const storageKeys = (uid: string) => ({
     data: `${STORAGE_KEY_PREFIX}.${uid}`,
@@ -165,6 +200,7 @@ export function useJournalData() {
     const cached = readPersisted(uid);
     if (cached) {
       data.value = cached;
+      ensureKnownJournalTags(cached.days);
       initialLoaded.value = true;
     }
     const ts = readLastFetched(uid);
@@ -338,6 +374,7 @@ export function useJournalData() {
           habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
           days: prunedDays
         };
+        ensureKnownJournalTags(prunedDays);
         initialLoaded.value = true;
         lastFetchedAt.value = Date.now();
         loadedRange.value = nextRange;
@@ -495,6 +532,7 @@ export function useJournalData() {
     // until the server confirms.
     if (hasContent) {
       applyDay(optimisticEntry, dateKey);
+      ensureKnownJournalTags([optimisticEntry]);
     } else {
       applyDay(null, dateKey);
     }
@@ -521,7 +559,16 @@ export function useJournalData() {
         const responsePayload = res as { data?: unknown; _data?: unknown } | null | undefined;
         const saved = responsePayload?.data ?? responsePayload?._data ?? null;
         if (saved && typeof saved === 'object') {
-          applyDay(saved as DayEntry, (saved as DayEntry).date);
+          const savedEntry = saved as DayEntry;
+          const mergedSavedEntry: DayEntry = {
+            ...optimisticEntry,
+            ...savedEntry,
+            mediaCount: savedEntry.mediaCount ?? optimisticEntry.mediaCount ?? 0,
+            mediaThumbUrl: savedEntry.mediaThumbUrl ?? optimisticEntry.mediaThumbUrl ?? null,
+            mediaThumbPreviewUrl: savedEntry.mediaThumbPreviewUrl ?? optimisticEntry.mediaThumbPreviewUrl ?? null
+          };
+          applyDay(mergedSavedEntry, mergedSavedEntry.date);
+          ensureKnownJournalTags([mergedSavedEntry]);
         } else if (hasContent) {
           applyDay(optimisticEntry, dateKey);
         } else {
@@ -551,6 +598,7 @@ export function useJournalData() {
   // for normal writes.
   const setData = (next: AppData) => {
     data.value = next;
+    ensureKnownJournalTags(next.days);
   };
 
   return {

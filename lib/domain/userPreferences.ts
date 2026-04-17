@@ -49,6 +49,16 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     value.storyTimeZone = value.milestonesTimeZone;
   }
 
+  if (Array.isArray(value.journalTags)) {
+    const rawTags = (value.journalTags as unknown[]).filter((tag): tag is Record<string, unknown> => (
+      !!tag && typeof tag === 'object' && !Array.isArray(tag)
+    ));
+    value.journalTags = rawTags.map((tag, index) => ({
+      ...tag,
+      sortOrder: index
+    }));
+  }
+
   return value;
 };
 
