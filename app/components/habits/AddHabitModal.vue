@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '#imports';
 import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog } from '~~/lib/domain/habits';
@@ -22,6 +23,7 @@ const multilineTooltipUi = {
   content: 'z-[200] h-auto items-start py-2',
   text: 'whitespace-normal'
 };
+const todayDateKey = useTodayKeyState();
 
 const hydrateFromHabit = (habit: any) => {
   if (!habit) return;
@@ -30,7 +32,7 @@ const hydrateFromHabit = (habit: any) => {
 
   title.value = habit.title || '';
   description.value = habit.description || '';
-  startDate.value = habit.startDate || todayKey();
+  startDate.value = habit.startDate || todayDateKey.value;
   endDate.value = habit.endDate ?? null;
   missedEntryMode.value = habit.missedEntryMode || 'neutral';
 
@@ -226,7 +228,7 @@ const customCountLabel = ref(false);
 const customCountSingular = ref('');
 const customCountPlural = ref('');
 const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
-const startDate = ref(todayKey());
+const startDate = ref(todayDateKey.value);
 const endDate = ref<string | null>(null);
 const { addHabit: persistHabit, updateHabit } = useHabitsManager();
 
@@ -986,7 +988,7 @@ const isDuplicateTitleError = (error: any) =>
   customCountSingular.value = '';
   customCountPlural.value = '';
   missedEntryMode.value = 'neutral';
-  startDate.value = todayKey();
+  startDate.value = todayDateKey.value;
 	  endDate.value = null;
 	  applyScope.value = 'future';
 	  initialHabit.value = null;

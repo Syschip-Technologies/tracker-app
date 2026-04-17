@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '#imports';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 
@@ -163,7 +164,7 @@ const openViewSection = (section: ViewSection) => {
   activeViewSection.value = section;
 };
 
-const todayKey = new Date().toISOString().slice(0, 10);
+const todayDateKey = useTodayKeyState();
 const isEditingStoryDob = ref(false);
 const isConfirmingStoryDob = ref(false);
 const storyDobDraft = ref<string>('');
@@ -196,7 +197,7 @@ const storyDobInvalid = computed(() => {
   if (!storyDobTouched.value) return false;
   const parsed = dateKeySchema.safeParse(storyDobDraft.value);
   if (!parsed.success) return true;
-  return storyDobDraft.value > todayKey;
+  return storyDobDraft.value > todayDateKey.value;
 });
 
 const validateStoryDobDraft = () => {
@@ -208,7 +209,7 @@ const validateStoryDobDraft = () => {
     storyDobError.value = 'Enter a valid date';
     return { ok: false as const };
   }
-  if (storyDobDraft.value > todayKey) {
+  if (storyDobDraft.value > todayDateKey.value) {
     storyDobError.value = 'Birth date cannot be in the future';
     return { ok: false as const };
   }

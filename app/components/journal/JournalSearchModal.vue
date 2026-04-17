@@ -85,7 +85,14 @@ const handleSelect = (date: string) => {
   <UModal
     v-model:open="open"
     :close="false"
-    :ui="{ content: 'border-0 ring-0 shadow-none' }"
+    title="Search entries"
+    description="Search saved journal entries by keyword."
+    :ui="{
+      content: 'app-modal-content w-[calc(100vw-2rem)] max-w-xl',
+      header: 'sr-only',
+      title: 'sr-only',
+      description: 'sr-only'
+    }"
   >
     <template #body>
       <div class="flex h-[520px] flex-col">

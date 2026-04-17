@@ -32,7 +32,14 @@ export default defineNuxtPlugin(() => {
   const { fetchEntries } = useHabitEntries();
   const { ensureLoaded: ensureChartCacheLoaded } = useHabitChartCache();
   const { weekStartsOn } = useUserPreferences();
+  const { isDemoMode } = useDemoMode();
+  const user = useSupabaseUser();
+  const canPreloadHabits = computed(() => {
+    const uid = (user.value as any)?.id ?? (user.value as any)?.sub ?? null;
+    return !isDemoMode.value && typeof uid === 'string' && uid.length > 0;
+  });
   const preloadHabitEntries = async () => {
+    if (!canPreloadHabits.value) return;
     const today = todayKey();
     const activeHabits = (items.value || []).filter((habit) => !habit.archivedAt);
     const requests = buildHabitEntryPreloadRequests(activeHabits, today, weekStartsOn.value);
@@ -40,6 +47,7 @@ export default defineNuxtPlugin(() => {
     await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
   };
   const preloadHabitChartMeta = async () => {
+    if (!canPreloadHabits.value) return;
     const activeHabits = (items.value || []).filter((habit) => !habit.archivedAt);
     for (const habit of activeHabits) {
       try {
@@ -59,14 +67,16 @@ export default defineNuxtPlugin(() => {
   };
   try {
     // Fire-and-forget; refresh will skip network if data is fresh or already loading
-    if ((items.value || []).length) {
+    if (canPreloadHabits.value && (items.value || []).length) {
       void preloadHabitEntries();
       scheduleHabitChartMetaPreload();
     }
-    void refresh({ silent: true }).then(() => {
-      void preloadHabitEntries();
-      scheduleHabitChartMetaPreload();
-    });
+    if (canPreloadHabits.value) {
+      void refresh({ silent: true }).then(() => {
+        void preloadHabitEntries();
+        scheduleHabitChartMetaPreload();
+      });
+    }
   } catch {
     // ignore
   }

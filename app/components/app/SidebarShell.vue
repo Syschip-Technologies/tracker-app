@@ -8,7 +8,7 @@ withDefaults(defineProps<{
 
 const route = useRoute();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
-const todayIso = todayKey();
+const todayIso = useTodayKeyState().value;
 
 const submitEditDay = () => {
   const target = editDayInput.value.trim();

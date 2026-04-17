@@ -8,6 +8,7 @@ const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 const menuSigningOut = computed(() => (isDemoMode.value ? exitingDemo.value : signingOut.value));
+const today = useTodayDateParts();
 const {
   year,
   month,
@@ -130,11 +131,8 @@ const showEntireYearModel = computed({
 });
 		const monthItemsForYear = computed(() => {
 		  const items = monthOptions.slice();
-		  const now = new Date();
-		  const currentYear = now.getFullYear();
-		  const currentMonth = now.getMonth() + 1;
-		  if (year.value === currentYear) {
-		    return items.filter((m) => (m.value as number) <= currentMonth);
+		  if (year.value === today.value.year) {
+		    return items.filter((m) => (m.value as number) <= today.value.month);
 		  }
 		  return items;
 		});
@@ -158,8 +156,8 @@ const monthModel = computed({
   }
 });
 
-const currentYear = computed(() => new Date().getFullYear());
-const currentMonth = computed(() => new Date().getMonth() + 1);
+const currentYear = computed(() => today.value.year);
+const currentMonth = computed(() => today.value.month);
 const prevDisabled = computed(() => {
   if (!showMonths.value) {
     return year.value <= 1900;

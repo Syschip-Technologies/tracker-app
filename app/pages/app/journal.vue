@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { AppData, DayEntry } from '~~/lib/domain/appData';
+import { useTodayKeyState } from '#imports';
+import { appDataSchema, type DayEntry } from '~~/lib/domain/appData';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 import { getWeekInfoUTC, orderWeekdayLabels, startOfWeekKeyUTC, weekdayIndexUTC } from '~~/lib/domain/weekStart';
@@ -24,7 +25,7 @@ const {
 } = useUserPreferences();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
-const { data, meta, dataReady, loadData, getDay, upsertDay, setData } = useJournalData();
+const { data, meta, dataReady, loadData, applyFetchedData, getDay, upsertDay } = useJournalData();
 const route = useRoute();
 const router = useRouter();
 const {
@@ -35,7 +36,7 @@ const {
 const { year, month, showMonths, setAvailableYears } = useJournalScope();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 
-const today = todayKey();
+const today = useTodayKeyState().value;
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
 const pendingGoToDay = ref<string | null>(null);
@@ -364,21 +365,10 @@ const desiredRange = computed(() => {
   return { from, to };
 });
 
+await useJournalPageData(desiredRange);
+
 const prefetchedRanges = useState<Record<string, boolean>>('journal.prefetchedRanges', () => ({}));
 const prefetchKey = (range: { from: string; to: string }) => `${range.from}:${range.to}`;
-
-const mergeFetchedRange = (incoming: AppData, range: { from: string; to: string }) => {
-  const existingDays = Array.isArray(data.value.days) ? data.value.days : [];
-  const keepOutside = existingDays.filter((d) => d.date < range.from || d.date > range.to);
-  const mergedDays = [...keepOutside, ...(incoming.days || [])].sort((a, b) => a.date.localeCompare(b.date));
-  const MAX_CACHED_DAYS = 1800;
-  const prunedDays = mergedDays.length > MAX_CACHED_DAYS ? mergedDays.slice(mergedDays.length - MAX_CACHED_DAYS) : mergedDays;
-  setData({
-    version: incoming.version ?? data.value.version ?? 1,
-    habits: Array.isArray(incoming.habits) ? incoming.habits : data.value.habits,
-    days: prunedDays
-  });
-};
 
 const prevMonthRange = (y: number, m: number) => {
   let yy = y;
@@ -394,9 +384,7 @@ const prevMonthRange = (y: number, m: number) => {
 
 watch(
   desiredRange,
-  async (range) => {
-    await loadData({ silent: dataReady.value, range });
-
+  async () => {
     // Prefetch the previous month to reduce perceived lag when paging back.
     if (!import.meta.client || !showMonths.value) return;
 
@@ -406,10 +394,10 @@ watch(
     prefetchedRanges.value[key] = true;
 
     try {
-      const payload = await $fetch<AppData>('/api/app-data', {
+      const payload = appDataSchema.parse(await $fetch('/api/app-data', {
         query: { from: prev.from, to: prev.to }
-      });
-      mergeFetchedRange(payload, prev);
+      }));
+      applyFetchedData(payload, { range: prev });
     } catch (err: any) {
       const status = (err as { response?: { status?: number }; statusCode?: number })?.response?.status ?? err?.statusCode;
       if (status !== 401) {

@@ -1,10 +1,10 @@
 <script setup lang="ts">
+		import { useTodayKeyState } from '#imports';
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
-		import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
   open: boolean
@@ -24,7 +24,7 @@ const MAX_ENTRIES_PER_DAY = 10;
 const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
 const showAnimation = ref(false);
-const today = computed(() => todayKey());
+const today = useTodayKeyState();
 
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
 
@@ -576,11 +576,11 @@ async function confirm() {
     :dismissible="true"
     :title="habitTitle"
     :description="modalDescription"
-    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90] border-0 ring-0 shadow-none' }"
+    :ui="{ overlay: 'z-[80]', content: 'app-modal-content max-w-lg z-[90]' }"
     @update:open="emit('update:open', $event)"
   >
 	    <template #content>
-	      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', body: 'p-5 sm:p-6 space-y-5' }">
+	      <UCard :ui="{ root: 'app-modal-card', body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
 	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">

@@ -168,6 +168,16 @@ export function useHabitsApi() {
     return now - ts > HABITS_CACHE_TTL_MS;
   };
 
+  const setItems = (nextItems: Habit[], options: { fetchedAt?: number; persistCache?: boolean } = {}) => {
+    items.value = nextItems;
+    loading.value = false;
+    error.value = null;
+    lastFetchedAt.value = options.fetchedAt ?? Date.now();
+    if (options.persistCache !== false) {
+      persist();
+    }
+  };
+
   const hydrateFromStorage = (uid: string) => {
     if (!isClient || isDemoMode.value) return;
     if (hydratedForUid.value === uid) return;
@@ -713,6 +723,7 @@ export function useHabitsApi() {
     loading,
     error,
     refresh,
+    setItems,
     createFromModal,
     deleteHabit,
     updateHabitFromModal,

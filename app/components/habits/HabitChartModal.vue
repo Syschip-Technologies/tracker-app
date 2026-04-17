@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '#imports';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { DateKey } from '~~/lib/domain/appData';
 import type { Habit, HabitConfigVersion, HabitEntry } from '~~/lib/domain/habits';
@@ -6,7 +7,6 @@ import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStackState, g
 import { addDaysKey, addMonthsKeyClamped, endOfYearKey, startOfYearKey, yearFromDateKey } from '~~/lib/domain/habitChart';
 import { isWeekStartKeyUTC, startOfWeekKeyUTC } from '~~/lib/domain/weekStart';
 import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
-import { todayKey } from '~~/app/utils/dates';
 import { useHabitEntries } from '~/composables/useHabitEntries';
 import { useHabitChartCache } from '~/composables/useHabitChartCache';
 
@@ -50,7 +50,8 @@ const isOpen = computed({
 });
 
 const activeHabit = computed(() => props.habit);
-const today = computed(() => todayKey() as DateKey);
+const todayDateKey = useTodayKeyState();
+const today = computed(() => todayDateKey.value as DateKey);
 const { weekStartsOn, habitChartModalByHabitId, setHabitChartModalPreference } = useUserPreferences();
 const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 

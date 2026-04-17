@@ -159,17 +159,18 @@ const computedMinHeight = computed(() => {
   return Math.max(100, Math.round(contentHeight + headerArea + verticalPadding));
 });
 
-const cardSizeStyle = computed(() => {
+const cardSizeStyle = computed<Record<string, string>>(() => {
+  const style: Record<string, string> = {
+    minHeight: `${computedMinHeight.value}px`
+  };
+
   if (props.layout === 'fill') {
-    return {
-      minHeight: `${Math.max(80, fillMinHeight)}px`
-    };
+    style.minHeight = `${Math.max(80, fillMinHeight)}px`;
+    return style;
   }
 
-  return {
-    width: `${cardWidth.value}px`,
-      minHeight: `${computedMinHeight.value}px`
-  };
+  style.width = `${cardWidth.value}px`;
+  return style;
 });
 
 const cardStyle = computed<Record<string, string>>(() => ({ ...cardSizeStyle.value }));
