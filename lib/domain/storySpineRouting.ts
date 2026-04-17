@@ -111,7 +111,7 @@ type CenterPoint = {
   offset: number;
 };
 
-type EndCapMode = 'none' | 'full' | 'outer-left' | 'outer-right' | 'flat';
+type EndCapMode = 'none' | 'full';
 
 const MAX_PHASE_PIPES = 3;
 const BAND_THICKNESS_PX = 15;
@@ -125,6 +125,7 @@ const PATH_JOIN_OVERLAP_PX = 0.9;
 const STABLE_SEAM_COVER_PX = Math.max(1.25, BAND_THICKNESS_PX * 0.12);
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
+const SHARED_END_MULTI_PHASE_CAP_RUN_PX = BAND_THICKNESS_PX * 1.35;
 
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -281,6 +282,30 @@ function isExactSameStartMultiPhaseBoundary(args: {
   if (activeOrder.length <= 1) return false;
   const startDates = new Set(slice.activePhases.map((phase) => phase.startDate));
   return startDates.size === 1;
+}
+
+function isExactSameEndMultiPhaseBoundary(args: {
+  slice: RibbonSlice;
+  activeOrder: string[];
+  inactiveOrder: string[];
+}) {
+  const { slice, activeOrder, inactiveOrder } = args;
+  if (inactiveOrder.length !== 0) return false;
+  if (activeOrder.length <= 1) return false;
+  const endDates = slice.activePhases.map((phase) => phase.endDate).filter((value): value is string => Boolean(value));
+  if (endDates.length !== slice.activePhases.length) return false;
+  return new Set(endDates).size === 1;
+}
+
+function sharedEndMultiPhaseCapFloorY(slice: RibbonSlice) {
+  if (slice.orderIds.length <= 1) return null;
+  const endDates = slice.activePhases.map((phase) => phase.endDate).filter((value): value is string => Boolean(value));
+  if (endDates.length !== slice.activePhases.length) return null;
+  if (new Set(endDates).size !== 1) return null;
+  const sliceHeight = Math.max(0, slice.endY - slice.startY);
+  const preservePx = Math.min(SHARED_END_MULTI_PHASE_CAP_RUN_PX, sliceHeight * 0.45);
+  if (preservePx <= 0.01) return null;
+  return slice.startY + preservePx;
 }
 
 function transitionTrimSpanPx(args: { localLenPx: number; dxPx: number; compact: boolean }) {
@@ -727,48 +752,6 @@ function appendRoundCapSymmetric(
   parts.push(`C ${c3.x} ${c3.y}, ${c4.x} ${c4.y}, ${end.x} ${end.y}`);
 }
 
-function appendEndCapSplit(
-  parts: string[],
-  center: CenterPoint,
-  endLeft: RibbonEdgePoint,
-  endRight: RibbonEdgePoint,
-  outerSide: 'left' | 'right'
-) {
-  const radius = BAND_THICKNESS_PX;
-  const halfWidth = BAND_THICKNESS_PX / 2;
-  const kappa = 0.5522847498307936;
-  const forward = {
-    x: center.tx * radius,
-    y: center.ty * radius
-  };
-  const toWorld = (localX: number, localY: number) => ({
-    x: center.x + (center.tx * localX) + (center.nx * localY),
-    y: center.y + (center.ty * localX) + (center.ny * localY)
-  });
-
-  if (outerSide === 'left') {
-    const inner = endRight;
-    const tip = {
-      x: inner.x + forward.x,
-      y: inner.y + forward.y
-    };
-    const c1 = toWorld(kappa * radius, halfWidth);
-    const c2 = toWorld(radius, (-halfWidth + (kappa * radius)));
-    parts.push(`C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${tip.x} ${tip.y}`);
-    return;
-  }
-
-  const inner = endLeft;
-  const tip = {
-    x: inner.x + forward.x,
-    y: inner.y + forward.y
-  };
-  const c1 = toWorld(radius, (halfWidth - (kappa * radius)));
-  const c2 = toWorld(kappa * radius, -halfWidth);
-  parts.push(`L ${tip.x} ${tip.y}`);
-  parts.push(`C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${endRight.x} ${endRight.y}`);
-}
-
 function centerlineLength(points: Array<{ x: number; y: number }>) {
   if (points.length < 2) return 0;
   let total = 0;
@@ -844,8 +827,8 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, endCa
   // rounded start cap and create wing-like artifacts at overlap handoffs.
   const canRoundStart = roundStart && totalLen >= (BAND_THICKNESS_PX * 0.85);
   const startInset = canRoundStart ? Math.min(capInsetPx, totalLen * 0.45) : 0;
-  const roundEnd = endCapMode !== 'none' && endCapMode !== 'flat';
-  const endCapInset = endCapMode === 'full' ? capInsetPx : BAND_THICKNESS_PX;
+  const roundEnd = endCapMode === 'full';
+  const endCapInset = capInsetPx;
   const endInset = roundEnd ? Math.min(endCapInset, Math.max(0, totalLen - startInset) * 0.45) : 0;
   const effectivePoints = trimCenterPointsForCaps(points, startInset, endInset);
   if (effectivePoints.length < 2) return '';
@@ -868,10 +851,6 @@ function buildCenterRibbonPath(points: CenterPoint[], roundStart: boolean, endCa
   appendSmoothEdge(parts, left, true);
   if (endCapMode === 'full') {
     appendRoundCapSymmetric(parts, end, { from: 'left-to-right', direction: 1 });
-  } else if (endCapMode === 'outer-left') {
-    appendEndCapSplit(parts, end, endLeft, endRight, 'left');
-  } else if (endCapMode === 'outer-right') {
-    appendEndCapSplit(parts, end, endLeft, endRight, 'right');
   } else {
     parts.push(`L ${endRight.x} ${endRight.y}`);
   }
@@ -924,27 +903,6 @@ function buildLinearFadeExtension(args: {
       endOpacity: 1
     }
   };
-}
-
-function resolveSharedEndCapMode(args: {
-  phaseId: string;
-  phase: StoryPhase | undefined;
-  endSlice: RibbonSlice | undefined;
-}) {
-  const { phaseId, phase, endSlice } = args;
-  if (!phase || !endSlice) return 'full' satisfies EndCapMode;
-
-  const sameStartIds = endSlice.orderIds.filter((candidateId) => {
-    if (candidateId === phaseId) return true;
-    const candidate = endSlice.activePhases.find((item) => item.id === candidateId);
-    return candidate?.startDate === phase.startDate;
-  });
-
-  if (sameStartIds.length <= 1 || !sameStartIds.includes(phaseId)) return 'full' satisfies EndCapMode;
-  const phaseIndex = sameStartIds.indexOf(phaseId);
-  if (phaseIndex === 0) return 'outer-left' satisfies EndCapMode;
-  if (phaseIndex === sameStartIds.length - 1) return 'outer-right' satisfies EndCapMode;
-  return 'flat' satisfies EndCapMode;
 }
 
 function buildCenterlinePath(points: RibbonEdgePoint[]) {
@@ -1157,7 +1115,7 @@ export function buildStoryRibbonModel(params: {
     const leftActual = slice.orderIds;
     const rightActual = next.orderIds;
     if (isExactSameStartMultiPhaseBoundary({ slice, activeOrder: leftActual, inactiveOrder: rightActual })) return;
-    if (isExactSameStartMultiPhaseBoundary({ slice: next, activeOrder: rightActual, inactiveOrder: leftActual })) return;
+    if (isExactSameEndMultiPhaseBoundary({ slice: next, activeOrder: rightActual, inactiveOrder: leftActual })) return;
     const unionOrder = transitionPhaseOrder(leftActual, rightActual);
     const transitions: BoundaryPhaseTransition[] = [];
     unionOrder.forEach((phaseId) => {
@@ -1200,10 +1158,15 @@ export function buildStoryRibbonModel(params: {
   const adjustedBoundaryCenters = redistributeBoundaryCenters(boundaryTransitions, routeStartY, routeEndY);
   const alignedBoundaryTransitions = boundaryTransitions.map((boundary, index) => {
     const centerY = adjustedBoundaryCenters[index] ?? boundary.boundaryY;
+    const leadingSlice = slices[boundary.sliceIndex];
+    const sharedEndCapFloorY = leadingSlice ? sharedEndMultiPhaseCapFloorY(leadingSlice) : null;
+    const minClusterStartY = sharedEndCapFloorY == null
+      ? routeStartY
+      : Math.min(boundary.endY - Math.max(1, BAND_THICKNESS_PX * 0.75), sharedEndCapFloorY);
     return {
       ...boundary,
       boundaryY: centerY,
-      startY: Math.max(routeStartY, centerY - boundary.spanPx),
+      startY: Math.max(minClusterStartY, centerY - boundary.spanPx),
       endY: Math.min(routeEndY, centerY + boundary.spanPx)
     };
   });
@@ -1215,13 +1178,13 @@ export function buildStoryRibbonModel(params: {
     if (previous && (boundary.startY <= previous.endY + 0.01 || (previousBoundary && (boundary.boundaryY - previousBoundary.boundaryY) < CLUSTER_MERGE_THRESHOLD_PX))) {
       previous.startY = Math.min(previous.startY, boundary.startY);
       previous.endY = Math.max(previous.endY, boundary.endY);
+      previous.endSliceIndex = Math.max(previous.endSliceIndex, boundary.sliceIndex + 1);
+      previous.order = transitionPhaseOrder(previous.order, transitionPhaseOrder(boundary.leftOrder, boundary.rightOrder));
+      previous.boundaries.push(boundary);
       // Merged clusters must expand their sampled render window too, otherwise later
       // absorbed boundaries fall outside the cluster and get redrawn as capped stable runs.
       previous.renderStartY = Math.max(routeStartY, previous.startY - STABLE_CLUSTER_OVERLAP_PX);
       previous.renderEndY = Math.min(routeEndY, previous.endY + STABLE_CLUSTER_OVERLAP_PX);
-      previous.endSliceIndex = Math.max(previous.endSliceIndex, boundary.sliceIndex + 1);
-      previous.order = transitionPhaseOrder(previous.order, transitionPhaseOrder(boundary.leftOrder, boundary.rightOrder));
-      previous.boundaries.push(boundary);
       return;
     }
     clusters.push({
@@ -1464,7 +1427,6 @@ export function buildStoryRibbonModel(params: {
           .slice(range.sampleStartSliceIndex, range.sampleEndSliceIndex + 1)
           .filter((slice) => slice.orderIds.includes(phaseId) && slice.endY > range.startY && slice.startY < range.endY);
         if (!relevantSlices.length) return;
-        const endSlice = slices[run.endSliceIndex];
         const phase = phases.find((item) => item.id === phaseId);
         // If a run starts or ends inside the cluster overlap cushion, the leftover "stable"
         // fragment is just seam residue already covered by the neighboring cluster geometry.
@@ -1476,9 +1438,7 @@ export function buildStoryRibbonModel(params: {
           && rangeIndex === 0
           && Math.abs(run.startY - routeStartY) <= 0.01
           && extendsToPresent;
-        const endCapMode = range.roundEnd && rangeIndex === stableRanges.length - 1
-          ? resolveSharedEndCapMode({ phaseId, phase, endSlice })
-          : 'none';
+        const endCapMode = range.roundEnd && rangeIndex === stableRanges.length - 1 ? 'full' : 'none';
         const firstRelevantSlice = relevantSlices[0]!;
         const lastRelevantSlice = relevantSlices[relevantSlices.length - 1]!;
         const renderStartY = range.touchesPrevCluster
