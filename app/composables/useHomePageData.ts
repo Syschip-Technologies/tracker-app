@@ -1,12 +1,12 @@
 import { appDataSchema } from '~~/lib/domain/appData';
 import { homePayloadSchema } from '~~/lib/domain/home';
 
-export async function useHomePageData(forDate: string) {
+export function useHomePageData(forDate: string) {
   const requestFetch = useRequestFetch();
   const homeData = useHomeData();
   const journalData = useJournalData();
 
-  const result = await useAsyncData(
+  const result = useAsyncData(
     `page:home:${forDate}`,
     async (_nuxtApp, { signal }) => {
       const [homeResponse, journalResponse] = await Promise.all([
@@ -24,6 +24,10 @@ export async function useHomePageData(forDate: string) {
         home: homePayloadSchema.parse(homeResponse),
         journal: appDataSchema.parse(journalResponse)
       };
+    },
+    {
+      lazy: true,
+      dedupe: 'defer'
     }
   );
 

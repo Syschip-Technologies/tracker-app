@@ -57,9 +57,37 @@ const formatter = new Intl.DateTimeFormat('en-US', {
   year: 'numeric'
 });
 
+const parseSearchResultDate = (raw: string): Date | null => {
+  const normalized = raw.trim();
+  if (!normalized) return null;
+
+  const dateKeyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
+  if (dateKeyMatch) {
+    const year = Number.parseInt(dateKeyMatch[1], 10);
+    const month = Number.parseInt(dateKeyMatch[2], 10) - 1;
+    const day = Number.parseInt(dateKeyMatch[3], 10);
+    const localDate = new Date(year, month, day);
+    if (
+      localDate.getFullYear() === year
+      && localDate.getMonth() === month
+      && localDate.getDate() === day
+    ) {
+      return localDate;
+    }
+    return null;
+  }
+
+  const fallback = new Date(normalized);
+  return Number.isNaN(fallback.getTime()) ? null : fallback;
+};
+
 const formatDate = (date: string) => {
-  const safeDate = new Date(`${date}T00:00:00`);
-  return formatter.format(safeDate);
+  const parsed = parseSearchResultDate(date);
+  if (!parsed) {
+    const fallbackLabel = date.trim();
+    return fallbackLabel || 'Unknown date';
+  }
+  return formatter.format(parsed);
 };
 
 const decoratedResults = computed(() =>
@@ -88,7 +116,7 @@ const handleSelect = (date: string) => {
     title="Search entries"
     description="Search saved journal entries by keyword."
     :ui="{
-      content: 'app-modal-content w-[calc(100vw-2rem)] max-w-xl',
+      content: 'app-modal-content z-[85] w-[calc(100vw-2rem)] max-w-xl',
       header: 'sr-only',
       title: 'sr-only',
       description: 'sr-only'

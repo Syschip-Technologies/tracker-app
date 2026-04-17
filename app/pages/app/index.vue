@@ -29,7 +29,7 @@ const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
 const { journalStatusSeries } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
-const { error: initialHomeError } = await useHomePageData(todayKey);
+const { error: initialHomeError } = useHomePageData(todayKey);
 
 const quickJournalPending = ref(false);
 const quickJournalAutosaveQueued = ref(false);

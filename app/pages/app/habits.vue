@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '#imports';
-import HabitChartModal from '~/components/habits/HabitChartModal.vue';
-import HabitDayModal from '~/components/habits/HabitDayModal.vue';
-import DeleteHabitConfirmModal from '~/components/habits/DeleteHabitConfirmModal.vue';
+import { defineAsyncComponent } from 'vue';
 import type {
   HabitCardSummary,
   HabitProgressLayout,
@@ -22,9 +20,14 @@ import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
 
+const HabitChartModal = defineAsyncComponent(() => import('~/components/habits/HabitChartModal.vue'));
+const HabitDayModal = defineAsyncComponent(() => import('~/components/habits/HabitDayModal.vue'));
+const DeleteHabitConfirmModal = defineAsyncComponent(() => import('~/components/habits/DeleteHabitConfirmModal.vue'));
+
 const habitsApi = useHabitsApi();
+const _nuxtApp = useNuxtApp();
 const { items: habits } = habitsApi;
-const { map: entriesMap, byDate, fetchEntries } = useHabitEntries();
+const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
 const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
@@ -33,7 +36,7 @@ const { isDemoMode } = useDemoMode();
 const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
 
 const todayKey = useTodayKeyState();
-const { status: habitsPageStatus } = await useHabitsPageData(todayKey.value, weekStartsOn);
+const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
 
 const modalOpen = ref(false);
 const modalHabit = ref<Habit | null>(null);
@@ -93,6 +96,7 @@ const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 const entryPreloadRequests = computed(() =>
   buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value, weekStartsOn.value)
 );
+const entriesReadyForView = computed(() => areRangesLoaded(entryPreloadRequests.value));
 
 const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
   const next: Record<string, HabitEntry[]> = {};
@@ -103,8 +107,43 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
 });
 
 const loading = computed(() => {
-  return habitsPageStatus.value === 'pending' && activeHabits.value.length === 0;
+  if (import.meta.server) return true;
+  if (_nuxtApp.isHydrating) return true;
+  if (habitsPageStatus.value === 'pending') return true;
+  if (!activeHabits.value.length) return false;
+  if (isDemoMode.value) return false;
+  return !entriesReadyForView.value;
 });
+const cardsRenderReady = ref(true);
+
+watch(
+  () => [loading.value, activeHabits.value.length] as const,
+  ([isLoading, habitCount], _previous, onCleanup) => {
+    if (import.meta.server || (import.meta.client && _nuxtApp.isHydrating)) {
+      cardsRenderReady.value = true;
+      return;
+    }
+
+    if (isLoading || habitCount === 0) {
+      cardsRenderReady.value = false;
+      return;
+    }
+
+    cardsRenderReady.value = false;
+    let innerFrame = 0;
+    const outerFrame = requestAnimationFrame(() => {
+      innerFrame = requestAnimationFrame(() => {
+        cardsRenderReady.value = true;
+      });
+    });
+
+    onCleanup(() => {
+      cancelAnimationFrame(outerFrame);
+      if (innerFrame) cancelAnimationFrame(innerFrame);
+    });
+  },
+  { immediate: true }
+);
 
 const confirmDeleting = computed(() => {
   const id = deleteConfirmHabit.value?.id;
@@ -806,6 +845,18 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     if (dateKey < habit.startDate) continue;
     if (habit.endDate && dateKey > habit.endDate) continue;
     const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
+    const decision = getPeriodDecisionState(habit, status);
+    const visualTone = getHabitPeriodVisualState(habit, entries, dateKey, todayKey.value, periodOptions.value).color;
+    const progress = progressDisplayForPeriod(
+      habit,
+      status.actual,
+      status.required,
+      status.start,
+      status.end,
+      decision,
+      status.hasReports,
+      visualTone
+    );
     const marker = markerVisualForDay(habit, dateKey, status);
     const isCurrent = marker.isToday;
     const tone = marker.tone;
@@ -820,7 +871,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       tooltipDetail: tooltip.detail,
       tone,
       actualValue: status.actual,
-      progress: progressDisplayForDate(habit, dateKey),
+      progress,
       isCurrent,
       isUndecided: isCurrent && currentDecision.undecided,
       isPassed: tone === 'success',
@@ -859,6 +910,17 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
     const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
     const tone = visual?.color || 'neutral';
+    const decision = getPeriodDecisionState(habit, status);
+    const progress = progressDisplayForPeriod(
+      habit,
+      status.actual,
+      status.required,
+      bounds.start,
+      bounds.end,
+      decision,
+      status.hasReports,
+      tone
+    );
     const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
@@ -868,7 +930,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       tooltipDetail: tooltip.detail,
       tone,
       actualValue: status.actual,
-      progress: progressDisplayForDate(habit, bounds.end),
+      progress,
       isCurrent: false,
       isPassed: tone === 'success',
       isInactive: false
@@ -887,7 +949,16 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     tooltipDetail: currentTooltip.detail,
     tone: currentVisualTone,
     actualValue: currentStatus.actual,
-    progress: progressDisplayForDate(habit, todayKey.value),
+    progress: progressDisplayForPeriod(
+      habit,
+      currentStatus.actual,
+      currentStatus.required,
+      currentStatus.start,
+      currentStatus.end,
+      currentDecision,
+      currentStatus.hasReports,
+      currentVisualTone
+    ),
     isCurrent: true,
     isUndecided: currentDecision.undecided,
     isPassed: currentDecision.successDecided
@@ -997,14 +1068,6 @@ function progressDisplayForPeriod(
     },
     markers
   };
-}
-
-function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgressDisplay {
-  const entries = entriesByHabit.value[habit.id] || [];
-  const status = getHabitPeriodStatus(habit, entries, referenceDate, periodOptions.value);
-  const decision = getPeriodDecisionState(habit, status);
-  const visualTone = getHabitPeriodVisualState(habit, entries, referenceDate, todayKey.value, periodOptions.value).color;
-  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports, visualTone);
 }
 
 function buildHabitCard(habit: Habit): HabitCardSummary {
@@ -1234,7 +1297,7 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+      <div v-if="loading || (activeHabits.length > 0 && !cardsRenderReady)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
@@ -1434,6 +1497,7 @@ function handleSaved() {
 
     <ClientOnly>
       <DeleteHabitConfirmModal
+        v-if="deleteConfirmOpen || !!deleteConfirmHabit"
         v-model:open="deleteConfirmOpen"
         :habit="deleteConfirmHabit"
         :loading="confirmDeleting"
@@ -1441,6 +1505,7 @@ function handleSaved() {
       />
 
       <HabitDayModal
+        v-if="modalOpen && !!modalHabit && !!modalDate"
         v-model:open="modalOpen"
         :habit="modalHabit"
         :date="modalDate"
@@ -1448,6 +1513,7 @@ function handleSaved() {
       />
 
       <HabitChartModal
+        v-if="chartOpen && !!chartHabit"
         v-model:open="chartOpen"
         :habit="chartHabit"
       />

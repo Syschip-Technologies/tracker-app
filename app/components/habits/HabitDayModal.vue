@@ -576,11 +576,11 @@ async function confirm() {
     :dismissible="true"
     :title="habitTitle"
     :description="modalDescription"
-    :ui="{ overlay: 'z-[80]', content: 'app-modal-content max-w-lg z-[90]' }"
+    :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90] border-0 ring-0 shadow-none' }"
     @update:open="emit('update:open', $event)"
   >
 	    <template #content>
-	      <UCard :ui="{ root: 'app-modal-card', body: 'p-5 sm:p-6 space-y-5' }">
+	      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', body: 'p-5 sm:p-6 space-y-5' }">
 	        <!-- Header -->
 	        <div class="flex items-start justify-between gap-3 border-b border-default/60 pb-4">
 	          <div class="flex items-center gap-4 min-w-0">
