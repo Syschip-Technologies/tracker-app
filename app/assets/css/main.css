@@ -176,6 +176,7 @@
   --habit-state-warning-surface: var(--state-warning-surface);
   --habit-state-warning-border: var(--state-warning-border);
   --habit-state-warning-fill: var(--state-warning-fill);
+  --habit-history-warning-fill: var(--habit-state-warning-fill);
   --habit-state-error-surface: var(--state-error-surface);
   --habit-state-error-border: var(--state-error-border);
   --habit-state-error-fill: var(--state-error-fill);
@@ -465,6 +466,7 @@
   --habit-state-warning-surface: var(--state-warning-surface);
   --habit-state-warning-border: var(--state-warning-border);
   --habit-state-warning-fill: var(--state-warning-fill);
+  --habit-history-warning-fill: color-mix(in srgb, var(--journal-amber-badge) 58%, var(--ui-bg));
   --habit-state-error-surface: var(--state-error-surface);
   --habit-state-error-border: var(--state-error-border);
   --habit-state-error-fill: var(--state-error-fill);
