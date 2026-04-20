@@ -5,11 +5,18 @@ import {
   normalizeJournalTagIds,
   pickAutoJournalTagSwatch
 } from '~~/lib/domain/journal';
+import {
+  readJsonFromStorage,
+  readStringFromStorage,
+  removeStorageKey,
+  writeJsonToStorage
+} from '~~/lib/utils/browserStorage';
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
-const STORAGE_KEY_PREFIX = 'tracker.journal.v3';
-const STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v3';
-const STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v3';
+const STORAGE_KEY_PREFIX = 'tracker.journal.session.v1';
+const LEGACY_STORAGE_KEY_PREFIX = 'tracker.journal.v3';
+const LEGACY_STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v3';
+const LEGACY_STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v3';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 export type JournalMeta = {
@@ -18,6 +25,11 @@ export type JournalMeta = {
 };
 
 type DateRange = { from: string; to: string };
+type JournalSnapshot = {
+  data: AppData;
+  lastFetchedAt: number | null;
+  loadedRange: DateRange | null;
+};
 
 const isDateKey = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -88,73 +100,71 @@ export function useJournalData() {
     setJournalTags(nextTags);
   };
 
-  const storageKeys = (uid: string) => ({
-    data: `${STORAGE_KEY_PREFIX}.${uid}`,
-    last: `${STORAGE_LAST_KEY_PREFIX}.${uid}`,
-    range: `${STORAGE_RANGE_KEY_PREFIX}.${uid}`
+  const storageKey = (uid: string) => `${STORAGE_KEY_PREFIX}.${uid}`;
+  const legacyStorageKeys = (uid: string) => ({
+    data: `${LEGACY_STORAGE_KEY_PREFIX}.${uid}`,
+    last: `${LEGACY_STORAGE_LAST_KEY_PREFIX}.${uid}`,
+    range: `${LEGACY_STORAGE_RANGE_KEY_PREFIX}.${uid}`
   });
 
-  const readPersisted = (uid: string | null) => {
+  const readPersisted = (uid: string | null): JournalSnapshot | null => {
     if (!isClient || isDemoMode.value) return null;
     if (!uid) return null;
+
+    const snapshot = readJsonFromStorage<JournalSnapshot>('session', storageKey(uid));
+    if (
+      snapshot
+      && snapshot.data
+      && Array.isArray(snapshot.data.days)
+      && Array.isArray(snapshot.data.habits)
+    ) {
+      const range = snapshot.loadedRange;
+      return {
+        data: snapshot.data,
+        lastFetchedAt: Number.isFinite(snapshot.lastFetchedAt) ? snapshot.lastFetchedAt : null,
+        loadedRange: range && isDateKey(range.from) && isDateKey(range.to)
+          ? (range.from <= range.to ? range : { from: range.to, to: range.from })
+          : null
+      };
+    }
+
     try {
-      const raw = localStorage.getItem(storageKeys(uid).data);
+      const keys = legacyStorageKeys(uid);
+      const raw = readStringFromStorage('local', keys.data);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as AppData;
-      if (parsed && Array.isArray(parsed.days) && Array.isArray(parsed.habits)) {
-        return parsed;
+      if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.habits)) {
+        return null;
       }
+
+      const rawLast = readStringFromStorage('local', keys.last);
+      const last = rawLast ? Number(rawLast) : null;
+      const range = readJsonFromStorage<Partial<DateRange>>('local', keys.range);
+
+      return {
+        data: parsed,
+        lastFetchedAt: Number.isFinite(last) ? last : null,
+        loadedRange: range && isDateKey(range.from) && isDateKey(range.to)
+          ? (range.from <= range.to ? { from: range.from, to: range.to } : { from: range.to, to: range.from })
+          : null
+      };
     } catch (err) {
       console.warn('[useJournalData] Failed to read cached journal data', err);
+      return null;
     }
-    return null;
-  };
-
-  const readLastFetched = (uid: string | null) => {
-    if (!isClient || isDemoMode.value) return null;
-    if (!uid) return null;
-    try {
-      const raw = localStorage.getItem(storageKeys(uid).last);
-      if (!raw) return null;
-      const n = Number(raw);
-      return Number.isFinite(n) ? n : null;
-    } catch (err) {
-      console.warn('[useJournalData] Failed to read journal cache timestamp', err);
-    }
-    return null;
-  };
-
-  const readPersistedRange = (uid: string | null): DateRange | null => {
-    if (!isClient || isDemoMode.value) return null;
-    if (!uid) return null;
-    try {
-      const raw = localStorage.getItem(storageKeys(uid).range);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as Partial<DateRange>;
-      if (parsed && isDateKey(parsed.from) && isDateKey(parsed.to)) {
-        return parsed.from <= parsed.to ? { from: parsed.from, to: parsed.to } : { from: parsed.to, to: parsed.from };
-      }
-    } catch (err) {
-      console.warn('[useJournalData] Failed to read journal cache range', err);
-    }
-    return null;
   };
 
   const persist = () => {
     if (!isClient || isDemoMode.value) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
-    try {
-      const keys = storageKeys(uid);
-      localStorage.setItem(keys.data, JSON.stringify(data.value));
-      if (lastFetchedAt.value != null) {
-        localStorage.setItem(keys.last, String(lastFetchedAt.value));
-      }
-      if (loadedRange.value) {
-        localStorage.setItem(keys.range, JSON.stringify(loadedRange.value));
-      }
-    } catch (err) {
-      console.warn('[useJournalData] Failed to persist journal cache', err);
+    const didPersist = writeJsonToStorage('session', storageKey(uid), {
+      data: data.value,
+      lastFetchedAt: lastFetchedAt.value,
+      loadedRange: loadedRange.value
+    } satisfies JournalSnapshot);
+    if (!didPersist) {
+      console.warn('[useJournalData] Failed to persist journal cache');
     }
   };
 
@@ -165,22 +175,24 @@ export function useJournalData() {
     lastFetchedAt.value = null;
     loadedRange.value = null;
     lastUnauthorizedAt.value = null;
+    hydratedForUid.value = null;
     if (isClient && !isDemoMode.value) {
-      const uid = uidOverride ?? authUserId.value;
+      const uid = uidOverride ?? authUserId.value ?? lastAuthUid.value;
       try {
         if (uid) {
-          const keys = storageKeys(uid);
-          localStorage.removeItem(keys.data);
-          localStorage.removeItem(keys.last);
-          localStorage.removeItem(keys.range);
+          removeStorageKey('session', storageKey(uid));
+          const legacyKeys = legacyStorageKeys(uid);
+          removeStorageKey('local', legacyKeys.data);
+          removeStorageKey('local', legacyKeys.last);
+          removeStorageKey('local', legacyKeys.range);
         }
         // Back-compat cleanup (old unscoped keys).
-        localStorage.removeItem('tracker.journal.v1');
-        localStorage.removeItem('tracker.journal.last.v1');
-        localStorage.removeItem('tracker.journal.range.v1');
-        localStorage.removeItem('tracker.journal.v2');
-        localStorage.removeItem('tracker.journal.last.v2');
-        localStorage.removeItem('tracker.journal.range.v2');
+        removeStorageKey('local', 'tracker.journal.v1');
+        removeStorageKey('local', 'tracker.journal.last.v1');
+        removeStorageKey('local', 'tracker.journal.range.v1');
+        removeStorageKey('local', 'tracker.journal.v2');
+        removeStorageKey('local', 'tracker.journal.last.v2');
+        removeStorageKey('local', 'tracker.journal.range.v2');
       } catch (err) {
         console.warn('[useJournalData] Failed to clear journal cache', err);
       }
@@ -199,17 +211,19 @@ export function useJournalData() {
     hydratedForUid.value = uid;
     const cached = readPersisted(uid);
     if (cached) {
-      data.value = cached;
-      ensureKnownJournalTags(cached.days);
+      if (
+        initialLoaded.value
+        && lastFetchedAt.value != null
+        && cached.lastFetchedAt != null
+        && lastFetchedAt.value >= cached.lastFetchedAt
+      ) {
+        return;
+      }
+      data.value = cached.data;
+      ensureKnownJournalTags(cached.data.days);
       initialLoaded.value = true;
-    }
-    const ts = readLastFetched(uid);
-    if (ts) {
-      lastFetchedAt.value = ts;
-    }
-    const range = readPersistedRange(uid);
-    if (range) {
-      loadedRange.value = range;
+      lastFetchedAt.value = cached.lastFetchedAt;
+      loadedRange.value = cached.loadedRange;
     }
   };
 
@@ -463,6 +477,7 @@ export function useJournalData() {
         if (evt === 'SIGNED_OUT') {
           const prevUid = lastAuthUid.value ?? authUserId.value;
           lastAuthUid.value = null;
+          hydratedForUid.value = null;
           resetLocal(prevUid ?? null);
           return;
         }
@@ -474,9 +489,12 @@ export function useJournalData() {
 
           // Only treat SIGNED_IN as a cache boundary when the user actually changed.
           if (prevUid && nextUid && prevUid !== nextUid) {
-            resetLocal();
+            resetLocal(prevUid);
           }
 
+          if (nextUid) {
+            hydrateFromStorage(nextUid);
+          }
           try {
             // On sign-in, always ensure we have a fresh snapshot for this user.
             await loadData({ silent: true, force: true });

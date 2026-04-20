@@ -1,12 +1,21 @@
 import { computed } from 'vue';
 import type { HabitEntry } from '~~/lib/domain/habits';
 import { todayKey as makeTodayKey } from '~/utils/dates';
+import { readJsonFromStorage, removeStorageKey, writeJsonToStorage } from '~~/lib/utils/browserStorage';
 
 const HABIT_ENTRIES_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const HABIT_ENTRIES_STORAGE_KEY_PREFIX = 'tracker.habits.entries.session.v1';
 
 type LoadedRange = {
   from: string;
   to: string;
+};
+
+type HabitEntriesSnapshot = {
+  map: Record<string, HabitEntry[]>;
+  loadedRanges: Record<string, LoadedRange[]>;
+  fullyLoaded: Record<string, boolean>;
+  lastFetchedAt: number | null;
 };
 
 const mergeEntries = (existing: HabitEntry[] | undefined, incoming: HabitEntry[] | undefined): HabitEntry[] => {
@@ -25,6 +34,8 @@ const mergeEntries = (existing: HabitEntry[] | undefined, incoming: HabitEntry[]
 
 export function useHabitEntries() {
   const nuxtApp = useNuxtApp();
+  const user = useSupabaseUser();
+  const { isDemoMode } = useDemoMode();
   // Persist entries in Nuxt app state so they survive view switches.
   const map = useState<Record<string, HabitEntry[]>>('habits.entries.map', () => ({})); // habitId -> entries
   const pendingRequests = useState<number>('habits.entries.pending', () => 0);
@@ -32,6 +43,7 @@ export function useHabitEntries() {
   const error = useState<string | null>('habits.entries.error', () => null);
   const lastFetchedAt = useState<number | null>('habits.entries.lastFetched', () => null);
   const lastAuthUid = useState<string | null>('habits.entries.lastAuthUid', () => null);
+  const hydratedForUid = useState<string | null>('habits.entries.hydratedForUid', () => null);
   const loadedRanges = useState<Record<string, LoadedRange[]>>('habits.entries.loadedRanges', () => ({}));
   const fullyLoaded = useState<Record<string, boolean>>('habits.entries.fullyLoaded', () => ({}));
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
@@ -53,6 +65,12 @@ export function useHabitEntries() {
     if (promise) map[requestKey] = promise;
     else map[requestKey] = undefined;
   };
+  const authUserId = computed<string | null>(() => {
+    const u = user.value as any;
+    const id = (u?.sub ?? u?.id ?? null) as string | null;
+    return typeof id === 'string' && id.length > 0 ? id : null;
+  });
+  const storageKey = (uid: string) => `${HABIT_ENTRIES_STORAGE_KEY_PREFIX}.${uid}`;
 
   const byDate = computed(() => {
     const out: Record<string, Record<string, HabitEntry>> = {};
@@ -122,6 +140,39 @@ export function useHabitEntries() {
     return now - ts > HABIT_ENTRIES_CACHE_TTL_MS;
   };
 
+  const persist = () => {
+    if (!import.meta.client || isDemoMode.value) return;
+    const uid = authUserId.value ?? lastAuthUid.value;
+    if (!uid) return;
+    writeJsonToStorage('session', storageKey(uid), {
+      map: map.value,
+      loadedRanges: loadedRanges.value,
+      fullyLoaded: fullyLoaded.value,
+      lastFetchedAt: lastFetchedAt.value
+    } satisfies HabitEntriesSnapshot);
+  };
+
+  const hydrateFromStorage = (uid: string) => {
+    if (!import.meta.client || isDemoMode.value) return;
+    if (hydratedForUid.value === uid) return;
+    hydratedForUid.value = uid;
+    const snapshot = readJsonFromStorage<HabitEntriesSnapshot>('session', storageKey(uid));
+    if (!snapshot) return;
+    if (
+      Object.keys(map.value).length > 0
+      && lastFetchedAt.value != null
+      && snapshot.lastFetchedAt != null
+      && lastFetchedAt.value >= snapshot.lastFetchedAt
+    ) {
+      return;
+    }
+    map.value = snapshot.map ?? {};
+    loadedRanges.value = snapshot.loadedRanges ?? {};
+    fullyLoaded.value = snapshot.fullyLoaded ?? {};
+    lastFetchedAt.value = Number.isFinite(snapshot.lastFetchedAt) ? snapshot.lastFetchedAt : null;
+    error.value = null;
+  };
+
   const resetLocal = () => {
     map.value = {};
     lastFetchedAt.value = null;
@@ -133,6 +184,10 @@ export function useHabitEntries() {
     for (const key of Object.keys(inflight)) {
       inflight[key] = undefined;
     }
+    if (!import.meta.client || isDemoMode.value) return;
+    const uid = authUserId.value ?? lastAuthUid.value;
+    if (!uid) return;
+    removeStorageKey('session', storageKey(uid));
   };
 
   const fetchEntries = async (
@@ -187,6 +242,7 @@ export function useHabitEntries() {
             ...Object.fromEntries(habitIds.map((habitId) => [habitId, true]))
           };
         }
+        persist();
       } catch (e: any) {
         const status = (e as { response?: { status?: number }; statusCode?: number })?.response?.status ?? e?.statusCode;
         if (status === 401) {
@@ -212,6 +268,7 @@ export function useHabitEntries() {
           }
           loadedRanges.value = nextRanges;
         }
+        persist();
       } finally {
         pendingRequests.value = Math.max(0, pendingRequests.value - 1);
         setInFlight(requestKey, null);
@@ -229,6 +286,8 @@ export function useHabitEntries() {
     if (idx === -1) list.push(entry);
     else list.splice(idx, 1, entry);
     map.value = { ...map.value, [entry.habitId]: list.sort((a, b) => a.entryDate.localeCompare(b.entryDate)) };
+    lastFetchedAt.value = Date.now();
+    persist();
   };
 
   const removeLocal = (habitId: string, entryDate: string) => {
@@ -236,6 +295,8 @@ export function useHabitEntries() {
     const list = [...existing];
     const next = list.filter((e) => e.entryDate !== entryDate);
     map.value = { ...map.value, [habitId]: next };
+    lastFetchedAt.value = Date.now();
+    persist();
   };
 
   const setEntries = (
@@ -264,12 +325,22 @@ export function useHabitEntries() {
       }
       loadedRanges.value = nextRanges;
     }
+    persist();
   };
 
   if (import.meta.client) {
+    watch(
+      () => authUserId.value,
+      (uid) => {
+        if (!uid) return;
+        lastAuthUid.value = uid;
+        hydrateFromStorage(uid);
+      },
+      { immediate: true }
+    );
+
     const authListenerKey = '__trackerHabitEntriesAuthListenerAttached';
     const supabase = useSupabaseClient();
-    const user = useSupabaseUser();
 
     if (!(nuxtApp as any)[authListenerKey]) {
       (nuxtApp as any)[authListenerKey] = true;
@@ -286,15 +357,20 @@ export function useHabitEntries() {
 
         if (evt === 'SIGNED_OUT') {
           lastAuthUid.value = null;
+          hydratedForUid.value = null;
           resetLocal();
           return;
         }
 
         if (evt === 'SIGNED_IN') {
           const prevUid = lastAuthUid.value;
+          if (prevUid && nextUid && prevUid !== nextUid) {
+            resetLocal(prevUid);
+          }
           lastAuthUid.value = nextUid;
-          if (!prevUid || !nextUid || prevUid !== nextUid) {
-            resetLocal();
+          hydratedForUid.value = null;
+          if (nextUid) {
+            hydrateFromStorage(nextUid);
           }
         }
       });

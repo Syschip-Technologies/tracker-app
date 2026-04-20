@@ -8,31 +8,22 @@ const journalMetaSchema = z.object({
 });
 
 export function useJournalPageData(range: Readonly<Ref<{ from: string; to: string }>>) {
-  const requestFetch = useRequestFetch();
   const journalData = useJournalData();
 
   const result = useAsyncData(
     computed(() => `page:journal:${range.value.from}:${range.value.to}`),
     async (_nuxtApp, { signal }) => {
       const currentRange = range.value;
-      const [metaResponse, appDataResponse] = await Promise.all([
-        requestFetch('/api/journal/meta', { signal }),
-        requestFetch('/api/app-data', {
-          query: currentRange,
-          signal
-        })
-      ]);
+      await journalData.loadData({
+        silent: _nuxtApp.isHydrating || import.meta.client,
+        range: currentRange
+      });
 
-      const resolved = {
-        meta: journalMetaSchema.parse(metaResponse),
-        appData: appDataSchema.parse(appDataResponse),
+      return {
+        meta: journalMetaSchema.parse(journalData.meta.value),
+        appData: appDataSchema.parse(journalData.data.value),
         range: currentRange
       };
-      journalData.setMetaData(resolved.meta);
-      journalData.applyFetchedData(resolved.appData, {
-        range: resolved.range
-      });
-      return resolved;
     },
     {
       dedupe: 'defer',
@@ -40,15 +31,6 @@ export function useJournalPageData(range: Readonly<Ref<{ from: string; to: strin
       watch: [range]
     }
   );
-
-  watchEffect(() => {
-    if (!result.data.value) return;
-
-    journalData.setMetaData(result.data.value.meta);
-    journalData.applyFetchedData(result.data.value.appData, {
-      range: result.data.value.range
-    });
-  });
 
   return result;
 }
