@@ -698,6 +698,25 @@ export function useHabitsApi() {
     }
   }
 
+  const setItemsFromSnapshot = (
+    nextItems: Habit[],
+    options: { fetchedAt?: number; persistCache?: boolean; requestStartedAt?: number } = {}
+  ) => {
+    const requestStartedAt = options.requestStartedAt ?? null;
+    if (
+      requestStartedAt != null
+      && (mutationsInFlight.value > 0 || lastLocalMutationAt.value > requestStartedAt)
+    ) {
+      return false;
+    }
+
+    setItems(nextItems, {
+      fetchedAt: options.fetchedAt,
+      persistCache: options.persistCache
+    });
+    return true;
+  };
+
   // Auth integration: mirror journal behavior so caches reset per session
   if (isClient) {
     const authListenerKey = '__trackerHabitsAuthListenerAttached';
@@ -750,6 +769,7 @@ export function useHabitsApi() {
     error,
     refresh,
     setItems,
+    setItemsFromSnapshot,
     createFromModal,
     deleteHabit,
     updateHabitFromModal,

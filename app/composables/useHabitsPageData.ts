@@ -14,6 +14,7 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
   const result = useAsyncData(
     computed(() => `page:habits:${todayKey}:${weekStartsOn.value}`),
     async (_nuxtApp, { signal }) => {
+      const requestStartedAt = Date.now();
       const cachedHabits = habitsApi.items.value ?? [];
       const canUseWarmCache = import.meta.client && !_nuxtApp.isHydrating;
 
@@ -22,9 +23,13 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
         : habitsListSchema.parse(
             await requestFetch('/api/habits', { signal })
           );
-      habitsApi.setItems(habits, { persistCache: false });
+      const appliedHabits = habitsApi.setItemsFromSnapshot(habits, {
+        persistCache: false,
+        requestStartedAt
+      });
+      const habitsForEntries = appliedHabits ? habits : (habitsApi.items.value ?? habits);
 
-      const requests = buildHabitEntryPreloadRequests(habits, todayKey, weekStartsOn.value);
+      const requests = buildHabitEntryPreloadRequests(habitsForEntries, todayKey, weekStartsOn.value);
       const entriesWarm = requests.length === 0 || habitEntries.areRangesLoaded(requests);
 
       if (!entriesWarm) {
@@ -52,19 +57,13 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
         }
       }
 
-      return { habits };
+      return { habits: habitsForEntries };
     },
     {
       dedupe: 'defer',
       watch: [weekStartsOn]
     }
   );
-
-  watchEffect(() => {
-    if (!result.data.value) return;
-
-    habitsApi.setItems(result.data.value.habits);
-  });
 
   return result;
 }
