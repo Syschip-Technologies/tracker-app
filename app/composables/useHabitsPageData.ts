@@ -1,35 +1,61 @@
 import type { Ref } from 'vue';
 import { z } from 'zod';
-import { habitSchema } from '~~/lib/domain/habits';
+import { habitEntrySchema, habitSchema } from '~~/lib/domain/habits';
+import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 const habitsListSchema = z.array(habitSchema);
+const habitEntriesResponseSchema = z.record(z.string(), z.array(habitEntrySchema));
 
 export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<number>>) {
   const requestFetch = useRequestFetch();
   const habitsApi = useHabitsApi();
+  const habitEntries = useHabitEntries();
 
   const result = useAsyncData(
     computed(() => `page:habits:${todayKey}:${weekStartsOn.value}`),
     async (_nuxtApp, { signal }) => {
       const cachedHabits = habitsApi.items.value ?? [];
-
       const canUseWarmCache = import.meta.client && !_nuxtApp.isHydrating;
-      if (canUseWarmCache && cachedHabits.length > 0) {
-        const warmed = { habits: cachedHabits };
-        habitsApi.setItems(warmed.habits, { persistCache: false });
-        return warmed;
+
+      const habits = canUseWarmCache && cachedHabits.length > 0
+        ? cachedHabits
+        : habitsListSchema.parse(
+            await requestFetch('/api/habits', { signal })
+          );
+      habitsApi.setItems(habits, { persistCache: false });
+
+      const requests = buildHabitEntryPreloadRequests(habits, todayKey, weekStartsOn.value);
+      const entriesWarm = requests.length === 0 || habitEntries.areRangesLoaded(requests);
+
+      if (!entriesWarm) {
+        const responses = await Promise.all(
+          requests.map(async (request) => {
+            const payload = habitEntriesResponseSchema.parse(
+              await requestFetch('/api/habits/entries', {
+                method: 'POST',
+                body: {
+                  habitIds: request.ids,
+                  from: request.from,
+                  to: request.to
+                },
+                signal
+              })
+            );
+            return { request, payload };
+          })
+        );
+
+        for (const response of responses) {
+          habitEntries.setEntries(response.payload, {
+            requests: [response.request]
+          });
+        }
       }
 
-      const habits = habitsListSchema.parse(
-        await requestFetch('/api/habits', { signal })
-      );
-      const resolved = { habits };
-      habitsApi.setItems(resolved.habits, { persistCache: false });
-      return resolved;
+      return { habits };
     },
     {
       dedupe: 'defer',
-      lazy: true,
       watch: [weekStartsOn]
     }
   );

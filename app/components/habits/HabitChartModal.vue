@@ -2375,6 +2375,8 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     :dismissible="true"
     :close="false"
     :transition="false"
+    :title="`${activeHabit?.title ?? 'Habit'} chart`"
+    :description="'Review progress history, trends, and goal performance for this habit.'"
     :ui="{ overlay: 'z-[90]', content: 'z-[95] max-w-none w-[calc(100vw-2.5rem)] h-[calc(100dvh-2.5rem)] border-0 ring-0 shadow-none' }"
   >
     <template #content>
