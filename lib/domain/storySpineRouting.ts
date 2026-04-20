@@ -20,6 +20,10 @@ export type StoryRibbonFillPath = {
   phaseId: string;
   d: string;
   zIndex: number;
+  render: 'fill' | 'stroke';
+  strokeWidth?: number;
+  linecap?: 'round' | 'butt' | 'square';
+  linejoin?: 'round' | 'miter' | 'bevel';
   fillOpacity?: number;
   gradient?: {
     id: string;
@@ -128,7 +132,6 @@ const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_BODY_PX = BAND_THICKNESS_PX * 1.15;
 const SHARED_END_MULTI_PHASE_CAP_RUN_PX = BAND_THICKNESS_PX * 1.35;
-
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const compareDateAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -1055,6 +1058,37 @@ function phaseClusterSpan(cluster: GlobalCluster, phaseId: string): PhaseCluster
   };
 }
 
+function uniqueSampleYs(values: number[]) {
+  const sorted = [...values].sort((left, right) => left - right);
+  return sorted.filter((value, index) => index === 0 || Math.abs(value - sorted[index - 1]!) > 0.01);
+}
+
+function sampleCollapsedSpanPoints(args: {
+  startY: number;
+  endY: number;
+  baseOffset: number;
+  centerX: number;
+  collapseZones: StoryRibbonCollapseZone[];
+  collapseFactor: number;
+}) {
+  const ys = [args.startY, args.endY];
+  args.collapseZones.forEach((zone) => {
+    if (zone.startY > args.startY + 0.01 && zone.startY < args.endY - 0.01) ys.push(zone.startY);
+    if (zone.centerY > args.startY + 0.01 && zone.centerY < args.endY - 0.01) ys.push(zone.centerY);
+    if (zone.endY > args.startY + 0.01 && zone.endY < args.endY - 0.01) ys.push(zone.endY);
+  });
+
+  return uniqueSampleYs(ys).map((y) => {
+    const scale = collapseScaleAtY(y, args.collapseZones, args.collapseFactor);
+    const offset = args.baseOffset * scale;
+    return {
+      x: args.centerX + offset,
+      y,
+      offset
+    };
+  });
+}
+
 export function buildStoryRibbonModel(params: {
   birthDate: string;
   todayDate: string;
@@ -1140,425 +1174,113 @@ export function buildStoryRibbonModel(params: {
     if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
   }
 
-  const boundaryTransitions: BoundaryTransition[] = [];
-  slices.forEach((slice, index) => {
-    if (index === slices.length - 1) return;
-    const next = slices[index + 1]!;
-    const leftActual = slice.orderIds;
-    const rightActual = next.orderIds;
-    if (isExactSameStartMultiPhaseBoundary({ slice, activeOrder: leftActual, inactiveOrder: rightActual })) return;
-    if (isExactSameEndMultiPhaseBoundary({ slice: next, activeOrder: rightActual, inactiveOrder: leftActual })) return;
-    const unionOrder = transitionPhaseOrder(leftActual, rightActual);
-    const transitions: BoundaryPhaseTransition[] = [];
-    unionOrder.forEach((phaseId) => {
-      const leftPresent = leftActual.includes(phaseId);
-      const rightPresent = rightActual.includes(phaseId);
-      if (!leftPresent && !rightPresent) return;
-      const kind = leftPresent && rightPresent ? 'continuation' : (leftPresent ? 'end' : 'start');
-      if (isSinglePhaseToDefaultTransition({ kind, leftActual, rightActual, phaseId })) return;
-      const leftCenter = getPhaseCenter(phaseId, unionOrder, leftActual, 0);
-      const rightCenter = getPhaseCenter(phaseId, unionOrder, rightActual, 0);
-      if (leftPresent === rightPresent && Math.abs(leftCenter - rightCenter) <= 0.01) return;
-      transitions.push({
-        phaseId,
-        kind,
-        leftPresent,
-        rightPresent,
-        leftCenter,
-        rightCenter
-      });
-    });
-    if (!transitions.length) return;
-    const boundaryY = slice.endY;
-    const localLenPx = Math.abs(slice.endY - slice.startY) + Math.abs(next.endY - next.startY);
-    if (localLenPx < TRANSITION_COMPACT_MIN_PX) return;
-    const maxDx = Math.max(...transitions.map((transition) => Math.abs(transition.rightCenter - transition.leftCenter)), 0);
-    const compact = localLenPx < TRANSITION_MIN_RENDER_PX;
-    const spanPx = transitionTrimSpanPx({ localLenPx, dxPx: maxDx, compact });
-    boundaryTransitions.push({
-      sliceIndex: index,
-      boundaryY,
-      startY: boundaryY - spanPx,
-      endY: boundaryY + spanPx,
-      spanPx,
-      leftOrder: leftActual,
-      rightOrder: rightActual,
-      transitions
-    });
-  });
-
-  const adjustedBoundaryCenters = redistributeBoundaryCenters(boundaryTransitions, routeStartY, routeEndY, slices);
-  const alignedBoundaryTransitions = boundaryTransitions.map((boundary, index) => {
-    const centerY = adjustedBoundaryCenters[index] ?? boundary.boundaryY;
-    const leadingSlice = slices[boundary.sliceIndex];
-    const sharedEndCapFloorY = leadingSlice ? sharedEndMultiPhaseCapFloorY(leadingSlice) : null;
-    const minClusterStartY = sharedEndCapFloorY == null
-      ? routeStartY
-      : Math.min(boundary.endY - Math.max(1, BAND_THICKNESS_PX * 0.75), sharedEndCapFloorY);
-    return {
-      ...boundary,
-      boundaryY: centerY,
-      startY: Math.max(minClusterStartY, centerY - boundary.spanPx),
-      endY: Math.min(routeEndY, centerY + boundary.spanPx)
-    };
-  });
-
-  const clusters: GlobalCluster[] = [];
-  alignedBoundaryTransitions.forEach((boundary, index) => {
-    const previous = clusters[clusters.length - 1];
-    const previousBoundary = previous?.boundaries[previous.boundaries.length - 1];
-    if (previous && (boundary.startY <= previous.endY + 0.01 || (previousBoundary && (boundary.boundaryY - previousBoundary.boundaryY) < CLUSTER_MERGE_THRESHOLD_PX))) {
-      previous.startY = Math.min(previous.startY, boundary.startY);
-      previous.endY = Math.max(previous.endY, boundary.endY);
-      previous.endSliceIndex = Math.max(previous.endSliceIndex, boundary.sliceIndex + 1);
-      previous.order = transitionPhaseOrder(previous.order, transitionPhaseOrder(boundary.leftOrder, boundary.rightOrder));
-      previous.boundaries.push(boundary);
-      // Merged clusters must expand their sampled render window too, otherwise later
-      // absorbed boundaries fall outside the cluster and get redrawn as capped stable runs.
-      previous.renderStartY = Math.max(routeStartY, previous.startY - STABLE_CLUSTER_OVERLAP_PX);
-      previous.renderEndY = Math.min(routeEndY, previous.endY + STABLE_CLUSTER_OVERLAP_PX);
-      return;
-    }
-    clusters.push({
-      id: `cluster-${index}`,
-      startY: boundary.startY,
-      endY: boundary.endY,
-      renderStartY: Math.max(routeStartY, boundary.startY - STABLE_CLUSTER_OVERLAP_PX),
-      renderEndY: Math.min(routeEndY, boundary.endY + STABLE_CLUSTER_OVERLAP_PX),
-      startSliceIndex: boundary.sliceIndex,
-      endSliceIndex: boundary.sliceIndex + 1,
-      order: transitionPhaseOrder(boundary.leftOrder, boundary.rightOrder),
-      boundaries: [boundary]
-    });
-  });
-
   const fillPaths: StoryRibbonFillPath[] = [];
   const hitPaths: StoryRibbonHitPath[] = [];
   const phaseIds = phases.map((phase) => phase.id);
 
-  const clusterPathsByPhase = new Map<string, Array<{ fill: StoryRibbonFillPath; hit: StoryRibbonHitPath }>>();
-
-  clusters.forEach((cluster) => {
-    const relevantSlices = slices.slice(cluster.startSliceIndex, cluster.endSliceIndex + 1);
-    const fallbackOrder = [...cluster.order];
-    relevantSlices.forEach((slice) => {
-      slice.orderIds.forEach((phaseId) => {
-        if (!fallbackOrder.includes(phaseId)) fallbackOrder.push(phaseId);
-      });
-    });
-    const clusterOrder = resolveClusterPhaseOrder({
-      orders: relevantSlices
-        .filter((slice) => slice.orderIds.length > 1)
-        .map((slice) => ({
-          order: slice.orderIds,
-          weight: Math.abs(slice.endY - slice.startY)
-        })),
-      fallback: fallbackOrder
-    });
-
-    type BoundaryAnchor = { y: number; offsets: number[]; priority: number };
-    const boundaryAnchors: BoundaryAnchor[] = [];
-    const pushBoundaryAnchor = (y: number, actualOrder: string[], priority: number) => {
-      boundaryAnchors.push({
-        y,
-        offsets: stateOffsetsForOrder(clusterOrder, actualOrder),
-        priority
-      });
-    };
-
-    pushBoundaryAnchor(cluster.renderStartY, slices[cluster.startSliceIndex]?.orderIds ?? [], 1);
-    cluster.boundaries.forEach((boundary) => {
-        pushBoundaryAnchor(boundary.startY, boundary.leftOrder, 3);
-        pushBoundaryAnchor(boundary.endY, boundary.rightOrder, 3);
-    });
-
-    const stableAnchorMinLenPx = BAND_THICKNESS_PX * 3.25;
-    relevantSlices.forEach((slice) => {
-      const segStart = Math.max(cluster.renderStartY, slice.startY);
-      const segEnd = Math.min(cluster.renderEndY, slice.endY);
-      if (segEnd <= segStart + 0.01) return;
-      if (segEnd - segStart < stableAnchorMinLenPx) return;
-      pushBoundaryAnchor((segStart + segEnd) / 2, slice.orderIds, 2);
-    });
-
-    pushBoundaryAnchor(cluster.renderEndY, slices[cluster.endSliceIndex]?.orderIds ?? [], 1);
-
-    const mergedAnchors = [...boundaryAnchors]
-      .sort((left, right) => left.y - right.y || right.priority - left.priority)
-      .reduce<BoundaryAnchor[]>((acc, anchor) => {
-        const previous = acc[acc.length - 1];
-        if (!previous || Math.abs(previous.y - anchor.y) > 0.01) {
-          acc.push(anchor);
-        } else if (anchor.priority >= previous.priority) {
-          acc[acc.length - 1] = anchor;
-        }
-        return acc;
-      }, []);
-
-    const boundaryTracks = Array.from({ length: clusterOrder.length + 1 }, () => ({
-      ys: [] as number[],
-      offsets: [] as number[],
-      tangents: [] as number[]
-    }));
-    mergedAnchors.forEach((anchor) => {
-      anchor.offsets.forEach((offset, index) => {
-        boundaryTracks[index]!.ys.push(anchor.y);
-        boundaryTracks[index]!.offsets.push(offset);
-      });
-    });
-    boundaryTracks.forEach((track) => {
-      track.tangents = buildSplineTangents(track.ys, track.offsets);
-    });
-
-    const boundaryPoints = Array.from({ length: clusterOrder.length + 1 }, () => [] as RibbonEdgePoint[]);
-    const offsetTotals = new Map<string, { sum: number; count: number }>();
-    const maxThicknessByPhase = new Map<string, number>();
-    const steps = Math.max(12, Math.ceil((cluster.renderEndY - cluster.renderStartY) / CLUSTER_SAMPLE_STEP_PX));
-
-    for (let step = 0; step <= steps; step += 1) {
-      const y = cluster.renderStartY + (((cluster.renderEndY - cluster.renderStartY) * step) / steps);
-      const collapseScale = collapseScaleAtY(y, params.collapseZones, collapseFactor);
-      const boundaryOffsets = boundaryTracks.map((track) => {
-        const offset = evalSplineInterp(track.ys, track.offsets, track.tangents, y);
-        return offset * collapseScale;
-      });
-      boundaryOffsets.forEach((offset, index) => {
-        boundaryPoints[index]!.push({
-          x: centerX + offset,
-          y
-        });
-      });
-      clusterOrder.forEach((phaseId, phaseIndex) => {
-        const thickness = Math.max(0, boundaryOffsets[phaseIndex + 1]! - boundaryOffsets[phaseIndex]!);
-        const totals = offsetTotals.get(phaseId) ?? { sum: 0, count: 0 };
-        if (thickness > 0.001) {
-          totals.sum += (boundaryOffsets[phaseIndex]! + boundaryOffsets[phaseIndex + 1]!) / 2;
-          totals.count += 1;
-          offsetTotals.set(phaseId, totals);
-        }
-        maxThicknessByPhase.set(phaseId, Math.max(maxThicknessByPhase.get(phaseId) ?? 0, thickness));
-      });
-    }
-
-    clusterOrder.forEach((phaseId, phaseIndex) => {
-      const leftPoints = boundaryPoints[phaseIndex] ?? [];
-      const rightPoints = boundaryPoints[phaseIndex + 1] ?? [];
-      if ((maxThicknessByPhase.get(phaseId) ?? 0) <= 0.2) return;
-      if (leftPoints.length < 2 || rightPoints.length < 2) return;
-      const d = pathForRibbonEdges(leftPoints, rightPoints);
-      if (!d) return;
-      const centerPoints = leftPoints.map((leftPoint, index) => ({
-        x: (leftPoint.x + (rightPoints[index]?.x ?? leftPoint.x)) / 2,
-        y: leftPoint.y
-      }));
-      const hitD = buildCenterlinePath(centerPoints);
-      const totals = offsetTotals.get(phaseId) ?? { sum: 0, count: 1 };
-      const bucket = clusterPathsByPhase.get(phaseId) ?? [];
-      bucket.push({
-        fill: {
-          id: `${cluster.id}-${phaseId}`,
-          phaseId,
-          d,
-          zIndex: totals.sum / Math.max(1, totals.count)
-        },
-        hit: {
-          id: `${cluster.id}-${phaseId}-hit`,
-          phaseId,
-          d: hitD,
-          strokeWidth: BAND_THICKNESS_PX + 12
-        }
-      });
-      clusterPathsByPhase.set(phaseId, bucket);
-    });
-  });
-
   phaseIds.forEach((phaseId) => {
-    const runs: Array<{ startY: number; endY: number; startSliceIndex: number; endSliceIndex: number }> = [];
+    let segmentIndex = 0;
     let runStartIndex: number | null = null;
+
     for (let index = 0; index < slices.length; index += 1) {
       const hasPhase = slices[index]!.orderIds.includes(phaseId);
       if (hasPhase && runStartIndex == null) {
         runStartIndex = index;
+        continue;
       }
+
       const atLastSlice = index === slices.length - 1;
-      if (runStartIndex != null && (!hasPhase || atLastSlice)) {
-        const endIndex = hasPhase && atLastSlice ? index : index - 1;
-        if (endIndex >= runStartIndex) {
-          runs.push({
-            startY: slices[runStartIndex]!.startY,
-            endY: slices[endIndex]!.endY,
-            startSliceIndex: runStartIndex,
-            endSliceIndex: endIndex
-          });
-        }
+      if (runStartIndex == null || (hasPhase && !atLastSlice)) continue;
+
+      const runEndIndex = hasPhase && atLastSlice ? index : index - 1;
+      if (runEndIndex < runStartIndex) {
         runStartIndex = null;
+        continue;
       }
-    }
 
-    if (!runs.length) return;
+      const relevantSlices = slices.slice(runStartIndex, runEndIndex + 1);
+      const sampledPoints: Array<{ x: number; y: number; offset: number }> = [];
+      relevantSlices.forEach((slice) => {
+        const laneIndex = slice.orderIds.indexOf(phaseId);
+        if (laneIndex === -1) return;
+        const centers = getLaneCenters(slice.orderIds);
+        const baseOffset = centers[laneIndex] ?? 0;
+        const spanPoints = sampleCollapsedSpanPoints({
+          startY: slice.startY,
+          endY: slice.endY,
+          baseOffset,
+          centerX,
+          collapseZones: params.collapseZones,
+          collapseFactor
+        });
 
-    let segmentIndex = 0;
-    runs.forEach((run) => {
-      const overlappingClusters = clusters
-        .map((cluster) => phaseClusterSpan(cluster, phaseId))
-        .filter((cluster): cluster is PhaseClusterSpan => !!cluster)
-        .filter((cluster) => cluster.endSliceIndex >= run.startSliceIndex && cluster.startSliceIndex <= run.endSliceIndex)
-        .sort((left, right) => left.renderStartY - right.renderStartY);
-      const stableRanges: Array<{
-        startY: number;
-        endY: number;
-        roundStart: boolean;
-        roundEnd: boolean;
-        touchesPrevCluster: boolean;
-        touchesNextCluster: boolean;
-        prevClusterRenderEndY: number | null;
-        nextClusterRenderStartY: number | null;
-        sampleStartSliceIndex: number;
-        sampleEndSliceIndex: number;
-      }> = [];
-      let cursor = run.startY;
-      let currentSliceStartIndex = run.startSliceIndex;
-      let previousClusterRenderEndY: number | null = null;
-      overlappingClusters.forEach((cluster, clusterIndex) => {
-        const stableEnd = Math.min(run.endY, cluster.renderStartY + PATH_JOIN_OVERLAP_PX);
-        // Stable segments should only sample slices on their own side of the cluster seam.
-        // Otherwise the seam-side points inherit the neighboring transition state and create
-        // false elbows/caps just outside the cluster.
-        const sampleEndSliceIndex = Math.min(run.endSliceIndex, cluster.startSliceIndex);
-        if (stableEnd > cursor + 0.01 && sampleEndSliceIndex >= currentSliceStartIndex) {
-          stableRanges.push({
-            startY: cursor,
-            endY: stableEnd,
-            roundStart: Math.abs(cursor - run.startY) <= 0.01,
-            roundEnd: false,
-            touchesPrevCluster: clusterIndex > 0,
-            touchesNextCluster: true,
-            prevClusterRenderEndY: previousClusterRenderEndY,
-            nextClusterRenderStartY: cluster.renderStartY,
-            sampleStartSliceIndex: currentSliceStartIndex,
-            sampleEndSliceIndex
-          });
-        }
-        cursor = Math.max(cursor, cluster.renderEndY - PATH_JOIN_OVERLAP_PX);
-        currentSliceStartIndex = Math.max(currentSliceStartIndex, cluster.endSliceIndex);
-        previousClusterRenderEndY = cluster.renderEndY;
+        spanPoints.forEach((point) => {
+          const previous = sampledPoints[sampledPoints.length - 1];
+          if (previous && Math.abs(previous.y - point.y) <= 0.01 && Math.abs(previous.offset - point.offset) <= 0.01) return;
+          sampledPoints.push(point);
+        });
       });
-      if (cursor < run.endY - 0.01 && currentSliceStartIndex <= run.endSliceIndex) {
-        stableRanges.push({
-          startY: cursor,
-          endY: run.endY,
-          roundStart: Math.abs(cursor - run.startY) <= 0.01,
-          roundEnd: true,
-          touchesPrevCluster: overlappingClusters.length > 0,
-          touchesNextCluster: false,
-          prevClusterRenderEndY: previousClusterRenderEndY,
-          nextClusterRenderStartY: null,
-          sampleStartSliceIndex: currentSliceStartIndex,
-          sampleEndSliceIndex: run.endSliceIndex
-        });
-      }
 
-      stableRanges.forEach((range, rangeIndex) => {
-        const relevantSlices = slices
-          .slice(range.sampleStartSliceIndex, range.sampleEndSliceIndex + 1)
-          .filter((slice) => slice.orderIds.includes(phaseId) && slice.endY > range.startY && slice.startY < range.endY);
-        if (!relevantSlices.length) return;
-        const phase = phases.find((item) => item.id === phaseId);
-        // If a run starts or ends inside the cluster overlap cushion, the leftover "stable"
-        // fragment is just seam residue already covered by the neighboring cluster geometry.
-        const isTerminalSeamResidual = (range.endY - range.startY) < MIN_STABLE_SEAM_RUN_PX
-          && ((range.roundStart && range.touchesNextCluster) || (range.roundEnd && range.touchesPrevCluster));
-        if (isTerminalSeamResidual) return;
-        const extendsToPresent = !phase?.endDate || phase.endDate >= todayDate;
-        const isPresentTerminalRange = range.roundStart
-          && rangeIndex === 0
-          && Math.abs(run.startY - routeStartY) <= 0.01
-          && extendsToPresent;
-        const endCapMode = range.roundEnd && rangeIndex === stableRanges.length - 1 ? 'full' : 'none';
-        const firstRelevantSlice = relevantSlices[0]!;
-        const lastRelevantSlice = relevantSlices[relevantSlices.length - 1]!;
-        const renderStartY = range.touchesPrevCluster
-          ? Math.min(range.startY - STABLE_SEAM_COVER_PX, (range.prevClusterRenderEndY ?? range.startY) - PATH_JOIN_OVERLAP_PX)
-          : range.startY;
-        const renderEndY = range.touchesNextCluster
-          ? Math.max(range.endY + STABLE_SEAM_COVER_PX, (range.nextClusterRenderStartY ?? range.endY) + PATH_JOIN_OVERLAP_PX)
-          : range.endY;
-        const sampledPoints: Array<{ x: number; y: number; offset: number }> = [];
-        relevantSlices.forEach((slice) => {
-          const isFirstRelevantSlice = slice === firstRelevantSlice;
-          const isLastRelevantSlice = slice === lastRelevantSlice;
-          const segStart = isFirstRelevantSlice && range.touchesPrevCluster
-            ? renderStartY
-            : Math.max(renderStartY, slice.startY);
-          const segEnd = isLastRelevantSlice && range.touchesNextCluster
-            ? renderEndY
-            : Math.min(renderEndY, slice.endY);
-          if (segEnd <= segStart + 0.01) return;
-          const laneIndex = slice.orderIds.indexOf(phaseId);
-          if (laneIndex === -1) return;
-          const centers = getLaneCenters(slice.orderIds);
-          const baseOffset = centers[laneIndex] ?? 0;
-          const steps = Math.max(1, Math.ceil((segEnd - segStart) / SAMPLE_STEP_PX));
-          for (let step = 0; step <= steps; step += 1) {
-            const y = segStart + (((segEnd - segStart) * step) / steps);
-            const scale = collapseScaleAtY(y, params.collapseZones, collapseFactor);
-            sampledPoints.push({
-              x: centerX + (baseOffset * scale),
-              y,
-              offset: baseOffset * scale
-            });
-          }
-        });
-        if (sampledPoints.length < 2) return;
+      if (sampledPoints.length >= 2) {
         const normalized = normalizeCenterPoints(sampledPoints);
-        if (isPresentTerminalRange) {
+        const phase = phases.find((item) => item.id === phaseId);
+        const extendsToPresent = !phase?.endDate || phase.endDate >= todayDate;
+        const isPresentTerminalRun = runStartIndex === 0 && extendsToPresent;
+        const strokeD = buildCenterlinePath(normalized.map((point) => ({ x: point.x, y: point.y })));
+        if (!strokeD) {
+          runStartIndex = null;
+          continue;
+        }
+
+        if (isPresentTerminalRun) {
           const extension = buildLinearFadeExtension({
             start: normalized[0]!,
             lengthPx: PRESENT_FADE_EXTENSION_PX
           });
           fillPaths.push({
-            id: `stable-${phaseId}-${segmentIndex}-present-fade`,
+            id: `block-${phaseId}-${segmentIndex}-present-fade`,
             phaseId,
-            d: extension.d,
+            d: extension.hitD,
             zIndex: (normalized.reduce((sum, point) => sum + point.offset, 0) / normalized.length) + 0.001,
+            render: 'stroke',
+            strokeWidth: BAND_THICKNESS_PX,
+            linecap: 'round',
+            linejoin: 'round',
             gradient: {
               ...extension.gradient,
-              id: `stable-${phaseId}-${segmentIndex}-present-fade-gradient`
+              id: `block-${phaseId}-${segmentIndex}-present-fade-gradient`
             }
           });
           hitPaths.push({
-            id: `stable-${phaseId}-${segmentIndex}-present-fade-hit`,
+            id: `block-${phaseId}-${segmentIndex}-present-fade-hit`,
             phaseId,
             d: extension.hitD,
             strokeWidth: BAND_THICKNESS_PX + 12
           });
         }
-        const d = buildCenterRibbonPath(
-          normalized,
-          isPresentTerminalRange ? false : (range.roundStart && !range.touchesPrevCluster),
-          endCapMode
-        );
-        if (!d) return;
+
+        const zIndex = normalized.reduce((sum, point) => sum + point.offset, 0) / normalized.length;
         fillPaths.push({
-          id: `stable-${phaseId}-${segmentIndex}`,
+          id: `block-${phaseId}-${segmentIndex}`,
           phaseId,
-          d,
-          zIndex: normalized.reduce((sum, point) => sum + point.offset, 0) / normalized.length
+          d: strokeD,
+          zIndex,
+          render: 'stroke',
+          strokeWidth: BAND_THICKNESS_PX,
+          linecap: isPresentTerminalRun ? 'butt' : 'round',
+          linejoin: 'round'
         });
         hitPaths.push({
-          id: `stable-${phaseId}-${segmentIndex}-hit`,
+          id: `block-${phaseId}-${segmentIndex}-hit`,
           phaseId,
-          d: buildCenterlinePath(normalized.map((point) => ({ x: point.x, y: point.y }))),
+          d: strokeD,
           strokeWidth: BAND_THICKNESS_PX + 12
         });
         segmentIndex += 1;
-      });
-    });
+      }
 
-    (clusterPathsByPhase.get(phaseId) ?? []).forEach((entry) => {
-      fillPaths.push(entry.fill);
-      hitPaths.push(entry.hit);
-    });
+      runStartIndex = null;
+    }
   });
 
   const model = {
