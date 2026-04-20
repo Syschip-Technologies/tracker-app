@@ -668,27 +668,33 @@ export function useHabitsApi() {
     }
   }
 
-  const persistOrder = async (order: string[]) => {
-    const ids = (order || []).map(String).filter(Boolean)
-    if (!ids.length) return
+  const reorderItems = async (nextItems: Habit[], snapshot: Habit[]) => {
+    const ids = (nextItems || []).map((habit) => String(habit?.id || '')).filter(Boolean);
+    if (!ids.length) return;
 
-    // Persist order server-side; local items are already reordered optimistically by callers.
     beginMutation();
+    items.value = nextItems;
+    lastFetchedAt.value = Date.now();
+    persist();
+
     try {
-      await $fetch('/api/habits/order', { method: 'PUT', body: { order: ids } })
-      lastFetchedAt.value = Date.now()
-      persist()
+      await $fetch('/api/habits/order', { method: 'PUT', body: { order: ids } });
+      lastFetchedAt.value = Date.now();
+      persist();
     } catch (err) {
-      console.error('[useHabitsApi] persistOrder failed', err)
+      console.error('[useHabitsApi] reorderItems failed, rolling back', err);
       captureHandledError(err, {
         feature: 'habits',
         operation: 'persist_order',
         level: 'error',
         statusCode: extractStatusCode(err)
-      })
-      throw err
+      });
+      items.value = snapshot;
+      lastFetchedAt.value = Date.now();
+      persist();
+      throw err;
     } finally {
-      endMutation()
+      endMutation();
     }
   }
 
@@ -747,6 +753,6 @@ export function useHabitsApi() {
     createFromModal,
     deleteHabit,
     updateHabitFromModal,
-    persistOrder
+    reorderItems
   }
 }
