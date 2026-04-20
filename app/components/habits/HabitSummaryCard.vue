@@ -451,7 +451,7 @@ const isPassiveSuccessTile = (marker: HabitPeriodMarker) => (
 
 const cycleTileFillClass = (marker: HabitPeriodMarker) => {
   if (marker.tone === 'success') return 'bg-[color:var(--habit-state-success-fill)]';
-  if (marker.tone === 'warning') return 'bg-[color:var(--habit-state-warning-fill)]';
+  if (marker.tone === 'warning') return 'bg-[color:var(--habit-history-warning-fill)]';
   if (marker.tone === 'error') return 'bg-[color:var(--habit-state-error-fill)]';
   return 'bg-transparent';
 };
