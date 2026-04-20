@@ -1,10 +1,21 @@
 import type { HabitCreateInput, HabitConfigInput, Habit } from '~~/lib/domain/habits'
 import { todayKey as localTodayKey } from '~/utils/dates'
+import {
+  readJsonFromStorage,
+  readStringFromStorage,
+  removeStorageKey,
+  writeJsonToStorage
+} from '~~/lib/utils/browserStorage'
 import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledError'
 
-const HABITS_STORAGE_KEY_PREFIX = 'tracker.habits.v2';
-const HABITS_LAST_KEY_PREFIX = 'tracker.habits.last.v2';
+const HABITS_STORAGE_KEY_PREFIX = 'tracker.habits.session.v1';
+const LEGACY_HABITS_STORAGE_KEY_PREFIX = 'tracker.habits.v2';
+const LEGACY_HABITS_LAST_KEY_PREFIX = 'tracker.habits.last.v2';
 const HABITS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+type HabitsSnapshot = {
+  items: Habit[];
+  lastFetchedAt: number | null;
+};
 
 type RetryError = { response?: { status?: number }; statusCode?: number };
 
@@ -82,35 +93,38 @@ export function useHabitsApi() {
     return typeof id === 'string' && id.length > 0 ? id : null;
   });
 
-  const storageKeys = (uid: string) => ({
-    data: `${HABITS_STORAGE_KEY_PREFIX}.${uid}`,
-    last: `${HABITS_LAST_KEY_PREFIX}.${uid}`
+  const storageKey = (uid: string) => `${HABITS_STORAGE_KEY_PREFIX}.${uid}`;
+  const legacyStorageKeys = (uid: string) => ({
+    data: `${LEGACY_HABITS_STORAGE_KEY_PREFIX}.${uid}`,
+    last: `${LEGACY_HABITS_LAST_KEY_PREFIX}.${uid}`
   });
 
-  const readPersisted = (uid: string | null) => {
+  const readPersisted = (uid: string | null): HabitsSnapshot | null => {
     if (!isClient || isDemoMode.value) return null;
     if (!uid) return null;
+
+    const snapshot = readJsonFromStorage<HabitsSnapshot>('session', storageKey(uid));
+    if (snapshot && Array.isArray(snapshot.items)) {
+      return {
+        items: snapshot.items,
+        lastFetchedAt: Number.isFinite(snapshot.lastFetchedAt) ? snapshot.lastFetchedAt : null
+      };
+    }
+
     try {
-      const raw = localStorage.getItem(storageKeys(uid).data);
+      const keys = legacyStorageKeys(uid);
+      const raw = readStringFromStorage('local', keys.data);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Habit[];
-      return Array.isArray(parsed) ? parsed : null;
+      if (!Array.isArray(parsed)) return null;
+      const rawLast = readStringFromStorage('local', keys.last);
+      const last = rawLast ? Number(rawLast) : null;
+      return {
+        items: parsed,
+        lastFetchedAt: Number.isFinite(last) ? last : null
+      };
     } catch (err) {
       console.warn('[useHabitsApi] Failed to read cached habits', err);
-      return null;
-    }
-  };
-
-  const readLastFetched = (uid: string | null) => {
-    if (!isClient || isDemoMode.value) return null;
-    if (!uid) return null;
-    try {
-      const raw = localStorage.getItem(storageKeys(uid).last);
-      if (!raw) return null;
-      const n = Number(raw);
-      return Number.isFinite(n) ? n : null;
-    } catch (err) {
-      console.warn('[useHabitsApi] Failed to read habits cache timestamp', err);
       return null;
     }
   };
@@ -119,14 +133,12 @@ export function useHabitsApi() {
     if (!isClient || isDemoMode.value) return;
     const uid = authUserId.value ?? lastAuthUid.value;
     if (!uid) return;
-    try {
-      const keys = storageKeys(uid);
-      localStorage.setItem(keys.data, JSON.stringify(items.value));
-      if (lastFetchedAt.value != null) {
-        localStorage.setItem(keys.last, String(lastFetchedAt.value));
-      }
-    } catch (err) {
-      console.warn('[useHabitsApi] Failed to persist habits cache', err);
+    const didPersist = writeJsonToStorage('session', storageKey(uid), {
+      items: items.value,
+      lastFetchedAt: lastFetchedAt.value
+    } satisfies HabitsSnapshot);
+    if (!didPersist) {
+      console.warn('[useHabitsApi] Failed to persist habits cache');
     }
   };
 
@@ -146,17 +158,19 @@ export function useHabitsApi() {
   const resetLocal = (uidOverride?: string | null) => {
     items.value = [];
     lastFetchedAt.value = null;
+    hydratedForUid.value = null;
     if (isClient && !isDemoMode.value) {
-      const uid = uidOverride ?? authUserId.value;
+      const uid = uidOverride ?? authUserId.value ?? lastAuthUid.value;
       try {
         if (uid) {
-          const keys = storageKeys(uid);
-          localStorage.removeItem(keys.data);
-          localStorage.removeItem(keys.last);
+          removeStorageKey('session', storageKey(uid));
+          const keys = legacyStorageKeys(uid);
+          removeStorageKey('local', keys.data);
+          removeStorageKey('local', keys.last);
         }
         // Back-compat cleanup (old unscoped keys).
-        localStorage.removeItem('tracker.habits');
-        localStorage.removeItem('tracker.habits.last');
+        removeStorageKey('local', 'tracker.habits');
+        removeStorageKey('local', 'tracker.habits.last');
       } catch (err) {
         console.warn('[useHabitsApi] Failed to clear habits cache', err);
       }
@@ -184,11 +198,16 @@ export function useHabitsApi() {
     hydratedForUid.value = uid;
     const cached = readPersisted(uid);
     if (cached) {
-      items.value = cached;
-    }
-    const ts = readLastFetched(uid);
-    if (ts) {
-      lastFetchedAt.value = ts;
+      if (
+        items.value.length > 0
+        && lastFetchedAt.value != null
+        && cached.lastFetchedAt != null
+        && lastFetchedAt.value >= cached.lastFetchedAt
+      ) {
+        return;
+      }
+      items.value = cached.items;
+      lastFetchedAt.value = cached.lastFetchedAt;
     }
   };
 
@@ -695,6 +714,7 @@ export function useHabitsApi() {
         if (evt === 'SIGNED_OUT') {
           const prevUid = lastAuthUid.value ?? authUserId.value;
           lastAuthUid.value = null;
+          hydratedForUid.value = null;
           resetLocal(prevUid ?? null);
           return;
         }

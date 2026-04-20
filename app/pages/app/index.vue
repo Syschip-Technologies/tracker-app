@@ -37,7 +37,7 @@ const { setJournalDetailsDraft } = useHomeComposerDrafts();
 const { journalStatusSeries } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = useHomePageData(todayKey);
-const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value?.home ?? null);
+const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
 const quickJournalPending = ref(false);
 const quickJournalAutosaveQueued = ref(false);
@@ -67,7 +67,7 @@ onMounted(() => {
 });
 
 watch(
-  () => initialHomeData.value?.home ?? null,
+  () => initialHomeData.value ?? null,
   (next) => {
     if (!next) return;
     const current = homeStorePayload.value;
