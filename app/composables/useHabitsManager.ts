@@ -35,7 +35,10 @@ export function useHabitsManager() {
     if (!removed) return
     active.splice(toIndex, 0, removed)
 
-    const next = [...active, ...archived]
+    const reorderedActive = active.map((habit, index) => ({ ...habit, sortOrder: index }))
+    const archivedStart = reorderedActive.length
+    const reorderedArchived = archived.map((habit, index) => ({ ...habit, sortOrder: archivedStart + index }))
+    const next = [...reorderedActive, ...reorderedArchived]
     api.items.value = next
 
     try {
