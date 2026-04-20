@@ -255,6 +255,8 @@ function displayMeasurement(habit: any) {
 <UModal
   v-model:open="modalOpen"
   size="xl"
+  title="Habit Manager"
+  description="Review, reorder, archive, and manage your habit list."
   :ui="{
     overlay: 'z-[60]',
     content: 'max-w-3xl max-h-[calc(100vh-6rem)] max-h-[calc(100dvh-6rem)] overflow-hidden flex flex-col min-h-0 z-[65] border-0 ring-0 shadow-none'

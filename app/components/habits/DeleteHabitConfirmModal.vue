@@ -28,6 +28,8 @@ const onConfirm = () => {
 <template>
   <UModal
     v-model:open="modalOpen"
+    :title="`Delete ${title}?`"
+    :description="`This permanently removes ${title} and its history.`"
     :ui="{
       overlay: 'z-[80]',
       content: 'app-modal-content z-[85] w-[calc(100vw-2rem)] max-w-md'
