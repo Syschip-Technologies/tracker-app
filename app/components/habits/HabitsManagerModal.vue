@@ -119,6 +119,9 @@ const showDropPlaceholder = computed(() => {
 });
 
 const dropPlaceholderIndex = computed(() => (showDropPlaceholder.value ? dropIndex.value : null));
+const activeHabitListKey = computed(() =>
+  activeHabits.value.map((habit) => String(habit?.id || '')).join(':')
+);
 const activeHabitRows = computed(() => {
   const rows: Array<
     | { kind: 'placeholder'; key: string; index: number }
@@ -334,7 +337,7 @@ function displayMeasurement(habit: any) {
 	              @dragover="handleActiveScrollDragOver"
 	              @drop="handleDrop(activeHabits.length)"
 	            >
-	              <ul class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
+	              <ul :key="activeHabitListKey" class="rounded-lg border border-default/60 bg-default/40 divide-y divide-default/60">
 	                <li
 	                  v-for="row in activeHabitRows"
 	                  :key="row.key"
