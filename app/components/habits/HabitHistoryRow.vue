@@ -91,9 +91,9 @@ function barTrackClassFor(_item: HabitHistoryItem) {
 
 function barFillClassFor(item: HabitHistoryItem) {
   const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
-  if (tone === 'success') return 'bg-[color:var(--habit-state-success-fill)]';
-  if (tone === 'warning') return 'bg-[color:var(--habit-history-warning-fill)]';
-  if (tone === 'error') return 'bg-[color:var(--habit-state-error-fill)]';
+  if (tone === 'success') return 'bg-[color:var(--habit-history-fill-success)]';
+  if (tone === 'warning') return 'bg-[color:var(--habit-history-fill-warning)]';
+  if (tone === 'error') return 'bg-[color:var(--habit-history-fill-error)]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }
