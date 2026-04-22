@@ -417,16 +417,19 @@ const flushAutosave = () => {
   emitSaveIfChanged();
 };
 
-const syncDraftFromEntry = (entry?: DayEntry) => {
+const syncDraftFromEntry = (entry?: DayEntry, opts: { resetPanelShell?: boolean } = {}) => {
+  const resetPanelShell = opts.resetPanelShell ?? false;
   syncingFromEntry = true;
   const metadata = normalizeJournalDayMetadata(entry ?? {});
   summary.value = entry?.text ?? '';
   journalEntry.value = entry?.journalEntry ?? '';
   statusSelections.value = { ...metadata.statusSelections };
   tagIds.value = [...metadata.tagIds];
-  activePanel.value = null;
-  panelShellOpen.value = false;
-  panelLeaving.value = false;
+  if (resetPanelShell) {
+    activePanel.value = null;
+    panelShellOpen.value = false;
+    panelLeaving.value = false;
+  }
   draftTouched.value = false;
   lastEmittedSignature.value = draftSignature();
   queueMicrotask(() => {
@@ -1279,7 +1282,7 @@ watch(
     if (!openNow) return;
     const [previousOpen, previousDateKey] = previous ?? [false, ''];
     if (!previousOpen || previousDateKey !== dateKey) {
-      syncDraftFromEntry(props.entry);
+      syncDraftFromEntry(props.entry, { resetPanelShell: true });
     }
   },
   { immediate: true }
@@ -1290,7 +1293,8 @@ watch(
   (entry, previous) => {
     if (!props.isOpen || syncingFromEntry || draftTouched.value) return;
     if (!previous && entry) {
-      syncDraftFromEntry(entry);
+      // Late entry hydration should not collapse an already opened side panel.
+      syncDraftFromEntry(entry, { resetPanelShell: false });
     }
   }
 );
@@ -1451,6 +1455,7 @@ onBeforeUnmount(() => {
 <template>
   <UModal
     v-model:open="open"
+    :dismissible="false"
     title="Journal entry"
     description="Edit the summary, metadata, notes, and photos for this day."
     :close="false"

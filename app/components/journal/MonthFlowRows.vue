@@ -36,6 +36,7 @@ const containerRef = ref<HTMLDivElement | null>(null);
 let canvas: HTMLCanvasElement | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
 let spaceWidth = 4;
+let resizeObserver: ResizeObserver | null = null;
 
 const getSansFontStack = () => {
   if (!import.meta.client) return 'Outfit, sans-serif';
@@ -393,9 +394,14 @@ function scheduleBuild() {
 onMounted(() => {
   scheduleBuild();
   if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => scheduleBuild());
-    if (containerRef.value) ro.observe(containerRef.value);
+    resizeObserver = new ResizeObserver(() => scheduleBuild());
+    if (containerRef.value) resizeObserver.observe(containerRef.value);
   }
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
 });
 
 watch(() => props.days.slice(), () => scheduleBuild());
