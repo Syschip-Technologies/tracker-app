@@ -39,7 +39,6 @@ const editDayInput = useState<string>('journal.editDayInput', () => '');
 const today = useTodayKeyState().value;
 const selectedEntry = ref<string | null>(null);
 const modalOpen = ref(false);
-const pendingGoToDay = ref<string | null>(null);
 const handledHomeComposeKey = ref<string | null>(null);
 
 // Accordion expansion state keyed by YYYY-MM
@@ -137,11 +136,13 @@ const modalEntry = computed<DayEntry | undefined>(() => {
   };
 });
 
-const openDayFromSidebar = async (dateKey: string) => {
+const openDayFromSidebar = (dateKey: string) => {
   const normalized = dateKey.trim();
   if (!normalized) {
     return;
   }
+
+  let rangeToLoad: { from: string; to: string } | null = null;
 
   const match = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (match) {
@@ -164,36 +165,25 @@ const openDayFromSidebar = async (dateKey: string) => {
           })()
         : (`${y}-12-31` <= today ? `${y}-12-31` : today);
 
-      if (!dataReady.value) {
-        pendingGoToDay.value = normalized;
-        try {
-          await loadData({ silent: true, force: true, range: { from, to } });
-        } catch {
-          // ignore; we'll still open a blank day modal
-        }
-        return;
-      }
-
-      try {
-        await loadData({ silent: true, force: true, range: { from, to } });
-      } catch {
-        // ignore
-      }
+      rangeToLoad = { from, to };
     }
   }
 
-  if (!dataReady.value) {
-    pendingGoToDay.value = normalized;
+  handleCardClick(normalized);
+
+  if (!rangeToLoad) {
     return;
   }
 
-  handleCardClick(normalized);
+  void loadData({ silent: true, force: true, range: rangeToLoad }).catch(() => {
+    // Ignore background load failures; modal can still open on an empty draft state.
+  });
 };
 
 const handleGoToDayEvent = (event: Event) => {
   const detail = (event as CustomEvent<string>).detail;
   if (typeof detail === 'string') {
-    void openDayFromSidebar(detail);
+    openDayFromSidebar(detail);
   }
 };
 
@@ -607,7 +597,7 @@ watch(
     if (handledHomeComposeKey.value === key) return;
     handledHomeComposeKey.value = key;
 
-    await openDayFromSidebar(date);
+    openDayFromSidebar(date);
     await clearHomeComposeQuery();
   },
   { immediate: true }
@@ -621,13 +611,6 @@ watch(journalLayout, async () => {
       top: document.documentElement.scrollHeight,
       behavior: 'smooth'
     });
-  }
-});
-
-watch(dataReady, (ready) => {
-  if (ready && pendingGoToDay.value) {
-    handleCardClick(pendingGoToDay.value);
-    pendingGoToDay.value = null;
   }
 });
 

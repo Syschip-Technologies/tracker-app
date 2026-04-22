@@ -63,10 +63,17 @@ export function useJournalData() {
   const lastAuthUid = useState<string | null>('journal:lastAuthUid', () => null);
   // NOTE: Never store a Promise in useState (it will be serialized into the SSR payload and crash).
   // Keep the in-flight promise on the Nuxt app instance (per-request on SSR, persistent on client).
+  type InFlightJournalLoad = {
+    promise: Promise<void>;
+    range: DateRange | null;
+    force: boolean;
+  };
   const inflightKey = '__trackerJournalInFlight';
-  const getInFlight = (): Promise<void> | null => ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as Promise<void> | null) ?? null;
-  const setInFlight = (p: Promise<void> | null) => {
-    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = p;
+  const getInFlight = (): InFlightJournalLoad | null => (
+    ((nuxtApp as unknown as Record<string, unknown>)[inflightKey] as InFlightJournalLoad | null) ?? null
+  );
+  const setInFlight = (value: InFlightJournalLoad | null) => {
+    (nuxtApp as unknown as Record<string, unknown>)[inflightKey] = value;
   };
 
   const isClient = import.meta.client;
@@ -356,9 +363,6 @@ export function useJournalData() {
       return Promise.resolve();
     }
 
-    const existing = getInFlight();
-    if (existing) return existing;
-
     // Avoid noisy retry loops if we recently received a 401 (e.g. stale user
     // state while auth middleware is redirecting).
     if (!opts.force && lastUnauthorizedAt.value && Date.now() - lastUnauthorizedAt.value < 10_000) {
@@ -383,6 +387,19 @@ export function useJournalData() {
     const mustFetch = !!opts.force || !initialLoaded.value || isStale() || rangeChanged;
     if (!mustFetch) {
       return Promise.resolve();
+    }
+
+    const existing = getInFlight();
+    if (existing) {
+      const sameRange =
+        (!existing.range && !nextRange)
+        || (existing.range?.from === nextRange?.from && existing.range?.to === nextRange?.to);
+      if (sameRange && (!!existing.force || !opts.force)) {
+        return existing.promise;
+      }
+
+      await existing.promise;
+      return loadData(opts);
     }
 
     const silent = initialLoaded.value || !!opts.silent;
@@ -455,7 +472,11 @@ export function useJournalData() {
         setInFlight(null);
       }
     })();
-    setInFlight(p);
+    setInFlight({
+      promise: p,
+      range: nextRange,
+      force: !!opts.force
+    });
     await p;
   };
 
