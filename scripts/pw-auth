@@ -295,6 +295,53 @@ sync_storage_state_to_slots() {
   done
 }
 
+collect_descendant_pids() {
+  local parent_pid="${1:-}"
+  local child_pid
+  while read -r child_pid; do
+    [[ -n "$child_pid" ]] || continue
+    echo "$child_pid"
+    collect_descendant_pids "$child_pid"
+  done < <(pgrep -P "$parent_pid" 2>/dev/null || true)
+}
+
+reset_repo_playwright_sessions() {
+  local root_cfg pid descendant
+  root_cfg="$REPO_ROOT/_ops/auth/pw-mcp-root.config.json"
+
+  mapfile -t pids < <(
+    pgrep -f "playwright-official.config.json|${root_cfg}" 2>/dev/null || true
+  )
+
+  if [[ "${#pids[@]}" -eq 0 ]]; then
+    return 0
+  fi
+
+  local kill_list=()
+  local seen=" "
+  for pid in "${pids[@]}"; do
+    [[ -n "$pid" ]] || continue
+    if [[ "$seen" != *" $pid "* ]]; then
+      kill_list+=("$pid")
+      seen+=" $pid "
+    fi
+    while read -r descendant; do
+      [[ -n "$descendant" ]] || continue
+      if [[ "$seen" != *" $descendant "* ]]; then
+        kill_list+=("$descendant")
+        seen+=" $descendant "
+      fi
+    done < <(collect_descendant_pids "$pid")
+  done
+
+  if [[ "${#kill_list[@]}" -gt 0 ]]; then
+    kill "${kill_list[@]}" 2>/dev/null || true
+    sleep 1
+    kill -9 "${kill_list[@]}" 2>/dev/null || true
+    echo "Restarted existing repo Playwright MCP sessions."
+  fi
+}
+
 main() {
   local mode="auto"
   case "${1:-}" in
@@ -313,6 +360,7 @@ main() {
     sync_root_to_slots
     export_storage_state_from_root_profile
     sync_storage_state_to_slots
+    reset_repo_playwright_sessions
     echo "Playwright auth seeded and synced."
     exit 0
   fi
@@ -326,6 +374,7 @@ main() {
     sync_root_to_slots
     export_storage_state_from_root_profile
     sync_storage_state_to_slots
+    reset_repo_playwright_sessions
     echo "Playwright auth synced."
     exit 0
   fi
@@ -338,6 +387,7 @@ main() {
   sync_root_to_slots
   export_storage_state_from_root_profile
   sync_storage_state_to_slots
+  reset_repo_playwright_sessions
   echo "Playwright auth seeded and synced."
 }
 
