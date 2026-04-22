@@ -355,8 +355,6 @@ const desiredRange = computed(() => {
   return { from, to };
 });
 
-useJournalPageData(desiredRange);
-
 const prefetchedRanges = useState<Record<string, boolean>>('journal.prefetchedRanges', () => ({}));
 const prefetchKey = (range: { from: string; to: string }) => `${range.from}:${range.to}`;
 
@@ -374,7 +372,9 @@ const prevMonthRange = (y: number, m: number) => {
 
 watch(
   desiredRange,
-  async () => {
+  async (range) => {
+    await loadData({ silent: dataReady.value, range });
+
     // Prefetch the previous month to reduce perceived lag when paging back.
     if (!import.meta.client || !showMonths.value) return;
 
