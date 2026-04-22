@@ -283,7 +283,6 @@ function scheduleCaptureGridMeasure(reset = false) {
   if (reset && captureGridVisible()) {
     captureGridLayoutReady.value = false;
   }
-  measureCaptureGridColumns();
   if (captureGridMeasureRaf != null) {
     window.cancelAnimationFrame(captureGridMeasureRaf);
   }
@@ -1397,6 +1396,7 @@ watch(
     () => mediaError.value
   ],
   () => {
+    if (activePanel.value !== 'memories' && !captureGridViewportRef.value) return;
     scheduleCaptureGridMeasure(true);
   },
   { flush: 'post' }
@@ -1404,17 +1404,12 @@ watch(
 
 watch(
   () => captureGridViewportRef.value,
-  (viewport, _previous, onCleanup) => {
-    if (!import.meta.client || typeof ResizeObserver === 'undefined') {
-      scheduleCaptureGridMeasure();
+  (viewport) => {
+    if (!viewport) {
+      captureGridLayoutReady.value = false;
       return;
     }
-
-    const observer = new ResizeObserver(() => scheduleCaptureGridMeasure());
-    if (viewport) observer.observe(viewport);
     scheduleCaptureGridMeasure(true);
-
-    onCleanup(() => observer.disconnect());
   },
   { flush: 'post' }
 );
