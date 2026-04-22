@@ -311,6 +311,7 @@ main() {
     reset_auth_state
     seed_root_profile
     sync_root_to_slots
+    export_storage_state_from_root_profile
     sync_storage_state_to_slots
     echo "Playwright auth seeded and synced."
     exit 0
@@ -335,6 +336,7 @@ main() {
 
   seed_root_profile
   sync_root_to_slots
+  export_storage_state_from_root_profile
   sync_storage_state_to_slots
   echo "Playwright auth seeded and synced."
 }
