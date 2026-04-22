@@ -851,7 +851,7 @@ watch(
             >
               <button
                 type="button"
-                class="block h-full w-full cursor-zoom-in"
+                class="block h-full w-full cursor-zoom-in overflow-hidden"
                 :aria-label="`Open photo ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
                 @click="openSlideshow(renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId))"
               >
@@ -859,7 +859,7 @@ watch(
                   :src="item.originalUrl"
                   :data-resurfacing-media-id="item.mediaId"
                   alt=""
-                  class="block h-full w-full object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
+                  class="app-image-cover-bleed transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
                   :class="renderedMediaLoadState[item.mediaId] ? 'opacity-100' : 'opacity-0'"
                   loading="eager"
                   decoding="async"
@@ -873,7 +873,7 @@ watch(
           <button
             v-else-if="primaryMediaItem"
             type="button"
-            class="block h-full w-full cursor-zoom-in"
+            class="block h-full w-full cursor-zoom-in overflow-hidden"
             aria-label="Open photo slideshow"
             @click="openSlideshow(0)"
           >
@@ -881,7 +881,7 @@ watch(
               :src="primaryMediaItem.originalUrl"
               :data-resurfacing-media-id="primaryMediaItem.mediaId"
               alt=""
-              class="block h-full w-full rounded-sm object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
+              class="app-image-cover-bleed transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
               :class="renderedMediaLoadState[primaryMediaItem.mediaId] ? 'opacity-100' : 'opacity-0'"
               loading="eager"
               decoding="async"
