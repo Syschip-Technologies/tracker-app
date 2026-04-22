@@ -1159,6 +1159,17 @@ body {
     0 8px 20px -24px var(--app-skeleton-shadow);
 }
 
+.app-image-cover-bleed {
+  display: block;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  max-width: none;
+  margin: -1px;
+  object-fit: cover;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 .app-skeleton::after {
   content: "";
   position: absolute;
