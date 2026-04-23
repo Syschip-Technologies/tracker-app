@@ -1024,6 +1024,8 @@ html {
 
 .app-modal-surface {
   background: var(--app-modal-bg);
+  overflow: hidden;
+  background-clip: padding-box;
 }
 
 .app-modal-overlay {
