@@ -1028,6 +1028,13 @@ html {
   background-clip: padding-box;
 }
 
+.app-modal-surface > [data-slot='root'] {
+  background: var(--app-modal-bg);
+  border-color: transparent;
+  border-radius: inherit;
+  box-shadow: none;
+}
+
 .app-modal-overlay {
   position: relative;
   background: transparent;
