@@ -146,8 +146,8 @@ const cardToneStyle = computed<Record<string, string>>(() => ({
   '--home-card-accent': props.card.sourceKind === 'habit-milestone'
     ? 'var(--resurface-habit-accent)'
     : sourceTheme.value.accent,
-  '--home-card-accent-top-strength': '20%',
-  '--home-card-accent-bottom-strength': '11%'
+  '--home-card-accent-top-strength': '30%',
+  '--home-card-accent-bottom-strength': '21%'
 }));
 
 const captionHeadline = computed(() => {
@@ -599,7 +599,7 @@ watch(
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
-                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
                   <div class="w-full max-w-[7rem] text-center">
                     <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
@@ -621,7 +621,7 @@ watch(
             </div>
 
             <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
-              <div class="w-full bg-[radial-gradient(136%_124%_at_50%_14%,var(--resurface-habit-message-surface)_0%,var(--resurface-habit-message-surface)_44%,var(--resurface-habit-message-surface-soft)_100%)] px-5 py-3 sm:px-6">
+              <div class="w-full bg-[radial-gradient(136%_124%_at_50%_14%,var(--resurface-habit-surface)_0%,var(--resurface-habit-surface)_44%,var(--resurface-habit-surface-soft)_100%)] px-5 py-3 sm:px-6">
                 <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
