@@ -143,7 +143,9 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
   '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': sourceTheme.value.accent,
+  '--home-card-accent': props.card.sourceKind === 'habit-milestone'
+    ? 'var(--resurface-habit-accent)'
+    : sourceTheme.value.accent,
   '--home-card-accent-top-strength': '20%',
   '--home-card-accent-bottom-strength': '11%'
 }));
@@ -618,29 +620,11 @@ watch(
               </p>
             </div>
 
-            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
-              <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
-                <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
-              </div>
-              <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-4 py-2">
-                  <div class="pointer-events-none absolute inset-x-[20%] top-1/2 h-[68%] -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_10%,transparent)] blur-2xl" />
-                  <div class="relative inline-flex max-w-full items-center gap-3 rounded-[1.15rem] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--resurface-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_89%,var(--resurface-accent)_8%)_100%)] px-4 py-2.5 shadow-[inset_0_1px_0_color-mix(in_srgb,white_16%,transparent),0_12px_18px_-20px_color-mix(in_srgb,var(--resurface-accent)_34%,transparent)] ring-1 ring-[color:color-mix(in_srgb,var(--resurface-accent)_10%,var(--ui-border))]">
-                    <span class="inline-flex items-center gap-1.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_36%,var(--ui-text-muted))]">
-                      <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                      <span class="h-px w-4 bg-current/65" />
-                    </span>
-                    <p class="relative whitespace-nowrap text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-none tracking-[-0.005em] text-toned">
-                      {{ habitAchievementMessage }}
-                    </p>
-                    <span class="inline-flex items-center gap-1.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_36%,var(--ui-text-muted))]">
-                      <span class="h-px w-4 bg-current/65" />
-                      <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                    </span>
-                  </div>
-                </div>
+            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-3">
+              <div class="mx-auto max-w-[28rem] border-t border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] pt-3">
+                <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
+                  {{ habitAchievementMessage }}
+                </p>
               </div>
             </div>
           </div>
