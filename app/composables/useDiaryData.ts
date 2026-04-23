@@ -19,7 +19,7 @@ const LEGACY_STORAGE_LAST_KEY_PREFIX = 'tracker.journal.last.v3';
 const LEGACY_STORAGE_RANGE_KEY_PREFIX = 'tracker.journal.range.v3';
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
-export type JournalMeta = {
+type JournalMeta = {
   earliestDate: string | null;
   yearsWithEntries: number[];
 };
@@ -309,13 +309,6 @@ export function useJournalData() {
       }
       console.warn('[useJournalData] Failed to load journal meta', err);
     }
-  };
-
-  const setMetaData = (next: JournalMeta) => {
-    meta.value = {
-      earliestDate: next.earliestDate,
-      yearsWithEntries: Array.from(new Set(next.yearsWithEntries.filter((year) => Number.isFinite(year)))).sort((a, b) => a - b)
-    };
   };
 
   const applyFetchedData = (
@@ -686,7 +679,6 @@ export function useJournalData() {
     dataReady,
     loadData,
     loadMeta,
-    setMetaData,
     applyFetchedData,
     getDay,
     upsertDay,
