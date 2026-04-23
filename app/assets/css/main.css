@@ -274,7 +274,8 @@
   --story-active-chip-fill-strength: 18%;
   --story-active-chip-border-strength: 35%;
   --story-active-chip-text-strength: 72%;
-  --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 70%, var(--ui-text-muted));
+  --resurface-section-label: color-mix(in srgb, var(--ui-text-highlighted) 78%, var(--resurface-accent) 22%);
+  --resurface-habit-accent: var(--journal-green-bg);
   --resurface-accent-glow: color-mix(in srgb, var(--resurface-accent) 8%, transparent);
   --resurface-accent-surface: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));
   --resurface-accent-border: color-mix(in srgb, var(--resurface-accent) 18%, var(--ui-border));
@@ -555,7 +556,8 @@
   --story-active-chip-fill-strength: 18%;
   --story-active-chip-border-strength: 35%;
   --story-active-chip-text-strength: 72%;
-  --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 70%, var(--ui-text-muted));
+  --resurface-section-label: color-mix(in srgb, var(--ui-text-highlighted) 84%, var(--resurface-accent) 16%);
+  --resurface-habit-accent: color-mix(in srgb, var(--color-green-700) 70%, var(--journal-green-bg) 30%);
   --resurface-accent-glow: color-mix(in srgb, var(--resurface-accent) 8%, transparent);
   --resurface-accent-surface: color-mix(in srgb, var(--resurface-accent) 9%, var(--ui-bg));
   --resurface-accent-border: color-mix(in srgb, var(--resurface-accent) 18%, var(--ui-border));
