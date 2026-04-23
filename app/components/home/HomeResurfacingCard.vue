@@ -626,10 +626,10 @@ watch(
 	            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
 	              <div class="flex justify-center px-1">
 	                <div
-	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[999px] bg-[color:var(--resurface-habit-surface)] px-8 py-3.5"
+	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[1.15rem] bg-[color:var(--resurface-habit-surface)] px-6 py-3.5"
 	                >
-	                  <div class="pointer-events-none absolute left-0 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--resurface-habit-surface-cutout)]" />
-	                  <div class="pointer-events-none absolute right-0 top-1/2 h-6 w-6 translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--resurface-habit-surface-cutout)]" />
+	                  <div class="pointer-events-none absolute left-1/2 top-0 h-5 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--resurface-habit-surface-cutout)]" />
+	                  <div class="pointer-events-none absolute left-1/2 top-full h-5 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--resurface-habit-surface-cutout)]" />
 	                  <p class="relative text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-snug tracking-[-0.005em] text-[color:var(--resurface-habit-surface-text)] [text-wrap:pretty]">
 	                    {{ habitAchievementMessage }}
 	                  </p>
