@@ -25,7 +25,7 @@ const {
 } = useUserPreferences();
 const isMonthFlowLayout = computed(() => journalLayout.value === 'month-flow');
 const isCalendarLayout = computed(() => journalLayout.value === 'calendar');
-const { data, meta, dataReady, loadData, applyFetchedData, getDay, upsertDay } = useJournalData();
+const { data, meta, dataReady, loadData, applyFetchedData, getDay, upsertDay, setData } = useJournalData();
 const route = useRoute();
 const router = useRouter();
 const {
