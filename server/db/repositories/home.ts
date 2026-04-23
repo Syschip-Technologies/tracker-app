@@ -1315,6 +1315,18 @@ async function readDailyCache(userId: string, forDate: string): Promise<DailyCac
   return row ?? null;
 }
 
+function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): ResurfacingCardPayload | null | undefined {
+  if (!cached) return undefined;
+  if (cached.empty) return undefined;
+
+  // Once a real card has been selected for the day, keep returning that snapshot
+  // instead of reselecting from mutable history for the rest of the day.
+  const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
+  if (!cachedPayload) return undefined;
+
+  return cachedPayload;
+}
+
 async function readRecentDailyCaches(userId: string, fromDate: string, toDateExclusive: string): Promise<DailyCacheRow[]> {
   const db = getDb();
   return await db
@@ -1475,6 +1487,10 @@ async function selectResurfacingCard(
   habits: Habit[],
   entriesByHabitId: Record<string, HabitEntry[]>
 ): Promise<ResurfacingCardPayload | null> {
+  const cached = await readDailyCache(userId, forDate);
+  const frozenSnapshot = readFrozenDailyResurfacingSnapshot(cached);
+  if (frozenSnapshot) return frozenSnapshot;
+
   const eventMediaById = await loadStoryEventMedia(userId, forDate);
   const recentDailyCaches = await readRecentDailyCaches(userId, addDays(forDate, -2), forDate);
   const eventSources: EventSource[] = events
@@ -1596,13 +1612,8 @@ async function selectResurfacingCard(
   candidates.push(...buildCarryForwardCandidates(recentDailyCaches, forDate, seenResurfacingKeys));
 
   const sourceHash = buildSourceHash(candidates);
-  const cached = await readDailyCache(userId, forDate);
-  if (cached && cached.sourceHash === sourceHash) {
-    if (cached.empty) return null;
-    const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
-    if (cachedPayload) {
-      return cachedPayload;
-    }
+  if (cached?.empty && cached.sourceHash === sourceHash) {
+    return null;
   }
 
   const history = await readResurfacingHistory(userId, addDays(forDate, -HOME_RESURFACING.historyPenaltyDays));
