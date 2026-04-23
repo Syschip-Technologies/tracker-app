@@ -176,7 +176,7 @@ const photoCaptionText = computed(() => {
 const hasPhotoCaptionContent = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
-const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]';
+const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
 const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
@@ -599,7 +599,7 @@ watch(
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
-                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
                   <div class="w-full max-w-[7rem] text-center">
                     <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
