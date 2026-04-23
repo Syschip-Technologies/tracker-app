@@ -620,8 +620,8 @@ watch(
               </p>
             </div>
 
-            <div v-if="habitAchievementMessage" class="-mx-5 -mb-5 w-auto pt-3 sm:-mx-6 sm:-mb-5">
-              <div class="w-full rounded-b-[calc(1rem-1px)] bg-[linear-gradient(180deg,var(--resurface-habit-message-divider)_0,var(--resurface-habit-message-divider)_1px,transparent_1px),radial-gradient(132%_122%_at_50%_0%,var(--resurface-habit-message-surface)_0%,var(--resurface-habit-message-surface)_38%,var(--resurface-habit-message-surface-soft)_100%)] px-5 py-3 sm:px-6">
+            <div v-if="habitAchievementMessage" class="w-full pb-4 pt-3">
+              <div class="w-full rounded-sm bg-[radial-gradient(136%_124%_at_50%_14%,var(--resurface-habit-message-surface)_0%,var(--resurface-habit-message-surface)_44%,var(--resurface-habit-message-surface-soft)_100%)] px-4 py-3">
                 <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
                   {{ habitAchievementMessage }}
                 </p>
