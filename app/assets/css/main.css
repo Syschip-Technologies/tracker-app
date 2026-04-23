@@ -44,8 +44,8 @@
   /* Shared surface tokens (light) */
   --ui-card-bg: color-mix(in srgb, white 16%, var(--light-palette-100) 84%);
   --ui-card-border: color-mix(in srgb, var(--light-palette-300) 52%, white 48%);
-  --app-modal-bg: color-mix(in srgb, white 52%, var(--light-palette-100) 48%);
-  --app-modal-outline: color-mix(in srgb, var(--light-palette-300) 42%, white 58%);
+  --app-modal-bg: var(--ui-bg-elevated);
+  --app-modal-overlay: color-mix(in srgb, var(--ui-color-neutral-950) 10%, transparent);
   --app-sidebar-shell-bg: var(--ui-card-bg);
   --app-sidebar-shell-frost-bg: var(--ui-card-bg);
   --app-sidebar-shell-border: color-mix(in srgb, var(--light-palette-300) 44%, white 56%);
@@ -337,7 +337,7 @@
   --ui-card-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);
   --ui-card-border: color-mix(in srgb, var(--ui-color-neutral-600) 44%, var(--ui-border));
   --app-modal-bg: color-mix(in srgb, var(--ui-bg) 82%, var(--ui-bg-elevated) 18%);
-  --app-modal-outline: transparent;
+  --app-modal-overlay: rgb(0 0 0 / 0.58);
   --app-sidebar-shell-bg: var(--app-sidebar-bg);
   --app-sidebar-shell-frost-bg: color-mix(in srgb, var(--app-sidebar-bg) 92%, transparent);
   --app-sidebar-shell-border: color-mix(in srgb, var(--ui-color-neutral-600) 42%, var(--ui-border));
@@ -1021,23 +1021,13 @@ html {
 }
 
 .app-modal-surface {
-  position: relative;
-  isolation: isolate;
   background: var(--app-modal-bg);
 }
 
-.app-modal-surface::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow: inset 0 0 0 1px var(--app-modal-outline);
-}
-
-:root:not(.dark) .app-modal-surface:not(.rounded-none)::after {
-  opacity: 1;
+.app-modal-overlay {
+  background: var(--app-modal-overlay);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .home-dashboard-input {
