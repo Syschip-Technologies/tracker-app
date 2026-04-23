@@ -1023,10 +1023,12 @@ html {
 }
 
 .app-modal-backdrop-anchor {
+  position: relative;
   background: transparent !important;
+  isolation: isolate;
 }
 
-body:has(.app-modal-backdrop-anchor)::before {
+.app-modal-backdrop-anchor::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -1034,6 +1036,12 @@ body:has(.app-modal-backdrop-anchor)::before {
   backdrop-filter: blur(var(--app-modal-overlay-blur));
   -webkit-backdrop-filter: blur(var(--app-modal-overlay-blur));
   pointer-events: none;
+  z-index: 0;
+}
+
+.app-modal-backdrop-anchor > * {
+  position: relative;
+  z-index: 1;
 }
 
 .home-dashboard-input {
