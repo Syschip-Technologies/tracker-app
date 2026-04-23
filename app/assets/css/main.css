@@ -984,13 +984,13 @@ html {
   border-color: transparent;
   background:
     radial-gradient(
-      158% 138% at 50% 22%,
+      158% 138% at 50% 32%,
       color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-top-strength), var(--home-panel-glass-top)) 0%,
       color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-bottom-strength), transparent) 44%,
       transparent 78%
     ),
     radial-gradient(
-      136% 124% at 50% 34%,
+      136% 124% at 50% 44%,
       color-mix(in srgb, var(--home-panel-glass-top) 82%, transparent) 0%,
       color-mix(in srgb, var(--home-panel-glass-mid) 74%, transparent) 42%,
       transparent 86%
