@@ -1,12 +1,5 @@
 export default defineAppConfig({
   ui: {
-    modal: {
-      slots: {
-        overlay: 'z-[70] bg-elevated/78 backdrop-blur-[2px]',
-        content: 'z-[80] pointer-events-auto focus:outline-none',
-        close: 'top-3 end-3'
-      }
-    },
     // Defaults: triggers fit their selection, menus fit content with a viewport cap
     select: {
       slots: {
