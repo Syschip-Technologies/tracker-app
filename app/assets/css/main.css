@@ -274,7 +274,7 @@
   --story-active-chip-fill-strength: 18%;
   --story-active-chip-border-strength: 35%;
   --story-active-chip-text-strength: 72%;
-  --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 70%, var(--ui-text-muted));
+  --resurface-section-label: color-mix(in srgb, var(--resurface-accent) 82%, var(--ui-text-highlighted));
   --resurface-habit-accent: var(--journal-green-bg);
   --resurface-habit-message-surface: color-mix(in srgb, var(--resurface-habit-accent) 7%, var(--ui-bg));
   --resurface-habit-message-surface-soft: color-mix(in srgb, var(--resurface-habit-accent) 4%, var(--ui-bg));
