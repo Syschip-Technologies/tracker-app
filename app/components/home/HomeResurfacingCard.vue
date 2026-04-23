@@ -601,10 +601,10 @@ watch(
               <div class="flex justify-center">
                 <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
                   <div class="relative h-full w-full max-w-[7rem] text-center">
-                    <div class="absolute inset-x-0 top-1/2 -translate-y-[58%] font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
+                    <div class="absolute inset-x-0 top-1/2 -translate-y-[53%] font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
                     </div>
-                    <div v-if="habitAchievementDisplayLabel" class="absolute inset-x-0 bottom-[0.45rem] mx-auto line-clamp-2 break-words px-1.5 text-[0.94rem] font-medium leading-snug text-highlighted/92 [text-wrap:pretty]">
+                    <div v-if="habitAchievementDisplayLabel" class="absolute inset-x-0 bottom-[0.65rem] mx-auto line-clamp-2 break-words px-1.5 text-[0.94rem] font-medium leading-snug text-highlighted/92 [text-wrap:pretty]">
                       {{ habitAchievementDisplayLabel }}
                     </div>
                   </div>
