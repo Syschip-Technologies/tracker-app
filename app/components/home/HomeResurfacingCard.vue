@@ -582,7 +582,7 @@ watch(
 
         <div
           v-if="isHabitMetric"
-          class="relative py-1"
+          class="relative pt-1"
         >
           <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:var(--resurface-accent-glow)] blur-3xl" />
           <div class="relative mx-auto max-w-full space-y-3 text-center">
