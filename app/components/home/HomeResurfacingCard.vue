@@ -599,14 +599,14 @@ watch(
 
 	            <div class="space-y-3 pt-1">
 	              <div class="flex justify-center">
-	                <div class="inline-flex aspect-square min-h-[9.5rem] min-w-[9.5rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-5 shadow-[inset_0_1px_0_var(--resurface-accent-highlight)]">
+	                <div class="inline-flex aspect-square min-h-[9.5rem] min-w-[9.5rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-5">
 	                  <div class="w-full max-w-[8.25rem] text-center">
-	                    <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
+	                    <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-[color:var(--resurface-habit-surface-text)]">
 	                      {{ card.headline }}
 	                    </div>
 	                    <div
 	                      v-if="habitAchievementDisplayLabel"
-	                      class="mx-auto mt-1 line-clamp-2 break-words px-1 text-[0.95rem] font-medium leading-snug text-highlighted/92 [text-wrap:pretty]"
+	                      class="mx-auto mt-1 line-clamp-2 break-words px-1 text-[0.95rem] font-medium leading-snug text-[color:var(--resurface-habit-surface-text)] [text-wrap:pretty]"
 	                    >
 	                      {{ habitAchievementDisplayLabel }}
 	                    </div>
@@ -626,12 +626,11 @@ watch(
 	            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
 	              <div class="flex justify-center px-1">
 	                <div
-	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[999px] bg-[color:var(--resurface-habit-surface)] px-6 py-3.5 shadow-[inset_0_1px_0_var(--resurface-accent-highlight),0_14px_22px_-26px_color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]"
+	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[999px] bg-[color:var(--resurface-habit-surface)] px-8 py-3.5"
 	                >
-	                  <div class="pointer-events-none absolute inset-y-2 left-3 w-14 rounded-full bg-[radial-gradient(100%_100%_at_0%_50%,color-mix(in_srgb,var(--resurface-accent)_16%,transparent)_0%,transparent_72%)]" />
-	                  <div class="pointer-events-none absolute inset-y-2 right-3 w-14 rounded-full bg-[radial-gradient(100%_100%_at_100%_50%,color-mix(in_srgb,var(--resurface-accent)_16%,transparent)_0%,transparent_72%)]" />
-	                  <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-[color:color-mix(in_srgb,white_10%,transparent)]" />
-	                  <p class="relative text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-snug tracking-[-0.005em] text-toned [text-wrap:pretty]">
+	                  <div class="pointer-events-none absolute left-0 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--resurface-habit-surface-cutout)]" />
+	                  <div class="pointer-events-none absolute right-0 top-1/2 h-6 w-6 translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--resurface-habit-surface-cutout)]" />
+	                  <p class="relative text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-snug tracking-[-0.005em] text-[color:var(--resurface-habit-surface-text)] [text-wrap:pretty]">
 	                    {{ habitAchievementMessage }}
 	                  </p>
 	                </div>
