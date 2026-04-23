@@ -87,7 +87,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
         aria-label="Open Journal page"
         @click="emit('openPage')"
       >
-        <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1" />
+        <UIcon name="i-lucide-notebook-pen" class="size-4 mr-1 text-[color:var(--home-journal-icon)]" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Journal</h2>
       </button>
     </template>
@@ -149,7 +149,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
             class="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-default/60 bg-default/45 px-3 text-xs font-semibold leading-none text-muted"
             aria-label="Long journal entry saved"
           >
-            <UIcon name="i-lucide-notebook-pen" class="size-3.5" />
+            <UIcon name="i-lucide-notebook-pen" class="size-3.5 text-[color:var(--home-journal-icon)]" />
           </span>
         </div>
 
@@ -163,7 +163,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
             <span>{{ isSaving ? 'Saving' : 'Saved' }}</span>
             <span
               class="inline-flex size-4 items-center justify-center rounded-full"
-              :class="isSaving ? 'bg-default/70 text-default' : 'bg-[color:var(--home-journal-saved-icon-bg)] text-[var(--home-journal-saved-text)]'"
+              :class="isSaving ? 'text-default' : 'text-[var(--home-journal-saved-text)]'"
               aria-hidden="true"
             >
               <UIcon v-if="isSaving" name="i-lucide-loader-circle" class="size-3 animate-spin" />
