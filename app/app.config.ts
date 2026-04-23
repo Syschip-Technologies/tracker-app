@@ -25,6 +25,11 @@ export default defineAppConfig({
         content: 'z-[95]'
       }
     },
+    modal: {
+      slots: {
+        content: 'bg-[color:var(--app-modal-bg)]'
+      }
+    },
     icons: {
       loading: 'i-lucide-circle-dashed'
     },
