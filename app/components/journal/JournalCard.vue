@@ -232,7 +232,7 @@ const handleClick = () => {
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots :items="metadataItems" />
           <UTooltip v-if="hasJournalEntry" text="Journal entry saved" :content="{ side: 'top', align: 'end' }">
-            <span class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border border-default/60 bg-default/55 px-1 text-muted">
+            <span class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
               <UIcon name="i-lucide-file-text" class="h-3 w-3" />
             </span>
           </UTooltip>
