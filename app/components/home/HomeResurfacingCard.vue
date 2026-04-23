@@ -127,7 +127,7 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
         label: 'Habit Achievement',
         detailLabel: 'A consistency milestone',
         icon: 'i-lucide-sparkles',
-        accent: 'var(--resurface-habit-accent)',
+        accent: 'var(--journal-green-bg)',
         supportingLabel: 'Achievement'
       };
     default:
@@ -143,7 +143,9 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
   '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': sourceTheme.value.accent,
+  '--home-card-accent': props.card.sourceKind === 'habit-milestone'
+    ? 'var(--resurface-habit-accent)'
+    : sourceTheme.value.accent,
   '--home-card-accent-top-strength': '20%',
   '--home-card-accent-bottom-strength': '11%'
 }));
@@ -614,7 +616,7 @@ watch(
 
               <p v-if="habitAchievementContext" class="mx-auto max-w-[24rem] text-[1.12rem] leading-[1.5] text-toned">
                 in your
-                <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
+                <span class="font-semibold tracking-[-0.01em] text-highlighted">
                   {{ habitAchievementContext }}
                 </span>
                 habit!
@@ -624,11 +626,11 @@ watch(
 	            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
 	              <div class="flex justify-center px-1">
 	                <div
-	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[1.15rem] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--resurface-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_89%,var(--resurface-accent)_8%)_100%)] px-5 py-3 shadow-[inset_0_1px_0_var(--resurface-accent-highlight),0_14px_22px_-26px_color-mix(in_srgb,var(--resurface-accent)_22%,transparent)]"
+	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[1.2rem] bg-[radial-gradient(125%_118%_at_50%_-6%,color-mix(in_srgb,var(--resurface-accent)_13%,transparent)_0%,transparent_56%),linear-gradient(180deg,color-mix(in_srgb,var(--resurface-accent-surface)_92%,var(--ui-bg)_8%)_0%,color-mix(in_srgb,var(--resurface-accent-surface)_82%,var(--ui-bg)_18%)_100%)] px-5 py-3.5 shadow-[inset_0_1px_0_var(--resurface-accent-highlight),0_14px_22px_-26px_color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]"
 	                >
 	                  <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_120%_at_50%_0%,color-mix(in_srgb,var(--resurface-accent)_10%,transparent)_0%,transparent_62%)]" />
-	                  <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-[color:color-mix(in_srgb,white_10%,transparent)]" />
-	                  <div class="pointer-events-none absolute inset-x-[22%] bottom-1 h-[3px] rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_22%,transparent)] blur-[0.5px]" />
+	                  <div class="pointer-events-none absolute left-1/2 top-3 h-5 w-16 -translate-x-1/2 rounded-full bg-[radial-gradient(55%_100%_at_50%_50%,color-mix(in_srgb,var(--resurface-accent)_22%,transparent)_0%,color-mix(in_srgb,var(--resurface-accent)_12%,transparent)_52%,transparent_100%)]" />
+	                  <div class="pointer-events-none absolute left-1/2 top-[0.95rem] h-[0.38rem] w-[0.38rem] -translate-x-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_36%,transparent)] shadow-[0_0_0_5px_color-mix(in_srgb,var(--resurface-accent)_10%,transparent)]" />
 	                  <p class="relative text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-snug tracking-[-0.005em] text-toned [text-wrap:pretty]">
 	                    {{ habitAchievementMessage }}
 	                  </p>
