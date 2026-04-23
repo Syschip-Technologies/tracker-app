@@ -1021,8 +1021,23 @@ html {
 }
 
 .app-modal-surface {
+  position: relative;
+  isolation: isolate;
   background: var(--app-modal-bg);
+}
+
+.app-modal-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
   box-shadow: inset 0 0 0 1px var(--app-modal-outline);
+}
+
+:root:not(.dark) .app-modal-surface:not(.rounded-none)::after {
+  opacity: 1;
 }
 
 .home-dashboard-input {
