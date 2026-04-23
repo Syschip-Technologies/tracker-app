@@ -27,6 +27,7 @@ export default defineAppConfig({
     },
     modal: {
       slots: {
+        overlay: 'app-modal-overlay',
         content: 'app-modal-surface'
       }
     },

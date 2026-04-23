@@ -45,6 +45,8 @@
   --ui-card-bg: color-mix(in srgb, white 16%, var(--light-palette-100) 84%);
   --ui-card-border: color-mix(in srgb, var(--light-palette-300) 52%, white 48%);
   --app-modal-bg: var(--ui-bg-elevated);
+  --app-modal-overlay-bg: color-mix(in srgb, var(--ui-color-neutral-950) 28%, transparent);
+  --app-modal-overlay-blur: 12px;
   --app-sidebar-shell-bg: var(--ui-card-bg);
   --app-sidebar-shell-frost-bg: var(--ui-card-bg);
   --app-sidebar-shell-border: color-mix(in srgb, var(--light-palette-300) 44%, white 56%);
@@ -336,6 +338,8 @@
   --ui-card-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, black 12%);
   --ui-card-border: color-mix(in srgb, var(--ui-color-neutral-600) 44%, var(--ui-border));
   --app-modal-bg: color-mix(in srgb, var(--ui-bg) 82%, var(--ui-bg-elevated) 18%);
+  --app-modal-overlay-bg: color-mix(in srgb, black 62%, transparent);
+  --app-modal-overlay-blur: 0px;
   --app-sidebar-shell-bg: var(--app-sidebar-bg);
   --app-sidebar-shell-frost-bg: color-mix(in srgb, var(--app-sidebar-bg) 92%, transparent);
   --app-sidebar-shell-border: color-mix(in srgb, var(--ui-color-neutral-600) 42%, var(--ui-border));
@@ -1020,6 +1024,12 @@ html {
 
 .app-modal-surface {
   background: var(--app-modal-bg);
+}
+
+.app-modal-overlay {
+  background: var(--app-modal-overlay-bg);
+  backdrop-filter: blur(var(--app-modal-overlay-blur));
+  -webkit-backdrop-filter: blur(var(--app-modal-overlay-blur));
 }
 
 .home-dashboard-input {
