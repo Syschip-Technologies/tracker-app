@@ -86,7 +86,7 @@
   --app-sidebar-dark-toggle-bg: var(--color-slate-600);
 
   /* Journal mood tokens (light) */
-  --journal-amber-bg: var(--color-orange-100);
+  --journal-amber-bg: var(--color-orange-200);
   --journal-amber-opaque-bg: color-mix(in srgb, var(--color-orange-400) 74%, var(--color-orange-500) 26%);
   --journal-amber-fg: var(--color-orange-900);
   --journal-amber-text: var(--ui-color-neutral-950);
