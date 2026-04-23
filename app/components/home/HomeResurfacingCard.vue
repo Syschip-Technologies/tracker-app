@@ -599,7 +599,7 @@ watch(
 
 	            <div class="space-y-3 pt-1">
 	              <div class="flex justify-center">
-	                <div class="inline-flex aspect-square min-h-[9.5rem] min-w-[9.5rem] items-center justify-center rounded-full bg-[color:var(--resurface-accent-surface)] p-5 shadow-[inset_0_1px_0_var(--resurface-accent-highlight)]">
+	                <div class="inline-flex aspect-square min-h-[9.5rem] min-w-[9.5rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-5 shadow-[inset_0_1px_0_var(--resurface-accent-highlight)]">
 	                  <div class="w-full max-w-[8.25rem] text-center">
 	                    <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
 	                      {{ card.headline }}
@@ -626,11 +626,11 @@ watch(
 	            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
 	              <div class="flex justify-center px-1">
 	                <div
-	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[1.2rem] bg-[radial-gradient(125%_118%_at_50%_-6%,color-mix(in_srgb,var(--resurface-accent)_13%,transparent)_0%,transparent_56%),linear-gradient(180deg,color-mix(in_srgb,var(--resurface-accent-surface)_92%,var(--ui-bg)_8%)_0%,color-mix(in_srgb,var(--resurface-accent-surface)_82%,var(--ui-bg)_18%)_100%)] px-5 py-3.5 shadow-[inset_0_1px_0_var(--resurface-accent-highlight),0_14px_22px_-26px_color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]"
+	                  class="relative w-full max-w-[30rem] overflow-hidden rounded-[999px] bg-[color:var(--resurface-habit-surface)] px-6 py-3.5 shadow-[inset_0_1px_0_var(--resurface-accent-highlight),0_14px_22px_-26px_color-mix(in_srgb,var(--resurface-accent)_18%,transparent)]"
 	                >
-	                  <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_120%_at_50%_0%,color-mix(in_srgb,var(--resurface-accent)_10%,transparent)_0%,transparent_62%)]" />
-	                  <div class="pointer-events-none absolute left-1/2 top-3 h-5 w-16 -translate-x-1/2 rounded-full bg-[radial-gradient(55%_100%_at_50%_50%,color-mix(in_srgb,var(--resurface-accent)_22%,transparent)_0%,color-mix(in_srgb,var(--resurface-accent)_12%,transparent)_52%,transparent_100%)]" />
-	                  <div class="pointer-events-none absolute left-1/2 top-[0.95rem] h-[0.38rem] w-[0.38rem] -translate-x-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_36%,transparent)] shadow-[0_0_0_5px_color-mix(in_srgb,var(--resurface-accent)_10%,transparent)]" />
+	                  <div class="pointer-events-none absolute inset-y-2 left-3 w-14 rounded-full bg-[radial-gradient(100%_100%_at_0%_50%,color-mix(in_srgb,var(--resurface-accent)_16%,transparent)_0%,transparent_72%)]" />
+	                  <div class="pointer-events-none absolute inset-y-2 right-3 w-14 rounded-full bg-[radial-gradient(100%_100%_at_100%_50%,color-mix(in_srgb,var(--resurface-accent)_16%,transparent)_0%,transparent_72%)]" />
+	                  <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-[color:color-mix(in_srgb,white_10%,transparent)]" />
 	                  <p class="relative text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-snug tracking-[-0.005em] text-toned [text-wrap:pretty]">
 	                    {{ habitAchievementMessage }}
 	                  </p>
