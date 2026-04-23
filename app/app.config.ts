@@ -27,7 +27,7 @@ export default defineAppConfig({
     },
     modal: {
       slots: {
-        content: 'bg-[color:var(--app-modal-bg)]'
+        content: 'app-modal-surface'
       }
     },
     icons: {
