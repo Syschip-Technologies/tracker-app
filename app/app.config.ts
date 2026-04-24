@@ -9,11 +9,6 @@ export default defineAppConfig({
         content: 'w-fit min-w-[var(--reka-select-trigger-width)] max-w-[90vw] z-[100]'
       }
     },
-    popover: {
-      slots: {
-        content: 'rounded-xl'
-      }
-    },
     selectMenu: {
       slots: {
         base: 'w-fit min-w-0',
@@ -28,7 +23,7 @@ export default defineAppConfig({
     modal: {
       slots: {
         overlay: 'app-modal-backdrop-anchor',
-        content: 'rounded-2xl bg-[color:var(--app-modal-bg)]'
+        content: 'bg-[color:var(--app-modal-bg)]'
       }
     },
     icons: {
@@ -54,7 +49,7 @@ export default defineAppConfig({
     },
     card: {
       slots: {
-        root: 'rounded-2xl border border-[color:var(--ui-card-border)] bg-[color:var(--ui-card-bg)]'
+        root: 'border border-[color:var(--ui-card-border)] bg-[color:var(--ui-card-bg)]'
       }
     }
   }

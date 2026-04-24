@@ -239,7 +239,7 @@ const journalControlsStyle = computed(() => ({
 </script>
 
 <template>
-  <header ref="headerEl" class="sticky top-0 z-50 bg-[color:color-mix(in_srgb,var(--ui-bg)_92%,transparent)] backdrop-blur-md border-b border-[color:color-mix(in_srgb,var(--ui-border)_55%,transparent)]">
+  <header ref="headerEl" class="sticky top-0 z-50 bg-[color:color-mix(in_srgb,var(--ui-bg)_92%,transparent)] backdrop-blur-md">
     <div class="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2">
       <div class="col-start-1 flex min-w-0 items-center gap-2">
         <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
