@@ -464,7 +464,7 @@ watch(
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+        root: 'home-dashboard-card group overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
         header: 'relative px-5 py-4 sm:px-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"

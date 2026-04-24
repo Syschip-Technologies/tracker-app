@@ -779,8 +779,6 @@ html {
 
 :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--font-display, var(--font-display-default));
-  font-weight: 700;
-  letter-spacing: -0.02em;
 }
 
 /* Month accordion headers and counters use title font */
