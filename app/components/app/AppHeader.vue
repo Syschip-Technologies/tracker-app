@@ -15,6 +15,7 @@ const {
   showMonths,
   monthOptions,
   availableYears,
+  contentLoading: journalContentLoading,
   setYear,
   setMonth,
   setShowMonths,
@@ -105,6 +106,7 @@ const currentView = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
   if (p.startsWith('/app/story')) return 'story';
   return 'home';
 });
+const showJournalControls = computed(() => currentView.value === 'journal' && journalControlsMounted.value && !journalContentLoading.value);
 
 const storyPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
 const toggleStoryPanel = () => {
@@ -189,6 +191,15 @@ const handleNext = () => {
   setYear(year.value + 1);
 };
 
+defineShortcuts(computed(() => ({
+  arrowleft: showJournalControls.value && !prevDisabled.value
+    ? { usingInput: false, handler: handlePrev }
+    : false,
+  arrowright: showJournalControls.value && !nextDisabled.value
+    ? { usingInput: false, handler: handleNext }
+    : false
+})));
+
 const menuOpen = ref(false);
 const openOptionsModal = () => {
   menuOpen.value = false;
@@ -270,82 +281,72 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div
-        v-if="route.path.startsWith('/app/journal')"
+        v-if="showJournalControls"
         class="col-start-2 flex items-center justify-self-center transition-transform duration-300 ease-in-out"
         :style="journalControlsStyle"
       >
-        <template v-if="journalControlsMounted">
-          <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
-            <UButton
-              icon="i-lucide-chevron-left"
-              variant="subtle"
-              color="neutral"
-              size="xs"
-              :disabled="prevDisabled"
-              @click="handlePrev"
-            />
-            <USelect
-              v-if="showMonths"
-              v-model="monthModel"
-              :items="monthItemsForYear"
-              placeholder="Month"
-              size="md"
-              class="w-fit min-w-0 font-medium text-left"
-              :ui="{ content: 'min-w-fit' }"
-              :style="{ '--month-select-extra': '0rem' }"
-            >
-              <template #default="{ modelValue, ui }">
-                <SelectWidestTrigger
-                  :model-value="modelValue"
-                  :ui="ui"
-                  placeholder=""
-                  :label="monthLabelForModelValue(modelValue)"
-                  :sizer-text="monthSelectSizerText"
-                  extra="var(--month-select-extra)"
-                />
-              </template>
-            </USelect>
-            <USelect
-              v-model="yearModel"
-              :items="yearItems"
-              placeholder="Year"
-              size="md"
-              class="w-fit min-w-0 font-medium"
-            />
-            <UButton
-              icon="i-lucide-chevron-right"
-              variant="subtle"
-              color="neutral"
-              size="xs"
-              :disabled="nextDisabled"
-              @click="handleNext"
-            />
-            <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
-              <UButton
-                icon="i-lucide-chevron-down"
-                variant="subtle"
-                color="neutral"
-                size="xs"
-                :aria-expanded="showMonthsPopover"
+        <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
+          <UButton
+            icon="i-lucide-chevron-left"
+            variant="subtle"
+            color="neutral"
+            size="xs"
+            :disabled="prevDisabled"
+            @click="handlePrev"
+          />
+          <USelect
+            v-if="showMonths"
+            v-model="monthModel"
+            :items="monthItemsForYear"
+            placeholder="Month"
+            size="md"
+            class="w-fit min-w-0 font-medium text-left"
+            :ui="{ content: 'min-w-fit' }"
+            :style="{ '--month-select-extra': '0rem' }"
+          >
+            <template #default="{ modelValue, ui }">
+              <SelectWidestTrigger
+                :model-value="modelValue"
+                :ui="ui"
+                placeholder=""
+                :label="monthLabelForModelValue(modelValue)"
+                :sizer-text="monthSelectSizerText"
+                extra="var(--month-select-extra)"
               />
-              <template #content>
-                <div class="mt-2 w-fit space-y-3 p-3">
-                  <div class="flex items-center justify-between gap-3">
-                    <span class="text-sm font-medium">Show Entire Year</span>
-                    <USwitch v-model="showEntireYearModel" />
-                  </div>
+            </template>
+          </USelect>
+          <USelect
+            v-model="yearModel"
+            :items="yearItems"
+            placeholder="Year"
+            size="md"
+            class="w-fit min-w-0 font-medium"
+          />
+          <UButton
+            icon="i-lucide-chevron-right"
+            variant="subtle"
+            color="neutral"
+            size="xs"
+            :disabled="nextDisabled"
+            @click="handleNext"
+          />
+          <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
+            <UButton
+              icon="i-lucide-chevron-down"
+              variant="subtle"
+              color="neutral"
+              size="xs"
+              :aria-expanded="showMonthsPopover"
+            />
+            <template #content>
+              <div class="mt-2 w-fit space-y-3 p-3">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-sm font-medium">Show Entire Year</span>
+                  <USwitch v-model="showEntireYearModel" />
                 </div>
-              </template>
-            </UPopover>
-          </div>
-        </template>
-        <div v-else class="flex items-center gap-2 rounded-full px-2 py-1.5">
-          <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
-            {{ showMonths ? (monthOptions[Math.max(month - 1, 0)]?.label ?? 'Month') : 'Year' }}
-          </div>
-          <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
-            {{ year }}
-          </div>
+              </div>
+            </template>
+          </UPopover>
         </div>
       </div>
 

@@ -247,7 +247,6 @@ const layoutOptions = [
 
 const selectJournalLayout = (value: (typeof layoutOptions)[number]['value']) => {
   setJournalLayout(value as any);
-  layoutPopoverOpen.value = false;
 };
 
 const showEntireYearModel = computed({

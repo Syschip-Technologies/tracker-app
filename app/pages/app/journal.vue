@@ -33,7 +33,7 @@ const {
   clearJournalDetailsDraft
 } = useHomeComposerDrafts();
 
-const { year, month, showMonths, setAvailableYears } = useJournalScope();
+const { year, month, showMonths, setAvailableYears, setContentLoading } = useJournalScope();
 const editDayInput = useState<string>('journal.editDayInput', () => '');
 
 const today = useTodayKeyState().value;
@@ -335,6 +335,10 @@ watch(availableYearsFromData, (years) => {
   setAvailableYears(years);
 }, { immediate: true });
 
+watch(dataReady, (ready) => {
+  setContentLoading(!ready);
+}, { immediate: true });
+
 const startOfMonthKey = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}-01`;
 const endOfMonthKey = (y: number, m: number) => {
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -575,6 +579,7 @@ onBeforeUnmount(() => {
   if (import.meta.client) {
     window.removeEventListener('journal:go-to-day', handleGoToDayEvent as EventListener);
   }
+  setContentLoading(false);
 });
 
 const clearHomeComposeQuery = async () => {
@@ -747,7 +752,7 @@ const handleModalMediaCountChange = (payload: { count: number; firstThumbUrl: st
           <USkeleton class="app-skeleton app-skeleton-card h-24 w-2/3 rounded-md" />
         </div>
       </div>
-      <div>
+      <div v-else>
         
         <div v-if="!showMonths && visibleMonths.length === 0" class="flex items-center justify-center" style="min-height: calc(100vh - var(--app-header-h, 48px));">
           <UCard class="w-full max-w-md text-center">

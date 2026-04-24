@@ -31,8 +31,10 @@ export function useJournalScope() {
   } = useUserPreferences();
 
   const availableYearsState = useState<number[]>('journal.scope.availableYears', () => [journalYear.value ?? currentYear]);
+  const contentLoadingState = useState<boolean>('journal.scope.contentLoading', () => true);
 
   const availableYears = computed(() => availableYearsState.value);
+  const contentLoading = computed(() => contentLoadingState.value);
   const monthOptions = MONTH_LABELS.map((label, index) => ({
     label,
     value: index + 1
@@ -84,6 +86,7 @@ export function useJournalScope() {
   };
   const setShowMonths = (value: boolean) => { setJournalShowMonths(value); };
   const toggleShowMonths = () => { setJournalShowMonths(!showMonths.value); };
+  const setContentLoading = (value: boolean) => { contentLoadingState.value = value; };
 
   watch(year, (value) => {
     if (!availableYearsState.value.includes(value)) {
@@ -142,12 +145,14 @@ export function useJournalScope() {
     showMonths,
     monthOptions,
     availableYears,
+    contentLoading,
     setYear,
     setMonth,
     setShowMonths,
     toggleShowMonths,
     goPrevMonth,
     goNextMonth,
-    setAvailableYears
+    setAvailableYears,
+    setContentLoading
   };
 }
