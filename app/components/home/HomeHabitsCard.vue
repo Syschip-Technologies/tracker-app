@@ -12,12 +12,13 @@ type CompletionTransition = {
   sourceIndex: number;
 };
 
-const COMPLETION_HANDOFF_MS = 980;
+const COMPLETION_HANDOFF_MS = 1480;
 
 const props = defineProps<{
   summary: HomeHabitsSummary;
   pageTo: string;
   wide?: boolean;
+  completionAnimationTokens?: Record<string, number>;
 }>();
 
 const emit = defineEmits<{
@@ -113,8 +114,8 @@ function clearCompletionTransition(habitId: string) {
 }
 
 watch(
-  () => props.summary,
-  (summary) => {
+  () => [props.summary, props.completionAnimationTokens ?? {}] as const,
+  ([summary, completionAnimationTokens]) => {
     const nextItemsById: Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }> = {};
     const sectionEntries: Array<{ key: SectionKey; items: HomeHabitSummaryItem[] }> = [
       { key: 'due-today', items: summary.dueToday },
@@ -132,6 +133,8 @@ watch(
     const previousMap = previousItemsById.value;
 
     for (const completedItem of summary.completed) {
+      const animationToken = completionAnimationTokens[completedItem.habitId];
+      if (typeof animationToken !== 'number') continue;
       const previous = previousMap[completedItem.habitId];
       if (!previous || previous.bucket === 'completed' || completionTransitions.value[completedItem.habitId]) continue;
       if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'behind') continue;
@@ -401,18 +404,17 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     linear-gradient(112deg, transparent 0%, color-mix(in srgb, white 54%, transparent) 44%, transparent 78%);
   opacity: 0;
   animation:
-    homeHabitCompletionBloom 980ms ease-out forwards,
-    homeHabitCompletionSweep 980ms ease-out forwards;
+    homeHabitCompletionBloom 1480ms ease-out forwards,
+    homeHabitCompletionSweep 1480ms ease-out forwards;
 }
 
 .home-habit-completion-dot {
-  animation: homeHabitCompletionDotPulse 760ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: homeHabitCompletionDotPulse 1120ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
-
 .v-move,
 .v-enter-active,
 .v-leave-active {
-  transition: all 280ms ease;
+  transition: all 420ms ease;
 }
 
 .v-enter-from {
