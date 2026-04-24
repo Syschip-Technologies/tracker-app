@@ -409,7 +409,6 @@ function markerTooltipDetail(marker: HabitPeriodMarker) {
 
 const cycleTileClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) return 'text-muted';
-  if (marker.isToday) return 'text-default';
   const noProgressUnmet = (marker.tone === 'warning' || marker.tone === 'error') && marker.fill <= 0 && marker.overFill <= 0;
   if (noProgressUnmet) return 'text-muted';
   if (marker.tone === 'success') return 'text-[var(--habit-mark-success)]';
