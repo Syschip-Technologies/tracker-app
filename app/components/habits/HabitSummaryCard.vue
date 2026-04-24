@@ -340,9 +340,9 @@ const showDueTodayIconSignal = computed(() => (
   && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
 ));
 
-const habitIconClass = computed(() => (
+const habitIconShellClass = computed(() => (
   showDueTodayIconSignal.value
-    ? 'text-[color:var(--habit-topline-attention-accent)]'
+    ? 'bg-[color:var(--habit-topline-attention-accent)] text-inverted shadow-sm'
     : 'text-toned'
 ));
 
@@ -523,9 +523,13 @@ const activeSingleDayChipClass = computed(() => {
                   :delay-duration="0"
                   :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
                 >
-                  <UIcon :name="summary.iconName" class="size-[1.15rem]" :class="habitIconClass" />
+                  <span class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
+                    <UIcon :name="summary.iconName" class="size-[1.05rem]" />
+                  </span>
                 </UTooltip>
-                <UIcon v-else :name="summary.iconName" class="size-[1.15rem]" :class="habitIconClass" />
+                <span class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
+                  <UIcon :name="summary.iconName" class="size-[1.15rem]" />
+                </span>
 		          </div>
 
           <div class="flex min-w-0 items-center gap-4">
