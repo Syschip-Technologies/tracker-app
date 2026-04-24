@@ -54,6 +54,7 @@ const metrics = computed(() => ([
 ]));
 
 const visibleStatusSeries = computed(() => props.overview.statusSeries.filter((series) => series.total > 0));
+const canShowDetails = computed(() => !props.isEmpty && props.expanded);
 
 const statusCountStyle = (swatch: JournalSwatch) => ({
   backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(swatch)} 88%, var(--home-panel-elevated-bg))`,
@@ -68,6 +69,9 @@ const handleClick = () => {
 };
 
 const openDetails = () => {
+  if (!canShowDetails.value) {
+    return;
+  }
   if (closeTimer) {
     clearTimeout(closeTimer);
     closeTimer = null;
@@ -90,31 +94,24 @@ onBeforeUnmount(() => {
     clearTimeout(closeTimer);
   }
 });
+
+watch(() => props.expanded, (expanded) => {
+  if (!expanded) {
+    detailsOpen.value = false;
+  }
+});
 </script>
 
 <template>
-  <div class="relative flex h-5 mt-4 w-vh items-center justify-center">
-    <button
-      v-if="!props.disabled"
-      type="button"
-      class="group absolute left-0 flex h-8 w-8 items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-      :aria-expanded="expanded"
-      @click="handleClick"
-    >
-      <UIcon name="i-lucide-chevron-down" class="h-4 w-4 transition-transform duration-200" :class="expanded ? 'rotate-180' : ''" />
-    </button>
-    <span v-else aria-hidden="true" class="absolute left-0 block h-8 w-8" />
-
+  <div class="relative flex min-h-8 mt-4 w-vh items-center justify-center">
     <div
       v-if="!isEmpty"
       class="relative z-[70] flex w-[min(24.5rem,calc(100vw-1rem))] items-center justify-center"
       @mouseenter="openDetails"
       @mouseleave="closeDetails"
     >
-      <button
-        type="button"
-        class="group/title relative inline-flex w-full items-center justify-center pt-3 pb-4 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        :aria-label="`Open ${label} details`"
+      <div
+        class="group/title relative inline-flex w-full items-center justify-center gap-2 pt-3 pb-4 text-center"
       >
         <span
           class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85"
@@ -124,7 +121,17 @@ onBeforeUnmount(() => {
         >
           {{ label }}
         </span>
-      </button>
+        <button
+          v-if="!props.disabled"
+          type="button"
+          class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          :aria-expanded="expanded"
+          :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
+          @click.stop="handleClick"
+        >
+          <UIcon name="i-lucide-chevron-down" class="h-4 w-4 transition-transform duration-200" :class="expanded ? 'rotate-180' : ''" />
+        </button>
+      </div>
 
         <Transition
           enter-active-class="transition-opacity duration-220 ease-out"
@@ -135,13 +142,23 @@ onBeforeUnmount(() => {
           leave-to-class="opacity-0"
         >
           <div
-            v-if="detailsOpen"
+            v-if="detailsOpen && expanded"
             class="absolute inset-x-0 top-0 z-[80] flex flex-col"
           >
-            <div class="relative flex items-center justify-center rounded-t-md bg-[color:var(--state-neutral-surface)] py-3 text-center">
+            <div class="relative flex items-center justify-center gap-2 rounded-t-md bg-[color:var(--state-neutral-surface)] py-3 text-center">
               <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">
                 {{ label }}
               </span>
+              <button
+                v-if="!props.disabled"
+                type="button"
+                class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                :aria-expanded="expanded"
+                :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
+                @click.stop="handleClick"
+              >
+                <UIcon name="i-lucide-chevron-down" class="h-4 w-4 transition-transform duration-200" :class="expanded ? 'rotate-180' : ''" />
+              </button>
               <span
                 aria-hidden="true"
                 class="absolute bottom-0 left-4 right-4 h-px bg-[color:var(--home-panel-divider)]"
@@ -208,12 +225,20 @@ onBeforeUnmount(() => {
           </div>
         </Transition>
     </div>
-    <div v-else class="min-w-0">
+    <div v-else class="inline-flex min-w-0 items-center justify-center gap-2">
       <span class="block truncate text-center text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85" :class="[props.isEmpty ? 'text-muted' : '']">
         {{ label }}
       </span>
+      <button
+        v-if="!props.disabled"
+        type="button"
+        class="group flex h-7 w-7 flex-none items-center justify-center rounded-full bg-muted/35 text-muted transition-colors duration-200 hover:bg-muted/55 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        :aria-expanded="expanded"
+        :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${label}`"
+        @click.stop="handleClick"
+      >
+        <UIcon name="i-lucide-chevron-down" class="h-4 w-4 transition-transform duration-200" :class="expanded ? 'rotate-180' : ''" />
+      </button>
     </div>
-
-    <span aria-hidden="true" class="absolute right-0 block h-8 w-8" />
   </div>
 </template>
