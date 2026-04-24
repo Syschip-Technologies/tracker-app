@@ -46,7 +46,6 @@ const selectedHistoryKey = ref<string | null>(null);
 const headerEl = ref<HTMLElement | null>(null);
 const headerIconEl = ref<HTMLElement | null>(null);
 const headerActionsEl = ref<HTMLElement | null>(null);
-const headerTitleEl = ref<HTMLElement | null>(null);
 const headerTitleMeasureEl = ref<HTMLElement | null>(null);
 const headerTwoRows = ref(false);
 let headerResizeObserver: ResizeObserver | null = null;
@@ -95,18 +94,14 @@ function updateHeaderLayout() {
   const header = headerEl.value;
   const icon = headerIconEl.value;
   const actions = headerActionsEl.value;
-  const title = headerTitleEl.value;
   const titleMeasure = headerTitleMeasureEl.value;
   if (!header || !icon || !actions || !titleMeasure) return;
 
   const styles = window.getComputedStyle(header);
   const columnGap = Number.parseFloat(styles.columnGap || styles.gap || '0') || 0;
-  const safetyBuffer = showStreak.value ? 14 : 6;
+  const safetyBuffer = showStreak.value ? 24 : 8;
   const requiredWidth = icon.offsetWidth + actions.offsetWidth + titleMeasure.scrollWidth + (columnGap * 2) + safetyBuffer;
-  const titleIsEllipsized = !headerTwoRows.value
-    && !!title
-    && title.scrollWidth > title.clientWidth + 1;
-  const shouldUseTwoRows = requiredWidth > header.clientWidth || titleIsEllipsized;
+  const shouldUseTwoRows = requiredWidth > header.clientWidth;
 
   if (headerTwoRows.value !== shouldUseTwoRows) {
     headerTwoRows.value = shouldUseTwoRows;
@@ -617,13 +612,12 @@ const activeSingleDayChipClass = computed(() => {
                 </div>
               </template>
 
-              <h2 ref="headerTitleEl" class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
+              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
                 {{ summary.title }}
               </h2>
             </UTooltip>
 
             <h2
-              ref="headerTitleEl"
               v-else
               class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted"
               :class="titleTextClass"
