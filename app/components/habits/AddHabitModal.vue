@@ -1044,6 +1044,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
                 {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
               </h2>
               <UButton
+                type="button"
                 color="neutral"
                 variant="ghost"
                 size="sm"
@@ -1131,6 +1132,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
 	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
                         <UFieldGroup v-if="showBinaryPolarity" size="md" class="w-auto min-w-0 shrink-0">
                           <UButton
+                            type="button"
                             :color="binaryPolarity === 'do' ? 'primary' : 'neutral'"
                             :variant="binaryPolarity === 'do' ? 'subtle' : 'outline'"
                             label="Do"
@@ -1138,6 +1140,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
                             @click="binaryPolarity = 'do'"
                           />
                           <UButton
+                            type="button"
                             :color="binaryPolarity === 'avoid' ? 'primary' : 'neutral'"
                             :variant="binaryPolarity === 'avoid' ? 'subtle' : 'outline'"
                             label="Avoid"
@@ -1430,6 +1433,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
             <UCollapsible class="flex flex-col gap-2">
               <template #default="{ open }">
                 <UButton
+                  type="button"
                   color="neutral"
                   variant="ghost"
                   size="xs"
@@ -1491,6 +1495,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
             <!-- Actions -->
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
               <UButton
+                type="button"
                 color="neutral"
                 variant="outline"
                 size="md"
@@ -1498,7 +1503,7 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
                 :disabled="saving"
                 :aria-disabled="!canSave"
                 :class="!canSave ? 'app-soft-primary-action opacity-70 cursor-not-allowed' : 'app-soft-primary-action'"
-                @click="handleSave"
+                @click.prevent="handleSave"
               >
                 {{ primaryButtonLabel }}
               </UButton>
