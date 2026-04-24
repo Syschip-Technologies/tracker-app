@@ -46,6 +46,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
     "@iconify-json/lucide": "^1.2.70",
     "@iconify-json/simple-icons": "^1.2.56",
     "@iconify-json/solar": "^1.2.5",
