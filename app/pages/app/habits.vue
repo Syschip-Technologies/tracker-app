@@ -645,7 +645,6 @@ function markerVisualForDay(
   let overFill = 0;
   let tone: HabitCardTone = 'neutral';
   const isPastDay = dateKey < todayKey.value;
-  const isTodayDay = dateKey === todayKey.value;
   const outcomeCollapsed = decision.successDecided || decision.failureDecided;
 
   if (!isInactive && !isFuture) {
@@ -716,10 +715,8 @@ function markerVisualForDay(
 
     const noProgressOrFill = actual <= 0 && fill <= 0;
     if (outcomeCollapsed && noProgressOrFill) {
-      if (isPastDay) {
+      if (isPastDay || dateKey === todayKey.value) {
         tone = periodVisualTone;
-      } else if (isTodayDay) {
-        tone = 'neutral';
       }
     }
   }
