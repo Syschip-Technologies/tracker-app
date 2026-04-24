@@ -385,8 +385,8 @@ const open = computed({
               </div>
             </div>
 
-            <div v-else-if="activeSection === 'views'" class="space-y-5">
-              <div v-if="activeViewSection === 'journal'" class="space-y-4">
+            <div v-else-if="activeSection === 'views'">
+              <div v-if="activeViewSection === 'journal'" class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Default Scroll</label>
                   <URadioGroup
@@ -442,7 +442,7 @@ const open = computed({
                 </div>
               </div>
 
-              <div v-else-if="activeViewSection === 'habits'" class="space-y-4">
+              <div v-else-if="activeViewSection === 'habits'" class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Partial Fill</label>
@@ -500,7 +500,7 @@ const open = computed({
                 </div>
               </div>
 
-              <div v-else-if="activeViewSection === 'story'" class="space-y-4">
+              <div v-else-if="activeViewSection === 'story'" class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Life Progress</label>
