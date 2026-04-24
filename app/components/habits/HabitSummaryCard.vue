@@ -429,7 +429,7 @@ const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
 };
 
 const cycleTileTodayClass = (marker: HabitPeriodMarker) => (
-  marker.isToday ? 'border-primary/70' : ''
+  marker.isToday ? 'z-20 border-primary/70' : ''
 );
 
 function selectHistory(key: string) {
@@ -571,7 +571,7 @@ const activeSingleDayChipClass = computed(() => {
 	            aria-label="Streak"
 	          >
             <span class="flex items-end justify-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="i-lucide-flame" class="size-5 text-orange-400 dark:text-orange-400" />
+              <UIcon name="i-solar-flame-bold-duotone" class="size-5 text-orange-400 dark:text-orange-400" />
               <span class="text-md pb-0.5 font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
