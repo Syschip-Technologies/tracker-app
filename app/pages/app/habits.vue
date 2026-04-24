@@ -93,7 +93,7 @@ const confirmDeleting = computed(() => {
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
 const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
-const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17.75rem),19.25rem))] justify-center gap-9';
+const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-8 xl:gap-9';
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
