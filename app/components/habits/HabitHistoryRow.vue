@@ -26,8 +26,8 @@ const displayLabel = computed(() => {
   return value ? value.toLocaleUpperCase() : value;
 });
 
-const compactHistory = computed(() => props.items.length < 10);
-const MAX_BARS = 10;
+const compactHistory = computed(() => props.items.length < 7);
+const MAX_BARS = 7;
 
 const barItems = computed(() => {
   if (props.variant !== 'bars') return [];
@@ -165,7 +165,7 @@ function selectItem(key: string) {
 
       <div
         v-if="variant === 'bars'"
-        class="grid min-w-0 grid-cols-10 items-end gap-px"
+        class="grid min-w-0 grid-cols-7 items-end gap-px"
       >
         <template v-for="(item, idx) in barSlots" :key="item?.key ?? `empty-${idx}`">
           <div v-if="!item" aria-hidden="true" class="h-8 w-full" />

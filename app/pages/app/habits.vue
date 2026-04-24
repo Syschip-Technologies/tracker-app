@@ -91,7 +91,9 @@ const confirmDeleting = computed(() => {
 });
 
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
+const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
+const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,17.75rem),19.25rem))] justify-center gap-9';
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -1026,7 +1028,7 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
-  const historyItems = buildHistory(habit, entries);
+  const historyItems = buildHistory(habit, entries).slice(-HABIT_HISTORY_VISIBLE_BARS);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
   const historyVisibleCount = historyItems.length;
@@ -1237,11 +1239,11 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+      <div v-if="loading" :class="habitCardGridClass">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
-          class="app-skeleton app-skeleton-card h-[18rem] w-full rounded-2xl"
+          class="app-skeleton app-skeleton-card h-[19rem] w-full rounded-2xl"
         />
       </div>
 
@@ -1365,7 +1367,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+          <div :class="habitCardGridClass">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1415,7 +1417,7 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClass">
               <HabitSummaryCard
                 v-for="card in section.cards || []"
                 :key="card.habit.id"
