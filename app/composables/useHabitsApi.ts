@@ -1,5 +1,6 @@
 import type { HabitCreateInput, HabitConfigInput, Habit } from '~~/lib/domain/habits'
 import { todayKey as localTodayKey } from '~/utils/dates'
+import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload'
 import {
   readJsonFromStorage,
   readStringFromStorage,
@@ -84,6 +85,8 @@ export function useHabitsApi() {
   };
 
   const { isDemoMode } = useDemoMode();
+  const { weekStartsOn } = useUserPreferences();
+  const habitEntries = useHabitEntries();
   const user = useSupabaseUser();
   const isClient = import.meta.client;
 
@@ -190,6 +193,13 @@ export function useHabitsApi() {
     if (options.persistCache !== false) {
       persist();
     }
+  };
+
+  const markEntryPreloadWarmForNewHabit = (habit: Habit) => {
+    if (!isClient || isDemoMode.value) return;
+    const requests = buildHabitEntryPreloadRequests([habit], localTodayKey(), weekStartsOn.value);
+    if (!requests.length) return;
+    habitEntries.setEntries({ [habit.id]: [] }, { requests });
   };
 
   const hydrateFromStorage = (uid: string) => {
@@ -614,6 +624,7 @@ export function useHabitsApi() {
 
       items.value = [...(items.value || []), optimistic];
       lastFetchedAt.value = Date.now();
+      markEntryPreloadWarmForNewHabit(optimistic);
       persist();
 
       try {
@@ -631,6 +642,7 @@ export function useHabitsApi() {
           statusCode: extractStatusCode(err)
         })
         items.value = (items.value || []).filter((h) => h.id !== habitId);
+        habitEntries.removeHabitEntries(habitId);
         lastFetchedAt.value = Date.now();
         persist();
         throw err;
