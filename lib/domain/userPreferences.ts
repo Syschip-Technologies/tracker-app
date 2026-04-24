@@ -3,6 +3,7 @@ import { dateKeySchema } from './appData';
 import {
   createDefaultJournalStatusSeries,
   createDefaultJournalTags,
+  JOURNAL_MOOD_SERIES_ID,
   journalStatusSeriesSchema,
   journalTagSchema
 } from './journal';
@@ -23,6 +24,7 @@ export const titleFontSchema = z.preprocess(
 );
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
+export const journalCardStatusColoringModeSchema = z.enum(['none', 'dots', 'tint', 'both']);
 export const habitChartRangeModeSchema = z.enum(['recent', 'calendar']);
 export const habitChartRecentPresetSchema = z.enum(['1w', '1m', '3m', '6m', '1y', 'all']);
 export const habitChartModalPreferenceSchema = z.object({
@@ -59,6 +61,15 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     }));
   }
 
+  if (typeof value.journalCardStatusColoringMode === 'string') {
+    value.tintJournalCards = value.journalCardStatusColoringMode === 'tint' || value.journalCardStatusColoringMode === 'both';
+  } else if (typeof value.tintJournalCards === 'boolean') {
+    value.journalCardStatusColoringMode = value.tintJournalCards ? 'both' : 'dots';
+  }
+  if (value.journalCardTintStatusSeriesId == null) {
+    value.journalCardTintStatusSeriesId = JOURNAL_MOOD_SERIES_ID;
+  }
+
   return value;
 };
 
@@ -82,6 +93,8 @@ const userPreferencesShape = z.object({
   titleFont: titleFontSchema.default('outfit'),
   neutralPalette: neutralPaletteSchema.default('neutral'),
   tintJournalCards: z.boolean().default(false),
+  journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
+  journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
   journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
   journalTags: z.array(journalTagSchema).default(createDefaultJournalTags()),
   journalYear: z.number().int().min(1900).max(3000).default(CURRENT_YEAR),
@@ -102,6 +115,7 @@ export type BodyFont = z.infer<typeof bodyFontSchema>;
 export type TitleFont = z.infer<typeof titleFontSchema>;
 export type NeutralPalette = z.infer<typeof neutralPaletteSchema>;
 export type WeekStartsOn = z.infer<typeof weekStartsOnSchema>;
+export type JournalCardStatusColoringMode = z.infer<typeof journalCardStatusColoringModeSchema>;
 export type HabitChartRangeMode = z.infer<typeof habitChartRangeModeSchema>;
 export type HabitChartRecentPreset = z.infer<typeof habitChartRecentPresetSchema>;
 export type HabitChartModalPreference = z.infer<typeof habitChartModalPreferenceSchema>;

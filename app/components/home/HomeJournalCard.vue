@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal';
-import { deriveLegacyColorFromStatusSelections } from '~~/lib/domain/journal';
+import { resolveJournalStatusTint } from '~~/lib/domain/journal';
 import { journalSelectedStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 const props = defineProps<{
@@ -24,7 +24,11 @@ const emit = defineEmits<{
   openDetails: [];
 }>();
 
-const { tintJournalCards } = useUserPreferences();
+const {
+  journalCardStatusColoringMode,
+  journalCardTintStatusSeriesId,
+  journalStatusSeries
+} = useUserPreferences();
 
 const savedButtonClass = computed(() => {
   return props.isSaving
@@ -36,14 +40,15 @@ const canSaveQuickEntry = computed(() => {
   return props.summaryDraft.trim().length > 0 || Object.keys(props.draftStatusSelections).length > 0;
 });
 
-const activeMoodColor = computed(() => deriveLegacyColorFromStatusSelections(props.draftStatusSelections));
-
+const useStatusTint = computed(() => journalCardStatusColoringMode.value === 'tint' || journalCardStatusColoringMode.value === 'both');
+const tintStatus = computed(() => resolveJournalStatusTint({
+  statusSeries: journalStatusSeries.value,
+  statusSelections: props.draftStatusSelections,
+  preferredSeriesId: journalCardTintStatusSeriesId.value
+}));
 const journalAccent = computed(() => {
-  if (!tintJournalCards.value) return 'transparent';
-  if (activeMoodColor.value === 'red') return 'var(--journal-red-bg)';
-  if (activeMoodColor.value === 'yellow') return 'var(--journal-amber-bg)';
-  if (activeMoodColor.value === 'green') return 'var(--journal-green-bg)';
-  return 'transparent';
+  if (!useStatusTint.value || !tintStatus.value) return 'transparent';
+  return journalSwatchColorValue(tintStatus.value.swatch);
 });
 
 const journalCardStyle = computed<Record<string, string>>(() => {

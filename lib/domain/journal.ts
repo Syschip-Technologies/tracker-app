@@ -328,6 +328,49 @@ export const findJournalStatusOption = (
   return source.options.find((item) => item.id === optionId) ?? null;
 };
 
+export const resolveJournalStatusTint = (value: {
+  color?: DayColor | null;
+  statusSeries: JournalStatusSeries[];
+  statusSelections?: unknown;
+  preferredSeriesId?: string | null;
+}): {
+  seriesId: string;
+  seriesLabel: string;
+  optionId: string;
+  optionLabel: string;
+  swatch: JournalSwatch;
+} | null => {
+  const enabledSeries = getEnabledJournalStatusSeries(value.statusSeries);
+  if (enabledSeries.length === 0) {
+    return null;
+  }
+
+  const preferredSeries = value.preferredSeriesId
+    ? enabledSeries.find((series) => series.id === value.preferredSeriesId)
+    : null;
+  const series = preferredSeries ?? enabledSeries[0];
+  if (!series) {
+    return null;
+  }
+
+  const metadata = normalizeJournalDayMetadata({
+    color: value.color,
+    statusSelections: value.statusSelections
+  });
+  const option = series.options.find((item) => item.id === metadata.statusSelections[series.id]);
+  if (!option) {
+    return null;
+  }
+
+  return {
+    seriesId: series.id,
+    seriesLabel: series.label,
+    optionId: option.id,
+    optionLabel: option.label,
+    swatch: option.swatch
+  };
+};
+
 export type JournalMetadataItem = {
   id: string;
   kind: 'status' | 'tag';

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useTodayKeyState } from '#imports';
-import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn } from '~~/lib/domain/userPreferences';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { JOURNAL_MOOD_SERIES_ID, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 
 const props = defineProps<{
   open: boolean;
@@ -59,8 +60,11 @@ const {
   titleFont,
   setTitleFont,
   neutralPalette,
-  tintJournalCards,
-  setTintJournalCards,
+  journalCardStatusColoringMode,
+  setJournalCardStatusColoringMode,
+  journalCardTintStatusSeriesId,
+  setJournalCardTintStatusSeriesId,
+  journalStatusSeries,
   setNeutralPalette,
   persistNow
 } = useUserPreferences();
@@ -134,6 +138,39 @@ const neutralPaletteModel = computed({
 const weekStartsOnModel = computed<WeekStartsOn>({
   get: () => weekStartsOn.value as WeekStartsOn,
   set: (value) => setWeekStartsOn(value)
+});
+
+const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCardStatusColoringMode }> = [
+  { label: 'Dots', value: 'dots' },
+  { label: 'Tint', value: 'tint' },
+  { label: 'Dots + Tint', value: 'both' },
+  { label: 'Neither', value: 'none' }
+];
+
+const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
+  get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
+  set: (value) => setJournalCardStatusColoringMode(value)
+});
+
+const journalCardUsesTint = computed(() => (
+  journalCardStatusColoringMode.value === 'tint'
+  || journalCardStatusColoringMode.value === 'both'
+));
+const enabledJournalStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const journalTintStatusOptions = computed(() => enabledJournalStatusSeries.value.map((series) => ({
+  label: series.label,
+  value: series.id
+})));
+const effectiveJournalTintStatusSeriesId = computed(() => {
+  const selected = journalCardTintStatusSeriesId.value;
+  if (selected && enabledJournalStatusSeries.value.some((series) => series.id === selected)) {
+    return selected;
+  }
+  return enabledJournalStatusSeries.value[0]?.id ?? JOURNAL_MOOD_SERIES_ID;
+});
+const journalTintStatusSeriesModel = computed<string>({
+  get: () => effectiveJournalTintStatusSeriesId.value,
+  set: (value) => setJournalCardTintStatusSeriesId(value)
 });
 
 const route = useRoute();
@@ -414,16 +451,35 @@ const open = computed({
                 </div>
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Tint Journal Cards</label>
-                    <UTooltip text="When enabled, day cards use the Mood status color for a full-card tint background." :content="{ side: 'top' }">
+                    <label class="text-sm font-medium">Status Coloring</label>
+                    <UTooltip text="Choose whether journal cards show status dots, a status-based card tint, both, or neither." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
-                  <USwitch
-                    :model-value="tintJournalCards"
-                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setTintJournalCards"
+                  <USelect
+                    v-model="journalCardStatusColoringModel"
+                    :items="journalCardStatusColoringOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-fit min-w-0"
                   />
+                </div>
+                <div v-if="journalCardUsesTint" class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Tint Source</label>
+                    <UTooltip text="This status determines the tint color for journal cards on both Journal and Home." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USelect
+                    v-if="journalTintStatusOptions.length > 0"
+                    v-model="journalTintStatusSeriesModel"
+                    :items="journalTintStatusOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-fit min-w-0"
+                  />
+                  <span v-else class="text-sm text-muted">Enable a journal status to use card tinting.</span>
                 </div>
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Statuses &amp; Tags</label>
