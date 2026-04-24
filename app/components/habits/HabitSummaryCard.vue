@@ -44,8 +44,7 @@ const hasMounted = ref(false);
 const showStreak = computed(() => hasMounted.value && props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
 const headerEl = ref<HTMLElement | null>(null);
-const headerIconEl = ref<HTMLElement | null>(null);
-const headerActionsEl = ref<HTMLElement | null>(null);
+const headerTitleSlotEl = ref<HTMLElement | null>(null);
 const headerTitleMeasureEl = ref<HTMLElement | null>(null);
 const headerTwoRows = ref(false);
 let headerResizeObserver: ResizeObserver | null = null;
@@ -91,17 +90,13 @@ function queueHeaderLayoutMeasure() {
 }
 
 function updateHeaderLayout() {
-  const header = headerEl.value;
-  const icon = headerIconEl.value;
-  const actions = headerActionsEl.value;
+  const titleSlot = headerTitleSlotEl.value;
   const titleMeasure = headerTitleMeasureEl.value;
-  if (!header || !icon || !actions || !titleMeasure) return;
+  if (!headerEl.value || !titleSlot || !titleMeasure) return;
 
-  const styles = window.getComputedStyle(header);
-  const columnGap = Number.parseFloat(styles.columnGap || styles.gap || '0') || 0;
-  const safetyBuffer = showStreak.value ? 24 : 8;
-  const requiredWidth = icon.offsetWidth + actions.offsetWidth + titleMeasure.scrollWidth + (columnGap * 2) + safetyBuffer;
-  const shouldUseTwoRows = requiredWidth > header.clientWidth;
+  const titleSafetyBuffer = 2;
+  const oneLineTitleFits = titleMeasure.scrollWidth <= titleSlot.clientWidth - titleSafetyBuffer;
+  const shouldUseTwoRows = !oneLineTitleFits;
 
   if (headerTwoRows.value !== shouldUseTwoRows) {
     headerTwoRows.value = shouldUseTwoRows;
@@ -577,7 +572,7 @@ const activeSingleDayChipClass = computed(() => {
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
 		      <header ref="headerEl" :class="headerClass">
-		        <div ref="headerIconEl" class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
+		        <div class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
 		            <UTooltip
                   v-if="showDueTodayIconSignal"
                   :text="summary.sectionLabel"
@@ -593,7 +588,7 @@ const activeSingleDayChipClass = computed(() => {
                 </span>
 		          </div>
 
-          <div class="habit-card-header__title min-w-0">
+          <div ref="headerTitleSlotEl" class="habit-card-header__title min-w-0">
             <UTooltip
               v-if="titleTooltip"
               class="min-w-0 flex-1"
@@ -626,7 +621,7 @@ const activeSingleDayChipClass = computed(() => {
             </h2>
 	          </div>
 	
-		        <div ref="headerActionsEl" class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" @click.stop>
+		        <div class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" @click.stop>
 	          <div
 	            v-if="showStreak"
 	            class="inline-flex h-7 items-center rounded-full px-1"
@@ -926,7 +921,7 @@ const activeSingleDayChipClass = computed(() => {
   align-self: center;
 }
 
-.habit-card-header--two-row .habit-title {
+.habit-card-header--two-row .habit-card-header__title .habit-title {
   display: -webkit-box;
   overflow: hidden;
   white-space: normal !important;
