@@ -501,7 +501,7 @@ const quickNavRightOffset = computed(() => {
   if (!rightPanelOpen.value) return '1rem';
   return `${Math.max(16, rightPanelWidthPx.value + 12)}px`;
 });
-const baseRailStrokeWidth = computed(() => ribbonModel.value.bandThickness + 4);
+const baseRailStrokeWidth = computed(() => ribbonModel.value.bandThickness + 2);
 const baseRailD = computed(() => {
   if (ribbonModel.value.routeEndY <= ribbonModel.value.routeStartY) return '';
   return `M ${centerlineX.value} ${ribbonModel.value.routeStartY} L ${centerlineX.value} ${ribbonModel.value.routeEndY}`;
@@ -694,7 +694,7 @@ const baseRailD = computed(() => {
         :d="baseRailD"
         fill="none"
         stroke="color-mix(in_srgb,var(--ui-bg)_72%,black)"
-        stroke-linecap="round"
+        stroke-linecap="butt"
         :stroke-width="baseRailStrokeWidth"
       />
       <path
@@ -702,7 +702,7 @@ const baseRailD = computed(() => {
         :d="baseRailD"
         fill="none"
         stroke="color-mix(in_srgb,white_10%,transparent)"
-        stroke-linecap="round"
+        stroke-linecap="butt"
         stroke-width="1"
       />
       <path
