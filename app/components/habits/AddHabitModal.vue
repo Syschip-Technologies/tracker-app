@@ -230,6 +230,7 @@ const customCountPlural = ref('');
 const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
 const startDate = ref(todayDateKey.value);
 const endDate = ref<string | null>(null);
+const habitsApi = useHabitsApi();
 const { addHabit: persistHabit, updateHabit } = useHabitsManager();
 
 const endDateModel = computed<string>({
@@ -833,6 +834,19 @@ const getErrorMessage = (error: any) => {
 const isDuplicateTitleError = (error: any) =>
   getErrorStatus(error) === 409 && /already exists/i.test(getErrorMessage(error));
 
+const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
+
+const hasLocalDuplicateTitle = (candidateTitle: string) => {
+  const normalizedCandidate = normalizeHabitTitle(candidateTitle);
+  if (!normalizedCandidate) return false;
+  const currentHabitId = isEditMode.value ? initialHabit.value?.id ?? null : null;
+
+  return (habitsApi.items.value || []).some((habit) => {
+    if (currentHabitId && habit.id === currentHabitId) return false;
+    return normalizeHabitTitle(habit.title || '') === normalizedCandidate;
+  });
+};
+
 		const handleSave = async () => {
 		  if (saving.value) return;
       duplicateTitleError.value = null;
@@ -935,22 +949,33 @@ const isDuplicateTitleError = (error: any) =>
     return;
   }
 
-	  const isEditing = isEditMode.value && !!initialHabit.value;
+  const isEditing = isEditMode.value && !!initialHabit.value;
 	  const original = initialHabit.value;
 	  const habitId = original?.id;
 	  const applyScopeValue = configChangeRequiresScope.value ? applyScope.value : 'future';
 
+    if (hasLocalDuplicateTitle(parsed.data.title)) {
+      duplicateTitleError.value = 'A habit with this name already exists.';
+      focusedField.value = 'title';
+      saving.value = false;
+      return;
+    }
+
     try {
       if (isEditing && habitId) {
         await updateHabit(habitId, parsed.data, { applyScope: applyScopeValue, original });
+        close();
+        resetForm();
       } else {
-        await persistHabit(parsed.data);
+        const createRequest = persistHabit(parsed.data);
+        close();
+        resetForm();
+        saving.value = false;
+        await createRequest;
       }
-      close();
-      resetForm();
     } catch (e: any) {
       console.error('[AddHabit] save failed', e);
-      if (isDuplicateTitleError(e)) {
+      if (isEditing && isDuplicateTitleError(e)) {
         duplicateTitleError.value = 'A habit with this name already exists.';
         focusedField.value = 'title';
         return;
