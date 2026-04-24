@@ -527,7 +527,7 @@ const activeSingleDayChipClass = computed(() => {
                     <UIcon :name="summary.iconName" class="size-[1.05rem]" />
                   </span>
                 </UTooltip>
-                <span class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
+                <span v-else class="flex size-7 items-center justify-center rounded-full" :class="habitIconShellClass">
                   <UIcon :name="summary.iconName" class="size-[1.15rem]" />
                 </span>
 		          </div>
