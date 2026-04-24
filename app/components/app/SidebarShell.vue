@@ -404,7 +404,7 @@ watch(sidebarWidth, () => {
 
         <!-- Section: Options (view-specific) -->
         <div v-if="activeView === 'journal' || activeView === 'habits'" class="px-1 pt-3 pb-2">
-          <div class="h-px bg-[color:color-mix(in_srgb,var(--ui-border)_60%,transparent)]" />
+          <div class="h-px bg-[color:var(--sidebar-divider)]" />
         </div>
 
         <!-- Journal options -->
@@ -582,7 +582,7 @@ watch(sidebarWidth, () => {
 
         <!-- Section: App -->
         <div class="px-1 pt-3 pb-2">
-          <div class="h-px bg-[color:color-mix(in_srgb,var(--ui-border)_60%,transparent)]" />
+          <div class="h-px bg-[color:var(--sidebar-divider)]" />
         </div>
 
         <!-- App options -->

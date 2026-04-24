@@ -9,7 +9,7 @@ const emit = defineEmits<{
 <template>
   <UCard
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-2xl border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3.5 sm:px-6',
       body: '-my-2 -mx-1'
     }"
@@ -29,7 +29,7 @@ const emit = defineEmits<{
     <div class="grid grid-cols-2 gap-2">
       <button
         type="button"
-        class="group relative flex w-full items-center gap-3 rounded-xl border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
+        class="group relative flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
         @click="emit('createPhase')"
       >
         <UIcon name="i-lucide-signpost" class="size-4 shrink-0 self-center text-default" />
@@ -38,7 +38,7 @@ const emit = defineEmits<{
 
       <button
         type="button"
-        class="group relative flex w-full items-center gap-3 rounded-xl border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
+        class="group relative flex w-full items-center gap-3 rounded-sm border border-transparent bg-[var(--home-story-tile-bg)] p-3 text-left ring-0 [box-shadow:none] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[var(--home-story-tile-hover-bg)]"
         @click="emit('createEvent')"
       >
         <UIcon name="i-lucide-camera" class="size-4 shrink-0 self-center text-default" />

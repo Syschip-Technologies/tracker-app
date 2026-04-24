@@ -8,7 +8,7 @@
    - Keep only design tokens here; no layout or component-specific styles.
    ========================================================================== */
 @theme {
-  --ui-radius: 0.375rem;
+  --ui-radius: 0.1rem;
 }
 
 :root {
@@ -61,6 +61,7 @@
   --sidebar-view-active-border: transparent;
   --sidebar-view-active-text: color-mix(in srgb, var(--ui-primary) 85%, var(--ui-color-neutral-900));
   --sidebar-view-active-shadow: none;
+  --sidebar-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
   --ui-selected-soft-bg: var(--sidebar-view-active-bg);
   --ui-selected-soft-border: transparent;
   --ui-selected-soft-text: var(--sidebar-view-active-text);
@@ -354,6 +355,7 @@
   --sidebar-view-active-border: transparent;
   --sidebar-view-active-text: color-mix(in srgb, white 95%, var(--ui-primary));
   --sidebar-view-active-shadow: none;
+  --sidebar-divider: color-mix(in srgb, var(--ui-color-neutral-600) 55%, transparent);
   --ui-selected-soft-bg: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg));
   --ui-selected-soft-border: transparent;
   --ui-selected-soft-text: var(--color-white);

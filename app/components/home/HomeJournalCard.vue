@@ -75,7 +75,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-2xl border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3 sm:px-6',
       body: '-mt-0'
     }"
