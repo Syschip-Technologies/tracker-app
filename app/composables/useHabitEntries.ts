@@ -299,6 +299,18 @@ export function useHabitEntries() {
     persist();
   };
 
+  const removeHabitEntries = (habitId: string) => {
+    const { [habitId]: _removedEntries, ...nextMap } = map.value;
+    const { [habitId]: _removedRanges, ...nextLoadedRanges } = loadedRanges.value;
+    const { [habitId]: _removedFullyLoaded, ...nextFullyLoaded } = fullyLoaded.value;
+
+    map.value = nextMap;
+    loadedRanges.value = nextLoadedRanges;
+    fullyLoaded.value = nextFullyLoaded;
+    lastFetchedAt.value = Date.now();
+    persist();
+  };
+
   const setEntries = (
     nextEntries: Record<string, HabitEntry[]>,
     options: { requests?: Array<{ ids: string[]; from: string; to: string }>; fetchedAt?: number } = {}
@@ -377,5 +389,5 @@ export function useHabitEntries() {
     }
   }
 
-  return { map, byDate, loading, error, fetchEntries, setEntries, upsertLocal, removeLocal, isRangeLoaded, areRangesLoaded };
+  return { map, byDate, loading, error, fetchEntries, setEntries, upsertLocal, removeLocal, removeHabitEntries, isRangeLoaded, areRangesLoaded };
 }
