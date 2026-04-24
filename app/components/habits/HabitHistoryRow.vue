@@ -142,7 +142,7 @@ function currentBarOutlineClassFor(item: HabitHistoryItem) {
   const markerKey = props.selectedKey || props.items.find((candidate) => candidate.isCurrent)?.key || null;
   if (!markerKey || item.key !== markerKey) return '';
   // Marker should match the filled bar height (this class is applied to the fill element).
-  return 'border border-primary/70';
+  return 'border-[1.5px] border-primary/70';
 }
 
 function selectItem(key: string) {

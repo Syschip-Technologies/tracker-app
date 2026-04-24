@@ -431,7 +431,7 @@ const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
 };
 
 const cycleTileTodayClass = (marker: HabitPeriodMarker) => (
-  marker.isToday ? 'z-20 border-primary/70' : ''
+  marker.isToday ? 'z-20 border-[1.5px] border-primary/70' : ''
 );
 
 function selectHistory(key: string) {
