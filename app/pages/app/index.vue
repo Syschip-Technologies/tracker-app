@@ -49,6 +49,7 @@ let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 const habitDayModalOpen = ref(false);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
+const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
 const leftBaseColumnRef = ref<HTMLElement | null>(null);
 const rightBaseColumnRef = ref<HTMLElement | null>(null);
 const leftBaseHeight = ref(0);
@@ -352,6 +353,24 @@ const buildOptimisticHomeHabitsSummary = (habitId: string, currentSummary: HomeH
   };
 };
 
+const triggerHomeHabitCompletionAnimation = (habitId: string, previousSummary: HomeHabitsSummary, nextSummary: HomeHabitsSummary) => {
+  const previousItem = [
+    ...previousSummary.dueToday,
+    ...previousSummary.inProgress,
+    ...previousSummary.completed,
+    ...previousSummary.behind
+  ].find((item) => item.habitId === habitId);
+  const nextItem = nextSummary.completed.find((item) => item.habitId === habitId);
+
+  if (!previousItem || !nextItem) return;
+  if (previousItem.bucket === 'completed') return;
+
+  homeHabitCompletionAnimationTokens.value = {
+    ...homeHabitCompletionAnimationTokens.value,
+    [habitId]: (homeHabitCompletionAnimationTokens.value[habitId] ?? 0) + 1
+  };
+};
+
 const resetQuickJournalAutosave = () => {
   if (quickJournalAutosaveTimer) {
     clearTimeout(quickJournalAutosaveTimer);
@@ -570,7 +589,9 @@ const handleHabitDaySaved = () => {
   const summary = homePayload.value?.habits;
   const habitId = habitDayModalHabit.value?.id;
   if (summary && habitId) {
-    patchHomeHabits(buildOptimisticHomeHabitsSummary(habitId, summary));
+    const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
+    triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
+    patchHomeHabits(nextSummary);
   }
 
   void refreshHome({ force: true, silent: true, forDate: todayKey });
@@ -580,7 +601,9 @@ const handleHabitDayOptimistic = () => {
   const summary = homePayload.value?.habits;
   const habitId = habitDayModalHabit.value?.id;
   if (summary && habitId) {
-    patchHomeHabits(buildOptimisticHomeHabitsSummary(habitId, summary));
+    const nextSummary = buildOptimisticHomeHabitsSummary(habitId, summary);
+    triggerHomeHabitCompletionAnimation(habitId, summary, nextSummary);
+    patchHomeHabits(nextSummary);
   }
 };
 </script>
@@ -652,6 +675,7 @@ const handleHabitDayOptimistic = () => {
         <HomeHabitsCard
           v-if="hasResurfacing && hasHabits"
           :summary="homePayload.habits"
+          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           page-to="/app/habits"
           wide
           @open-habit-day="openHabitDayForToday"
@@ -667,6 +691,7 @@ const handleHabitDayOptimistic = () => {
         <HomeHabitsCard
           v-if="!hasResurfacing && hasHabits"
           :summary="homePayload.habits"
+          :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           page-to="/app/habits"
           @open-habit-day="openHabitDayForToday"
         />
@@ -701,6 +726,7 @@ const handleHabitDayOptimistic = () => {
             <HomeHabitsCard
               v-if="hasResurfacing && hasHabits"
               :summary="homePayload.habits"
+              :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               page-to="/app/habits"
               wide
               @open-habit-day="openHabitDayForToday"
@@ -727,6 +753,7 @@ const handleHabitDayOptimistic = () => {
             <HomeHabitsCard
               v-else-if="hasHabits"
               :summary="homePayload.habits"
+              :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               page-to="/app/habits"
               @open-habit-day="openHabitDayForToday"
             />
