@@ -201,7 +201,7 @@ const handleClick = () => {
   <div
     :style="cardStyle"
     :class="[
-      'journal-card group relative overflow-hidden rounded-md p-3 box-border shadow-none transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
+      'journal-card group relative overflow-hidden rounded-xl p-3 box-border shadow-none transform-gpu transition-transform transition-shadow duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
       cardSurfaceClass,
       cardInteractionClass,
       todayClasses
@@ -209,6 +209,18 @@ const handleClick = () => {
     :aria-disabled="props.disabled ? 'true' : undefined"
     @click="handleClick"
   >
+    <!-- Left mood stripe (only for tinted, non-neutral entries) -->
+    <div
+      v-if="hasTintAccent && !hasMediaPreview"
+      aria-hidden="true"
+      class="pointer-events-none absolute left-0 top-[16%] bottom-[16%] w-[3px] rounded-full opacity-70"
+      :class="{
+        'bg-[var(--journal-green-badge)]': color === 'green',
+        'bg-[var(--journal-amber-badge)]': color === 'yellow',
+        'bg-[var(--journal-red-badge)]': color === 'red'
+      }"
+    />
+
     <div v-if="hasMediaPreview" class="pointer-events-none absolute inset-0 bg-neutral-100 dark:bg-neutral-900">
       <img
         :src="cardMediaSrc!"

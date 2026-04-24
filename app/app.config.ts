@@ -11,7 +11,7 @@ export default defineAppConfig({
     },
     popover: {
       slots: {
-        content: 'rounded-sm'
+        content: 'rounded-xl'
       }
     },
     selectMenu: {
@@ -28,7 +28,7 @@ export default defineAppConfig({
     modal: {
       slots: {
         overlay: 'app-modal-backdrop-anchor',
-        content: 'bg-[color:var(--app-modal-bg)]'
+        content: 'rounded-2xl bg-[color:var(--app-modal-bg)]'
       }
     },
     icons: {
@@ -54,7 +54,7 @@ export default defineAppConfig({
     },
     card: {
       slots: {
-        root: 'rounded-md border border-[color:var(--ui-card-border)] bg-[color:var(--ui-card-bg)]'
+        root: 'rounded-2xl border border-[color:var(--ui-card-border)] bg-[color:var(--ui-card-bg)]'
       }
     }
   }

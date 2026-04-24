@@ -8,7 +8,7 @@
    - Keep only design tokens here; no layout or component-specific styles.
    ========================================================================== */
 @theme {
-  --ui-radius: 0.1rem;
+  --ui-radius: 0.375rem;
 }
 
 :root {
@@ -32,9 +32,9 @@
   --light-palette-400: var(--color-slate-400);
 
   /* background and surface tokens (light) */
-  --ui-bg: color-mix(in srgb, white 94%, var(--color-stone-50) 6%);
-  --ui-bg-muted: color-mix(in srgb, white 58%, var(--light-palette-100) 42%);
-  --ui-bg-elevated: color-mix(in srgb, white 36%, var(--light-palette-100) 64%);
+  --ui-bg: color-mix(in srgb, white 92%, var(--color-stone-100) 8%);
+  --ui-bg-muted: color-mix(in srgb, white 54%, var(--light-palette-100) 46%);
+  --ui-bg-elevated: color-mix(in srgb, white 32%, var(--light-palette-100) 68%);
   --ui-border: color-mix(in srgb, var(--light-palette-300) 72%, white 28%);
   --ui-text: var(--ui-color-neutral-900);
   --ui-text-muted: var(--ui-color-neutral-600);
@@ -57,10 +57,10 @@
   --sidebar-view-hover-border: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
   --sidebar-view-hover-text: color-mix(in srgb, var(--ui-primary) 74%, var(--ui-text));
   --sidebar-view-hover-shadow: 0 10px 20px rgb(15 23 42 / 0.06);
-  --sidebar-view-active-bg: color-mix(in srgb, var(--ui-primary) 10%, white 90%);
-  --sidebar-view-active-border: color-mix(in srgb, var(--ui-primary) 20%, var(--light-palette-300));
-  --sidebar-view-active-text: var(--ui-text-highlighted);
-  --sidebar-view-active-shadow: 0 12px 20px -18px rgb(15 23 42 / 0.14);
+  --sidebar-view-active-bg: color-mix(in srgb, var(--ui-primary) 11%, white 89%);
+  --sidebar-view-active-border: transparent;
+  --sidebar-view-active-text: color-mix(in srgb, var(--ui-primary) 85%, var(--ui-color-neutral-900));
+  --sidebar-view-active-shadow: none;
   --ui-selected-soft-bg: var(--sidebar-view-active-bg);
   --ui-selected-soft-border: transparent;
   --ui-selected-soft-text: var(--sidebar-view-active-text);
@@ -325,7 +325,7 @@
   color-scheme: dark;
 
   /* background and surface tokens (dark) */
-  --ui-bg: var(--ui-color-neutral-900);
+  --ui-bg: color-mix(in srgb, var(--ui-color-neutral-900) 94%, var(--color-slate-900) 6%);
   --ui-bg-muted: var(--ui-color-neutral-800);
   --ui-bg-elevated: var(--ui-color-neutral-800);
   --ui-border: var(--ui-color-neutral-800);
@@ -350,10 +350,10 @@
   --sidebar-view-hover-border: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
   --sidebar-view-hover-text: var(--ui-primary);
   --sidebar-view-hover-shadow: 0 10px 20px rgb(0 0 0 / 0.22);
-  --sidebar-view-active-bg: var(--ui-primary);
-  --sidebar-view-active-border: var(--ui-primary);
-  --sidebar-view-active-text: var(--ui-primary-foreground);
-  --sidebar-view-active-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 18%, transparent);
+  --sidebar-view-active-bg: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-bg));
+  --sidebar-view-active-border: transparent;
+  --sidebar-view-active-text: color-mix(in srgb, white 95%, var(--ui-primary));
+  --sidebar-view-active-shadow: none;
   --ui-selected-soft-bg: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg));
   --ui-selected-soft-border: transparent;
   --ui-selected-soft-text: var(--color-white);
@@ -777,6 +777,8 @@ html {
 
 :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--font-display, var(--font-display-default));
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 /* Month accordion headers and counters use title font */
@@ -925,23 +927,18 @@ html {
   transform: translateX(8px);
 }
 
+/* Horizontal list-item nav pills */
 .sidebar-view-card {
-  border-color: var(--sidebar-view-border);
-  background: var(--sidebar-view-bg);
-  color: var(--ui-text);
+  background: transparent;
+  color: var(--ui-text-muted);
+  border: none;
+  box-shadow: none;
 }
 
 .sidebar-view-card:hover {
-  border-color: var(--sidebar-view-hover-border);
   background: var(--sidebar-view-hover-bg);
   color: var(--sidebar-view-hover-text);
-  transform: translateY(-1px);
-  box-shadow: var(--sidebar-view-hover-shadow);
-}
-
-.dark .sidebar-view-card:hover {
-  border-color: var(--sidebar-view-hover-border);
-  background: var(--sidebar-view-hover-bg);
+  box-shadow: none;
 }
 
 .sidebar-view-card[data-active="true"],
@@ -949,10 +946,9 @@ html {
 :root[data-app-view="journal"] .sidebar-view-card[data-view="journal"],
 :root[data-app-view="habits"] .sidebar-view-card[data-view="habits"],
 :root[data-app-view="story"] .sidebar-view-card[data-view="story"] {
-  border-color: var(--sidebar-view-active-border, var(--sidebar-view-active-bg));
   background: var(--sidebar-view-active-bg);
   color: var(--sidebar-view-active-text);
-  box-shadow: var(--sidebar-view-active-shadow);
+  box-shadow: none;
 }
 
 .sidebar-view-card[data-active="true"]:hover,
@@ -960,7 +956,7 @@ html {
 :root[data-app-view="journal"] .sidebar-view-card[data-view="journal"]:hover,
 :root[data-app-view="habits"] .sidebar-view-card[data-view="habits"]:hover,
 :root[data-app-view="story"] .sidebar-view-card[data-view="story"]:hover {
-  background: color-mix(in srgb, var(--sidebar-view-active-bg) 92%, black 4%);
+  background: color-mix(in srgb, var(--sidebar-view-active-bg) 88%, var(--ui-primary) 8%);
   color: var(--sidebar-view-active-text);
 }
 
