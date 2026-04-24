@@ -32,9 +32,9 @@
   --light-palette-400: var(--color-slate-400);
 
   /* background and surface tokens (light) */
-  --ui-bg: color-mix(in srgb, white 92%, var(--color-stone-100) 8%);
-  --ui-bg-muted: color-mix(in srgb, white 54%, var(--light-palette-100) 46%);
-  --ui-bg-elevated: color-mix(in srgb, white 32%, var(--light-palette-100) 68%);
+  --ui-bg: color-mix(in srgb, white 94%, var(--color-stone-50) 6%);
+  --ui-bg-muted: color-mix(in srgb, white 58%, var(--light-palette-100) 42%);
+  --ui-bg-elevated: color-mix(in srgb, white 36%, var(--light-palette-100) 64%);
   --ui-border: color-mix(in srgb, var(--light-palette-300) 72%, white 28%);
   --ui-text: var(--ui-color-neutral-900);
   --ui-text-muted: var(--ui-color-neutral-600);
@@ -326,7 +326,7 @@
   color-scheme: dark;
 
   /* background and surface tokens (dark) */
-  --ui-bg: color-mix(in srgb, var(--ui-color-neutral-900) 94%, var(--color-slate-900) 6%);
+  --ui-bg: var(--ui-color-neutral-900);
   --ui-bg-muted: var(--ui-color-neutral-800);
   --ui-bg-elevated: var(--ui-color-neutral-800);
   --ui-border: var(--ui-color-neutral-800);
