@@ -335,14 +335,16 @@ const cardFillSvgFill = computed(() => {
   return 'var(--habit-card-fill-neutral)';
 });
 
-const showTopStatusBorder = computed(() => (
-  !!topStatusBorderClass.value && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
+const showDueTodayIconSignal = computed(() => (
+  props.summary.sectionKey === 'due-today'
+  && (!activeHistoryItem.value || !!activeHistoryItem.value.isCurrent)
 ));
 
-const topStatusBorderClass = computed(() => {
-  if (props.summary.sectionKey !== 'due-today') return '';
-  return 'bg-[color:var(--habit-topline-attention-accent)]';
-});
+const habitIconClass = computed(() => (
+  showDueTodayIconSignal.value
+    ? 'text-[color:var(--habit-topline-attention-accent)]'
+    : 'text-toned'
+));
 
 const titleTooltip = computed(() => {
   const config = props.summary.habit.currentConfig;
@@ -494,19 +496,6 @@ const activeSingleDayChipClass = computed(() => {
       body: 'p-0 -m-1',
     }"
   >
-    <UTooltip
-      v-if="showTopStatusBorder"
-      :text="summary.sectionLabel"
-      :delay-duration="0"
-      :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-    >
-      <div
-        aria-hidden="true"
-        class="absolute inset-x-0 top-0 z-20 h-[3px] rounded-t-md"
-        :class="topStatusBorderClass"
-      />
-    </UTooltip>
-
     <div
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 bottom-0 z-0 overflow-hidden opacity-100"
@@ -528,7 +517,15 @@ const activeSingleDayChipClass = computed(() => {
 		      <header class="relative flex min-h-11 items-center justify-between gap-3 px-[0.65rem] pb-0.5 pt-[0.55rem]">
 		        <div class="flex min-w-0 items-center gap-3">
 		          <div class="flex size-8 shrink-0 items-center justify-center">
-		            <UIcon :name="summary.iconName" class="size-[1.15rem] text-toned" />
+		            <UTooltip
+                  v-if="showDueTodayIconSignal"
+                  :text="summary.sectionLabel"
+                  :delay-duration="0"
+                  :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
+                >
+                  <UIcon :name="summary.iconName" class="size-[1.15rem]" :class="habitIconClass" />
+                </UTooltip>
+                <UIcon v-else :name="summary.iconName" class="size-[1.15rem]" :class="habitIconClass" />
 		          </div>
 
           <div class="flex min-w-0 items-center gap-4">
