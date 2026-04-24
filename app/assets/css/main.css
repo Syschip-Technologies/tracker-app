@@ -255,8 +255,8 @@
   --home-panel-tile-hover-bg: color-mix(in srgb, white 32%, var(--light-palette-100) 68%);
   --home-card-accent-top-strength: 17%;
   --home-card-accent-bottom-strength: 9%;
-  --home-journal-card-tint-strength: 16%;
-  --journal-card-tint-strength: 15%;
+  --home-journal-card-tint-strength: 22%;
+  --journal-card-tint-strength: 21%;
   --home-story-tile-bg: var(--ui-bg);
   --home-story-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 88%, var(--light-palette-100) 12%);
   --home-habit-tile-bg: var(--ui-bg);
@@ -549,8 +549,8 @@
   --home-panel-tile-hover-bg: color-mix(in srgb, var(--ui-bg) 90%, var(--ui-color-neutral-700) 10%);
   --home-card-accent-top-strength: 17%;
   --home-card-accent-bottom-strength: 10%;
-  --home-journal-card-tint-strength: 11%;
-  --journal-card-tint-strength: 12%;
+  --home-journal-card-tint-strength: 16%;
+  --journal-card-tint-strength: 17%;
   --home-story-tile-bg: var(--home-panel-elevated-bg);
   --home-story-tile-hover-bg: var(--home-panel-elevated-bg);
   --home-habit-tile-bg: var(--ui-bg);
