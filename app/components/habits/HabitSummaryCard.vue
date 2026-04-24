@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
-import { onMounted, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -43,9 +43,26 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
 const hasMounted = ref(false);
 const showStreak = computed(() => hasMounted.value && props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
+const headerEl = ref<HTMLElement | null>(null);
+const headerIconEl = ref<HTMLElement | null>(null);
+const headerActionsEl = ref<HTMLElement | null>(null);
+const headerTitleMeasureEl = ref<HTMLElement | null>(null);
+const headerTwoRows = ref(false);
+let headerResizeObserver: ResizeObserver | null = null;
 
 onMounted(() => {
   hasMounted.value = true;
+  queueHeaderLayoutMeasure();
+
+  if (typeof ResizeObserver !== 'undefined' && headerEl.value) {
+    headerResizeObserver = new ResizeObserver(() => queueHeaderLayoutMeasure());
+    headerResizeObserver.observe(headerEl.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  headerResizeObserver?.disconnect();
+  headerResizeObserver = null;
 });
 
 const titleTextClass = computed(() => {
@@ -56,11 +73,52 @@ const titleTextClass = computed(() => {
   return '';
 });
 
+const headerClass = computed(() => (
+  headerTwoRows.value ? 'habit-card-header habit-card-header--two-row' : 'habit-card-header'
+));
+
+const centerWellClass = computed(() => (
+  headerTwoRows.value
+    ? 'py-1.5 translate-y-0'
+    : 'py-2 -translate-y-0.5'
+));
+
+function queueHeaderLayoutMeasure() {
+  if (typeof window === 'undefined') return;
+  void nextTick(() => {
+    window.requestAnimationFrame(updateHeaderLayout);
+  });
+}
+
+function updateHeaderLayout() {
+  const header = headerEl.value;
+  const icon = headerIconEl.value;
+  const actions = headerActionsEl.value;
+  const titleMeasure = headerTitleMeasureEl.value;
+  if (!header || !icon || !actions || !titleMeasure) return;
+
+  const styles = window.getComputedStyle(header);
+  const columnGap = Number.parseFloat(styles.columnGap || styles.gap || '0') || 0;
+  const safetyBuffer = 4;
+  const requiredWidth = icon.offsetWidth + actions.offsetWidth + titleMeasure.scrollWidth + (columnGap * 2) + safetyBuffer;
+  const shouldUseTwoRows = requiredWidth > header.clientWidth;
+
+  if (headerTwoRows.value !== shouldUseTwoRows) {
+    headerTwoRows.value = shouldUseTwoRows;
+  }
+}
+
 watch(
   () => `${props.summary.habit.id}:${props.summary.historyItems.map((item) => item.key).join('|')}`,
   () => {
     selectedHistoryKey.value = null;
   }
+);
+
+watch(
+  [() => props.summary.title, showStreak, titleTextClass],
+  () => queueHeaderLayoutMeasure(),
+  { flush: 'post' }
 );
 
 const defaultHistoryKey = computed(() => {
@@ -518,9 +576,8 @@ const activeSingleDayChipClass = computed(() => {
     </div>
 
 	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
-		      <header class="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-[0.65rem] pb-0.5 pt-[0.55rem]">
-		        <div class="flex min-w-0 items-center gap-2.5">
-		          <div class="flex size-8 shrink-0 items-center justify-center">
+		      <header ref="headerEl" :class="headerClass">
+		        <div ref="headerIconEl" class="habit-card-header__icon flex size-8 shrink-0 items-center justify-center">
 		            <UTooltip
                   v-if="showDueTodayIconSignal"
                   :text="summary.sectionLabel"
@@ -536,7 +593,7 @@ const activeSingleDayChipClass = computed(() => {
                 </span>
 		          </div>
 
-          <div class="flex min-w-0 flex-1 items-center">
+          <div class="habit-card-header__title min-w-0">
             <UTooltip
               v-if="titleTooltip"
               class="min-w-0 flex-1"
@@ -568,9 +625,8 @@ const activeSingleDayChipClass = computed(() => {
               {{ summary.title }}
             </h2>
 	          </div>
-	        </div>
 	
-		        <div class="flex shrink-0 items-center justify-end gap-1" @click.stop>
+		        <div ref="headerActionsEl" class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" @click.stop>
 	          <div
 	            v-if="showStreak"
 	            class="inline-flex h-7 items-center rounded-full px-1"
@@ -597,10 +653,18 @@ const activeSingleDayChipClass = computed(() => {
             />
           </UDropdownMenu>
         </div>
+        <span
+          ref="headerTitleMeasureEl"
+          aria-hidden="true"
+          class="habit-title habit-title-measure font-semibold tracking-[0.01em]"
+          :class="titleTextClass"
+        >
+          {{ summary.title }}
+        </span>
       </header>
 
       <div class="flex flex-1 flex-col px-[0.35rem] pb-[0.35rem]">
-	        <div class="relative flex flex-1 items-center justify-center py-2 -translate-y-0.5">
+	        <div class="relative flex flex-1 items-center justify-center" :class="centerWellClass">
 	          <div class="group/status relative inline-flex items-center justify-center px-6 py-5">
 	            <div class="center-label text-center transition duration-350 ease-out group-hover/status:opacity-0 group-hover/status:translate-y-7 group-focus-within/status:opacity-0 group-focus-within/status:translate-y-7">
 	              <div class="inline-flex items-end justify-center gap-1">
@@ -819,6 +883,67 @@ const activeSingleDayChipClass = computed(() => {
 <style scoped>
 .habit-card {
   container-type: inline-size;
+}
+
+.habit-card-header {
+  position: relative;
+  display: grid;
+  min-height: 2.75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.625rem;
+  padding: 0.55rem 0.65rem 0.125rem;
+}
+
+.habit-card-header--two-row {
+  min-height: 3.9rem;
+  grid-template-rows: auto auto;
+  row-gap: 0.125rem;
+  padding-top: 0.6rem;
+  padding-bottom: 0.25rem;
+}
+
+.habit-card-header__icon {
+  grid-column: 1;
+}
+
+.habit-card-header__title {
+  grid-column: 2;
+}
+
+.habit-card-header__actions {
+  grid-column: 3;
+}
+
+.habit-card-header--two-row .habit-card-header__icon,
+.habit-card-header--two-row .habit-card-header__actions {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.habit-card-header--two-row .habit-card-header__title {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.habit-card-header--two-row .habit-title {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal !important;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.habit-title-measure {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .center-label {
