@@ -417,6 +417,10 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
   return 'text-muted';
 };
 
+const cycleTileLabelClass = (marker: HabitPeriodMarker) => (
+  marker.isInactive || marker.isFuture ? 'text-muted' : 'text-default'
+);
+
 const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   if (marker.isInactive || marker.isFuture) {
     return 'border-[color:var(--habit-tile-idle-border)] bg-[color:var(--habit-tile-idle-bg)]';
@@ -472,18 +476,18 @@ const activeSingleDayChipClass = computed(() => {
   const tone = activeProgress.value.ring.tone;
 
   if (tone === 'success') {
-    return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-fill)] text-[var(--habit-mark-success)]';
+    return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-fill)] text-default';
   }
 
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-fill)] text-[var(--habit-mark-warning)]';
+    return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-fill)] text-default';
   }
 
   if (tone === 'error') {
-    return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)] text-[var(--habit-mark-error)]';
+    return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)] text-default';
   }
 
-  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)] text-muted';
+  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)] text-default';
 });
 
 </script>
@@ -701,7 +705,7 @@ const activeSingleDayChipClass = computed(() => {
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
-                    <span class="relative z-10">{{ marker.label.slice(0, 1) }}</span>
+                    <span class="relative z-10" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </button>
 
 	                  <div
@@ -721,7 +725,7 @@ const activeSingleDayChipClass = computed(() => {
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
-                    <span class="relative z-10">{{ marker.label.slice(0, 1) }}</span>
+                    <span class="relative z-10" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </div>
                 </UTooltip>
             </div>
