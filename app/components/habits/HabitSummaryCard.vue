@@ -514,9 +514,9 @@ const activeSingleDayChipClass = computed(() => {
       </svg>
     </div>
 
-	    <article class="habit-card relative z-10 flex h-full min-h-[14.5rem] flex-col">
-		      <header class="relative flex min-h-11 items-center justify-between gap-3 px-[0.65rem] pb-0.5 pt-[0.55rem]">
-		        <div class="flex min-w-0 items-center gap-3">
+	    <article class="habit-card relative z-10 flex h-full min-h-[17.5rem] flex-col">
+		      <header class="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-[0.65rem] pb-0.5 pt-[0.55rem]">
+		        <div class="flex min-w-0 items-center gap-2.5">
 		          <div class="flex size-8 shrink-0 items-center justify-center">
 		            <UTooltip
                   v-if="showDueTodayIconSignal"
@@ -533,9 +533,10 @@ const activeSingleDayChipClass = computed(() => {
                 </span>
 		          </div>
 
-          <div class="flex min-w-0 items-center gap-4">
+          <div class="flex min-w-0 flex-1 items-center">
             <UTooltip
               v-if="titleTooltip"
+              class="min-w-0 flex-1"
               :delay-duration="0"
               :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
               :ui="{ content: 'max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal break-words rounded-lg px-3 py-2' }"
@@ -566,15 +567,15 @@ const activeSingleDayChipClass = computed(() => {
 	          </div>
 	        </div>
 	
-		        <div class="absolute right-[0.4rem] top-1/2 flex -translate-y-1/2 items-center justify-end gap-1.5" @click.stop>
+		        <div class="flex shrink-0 items-center justify-end gap-1" @click.stop>
 	          <div
 	            v-if="showStreak"
-	            class="flex"
+	            class="inline-flex h-7 items-center rounded-full px-1"
 	            aria-label="Streak"
 	          >
-            <span class="flex items-end justify-center gap-0.5 text-[var(--habit-mark-warning)]">
-              <UIcon name="i-solar-flame-bold-duotone" class="size-5 text-orange-400 dark:text-orange-400" />
-              <span class="text-md pb-0.5 font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
+            <span class="flex items-center justify-center gap-0.5 text-[var(--habit-mark-warning)]">
+              <UIcon name="i-solar-flame-bold-duotone" class="size-[1.05rem] text-orange-400 dark:text-orange-400" />
+              <span class="text-sm font-semibold leading-none tabular-nums text-highlighted">{{ summary.streak }}</span>
             </span>
           </div>
 
@@ -587,6 +588,7 @@ const activeSingleDayChipClass = computed(() => {
               color="neutral"
               variant="ghost"
               size="xs"
+              class="size-7"
               :loading="deleting"
               :disabled="deleting"
             />
