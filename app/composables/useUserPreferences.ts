@@ -12,6 +12,7 @@ import {
   type TitleFont,
   type NeutralPalette,
   type WeekStartsOn,
+  type JournalCardStatusColoringMode,
   type HabitChartModalPreference
 } from '~~/lib/domain/userPreferences';
 import type { JournalStatusSeries, JournalTag } from '~~/lib/domain/journal';
@@ -918,8 +919,28 @@ export function useUserPreferences() {
   };
 
   const setTintJournalCards = (value: boolean) => {
-    if (state.value.tintJournalCards === value) return;
-    state.value = { ...state.value, tintJournalCards: value };
+    const nextMode = value ? 'both' : 'dots';
+    if (state.value.tintJournalCards === value && state.value.journalCardStatusColoringMode === nextMode) return;
+    state.value = {
+      ...state.value,
+      tintJournalCards: value,
+      journalCardStatusColoringMode: nextMode
+    };
+  };
+
+  const setJournalCardStatusColoringMode = (value: JournalCardStatusColoringMode) => {
+    if (state.value.journalCardStatusColoringMode === value) return;
+    state.value = {
+      ...state.value,
+      journalCardStatusColoringMode: value,
+      tintJournalCards: value === 'tint' || value === 'both'
+    };
+  };
+
+  const setJournalCardTintStatusSeriesId = (value: string | null) => {
+    const next = value && value.trim().length > 0 ? value.trim() : null;
+    if (state.value.journalCardTintStatusSeriesId === next) return;
+    state.value = { ...state.value, journalCardTintStatusSeriesId: next };
   };
 
   const setJournalStatusSeries = (value: JournalStatusSeries[]) => {
@@ -1086,7 +1107,9 @@ export function useUserPreferences() {
     bodyFont: computed(() => state.value.bodyFont),
     titleFont: computed(() => state.value.titleFont),
     neutralPalette: computed(() => state.value.neutralPalette),
-    tintJournalCards: computed(() => state.value.tintJournalCards),
+    tintJournalCards: computed(() => state.value.journalCardStatusColoringMode === 'tint' || state.value.journalCardStatusColoringMode === 'both'),
+    journalCardStatusColoringMode: computed(() => state.value.journalCardStatusColoringMode),
+    journalCardTintStatusSeriesId: computed(() => state.value.journalCardTintStatusSeriesId),
     journalStatusSeries: computed(() => state.value.journalStatusSeries),
     journalTags: computed(() => state.value.journalTags),
     journalYear: computed(() => state.value.journalYear),
@@ -1120,6 +1143,8 @@ export function useUserPreferences() {
     setTitleFont,
     setNeutralPalette,
     setTintJournalCards,
+    setJournalCardStatusColoringMode,
+    setJournalCardTintStatusSeriesId,
     setJournalStatusSeries,
     setJournalTags,
     setJournalYear,
