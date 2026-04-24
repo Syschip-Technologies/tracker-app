@@ -52,11 +52,16 @@ const journalAccent = computed(() => {
 });
 
 const journalCardStyle = computed<Record<string, string>>(() => {
+  const hasAccent = journalAccent.value !== 'transparent';
+  const readableAccent = hasAccent
+    ? `color-mix(in srgb, ${journalAccent.value} var(--home-journal-card-tint-strength), transparent)`
+    : 'transparent';
+
   return {
-    '--home-journal-accent': journalAccent.value,
-    '--home-card-accent': journalAccent.value,
-    '--home-card-accent-top-strength': journalAccent.value === 'transparent' ? '0%' : '16%',
-    '--home-card-accent-bottom-strength': journalAccent.value === 'transparent' ? '0%' : '9%'
+    '--home-journal-accent': readableAccent,
+    '--home-card-accent': readableAccent,
+    '--home-card-accent-top-strength': hasAccent ? '100%' : '0%',
+    '--home-card-accent-bottom-strength': hasAccent ? '72%' : '0%'
   };
 });
 
