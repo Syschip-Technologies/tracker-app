@@ -186,7 +186,15 @@ const cardStyle = computed<Record<string, string>>(() => {
 
   return {
     ...cardSizeStyle.value,
-    backgroundColor: `color-mix(in srgb, ${journalSwatchColorValue(tintStatus.value.swatch)} 24%, var(--home-panel-bg))`
+    '--journal-card-tint-color': journalSwatchColorValue(tintStatus.value.swatch),
+    background: `
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--journal-card-tint-color) var(--journal-card-tint-strength), transparent) 0%,
+        color-mix(in srgb, var(--journal-card-tint-color) calc(var(--journal-card-tint-strength) * 0.62), transparent) 100%
+      ),
+      var(--home-panel-bg)
+    `
   };
 });
 
