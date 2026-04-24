@@ -128,7 +128,12 @@ type CenterPoint = {
 type EndCapMode = 'none' | 'full';
 
 const MAX_PHASE_PIPES = STORY_PHASE_MAX_SIMULTANEOUS;
-const BAND_THICKNESS_PX = 15;
+const BAND_THICKNESS_PX = 12;
+const TRACK_GAP_PX = 1.5;
+const TRACK_PITCH_PX = BAND_THICKNESS_PX + TRACK_GAP_PX;
+const BLOCK_HEIGHT_PX = 5;
+const BLOCK_GAP_PX = 1.5;
+const BLOCK_ROW_PITCH_PX = BLOCK_HEIGHT_PX + BLOCK_GAP_PX;
 const SAMPLE_STEP_PX = 7;
 const CLUSTER_SAMPLE_STEP_PX = 3;
 const CLUSTER_MERGE_THRESHOLD_PX = BAND_THICKNESS_PX * 4;
@@ -141,7 +146,9 @@ const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_BODY_PX = BAND_THICKNESS_PX * 1.15;
 const SHARED_END_MULTI_PHASE_CAP_RUN_PX = BAND_THICKNESS_PX * 1.35;
-const TRACK_TRANSITION_HALF_PX = BAND_THICKNESS_PX * 0.9;
+const TRACK_TRANSITION_HALF_PX = BAND_THICKNESS_PX * 0.35;
+const BOUNDARY_CLUSTER_THRESHOLD_PX = BAND_THICKNESS_PX * 12;
+const BOUNDARY_CLUSTER_GAP_PX = BAND_THICKNESS_PX * 0.35;
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const compareDateAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -156,8 +163,8 @@ const phaseSort = (left: StoryPhase, right: StoryPhase) => {
 
 function getLaneCenters(order: string[]) {
   const laneCount = Math.max(1, order.length);
-  const stackHeight = laneCount * BAND_THICKNESS_PX;
-  return order.map((_, index) => ((-stackHeight / 2) + (BAND_THICKNESS_PX / 2) + (index * BAND_THICKNESS_PX)));
+  const stackHeight = BAND_THICKNESS_PX + ((laneCount - 1) * TRACK_PITCH_PX);
+  return order.map((_, index) => ((-stackHeight / 2) + (BAND_THICKNESS_PX / 2) + (index * TRACK_PITCH_PX)));
 }
 
 function interleaveStableOrders(left: string[], right: string[]): string[][] {
@@ -950,18 +957,6 @@ function buildLinearFadeExtension(args: {
   };
 }
 
-function buildTerminalCapPath(center: CenterPoint) {
-  const radius = BAND_THICKNESS_PX / 2;
-  const leftX = center.x - radius;
-  const rightX = center.x + radius;
-  return [
-    `M ${leftX} ${center.y}`,
-    `A ${radius} ${radius} 0 1 0 ${rightX} ${center.y}`,
-    `A ${radius} ${radius} 0 1 0 ${leftX} ${center.y}`,
-    'Z'
-  ].join(' ');
-}
-
 function buildCenterlinePath(points: RibbonEdgePoint[]) {
   if (points.length < 2) return '';
   const parts = [`M ${points[0]!.x} ${points[0]!.y}`];
@@ -985,6 +980,43 @@ function buildTrackPath(points: RibbonEdgePoint[]) {
     parts.push(`L ${point.x} ${point.y}`);
   }
   return parts.join(' ');
+}
+
+function appendRectSubpath(parts: string[], args: { left: number; top: number; width: number; height: number }) {
+  const right = args.left + args.width;
+  const bottom = args.top + args.height;
+  parts.push(`M ${args.left} ${args.top} L ${right} ${args.top} L ${right} ${bottom} L ${args.left} ${bottom} Z`);
+}
+
+function generateAlignedBlockRowTops(args: {
+  startY: number;
+  endY: number;
+  gridStartY: number;
+}) {
+  if (args.endY <= args.startY + 0.01) return [];
+
+  const rowTops: number[] = [];
+  const gridCenterStartY = args.gridStartY + (BLOCK_HEIGHT_PX / 2);
+  let index = Math.max(0, Math.ceil((args.startY - gridCenterStartY - 0.01) / BLOCK_ROW_PITCH_PX));
+
+  for (;;) {
+    const top = args.gridStartY + (index * BLOCK_ROW_PITCH_PX);
+    const centerY = top + (BLOCK_HEIGHT_PX / 2);
+    if (centerY > args.endY + 0.01) break;
+    if (centerY >= args.startY - 0.01) rowTops.push(top);
+    index += 1;
+  }
+
+  return rowTops;
+}
+
+function buildBlockHitPath(points: RibbonEdgePoint[]) {
+  if (!points.length) return '';
+  if (points.length === 1) {
+    const point = points[0]!;
+    return `M ${point.x} ${point.y - (BLOCK_HEIGHT_PX / 2)} L ${point.x} ${point.y + (BLOCK_HEIGHT_PX / 2)}`;
+  }
+  return buildTrackPath(points);
 }
 
 function uniqueAnchors(anchors: StoryRibbonDateAnchor[]) {
@@ -1151,6 +1183,40 @@ function sampleInterpolatedSpanPoints(args: {
   });
 }
 
+function compactBoundaryYs(rawYs: number[]) {
+  if (rawYs.length <= 1) return rawYs;
+  const compacted = [...rawYs];
+  let startIndex = 0;
+
+  while (startIndex < rawYs.length) {
+    let endIndex = startIndex;
+    while (
+      endIndex + 1 < rawYs.length
+      && (rawYs[endIndex + 1]! - rawYs[endIndex]!) <= BOUNDARY_CLUSTER_THRESHOLD_PX
+    ) {
+      endIndex += 1;
+    }
+
+    const count = endIndex - startIndex + 1;
+    if (count > 1) {
+      const rawStart = rawYs[startIndex]!;
+      const rawEnd = rawYs[endIndex]!;
+      const midpoint = (rawStart + rawEnd) / 2;
+      const targetSpan = (count - 1) * BOUNDARY_CLUSTER_GAP_PX;
+      const span = Math.min(rawEnd - rawStart, targetSpan);
+      const gap = count === 1 ? 0 : span / (count - 1);
+      const clusterStart = midpoint - (span / 2);
+      for (let index = 0; index < count; index += 1) {
+        compacted[startIndex + index] = clusterStart + (index * gap);
+      }
+    }
+
+    startIndex = endIndex + 1;
+  }
+
+  return compacted;
+}
+
 export function buildStoryRibbonModel(params: {
   birthDate: string;
   todayDate: string;
@@ -1236,184 +1302,120 @@ export function buildStoryRibbonModel(params: {
     if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
   }
 
-  const boundaries: SliceBoundary[] = slices.slice(0, -1).map((slice, index) => {
-    const next = slices[index + 1]!;
-    const previousBoundaryY = index > 0 ? slices[index - 1]!.endY : routeStartY;
-    const nextBoundaryY = index < slices.length - 2 ? next.endY : routeEndY;
-    const aboveRoom = Math.max(0, slice.endY - previousBoundaryY);
-    const belowRoom = Math.max(0, nextBoundaryY - slice.endY);
-    const topHalf = Math.min(
-      TRACK_TRANSITION_HALF_PX,
-      Math.max(2, Math.abs(slice.endY - slice.startY) * 0.42),
-      aboveRoom * 0.48
-    );
-    const bottomHalf = Math.min(
-      TRACK_TRANSITION_HALF_PX,
-      Math.max(2, Math.abs(next.endY - next.startY) * 0.42),
-      belowRoom * 0.48
-    );
+  const blockPartsByPhase = new Map<string, string[]>();
+  const hitPointsByPhase = new Map<string, RibbonEdgePoint[]>();
+  const offsetTotalsByPhase = new Map<string, { sum: number; count: number }>();
+  const firstBlockByPhase = new Map<string, { left: number; top: number; offset: number }>();
 
-    return {
-      index,
-      y: slice.endY,
-      startY: slice.endY - topHalf,
-      endY: slice.endY + bottomHalf,
-      leftOrder: slice.orderIds,
-      rightOrder: next.orderIds
-    } satisfies SliceBoundary;
-  });
+  for (const slice of slices) {
+    if (!slice.orderIds.length) continue;
+    const rowTops = generateAlignedBlockRowTops({
+      startY: slice.startY,
+      endY: slice.endY,
+      gridStartY: routeStartY
+    });
+    if (!rowTops.length) continue;
+
+    const centers = getLaneCenters(slice.orderIds);
+    for (const top of rowTops) {
+      const midY = top + (BLOCK_HEIGHT_PX / 2);
+      const scale = collapseScaleAtY(midY, params.collapseZones, collapseFactor);
+
+      slice.orderIds.forEach((phaseId, laneIndex) => {
+        const baseOffset = centers[laneIndex] ?? 0;
+        const offset = baseOffset * scale;
+        const center = centerX + offset;
+        const left = center - (BAND_THICKNESS_PX / 2);
+        const parts = blockPartsByPhase.get(phaseId) ?? [];
+        appendRectSubpath(parts, {
+          left,
+          top,
+          width: BAND_THICKNESS_PX,
+          height: BLOCK_HEIGHT_PX
+        });
+        blockPartsByPhase.set(phaseId, parts);
+
+        const hitPoints = hitPointsByPhase.get(phaseId) ?? [];
+        hitPoints.push({ x: center, y: midY });
+        hitPointsByPhase.set(phaseId, hitPoints);
+
+        const totals = offsetTotalsByPhase.get(phaseId) ?? { sum: 0, count: 0 };
+        totals.sum += offset;
+        totals.count += 1;
+        offsetTotalsByPhase.set(phaseId, totals);
+
+        const firstBlock = firstBlockByPhase.get(phaseId);
+        if (!firstBlock || top < firstBlock.top) {
+          firstBlockByPhase.set(phaseId, { left, top, offset });
+        }
+      });
+    }
+  }
 
   const fillPaths: StoryRibbonFillPath[] = [];
   const hitPaths: StoryRibbonHitPath[] = [];
   const phaseIds = phases.map((phase) => phase.id);
 
   phaseIds.forEach((phaseId) => {
-    let segmentIndex = 0;
-    let runStartIndex: number | null = null;
+    const parts = blockPartsByPhase.get(phaseId);
+    if (!parts?.length) return;
 
-    for (let index = 0; index < slices.length; index += 1) {
-      const hasPhase = slices[index]!.orderIds.includes(phaseId);
-      if (hasPhase && runStartIndex == null) {
-        runStartIndex = index;
-        continue;
-      }
+    const totals = offsetTotalsByPhase.get(phaseId) ?? { sum: 0, count: 1 };
+    const zIndex = totals.sum / Math.max(1, totals.count);
+    fillPaths.push({
+      id: `blocks-${phaseId}`,
+      phaseId,
+      d: parts.join(' '),
+      zIndex,
+      render: 'fill'
+    });
 
-      const atLastSlice = index === slices.length - 1;
-      if (runStartIndex == null || (hasPhase && !atLastSlice)) continue;
-
-      const runEndIndex = hasPhase && atLastSlice ? index : index - 1;
-      if (runEndIndex < runStartIndex) {
-        runStartIndex = null;
-        continue;
-      }
-
-      const relevantSlices = slices.slice(runStartIndex, runEndIndex + 1);
-      const sampledPoints: Array<{ x: number; y: number; offset: number }> = [];
-      const pushPoints = (points: Array<{ x: number; y: number; offset: number }>) => {
-        points.forEach((point) => {
-          const previous = sampledPoints[sampledPoints.length - 1];
-          if (previous && Math.abs(previous.y - point.y) <= 0.01 && Math.abs(previous.offset - point.offset) <= 0.01) return;
-          sampledPoints.push(point);
-        });
-      };
-
-      relevantSlices.forEach((slice, sliceOffset) => {
-        const laneIndex = slice.orderIds.indexOf(phaseId);
-        if (laneIndex === -1) return;
-        const centers = getLaneCenters(slice.orderIds);
-        const baseOffset = centers[laneIndex] ?? 0;
-        const absoluteIndex = runStartIndex + sliceOffset;
-        const prevBoundary = absoluteIndex > 0 ? boundaries[absoluteIndex - 1] ?? null : null;
-        const nextBoundary = absoluteIndex < boundaries.length ? boundaries[absoluteIndex] ?? null : null;
-        const prevContinues = Boolean(prevBoundary && prevBoundary.leftOrder.includes(phaseId) && prevBoundary.rightOrder.includes(phaseId));
-        const nextContinues = Boolean(nextBoundary && nextBoundary.leftOrder.includes(phaseId) && nextBoundary.rightOrder.includes(phaseId));
-
-        const stableStartY = prevContinues ? prevBoundary!.endY : slice.startY;
-        const stableEndY = nextContinues ? nextBoundary!.startY : slice.endY;
-
-        if (stableEndY - stableStartY > 0.01) {
-          pushPoints(sampleCollapsedSpanPoints({
-            startY: stableStartY,
-            endY: stableEndY,
-            baseOffset,
-            centerX,
-            collapseZones: params.collapseZones,
-            collapseFactor
-          }));
-        }
-
-        if (nextContinues) {
-          const nextCenters = getLaneCenters(nextBoundary!.rightOrder);
-          const nextLaneIndex = nextBoundary!.rightOrder.indexOf(phaseId);
-          const nextOffset = nextLaneIndex === -1 ? baseOffset : (nextCenters[nextLaneIndex] ?? baseOffset);
-          pushPoints(sampleInterpolatedSpanPoints({
-            startY: nextBoundary!.startY,
-            endY: nextBoundary!.endY,
-            startOffset: baseOffset,
-            endOffset: nextOffset,
-            centerX,
-            collapseZones: params.collapseZones,
-            collapseFactor
-          }));
-        }
+    const phase = phases.find((item) => item.id === phaseId);
+    const extendsToPresent = !phase?.endDate || phase.endDate >= todayDate;
+    const firstBlock = firstBlockByPhase.get(phaseId);
+    if (extendsToPresent && firstBlock) {
+      const fadeOuter: string[] = [];
+      appendRectSubpath(fadeOuter, {
+        left: firstBlock.left,
+        top: firstBlock.top - (BLOCK_ROW_PITCH_PX * 2),
+        width: BAND_THICKNESS_PX,
+        height: BLOCK_HEIGHT_PX
+      });
+      fillPaths.push({
+        id: `blocks-${phaseId}-present-fade-outer`,
+        phaseId,
+        d: fadeOuter.join(' '),
+        zIndex: zIndex + 0.002,
+        render: 'fill',
+        fillOpacity: 0.18
       });
 
-      if (sampledPoints.length >= 2) {
-        const normalized = normalizeCenterPoints(sampledPoints);
-        const phase = phases.find((item) => item.id === phaseId);
-        const extendsToPresent = !phase?.endDate || phase.endDate >= todayDate;
-        const isPresentTerminalRun = runStartIndex === 0 && extendsToPresent;
-        const trackPoints = normalized.map((point) => ({ x: point.x, y: point.y }));
-        const strokeD = buildTrackPath(trackPoints);
-        if (!strokeD) {
-          runStartIndex = null;
-          continue;
-        }
+      const fadeInner: string[] = [];
+      appendRectSubpath(fadeInner, {
+        left: firstBlock.left,
+        top: firstBlock.top - BLOCK_ROW_PITCH_PX,
+        width: BAND_THICKNESS_PX,
+        height: BLOCK_HEIGHT_PX
+      });
+      fillPaths.push({
+        id: `blocks-${phaseId}-present-fade-inner`,
+        phaseId,
+        d: fadeInner.join(' '),
+        zIndex: zIndex + 0.001,
+        render: 'fill',
+        fillOpacity: 0.36
+      });
+    }
 
-        const zIndex = normalized.reduce((sum, point) => sum + point.offset, 0) / normalized.length;
-        fillPaths.push({
-          id: `track-${phaseId}-${segmentIndex}`,
-          phaseId,
-          d: strokeD,
-          zIndex,
-          render: 'stroke',
-          strokeWidth: BAND_THICKNESS_PX,
-          linecap: 'butt',
-          linejoin: 'round'
-        });
-
-        if (isPresentTerminalRun) {
-          const extension = buildLinearFadeExtension({
-            start: normalized[0]!,
-            lengthPx: PRESENT_FADE_EXTENSION_PX
-          });
-          fillPaths.push({
-            id: `track-${phaseId}-${segmentIndex}-present-fade`,
-            phaseId,
-            d: extension.hitD,
-            zIndex: zIndex + 0.001,
-            render: 'stroke',
-            strokeWidth: BAND_THICKNESS_PX,
-            linecap: 'round',
-            linejoin: 'round',
-            gradient: {
-              ...extension.gradient,
-              id: `track-${phaseId}-${segmentIndex}-present-fade-gradient`
-            }
-          });
-          hitPaths.push({
-            id: `track-${phaseId}-${segmentIndex}-present-fade-hit`,
-            phaseId,
-            d: extension.hitD,
-            strokeWidth: BAND_THICKNESS_PX + 12
-          });
-        } else {
-          fillPaths.push({
-            id: `track-${phaseId}-${segmentIndex}-top-cap`,
-            phaseId,
-            d: buildTerminalCapPath(normalized[0]!),
-            zIndex: zIndex + 0.002,
-            render: 'fill'
-          });
-        }
-
-        fillPaths.push({
-          id: `track-${phaseId}-${segmentIndex}-bottom-cap`,
-          phaseId,
-          d: buildTerminalCapPath(normalized[normalized.length - 1]!),
-          zIndex: zIndex + 0.001,
-          render: 'fill'
-        });
-        hitPaths.push({
-          id: `track-${phaseId}-${segmentIndex}-hit`,
-          phaseId,
-          d: buildCenterlinePath(trackPoints),
-          strokeWidth: BAND_THICKNESS_PX + 12
-        });
-        segmentIndex += 1;
-      }
-
-      runStartIndex = null;
+    const hitPoints = hitPointsByPhase.get(phaseId) ?? [];
+    const hitD = buildBlockHitPath(hitPoints);
+    if (hitD) {
+      hitPaths.push({
+        id: `blocks-${phaseId}-hit`,
+        phaseId,
+        d: hitD,
+        strokeWidth: BAND_THICKNESS_PX + 10
+      });
     }
   });
 
