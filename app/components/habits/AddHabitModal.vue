@@ -1039,9 +1039,21 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
         <div class="space-y-4 tracking-tight">
           <!-- Header -->
           <div>
-            <h2 class="text-xl font-semibold tracking-tight text-default">
-              {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
-            </h2>
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="text-xl font-semibold tracking-tight text-default">
+                {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
+              </h2>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                square
+                icon="i-lucide-x"
+                aria-label="Close habit modal"
+                :disabled="saving"
+                @click="close"
+              />
+            </div>
             <div class="mt-2 border-b border-default/60" />
           </div>
 
@@ -1478,7 +1490,6 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
 
             <!-- Actions -->
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
-              <UButton color="neutral" variant="outline" size="md" class="app-soft-secondary-action" :disabled="saving" @click="close">Cancel</UButton>
               <UButton
                 color="neutral"
                 variant="outline"
