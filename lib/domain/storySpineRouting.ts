@@ -134,6 +134,7 @@ const TRACK_PITCH_PX = BAND_THICKNESS_PX + TRACK_GAP_PX;
 const BLOCK_HEIGHT_PX = 5;
 const BLOCK_GAP_PX = 1.5;
 const BLOCK_ROW_PITCH_PX = BLOCK_HEIGHT_PX + BLOCK_GAP_PX;
+const BLOCK_RADIUS_PX = 1.25;
 const SAMPLE_STEP_PX = 7;
 const CLUSTER_SAMPLE_STEP_PX = 3;
 const CLUSTER_MERGE_THRESHOLD_PX = BAND_THICKNESS_PX * 4;
@@ -985,7 +986,29 @@ function buildTrackPath(points: RibbonEdgePoint[]) {
 function appendRectSubpath(parts: string[], args: { left: number; top: number; width: number; height: number }) {
   const right = args.left + args.width;
   const bottom = args.top + args.height;
-  parts.push(`M ${args.left} ${args.top} L ${right} ${args.top} L ${right} ${bottom} L ${args.left} ${bottom} Z`);
+  const radius = Math.min(BLOCK_RADIUS_PX, args.width / 2, args.height / 2);
+  if (radius <= 0.01) {
+    parts.push(`M ${args.left} ${args.top} L ${right} ${args.top} L ${right} ${bottom} L ${args.left} ${bottom} Z`);
+    return;
+  }
+
+  const innerLeft = args.left + radius;
+  const innerRight = right - radius;
+  const innerTop = args.top + radius;
+  const innerBottom = bottom - radius;
+
+  parts.push([
+    `M ${innerLeft} ${args.top}`,
+    `L ${innerRight} ${args.top}`,
+    `Q ${right} ${args.top} ${right} ${innerTop}`,
+    `L ${right} ${innerBottom}`,
+    `Q ${right} ${bottom} ${innerRight} ${bottom}`,
+    `L ${innerLeft} ${bottom}`,
+    `Q ${args.left} ${bottom} ${args.left} ${innerBottom}`,
+    `L ${args.left} ${innerTop}`,
+    `Q ${args.left} ${args.top} ${innerLeft} ${args.top}`,
+    'Z'
+  ].join(' '));
 }
 
 function generateAlignedBlockRowTops(args: {
