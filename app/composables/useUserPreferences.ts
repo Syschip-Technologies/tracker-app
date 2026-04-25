@@ -1031,6 +1031,7 @@ export function useUserPreferences() {
       && currentValue.recentPreset === nextValue.recentPreset
       && currentValue.calendarYear === nextValue.calendarYear
       && currentValue.showGoalLine === nextValue.showGoalLine
+      && currentValue.showBarColors === nextValue.showBarColors
     ) {
       return;
     }

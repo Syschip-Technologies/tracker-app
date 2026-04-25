@@ -31,7 +31,8 @@ export const habitChartModalPreferenceSchema = z.object({
   mode: habitChartRangeModeSchema.default('recent'),
   recentPreset: habitChartRecentPresetSchema.default('3m'),
   calendarYear: z.number().int().min(1900).max(3000).nullable().default(null),
-  showGoalLine: z.boolean().default(true)
+  showGoalLine: z.boolean().default(true),
+  showBarColors: z.boolean().default(true)
 });
 
 const normalizeLegacyStoryPreferences = (raw: unknown) => {

@@ -23,7 +23,6 @@ const safeGetSession = async () => {
     return session ?? null;
   } catch (error) {
     if (isInvalidSessionError(error)) {
-      try { await supabase.auth.signOut({ scope: 'local' as any }); } catch { /* ignore */ }
       return null;
     }
     throw error;

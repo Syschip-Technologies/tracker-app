@@ -394,6 +394,7 @@ const pickCalendarYearPreference = (preferredYear?: number | null): number => {
 const applySavedChartPreference = () => {
   const saved = savedChartPreference.value;
   showGoalLine.value = saved?.showGoalLine ?? true;
+  showBarColors.value = saved?.showBarColors ?? true;
 
   if (saved?.mode === 'calendar') {
     range.value = {
@@ -427,7 +428,8 @@ const persistChartPreference = () => {
     calendarYear: range.value.kind === 'calendar'
       ? range.value.year
       : (saved?.calendarYear ?? pickCalendarYearPreference(null)),
-    showGoalLine: showGoalLine.value
+    showGoalLine: showGoalLine.value,
+    showBarColors: showBarColors.value
   });
 };
 
@@ -934,7 +936,14 @@ const recomputeBarLayout = () => {
       const el = scrollEl.value;
       if (!el) return;
       const effectiveWidth = Math.max(el.clientWidth, plotColumnEl.value?.clientWidth ?? 0);
-      const scrollable = el.scrollWidth > effectiveWidth + 1;
+      const trackWidth = plotTrackGridEl.value?.getBoundingClientRect().width
+        ?? ((plotPadPx.value * 2) + (n * barWidthPx.value) + (Math.max(0, n - 1) * barGapPx.value));
+      // X-axis labels can intentionally overflow their narrow tick columns at
+      // wider ranges (for example weekly cadence labels in 6M). Using the
+      // scroll container width here incorrectly treats label overflow as plot
+      // overflow and collapses the bars to the left. Guard only against the
+      // actual bar track width instead.
+      const scrollable = trackWidth > effectiveWidth + 1;
       if (scrollable) {
         barGapPx.value = MIN_BAR_GAP_PX;
         barJustify.value = 'start';
@@ -1337,6 +1346,7 @@ const xAxisTitleAnchorStyle = computed(() => {
 });
 
 const showGoalLine = ref(true);
+const showBarColors = ref(true);
 const hoveredGoalLineKey = ref<string | null>(null);
 const hoveredGoalLineSegment = computed(() => (
   goalLineSegments.value.find((segment) => segment.key === hoveredGoalLineKey.value && segment.hoverable) ?? null
@@ -1703,6 +1713,7 @@ const barTooltipXAxisText = (bar: ChartBar, i: number): string | null => {
 };
 
 const barClass = (color: HabitTileColor) => {
+  if (!showBarColors.value) return 'bg-[var(--habit-chart-neutral-bar)]';
   if (color === 'success') return 'bg-[var(--habit-tile-success-bg)]';
   if (color === 'warning') return 'bg-[var(--habit-tile-warning-bg)]';
   if (color === 'error') return 'bg-[var(--habit-tile-error-bg)]';
@@ -2287,7 +2298,7 @@ watch(goalLineSegments, (segments) => {
 });
 
 watch(
-  [showGoalLine, () => range.value.kind, () => range.value.preset, () => range.value.kind === 'calendar' ? range.value.year : null],
+  [showGoalLine, showBarColors, () => range.value.kind, () => range.value.preset, () => range.value.kind === 'calendar' ? range.value.year : null],
   () => {
     if (!isOpen.value) return;
     if (initializing.value) return;
@@ -2413,6 +2424,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
               <div class="flex flex-col items-start gap-2">
                 <div class="text-xs uppercase tracking-widest">Show Goal Line</div>
                 <USwitch v-model="showGoalLine" size="sm" />
+              </div>
+
+              <div class="flex flex-col items-start gap-2">
+                <div class="text-xs uppercase tracking-widest">Color Bars</div>
+                <USwitch v-model="showBarColors" size="sm" />
               </div>
             </div>
           </div>

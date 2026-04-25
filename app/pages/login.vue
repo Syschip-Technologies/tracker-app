@@ -15,6 +15,7 @@ const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
 const route = useRoute();
 const toast = useToast();
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
+const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
 watch(user, () => {
   if (!authBootstrapReady.value) {
@@ -33,6 +34,10 @@ watch(authBootstrapReady, (ready) => {
 }, { immediate: true });
 
 const activeTab = ref(0);
+const tabButtonClass = (index: number) => [
+  'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
+  activeTab.value === index ? 'app-selected-soft-surface' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
+];
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -52,12 +57,7 @@ const forgotPasswordError = ref('');
 const signInForm = useTemplateRef<{ formRef?: { clear?: () => void }; state?: Record<string, unknown> }>('signInForm');
 let oauthPopupMonitor: number | null = null;
 
-const handleAuthMessage = (event: MessageEvent<{ type?: string; status?: string; message?: string }>) => {
-  if (event.origin !== window.location.origin) {
-    return;
-  }
-
-  const payload = event.data;
+const handleOAuthResult = (payload?: { type?: string; status?: string; message?: string } | null) => {
   if (payload?.type !== 'supabase:auth:oauth') {
     return;
   }
@@ -77,15 +77,43 @@ const handleAuthMessage = (event: MessageEvent<{ type?: string; status?: string;
   }
 };
 
+const handleAuthMessage = (event: MessageEvent<{ type?: string; status?: string; message?: string }>) => {
+  if (event.origin !== window.location.origin) {
+    return;
+  }
+
+  handleOAuthResult(event.data);
+};
+
+const handleAuthStorage = (event: StorageEvent) => {
+  if (event.key !== OAUTH_POPUP_SIGNAL_KEY || !event.newValue) {
+    return;
+  }
+
+  try {
+    handleOAuthResult(JSON.parse(event.newValue) as { type?: string; status?: string; message?: string });
+  } catch {
+    // ignore malformed values
+  } finally {
+    try {
+      localStorage.removeItem(OAUTH_POPUP_SIGNAL_KEY);
+    } catch {
+      // ignore
+    }
+  }
+};
+
 onMounted(() => {
   if (import.meta.client) {
     window.addEventListener('message', handleAuthMessage);
+    window.addEventListener('storage', handleAuthStorage);
   }
 });
 
 onBeforeUnmount(() => {
   if (import.meta.client) {
     window.removeEventListener('message', handleAuthMessage);
+    window.removeEventListener('storage', handleAuthStorage);
   }
 });
 
@@ -234,7 +262,7 @@ const handleForgotPassword = async () => {
 
   // Get the current email from the form state
   let email = currentEmail.value?.trim() || '';
-  
+
   // If currentEmail is empty, try to get from form instance
   if (!email && signInForm.value?.state) {
     const formState = signInForm.value.state as Record<string, unknown>;
@@ -447,12 +475,7 @@ async function tryDemo() {
             <button
               v-for="(tab, index) in tabs"
               :key="index"
-              :class="[
-                'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
-                activeTab === index
-                  ? 'app-selected-soft-surface'
-                  : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
-              ]"
+              :class="tabButtonClass(index)"
               @click="activeTab = index"
             >
               {{ tab.label }}

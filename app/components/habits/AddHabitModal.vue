@@ -656,7 +656,9 @@ watch([goalValue, measurementCategory], ([v]) => {
 	const toast = useToast();
 
 	const titleInvalid = computed(() => !title.value.trim());
-const titleHasError = computed(() => titleInvalid.value || !!duplicateTitleError.value);
+const titleHasError = computed(() => (
+  !!duplicateTitleError.value || showInvalidHighlight('title', titleInvalid.value)
+));
 	const booleanCountInvalid = computed(() => {
 	  if (trackingMode.value !== 'boolean') return false;
 	  const count = toOptionalInt(frequencyCount.value);
@@ -852,7 +854,6 @@ const hasLocalDuplicateTitle = (candidateTitle: string) => {
       duplicateTitleError.value = null;
 		  showValidation.value = true;
 		  if (!canSave.value) {
-		    if (toast?.add) toast.add({ title: 'Missing required values', description: 'Please fill in the highlighted fields.', color: 'error' });
 		    return;
 	  }
 	  saving.value = true;
