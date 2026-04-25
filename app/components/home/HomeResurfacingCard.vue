@@ -24,13 +24,10 @@ const slideshowIndex = ref(0);
 const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
 let exportFontEmbedCss: string | null = null;
-
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
-const MIN_DUO_MEDIA_HEIGHT_PX = 220;
-const DUO_TO_SINGLE_FALLBACK_DELTA = 0.12;
 const RESURFACING_SEEN_THRESHOLD = 0.5;
 const RESURFACING_SEEN_DWELL_MS = 750;
 
@@ -192,9 +189,11 @@ const sourceTheme = computed<ResurfacingTheme>(() => {
 
 const cardToneStyle = computed<Record<string, string>>(() => ({
   '--resurface-accent': sourceTheme.value.accent,
-  '--home-card-accent': sourceTheme.value.accent,
-  '--home-card-accent-top-strength': '20%',
-  '--home-card-accent-bottom-strength': '11%'
+  '--home-card-accent': props.card.sourceKind === 'habit-milestone'
+    ? 'var(--resurface-habit-accent)'
+    : sourceTheme.value.accent,
+  '--home-card-accent-top-strength': '30%',
+  '--home-card-accent-bottom-strength': '21%'
 }));
 
 const captionHeadline = computed(() => {
@@ -220,8 +219,10 @@ const photoCaptionText = computed(() => {
   return bodyText.value || captionHeadline.value;
 });
 
+const hasPhotoCaptionContent = computed(() => Boolean(photoCaptionText.value || supportingText.value));
+
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
-const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:color-mix(in_srgb,var(--resurface-accent)_72%,var(--ui-text-muted))]';
+const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
 const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
@@ -237,7 +238,9 @@ const mediaFrameStyle = computed(() => {
     };
   }
   return {
-    height: `${Math.max(0, Math.floor(mediaHeightPx.value))}px`
+    height: hasPhotoCaptionContent.value
+      ? 'min(46dvh, 22rem)'
+      : 'min(58dvh, 30rem)'
   };
 });
 
@@ -285,61 +288,18 @@ const bestSinglePhoto = computed(() => {
 
 const computedPhotoPresentation = computed<PhotoPresentation>(() => {
   if (!hasMedia.value) return { mode: 'single', items: [] };
+  const items = mediaItems.value;
+  const primary = items[0] ?? null;
+  if (!primary) return { mode: 'single', items: [] };
 
-  const bestSingle = bestSinglePhoto.value;
-  if (!bestSingle) return { mode: 'single', items: [] };
-
-  const prefersDuo = props.card.layout === 'photo-duo' && mediaItems.value.length >= 2 && (mediaHeightPx.value ?? 0) >= MIN_DUO_MEDIA_HEIGHT_PX;
+  const prefersDuo = props.card.layout === 'photo-duo' && mediaItems.value.length >= 2;
   if (!prefersDuo) {
-    return { mode: 'single', items: [bestSingle.item] };
-  }
-
-  let bestDuo: { mode: PhotoLayoutMode; items: ResurfacingMedia[]; penalty: number } | null = null;
-  const candidates = mediaItems.value.slice(0, 4);
-
-  for (let firstIndex = 0; firstIndex < candidates.length; firstIndex += 1) {
-    for (let secondIndex = firstIndex + 1; secondIndex < candidates.length; secondIndex += 1) {
-      const first = candidates[firstIndex];
-      const second = candidates[secondIndex];
-      const firstRatio = estimateRatio(first);
-      const secondRatio = estimateRatio(second);
-      const frameRatio = mediaFrameRatio.value;
-      const layouts: Array<{ mode: PhotoLayoutMode; items: ResurfacingMedia[]; penalty: number }> = [
-        {
-          mode: 'duo-columns',
-          items: [first, second],
-          penalty: coverPenalty(firstRatio, frameRatio / 2) + coverPenalty(secondRatio, frameRatio / 2)
-        },
-        {
-          mode: 'duo-stack',
-          items: [first, second],
-          penalty: coverPenalty(firstRatio, frameRatio * 2) + coverPenalty(secondRatio, frameRatio * 2)
-        },
-        {
-          mode: 'duo-feature-left',
-          items: [first, second],
-          penalty: coverPenalty(firstRatio, frameRatio * 0.62) + coverPenalty(secondRatio, frameRatio * 0.38)
-        },
-        {
-          mode: 'duo-feature-right',
-          items: [first, second],
-          penalty: coverPenalty(firstRatio, frameRatio * 0.38) + coverPenalty(secondRatio, frameRatio * 0.62)
-        }
-      ];
-
-      for (const layout of layouts) {
-        if (!bestDuo || layout.penalty < bestDuo.penalty) bestDuo = layout;
-      }
-    }
-  }
-
-  if (!bestDuo || bestDuo.penalty > bestSingle.penalty + DUO_TO_SINGLE_FALLBACK_DELTA) {
-    return { mode: 'single', items: [bestSingle.item] };
+    return { mode: 'single', items: [primary] };
   }
 
   return {
-    mode: bestDuo.mode,
-    items: bestDuo.items
+    mode: 'duo-columns',
+    items: items.slice(0, 2)
   };
 });
 
@@ -595,7 +555,11 @@ function handleViewportResize() {
 }
 
 watch(
-  () => [props.card.candidateKey, props.card.layout, bodyText.value, supportingText.value, mediaItems.value.length] as const,
+  () => [
+    props.card.candidateKey,
+    props.card.layout,
+    mediaItems.value.map((item) => item.mediaId).join('|')
+  ] as const,
   () => {
     seenCandidateKey = null;
     lockedPhotoPresentation.value = null;
@@ -754,7 +718,7 @@ watch(
     <UCard
       :style="cardToneStyle"
       :ui="{
-        root: 'home-dashboard-card group overflow-hidden rounded-[1rem] border border-transparent ring-0 shadow-none',
+        root: 'home-dashboard-card group overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
         header: 'relative px-5 py-4 sm:px-6',
         body: 'px-5 pb-5 pt-4 sm:px-6',
       }"
@@ -807,7 +771,7 @@ watch(
       </template>
 
       <article class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
-        <div v-if="hasMedia" class="space-y-2 text-center">
+        <div v-if="hasMedia" class="space-y-1.5 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
             <div :class="bodySectionLabelClass">{{ sourceTheme.label }}</div>
@@ -841,13 +805,13 @@ watch(
 
           <div
             v-if="isRenderedPhotoDuo"
-            class="grid h-full min-h-0 gap-3"
+            class="grid h-full w-full min-h-0 gap-0"
             :class="duoGridClass"
           >
             <div
               v-for="item in renderedMediaItems"
               :key="item.mediaId"
-              class="min-h-0 overflow-hidden rounded-sm"
+              class="flex min-h-0 items-center justify-center overflow-hidden rounded-none"
             >
               <button
                 type="button"
@@ -893,7 +857,7 @@ watch(
 
         <div
           v-if="isHabitMetric"
-          class="relative py-1"
+          class="relative pt-1"
         >
           <div class="pointer-events-none absolute inset-x-[18%] top-[24%] h-24 rounded-full bg-[color:var(--resurface-accent-glow)] blur-3xl" />
           <div class="relative mx-auto max-w-full space-y-3 text-center">
@@ -910,12 +874,12 @@ watch(
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
-                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--resurface-accent)_18%,var(--ui-border))] bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="text-center">
-                    <div class="font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
+                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                  <div class="relative h-full w-full max-w-[7rem] text-center">
+                    <div class="absolute inset-x-0 top-1/2 -translate-y-[53%] font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
                     </div>
-                    <div v-if="habitAchievementDisplayLabel" class="mt-1 text-[0.98rem] font-medium leading-none text-highlighted/92">
+                    <div v-if="habitAchievementDisplayLabel" class="absolute inset-x-0 bottom-[0.65rem] mx-auto line-clamp-2 break-words px-1.5 text-[0.94rem] font-medium leading-snug text-highlighted/92 [text-wrap:pretty]">
                       {{ habitAchievementDisplayLabel }}
                     </div>
                   </div>
@@ -931,29 +895,11 @@ watch(
               </p>
             </div>
 
-            <div v-if="habitAchievementMessage" class="mx-auto max-w-[32rem] pt-2">
-              <div class="mx-auto mb-3 flex w-fit items-center gap-2 opacity-90">
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
-                <span class="h-1.5 w-1.5 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
-                <span class="h-px w-7 bg-[color:color-mix(in_srgb,var(--resurface-accent)_9%,var(--ui-bg))]" />
-              </div>
-              <div class="flex justify-center overflow-hidden px-1">
-                <div class="relative inline-flex max-w-full items-center justify-center px-4 py-2">
-                  <div class="pointer-events-none absolute inset-x-[20%] top-1/2 h-[68%] -translate-y-1/2 rounded-full bg-[color:color-mix(in_srgb,var(--resurface-accent)_10%,transparent)] blur-2xl" />
-                  <div class="relative inline-flex max-w-full items-center gap-3 rounded-[1.15rem] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg)_94%,var(--resurface-accent)_4%)_0%,color-mix(in_srgb,var(--ui-bg)_89%,var(--resurface-accent)_8%)_100%)] px-4 py-2.5 shadow-[inset_0_1px_0_color-mix(in_srgb,white_16%,transparent),0_12px_18px_-20px_color-mix(in_srgb,var(--resurface-accent)_34%,transparent)] ring-1 ring-[color:color-mix(in_srgb,var(--resurface-accent)_10%,var(--ui-border))]">
-                    <span class="inline-flex items-center gap-1.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_36%,var(--ui-text-muted))]">
-                      <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                      <span class="h-px w-4 bg-current/65" />
-                    </span>
-                    <p class="relative whitespace-nowrap text-center text-[clamp(0.98rem,1.08vw,1.06rem)] font-medium leading-none tracking-[-0.005em] text-toned">
-                      {{ habitAchievementMessage }}
-                    </p>
-                    <span class="inline-flex items-center gap-1.5 text-[color:color-mix(in_srgb,var(--resurface-accent)_36%,var(--ui-text-muted))]">
-                      <span class="h-px w-4 bg-current/65" />
-                      <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                    </span>
-                  </div>
-                </div>
+            <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
+              <div class="w-full bg-[radial-gradient(136%_124%_at_50%_14%,var(--resurface-habit-surface)_0%,var(--resurface-habit-surface)_44%,var(--resurface-habit-surface-soft)_100%)] px-5 py-3 sm:px-6">
+                <p class="text-center text-[clamp(0.98rem,1.08vw,1.05rem)] italic leading-relaxed tracking-[-0.005em] text-toned [text-wrap:pretty]">
+                  {{ habitAchievementMessage }}
+                </p>
               </div>
             </div>
           </div>
@@ -961,11 +907,11 @@ watch(
 
         <div
           v-else-if="hasMedia"
-          class="pt-2 text-center"
+          class="-mt-4 pt-0 text-center"
         >
           <div
             v-if="photoCaptionText || supportingText"
-            class="mx-auto w-full rounded-sm bg-[radial-gradient(138%_126%_at_50%_14%,color-mix(in_srgb,var(--resurface-accent)_11%,var(--home-panel-elevated-bg))_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
+            class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,color-mix(in_srgb,var(--resurface-accent)_11%,var(--home-panel-elevated-bg))_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
           >
             <div :class="resurfacingTextSectionClass">
               <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">

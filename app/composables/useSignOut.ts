@@ -109,11 +109,6 @@ export const useSignOut = () => {
 
       clearClientAuthState()
 
-      // Clear server cookies as well
-      try {
-        await $fetch('/api/_supabase/session', { method: 'POST', body: { event: 'SIGNED_OUT' } })
-      } catch { /* ignore */ }
-
       toast.add({
         title: 'Signed out successfully',
         description: 'You have been signed out of your account',
