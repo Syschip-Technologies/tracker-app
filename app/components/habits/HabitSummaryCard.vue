@@ -41,6 +41,30 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [[
   }
 ]]);
 
+const menuContent = {
+  side: 'bottom',
+  align: 'end',
+  sideOffset: 8,
+  style: {
+    width: 'max-content',
+    minWidth: '0',
+    maxWidth: 'min(16rem, calc(100vw - 2rem))'
+  }
+} as const;
+
+const menuUi = {
+  content: 'w-max min-w-0',
+  viewport: 'w-max min-w-0',
+  item: 'min-w-0 whitespace-nowrap',
+  itemWrapper: 'min-w-0 flex-none',
+  itemLabel: 'whitespace-nowrap'
+} as const;
+
+const menuButtonUi = {
+  base: 'justify-center p-0',
+  leadingIcon: 'mx-auto'
+} as const;
+
 const hasMounted = ref(false);
 const showStreak = computed(() => hasMounted.value && props.showStreakPill !== false && props.summary.streak > 0);
 const selectedHistoryKey = ref<string | null>(null);
@@ -75,6 +99,10 @@ const titleTextClass = computed(() => {
 
 const headerClass = computed(() => (
   headerTwoRows.value ? 'habit-card-header habit-card-header--two-row' : 'habit-card-header'
+));
+
+const headerActionsClass = computed(() => (
+  showStreak.value ? 'habit-card-header__actions--with-streak' : 'habit-card-header__actions--menu-only'
 ));
 
 const centerWellClass = computed(() => (
@@ -539,9 +567,9 @@ const activeSingleDayChipClass = computed(() => {
           <div ref="headerTitleSlotEl" class="habit-card-header__title min-w-0">
             <UTooltip
               v-if="titleTooltip"
-              class="min-w-0 flex-1"
+              class="inline-flex min-w-0 max-w-full"
               :delay-duration="0"
-              :content="{ side: 'bottom', align: 'start', sideOffset: 8 }"
+              :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
               :ui="{ content: 'max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal break-words rounded-lg px-3 py-2' }"
             >
               <template #content>
@@ -555,7 +583,7 @@ const activeSingleDayChipClass = computed(() => {
                 </div>
               </template>
 
-              <h2 class="habit-title min-w-0 flex-1 truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
+              <h2 class="habit-title block max-w-full truncate whitespace-nowrap font-semibold leading-[1.08] tracking-[0.01em] text-highlighted" :class="titleTextClass">
                 {{ summary.title }}
               </h2>
             </UTooltip>
@@ -569,7 +597,7 @@ const activeSingleDayChipClass = computed(() => {
             </h2>
 	          </div>
 	
-		        <div class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" @click.stop>
+		        <div class="habit-card-header__actions flex shrink-0 items-center justify-end gap-1" :class="headerActionsClass" @click.stop>
 	          <div
 	            v-if="showStreak"
 	            class="inline-flex h-7 items-center rounded-full px-1"
@@ -583,14 +611,19 @@ const activeSingleDayChipClass = computed(() => {
 
           <UDropdownMenu
             :items="menuItems"
-            :content="{ side: 'bottom', align: 'end', sideOffset: 8 }"
+            :modal="false"
+            :content="menuContent"
+            :ui="menuUi"
           >
             <UButton
               icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
               size="xs"
+              square
+              aria-label="Habit actions"
               class="size-7"
+              :ui="menuButtonUi"
               :loading="deleting"
               :disabled="deleting"
             />
@@ -856,6 +889,14 @@ const activeSingleDayChipClass = computed(() => {
 
 .habit-card-header__actions {
   grid-column: 3;
+}
+
+.habit-card-header__actions--menu-only {
+  width: 1.75rem;
+}
+
+.habit-card-header__actions--with-streak {
+  width: 5rem;
 }
 
 .habit-card-header--two-row .habit-card-header__icon,

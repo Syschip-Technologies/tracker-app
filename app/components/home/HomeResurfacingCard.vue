@@ -27,7 +27,9 @@ let exportFontEmbedCss: string | null = null;
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
+const LAYOUT_SNAPSHOT_VERSION = 2;
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
+const MIN_MEDIA_HEIGHT_PX = 288;
 const RESURFACING_SEEN_THRESHOLD = 0.5;
 const RESURFACING_SEEN_DWELL_MS = 750;
 
@@ -55,6 +57,7 @@ type PhotoPresentation = {
   items: ResurfacingMedia[];
 };
 type ResurfacingLayoutSnapshot = {
+  version: number;
   candidateKey: string;
   mediaHeightPx: number;
 };
@@ -70,9 +73,11 @@ const parseLayoutSnapshot = (raw: unknown): ResurfacingLayoutSnapshot | null => 
   if (!raw) return null;
   try {
     const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Partial<ResurfacingLayoutSnapshot>;
+    if (parsed.version !== LAYOUT_SNAPSHOT_VERSION) return null;
     if (typeof parsed.candidateKey !== 'string') return null;
     if (!Number.isFinite(parsed.mediaHeightPx) || (parsed.mediaHeightPx ?? 0) <= 0) return null;
     return {
+      version: LAYOUT_SNAPSHOT_VERSION,
       candidateKey: parsed.candidateKey,
       mediaHeightPx: Math.round(parsed.mediaHeightPx as number)
     };
@@ -219,8 +224,6 @@ const photoCaptionText = computed(() => {
   return bodyText.value || captionHeadline.value;
 });
 
-const hasPhotoCaptionContent = computed(() => Boolean(photoCaptionText.value || supportingText.value));
-
 const metaLine = computed(() => `${sourceTheme.value.detailLabel} · ${props.card.badge}`);
 const bodySectionLabelClass = 'text-[0.8rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--resurface-section-label)]';
 const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-center';
@@ -238,9 +241,7 @@ const mediaFrameStyle = computed(() => {
     };
   }
   return {
-    height: hasPhotoCaptionContent.value
-      ? 'min(46dvh, 22rem)'
-      : 'min(58dvh, 30rem)'
+    height: `${Math.max(MIN_MEDIA_HEIGHT_PX, Math.floor(mediaHeightPx.value))}px`
   };
 });
 
@@ -359,6 +360,7 @@ const isShellVisibleForMeasurement = () => {
 const persistLayoutSnapshot = () => {
   if (!import.meta.client || mediaHeightPx.value == null || mediaHeightPx.value <= 0 || !isShellVisibleForMeasurement()) return;
   layoutSnapshotCookie.value = JSON.stringify({
+    version: LAYOUT_SNAPSHOT_VERSION,
     candidateKey: props.card.candidateKey,
     mediaHeightPx: Math.round(mediaHeightPx.value)
   } satisfies ResurfacingLayoutSnapshot);
@@ -391,7 +393,7 @@ const syncMediaHeight = () => {
   mediaWidthPx.value = mediaRect.width;
   const nonMediaHeight = Math.max(0, shellRect.height - mediaRect.height);
   const remainingHeight = lockedViewportHeightPx.value - lockedShellTopPx.value - VIEWPORT_BOTTOM_GUTTER_PX - nonMediaHeight;
-  mediaHeightPx.value = Math.max(0, remainingHeight);
+  mediaHeightPx.value = Math.max(MIN_MEDIA_HEIGHT_PX, remainingHeight);
   lockPhotoPresentation();
   persistLayoutSnapshot();
 };
@@ -786,7 +788,7 @@ watch(
           v-if="hasMedia"
           ref="mediaFrame"
           data-home-resurfacing-media-frame="true"
-          class="relative overflow-hidden rounded-sm border-0 bg-[var(--home-panel-elevated-bg)]"
+          class="relative overflow-hidden rounded-t-sm rounded-b-none border-0 bg-[var(--home-panel-elevated-bg)]"
           :style="mediaFrameStyle"
         >
           <div
@@ -995,10 +997,11 @@ watch(
       :close="false"
       title="Resurfacing photos"
       description="Browse the photos shown on this From Your Journey card."
-      :ui="{ content: 'p-0 overflow-hidden bg-black/90 w-[96vw] max-w-[96vw] sm:w-[92vw] sm:max-w-[92vw]', body: 'p-0 overflow-hidden', header: 'hidden' }"
+      fullscreen
+      :ui="{ content: 'p-0 overflow-hidden bg-black w-screen max-w-none h-dvh max-h-dvh rounded-none sm:rounded-none', body: 'h-full p-0 overflow-hidden', header: 'hidden' }"
     >
       <template #body>
-        <div class="relative h-[88dvh] max-h-[88dvh] w-full overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
+        <div class="relative h-dvh max-h-dvh w-screen overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
           <div class="absolute inset-[var(--slideshow-inset)] z-20 pointer-events-none flex flex-col">
