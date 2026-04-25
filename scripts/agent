@@ -148,9 +148,7 @@ ensure_playwright_mcp_config() {
   local config_path="$1"
   local storage_state_path="$2"
   local output_dir="${3:-}"
-  local executeautomation_home_dir="${4:-}"
   local official_mcp_home_dir=""
-  local executeautomation_downloads_dir=""
   local official_mcp_json=""
 
   [[ -f "$config_path" ]] || return 0
@@ -189,17 +187,7 @@ EOF
     fi
   fi
 
-  if [[ -n "$executeautomation_home_dir" ]]; then
-    mkdir -p "$executeautomation_home_dir" >/dev/null 2>&1 || true
-    executeautomation_downloads_dir="$executeautomation_home_dir/Downloads"
-    if [[ -n "$output_dir" ]]; then
-      ln -snf "$output_dir" "$executeautomation_downloads_dir" >/dev/null 2>&1 || true
-    else
-      mkdir -p "$executeautomation_downloads_dir" >/dev/null 2>&1 || true
-    fi
-  fi
-
-  # Remove any existing Playwright MCP blocks.
+  # Remove any existing Playwright MCP blocks, including legacy ExecuteAutomation entries.
   local tmp_out="/tmp/codex-config.$$.toml"
   awk '
     BEGIN { skip=0 }
@@ -270,19 +258,6 @@ LIBGL_ALWAYS_SOFTWARE = "1"
 $official_output_env_lines
 # Microsoft Playwright MCP uses isolated sessions seeded from storage state.
 NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
-
-[mcp_servers.playwright_executeautomation]
-command = "npx"
-args = ["-y", "@executeautomation/playwright-mcp-server"]
-startup_timeout_sec = 180
-
-[mcp_servers.playwright_executeautomation.env]
-DISPLAY = "127.0.0.1:0.0"
-LIBGL_ALWAYS_SOFTWARE = "1"
-PLAYWRIGHT_MCP_OUTPUT_DIR = "$output_dir"
-PLAYWRIGHT_MCP_OUTPUT_MODE = "file"
-HOME = "$executeautomation_home_dir"
-NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
 EOF
 
   mv "$tmp_out" "$config_path"
@@ -351,16 +326,6 @@ playwright_mcp_storage_state_path() {
   fi
   [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid Playwright slot storage state: $slot"
   echo "$OPS_DIR/auth/pw-mcp-state/$slot.json"
-}
-
-playwright_executeautomation_home_dir() {
-  local slot="${1:-}"
-  if [[ "$slot" == "root" ]]; then
-    echo "$OPS_DIR/auth/pw-mcp-home/root"
-    return
-  fi
-  [[ " ${SLOTS[*]} " == *" $slot "* ]] || die "Invalid ExecuteAutomation slot home: $slot"
-  echo "$OPS_DIR/auth/pw-mcp-home/$slot"
 }
 
 slot_base_branch() {
@@ -457,25 +422,23 @@ write_slot_override() {
   local slot="$1"
   local ticket_file="$2"
   local slot_home="$CODEX_HOME_ROOT/$slot"
-  local port base_url artifacts_dir pw_profile_dir pw_storage_state_path pw_executeautomation_home_dir
+  local port base_url artifacts_dir pw_profile_dir pw_storage_state_path
   port="$(slot_port "$slot")"
   [[ -n "$port" ]] || die "Invalid slot: $slot"
   base_url="http://127.0.0.1:$port"
   artifacts_dir="$OPS_DIR/artifacts/$slot"
   pw_profile_dir="$(playwright_mcp_profile_dir "$slot")"
   pw_storage_state_path="$(playwright_mcp_storage_state_path "$slot")"
-  pw_executeautomation_home_dir="$(playwright_executeautomation_home_dir "$slot")"
 
   mkdir -p "$slot_home" "$artifacts_dir"
   bootstrap_codex_home "$slot_home"
 
   # Default Playwright MCP is Microsoft with per-slot persistent profiles.
-  # ExecuteAutomation remains available as a secondary MCP for resize/mobile helpers.
-  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$OPS_DIR/auth/pw-mcp-state" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-state" "$pw_profile_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
   local tid
   tid="$(basename "$ticket_file" | grep -Eo '^T[0-9]{4}' || true)"
   local pw_out_dir="$OPS_DIR/artifacts/$slot/pw-mcp/${tid:-unknown}"
-  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir" "$pw_executeautomation_home_dir"
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir"
 
   cat > "$slot_home/AGENTS.override.md" <<EOF
 # WORKER OVERRIDE (AUTO-GENERATED) — SLOT $slot
@@ -493,7 +456,6 @@ You are a Worker agent running inside worktree slot: $slot
 - PORT=$port
 - BASE_URL=$base_url
 - Default Playwright MCP storage state (Microsoft): $pw_storage_state_path
-- ExecuteAutomation MCP HOME: $pw_executeautomation_home_dir
 - Playwright MCP output dir (screenshots / server log home): $pw_out_dir
 
 ## Definition of done
@@ -511,7 +473,6 @@ You are a Worker agent running inside worktree slot: $slot
 - For UI tickets OR if you touch UI code (anything under \`app/\`): keep the dev server and a headed Playwright MCP session running.
   - Dev server: \`./scripts/agent dev $slot\` (URL: \`$base_url\`, logs: \`$OPS_DIR/dev_logs/$slot.log\`). Do not close the dev terminal.
   - Default Playwright MCP (\`playwright\`): Microsoft MCP with isolated sessions seeded from per-slot storage state, headed, start at \`$base_url/app\`, use a 1536×768 desktop-sized viewport before screenshots.
-  - Secondary MCP (\`playwright_executeautomation\`): use when you specifically need resize/device emulation or its utility tools.
 - Take screenshots whenever useful while implementing UI changes.
 - Mandatory end-of-turn UI verification (for UI tickets / UI changes): take a fresh screenshot of the relevant route(s), inspect it with impartial “new eyes”, and check Playwright console errors/warnings. If anything looks wrong, fix in code and repeat screenshot + inspection until the UI looks clean and matches the ticket.
   - Save screenshots into: \`$pw_out_dir\`
@@ -550,6 +511,7 @@ Usage:
   ./scripts/agent dev <root|w1..w5>
   ./scripts/agent resume <w1..w5>
   ./scripts/agent resume-planner
+  ./scripts/agent sync-config
   ./scripts/agent sync <w1..w5>
   ./scripts/agent pr <w1..w5>
   ./scripts/agent pw-auth [--login|--sync-only]
@@ -757,6 +719,23 @@ cmd_start_worker() {
   fi
 }
 
+cmd_sync_config() {
+  local src="$GLOBAL_CODEX_HOME/config.toml"
+  [[ -f "$src" ]] || die "Missing global Codex config: $src"
+
+  mkdir -p "$PLANNER_CODEX_HOME"
+  cp "$src" "$PLANNER_CODEX_HOME/config.toml"
+  echo "Synced config.toml -> planner"
+
+  local slot_home
+  for s in "${SLOTS[@]}"; do
+    slot_home="$CODEX_HOME_ROOT/$s"
+    mkdir -p "$slot_home"
+    cp "$src" "$slot_home/config.toml"
+    echo "Synced config.toml -> $s"
+  done
+}
+
 cmd_init() {
   need git
   need ln
@@ -775,17 +754,15 @@ cmd_init() {
     local slot_home="$CODEX_HOME_ROOT/$s"
     local pw_profile_dir
     local pw_storage_state_path
-    local pw_executeautomation_home_dir
     local pw_out_dir
     local slot_tid
     bootstrap_codex_home "$slot_home"
     pw_profile_dir="$(playwright_mcp_profile_dir "$s")"
     pw_storage_state_path="$(playwright_mcp_storage_state_path "$s")"
-    pw_executeautomation_home_dir="$(playwright_executeautomation_home_dir "$s")"
     pw_out_dir="$OPS_DIR/artifacts/$s/pw-mcp"
-    # Ensure both Playwright MCP variants are ready in every slot home.
-    mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$OPS_DIR/auth/pw-mcp-state" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-    ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir" "$pw_executeautomation_home_dir"
+    # Ensure official Playwright MCP is ready in every slot home.
+    mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-state" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+    ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir"
     if [[ -d "$path" ]]; then
       echo "OK: $s exists at $path"
     else
@@ -965,18 +942,17 @@ cmd_start() {
 
   local port
   port="$(slot_port "$slot")"
-  local base_url artifacts_dir dev_log_file slot_home pw_profile_dir pw_storage_state_path pw_executeautomation_home_dir pw_out_dir
+  local base_url artifacts_dir dev_log_file slot_home pw_profile_dir pw_storage_state_path pw_out_dir
   base_url="http://127.0.0.1:$port"
   artifacts_dir="$OPS_DIR/artifacts/$slot"
   dev_log_file="$OPS_DIR/dev_logs/$slot.log"
   slot_home="$CODEX_HOME_ROOT/$slot"
   pw_profile_dir="$(playwright_mcp_profile_dir "$slot")"
   pw_storage_state_path="$(playwright_mcp_storage_state_path "$slot")"
-  pw_executeautomation_home_dir="$(playwright_executeautomation_home_dir "$slot")"
   pw_out_dir="$OPS_DIR/artifacts/$slot/pw-mcp/${tid:-unknown}"
   bootstrap_codex_home "$slot_home"
-  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-home" "$OPS_DIR/auth/pw-mcp-state" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_executeautomation_home_dir" "$pw_out_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
-  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir" "$pw_executeautomation_home_dir"
+  mkdir -p "$OPS_DIR/auth/pw-mcp-profile" "$OPS_DIR/auth/pw-mcp-state" "$(playwright_mcp_profile_dir root)" "$pw_profile_dir" "$pw_out_dir" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  ensure_playwright_mcp_config "$slot_home/config.toml" "$pw_storage_state_path" "$pw_out_dir"
   echo ""
   echo "Slot ready:"
   echo "  cd \"$wt_path\""
@@ -1251,6 +1227,7 @@ case "$cmd" in
   dev) cmd_dev "$@" ;;
   resume) cmd_resume "$@" ;;
   resume-planner) cmd_resume_planner "$@" ;;
+  sync-config) cmd_sync_config "$@" ;;
   sync) cmd_sync "$@" ;;
   pr) cmd_pr "$@" ;;
   pw-auth) cmd_pw_auth "$@" ;;
