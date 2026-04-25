@@ -1473,7 +1473,7 @@ onBeforeUnmount(() => {
           @change="onDesktopFilesPicked"
         >
 
-        <div :class="modalShellClass">
+        <div :class="modalShellClass" @click.self="handleClose">
           <div :class="corePaneClass">
             <div :class="coreSurfaceClass">
               <div class="relative overflow-hidden bg-default/95">
