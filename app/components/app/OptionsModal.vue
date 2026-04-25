@@ -149,7 +149,11 @@ const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCar
 
 const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
   get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
-  set: (value) => setJournalCardStatusColoringMode(value)
+  set: (value) => {
+    if (journalCardStatusColoringMode.value === value) return;
+    setJournalCardStatusColoringMode(value);
+    void persistNow();
+  }
 });
 
 const journalCardUsesTint = computed(() => (
@@ -170,7 +174,11 @@ const effectiveJournalTintStatusSeriesId = computed(() => {
 });
 const journalTintStatusSeriesModel = computed<string>({
   get: () => effectiveJournalTintStatusSeriesId.value,
-  set: (value) => setJournalCardTintStatusSeriesId(value)
+  set: (value) => {
+    if (journalCardTintStatusSeriesId.value === value) return;
+    setJournalCardTintStatusSeriesId(value);
+    void persistNow();
+  }
 });
 
 const route = useRoute();
