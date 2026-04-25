@@ -99,15 +99,20 @@ const titleFontOptions = [
 
 // View-specific options moved to QuickViewOptions popover
 
+const commitOption = (apply: () => void) => {
+  apply();
+  void persistNow();
+};
+
 // Bridge USelect v-model to our preference setters to avoid update glitches
 const bodyFontModel = computed<BodyFont>({
   get: () => bodyFont.value as BodyFont,
-  set: (val) => setBodyFont(val)
+  set: (val) => commitOption(() => setBodyFont(val))
 });
 
 const titleFontModel = computed<TitleFont>({
   get: () => titleFont.value as TitleFont,
-  set: (val) => setTitleFont(val)
+  set: (val) => commitOption(() => setTitleFont(val))
 });
 
 const baseNeutralPaletteOptions = [
@@ -131,13 +136,13 @@ const neutralPaletteModel = computed({
   ),
   set: (val) => {
     if (effectiveTheme.value === 'light' && val === 'neutral') return;
-    setNeutralPalette(val as any);
+    commitOption(() => setNeutralPalette(val as any));
   }
 });
 
 const weekStartsOnModel = computed<WeekStartsOn>({
   get: () => weekStartsOn.value as WeekStartsOn,
-  set: (value) => setWeekStartsOn(value)
+  set: (value) => commitOption(() => setWeekStartsOn(value))
 });
 
 const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCardStatusColoringMode }> = [
@@ -149,11 +154,7 @@ const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCar
 
 const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
   get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
-  set: (value) => {
-    if (journalCardStatusColoringMode.value === value) return;
-    setJournalCardStatusColoringMode(value);
-    void persistNow();
-  }
+  set: (value) => commitOption(() => setJournalCardStatusColoringMode(value))
 });
 
 const journalCardUsesTint = computed(() => (
@@ -174,12 +175,16 @@ const effectiveJournalTintStatusSeriesId = computed(() => {
 });
 const journalTintStatusSeriesModel = computed<string>({
   get: () => effectiveJournalTintStatusSeriesId.value,
-  set: (value) => {
-    if (journalCardTintStatusSeriesId.value === value) return;
-    setJournalCardTintStatusSeriesId(value);
-    void persistNow();
-  }
+  set: (value) => commitOption(() => setJournalCardTintStatusSeriesId(value))
 });
+
+const commitTheme = (value: ThemePreference) => commitOption(() => setTheme(value));
+const commitMode = (value: ViewMode) => commitOption(() => setMode(value));
+const commitHabitsUsePartialFill = (value: boolean) => commitOption(() => setHabitsUsePartialFill(value));
+const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHabitsShowStreakPill(value));
+const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
+const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
+const commitStoryShowStats = (value: boolean) => commitOption(() => setStoryShowStats(value));
 
 const route = useRoute();
 
@@ -279,7 +284,7 @@ const confirmStoryDobEditor = () => {
   const validation = validateStoryDobDraft();
   if (!validation.ok) return;
 
-  setStoryBirthDate(storyDobDraft.value);
+  commitOption(() => setStoryBirthDate(storyDobDraft.value));
   isEditingStoryDob.value = false;
   isConfirmingStoryDob.value = false;
 };
@@ -391,7 +396,7 @@ const open = computed({
                       { label: 'Dark', value: 'dark' }
                     ]"
                     :ui="{ wrapper: 'flex gap-4' }"
-                    @update:model-value="(val) => setTheme(val as ThemePreference)"
+                    @update:model-value="(val) => commitTheme(val as ThemePreference)"
                   />
                 </div>
 
@@ -442,7 +447,7 @@ const open = computed({
                       { label: 'No Scroll', value: 'none' }
                     ]"
                     :ui="{ wrapper: 'flex gap-4' }"
-                    @update:model-value="(val) => setMode(val as ViewMode)"
+                    @update:model-value="(val) => commitMode(val as ViewMode)"
                   />
                 </div>
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
@@ -517,7 +522,7 @@ const open = computed({
                   <USwitch
                     :model-value="habitsUsePartialFill"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsUsePartialFill"
+                    @update:model-value="commitHabitsUsePartialFill"
                   />
                 </div>
 
@@ -531,7 +536,7 @@ const open = computed({
                   <USwitch
                     :model-value="habitsShowStreakPill"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsShowStreakPill"
+                    @update:model-value="commitHabitsShowStreakPill"
                   />
                 </div>
 
@@ -545,7 +550,7 @@ const open = computed({
                   <USwitch
                     :model-value="habitsShowHistoryFooter"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsShowHistoryFooter"
+                    @update:model-value="commitHabitsShowHistoryFooter"
                   />
                 </div>
 
@@ -559,7 +564,7 @@ const open = computed({
                   <USwitch
                     :model-value="habitsSectionCollapse"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsSectionCollapse"
+                    @update:model-value="commitHabitsSectionCollapse"
                   />
                 </div>
               </div>
@@ -575,7 +580,7 @@ const open = computed({
                   <USwitch
                     :model-value="storyShowStats"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setStoryShowStats"
+                    @update:model-value="commitStoryShowStats"
                   />
                 </div>
               </div>
