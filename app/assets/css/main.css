@@ -53,13 +53,13 @@
   --app-sidebar-shell-shadow: 0 18px 34px -26px rgb(15 23 42 / 0.18), 0 8px 18px -18px rgb(15 23 42 / 0.08);
   --sidebar-view-bg: color-mix(in srgb, white 38%, var(--light-palette-100) 62%);
   --sidebar-view-border: color-mix(in srgb, var(--light-palette-300) 40%, white 60%);
-  --sidebar-view-hover-bg: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-bg));
-  --sidebar-view-hover-border: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
-  --sidebar-view-hover-text: color-mix(in srgb, var(--ui-primary) 74%, var(--ui-text));
+  --sidebar-view-hover-bg: color-mix(in srgb, var(--ui-primary) 14%, white 86%);
+  --sidebar-view-hover-border: color-mix(in srgb, var(--ui-primary) 34%, var(--light-palette-300));
+  --sidebar-view-hover-text: color-mix(in srgb, var(--ui-primary) 88%, var(--ui-color-neutral-950));
   --sidebar-view-hover-shadow: 0 10px 20px rgb(15 23 42 / 0.06);
-  --sidebar-view-active-bg: color-mix(in srgb, var(--ui-primary) 11%, white 89%);
-  --sidebar-view-active-border: transparent;
-  --sidebar-view-active-text: color-mix(in srgb, var(--ui-primary) 85%, var(--ui-color-neutral-900));
+  --sidebar-view-active-bg: color-mix(in srgb, var(--ui-primary) 18%, white 82%);
+  --sidebar-view-active-border: color-mix(in srgb, var(--ui-primary) 36%, var(--light-palette-300));
+  --sidebar-view-active-text: color-mix(in srgb, var(--ui-primary) 92%, var(--ui-color-neutral-950));
   --sidebar-view-active-shadow: none;
   --sidebar-divider: color-mix(in srgb, var(--light-palette-300) 70%, white 30%);
   --ui-selected-soft-bg: var(--sidebar-view-active-bg);
@@ -355,13 +355,13 @@
   --app-sidebar-shell-shadow: 0 20px 34px -24px rgb(0 0 0 / 0.56), 0 10px 18px -14px rgb(0 0 0 / 0.32);
   --sidebar-view-bg: color-mix(in srgb, var(--ui-bg) 70%, var(--ui-bg-muted));
   --sidebar-view-border: color-mix(in srgb, var(--ui-border) 80%, transparent);
-  --sidebar-view-hover-bg: color-mix(in srgb, var(--ui-primary) 15%, var(--ui-bg));
-  --sidebar-view-hover-border: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
-  --sidebar-view-hover-text: var(--ui-primary);
+  --sidebar-view-hover-bg: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-bg));
+  --sidebar-view-hover-border: color-mix(in srgb, var(--ui-primary) 52%, var(--ui-border));
+  --sidebar-view-hover-text: color-mix(in srgb, white 88%, var(--ui-primary));
   --sidebar-view-hover-shadow: 0 10px 20px rgb(0 0 0 / 0.22);
-  --sidebar-view-active-bg: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-bg));
-  --sidebar-view-active-border: transparent;
-  --sidebar-view-active-text: color-mix(in srgb, white 95%, var(--ui-primary));
+  --sidebar-view-active-bg: color-mix(in srgb, var(--ui-primary) 34%, var(--ui-bg));
+  --sidebar-view-active-border: color-mix(in srgb, var(--ui-primary) 58%, var(--ui-border));
+  --sidebar-view-active-text: color-mix(in srgb, white 96%, var(--ui-primary));
   --sidebar-view-active-shadow: none;
   --sidebar-divider: color-mix(in srgb, var(--ui-color-neutral-600) 55%, transparent);
   --ui-selected-soft-bg: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg));
@@ -947,12 +947,13 @@ html {
 .sidebar-view-card {
   background: transparent;
   color: var(--ui-text-muted);
-  border: none;
+  border-color: transparent;
   box-shadow: none;
 }
 
 .sidebar-view-card:hover {
   background: var(--sidebar-view-hover-bg);
+  border-color: var(--sidebar-view-hover-border);
   color: var(--sidebar-view-hover-text);
   box-shadow: none;
 }
@@ -962,6 +963,7 @@ html {
 :root[data-app-view="journal"] .sidebar-view-card[data-view="journal"],
 :root[data-app-view="habits"] .sidebar-view-card[data-view="habits"],
 :root[data-app-view="story"] .sidebar-view-card[data-view="story"] {
+  border-color: var(--sidebar-view-active-border);
   background: var(--sidebar-view-active-bg);
   color: var(--sidebar-view-active-text);
   box-shadow: none;
@@ -1024,6 +1026,10 @@ html {
     var(--home-panel-shadow),
     inset 0 1px 0 var(--home-panel-highlight),
     inset 0 -20px 32px -30px color-mix(in srgb, var(--home-panel-glass-bottom) 80%, transparent);
+}
+
+.home-journal-card {
+  background: var(--home-journal-card-bg, var(--home-panel-bg)) !important;
 }
 
 .home-dashboard-tile {

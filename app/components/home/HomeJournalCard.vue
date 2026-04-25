@@ -56,13 +56,26 @@ const journalCardStyle = computed<Record<string, string>>(() => {
   const readableAccent = hasAccent
     ? `color-mix(in srgb, ${journalAccent.value} var(--home-journal-card-tint-strength), transparent)`
     : 'transparent';
-
-  return {
+  const style: Record<string, string> = {
     '--home-journal-accent': readableAccent,
-    '--home-card-accent': readableAccent,
-    '--home-card-accent-top-strength': hasAccent ? '100%' : '0%',
-    '--home-card-accent-bottom-strength': hasAccent ? '72%' : '0%'
+    '--home-card-accent': 'transparent',
+    '--home-card-accent-top-strength': '0%',
+    '--home-card-accent-bottom-strength': '0%',
+    '--home-journal-card-bg': 'var(--home-panel-bg)'
   };
+
+  if (hasAccent) {
+    style['--home-journal-card-bg'] = `
+        linear-gradient(
+          180deg,
+          color-mix(in srgb, ${journalAccent.value} var(--home-journal-card-tint-strength), transparent) 0%,
+          color-mix(in srgb, ${journalAccent.value} calc(var(--home-journal-card-tint-strength) * 0.62), transparent) 100%
+        ),
+        var(--home-panel-bg)
+      `;
+  }
+
+  return style;
 });
 
 const handleStatusClick = (seriesId: string, optionId: string) => {
@@ -85,7 +98,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card home-journal-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3 sm:px-6',
       body: '-mt-0'
     }"
