@@ -2,6 +2,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui';
 import type { HabitCardSummary, HabitPeriodMarker } from '~/components/habits/habitCardModels';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { formatHabitGoalTooltip } from '~~/lib/domain/habitGoalText';
 
 const props = defineProps<{
   summary: HabitCardSummary;
@@ -143,28 +144,6 @@ const normalizeDirection = (direction: unknown): 'at-least' | 'at-most' => {
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = String(dateKey || '').split('-').map((value) => Number.parseInt(value, 10));
   return new Date(year || 1970, (month || 1) - 1, day || 1);
-}
-
-function cadenceLabelForTooltip(config: NonNullable<typeof props.summary.habit.currentConfig>): string {
-  if (config.trackingMode === 'boolean' && config.boolean) {
-    const unit = config.boolean.unit || 'day';
-    const interval = config.boolean.interval || 1;
-    if (unit === 'day' && interval === 1) return 'Daily';
-    if (unit === 'week' && interval === 1) return 'Weekly';
-    if (unit === 'month' && interval === 1) return 'Monthly';
-    return `Every ${interval} ${interval === 1 ? unit : `${unit}s`}`;
-  }
-
-  if (config.trackingMode === 'measured' && config.measured) {
-    const unit = config.measured.cadenceUnit || 'day';
-    const interval = config.measured.cadenceInterval || 1;
-    if (unit === 'day' && interval === 1) return 'Daily';
-    if (unit === 'week' && interval === 1) return 'Weekly';
-    if (unit === 'month' && interval === 1) return 'Monthly';
-    return `Every ${interval} ${interval === 1 ? unit : `${unit}s`}`;
-  }
-
-  return 'Cadence';
 }
 
 const weekdayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
@@ -401,42 +380,11 @@ const habitIconShellClass = computed(() => (
 
 const titleTooltip = computed(() => {
   const config = props.summary.habit.currentConfig;
-  if (!config) return null;
-
-  const direction = normalizeDirection(config.direction);
-  const prefix = direction === 'at-most' ? 'At most' : 'At least';
-  const cadence = cadenceLabelForTooltip(config);
-
-  const goal = (() => {
-    if (config.trackingMode === 'boolean' && config.boolean) {
-      const count = config.boolean.count || 1;
-      if (config.boolean.oncePerDay && count === 1) return `${prefix} once`;
-      return `${prefix} ${count}`;
-    }
-
-    if (config.trackingMode === 'measured' && config.measured) {
-      const measured = config.measured;
-      if (measured.category === 'time') {
-        const value = measured.goalValue ?? 0;
-        const unit = measured.goalUnit || measured.unit || measured.timeFormat || 'time';
-        return `${prefix} ${value} ${String(unit).toLowerCase()}`;
-      }
-      if (measured.category === 'count') {
-        const value = measured.everyCount ?? measured.goalValue ?? 0;
-        const unit = measured.countLabelPlural || measured.countLabelSingular || measured.unit || '';
-        return `${prefix} ${value}${unit ? ` ${unit}` : ''}`;
-      }
-      const unit = measured.goalUnit || measured.unit || '';
-      return `${prefix} ${measured.goalValue ?? 0}${unit ? ` ${unit}` : ''}`;
-    }
-
-    return null;
-  })();
-
+  const { goal } = formatHabitGoalTooltip(config);
   const description = (props.summary.description || '').trim() || null;
   if (!goal && !description) return null;
   return {
-    goal: goal ? `Goal: ${cadence} · ${goal}` : cadence ? `Goal: ${cadence}` : null,
+    goal,
     description
   };
 });
