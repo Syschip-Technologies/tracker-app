@@ -245,11 +245,15 @@ const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0
 const desktopHomeGridClass = computed(() => (
   hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
 ));
-const desktopHomeGridStyle = computed<Record<string, string>>(() => (
-  hasResurfacing.value && resurfacingDesktopWidthPx.value
-    ? { '--home-resurfacing-column-width': `${resurfacingDesktopWidthPx.value}px` }
-    : {}
-));
+const desktopHomeGridStyle = computed<Record<string, string>>(() => {
+  const style: Record<string, string> = {};
+  if (!hasResurfacing.value || !resurfacingDesktopWidthPx.value) {
+    return style;
+  }
+
+  style['--home-resurfacing-column-width'] = `${resurfacingDesktopWidthPx.value}px`;
+  return style;
+});
 const homeStoryLayoutKey = computed(() => JSON.stringify({
   hasResurfacing: hasResurfacing.value,
   hasHabits: hasHabits.value,

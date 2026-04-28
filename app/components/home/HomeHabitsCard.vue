@@ -31,7 +31,6 @@ const emit = defineEmits<{
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
 const completionTransitions = ref<Record<string, ResolutionTransition>>({});
 const completionTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
-const completionTransitionIds = computed(() => new Set(Object.keys(completionTransitions.value)));
 
 const displaySections = computed<Array<{
   key: SectionKey;
