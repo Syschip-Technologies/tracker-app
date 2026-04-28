@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCurrentHourState, useTodayKeyState } from '#imports';
+import { useCurrentHourState, useTodayKeyState } from '~/composables/useTodayState';
 import type { Habit } from '~~/lib/domain/habits';
 import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import type { JournalStatusSelections } from '~~/lib/domain/journal';
@@ -51,6 +51,12 @@ const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
 const resurfacingDesktopWidthPx = ref<number | null>(null);
+const homeStoryColumnCookie = useCookie<string | null>('tracker-home-story-column', {
+  default: () => null,
+  watch: false,
+  sameSite: 'lax',
+  maxAge: 60 * 60 * 24 * 30
+});
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
@@ -241,6 +247,11 @@ const desktopHomeGridStyle = computed<Record<string, string>>(() => {
   style['--home-resurfacing-column-width'] = `${resurfacingDesktopWidthPx.value}px`;
   return style;
 });
+const homeStoryLayoutKey = computed(() => JSON.stringify({
+  hasResurfacing: hasResurfacing.value,
+  hasHabits: hasHabits.value,
+  resurfacingCandidateKey: homePayload.value?.resurfacing?.candidateKey ?? null
+}));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
 
@@ -251,7 +262,21 @@ function defaultStoryDesktopColumn(): 'left' | 'right' {
   return hasHabits.value ? 'left' : 'right';
 }
 
-const myStoryDesktopColumn = computed<'left' | 'right'>(() => defaultStoryDesktopColumn());
+function readPersistedStoryDesktopColumn(): 'left' | 'right' | null {
+  const raw = homeStoryColumnCookie.value;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { key?: string; column?: 'left' | 'right' };
+    if (parsed.key !== homeStoryLayoutKey.value) return null;
+    return parsed.column === 'left' || parsed.column === 'right' ? parsed.column : null;
+  } catch {
+    return null;
+  }
+}
+
+const myStoryDesktopColumn = computed<'left' | 'right'>(() => (
+  readPersistedStoryDesktopColumn() ?? defaultStoryDesktopColumn()
+));
 
 const handleResurfacingLayoutWidthChange = (widthPx: number | null) => {
   resurfacingDesktopWidthPx.value = widthPx;

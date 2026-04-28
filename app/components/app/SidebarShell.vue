@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '~/composables/useTodayState';
 import { resolveThemeMode } from '~~/lib/utils/themePreferences';
 
 withDefaults(defineProps<{

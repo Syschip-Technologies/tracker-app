@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { useTodayDateParts } from '~/composables/useTodayState';
+
 const route = useRoute();
 const sidebar = useSidebarState();
 const pinned = sidebar.pinned;

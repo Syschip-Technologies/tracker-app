@@ -123,7 +123,7 @@ function clearCompletionTransition(habitId: string) {
 
 watch(
   () => [props.summary, props.completionAnimationTokens ?? {}] as const,
-  ([summary, completionAnimationTokens]) => {
+  ([summary]) => {
     const nextItemsById: Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }> = {};
     const sectionEntries: Array<{ key: SectionKey; items: HomeHabitSummaryItem[] }> = [
       { key: 'due-today', items: summary.dueToday },
@@ -141,8 +141,6 @@ watch(
     const previousMap = previousItemsById.value;
 
     for (const completedItem of summary.completed) {
-      const animationToken = completionAnimationTokens[completedItem.habitId];
-      if (typeof animationToken !== 'number') continue;
       const previous = previousMap[completedItem.habitId];
       if (!previous || previous.bucket === 'completed' || completionTransitions.value[completedItem.habitId]) continue;
       if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'behind') continue;

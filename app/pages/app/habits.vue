@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTodayKeyState } from '#imports';
+import { useTodayKeyState } from '~/composables/useTodayState';
 import { defineAsyncComponent } from 'vue';
 import type {
   HabitCardSummary,

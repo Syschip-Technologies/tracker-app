@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTodayKeyState } from '#imports';
+import { useTodayKeyState } from '~/composables/useTodayState';
 import { appDataSchema, type DayEntry } from '~~/lib/domain/appData';
 import type { JournalSwatch } from '~~/lib/domain/journal';
 import { cloneJournalTags, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';

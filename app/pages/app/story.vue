@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTodayKeyState } from '#imports';
+import { useTodayKeyState } from '~/composables/useTodayState';
 import { z } from 'zod';
 import { dateKeySchema } from '~~/lib/domain/appData';
 

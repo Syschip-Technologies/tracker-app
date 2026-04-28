@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTodayKeyState } from '#imports';
+import { useTodayKeyState } from '~/composables/useTodayState';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
 import { JOURNAL_MOOD_SERIES_ID, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
