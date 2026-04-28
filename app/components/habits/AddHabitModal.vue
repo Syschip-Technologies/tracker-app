@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTodayKeyState } from '#imports';
+import { useTodayKeyState } from '~/composables/useTodayState';
 import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog } from '~~/lib/domain/habits';

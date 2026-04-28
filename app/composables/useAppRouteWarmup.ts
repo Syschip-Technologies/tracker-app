@@ -1,4 +1,5 @@
 import { computed } from 'vue';
+import { useTodayKeyState } from '~/composables/useTodayState';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 type AppView = 'home' | 'journal' | 'habits' | 'story';
