@@ -466,7 +466,7 @@ You are a Worker agent running inside worktree slot: $slot
  ## Rules
  - Never merge to dev directly. Always open a PR.
  - Prefer repo scripts over ad-hoc commands.
- 
+
 ## During development turns (not landing)
 - Make a clear, complete plan first. Implement step by step rigorously to completion. Time is not a limitation; a robust and professional working implementation matters.
 - Do NOT run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) unless the user explicitly asks for end process / landing steps (or explicitly asks you to run gates).

@@ -8,12 +8,14 @@ const { theme, setTheme } = useUserPreferences();
 const { signOut, signingOut } = useSignOut();
 const { isDemoMode, exitDemo, exitingDemo } = useDemoMode();
 const menuSigningOut = computed(() => (isDemoMode.value ? exitingDemo.value : signingOut.value));
+const today = useTodayDateParts();
 const {
   year,
   month,
   showMonths,
   monthOptions,
   availableYears,
+  contentLoading: journalContentLoading,
   setYear,
   setMonth,
   setShowMonths,
@@ -104,6 +106,7 @@ const currentView = computed<'home' | 'journal' | 'habits' | 'story'>(() => {
   if (p.startsWith('/app/story')) return 'story';
   return 'home';
 });
+const showJournalControls = computed(() => currentView.value === 'journal' && journalControlsMounted.value && !journalContentLoading.value);
 
 const storyPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
 const toggleStoryPanel = () => {
@@ -130,11 +133,8 @@ const showEntireYearModel = computed({
 });
 		const monthItemsForYear = computed(() => {
 		  const items = monthOptions.slice();
-		  const now = new Date();
-		  const currentYear = now.getFullYear();
-		  const currentMonth = now.getMonth() + 1;
-		  if (year.value === currentYear) {
-		    return items.filter((m) => (m.value as number) <= currentMonth);
+		  if (year.value === today.value.year) {
+		    return items.filter((m) => (m.value as number) <= today.value.month);
 		  }
 		  return items;
 		});
@@ -158,8 +158,8 @@ const monthModel = computed({
   }
 });
 
-const currentYear = computed(() => new Date().getFullYear());
-const currentMonth = computed(() => new Date().getMonth() + 1);
+const currentYear = computed(() => today.value.year);
+const currentMonth = computed(() => today.value.month);
 const prevDisabled = computed(() => {
   if (!showMonths.value) {
     return year.value <= 1900;
@@ -190,6 +190,15 @@ const handleNext = () => {
   if (nextDisabled.value) return;
   setYear(year.value + 1);
 };
+
+defineShortcuts(computed(() => ({
+  arrowleft: showJournalControls.value && !prevDisabled.value
+    ? { usingInput: false, handler: handlePrev }
+    : false,
+  arrowright: showJournalControls.value && !nextDisabled.value
+    ? { usingInput: false, handler: handleNext }
+    : false
+})));
 
 const menuOpen = ref(false);
 const openOptionsModal = () => {
@@ -239,7 +248,10 @@ const journalControlsStyle = computed(() => ({
 </script>
 
 <template>
-  <header ref="headerEl" class="sticky top-0 z-50 bg-default">
+  <header
+    ref="headerEl"
+    class="app-header-shell sticky top-0 z-50"
+  >
     <div class="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2">
       <div class="col-start-1 flex min-w-0 items-center gap-2">
         <!-- the removal of the open sidebar tooltip is deliberate, don't reinstate -->
@@ -272,82 +284,72 @@ const journalControlsStyle = computed(() => ({
       </div>
 
       <div
-        v-if="route.path.startsWith('/app/journal')"
+        v-if="showJournalControls"
         class="col-start-2 flex items-center justify-self-center transition-transform duration-300 ease-in-out"
         :style="journalControlsStyle"
       >
-        <template v-if="journalControlsMounted">
-          <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
-            <UButton
-              icon="i-lucide-chevron-left"
-              variant="subtle"
-              color="neutral"
-              size="xs"
-              :disabled="prevDisabled"
-              @click="handlePrev"
-            />
-            <USelect
-              v-if="showMonths"
-              v-model="monthModel"
-              :items="monthItemsForYear"
-              placeholder="Month"
-              size="md"
-              class="w-fit min-w-0 font-medium text-left"
-              :ui="{ content: 'min-w-fit' }"
-              :style="{ '--month-select-extra': '0rem' }"
-            >
-              <template #default="{ modelValue, ui }">
-                <SelectWidestTrigger
-                  :model-value="modelValue"
-                  :ui="ui"
-                  placeholder=""
-                  :label="monthLabelForModelValue(modelValue)"
-                  :sizer-text="monthSelectSizerText"
-                  extra="var(--month-select-extra)"
-                />
-              </template>
-            </USelect>
-            <USelect
-              v-model="yearModel"
-              :items="yearItems"
-              placeholder="Year"
-              size="md"
-              class="w-fit min-w-0 font-medium"
-            />
-            <UButton
-              icon="i-lucide-chevron-right"
-              variant="subtle"
-              color="neutral"
-              size="xs"
-              :disabled="nextDisabled"
-              @click="handleNext"
-            />
-            <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
-              <UButton
-                icon="i-lucide-chevron-down"
-                variant="subtle"
-                color="neutral"
-                size="xs"
-                :aria-expanded="showMonthsPopover"
+        <div class="flex items-center gap-2 rounded-full px-2 py-1.5">
+          <UButton
+            icon="i-lucide-chevron-left"
+            variant="subtle"
+            color="neutral"
+            size="xs"
+            :disabled="prevDisabled"
+            @click="handlePrev"
+          />
+          <USelect
+            v-if="showMonths"
+            v-model="monthModel"
+            :items="monthItemsForYear"
+            placeholder="Month"
+            size="md"
+            class="w-fit min-w-0 font-medium text-left"
+            :ui="{ content: 'min-w-fit' }"
+            :style="{ '--month-select-extra': '0rem' }"
+          >
+            <template #default="{ modelValue, ui }">
+              <SelectWidestTrigger
+                :model-value="modelValue"
+                :ui="ui"
+                placeholder=""
+                :label="monthLabelForModelValue(modelValue)"
+                :sizer-text="monthSelectSizerText"
+                extra="var(--month-select-extra)"
               />
-              <template #content>
-                <div class="mt-2 w-fit space-y-3 p-3">
-                  <div class="flex items-center justify-between gap-3">
-                    <span class="text-sm font-medium">Show Entire Year</span>
-                    <USwitch v-model="showEntireYearModel" />
-                  </div>
+            </template>
+          </USelect>
+          <USelect
+            v-model="yearModel"
+            :items="yearItems"
+            placeholder="Year"
+            size="md"
+            class="w-fit min-w-0 font-medium"
+          />
+          <UButton
+            icon="i-lucide-chevron-right"
+            variant="subtle"
+            color="neutral"
+            size="xs"
+            :disabled="nextDisabled"
+            @click="handleNext"
+          />
+          <UPopover v-model:open="showMonthsPopover" :content="{ side: 'bottom', align: 'center', sideOffset: 4 }">
+            <UButton
+              icon="i-lucide-chevron-down"
+              variant="subtle"
+              color="neutral"
+              size="xs"
+              :aria-expanded="showMonthsPopover"
+            />
+            <template #content>
+              <div class="mt-2 w-fit space-y-3 p-3">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-sm font-medium">Show Entire Year</span>
+                  <USwitch v-model="showEntireYearModel" />
                 </div>
-              </template>
-            </UPopover>
-          </div>
-        </template>
-        <div v-else class="flex items-center gap-2 rounded-full px-2 py-1.5">
-          <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
-            {{ showMonths ? (monthOptions[Math.max(month - 1, 0)]?.label ?? 'Month') : 'Year' }}
-          </div>
-          <div class="rounded-full bg-elevated px-3 py-1.5 text-sm font-medium text-highlighted">
-            {{ year }}
-          </div>
+              </div>
+            </template>
+          </UPopover>
         </div>
       </div>
 

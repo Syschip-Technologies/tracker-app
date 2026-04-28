@@ -120,6 +120,7 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
+useFullscreenViewportLock(slideshowOpen);
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -203,16 +204,95 @@ const extensionPaneClass = computed(() => (
 const extensionPanelClass = computed(() => (
   'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.25rem] bg-[color:var(--habit-modal-flat-bg)] shadow-xl md:rounded-tl-none md:h-[78dvh] md:max-h-[78dvh] md:shadow-none'
 ));
-const captureGridColumns = computed<3 | 4>(() => mediaItems.value.length > 3 ? 4 : 3);
+const CAPTURE_GRID_GAP_PX = 12;
+const CAPTURE_MODAL_EXPANDED_WIDTH_REM = 76;
+const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
+const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
+const CAPTURE_TWO_COLUMN_ASPECT_RATIO = 0.95;
+const captureGridViewportRef = ref<HTMLElement | null>(null);
+const captureGridColumns = ref<2 | 3>(2);
+const captureGridLayoutReady = ref(false);
 const captureGridClass = computed(() => (
-  captureGridColumns.value === 4 ? 'grid-cols-4' : 'grid-cols-3'
+  captureGridColumns.value === 3 ? 'grid-cols-3' : 'grid-cols-2'
 ));
 const captureGridWrapClass = computed(() => (
-  mediaItems.value.length > 7 ? 'max-h-[22rem] overflow-y-auto pr-1' : 'overflow-visible'
+  captureGridColumns.value === 3 ? 'overflow-y-auto pr-1' : 'overflow-hidden'
+));
+const captureGridContentClass = computed(() => (
+  captureGridLayoutReady.value ? 'opacity-100' : 'pointer-events-none opacity-0'
 ));
 const captureTileAspectClass = computed(() => (
-  captureGridColumns.value === 4 ? 'aspect-square' : 'aspect-[0.95]'
+  captureGridColumns.value === 3 ? 'aspect-square' : 'aspect-[0.95]'
 ));
+
+let captureGridMeasureRaf: number | null = null;
+
+function captureGridVisible() {
+  return props.isOpen && activePanel.value === 'memories' && mediaItems.value.length > 0;
+}
+
+function captureMeasurementWidth(viewport: HTMLElement) {
+  const currentWidth = viewport.clientWidth;
+  if (!panelShellOpen.value || !window.matchMedia('(min-width: 768px)').matches) {
+    return currentWidth;
+  }
+
+  const rootFontSize = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+  const finalModalWidth = Math.min(
+    CAPTURE_MODAL_EXPANDED_WIDTH_REM * rootFontSize,
+    window.innerWidth - CAPTURE_MODAL_SIDE_MARGIN_PX
+  );
+  const parentStyle = viewport.parentElement ? window.getComputedStyle(viewport.parentElement) : null;
+  const parentPaddingX = parentStyle
+    ? (Number.parseFloat(parentStyle.paddingLeft) || 0) + (Number.parseFloat(parentStyle.paddingRight) || 0)
+    : 0;
+  const finalPanelContentWidth = finalModalWidth - (CAPTURE_MODAL_CORE_WIDTH_REM * rootFontSize) - parentPaddingX;
+
+  return Math.max(currentWidth, Math.floor(finalPanelContentWidth));
+}
+
+function measureCaptureGridColumns() {
+  if (!captureGridVisible()) {
+    captureGridColumns.value = 2;
+    captureGridLayoutReady.value = false;
+    return;
+  }
+
+  const viewport = captureGridViewportRef.value;
+  if (!viewport) {
+    captureGridLayoutReady.value = false;
+    return;
+  }
+
+  const width = captureMeasurementWidth(viewport);
+  const height = viewport.clientHeight;
+  if (width <= 0 || height <= 0) {
+    captureGridLayoutReady.value = false;
+    return;
+  }
+
+  const rows = Math.ceil(mediaItems.value.length / 2);
+  const cellWidth = (width - CAPTURE_GRID_GAP_PX) / 2;
+  const cellHeight = cellWidth / CAPTURE_TWO_COLUMN_ASPECT_RATIO;
+  const twoColumnHeight = rows * cellHeight + Math.max(0, rows - 1) * CAPTURE_GRID_GAP_PX;
+  captureGridColumns.value = twoColumnHeight > height + 1 ? 3 : 2;
+  captureGridLayoutReady.value = true;
+}
+
+function scheduleCaptureGridMeasure(reset = false) {
+  if (!import.meta.client) return;
+  if (reset && captureGridVisible()) {
+    captureGridLayoutReady.value = false;
+  }
+  if (captureGridMeasureRaf != null) {
+    window.cancelAnimationFrame(captureGridMeasureRaf);
+  }
+  captureGridMeasureRaf = window.requestAnimationFrame(() => {
+    captureGridMeasureRaf = null;
+    measureCaptureGridColumns();
+  });
+}
+
 const editorToolbarItems = [
   [
     { kind: 'undo', icon: 'i-lucide-undo-2' },
@@ -338,16 +418,19 @@ const flushAutosave = () => {
   emitSaveIfChanged();
 };
 
-const syncDraftFromEntry = (entry?: DayEntry) => {
+const syncDraftFromEntry = (entry?: DayEntry, opts: { resetPanelShell?: boolean } = {}) => {
+  const resetPanelShell = opts.resetPanelShell ?? false;
   syncingFromEntry = true;
   const metadata = normalizeJournalDayMetadata(entry ?? {});
   summary.value = entry?.text ?? '';
   journalEntry.value = entry?.journalEntry ?? '';
   statusSelections.value = { ...metadata.statusSelections };
   tagIds.value = [...metadata.tagIds];
-  activePanel.value = null;
-  panelShellOpen.value = false;
-  panelLeaving.value = false;
+  if (resetPanelShell) {
+    activePanel.value = null;
+    panelShellOpen.value = false;
+    panelLeaving.value = false;
+  }
   draftTouched.value = false;
   lastEmittedSignature.value = draftSignature();
   queueMicrotask(() => {
@@ -1200,7 +1283,7 @@ watch(
     if (!openNow) return;
     const [previousOpen, previousDateKey] = previous ?? [false, ''];
     if (!previousOpen || previousDateKey !== dateKey) {
-      syncDraftFromEntry(props.entry);
+      syncDraftFromEntry(props.entry, { resetPanelShell: true });
     }
   },
   { immediate: true }
@@ -1211,7 +1294,8 @@ watch(
   (entry, previous) => {
     if (!props.isOpen || syncingFromEntry || draftTouched.value) return;
     if (!previous && entry) {
-      syncDraftFromEntry(entry);
+      // Late entry hydration should not collapse an already opened side panel.
+      syncDraftFromEntry(entry, { resetPanelShell: false });
     }
   }
 );
@@ -1303,7 +1387,36 @@ watch(
   () => {
     clearSlideshowPreloadCache();
     if (slideshowOpen.value) primeSlideshowAround(slideshowIndex.value);
+    scheduleCaptureGridMeasure(true);
   }
+);
+
+watch(
+  [
+    () => props.isOpen,
+    () => activePanel.value,
+    () => panelShellOpen.value,
+    () => uploadItems.value.length,
+    () => mediaLoading.value,
+    () => mediaError.value
+  ],
+  () => {
+    if (activePanel.value !== 'memories' && !captureGridViewportRef.value) return;
+    scheduleCaptureGridMeasure(true);
+  },
+  { flush: 'post' }
+);
+
+watch(
+  () => captureGridViewportRef.value,
+  (viewport) => {
+    if (!viewport) {
+      captureGridLayoutReady.value = false;
+      return;
+    }
+    scheduleCaptureGridMeasure(true);
+  },
+  { flush: 'post' }
 );
 
 watch(
@@ -1328,6 +1441,10 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  if (captureGridMeasureRaf != null) {
+    window.cancelAnimationFrame(captureGridMeasureRaf);
+    captureGridMeasureRaf = null;
+  }
   clearAutosaveTimer();
   stopPhonePolling();
   clearAllUploadItemTimers();
@@ -1357,7 +1474,7 @@ onBeforeUnmount(() => {
           @change="onDesktopFilesPicked"
         >
 
-        <div :class="modalShellClass">
+        <div :class="modalShellClass" @click.self="handleClose">
           <div :class="corePaneClass">
             <div :class="coreSurfaceClass">
               <div class="relative overflow-hidden bg-default/95">
@@ -1462,9 +1579,9 @@ onBeforeUnmount(() => {
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
 
                       <UInputMenu
-                        :model-value="tagIds"
                         v-model:open="tagPickerOpen"
                         v-model:search-term="tagSearch"
+                        :model-value="tagIds"
                         :items="tagMenuItems"
                         :placeholder="tagMenuItems.length > 0 ? 'Find or create tags' : 'Type to add a tag'"
                         :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12, position: 'popper' }"
@@ -1761,18 +1878,24 @@ onBeforeUnmount(() => {
 
                 <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
                   <div class="text-xs text-muted">Loading photos…</div>
-                  <div class="grid grid-cols-3 gap-3">
+                  <div class="grid gap-3" :class="captureGridClass">
                     <div
                       v-for="index in photoSkeletonCount"
                       :key="`photo-skeleton-${index}`"
-                      class="app-skeleton app-skeleton-card aspect-[0.95] rounded-md"
+                      class="app-skeleton app-skeleton-card rounded-md"
+                      :class="captureTileAspectClass"
                     />
                   </div>
                 </div>
                 <div v-else-if="mediaError && mediaItems.length === 0" class="text-xs text-red-500">{{ mediaError }}</div>
 
-                <div v-if="mediaItems.length > 0" class="min-h-0 flex-1" :class="captureGridWrapClass">
-                  <div class="grid gap-3" :class="captureGridClass">
+                <div
+                  v-if="mediaItems.length > 0"
+                  ref="captureGridViewportRef"
+                  class="min-h-0 flex-1"
+                  :class="captureGridWrapClass"
+                >
+                  <div class="grid gap-3" :class="[captureGridClass, captureGridContentClass]">
                     <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
                       <button
                         type="button"
@@ -1869,7 +1992,8 @@ onBeforeUnmount(() => {
     description="Review attached photos for the selected day."
     :close="false"
     :transition="false"
-    :ui="{ overlay: 'z-[90] p-0', content: 'z-[95] !m-0 !w-[100vw] !min-w-[100vw] !max-w-[100vw] !h-[100dvh] !min-h-[100dvh] !max-h-[100dvh] rounded-none border-0 shadow-none bg-black/95 overflow-hidden', header: 'hidden', body: 'p-0 overflow-hidden' }"
+    fullscreen
+    :ui="{ overlay: 'z-[90] p-0', content: 'fixed inset-0 z-[95] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
   >
     <template #content>
       <div class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">

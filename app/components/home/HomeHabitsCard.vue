@@ -19,18 +19,18 @@ const COMPLETION_HANDOFF_MS = 1680;
 
 const props = defineProps<{
   summary: HomeHabitsSummary;
+  pageTo: string;
   wide?: boolean;
+  completionAnimationTokens?: Record<string, number>;
 }>();
 
 const emit = defineEmits<{
-  openHabits: [];
   openHabitDay: [habitId: string];
 }>();
 
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
 const completionTransitions = ref<Record<string, ResolutionTransition>>({});
 const completionTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
-const completionTransitionIds = computed(() => new Set(Object.keys(completionTransitions.value)));
 
 const displaySections = computed<Array<{
   key: SectionKey;
@@ -122,8 +122,8 @@ function clearCompletionTransition(habitId: string) {
 }
 
 watch(
-  () => props.summary,
-  (summary) => {
+  () => [props.summary, props.completionAnimationTokens ?? {}] as const,
+  ([summary, completionAnimationTokens]) => {
     const nextItemsById: Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }> = {};
     const sectionEntries: Array<{ key: SectionKey; items: HomeHabitSummaryItem[] }> = [
       { key: 'due-today', items: summary.dueToday },
@@ -141,6 +141,8 @@ watch(
     const previousMap = previousItemsById.value;
 
     for (const completedItem of summary.completed) {
+      const animationToken = completionAnimationTokens[completedItem.habitId];
+      if (typeof animationToken !== 'number') continue;
       const previous = previousMap[completedItem.habitId];
       if (!previous || previous.bucket === 'completed' || completionTransitions.value[completedItem.habitId]) continue;
       if (previous.bucket !== 'due-today' && previous.bucket !== 'in-progress' && previous.bucket !== 'behind') continue;
@@ -308,15 +310,14 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     }"
   >
     <template #header>
-      <button
-        type="button"
-        class="inline-flex min-h-6 items-center self-center gap-1.5 rounded-full -ml-1 px-1 py-0.5 text-left align-middle transition-colors hover:text-default/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      <NuxtLink
+        :to="pageTo"
+        class="home-section-link focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Open Habits"
-        @click="emit('openHabits')"
       >
         <UIcon name="i-lucide-check-square" class="size-4 mr-1" />
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-default">Habits</h2>
-      </button>
+      </NuxtLink>
     </template>
 
     <div class="-mt-3">
@@ -415,7 +416,13 @@ const habitsCardStyle = computed<CSSProperties>(() => {
           Start with one habit you want visible every day.
         </p>
         <div class="flex justify-center">
-          <UButton color="neutral" variant="soft" size="sm" class="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none" @click="emit('openHabits')">
+          <UButton
+            :to="pageTo"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="app-soft-primary-action inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none"
+          >
             Add Habit
           </UButton>
         </div>
@@ -486,7 +493,6 @@ const habitsCardStyle = computed<CSSProperties>(() => {
 .home-habit-completion-dot-error {
   background: var(--home-habit-dot-error);
 }
-
 .v-move,
 .v-enter-active,
 .v-leave-active {

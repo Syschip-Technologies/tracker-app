@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type JournalSwatch } from '~~/lib/domain/journal';
+import type { JournalSwatch } from '~~/lib/domain/journal';
 import { journalDotStyle } from '~~/app/utils/journalUi';
 
 const props = defineProps<{

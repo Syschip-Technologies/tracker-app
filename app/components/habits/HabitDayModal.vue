@@ -1,10 +1,10 @@
 <script setup lang="ts">
+		import { useTodayKeyState } from '#imports';
 		import { computed, ref, watch } from 'vue';
 		import type { HabitEntry, Habit, HabitEntryInput } from '~~/lib/domain/habits';
 		import { formatNumberTrim, formatTimePartsSmart, formatTimeSecondsSmart, formatTimeValueShort } from '~~/lib/domain/timeDisplay';
 		import { useHabitEntries } from '~/composables/useHabitEntries';
 		import { useHabitChartCache } from '~/composables/useHabitChartCache';
-		import { todayKey } from '~/utils/dates';
 
 const props = defineProps<{
   open: boolean
@@ -24,7 +24,7 @@ const MAX_ENTRIES_PER_DAY = 10;
 const entries = ref<number[]>([0]);
 const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh: 0, mm: 0, ss: 0 }]);
 const showAnimation = ref(false);
-const today = computed(() => todayKey());
+const today = useTodayKeyState();
 
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
 

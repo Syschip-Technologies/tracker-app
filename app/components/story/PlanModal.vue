@@ -124,10 +124,10 @@ const handleDelete = () => {
     v-model:open="open"
     :title="mode === 'edit' ? 'Edit Plan' : 'New Plan'"
     :description="mode === 'edit' ? 'Update the target date, status, category, and notes for this plan.' : 'Create a new plan with an optional target date, status, category, and notes.'"
-    :ui="{ content: 'border-0 ring-0 shadow-none' }"
+    :ui="{ content: 'app-modal-content w-[calc(100vw-2rem)] max-w-xl' }"
   >
     <template #content>
-      <UCard class="w-full max-w-xl" :ui="{ root: 'border-0 ring-0 shadow-none' }">
+      <UCard class="w-full max-w-xl" :ui="{ root: 'app-modal-card' }">
         <template #header>
           <div class="flex items-center justify-between">
             <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Plan' : 'New Plan' }}</h3>
