@@ -723,15 +723,24 @@ cmd_sync_config() {
   local src="$GLOBAL_CODEX_HOME/config.toml"
   [[ -f "$src" ]] || die "Missing global Codex config: $src"
 
+  local planner_root_out="$OPS_DIR/artifacts/root/pw-mcp"
+  local planner_root_state
+  planner_root_state="$(playwright_mcp_storage_state_path root)"
   mkdir -p "$PLANNER_CODEX_HOME"
   cp "$src" "$PLANNER_CODEX_HOME/config.toml"
+  mkdir -p "$planner_root_out" "$OPS_DIR/auth/pw-mcp-state" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+  ensure_playwright_mcp_config "$PLANNER_CODEX_HOME/config.toml" "$planner_root_state" "$planner_root_out"
   echo "Synced config.toml -> planner"
 
-  local slot_home
+  local slot_home slot_state slot_out
   for s in "${SLOTS[@]}"; do
     slot_home="$CODEX_HOME_ROOT/$s"
+    slot_state="$(playwright_mcp_storage_state_path "$s")"
+    slot_out="$OPS_DIR/artifacts/$s/pw-mcp"
     mkdir -p "$slot_home"
     cp "$src" "$slot_home/config.toml"
+    mkdir -p "$slot_out" "$OPS_DIR/auth/pw-mcp-state" "$OPS_DIR/npm-cache" >/dev/null 2>&1 || true
+    ensure_playwright_mcp_config "$slot_home/config.toml" "$slot_state" "$slot_out"
     echo "Synced config.toml -> $s"
   done
 }
