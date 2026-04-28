@@ -176,6 +176,7 @@ export function useHomeData() {
         hasJournalEntry: patch.journalEntry === undefined ? journal.hasJournalEntry : !!(patch.journalEntry && patch.journalEntry.trim())
       }
     };
+    persist();
   };
 
   const patchHabits = (summary: HomeHabitsSummary) => {

@@ -50,19 +50,7 @@ const habitDayModalOpen = ref(false);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
-const leftBaseColumnRef = ref<HTMLElement | null>(null);
-const rightBaseColumnRef = ref<HTMLElement | null>(null);
-const leftBaseHeight = ref(0);
-const rightBaseHeight = ref(0);
 const resurfacingDesktopWidthPx = ref<number | null>(null);
-const homeStoryColumnCookie = useCookie<string | null>('tracker-home-story-column', {
-  default: () => null,
-  watch: false,
-  sameSite: 'lax',
-  maxAge: 60 * 60 * 24 * 30
-});
-let baseColumnsObserver: ResizeObserver | null = null;
-let baseColumnsUpdateFrame: number | null = null;
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
@@ -72,7 +60,6 @@ const activeHabitsById = computed<Record<string, Habit>>(() =>
 
 onMounted(() => {
   currentHour.value = new Date().getHours();
-  void reconnectBaseColumnsObserver();
 });
 
 watch(
@@ -226,8 +213,8 @@ watch(
 
 watch(
   () => [summaryDraft.value, draftStatusSignature.value, hasSavedJournalCardState.value, isJournalDirty.value, journalDraftTouched.value] as const,
-  ([, , hasSavedState, dirty, touched]) => {
-    if (!hasSavedState || !dirty || !touched) {
+  ([, , , dirty, touched]) => {
+    if (!canSaveJournalDraft.value || !dirty || !touched) {
       quickJournalAutosaveQueued.value = false;
       resetQuickJournalAutosave();
       return;
@@ -254,11 +241,6 @@ const desktopHomeGridStyle = computed<Record<string, string>>(() => {
   style['--home-resurfacing-column-width'] = `${resurfacingDesktopWidthPx.value}px`;
   return style;
 });
-const homeStoryLayoutKey = computed(() => JSON.stringify({
-  hasResurfacing: hasResurfacing.value,
-  hasHabits: hasHabits.value,
-  resurfacingCandidateKey: homePayload.value?.resurfacing?.candidateKey ?? null
-}));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
 
@@ -269,71 +251,10 @@ function defaultStoryDesktopColumn(): 'left' | 'right' {
   return hasHabits.value ? 'left' : 'right';
 }
 
-function readPersistedStoryDesktopColumn(): 'left' | 'right' | null {
-  const raw = homeStoryColumnCookie.value;
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as { key?: string; column?: 'left' | 'right' };
-    if (parsed.key !== homeStoryLayoutKey.value) return null;
-    return parsed.column === 'left' || parsed.column === 'right' ? parsed.column : null;
-  } catch {
-    return null;
-  }
-}
-
-const myStoryDesktopColumn = ref<'left' | 'right'>(readPersistedStoryDesktopColumn() ?? defaultStoryDesktopColumn());
-
-function persistStoryDesktopColumn(column: 'left' | 'right') {
-  homeStoryColumnCookie.value = JSON.stringify({
-    key: homeStoryLayoutKey.value,
-    column
-  });
-}
-
-function syncInitialStoryDesktopColumn() {
-  myStoryDesktopColumn.value = readPersistedStoryDesktopColumn() ?? defaultStoryDesktopColumn();
-}
-
-const updateBaseColumnHeights = () => {
-  leftBaseHeight.value = leftBaseColumnRef.value?.offsetHeight ?? 0;
-  rightBaseHeight.value = rightBaseColumnRef.value?.offsetHeight ?? 0;
-  if (leftBaseHeight.value > 0 && rightBaseHeight.value > 0) {
-    persistStoryDesktopColumn(leftBaseHeight.value < rightBaseHeight.value ? 'left' : 'right');
-  }
-};
-
-const queueBaseColumnHeightUpdate = async () => {
-  if (!import.meta.client) return;
-  await nextTick();
-  if (baseColumnsUpdateFrame !== null) {
-    cancelAnimationFrame(baseColumnsUpdateFrame);
-  }
-  baseColumnsUpdateFrame = requestAnimationFrame(() => {
-    baseColumnsUpdateFrame = null;
-    updateBaseColumnHeights();
-  });
-};
+const myStoryDesktopColumn = computed<'left' | 'right'>(() => defaultStoryDesktopColumn());
 
 const handleResurfacingLayoutWidthChange = (widthPx: number | null) => {
   resurfacingDesktopWidthPx.value = widthPx;
-  void queueBaseColumnHeightUpdate();
-};
-
-const reconnectBaseColumnsObserver = async () => {
-  if (!import.meta.client || typeof ResizeObserver === 'undefined') return;
-  await nextTick();
-  baseColumnsObserver?.disconnect();
-  baseColumnsObserver = new ResizeObserver(() => {
-    updateBaseColumnHeights();
-  });
-
-  if (leftBaseColumnRef.value) {
-    baseColumnsObserver.observe(leftBaseColumnRef.value);
-  }
-  if (rightBaseColumnRef.value) {
-    baseColumnsObserver.observe(rightBaseColumnRef.value);
-  }
-  updateBaseColumnHeights();
 };
 
 const formatCadenceUnit = (unit: string, interval: number): string => {
@@ -450,7 +371,7 @@ const resetQuickJournalAutosave = () => {
 
 const scheduleQuickJournalAutosave = () => {
   resetQuickJournalAutosave();
-  if (!hasSavedJournalCardState.value || !isJournalDirty.value || quickJournalPending.value) return;
+  if (!canSaveJournalDraft.value || !isJournalDirty.value || quickJournalPending.value) return;
   quickJournalAutosaveTimer = setTimeout(() => {
     void persistQuickJournal({
       text: summaryDraft.value,
@@ -557,15 +478,6 @@ const openJournalDetails = async () => {
   });
 };
 
-watch(
-  homeStoryLayoutKey,
-  () => {
-    syncInitialStoryDesktopColumn();
-    void reconnectBaseColumnsObserver();
-  },
-  { immediate: true }
-);
-
 async function handleResurfacingSeen(card: ResurfacingCardPayload) {
   if (markedSeenResurfacingCandidateKeys.has(card.candidateKey)) return;
   markedSeenResurfacingCandidateKeys.add(card.candidateKey);
@@ -596,12 +508,6 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload) {
 
 onBeforeUnmount(() => {
   resetQuickJournalAutosave();
-  if (baseColumnsUpdateFrame !== null) {
-    cancelAnimationFrame(baseColumnsUpdateFrame);
-    baseColumnsUpdateFrame = null;
-  }
-  baseColumnsObserver?.disconnect();
-  baseColumnsObserver = null;
 });
 
 const openStoryPhaseComposer = async () => {
@@ -784,7 +690,7 @@ const handleHabitDayOptimistic = () => {
         :style="desktopHomeGridStyle"
       >
         <div class="space-y-4">
-          <div ref="leftBaseColumnRef" class="space-y-4">
+          <div class="space-y-4">
             <HomeJournalCard
               :journal="homePayload.journal"
               :summary-draft="summaryDraft"
@@ -821,7 +727,7 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div class="space-y-4" :class="hasResurfacing ? 'w-full justify-self-end' : ''">
-          <div ref="rightBaseColumnRef" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
+          <div class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
             <HomeResurfacingCard
               v-if="homePayload.resurfacing"
               :card="homePayload.resurfacing"
