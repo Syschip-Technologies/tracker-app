@@ -24,7 +24,7 @@ const emit = defineEmits<{
   openDetails: [];
 }>();
 
-const { journalCardStatusColoringMode, journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
+const { journalCardTintStatusSeriesId, journalStatusSeries } = useUserPreferences();
 
 const savedButtonClass = computed(() => {
   return props.isSaving
@@ -36,14 +36,12 @@ const canSaveQuickEntry = computed(() => {
   return props.summaryDraft.trim().length > 0 || Object.keys(props.draftStatusSelections).length > 0;
 });
 
-const useStatusTint = computed(() => journalCardStatusColoringMode.value === 'tint' || journalCardStatusColoringMode.value === 'both');
 const activeStatusTint = computed(() => resolveJournalStatusTint({
   statusSeries: journalStatusSeries.value,
   statusSelections: props.draftStatusSelections,
   preferredSeriesId: journalCardTintStatusSeriesId.value
 }));
 const journalAccent = computed(() => {
-  if (!useStatusTint.value) return 'transparent';
   return activeStatusTint.value ? journalSwatchColorValue(activeStatusTint.value.swatch) : 'transparent';
 });
 

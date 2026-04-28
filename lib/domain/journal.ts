@@ -345,30 +345,40 @@ export const resolveJournalStatusTint = (value: {
     return null;
   }
 
-  const preferredSeries = value.preferredSeriesId
-    ? enabledSeries.find((series) => series.id === value.preferredSeriesId)
-    : null;
-  const series = preferredSeries ?? enabledSeries[0];
-  if (!series) {
-    return null;
-  }
-
   const metadata = normalizeJournalDayMetadata({
     color: value.color,
     statusSelections: value.statusSelections
   });
-  const option = series.options.find((item) => item.id === metadata.statusSelections[series.id]);
-  if (!option) {
-    return null;
-  }
 
-  return {
-    seriesId: series.id,
-    seriesLabel: series.label,
-    optionId: option.id,
-    optionLabel: option.label,
-    swatch: option.swatch
+  const resolveFromSeries = (series: JournalStatusSeries) => {
+    const selectedOptionId = metadata.statusSelections[series.id];
+    if (!selectedOptionId) {
+      return null;
+    }
+
+    const option = series.options.find((item) => item.id === selectedOptionId);
+    if (!option) {
+      return null;
+    }
+
+    return {
+      seriesId: series.id,
+      seriesLabel: series.label,
+      optionId: option.id,
+      optionLabel: option.label,
+      swatch: option.swatch
+    };
   };
+
+  const preferredSeries = value.preferredSeriesId
+    ? enabledSeries.find((series) => series.id === value.preferredSeriesId)
+    : null;
+
+  return (
+    (preferredSeries ? resolveFromSeries(preferredSeries) : null)
+    ?? enabledSeries.map(resolveFromSeries).find((entry) => entry !== null)
+    ?? null
+  );
 };
 
 export type JournalMetadataItem = {
