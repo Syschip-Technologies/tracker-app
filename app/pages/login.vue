@@ -34,6 +34,10 @@ watch(authBootstrapReady, (ready) => {
 }, { immediate: true });
 
 const activeTab = ref(0);
+const tabButtonClass = (index: number) => [
+  'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
+  activeTab.value === index ? 'app-selected-soft-surface' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
+];
 
 watchEffect(() => {
   if (route.query.tab === 'signup') {
@@ -258,7 +262,7 @@ const handleForgotPassword = async () => {
 
   // Get the current email from the form state
   let email = currentEmail.value?.trim() || '';
-  
+
   // If currentEmail is empty, try to get from form instance
   if (!email && signInForm.value?.state) {
     const formState = signInForm.value.state as Record<string, unknown>;
@@ -471,12 +475,7 @@ async function tryDemo() {
             <button
               v-for="(tab, index) in tabs"
               :key="index"
-              :class="[
-                'flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200',
-                activeTab === index
-                  ? 'bg-[color:var(--app-soft-primary-bg)] text-[color:var(--app-soft-primary-text)] shadow-none'
-                  : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
-              ]"
+              :class="tabButtonClass(index)"
               @click="activeTab = index"
             >
               {{ tab.label }}

@@ -26,8 +26,8 @@ const displayLabel = computed(() => {
   return value ? value.toLocaleUpperCase() : value;
 });
 
-const compactHistory = computed(() => props.items.length < 10);
-const MAX_BARS = 10;
+const compactHistory = computed(() => props.items.length < 7);
+const MAX_BARS = 7;
 
 const barItems = computed(() => {
   if (props.variant !== 'bars') return [];
@@ -91,9 +91,9 @@ function barTrackClassFor(_item: HabitHistoryItem) {
 
 function barFillClassFor(item: HabitHistoryItem) {
   const tone = item.isCurrent ? item.progress.ring.tone : item.tone;
-  if (tone === 'success') return 'bg-[color:var(--habit-state-success-fill)]';
-  if (tone === 'warning') return 'bg-[color:var(--habit-state-warning-fill)]';
-  if (tone === 'error') return 'bg-[color:var(--habit-state-error-fill)]';
+  if (tone === 'success') return 'bg-[color:var(--habit-history-fill-success)]';
+  if (tone === 'warning') return 'bg-[color:var(--habit-history-fill-warning)]';
+  if (tone === 'error') return 'bg-[color:var(--habit-history-fill-error)]';
   // No neutral fill: render neutral/inactive as empty slots.
   return 'bg-transparent';
 }
@@ -142,7 +142,7 @@ function currentBarOutlineClassFor(item: HabitHistoryItem) {
   const markerKey = props.selectedKey || props.items.find((candidate) => candidate.isCurrent)?.key || null;
   if (!markerKey || item.key !== markerKey) return '';
   // Marker should match the filled bar height (this class is applied to the fill element).
-  return 'border border-[2px] border-primary/70 dark:border-primary';
+  return 'border-[1.5px] border-primary/70';
 }
 
 function selectItem(key: string) {
@@ -165,7 +165,7 @@ function selectItem(key: string) {
 
       <div
         v-if="variant === 'bars'"
-        class="grid min-w-0 grid-cols-10 items-end gap-px"
+        class="grid min-w-0 grid-cols-7 items-end gap-px"
       >
         <template v-for="(item, idx) in barSlots" :key="item?.key ?? `empty-${idx}`">
           <div v-if="!item" aria-hidden="true" class="h-8 w-full" />

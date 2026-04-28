@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import HabitChartModal from '~/components/habits/HabitChartModal.vue';
-import HabitDayModal from '~/components/habits/HabitDayModal.vue';
-import DeleteHabitConfirmModal from '~/components/habits/DeleteHabitConfirmModal.vue';
+import { useTodayKeyState } from '#imports';
+import { defineAsyncComponent } from 'vue';
 import type {
   HabitCardSummary,
   HabitProgressLayout,
@@ -17,21 +16,25 @@ import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHa
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
 import { formatTimeSecondsSmart, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
-import { todayKey as makeTodayKey } from '~/utils/dates';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
 
+const HabitChartModal = defineAsyncComponent(() => import('~/components/habits/HabitChartModal.vue'));
+const HabitDayModal = defineAsyncComponent(() => import('~/components/habits/HabitDayModal.vue'));
+const DeleteHabitConfirmModal = defineAsyncComponent(() => import('~/components/habits/DeleteHabitConfirmModal.vue'));
+
 const habitsApi = useHabitsApi();
-const { items: habits, loading: habitsLoading } = habitsApi;
+const { items: habits } = habitsApi;
 const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
-const { ensureLoaded: ensureHabitChartCacheLoaded } = useHabitChartCache();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
+const { isDemoMode } = useDemoMode();
 
 const { habitsShowHistoryFooter, habitsSectionCollapse, habitsShowStreakPill, habitsUsePartialFill, weekStartsOn } = useUserPreferences();
 
-const todayKey = computed(() => makeTodayKey());
+const todayKey = useTodayKeyState();
+const { status: habitsPageStatus } = useHabitsPageData(todayKey.value, weekStartsOn);
 
 const modalOpen = ref(false);
 const modalHabit = ref<Habit | null>(null);
@@ -41,9 +44,6 @@ const chartHabit = ref<Habit | null>(null);
 const deleteConfirmOpen = ref(false);
 const deleteConfirmHabit = ref<Habit | null>(null);
 const deletingId = ref<string | null>(null);
-const pageMounted = ref(false);
-const bootstrapped = ref(false);
-const initialEntriesReady = ref(false);
 const dueTodaySectionEl = ref<HTMLElement | null>(null);
 const inProgressSectionEl = ref<HTMLElement | null>(null);
 const completedSectionEl = ref<HTMLElement | null>(null);
@@ -59,45 +59,15 @@ const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractio
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
-const activeHabitIds = computed(() => activeHabits.value.map((habit) => habit.id));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
   Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
-);
-
-// Prime chart meta/config cache in the background so opening the default 3M chart
-// is instant once entries are loaded.
-const chartCachePrefetched = useState<Record<string, boolean>>('habits.chart.prefetched', () => ({}));
-watch(
-  () => activeHabitIds.value.join('|'),
-  () => {
-    if (!import.meta.client) return;
-    const ids = activeHabitIds.value;
-    if (!ids.length) return;
-    const missing = ids.filter((id) => !chartCachePrefetched.value[id]);
-    if (!missing.length) return;
-    chartCachePrefetched.value = {
-      ...chartCachePrefetched.value,
-      ...Object.fromEntries(missing.map((id) => [id, true]))
-    };
-    void (async () => {
-      const batchSize = 8;
-      for (let i = 0; i < missing.length; i += batchSize) {
-        const slice = missing.slice(i, i + batchSize);
-        await Promise.allSettled(slice.map((id) => ensureHabitChartCacheLoaded(id)));
-      }
-    })();
-  },
-  { immediate: true }
 );
 
 const periodOptions = computed(() => ({ weekStartsOn: weekStartsOn.value }));
 const entryPreloadRequests = computed(() =>
   buildHabitEntryPreloadRequests(activeHabits.value, todayKey.value, weekStartsOn.value)
 );
-const entriesPrimedForHabits = computed(() => {
-  if (!activeHabitIds.value.length) return true;
-  return areRangesLoaded(entryPreloadRequests.value);
-});
+const entriesReadyForView = computed(() => areRangesLoaded(entryPreloadRequests.value));
 
 const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
   const next: Record<string, HabitEntry[]> = {};
@@ -108,9 +78,10 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
 });
 
 const loading = computed(() => {
-  if (!pageMounted.value) return true;
-  if (!bootstrapped.value) return true;
-  return !initialEntriesReady.value;
+  if (habitsPageStatus.value === 'pending' && activeHabits.value.length === 0) return true;
+  if (!activeHabits.value.length) return false;
+  if (isDemoMode.value) return false;
+  return !entriesReadyForView.value;
 });
 
 const confirmDeleting = computed(() => {
@@ -119,7 +90,9 @@ const confirmDeleting = computed(() => {
 });
 
 const skeletonCards = Array.from({ length: 6 }, (_, index) => index);
+const HABIT_HISTORY_VISIBLE_BARS = 7;
 const MAX_EXPLICIT_LOGGED_DOTS = 18;
+const habitCardGridClass = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-8 xl:gap-9';
 
 function parseDateKey(dateKey: string): Date {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
@@ -671,7 +644,6 @@ function markerVisualForDay(
   let overFill = 0;
   let tone: HabitCardTone = 'neutral';
   const isPastDay = dateKey < todayKey.value;
-  const isTodayDay = dateKey === todayKey.value;
   const outcomeCollapsed = decision.successDecided || decision.failureDecided;
 
   if (!isInactive && !isFuture) {
@@ -742,10 +714,8 @@ function markerVisualForDay(
 
     const noProgressOrFill = actual <= 0 && fill <= 0;
     if (outcomeCollapsed && noProgressOrFill) {
-      if (isPastDay) {
+      if (isPastDay || dateKey === todayKey.value) {
         tone = periodVisualTone;
-      } else if (isTodayDay) {
-        tone = 'neutral';
       }
     }
   }
@@ -813,6 +783,18 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
     if (dateKey < habit.startDate) continue;
     if (habit.endDate && dateKey > habit.endDate) continue;
     const status = getHabitPeriodStatus(habit, entries, dateKey, periodOptions.value);
+    const decision = getPeriodDecisionState(habit, status);
+    const visualTone = getHabitPeriodVisualState(habit, entries, dateKey, todayKey.value, periodOptions.value).color;
+    const progress = progressDisplayForPeriod(
+      habit,
+      status.actual,
+      status.required,
+      status.start,
+      status.end,
+      decision,
+      status.hasReports,
+      visualTone
+    );
     const marker = markerVisualForDay(habit, dateKey, status);
     const isCurrent = marker.isToday;
     const tone = marker.tone;
@@ -827,7 +809,7 @@ function buildSingleDayHistory(habit: Habit): HabitHistoryItem[] {
       tooltipDetail: tooltip.detail,
       tone,
       actualValue: status.actual,
-      progress: progressDisplayForDate(habit, dateKey),
+      progress,
       isCurrent,
       isUndecided: isCurrent && currentDecision.undecided,
       isPassed: tone === 'success',
@@ -866,6 +848,17 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     const status = getHabitPeriodStatus(habit, entries, bounds.end, periodOptions.value);
     const visual = getHabitPeriodStackState(habit, entries, bounds.end, todayKey.value, periodOptions.value);
     const tone = visual?.color || 'neutral';
+    const decision = getPeriodDecisionState(habit, status);
+    const progress = progressDisplayForPeriod(
+      habit,
+      status.actual,
+      status.required,
+      bounds.start,
+      bounds.end,
+      decision,
+      status.hasReports,
+      tone
+    );
     const tooltip = historySummaryForPeriod(habit, bounds.start, bounds.end, status.actual, status.required);
 
     items.push({
@@ -875,7 +868,7 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
       tooltipDetail: tooltip.detail,
       tone,
       actualValue: status.actual,
-      progress: progressDisplayForDate(habit, bounds.end),
+      progress,
       isCurrent: false,
       isPassed: tone === 'success',
       isInactive: false
@@ -894,7 +887,16 @@ function buildMultiDayHistory(habit: Habit, entries: HabitEntry[]): HabitHistory
     tooltipDetail: currentTooltip.detail,
     tone: currentVisualTone,
     actualValue: currentStatus.actual,
-    progress: progressDisplayForDate(habit, todayKey.value),
+    progress: progressDisplayForPeriod(
+      habit,
+      currentStatus.actual,
+      currentStatus.required,
+      currentStatus.start,
+      currentStatus.end,
+      currentDecision,
+      currentStatus.hasReports,
+      currentVisualTone
+    ),
     isCurrent: true,
     isUndecided: currentDecision.undecided,
     isPassed: currentDecision.successDecided
@@ -1006,14 +1008,6 @@ function progressDisplayForPeriod(
   };
 }
 
-function progressDisplayForDate(habit: Habit, referenceDate: string): HabitProgressDisplay {
-  const entries = entriesByHabit.value[habit.id] || [];
-  const status = getHabitPeriodStatus(habit, entries, referenceDate, periodOptions.value);
-  const decision = getPeriodDecisionState(habit, status);
-  const visualTone = getHabitPeriodVisualState(habit, entries, referenceDate, todayKey.value, periodOptions.value).color;
-  return progressDisplayForPeriod(habit, status.actual, status.required, status.start, status.end, decision, status.hasReports, visualTone);
-}
-
 function buildHabitCard(habit: Habit): HabitCardSummary {
   const entries = entriesByHabit.value[habit.id] || [];
   const currentStatus = getHabitPeriodStatus(habit, entries, todayKey.value, periodOptions.value);
@@ -1030,7 +1024,7 @@ function buildHabitCard(habit: Habit): HabitCardSummary {
     currentVisualTone
   );
   const classification = getHomeHabitStatusSummary(habit, entries, todayKey.value, periodOptions.value);
-  const historyItems = buildHistory(habit, entries);
+  const historyItems = buildHistory(habit, entries).slice(-HABIT_HISTORY_VISIBLE_BARS);
   const historyEmpty = historyItems.length === 1 && !!historyItems[0]?.isUndecided;
   const historySuccessCount = historyItems.filter((item) => item.tone === 'success').length;
   const historyVisibleCount = historyItems.length;
@@ -1081,7 +1075,7 @@ const sectionCards = computed(() => ([
   { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, cards: inProgressCards.value },
   { key: 'completed' as const, title: 'Completed', tone: 'success' as const, cards: completedCards.value },
   { key: 'behind' as const, title: 'Behind', tone: 'error' as const, cards: behindCards.value }
-]).filter((section) => section.cards.length));
+]).filter((section) => Array.isArray(section.cards) && section.cards.length > 0));
 const bannerPills = computed(() => ([
   { key: 'due-today' as const, title: 'Due today', tone: 'warning' as const, count: dueTodayCards.value.length },
   { key: 'in-progress' as const, title: 'In Progress', tone: 'neutral' as const, count: inProgressCards.value.length },
@@ -1151,39 +1145,13 @@ function sectionAccentClass(tone: HabitCardTone): string {
 }
 
 watch(
-  () => entryPreloadRequests.value.map((request) => request.key).join('|'),
-  async () => {
+  () => [entryPreloadRequests.value.map((request) => request.key).join('|'), habitsPageStatus.value] as const,
+  async ([, status]) => {
+    if (isDemoMode.value) return;
+    if (status === 'pending') return;
     const requests = entryPreloadRequests.value;
     if (!requests.length) return;
     await Promise.all(requests.map((request) => fetchEntries(request.ids, { from: request.from, to: request.to })));
-  },
-  { immediate: true }
-);
-
-onMounted(async () => {
-  pageMounted.value = true;
-  const hasCachedHabits = activeHabits.value.length > 0;
-  if (hasCachedHabits) bootstrapped.value = true;
-  if (!hasCachedHabits) initialEntriesReady.value = true;
-
-  const refreshPromise = habitsApi.refresh({ silent: hasCachedHabits });
-  if (!hasCachedHabits) {
-    await refreshPromise;
-    bootstrapped.value = true;
-    return;
-  }
-
-  void refreshPromise;
-});
-
-watch(
-  () => [habitsLoading.value, entriesPrimedForHabits.value, activeHabits.value.length] as const,
-  ([isHabitsLoading, entriesPrimed, habitCount]) => {
-    if (!bootstrapped.value && !isHabitsLoading) bootstrapped.value = true;
-    if (activeHabits.value.length === 0 && !isHabitsLoading) bootstrapped.value = true;
-    if (!initialEntriesReady.value && !isHabitsLoading && (habitCount === 0 || entriesPrimed)) {
-      initialEntriesReady.value = true;
-    }
   },
   { immediate: true }
 );
@@ -1267,11 +1235,11 @@ function handleSaved() {
 <template>
   <section>
     <div class="space-y-6">
-      <div v-if="loading" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+      <div v-if="loading" :class="habitCardGridClass">
         <USkeleton
           v-for="index in skeletonCards"
           :key="index"
-          class="app-skeleton app-skeleton-card h-[18rem] w-full rounded-2xl"
+          class="app-skeleton app-skeleton-card h-[19rem] w-full rounded-2xl"
         />
       </div>
 
@@ -1375,7 +1343,7 @@ function handleSaved() {
                   <div
                     v-else
                     class="grid items-center"
-                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots.length, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
+                    :style="{ gridTemplateColumns: `repeat(${Math.max(loggedTodayDots?.length || 0, 1)}, minmax(0, 1fr))`, columnGap: 'clamp(0.45rem, 0.95vw, 0.9rem)' }"
                   >
                     <div
                       v-for="(filled, idx) in loggedTodayDots"
@@ -1395,7 +1363,7 @@ function handleSaved() {
         </div>
 
         <template v-if="!sectionEnabled">
-          <div class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+          <div :class="habitCardGridClass">
             <HabitSummaryCard
               v-for="card in flatCards"
               :key="card.habit.id"
@@ -1434,7 +1402,7 @@ function handleSaved() {
                   class="inline-flex items-center justify-center rounded-full text-sm font-semibold tabular-nums py-1.5 min-w-[1.75rem] leading-none"
                   :class="sectionAccentClass(section.tone)"
                 >
-                  {{ section.cards.length }}
+                  {{ section.cards?.length || 0 }}
                 </span>
                 <span
                   class="inline-flex size-7 items-center justify-center rounded-full border border-default/60 bg-[var(--ui-bg)] text-muted transition-transform duration-200"
@@ -1445,9 +1413,9 @@ function handleSaved() {
               </button>
             </div>
 
-            <div v-if="isSectionExpanded(section.key)" class="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3 xl:gap-8">
+            <div v-if="isSectionExpanded(section.key)" :class="habitCardGridClass">
               <HabitSummaryCard
-                v-for="card in section.cards"
+                v-for="card in section.cards || []"
                 :key="card.habit.id"
                 :summary="card"
                 :show-history-footer="habitsShowHistoryFooter"
@@ -1467,6 +1435,7 @@ function handleSaved() {
 
     <ClientOnly>
       <DeleteHabitConfirmModal
+        v-if="deleteConfirmOpen || !!deleteConfirmHabit"
         v-model:open="deleteConfirmOpen"
         :habit="deleteConfirmHabit"
         :loading="confirmDeleting"
@@ -1474,6 +1443,7 @@ function handleSaved() {
       />
 
       <HabitDayModal
+        v-if="modalOpen && !!modalHabit && !!modalDate"
         v-model:open="modalOpen"
         :habit="modalHabit"
         :date="modalDate"
@@ -1481,6 +1451,7 @@ function handleSaved() {
       />
 
       <HabitChartModal
+        v-if="chartOpen && !!chartHabit"
         v-model:open="chartOpen"
         :habit="chartHabit"
       />

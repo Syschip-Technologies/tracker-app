@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayKeyState } from '#imports';
 import { ref, computed, watch, watchEffect, nextTick } from 'vue';
 import { z } from 'zod';
 import { habitCountPresetCatalog, habitMeasuredUnitCatalog } from '~~/lib/domain/habits';
@@ -22,6 +23,7 @@ const multilineTooltipUi = {
   content: 'z-[200] h-auto items-start py-2',
   text: 'whitespace-normal'
 };
+const todayDateKey = useTodayKeyState();
 
 const hydrateFromHabit = (habit: any) => {
   if (!habit) return;
@@ -30,7 +32,7 @@ const hydrateFromHabit = (habit: any) => {
 
   title.value = habit.title || '';
   description.value = habit.description || '';
-  startDate.value = habit.startDate || todayKey();
+  startDate.value = habit.startDate || todayDateKey.value;
   endDate.value = habit.endDate ?? null;
   missedEntryMode.value = habit.missedEntryMode || 'neutral';
 
@@ -226,8 +228,9 @@ const customCountLabel = ref(false);
 const customCountSingular = ref('');
 const customCountPlural = ref('');
 const missedEntryMode = ref<'neutral' | 'not-done'>('neutral');
-const startDate = ref(todayKey());
+const startDate = ref(todayDateKey.value);
 const endDate = ref<string | null>(null);
+const habitsApi = useHabitsApi();
 const { addHabit: persistHabit, updateHabit } = useHabitsManager();
 
 const endDateModel = computed<string>({
@@ -833,6 +836,19 @@ const getErrorMessage = (error: any) => {
 const isDuplicateTitleError = (error: any) =>
   getErrorStatus(error) === 409 && /already exists/i.test(getErrorMessage(error));
 
+const normalizeHabitTitle = (value: string) => value.trim().toLocaleLowerCase();
+
+const hasLocalDuplicateTitle = (candidateTitle: string) => {
+  const normalizedCandidate = normalizeHabitTitle(candidateTitle);
+  if (!normalizedCandidate) return false;
+  const currentHabitId = isEditMode.value ? initialHabit.value?.id ?? null : null;
+
+  return (habitsApi.items.value || []).some((habit) => {
+    if (currentHabitId && habit.id === currentHabitId) return false;
+    return normalizeHabitTitle(habit.title || '') === normalizedCandidate;
+  });
+};
+
 		const handleSave = async () => {
 		  if (saving.value) return;
       duplicateTitleError.value = null;
@@ -934,22 +950,33 @@ const isDuplicateTitleError = (error: any) =>
     return;
   }
 
-	  const isEditing = isEditMode.value && !!initialHabit.value;
+  const isEditing = isEditMode.value && !!initialHabit.value;
 	  const original = initialHabit.value;
 	  const habitId = original?.id;
 	  const applyScopeValue = configChangeRequiresScope.value ? applyScope.value : 'future';
 
+    if (hasLocalDuplicateTitle(parsed.data.title)) {
+      duplicateTitleError.value = 'A habit with this name already exists.';
+      focusedField.value = 'title';
+      saving.value = false;
+      return;
+    }
+
     try {
       if (isEditing && habitId) {
         await updateHabit(habitId, parsed.data, { applyScope: applyScopeValue, original });
+        close();
+        resetForm();
       } else {
-        await persistHabit(parsed.data);
+        const createRequest = persistHabit(parsed.data);
+        close();
+        resetForm();
+        saving.value = false;
+        await createRequest;
       }
-      close();
-      resetForm();
     } catch (e: any) {
       console.error('[AddHabit] save failed', e);
-      if (isDuplicateTitleError(e)) {
+      if (isEditing && isDuplicateTitleError(e)) {
         duplicateTitleError.value = 'A habit with this name already exists.';
         focusedField.value = 'title';
         return;
@@ -987,7 +1014,7 @@ const isDuplicateTitleError = (error: any) =>
   customCountSingular.value = '';
   customCountPlural.value = '';
   missedEntryMode.value = 'neutral';
-  startDate.value = todayKey();
+  startDate.value = todayDateKey.value;
 	  endDate.value = null;
 	  applyScope.value = 'future';
 	  initialHabit.value = null;
@@ -1013,9 +1040,22 @@ const isDuplicateTitleError = (error: any) =>
         <div class="space-y-4 tracking-tight">
           <!-- Header -->
           <div>
-            <h2 class="text-xl font-semibold tracking-tight text-default">
-              {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
-            </h2>
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="text-xl font-semibold tracking-tight text-default">
+                {{ isEditMode ? 'Edit Habit' : 'New Habit' }}
+              </h2>
+              <UButton
+                type="button"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                square
+                icon="i-lucide-x"
+                aria-label="Close habit modal"
+                :disabled="saving"
+                @click="close"
+              />
+            </div>
             <div class="mt-2 border-b border-default/60" />
           </div>
 
@@ -1093,6 +1133,7 @@ const isDuplicateTitleError = (error: any) =>
 	                  <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap whitespace-nowrap w-full">
                         <UFieldGroup v-if="showBinaryPolarity" size="md" class="w-auto min-w-0 shrink-0">
                           <UButton
+                            type="button"
                             :color="binaryPolarity === 'do' ? 'primary' : 'neutral'"
                             :variant="binaryPolarity === 'do' ? 'subtle' : 'outline'"
                             label="Do"
@@ -1100,6 +1141,7 @@ const isDuplicateTitleError = (error: any) =>
                             @click="binaryPolarity = 'do'"
                           />
                           <UButton
+                            type="button"
                             :color="binaryPolarity === 'avoid' ? 'primary' : 'neutral'"
                             :variant="binaryPolarity === 'avoid' ? 'subtle' : 'outline'"
                             label="Avoid"
@@ -1392,6 +1434,7 @@ const isDuplicateTitleError = (error: any) =>
             <UCollapsible class="flex flex-col gap-2">
               <template #default="{ open }">
                 <UButton
+                  type="button"
                   color="neutral"
                   variant="ghost"
                   size="xs"
@@ -1452,8 +1495,8 @@ const isDuplicateTitleError = (error: any) =>
 
             <!-- Actions -->
             <div class="flex justify-end gap-3 pt-6 border-t border-default/40">
-              <UButton color="neutral" variant="outline" size="md" class="app-soft-secondary-action" :disabled="saving" @click="close">Cancel</UButton>
               <UButton
+                type="button"
                 color="neutral"
                 variant="outline"
                 size="md"
@@ -1461,7 +1504,7 @@ const isDuplicateTitleError = (error: any) =>
                 :disabled="saving"
                 :aria-disabled="!canSave"
                 :class="!canSave ? 'app-soft-primary-action opacity-70 cursor-not-allowed' : 'app-soft-primary-action'"
-                @click="handleSave"
+                @click.prevent="handleSave"
               >
                 {{ primaryButtonLabel }}
               </UButton>

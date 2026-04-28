@@ -57,18 +57,52 @@ const formatter = new Intl.DateTimeFormat('en-US', {
   year: 'numeric'
 });
 
+const parseSearchResultDate = (raw: string | null | undefined): Date | null => {
+  const normalized = typeof raw === 'string' ? raw.trim() : '';
+  if (!normalized) return null;
+
+  const dateKeyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
+  if (dateKeyMatch) {
+    const year = Number.parseInt(dateKeyMatch[1], 10);
+    const month = Number.parseInt(dateKeyMatch[2], 10) - 1;
+    const day = Number.parseInt(dateKeyMatch[3], 10);
+    const localDate = new Date(year, month, day);
+    if (
+      localDate.getFullYear() === year
+      && localDate.getMonth() === month
+      && localDate.getDate() === day
+    ) {
+      return localDate;
+    }
+    return null;
+  }
+
+  const fallback = new Date(normalized);
+  return Number.isNaN(fallback.getTime()) ? null : fallback;
+};
+
 const formatDate = (date: string) => {
-  const safeDate = new Date(`${date}T00:00:00`);
-  return formatter.format(safeDate);
+  const parsed = parseSearchResultDate(date);
+  if (!parsed) {
+    const fallbackLabel = date.trim();
+    return fallbackLabel || 'Unknown date';
+  }
+  return formatter.format(parsed);
 };
 
 const decoratedResults = computed(() =>
   results.value.map((result) => {
     const snippetSegments = parseJournalSnippetSegments(result);
+    const matchedTagIdSet = new Set(result.matchedTagIds ?? []);
+    const tags = (result.tags ?? []).map((tag) => ({
+      ...tag,
+      match: matchedTagIdSet.has(tag.id)
+    }));
     return {
       ...result,
       snippetSegments,
-      matchCount: countJournalSnippetMatches(snippetSegments)
+      matchCount: countJournalSnippetMatches(snippetSegments),
+      tags
     };
   })
 	);
@@ -85,7 +119,14 @@ const handleSelect = (date: string) => {
   <UModal
     v-model:open="open"
     :close="false"
-    :ui="{ content: 'border-0 ring-0 shadow-none' }"
+    title="Search entries"
+    description="Search saved journal entries by keyword."
+    :ui="{
+      content: 'app-modal-content z-[85] w-[calc(100vw-2rem)] max-w-xl',
+      header: 'sr-only',
+      title: 'sr-only',
+      description: 'sr-only'
+    }"
   >
     <template #body>
       <div class="flex h-[520px] flex-col">
@@ -159,6 +200,18 @@ const handleSelect = (date: string) => {
                       <template v-else>{{ segment.text }}</template>
                     </template>
                   </p>
+                  <div v-if="result.tags.length" class="mt-2 flex flex-wrap gap-1.5">
+                    <span
+                      v-for="tag in result.tags"
+                      :key="`${result.date}-${tag.id}`"
+                      class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none"
+                      :class="tag.match
+                        ? 'border-primary/40 bg-primary/15 text-default'
+                        : 'border-default/70 bg-default/50 text-muted'"
+                    >
+                      #{{ tag.label }}
+                    </span>
+                  </div>
                 </button>
               </div>
             </div>

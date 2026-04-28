@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTodayDateParts, useTodayKeyState } from '#imports';
 import type { StoryEvent, StoryPhase, StoryPlan } from '~~/lib/domain/story';
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 
@@ -21,10 +22,11 @@ const emit = defineEmits<{
   'edit-plan': [id: string];
 }>();
 
-const currentYear = new Date().getFullYear();
+const todayParts = useTodayDateParts();
+const currentYear = computed(() => todayParts.value.year);
 const activeTab = ref<'this-year' | 'phases' | 'events'>('this-year');
 const eventsMode = ref<'events' | 'plans'>('events');
-const todayDateKey = computed(() => todayKey());
+const todayDateKey = useTodayKeyState();
 
 const { storyBirthDate, storyExpectedLifespanYears, storyShowStats } = useUserPreferences();
 const numberFormatter = new Intl.NumberFormat();
@@ -109,8 +111,8 @@ const phasesSorted = computed(() => {
 });
 
 const phasesThisYear = computed(() => {
-  const yearStart = `${currentYear}-01-01`;
-  const yearEnd = `${currentYear}-12-31`;
+  const yearStart = `${currentYear.value}-01-01`;
+  const yearEnd = `${currentYear.value}-12-31`;
   return phasesSorted.value.filter((p) => {
     const end = p.endDate ?? p.startDate;
     return p.startDate <= yearEnd && end >= yearStart;
@@ -119,7 +121,7 @@ const phasesThisYear = computed(() => {
 
 const eventsThisYear = computed(() => {
   return [...(props.events ?? [])]
-    .filter((e) => e.eventDate.startsWith(String(currentYear)))
+    .filter((e) => e.eventDate.startsWith(String(currentYear.value)))
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
 });
 
@@ -182,7 +184,7 @@ const safeColorVar = (key: string | null | undefined) => {
 };
 const phaseChipStyle = (phase: StoryPhase) => ({ backgroundColor: `var(${safeColorVar(phase.colorKey)})` });
 
-const segmentActiveClass = 'bg-[color:var(--ui-selected-soft-bg)] text-[color:var(--ui-selected-soft-text)] shadow-[var(--ui-selected-soft-shadow)]';
+const segmentActiveClass = 'app-selected-soft-surface';
 const segmentInactiveClass =
   'bg-default/70 text-muted hover:text-default hover:bg-default/90 ' +
   'dark:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_55%,transparent)] ' +
@@ -199,7 +201,7 @@ const segmentInactiveClass =
         <button
           ref="yearTabEl"
           type="button"
-          class="rounded-l-full rounded-r-none relative inline-flex h-8 items-center justify-center px-3 text-sm font-medium leading-none tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60 after:content-[''] after:absolute after:top-0 after:bottom-0 after:right-0 after:w-px after:bg-default/70 dark:after:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
+          class="rounded-l-full rounded-r-none relative inline-flex h-8 items-center justify-center border border-transparent px-3 text-sm font-medium leading-none tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60 after:content-[''] after:absolute after:top-0 after:bottom-0 after:right-0 after:w-px after:bg-default/70 dark:after:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
           :class="activeTab === 'this-year' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'this-year'"
@@ -209,7 +211,7 @@ const segmentInactiveClass =
         <button
           ref="phasesTabEl"
           type="button"
-          class="rounded-none relative inline-flex h-8 items-center justify-center px-3 text-sm font-medium leading-none tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60 after:content-[''] after:absolute after:top-0 after:bottom-0 after:right-0 after:w-px after:bg-default/70 dark:after:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
+          class="rounded-none relative inline-flex h-8 items-center justify-center border border-transparent px-3 text-sm font-medium leading-none tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60 after:content-[''] after:absolute after:top-0 after:bottom-0 after:right-0 after:w-px after:bg-default/70 dark:after:bg-[color-mix(in_srgb,var(--ui-color-neutral-700)_70%,transparent)]"
           :class="activeTab === 'phases' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'phases'"
@@ -219,7 +221,7 @@ const segmentInactiveClass =
         <button
           ref="eventsTabEl"
           type="button"
-          class="rounded-r-full rounded-l-none inline-flex h-8 items-center justify-center px-3 text-sm font-medium leading-none tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
+          class="rounded-r-full rounded-l-none inline-flex h-8 items-center justify-center border border-transparent px-3 text-sm font-medium leading-none tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary/60"
           :class="activeTab === 'events' ? segmentActiveClass : segmentInactiveClass"
           :style="segmentWidthPx ? { width: segmentWidthPx + 'px' } : undefined"
           @click="activeTab = 'events'"
@@ -396,16 +398,16 @@ const segmentInactiveClass =
           <div class="inline-flex rounded-full bg-muted/40 p-0.5">
             <button
               type="button"
-              class="h-7 rounded-full px-3 text-xs font-semibold transition-colors"
-              :class="eventsMode === 'events' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
+              class="h-7 rounded-full border border-transparent px-3 text-xs font-semibold transition-colors"
+              :class="eventsMode === 'events' ? 'app-selected-soft-surface' : 'text-muted hover:bg-default/65 hover:text-default'"
               @click="eventsMode = 'events'"
             >
               Memories
             </button>
             <button
               type="button"
-              class="h-7 rounded-full px-3 text-xs font-semibold transition-colors"
-              :class="eventsMode === 'plans' ? 'bg-default text-default shadow-sm' : 'text-muted hover:text-default'"
+              class="h-7 rounded-full border border-transparent px-3 text-xs font-semibold transition-colors"
+              :class="eventsMode === 'plans' ? 'app-selected-soft-surface' : 'text-muted hover:bg-default/65 hover:text-default'"
               @click="eventsMode = 'plans'"
             >
               Plans

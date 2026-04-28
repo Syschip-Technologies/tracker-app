@@ -16,6 +16,7 @@
     "gate:ui": "bash scripts/gate-ui"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.1",
     "@libsql/client": "^0.10.0",
     "@nuxt/eslint": "^1.9.0",
     "@nuxt/fonts": "^0.11.4",
@@ -29,6 +30,7 @@
     "@sentry/core": "^10.46.0",
     "@sentry/nuxt": "^10",
     "@vercel/blob": "^2.3.0",
+    "@vueuse/core": "^13.9.0",
     "aws4fetch": "^1.0.20",
     "drizzle-orm": "^0.44.7",
     "heic2any": "^0.0.4",
@@ -46,8 +48,10 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
     "@iconify-json/lucide": "^1.2.70",
     "@iconify-json/simple-icons": "^1.2.56",
+    "@iconify-json/solar": "^1.2.5",
     "@nuxt/eslint-config": "^1.9.0",
     "@playwright/test": "^1.57.0",
     "drizzle-kit": "^0.31.5",

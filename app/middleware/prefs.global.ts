@@ -1,3 +1,5 @@
+import { resolveNeutralPalette, resolveThemeMode } from '~~/lib/utils/themePreferences';
+
 const FONT_MAP: Record<string, string> = {
   'ibm-plex-sans': 'IBM Plex Sans',
   'outfit': 'Outfit',
@@ -43,18 +45,17 @@ export default defineNuxtRouteMiddleware(() => {
   const bodyKey = getCookieValue(cookieHeader, 'tracker-font-body');
   const titleKey = getCookieValue(cookieHeader, 'tracker-font-title');
   const neutral = getCookieValue(cookieHeader, 'tracker-neutral');
-  const resolvedMode = getCookieValue(cookieHeader, 'nuxt-color-mode');
+  const modeCookie = getCookieValue(cookieHeader, 'nuxt-color-mode');
+  const resolvedThemeCookie = getCookieValue(cookieHeader, 'tracker-theme-resolved');
   const radius = getCookieValue(cookieHeader, 'tracker-ui-radius');
 
   const htmlAttrs: Record<string, any> = {};
 
-  if (neutral) {
-    htmlAttrs['data-neutral'] = (
-      neutral === 'neutral' && resolvedMode !== 'dark'
-        ? 'slate'
-        : neutral
-    );
-  }
+  const resolvedTheme = resolveThemeMode(modeCookie, resolvedThemeCookie);
+  const normalizedNeutral = resolveNeutralPalette(neutral, resolvedTheme);
+
+  htmlAttrs.class = resolvedTheme === 'dark' ? 'dark' : undefined;
+  htmlAttrs['data-neutral'] = normalizedNeutral;
   htmlAttrs['data-app-view'] = routeViewFromPath(useRequestURL().pathname);
 
   const style: Record<string, string> = {};

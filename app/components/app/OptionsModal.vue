@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn } from '~~/lib/domain/userPreferences';
+import { useTodayKeyState } from '#imports';
+import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
+import { JOURNAL_MOOD_SERIES_ID, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
 
 const props = defineProps<{
   open: boolean;
@@ -58,8 +60,11 @@ const {
   titleFont,
   setTitleFont,
   neutralPalette,
-  tintJournalCards,
-  setTintJournalCards,
+  journalCardStatusColoringMode,
+  setJournalCardStatusColoringMode,
+  journalCardTintStatusSeriesId,
+  setJournalCardTintStatusSeriesId,
+  journalStatusSeries,
   setNeutralPalette,
   persistNow
 } = useUserPreferences();
@@ -94,15 +99,20 @@ const titleFontOptions = [
 
 // View-specific options moved to QuickViewOptions popover
 
+const commitOption = (apply: () => void) => {
+  apply();
+  void persistNow();
+};
+
 // Bridge USelect v-model to our preference setters to avoid update glitches
 const bodyFontModel = computed<BodyFont>({
   get: () => bodyFont.value as BodyFont,
-  set: (val) => setBodyFont(val)
+  set: (val) => commitOption(() => setBodyFont(val))
 });
 
 const titleFontModel = computed<TitleFont>({
   get: () => titleFont.value as TitleFont,
-  set: (val) => setTitleFont(val)
+  set: (val) => commitOption(() => setTitleFont(val))
 });
 
 const baseNeutralPaletteOptions = [
@@ -126,14 +136,55 @@ const neutralPaletteModel = computed({
   ),
   set: (val) => {
     if (effectiveTheme.value === 'light' && val === 'neutral') return;
-    setNeutralPalette(val as any);
+    commitOption(() => setNeutralPalette(val as any));
   }
 });
 
 const weekStartsOnModel = computed<WeekStartsOn>({
   get: () => weekStartsOn.value as WeekStartsOn,
-  set: (value) => setWeekStartsOn(value)
+  set: (value) => commitOption(() => setWeekStartsOn(value))
 });
+
+const journalCardStatusColoringOptions: Array<{ label: string; value: JournalCardStatusColoringMode }> = [
+  { label: 'Dots', value: 'dots' },
+  { label: 'Tint', value: 'tint' },
+  { label: 'Dots + Tint', value: 'both' },
+  { label: 'Neither', value: 'none' }
+];
+
+const journalCardStatusColoringModel = computed<JournalCardStatusColoringMode>({
+  get: () => journalCardStatusColoringMode.value as JournalCardStatusColoringMode,
+  set: (value) => commitOption(() => setJournalCardStatusColoringMode(value))
+});
+
+const journalCardUsesTint = computed(() => (
+  journalCardStatusColoringMode.value === 'tint'
+  || journalCardStatusColoringMode.value === 'both'
+));
+const enabledJournalStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
+const journalTintStatusOptions = computed(() => enabledJournalStatusSeries.value.map((series) => ({
+  label: series.label,
+  value: series.id
+})));
+const effectiveJournalTintStatusSeriesId = computed(() => {
+  const selected = journalCardTintStatusSeriesId.value;
+  if (selected && enabledJournalStatusSeries.value.some((series) => series.id === selected)) {
+    return selected;
+  }
+  return enabledJournalStatusSeries.value[0]?.id ?? JOURNAL_MOOD_SERIES_ID;
+});
+const journalTintStatusSeriesModel = computed<string>({
+  get: () => effectiveJournalTintStatusSeriesId.value,
+  set: (value) => commitOption(() => setJournalCardTintStatusSeriesId(value))
+});
+
+const commitTheme = (value: ThemePreference) => commitOption(() => setTheme(value));
+const commitMode = (value: ViewMode) => commitOption(() => setMode(value));
+const commitHabitsUsePartialFill = (value: boolean) => commitOption(() => setHabitsUsePartialFill(value));
+const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHabitsShowStreakPill(value));
+const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
+const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
+const commitStoryShowStats = (value: boolean) => commitOption(() => setStoryShowStats(value));
 
 const route = useRoute();
 
@@ -163,7 +214,7 @@ const openViewSection = (section: ViewSection) => {
   activeViewSection.value = section;
 };
 
-const todayKey = new Date().toISOString().slice(0, 10);
+const todayDateKey = useTodayKeyState();
 const isEditingStoryDob = ref(false);
 const isConfirmingStoryDob = ref(false);
 const storyDobDraft = ref<string>('');
@@ -196,7 +247,7 @@ const storyDobInvalid = computed(() => {
   if (!storyDobTouched.value) return false;
   const parsed = dateKeySchema.safeParse(storyDobDraft.value);
   if (!parsed.success) return true;
-  return storyDobDraft.value > todayKey;
+  return storyDobDraft.value > todayDateKey.value;
 });
 
 const validateStoryDobDraft = () => {
@@ -208,7 +259,7 @@ const validateStoryDobDraft = () => {
     storyDobError.value = 'Enter a valid date';
     return { ok: false as const };
   }
-  if (storyDobDraft.value > todayKey) {
+  if (storyDobDraft.value > todayDateKey.value) {
     storyDobError.value = 'Birth date cannot be in the future';
     return { ok: false as const };
   }
@@ -233,7 +284,7 @@ const confirmStoryDobEditor = () => {
   const validation = validateStoryDobDraft();
   if (!validation.ok) return;
 
-  setStoryBirthDate(storyDobDraft.value);
+  commitOption(() => setStoryBirthDate(storyDobDraft.value));
   isEditingStoryDob.value = false;
   isConfirmingStoryDob.value = false;
 };
@@ -345,7 +396,7 @@ const open = computed({
                       { label: 'Dark', value: 'dark' }
                     ]"
                     :ui="{ wrapper: 'flex gap-4' }"
-                    @update:model-value="(val) => setTheme(val as ThemePreference)"
+                    @update:model-value="(val) => commitTheme(val as ThemePreference)"
                   />
                 </div>
 
@@ -384,8 +435,8 @@ const open = computed({
               </div>
             </div>
 
-            <div v-else-if="activeSection === 'views'" class="space-y-5">
-              <div v-if="activeViewSection === 'journal'" class="space-y-4">
+            <div v-else-if="activeSection === 'views'">
+              <div v-if="activeViewSection === 'journal'" class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Default Scroll</label>
                   <URadioGroup
@@ -396,7 +447,7 @@ const open = computed({
                       { label: 'No Scroll', value: 'none' }
                     ]"
                     :ui="{ wrapper: 'flex gap-4' }"
-                    @update:model-value="(val) => setMode(val as ViewMode)"
+                    @update:model-value="(val) => commitMode(val as ViewMode)"
                   />
                 </div>
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
@@ -413,16 +464,35 @@ const open = computed({
                 </div>
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
-                    <label class="text-sm font-medium">Tint Journal Cards</label>
-                    <UTooltip text="When enabled, day cards use the Mood status color for a full-card tint background." :content="{ side: 'top' }">
+                    <label class="text-sm font-medium">Status Coloring</label>
+                    <UTooltip text="Choose whether journal cards show status dots, a status-based card tint, both, or neither." :content="{ side: 'top' }">
                       <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
                     </UTooltip>
                   </div>
-                  <USwitch
-                    :model-value="tintJournalCards"
-                    :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setTintJournalCards"
+                  <USelect
+                    v-model="journalCardStatusColoringModel"
+                    :items="journalCardStatusColoringOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-fit min-w-0"
                   />
+                </div>
+                <div v-if="journalCardUsesTint" class="grid grid-cols-[160px_1fr] items-center gap-4">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-sm font-medium">Tint Source</label>
+                    <UTooltip text="This status determines the tint color for journal cards on both Journal and Home." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <USelect
+                    v-if="journalTintStatusOptions.length > 0"
+                    v-model="journalTintStatusSeriesModel"
+                    :items="journalTintStatusOptions"
+                    value-key="value"
+                    label-key="label"
+                    class="w-fit min-w-0"
+                  />
+                  <span v-else class="text-sm text-muted">Enable a journal status to use card tinting.</span>
                 </div>
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <label class="text-sm font-medium">Statuses &amp; Tags</label>
@@ -441,7 +511,7 @@ const open = computed({
                 </div>
               </div>
 
-              <div v-else-if="activeViewSection === 'habits'" class="space-y-4">
+              <div v-else-if="activeViewSection === 'habits'" class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Partial Fill</label>
@@ -452,7 +522,7 @@ const open = computed({
                   <USwitch
                     :model-value="habitsUsePartialFill"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsUsePartialFill"
+                    @update:model-value="commitHabitsUsePartialFill"
                   />
                 </div>
 
@@ -466,7 +536,7 @@ const open = computed({
                   <USwitch
                     :model-value="habitsShowStreakPill"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsShowStreakPill"
+                    @update:model-value="commitHabitsShowStreakPill"
                   />
                 </div>
 
@@ -480,7 +550,7 @@ const open = computed({
                   <USwitch
                     :model-value="habitsShowHistoryFooter"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsShowHistoryFooter"
+                    @update:model-value="commitHabitsShowHistoryFooter"
                   />
                 </div>
 
@@ -494,12 +564,12 @@ const open = computed({
                   <USwitch
                     :model-value="habitsSectionCollapse"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setHabitsSectionCollapse"
+                    @update:model-value="commitHabitsSectionCollapse"
                   />
                 </div>
               </div>
 
-              <div v-else-if="activeViewSection === 'story'" class="space-y-4">
+              <div v-else-if="activeViewSection === 'story'" class="space-y-6">
                 <div class="grid grid-cols-[160px_1fr] items-center gap-4">
                   <div class="flex items-center gap-1.5">
                     <label class="text-sm font-medium">Life Progress</label>
@@ -510,7 +580,7 @@ const open = computed({
                   <USwitch
                     :model-value="storyShowStats"
                     :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
-                    @update:model-value="setStoryShowStats"
+                    @update:model-value="commitStoryShowStats"
                   />
                 </div>
               </div>

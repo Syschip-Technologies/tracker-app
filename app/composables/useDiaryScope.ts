@@ -17,9 +17,9 @@ const MONTH_LABELS = [
 ] as const;
 
 export function useJournalScope() {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+  const today = useTodayDateParts();
+  const currentYear = today.value.year;
+  const currentMonth = today.value.month;
 
   const {
     journalYear,
@@ -31,8 +31,10 @@ export function useJournalScope() {
   } = useUserPreferences();
 
   const availableYearsState = useState<number[]>('journal.scope.availableYears', () => [journalYear.value ?? currentYear]);
+  const contentLoadingState = useState<boolean>('journal.scope.contentLoading', () => true);
 
   const availableYears = computed(() => availableYearsState.value);
+  const contentLoading = computed(() => contentLoadingState.value);
   const monthOptions = MONTH_LABELS.map((label, index) => ({
     label,
     value: index + 1
@@ -60,7 +62,6 @@ export function useJournalScope() {
   });
 
   const setAvailableYears = (years: number[]) => {
-    const currentYear = now.getFullYear();
     // Provided range based on user data
     const provided = Array.from(new Set(years.filter((y) => y <= currentYear)));
     const earliestProvided = provided.length > 0 ? Math.min(...provided) : currentYear;
@@ -85,6 +86,7 @@ export function useJournalScope() {
   };
   const setShowMonths = (value: boolean) => { setJournalShowMonths(value); };
   const toggleShowMonths = () => { setJournalShowMonths(!showMonths.value); };
+  const setContentLoading = (value: boolean) => { contentLoadingState.value = value; };
 
   watch(year, (value) => {
     if (!availableYearsState.value.includes(value)) {
@@ -143,12 +145,14 @@ export function useJournalScope() {
     showMonths,
     monthOptions,
     availableYears,
+    contentLoading,
     setYear,
     setMonth,
     setShowMonths,
     toggleShowMonths,
     goPrevMonth,
     goNextMonth,
-    setAvailableYears
+    setAvailableYears,
+    setContentLoading
   };
 }
