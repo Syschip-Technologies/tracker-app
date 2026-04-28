@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HomeJournalCard as HomeJournalCardModel } from '~~/lib/domain/home';
 import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch } from '~~/lib/domain/journal';
-import { resolveJournalStatusTint } from '~~/lib/domain/journal';
+import { deriveLegacyColorFromStatusSelections } from '~~/lib/domain/journal';
 import { journalSelectedStyle, journalSwatchColorValue } from '~~/app/utils/journalUi';
 
 const props = defineProps<{
@@ -26,7 +26,6 @@ const emit = defineEmits<{
 
 const {
   journalCardStatusColoringMode,
-  journalCardTintStatusSeriesId,
   journalStatusSeries
 } = useUserPreferences();
 
@@ -41,41 +40,22 @@ const canSaveQuickEntry = computed(() => {
 });
 
 const useStatusTint = computed(() => journalCardStatusColoringMode.value === 'tint' || journalCardStatusColoringMode.value === 'both');
-const tintStatus = computed(() => resolveJournalStatusTint({
-  statusSeries: journalStatusSeries.value,
-  statusSelections: props.draftStatusSelections,
-  preferredSeriesId: journalCardTintStatusSeriesId.value
-}));
+const activeMoodColor = computed(() => deriveLegacyColorFromStatusSelections(props.draftStatusSelections));
 const journalAccent = computed(() => {
-  if (!useStatusTint.value || !tintStatus.value) return 'transparent';
-  return journalSwatchColorValue(tintStatus.value.swatch);
+  if (!useStatusTint.value) return 'transparent';
+  if (activeMoodColor.value === 'red') return 'var(--journal-red-bg)';
+  if (activeMoodColor.value === 'yellow') return 'var(--journal-amber-bg)';
+  if (activeMoodColor.value === 'green') return 'var(--journal-green-bg)';
+  return 'transparent';
 });
 
 const journalCardStyle = computed<Record<string, string>>(() => {
-  const hasAccent = journalAccent.value !== 'transparent';
-  const readableAccent = hasAccent
-    ? `color-mix(in srgb, ${journalAccent.value} var(--home-journal-card-tint-strength), transparent)`
-    : 'transparent';
-  const style: Record<string, string> = {
-    '--home-journal-accent': readableAccent,
-    '--home-card-accent': 'transparent',
-    '--home-card-accent-top-strength': '0%',
-    '--home-card-accent-bottom-strength': '0%',
-    '--home-journal-card-bg': 'var(--home-panel-bg)'
+  return {
+    '--home-journal-accent': journalAccent.value,
+    '--home-card-accent': journalAccent.value,
+    '--home-card-accent-top-strength': journalAccent.value === 'transparent' ? '0%' : '16%',
+    '--home-card-accent-bottom-strength': journalAccent.value === 'transparent' ? '0%' : '9%'
   };
-
-  if (hasAccent) {
-    style['--home-journal-card-bg'] = `
-        linear-gradient(
-          180deg,
-          color-mix(in srgb, ${journalAccent.value} var(--home-journal-card-tint-strength), transparent) 0%,
-          color-mix(in srgb, ${journalAccent.value} calc(var(--home-journal-card-tint-strength) * 0.62), transparent) 100%
-        ),
-        var(--home-panel-bg)
-      `;
-  }
-
-  return style;
 });
 
 const handleStatusClick = (seriesId: string, optionId: string) => {
@@ -98,7 +78,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
   <UCard
     :style="journalCardStyle"
     :ui="{
-      root: 'home-dashboard-card home-journal-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
+      root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none',
       header: 'relative px-5 py-3 sm:px-6',
       body: '-mt-0'
     }"

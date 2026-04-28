@@ -106,7 +106,7 @@ watch(() => props.expanded, (expanded) => {
   <div class="relative flex min-h-8 mt-4 w-vh items-center justify-center">
     <div
       v-if="!isEmpty"
-      class="relative z-[70] flex w-[min(24.5rem,calc(100vw-1rem))] items-center justify-center"
+      class="relative z-10 flex w-[min(24.5rem,calc(100vw-1rem))] items-center justify-center"
       @mouseenter="openDetails"
       @mouseleave="closeDetails"
     >
@@ -143,7 +143,7 @@ watch(() => props.expanded, (expanded) => {
         >
           <div
             v-if="detailsOpen && expanded"
-            class="absolute inset-x-0 top-0 z-[80] flex flex-col"
+            class="absolute inset-x-0 top-0 z-20 flex flex-col"
           >
             <div class="relative flex items-center justify-center gap-2 rounded-t-md bg-[color:var(--state-neutral-surface)] py-3 text-center">
               <span class="truncate whitespace-nowrap text-[1.12rem] font-semibold uppercase tracking-[0.13em] text-primary/85">

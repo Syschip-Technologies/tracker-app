@@ -54,7 +54,15 @@ const leftBaseColumnRef = ref<HTMLElement | null>(null);
 const rightBaseColumnRef = ref<HTMLElement | null>(null);
 const leftBaseHeight = ref(0);
 const rightBaseHeight = ref(0);
+const resurfacingDesktopWidthPx = ref<number | null>(null);
+const homeStoryColumnCookie = useCookie<string | null>('tracker-home-story-column', {
+  default: () => null,
+  watch: false,
+  sameSite: 'lax',
+  maxAge: 60 * 60 * 24 * 30
+});
 let baseColumnsObserver: ResizeObserver | null = null;
+let baseColumnsUpdateFrame: number | null = null;
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
@@ -234,19 +242,77 @@ watch(
 
 const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
-const myStoryDesktopColumn = computed<'left' | 'right'>(() => {
-  if (leftBaseHeight.value > 0 && rightBaseHeight.value > 0) {
-    return leftBaseHeight.value < rightBaseHeight.value ? 'left' : 'right';
-  }
-  if (leftBaseHeight.value === 0 && rightBaseHeight.value > 0) return 'left';
-  return 'right';
-});
+const desktopHomeGridClass = computed(() => (
+  hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
+));
+const desktopHomeGridStyle = computed<Record<string, string>>(() => (
+  hasResurfacing.value && resurfacingDesktopWidthPx.value
+    ? { '--home-resurfacing-column-width': `${resurfacingDesktopWidthPx.value}px` }
+    : {}
+));
+const homeStoryLayoutKey = computed(() => JSON.stringify({
+  hasResurfacing: hasResurfacing.value,
+  hasHabits: hasHabits.value,
+  resurfacingCandidateKey: homePayload.value?.resurfacing?.candidateKey ?? null
+}));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
+
+function defaultStoryDesktopColumn(): 'left' | 'right' {
+  if (hasResurfacing.value) {
+    return hasHabits.value ? 'right' : 'left';
+  }
+  return hasHabits.value ? 'left' : 'right';
+}
+
+function readPersistedStoryDesktopColumn(): 'left' | 'right' | null {
+  const raw = homeStoryColumnCookie.value;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { key?: string; column?: 'left' | 'right' };
+    if (parsed.key !== homeStoryLayoutKey.value) return null;
+    return parsed.column === 'left' || parsed.column === 'right' ? parsed.column : null;
+  } catch {
+    return null;
+  }
+}
+
+const myStoryDesktopColumn = ref<'left' | 'right'>(readPersistedStoryDesktopColumn() ?? defaultStoryDesktopColumn());
+
+function persistStoryDesktopColumn(column: 'left' | 'right') {
+  homeStoryColumnCookie.value = JSON.stringify({
+    key: homeStoryLayoutKey.value,
+    column
+  });
+}
+
+function syncInitialStoryDesktopColumn() {
+  myStoryDesktopColumn.value = readPersistedStoryDesktopColumn() ?? defaultStoryDesktopColumn();
+}
 
 const updateBaseColumnHeights = () => {
   leftBaseHeight.value = leftBaseColumnRef.value?.offsetHeight ?? 0;
   rightBaseHeight.value = rightBaseColumnRef.value?.offsetHeight ?? 0;
+  if (leftBaseHeight.value > 0 && rightBaseHeight.value > 0) {
+    persistStoryDesktopColumn(leftBaseHeight.value < rightBaseHeight.value ? 'left' : 'right');
+  }
+};
+
+const queueBaseColumnHeightUpdate = async () => {
+  if (!import.meta.client) return;
+  await nextTick();
+  if (baseColumnsUpdateFrame !== null) {
+    cancelAnimationFrame(baseColumnsUpdateFrame);
+  }
+  baseColumnsUpdateFrame = requestAnimationFrame(() => {
+    baseColumnsUpdateFrame = null;
+    updateBaseColumnHeights();
+  });
+};
+
+const handleResurfacingLayoutWidthChange = (widthPx: number | null) => {
+  resurfacingDesktopWidthPx.value = widthPx;
+  void queueBaseColumnHeightUpdate();
 };
 
 const reconnectBaseColumnsObserver = async () => {
@@ -488,8 +554,9 @@ const openJournalDetails = async () => {
 };
 
 watch(
-  [hasResurfacing, hasHabits],
+  homeStoryLayoutKey,
   () => {
+    syncInitialStoryDesktopColumn();
     void reconnectBaseColumnsObserver();
   },
   { immediate: true }
@@ -525,6 +592,10 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload) {
 
 onBeforeUnmount(() => {
   resetQuickJournalAutosave();
+  if (baseColumnsUpdateFrame !== null) {
+    cancelAnimationFrame(baseColumnsUpdateFrame);
+    baseColumnsUpdateFrame = null;
+  }
   baseColumnsObserver?.disconnect();
   baseColumnsObserver = null;
 });
@@ -703,7 +774,11 @@ const handleHabitDayOptimistic = () => {
         />
       </div>
 
-      <div class="hidden items-start gap-4 lg:grid lg:grid-cols-2">
+      <div
+        class="hidden items-start gap-4 lg:grid"
+        :class="desktopHomeGridClass"
+        :style="desktopHomeGridStyle"
+      >
         <div class="space-y-4">
           <div ref="leftBaseColumnRef" class="space-y-4">
             <HomeJournalCard
@@ -741,13 +816,14 @@ const handleHabitDayOptimistic = () => {
           />
         </div>
 
-        <div class="space-y-4">
-          <div ref="rightBaseColumnRef" class="space-y-4">
+        <div class="space-y-4" :class="hasResurfacing ? 'w-full justify-self-end' : ''">
+          <div ref="rightBaseColumnRef" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
             <HomeResurfacingCard
               v-if="homePayload.resurfacing"
               :card="homePayload.resurfacing"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"
+              @layout-width-change="handleResurfacingLayoutWidthChange"
             />
 
             <HomeHabitsCard
@@ -780,3 +856,10 @@ const handleHabitDayOptimistic = () => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.home-dashboard-grid--resurfacing {
+  --home-resurfacing-column-width: 50%;
+  grid-template-columns: minmax(0, 1fr) minmax(27.5rem, min(50%, var(--home-resurfacing-column-width)));
+}
+</style>

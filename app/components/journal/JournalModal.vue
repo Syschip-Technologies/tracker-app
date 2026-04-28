@@ -120,6 +120,7 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
+useFullscreenViewportLock(slideshowOpen);
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1991,7 +1992,8 @@ onBeforeUnmount(() => {
     description="Review attached photos for the selected day."
     :close="false"
     :transition="false"
-    :ui="{ overlay: 'z-[90] p-0', content: 'z-[95] !m-0 !w-[100vw] !min-w-[100vw] !max-w-[100vw] !h-[100dvh] !min-h-[100dvh] !max-h-[100dvh] rounded-none border-0 shadow-none bg-black/95 overflow-hidden', header: 'hidden', body: 'p-0 overflow-hidden' }"
+    fullscreen
+    :ui="{ overlay: 'z-[90] p-0', content: 'fixed inset-0 z-[95] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
   >
     <template #content>
       <div class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">
