@@ -39,11 +39,20 @@ const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
+const initialHomeJournalDraft = (() => {
+  const journal = homePayload.value?.journal;
+  return {
+    summary: journal?.summary ?? '',
+    statusSelections: { ...(journal?.statusSelections ?? {}) } as JournalStatusSelections,
+    initialized: Boolean(homePayload.value?.forDate)
+  };
+})();
+
 const quickJournalPending = ref(false);
 const quickJournalAutosaveQueued = ref(false);
-const summaryDraft = ref('');
-const statusSelectionsDraft = ref<JournalStatusSelections>({});
-const journalDraftInitialized = ref(false);
+const summaryDraft = ref(initialHomeJournalDraft.summary);
+const statusSelectionsDraft = ref<JournalStatusSelections>(initialHomeJournalDraft.statusSelections);
+const journalDraftInitialized = ref(initialHomeJournalDraft.initialized);
 const journalDraftTouched = ref(false);
 let quickJournalAutosaveTimer: ReturnType<typeof setTimeout> | null = null;
 const habitDayModalOpen = ref(false);
