@@ -8,19 +8,24 @@ const props = defineProps<{
 const emit = defineEmits<{
   openSource: [card: ResurfacingCardPayload];
   seen: [card: ResurfacingCardPayload];
+  layoutWidthChange: [widthPx: number | null];
 }>();
 
 const cardShell = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
+const maxCardWidthPx = ref<number | null>(null);
 const mediaWidthPx = ref<number | null>(null);
 const mediaRatios = ref<Record<string, number>>({});
 const renderedMediaLoadState = ref<Record<string, boolean>>({});
+const loadedMediaCache = useState<Record<string, true>>('home.resurfacing.loadedMedia.v1', () => ({}));
+const mediaRatioCache = useState<Record<string, number>>('home.resurfacing.mediaRatios.v1', () => ({}));
 const lockedShellTopPx = ref<number | null>(null);
 const lockedViewportHeightPx = ref<number | null>(null);
 const lockedCandidateKey = ref<string | null>(null);
 const lockedPhotoPresentation = ref<PhotoPresentation | null>(null);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
+useFullscreenViewportLock(slideshowOpen);
 const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
 let exportFontEmbedCss: string | null = null;
@@ -30,6 +35,11 @@ const toast = useToast();
 const LAYOUT_SNAPSHOT_VERSION = 2;
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
 const MIN_MEDIA_HEIGHT_PX = 288;
+const MIN_DESKTOP_CARD_WIDTH_PX = 440;
+const MAX_TARGET_FRAME_RATIO = 1.36;
+const MIN_TARGET_FRAME_RATIO = 0.64;
+const ACCEPTABLE_SINGLE_CROP_RATIO = 0.86;
+const ACCEPTABLE_DUO_CROP_RATIO = 0.82;
 const RESURFACING_SEEN_THRESHOLD = 0.5;
 const RESURFACING_SEEN_DWELL_MS = 750;
 
@@ -55,6 +65,14 @@ type PhotoLayoutMode = 'single' | 'duo-columns' | 'duo-stack' | 'duo-feature-lef
 type PhotoPresentation = {
   mode: PhotoLayoutMode;
   items: ResurfacingMedia[];
+};
+type PhotoLayoutCell = {
+  widthFraction: number;
+  heightFraction: number;
+};
+type PhotoLayoutCandidate = {
+  mode: PhotoLayoutMode;
+  cells: PhotoLayoutCell[];
 };
 type ResurfacingLayoutSnapshot = {
   version: number;
@@ -245,12 +263,30 @@ const mediaFrameStyle = computed(() => {
   };
 });
 
+const clampNumber = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
 const estimateRatio = (item: ResurfacingMedia): number => {
   const measured = mediaRatios.value[item.mediaId];
   if (measured && Number.isFinite(measured)) return measured;
+  const cached = getCachedMediaRatio(item);
+  if (cached) return cached;
   if (item.aspect === 'portrait') return 0.74;
   if (item.aspect === 'square') return 1;
   return 1.42;
+};
+
+const visibleCoverFraction = (imageRatio: number, cellRatio: number): number => {
+  if (imageRatio <= 0 || cellRatio <= 0) return 0;
+  return Math.max(0, Math.min(1, imageRatio > cellRatio ? cellRatio / imageRatio : imageRatio / cellRatio));
+};
+
+const preferredCellRatio = (item: ResurfacingMedia, acceptableCropRatio: number): number => {
+  const ratio = estimateRatio(item);
+  return clampNumber(
+    ratio,
+    ratio * acceptableCropRatio,
+    ratio / acceptableCropRatio
+  );
 };
 
 const coverPenalty = (imageRatio: number, containerRatio: number): number => {
@@ -287,6 +323,121 @@ const bestSinglePhoto = computed(() => {
   return best;
 });
 
+const duoLayoutCandidates: PhotoLayoutCandidate[] = [
+  {
+    mode: 'duo-columns',
+    cells: [
+      { widthFraction: 0.5, heightFraction: 1 },
+      { widthFraction: 0.5, heightFraction: 1 }
+    ]
+  },
+  {
+    mode: 'duo-stack',
+    cells: [
+      { widthFraction: 1, heightFraction: 0.5 },
+      { widthFraction: 1, heightFraction: 0.5 }
+    ]
+  },
+  {
+    mode: 'duo-feature-left',
+    cells: [
+      { widthFraction: 0.62, heightFraction: 1 },
+      { widthFraction: 0.38, heightFraction: 1 }
+    ]
+  },
+  {
+    mode: 'duo-feature-right',
+    cells: [
+      { widthFraction: 0.38, heightFraction: 1 },
+      { widthFraction: 0.62, heightFraction: 1 }
+    ]
+  }
+];
+
+const availableFrameRatioCap = computed(() => {
+  if (!maxCardWidthPx.value || !mediaHeightPx.value || mediaHeightPx.value <= 0) {
+    return MAX_TARGET_FRAME_RATIO;
+  }
+  return clampNumber(maxCardWidthPx.value / mediaHeightPx.value, MIN_TARGET_FRAME_RATIO, MAX_TARGET_FRAME_RATIO);
+});
+
+const singlePhotoTargetFrameRatio = computed(() => {
+  const item = bestSinglePhoto.value?.item ?? mediaItems.value[0] ?? null;
+  if (!item) return 1;
+  const ratio = estimateRatio(item);
+  const upper = Math.min(
+    MAX_TARGET_FRAME_RATIO,
+    availableFrameRatioCap.value,
+    ratio / ACCEPTABLE_SINGLE_CROP_RATIO
+  );
+  const lower = Math.min(
+    upper,
+    Math.max(MIN_TARGET_FRAME_RATIO, ratio * ACCEPTABLE_SINGLE_CROP_RATIO)
+  );
+  return clampNumber(
+    ratio,
+    lower,
+    upper
+  );
+});
+
+const scoreLayoutCandidate = (items: ResurfacingMedia[], candidate: PhotoLayoutCandidate) => {
+  const idealFrameRatios = items.map((item, index) => {
+    const cell = candidate.cells[index] ?? candidate.cells[0];
+    const preferred = preferredCellRatio(item, ACCEPTABLE_DUO_CROP_RATIO);
+    return preferred * cell.heightFraction / cell.widthFraction;
+  });
+  const idealFrameRatio = idealFrameRatios.reduce((sum, ratio) => sum + ratio, 0) / idealFrameRatios.length;
+  const frameRatio = clampNumber(
+    idealFrameRatio,
+    MIN_TARGET_FRAME_RATIO,
+    Math.min(MAX_TARGET_FRAME_RATIO, availableFrameRatioCap.value)
+  );
+
+  const visibleScore = items.reduce((sum, item, index) => {
+    const cell = candidate.cells[index] ?? candidate.cells[0];
+    const cellRatio = frameRatio * cell.widthFraction / cell.heightFraction;
+    const visibleFraction = visibleCoverFraction(estimateRatio(item), cellRatio);
+    const cropPenalty = Math.max(0, ACCEPTABLE_DUO_CROP_RATIO - visibleFraction) * 0.5;
+    return sum + visibleFraction - cropPenalty;
+  }, 0) / items.length;
+  const widthPenalty = frameRatio >= availableFrameRatioCap.value ? 0.025 : 0;
+  const complexityPenalty = candidate.mode.includes('feature') ? 0.015 : 0;
+
+  return {
+    mode: candidate.mode,
+    frameRatio,
+    score: visibleScore - widthPenalty - complexityPenalty
+  };
+};
+
+const bestDuoLayout = computed(() => {
+  const items = mediaItems.value.slice(0, 2);
+  if (items.length < 2) {
+    return { mode: 'duo-columns' as PhotoLayoutMode, frameRatio: 1 };
+  }
+
+  return duoLayoutCandidates
+    .map((candidate) => scoreLayoutCandidate(items, candidate))
+    .sort((a, b) => b.score - a.score)[0] ?? { mode: 'duo-columns' as PhotoLayoutMode, frameRatio: 1 };
+});
+
+const targetFrameRatio = computed(() => (
+  props.card.layout === 'photo-duo' && mediaItems.value.length >= 2
+    ? bestDuoLayout.value.frameRatio
+    : singlePhotoTargetFrameRatio.value
+));
+
+const targetCardWidthPx = computed(() => {
+  if (!hasMedia.value || !mediaHeightPx.value || mediaHeightPx.value <= 0 || !maxCardWidthPx.value) return null;
+  const desiredWidth = mediaHeightPx.value * targetFrameRatio.value;
+  return Math.min(maxCardWidthPx.value, Math.max(MIN_DESKTOP_CARD_WIDTH_PX, desiredWidth));
+});
+
+const cardShellStyle = computed<Record<string, string>>(() => ({
+  '--home-resurfacing-card-width': targetCardWidthPx.value ? `${Math.round(targetCardWidthPx.value)}px` : '100%'
+}));
+
 const computedPhotoPresentation = computed<PhotoPresentation>(() => {
   if (!hasMedia.value) return { mode: 'single', items: [] };
   const items = mediaItems.value;
@@ -299,7 +450,7 @@ const computedPhotoPresentation = computed<PhotoPresentation>(() => {
   }
 
   return {
-    mode: 'duo-columns',
+    mode: bestDuoLayout.value.mode,
     items: items.slice(0, 2)
   };
 });
@@ -311,9 +462,12 @@ const renderedMediaItems = computed(() => {
   if (isRenderedPhotoDuo.value) return activePhotoPresentation.value.items.slice(0, 2);
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
+const isRenderedMediaLoaded = (item: ResurfacingMedia) => (
+  !!renderedMediaLoadState.value[item.mediaId] || isMediaKnownLoaded(item)
+);
 const renderedMediaReady = computed(() => {
   if (!renderedMediaItems.value.length) return true;
-  return renderedMediaItems.value.every((item) => renderedMediaLoadState.value[item.mediaId]);
+  return renderedMediaItems.value.every((item) => isRenderedMediaLoaded(item));
 });
 
 const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowIndex.value] ?? null);
@@ -340,6 +494,67 @@ const clonePresentation = (presentation: PhotoPresentation): PhotoPresentation =
   mode: presentation.mode,
   items: [...presentation.items]
 });
+
+const mediaCacheKeys = (item: ResurfacingMedia) => [
+  `id:${item.mediaId}`,
+  `url:${item.originalUrl}`
+];
+
+const isMediaKnownLoaded = (item: ResurfacingMedia) => (
+  mediaCacheKeys(item).some((key) => loadedMediaCache.value[key])
+);
+
+const markMediaKnownLoaded = (item: ResurfacingMedia) => {
+  const next = { ...loadedMediaCache.value };
+  for (const key of mediaCacheKeys(item)) {
+    next[key] = true;
+  }
+  loadedMediaCache.value = next;
+};
+
+const getCachedMediaRatio = (item: ResurfacingMedia) => {
+  for (const key of mediaCacheKeys(item)) {
+    const ratio = mediaRatioCache.value[key];
+    if (ratio && Number.isFinite(ratio)) return ratio;
+  }
+  return null;
+};
+
+const rememberMediaRatio = (item: ResurfacingMedia, ratio: number) => {
+  if (!Number.isFinite(ratio) || ratio <= 0) return;
+  const next = { ...mediaRatioCache.value };
+  for (const key of mediaCacheKeys(item)) {
+    next[key] = ratio;
+  }
+  mediaRatioCache.value = next;
+};
+
+const seedRenderedMediaStateFromCache = (items = renderedMediaItems.value) => {
+  const nextLoadState: Record<string, boolean> = {};
+  const nextRatios = { ...mediaRatios.value };
+
+  for (const item of items) {
+    if (renderedMediaLoadState.value[item.mediaId] || isMediaKnownLoaded(item)) {
+      nextLoadState[item.mediaId] = true;
+    }
+
+    const cachedRatio = getCachedMediaRatio(item);
+    if (cachedRatio) {
+      nextRatios[item.mediaId] = cachedRatio;
+    }
+  }
+
+  renderedMediaLoadState.value = nextLoadState;
+  mediaRatios.value = nextRatios;
+};
+
+watch(
+  targetCardWidthPx,
+  (width) => {
+    emit('layoutWidthChange', width ? Math.round(width) : null);
+  },
+  { immediate: true }
+);
 
 const lockPhotoPresentation = () => {
   if (lockedPhotoPresentation.value || !hasMedia.value || mediaHeightPx.value == null || mediaHeightPx.value <= 0) return;
@@ -379,6 +594,8 @@ const syncMediaHeight = () => {
 
   const shellRect = shell.getBoundingClientRect();
   const mediaRect = media.getBoundingClientRect();
+  const parentRect = shell.parentElement?.getBoundingClientRect();
+  maxCardWidthPx.value = Math.max(0, parentRect?.width || shellRect.width);
   if (lockedCandidateKey.value !== props.card.candidateKey) {
     lockedCandidateKey.value = props.card.candidateKey;
     lockedShellTopPx.value = null;
@@ -402,15 +619,24 @@ const syncRenderedMediaLoadStateFromDom = () => {
   if (!import.meta.client || !mediaFrame.value) return;
 
   const nextLoadState = { ...renderedMediaLoadState.value };
+  const nextRatios = { ...mediaRatios.value };
+  const renderedById = new Map(renderedMediaItems.value.map((item) => [item.mediaId, item]));
   const images = mediaFrame.value.querySelectorAll<HTMLImageElement>('img[data-resurfacing-media-id]');
   for (const image of images) {
     const mediaId = image.dataset.resurfacingMediaId;
     if (!mediaId) continue;
     if (image.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
+      const item = renderedById.get(mediaId);
+      if (item) {
+        markMediaKnownLoaded(item);
+        rememberMediaRatio(item, image.naturalWidth / image.naturalHeight);
+      }
       nextLoadState[mediaId] = true;
+      nextRatios[mediaId] = image.naturalWidth / image.naturalHeight;
     }
   }
   renderedMediaLoadState.value = nextLoadState;
+  mediaRatios.value = nextRatios;
 };
 
 const resetMediaViewportLock = () => {
@@ -420,6 +646,13 @@ const resetMediaViewportLock = () => {
 };
 
 const handleMediaLoad = (mediaId: string, event: Event) => {
+  const loadedItem = renderedMediaItems.value.find((item) => item.mediaId === mediaId)
+    ?? mediaItems.value.find((item) => item.mediaId === mediaId)
+    ?? null;
+  if (loadedItem) {
+    markMediaKnownLoaded(loadedItem);
+  }
+
   renderedMediaLoadState.value = {
     ...renderedMediaLoadState.value,
     [mediaId]: true
@@ -439,6 +672,9 @@ const handleMediaLoad = (mediaId: string, event: Event) => {
     ...mediaRatios.value,
     [mediaId]: target.naturalWidth / target.naturalHeight
   };
+  if (loadedItem) {
+    rememberMediaRatio(loadedItem, target.naturalWidth / target.naturalHeight);
+  }
   syncMediaHeight();
 };
 
@@ -565,7 +801,7 @@ watch(
   () => {
     seenCandidateKey = null;
     lockedPhotoPresentation.value = null;
-    renderedMediaLoadState.value = {};
+    seedRenderedMediaStateFromCache();
     const snapshot = parseLayoutSnapshot(layoutSnapshotCookie.value);
     hasPersistedLayoutSeed.value = snapshot?.candidateKey === props.card.candidateKey && (snapshot.mediaHeightPx ?? 0) > 0;
     mediaHeightPx.value = snapshot?.candidateKey === props.card.candidateKey ? snapshot.mediaHeightPx : null;
@@ -581,13 +817,7 @@ watch(
 );
 
 watch(renderedMediaItems, (items) => {
-  const nextLoadState: Record<string, boolean> = {};
-  for (const item of items) {
-    if (renderedMediaLoadState.value[item.mediaId]) {
-      nextLoadState[item.mediaId] = true;
-    }
-  }
-  renderedMediaLoadState.value = nextLoadState;
+  seedRenderedMediaStateFromCache(items);
 
   if (!items.length) {
     slideshowOpen.value = false;
@@ -716,7 +946,11 @@ watch(
 </script>
 
 <template>
-  <div ref="cardShell" class="w-full">
+  <div
+    ref="cardShell"
+    class="home-resurfacing-card-shell w-full"
+    :style="cardShellStyle"
+  >
     <UCard
       :style="cardToneStyle"
       :ui="{
@@ -727,8 +961,8 @@ watch(
       data-resurface-export-root="true"
     >
       <template #header>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap">
+          <div class="min-w-0 lg:min-w-fit lg:shrink-0">
             <div class="flex min-h-6 items-center gap-1.5 self-center">
               <button
                 type="button"
@@ -765,7 +999,7 @@ watch(
             </div>
           </div>
 
-          <div class="flex min-w-[8.75rem] flex-col items-end justify-center gap-1 text-right">
+          <div class="flex min-w-[8.75rem] shrink-0 flex-col items-end justify-center gap-1 text-right">
             <span class="text-sm italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
             <span class="text-base font-semibold leading-tight text-highlighted md:text-lg">{{ shortDateLabel }}</span>
           </div>
@@ -826,7 +1060,7 @@ watch(
                   :data-resurfacing-media-id="item.mediaId"
                   alt=""
                   class="app-image-cover-bleed transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
-                  :class="renderedMediaLoadState[item.mediaId] ? 'opacity-100' : 'opacity-0'"
+                  :class="isRenderedMediaLoaded(item) ? 'opacity-100' : 'opacity-0'"
                   loading="eager"
                   decoding="async"
                   fetchpriority="high"
@@ -848,7 +1082,7 @@ watch(
               :data-resurfacing-media-id="primaryMediaItem.mediaId"
               alt=""
               class="app-image-cover-bleed transition-[opacity,transform] duration-300 group-hover:scale-[1.02]"
-              :class="renderedMediaLoadState[primaryMediaItem.mediaId] ? 'opacity-100' : 'opacity-0'"
+              :class="isRenderedMediaLoaded(primaryMediaItem) ? 'opacity-100' : 'opacity-0'"
               loading="eager"
               decoding="async"
               fetchpriority="high"
@@ -998,10 +1232,10 @@ watch(
       title="Resurfacing photos"
       description="Browse the photos shown on this From Your Journey card."
       fullscreen
-      :ui="{ content: 'p-0 overflow-hidden bg-black w-screen max-w-none h-dvh max-h-dvh rounded-none sm:rounded-none', body: 'h-full p-0 overflow-hidden', header: 'hidden' }"
+      :ui="{ content: 'fixed inset-0 m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', body: 'h-full p-0 overflow-hidden', header: 'hidden' }"
     >
       <template #body>
-        <div class="relative h-dvh max-h-dvh w-screen overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
+        <div class="relative h-full max-h-dvh w-full overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
 
           <div class="absolute inset-[var(--slideshow-inset)] z-20 pointer-events-none flex flex-col">
@@ -1059,3 +1293,15 @@ watch(
     </UModal>
   </div>
 </template>
+
+<style scoped>
+.home-resurfacing-card-shell {
+  max-width: 100%;
+}
+
+@media (min-width: 64rem) {
+  .home-resurfacing-card-shell {
+    width: min(100%, var(--home-resurfacing-card-width, 100%));
+  }
+}
+</style>
