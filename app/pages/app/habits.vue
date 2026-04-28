@@ -59,7 +59,6 @@ const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractio
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
-const activeHabitIds = computed(() => activeHabits.value.map((habit) => habit.id));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
   Object.fromEntries(activeHabits.value.map((habit) => [habit.id, habit])) as Record<string, Habit>
 );

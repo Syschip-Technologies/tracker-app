@@ -6,7 +6,7 @@ export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
 
   const result = useAsyncData(
     computed(() => storyBirthDate.value ? `page:story:${storyBirthDate.value}` : 'page:story:setup'),
-    async (_nuxtApp, { signal }) => {
+    async (_nuxtApp) => {
       if (!storyBirthDate.value) {
         return null;
       }

@@ -24,10 +24,7 @@ const emit = defineEmits<{
   openDetails: [];
 }>();
 
-const {
-  journalCardStatusColoringMode,
-  journalStatusSeries
-} = useUserPreferences();
+const { journalCardStatusColoringMode } = useUserPreferences();
 
 const savedButtonClass = computed(() => {
   return props.isSaving

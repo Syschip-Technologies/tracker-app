@@ -377,7 +377,7 @@ export function useHabitEntries() {
         if (evt === 'SIGNED_IN') {
           const prevUid = lastAuthUid.value;
           if (prevUid && nextUid && prevUid !== nextUid) {
-            resetLocal(prevUid);
+            resetLocal();
           }
           lastAuthUid.value = nextUid;
           hydratedForUid.value = null;
