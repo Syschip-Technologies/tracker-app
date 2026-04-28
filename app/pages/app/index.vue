@@ -207,7 +207,7 @@ watch(
       journalDraftInitialized.value = false;
     }
 
-    if (!journalDraftInitialized.value || !isJournalDirty.value) {
+    if (!journalDraftInitialized.value || !journalDraftTouched.value || !isJournalDirty.value) {
       summaryDraft.value = summary;
       statusSelectionsDraft.value = { ...persistedJournalStatusSelections.value };
       journalDraftInitialized.value = true;
