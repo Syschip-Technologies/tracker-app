@@ -195,13 +195,54 @@ const loginDefaultDisplayName = computed(() => {
   if (email.includes('@')) return email.split('@')[0];
   return 'there';
 });
-const displayNameModel = computed({
-  get: () => displayName.value ?? '',
-  set: (value: string) => setDisplayName(value)
-});
-const clearDisplayNameOverride = () => {
-  setDisplayName(null);
+const currentDisplayName = computed(() => displayName.value ?? loginDefaultDisplayName.value);
+const displayNameDraft = ref('');
+const displayNameSaveState = ref<'idle' | 'saving' | 'saved'>('idle');
+let displayNameSavedTimer: ReturnType<typeof setTimeout> | null = null;
+const normalizedDisplayNameDraft = computed(() => displayNameDraft.value.replace(/\s+/g, ' ').trim());
+const displayNameHasChanges = computed(() => normalizedDisplayNameDraft.value !== currentDisplayName.value.trim());
+const displayNameCanSave = computed(() => (
+  displayNameHasChanges.value
+  && normalizedDisplayNameDraft.value.length > 0
+  && displayNameSaveState.value !== 'saving'
+));
+const displayNameSaveButtonLabel = computed(() => displayNameSaveState.value === 'saved' ? 'Saved' : 'Save');
+const displayNameSaveButtonIcon = computed(() => displayNameSaveState.value === 'saved' ? 'i-lucide-check' : undefined);
+
+const resetDisplayNameDraft = () => {
+  displayNameDraft.value = currentDisplayName.value;
+  displayNameSaveState.value = 'idle';
 };
+
+const saveDisplayName = async () => {
+  if (!displayNameCanSave.value) return;
+  const savedName = normalizedDisplayNameDraft.value;
+  if (displayNameSavedTimer) {
+    clearTimeout(displayNameSavedTimer);
+    displayNameSavedTimer = null;
+  }
+  displayNameSaveState.value = 'saving';
+  setDisplayName(savedName);
+  await persistNow();
+  displayNameDraft.value = savedName;
+  displayNameSaveState.value = 'saved';
+  displayNameSavedTimer = setTimeout(() => {
+    displayNameSaveState.value = 'idle';
+    displayNameSavedTimer = null;
+  }, 1600);
+};
+
+watch(
+  () => [props.open, activeSection.value, currentDisplayName.value] as const,
+  ([isOpen, section]) => {
+    if (!isOpen) return;
+    if (displayNameSaveState.value !== 'idle') return;
+    if (section === 'profile' || !displayNameHasChanges.value) {
+      resetDisplayNameDraft();
+    }
+  },
+  { immediate: true }
+);
 
 const route = useRoute();
 
@@ -605,31 +646,37 @@ const open = computed({
 
             <div v-else-if="activeSection === 'profile'" class="max-w-5xl">
               <div class="space-y-6">
-                <div class="grid grid-cols-[160px_1fr] gap-4">
-                  <div class="space-y-1">
-                    <label class="text-sm font-medium">Display Name</label>
-                    <div class="text-xs text-muted">
-                      Login default: {{ loginDefaultDisplayName }}
-                    </div>
-                  </div>
-                  <div class="flex max-w-sm flex-col gap-2">
+                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                  <label class="pt-2 text-sm font-medium">Display Name</label>
+                  <div class="flex max-w-xl flex-col gap-2">
                     <UInput
-                      v-model="displayNameModel"
-                      placeholder="Use login default"
+                      v-model="displayNameDraft"
+                      placeholder="Display name"
                       maxlength="80"
+                      @keydown.enter.prevent="saveDisplayName"
                     />
-                    <div class="flex items-center justify-between gap-3">
-                      <p class="text-xs text-muted">
-                        Overrides the name shown in your home greeting.
-                      </p>
+                    <div class="flex items-center justify-end gap-2">
                       <UButton
-                        size="xs"
-                        variant="ghost"
+                        size="sm"
+                        variant="outline"
                         color="neutral"
-                        :disabled="!displayName"
-                        @click="clearDisplayNameOverride"
+                        class="app-soft-secondary-action"
+                        :disabled="!displayNameHasChanges || displayNameSaveState === 'saving'"
+                        @click="resetDisplayNameDraft"
                       >
                         Reset
+                      </UButton>
+                      <UButton
+                        size="sm"
+                        color="neutral"
+                        variant="outline"
+                        class="app-soft-primary-action min-w-20 justify-center"
+                        :loading="displayNameSaveState === 'saving'"
+                        :icon="displayNameSaveButtonIcon"
+                        :disabled="!displayNameCanSave"
+                        @click="saveDisplayName"
+                      >
+                        {{ displayNameSaveButtonLabel }}
                       </UButton>
                     </div>
                   </div>
