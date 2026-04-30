@@ -1174,6 +1174,21 @@ body.app-fullscreen-viewport-lock {
   box-shadow: none;
 }
 
+.login-auth-tab-selected {
+  border-color: var(--app-soft-primary-border) !important;
+  background: var(--app-soft-primary-bg) !important;
+  color: var(--app-soft-primary-text) !important;
+  box-shadow: none !important;
+}
+
+.login-auth-tab-selected:hover,
+.login-auth-tab-selected:focus-visible {
+  border-color: var(--app-soft-primary-border) !important;
+  background: var(--app-soft-primary-hover-bg) !important;
+  color: var(--app-soft-primary-text) !important;
+  box-shadow: none !important;
+}
+
 .app-soft-secondary-action {
   border-width: 1px !important;
   border-style: solid !important;
