@@ -60,6 +60,8 @@ const {
   titleFont,
   setTitleFont,
   neutralPalette,
+  displayName,
+  setDisplayName,
   journalCardStatusColoringMode,
   setJournalCardStatusColoringMode,
   journalCardTintStatusSeriesId,
@@ -185,6 +187,21 @@ const commitHabitsShowStreakPill = (value: boolean) => commitOption(() => setHab
 const commitHabitsShowHistoryFooter = (value: boolean) => commitOption(() => setHabitsShowHistoryFooter(value));
 const commitHabitsSectionCollapse = (value: boolean) => commitOption(() => setHabitsSectionCollapse(value));
 const commitStoryShowStats = (value: boolean) => commitOption(() => setStoryShowStats(value));
+const loginDefaultDisplayName = computed(() => {
+  const currentUser = user.value as any;
+  const fullName = String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim();
+  if (fullName) return fullName.split(/\s+/)[0];
+  const email = String(currentUser?.email || '').trim();
+  if (email.includes('@')) return email.split('@')[0];
+  return 'there';
+});
+const displayNameModel = computed({
+  get: () => displayName.value ?? '',
+  set: (value: string) => setDisplayName(value)
+});
+const clearDisplayNameOverride = () => {
+  setDisplayName(null);
+};
 
 const route = useRoute();
 
@@ -588,6 +605,36 @@ const open = computed({
 
             <div v-else-if="activeSection === 'profile'" class="max-w-5xl">
               <div class="space-y-6">
+                <div class="grid grid-cols-[160px_1fr] gap-4">
+                  <div class="space-y-1">
+                    <label class="text-sm font-medium">Display Name</label>
+                    <div class="text-xs text-muted">
+                      Login default: {{ loginDefaultDisplayName }}
+                    </div>
+                  </div>
+                  <div class="flex max-w-sm flex-col gap-2">
+                    <UInput
+                      v-model="displayNameModel"
+                      placeholder="Use login default"
+                      maxlength="80"
+                    />
+                    <div class="flex items-center justify-between gap-3">
+                      <p class="text-xs text-muted">
+                        Overrides the name shown in your home greeting.
+                      </p>
+                      <UButton
+                        size="xs"
+                        variant="ghost"
+                        color="neutral"
+                        :disabled="!displayName"
+                        @click="clearDisplayNameOverride"
+                      >
+                        Reset
+                      </UButton>
+                    </div>
+                  </div>
+                </div>
+
                 <div class="grid grid-cols-[160px_1fr] gap-4">
                   <div class="space-y-1">
                     <div class="flex items-center gap-1.5">

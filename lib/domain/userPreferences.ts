@@ -34,6 +34,11 @@ export const habitChartModalPreferenceSchema = z.object({
   showGoalLine: z.boolean().default(true),
   showBarColors: z.boolean().default(true)
 });
+export const displayNameSchema = z.preprocess((value) => {
+  if (typeof value !== 'string') return value == null ? null : value;
+  const trimmed = value.trim().replace(/\s+/g, ' ');
+  return trimmed.length > 0 ? trimmed : null;
+}, z.string().min(1).max(80).nullable().default(null));
 
 const normalizeLegacyStoryPreferences = (raw: unknown) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
@@ -75,6 +80,7 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
 };
 
 const userPreferencesShape = z.object({
+  displayName: displayNameSchema,
   journalLayout: journalLayoutSchema.default('calendar'),
   mode: viewModeSchema.default('recent'),
   showMonthFlowWeekSeparator: z.boolean().default(false),
