@@ -324,7 +324,10 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     <div v-if="summary.totalCount === 0 && !emptyDismissed" class="px-1 pb-2 pt-1">
       <div class="rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4">
         <div class="flex items-center justify-between gap-4">
-          <div class="min-w-0 flex-1 text-[0.94rem] font-semibold leading-snug text-default">No Habits added yet</div>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="text-[0.94rem] font-semibold leading-snug text-default">No Habits added yet</div>
+            <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
+          </div>
           <div class="flex shrink-0 items-center gap-3">
             <UButton
               color="neutral"
