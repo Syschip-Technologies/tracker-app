@@ -22,11 +22,13 @@ const props = defineProps<{
   pageTo: string;
   wide?: boolean;
   completionAnimationTokens?: Record<string, number>;
+  emptyDismissed?: boolean;
 }>();
 
 const emit = defineEmits<{
   openHabitDay: [habitId: string];
   addHabit: [];
+  dismissEmpty: [];
 }>();
 
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
@@ -319,21 +321,32 @@ const habitsCardStyle = computed<CSSProperties>(() => {
       </NuxtLink>
     </template>
 
-    <div v-if="summary.totalCount === 0" class="px-1 pb-2 pt-1">
-      <div class="flex items-center justify-between gap-4 rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4">
-        <div class="min-w-0 space-y-1">
-          <h3 class="text-sm font-semibold leading-snug text-default">No habits yet</h3>
-          <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
-        </div>
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="sm"
-          class="app-soft-primary-action shrink-0"
-          @click="emit('addHabit')"
+    <div v-if="summary.totalCount === 0 && !emptyDismissed" class="px-1 pb-2 pt-1">
+      <div class="relative rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4 pr-10">
+        <button
+          type="button"
+          class="absolute right-2.5 top-2.5 inline-flex size-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-muted/50 hover:text-default focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          aria-label="Dismiss habits prompt"
+          @click="emit('dismissEmpty')"
         >
-          Add Habit
-        </UButton>
+          <UIcon name="i-lucide-x" class="size-3.5" />
+        </button>
+
+        <div class="flex items-center justify-between gap-4">
+          <div class="min-w-0 space-y-1">
+            <h3 class="text-sm font-semibold leading-snug text-default">No habits yet</h3>
+            <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
+          </div>
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="app-soft-primary-action shrink-0"
+            @click="emit('addHabit')"
+          >
+            Add Habit
+          </UButton>
+        </div>
       </div>
     </div>
 

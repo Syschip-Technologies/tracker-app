@@ -66,6 +66,12 @@ const homeStoryColumnCookie = useCookie<string | null>('tracker-home-story-colum
   sameSite: 'lax',
   maxAge: 60 * 60 * 24 * 30
 });
+const homeZeroHabitsDismissedCookie = useCookie<string | null>('tracker-home-zero-habits-dismissed', {
+  default: () => null,
+  watch: false,
+  sameSite: 'lax',
+  maxAge: 60 * 60 * 24 * 365
+});
 
 const activeHabits = computed(() => (habits.value || []).filter((habit) => !habit.archivedAt));
 const activeHabitsById = computed<Record<string, Habit>>(() =>
@@ -246,6 +252,8 @@ watch(
 
 const hasResurfacing = computed(() => Boolean(homePayload.value?.resurfacing));
 const hasHabits = computed(() => (homePayload.value?.habits.totalCount ?? 0) > 0);
+const zeroHabitsPromptDismissed = computed(() => !hasHabits.value && homeZeroHabitsDismissedCookie.value === '1');
+const showHomeHabitsCard = computed(() => hasHabits.value || !zeroHabitsPromptDismissed.value);
 const desktopHomeGridClass = computed(() => (
   hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
 ));
@@ -574,6 +582,11 @@ const openHabitComposer = async () => {
   });
 };
 
+const dismissZeroHabitsPrompt = () => {
+  if (hasHabits.value) return;
+  homeZeroHabitsDismissedCookie.value = '1';
+};
+
 const openResurfacingSource = async (card: ResurfacingCardPayload) => {
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
@@ -698,13 +711,15 @@ const handleHabitDayOptimistic = () => {
         />
 
         <HomeHabitsCard
-          v-if="hasResurfacing"
+          v-if="hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :empty-dismissed="zeroHabitsPromptDismissed"
           page-to="/app/habits"
           wide
           @open-habit-day="openHabitDayForToday"
           @add-habit="openHabitComposer"
+          @dismiss-empty="dismissZeroHabitsPrompt"
         />
 
         <HomeResurfacingCard
@@ -715,12 +730,14 @@ const handleHabitDayOptimistic = () => {
         />
 
         <HomeHabitsCard
-          v-if="!hasResurfacing"
+          v-if="!hasResurfacing && showHomeHabitsCard"
           :summary="homePayload.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+          :empty-dismissed="zeroHabitsPromptDismissed"
           page-to="/app/habits"
           @open-habit-day="openHabitDayForToday"
           @add-habit="openHabitComposer"
+          @dismiss-empty="dismissZeroHabitsPrompt"
         />
 
         <HomeAddMemoryCard
@@ -755,13 +772,15 @@ const handleHabitDayOptimistic = () => {
             />
 
             <HomeHabitsCard
-              v-if="hasResurfacing"
+              v-if="hasResurfacing && showHomeHabitsCard"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+              :empty-dismissed="zeroHabitsPromptDismissed"
               page-to="/app/habits"
               wide
               @open-habit-day="openHabitDayForToday"
               @add-habit="openHabitComposer"
+              @dismiss-empty="dismissZeroHabitsPrompt"
             />
           </div>
 
@@ -774,7 +793,7 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div class="space-y-4" :class="hasResurfacing ? 'w-full justify-self-end' : ''">
-	          <div v-if="homePayload.resurfacing || !hasResurfacing" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
+          <div v-if="homePayload.resurfacing || (!hasResurfacing && showHomeHabitsCard)" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
             <HomeResurfacingCard
               v-if="homePayload.resurfacing"
               :card="homePayload.resurfacing"
@@ -784,12 +803,14 @@ const handleHabitDayOptimistic = () => {
             />
 
             <HomeHabitsCard
-              v-else
+              v-else-if="showHomeHabitsCard"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
+              :empty-dismissed="zeroHabitsPromptDismissed"
               page-to="/app/habits"
               @open-habit-day="openHabitDayForToday"
               @add-habit="openHabitComposer"
+              @dismiss-empty="dismissZeroHabitsPrompt"
             />
           </div>
 
