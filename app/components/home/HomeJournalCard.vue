@@ -37,6 +37,7 @@ const canSaveQuickEntry = computed(() => {
 });
 
 const activeStatusTint = computed(() => resolveJournalStatusTint({
+  color: props.journal.color,
   statusSeries: journalStatusSeries.value,
   statusSelections: props.draftStatusSelections,
   preferredSeriesId: journalCardTintStatusSeriesId.value

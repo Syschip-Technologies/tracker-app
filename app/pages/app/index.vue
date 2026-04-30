@@ -36,7 +36,7 @@ const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
 const { journalStatusSeries } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
-const { data: initialHomeData, error: initialHomeError } = useHomePageData(todayKey);
+const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
 
 const initialHomeJournalDraft = (() => {
