@@ -2,6 +2,7 @@ import { DEMO_MODE_COOKIE } from '~~/lib/constants/demo'
 
 export default defineNuxtRouteMiddleware(() => {
   const user = useSupabaseUser()
+  const session = useSupabaseSession()
   const { ready: authBootstrapReady } = useAuthBootstrap()
   const demoFlag = useCookie<string | null>(DEMO_MODE_COOKIE)
   const expiresAt = Number(demoFlag.value ?? '')
@@ -11,7 +12,7 @@ export default defineNuxtRouteMiddleware(() => {
     return
   }
 
-  if (!user.value && !isDemo) {
+  if (!user.value && !session.value && !isDemo) {
     return navigateTo('/login')
   }
 })

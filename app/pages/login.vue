@@ -11,24 +11,25 @@ definePageMeta({
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
+const session = useSupabaseSession();
 const { ready: authBootstrapReady, serviceUnavailable } = useAuthBootstrap();
 const route = useRoute();
 const toast = useToast();
 const { normalizeAuthError, authServiceUnavailableMessage } = useAuthFlow();
 const OAUTH_POPUP_SIGNAL_KEY = 'tracker.auth.oauth.result';
 
-watch(user, () => {
+watch([user, session], () => {
   if (!authBootstrapReady.value) {
     return;
   }
 
-  if (user.value) {
+  if (user.value || session.value) {
     navigateTo('/app', { replace: true });
   }
 }, { immediate: true });
 
 watch(authBootstrapReady, (ready) => {
-  if (ready && user.value) {
+  if (ready && (user.value || session.value)) {
     navigateTo('/app', { replace: true });
   }
 }, { immediate: true });
