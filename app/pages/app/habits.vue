@@ -1243,7 +1243,7 @@ function handleSaved() {
         />
       </div>
 
-      <div v-else-if="!activeHabits.length" class="flex justify-center">
+      <div v-else-if="!activeHabits.length" class="flex min-h-[calc(100dvh-var(--app-header-h,56px)-5rem)] items-center justify-center">
         <UCard
           :ui="{ root: 'home-dashboard-card w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
         >
