@@ -34,7 +34,7 @@ const { map: habitEntriesMap } = useHabitEntries();
 const { upsertDay, getDay } = useJournalData();
 const { capture: captureAnalytics } = useAnalytics();
 const { setJournalDetailsDraft } = useHomeComposerDrafts();
-const { journalStatusSeries } = useUserPreferences();
+const { displayName, journalStatusSeries } = useUserPreferences();
 const { isDemoMode } = useDemoMode();
 const { data: initialHomeData, error: initialHomeError } = await useHomePageData(todayKey);
 const homePayload = computed(() => homeStorePayload.value ?? initialHomeData.value ?? null);
@@ -98,6 +98,8 @@ const homePageError = computed(() => {
 });
 
 const greetingName = computed(() => {
+  const preferredName = displayName.value?.trim() || homePayload.value?.greetingName?.trim();
+  if (preferredName) return preferredName;
   const user = supabaseUser.value as any;
   const fullName = String(user?.user_metadata?.full_name || user?.user_metadata?.name || '').trim();
   if (fullName) return fullName.split(/\s+/)[0];

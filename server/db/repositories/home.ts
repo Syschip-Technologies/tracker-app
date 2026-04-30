@@ -23,6 +23,7 @@ import {
 import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
+import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
 import { getDb } from '../client';
 import {
   dayMedia,
@@ -1628,12 +1629,13 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
   const forDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
     ? requestedDate
     : todayKey();
-  const [journal, phases, events, habits, daySources] = await Promise.all([
+  const [journal, phases, events, habits, daySources, preferences] = await Promise.all([
     loadTodayJournalCard(userId, forDate),
     listPhases(userId),
     listEvents(userId),
     listHabits(userId),
-    loadPastDaySources(userId, forDate)
+    loadPastDaySources(userId, forDate),
+    fetchUserPreferences(userId)
   ]);
 
   const habitIds = habits.map((habit) => habit.id);
@@ -1652,7 +1654,7 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
 
   return homePayloadSchema.parse({
     forDate,
-    greetingName: null,
+    greetingName: preferences.prefs.displayName,
     journal,
     activePhase,
     habits: habitsSummary,

@@ -775,6 +775,16 @@ export function useUserPreferences() {
     state.value = { ...state.value, mode: value };
   };
 
+  const setDisplayName = (value: string | null) => {
+    let next: string | null = null;
+    if (typeof value === 'string') {
+      const normalized = value.replace(/\s+/g, ' ').slice(0, 80);
+      next = normalized.trim().length > 0 ? normalized : null;
+    }
+    if (state.value.displayName === next) return;
+    state.value = { ...state.value, displayName: next };
+  };
+
   const coerceJournalLayout = (value: unknown): JournalLayout => {
     if (value && typeof value === 'object') {
       const obj = value as Record<string, unknown>;
@@ -1092,6 +1102,7 @@ export function useUserPreferences() {
 
   return {
     mode: computed(() => state.value.mode),
+    displayName: computed(() => state.value.displayName),
     journalLayout: computed(() => state.value.journalLayout),
     showMonthFlowWeekSeparator: computed(() => state.value.showMonthFlowWeekSeparator),
     weekStartsOn: computed(() => state.value.weekStartsOn),
@@ -1126,6 +1137,7 @@ export function useUserPreferences() {
     lastSyncedAt: computed(() => manualUpdatedAt.value),
     refresh: loadFromServer,
     persistNow,
+    setDisplayName,
     setMode,
     setJournalLayout,
     setSidebarPinned,
