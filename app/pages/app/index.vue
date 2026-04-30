@@ -761,7 +761,7 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div class="space-y-4" :class="hasResurfacing ? 'w-full justify-self-end' : ''">
-          <div class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
+          <div v-if="homePayload.resurfacing || hasHabits" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
             <HomeResurfacingCard
               v-if="homePayload.resurfacing"
               :card="homePayload.resurfacing"
