@@ -1243,20 +1243,16 @@ function handleSaved() {
         />
       </div>
 
-      <div v-else-if="!activeHabits.length">
+      <div v-else-if="!activeHabits.length" class="flex justify-center">
         <UCard
-          :ui="{ root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-8' }"
+          :ui="{ root: 'home-dashboard-card w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
         >
-          <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div class="max-w-xl space-y-2">
-              <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--habit-in-progress-text)]">
-                <span class="h-2 w-2 rounded-full bg-[var(--home-habit-dot-attention)]" />
-                Habits
-              </div>
+          <div class="space-y-5">
+            <div class="space-y-2">
               <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
                 Create your first habit.
               </h2>
-              <p class="text-sm leading-relaxed text-toned">
+              <p class="max-w-md text-sm leading-relaxed text-toned">
                 Add one repeatable action to start tracking progress.
               </p>
             </div>
