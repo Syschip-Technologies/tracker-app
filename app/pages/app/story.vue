@@ -14,7 +14,6 @@ const {
   storyTimeZone,
   weekStartsOn,
   setStoryBirthDate,
-  setStoryExpectedLifespanYears,
   persistNow,
   loading: prefsLoading
 } = useUserPreferences();
@@ -216,7 +215,6 @@ const handleCanvasSelectMonth = (payload: { defaultEventDate: string }) => {
 
 // Setup form (only shown until birthdate is set)
 const formBirthDate = ref<string>('');
-const formLifespanYears = ref<number>(storyExpectedLifespanYears.value ?? 80);
 const formError = ref<string | null>(null);
 const didAttemptSubmit = ref(false);
 const maxBirthDateIso = computed(() => {
@@ -231,17 +229,12 @@ const minBirthDateIso = '1900-01-01';
 const setupSchema = z.object({
   birthDate: dateKeySchema.refine((d) => d <= maxBirthDateIso.value, {
     message: 'Birth date cannot be in the future'
-  }),
-  lifespanYears: z.number().int().min(40).max(120)
+  })
 });
 
 const birthDateInvalid = computed(() => {
   if (!didAttemptSubmit.value) return false;
   return !setupSchema.shape.birthDate.safeParse(formBirthDate.value).success;
-});
-const lifespanInvalid = computed(() => {
-  if (!didAttemptSubmit.value) return false;
-  return !setupSchema.shape.lifespanYears.safeParse(formLifespanYears.value).success;
 });
 
 const handleConfirm = () => {
@@ -249,8 +242,7 @@ const handleConfirm = () => {
   formError.value = null;
 
   const parsed = setupSchema.safeParse({
-    birthDate: formBirthDate.value,
-    lifespanYears: formLifespanYears.value
+    birthDate: formBirthDate.value
   });
   if (!parsed.success) {
     formError.value = parsed.error.issues[0]?.message ?? 'Invalid values';
@@ -258,7 +250,6 @@ const handleConfirm = () => {
   }
 
   setStoryBirthDate(parsed.data.birthDate);
-  setStoryExpectedLifespanYears(parsed.data.lifespanYears);
   void persistNow();
 };
 </script>
@@ -306,14 +297,10 @@ const handleConfirm = () => {
               </div>
             </template>
             <div class="space-y-4">
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="flex justify-center">
                 <div class="space-y-2">
                   <USkeleton class="app-skeleton h-4 w-28" />
-                  <USkeleton class="app-skeleton h-9 w-36 rounded-lg" />
-                </div>
-                <div class="space-y-2">
-                  <USkeleton class="app-skeleton h-4 w-36" />
-                  <USkeleton class="app-skeleton h-9 w-full rounded-lg" />
+                  <USkeleton class="app-skeleton h-9 w-32 rounded-lg" />
                 </div>
               </div>
             </div>
@@ -333,35 +320,24 @@ const handleConfirm = () => {
               <div class="space-y-2">
                 <h1 class="font-display text-2xl font-semibold tracking-tight text-highlighted">Set up My Story</h1>
                 <p class="mx-auto max-w-md text-sm text-muted leading-relaxed">
-                  Add your birth date and expected lifespan to start visualizing your story.
+                  Add your birth date to anchor your timeline.
                 </p>
               </div>
             </template>
 
             <div class="space-y-4">
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="flex justify-center">
                 <div class="flex flex-col items-center space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
                   <DatePopoverPicker
                     v-model="formBirthDate"
                     :week-starts-on="weekStartsOn"
                     size="md"
-                    trigger-class="w-36"
+                    trigger-class="!w-32"
                     :min="minBirthDateIso"
                     :max="maxBirthDateIso"
                     :invalid="birthDateInvalid"
                     aria-label="Select date of birth"
-                  />
-                </div>
-
-                <div class="flex flex-col items-center space-y-2">
-                  <div class="text-sm font-medium text-default">Expected lifespan</div>
-                  <UInput
-                    v-model.number="formLifespanYears"
-                    type="number"
-                    :min="40"
-                    :max="120"
-                    :ui="lifespanInvalid ? { base: 'ring-2 ring-error' } : undefined"
                   />
                 </div>
               </div>
