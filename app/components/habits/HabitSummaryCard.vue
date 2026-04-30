@@ -611,7 +611,6 @@ const activeSingleDayChipClass = computed(() => {
 
           <UDropdownMenu
             :items="menuItems"
-            :modal="false"
             :content="menuContent"
             :ui="menuUi"
           >
