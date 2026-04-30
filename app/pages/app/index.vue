@@ -228,8 +228,8 @@ watch(
 
 watch(
   () => [summaryDraft.value, draftStatusSignature.value, hasSavedJournalCardState.value, isJournalDirty.value, journalDraftTouched.value] as const,
-  ([, , , dirty, touched]) => {
-    if (!canSaveJournalDraft.value || !dirty || !touched) {
+  ([, , hasSavedState, dirty, touched]) => {
+    if (!hasSavedState || !dirty || !touched) {
       quickJournalAutosaveQueued.value = false;
       resetQuickJournalAutosave();
       return;
@@ -405,7 +405,7 @@ const resetQuickJournalAutosave = () => {
 
 const scheduleQuickJournalAutosave = () => {
   resetQuickJournalAutosave();
-  if (!canSaveJournalDraft.value || !isJournalDirty.value || quickJournalPending.value) return;
+  if (!hasSavedJournalCardState.value || !isJournalDirty.value || quickJournalPending.value) return;
   quickJournalAutosaveTimer = setTimeout(() => {
     void persistQuickJournal({
       text: summaryDraft.value,
