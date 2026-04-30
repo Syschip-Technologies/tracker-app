@@ -1247,7 +1247,7 @@ function handleSaved() {
         <UCard
           :ui="{ root: 'home-dashboard-card w-full max-w-xl overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-6 sm:p-7' }"
         >
-          <div class="space-y-5">
+          <div class="flex flex-col items-center space-y-5 text-center">
             <div class="space-y-2">
               <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted">
                 Create your first habit.
@@ -1262,7 +1262,8 @@ function handleSaved() {
               icon="i-lucide-plus"
               color="neutral"
               variant="outline"
-              class="app-soft-primary-action shrink-0"
+              size="lg"
+              class="app-soft-primary-action w-fit shrink-0 px-5"
               @click="openCreate()"
             />
           </div>

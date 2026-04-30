@@ -324,11 +324,15 @@ const handleConfirm = () => {
             </template>
           </UCard>
 
-          <UCard v-else class="w-full max-w-xl">
+          <UCard
+            v-else
+            class="w-full max-w-xl text-center"
+            :ui="{ root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none', header: 'px-6 pt-6 pb-3 sm:px-7 sm:pt-7', body: 'px-6 py-4 sm:px-7', footer: 'px-6 pb-6 pt-2 sm:px-7 sm:pb-7' }"
+          >
             <template #header>
               <div class="space-y-2">
-                <h1 class="font-display text-lg font-semibold tracking-tight">Set up My Story</h1>
-                <p class="text-sm text-muted leading-relaxed">
+                <h1 class="font-display text-2xl font-semibold tracking-tight text-highlighted">Set up My Story</h1>
+                <p class="mx-auto max-w-md text-sm text-muted leading-relaxed">
                   Add your birth date and expected lifespan to start visualizing your story.
                 </p>
               </div>
@@ -336,21 +340,21 @@ const handleConfirm = () => {
 
             <div class="space-y-4">
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div class="space-y-2">
+                <div class="flex flex-col items-center space-y-2">
                   <div class="text-sm font-medium text-default">Date of Birth</div>
-	                  <DatePopoverPicker
-	                    v-model="formBirthDate"
-	                    :week-starts-on="weekStartsOn"
-	                    size="md"
-	                    trigger-class="w-36"
-	                    :min="minBirthDateIso"
-	                    :max="maxBirthDateIso"
-	                    :invalid="birthDateInvalid"
-	                    aria-label="Select date of birth"
-	                  />
+                  <DatePopoverPicker
+                    v-model="formBirthDate"
+                    :week-starts-on="weekStartsOn"
+                    size="md"
+                    trigger-class="w-36"
+                    :min="minBirthDateIso"
+                    :max="maxBirthDateIso"
+                    :invalid="birthDateInvalid"
+                    aria-label="Select date of birth"
+                  />
                 </div>
 
-                <div class="space-y-2">
+                <div class="flex flex-col items-center space-y-2">
                   <div class="text-sm font-medium text-default">Expected lifespan</div>
                   <UInput
                     v-model.number="formLifespanYears"
@@ -366,8 +370,8 @@ const handleConfirm = () => {
             </div>
 
             <template #footer>
-              <div class="flex justify-end">
-                <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="handleConfirm">
+              <div class="flex justify-center">
+                <UButton color="neutral" variant="outline" size="lg" class="app-soft-primary-action px-5" @click="handleConfirm">
                   Confirm
                 </UButton>
               </div>
