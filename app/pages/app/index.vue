@@ -647,7 +647,7 @@ const handleHabitDayOptimistic = () => {
 </script>
 
 <template>
-  <section class="px-4 sm:px-6 lg:px-6 py-8">
+  <section class="px-0 py-8">
     <div v-if="homePageError && !homePayload" class="mx-auto ">
       <UAlert color="error" variant="soft" :title="homePageError" />
     </div>
