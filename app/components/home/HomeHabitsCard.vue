@@ -26,6 +26,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openHabitDay: [habitId: string];
+  addHabit: [];
 }>();
 
 const previousItemsById = ref<Record<string, { bucket: SectionKey; index: number; item: HomeHabitSummaryItem }>>({});
@@ -318,7 +319,45 @@ const habitsCardStyle = computed<CSSProperties>(() => {
       </NuxtLink>
     </template>
 
-    <div class="-mt-3">
+    <div v-if="summary.totalCount === 0" class="px-1 pb-2 pt-1">
+      <div class="group/empty relative overflow-hidden rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4 transition-colors duration-200 hover:bg-[var(--home-story-tile-hover-bg)]">
+        <div class="pointer-events-none absolute inset-x-4 top-0 h-px bg-[var(--home-habit-dot-attention)] opacity-80" />
+        <div class="flex items-start gap-4">
+          <div class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[var(--app-soft-primary-bg)] text-[var(--app-soft-primary-text)]">
+            <UIcon name="i-lucide-plus" class="size-4" />
+          </div>
+          <div class="min-w-0 flex-1 space-y-3">
+            <div class="space-y-1">
+              <h3 class="text-sm font-semibold leading-snug text-default">Start with one daily check-in</h3>
+              <p class="max-w-[24rem] text-sm leading-relaxed text-toned">
+                Add a habit and it will appear here whenever it needs attention.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <UButton
+                color="neutral"
+                variant="outline"
+                size="sm"
+                class="app-soft-primary-action"
+                trailing-icon="i-lucide-arrow-right"
+                @click="emit('addHabit')"
+              >
+                Add Habit
+              </UButton>
+              <NuxtLink
+                :to="pageTo"
+                class="text-xs font-semibold uppercase tracking-[0.12em] text-muted transition-colors hover:text-default"
+              >
+                View habits
+              </NuxtLink>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="-mt-3">
       <section
         v-for="section in displaySections"
         :key="section.key"
@@ -409,22 +448,6 @@ const habitsCardStyle = computed<CSSProperties>(() => {
         </div>
       </section>
 
-      <div v-if="summary.totalCount === 0" class="space-y-5 pt-1">
-        <p class="mx-auto max-w-[18rem] text-center text-sm leading-relaxed text-toned">
-          Start with one habit you want visible every day.
-        </p>
-        <div class="flex justify-center">
-          <UButton
-            :to="pageTo"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            class="app-soft-primary-action inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold leading-none"
-          >
-            Add Habit
-          </UButton>
-        </div>
-      </div>
     </div>
   </UCard>
 </template>
