@@ -56,7 +56,7 @@ onBeforeUnmount(() => {
     <!-- Keep AddHabitModal at layout level so it persists when manager closes -->
     <AddHabitModal />
     <main
-      :class="'flex-1 pb-6 px-10 transition-all duration-300 ease-in-out'"
+      :class="'flex-1 pb-6 px-10 transition-[margin-left] duration-300 ease-in-out'"
       :style="Object.assign(pinned ? { marginLeft: width + 'px' } : {})"
     >
       <slot />
