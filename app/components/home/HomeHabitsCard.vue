@@ -320,40 +320,20 @@ const habitsCardStyle = computed<CSSProperties>(() => {
     </template>
 
     <div v-if="summary.totalCount === 0" class="px-1 pb-2 pt-1">
-      <div class="group/empty relative overflow-hidden rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4 transition-colors duration-200 hover:bg-[var(--home-story-tile-hover-bg)]">
-        <div class="pointer-events-none absolute inset-x-4 top-0 h-px bg-[var(--home-habit-dot-attention)] opacity-80" />
-        <div class="flex items-start gap-4">
-          <div class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[var(--app-soft-primary-bg)] text-[var(--app-soft-primary-text)]">
-            <UIcon name="i-lucide-plus" class="size-4" />
-          </div>
-          <div class="min-w-0 flex-1 space-y-3">
-            <div class="space-y-1">
-              <h3 class="text-sm font-semibold leading-snug text-default">Start with one daily check-in</h3>
-              <p class="max-w-[24rem] text-sm leading-relaxed text-toned">
-                Add a habit and it will appear here whenever it needs attention.
-              </p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="sm"
-                class="app-soft-primary-action"
-                trailing-icon="i-lucide-arrow-right"
-                @click="emit('addHabit')"
-              >
-                Add Habit
-              </UButton>
-              <NuxtLink
-                :to="pageTo"
-                class="text-xs font-semibold uppercase tracking-[0.12em] text-muted transition-colors hover:text-default"
-              >
-                View habits
-              </NuxtLink>
-            </div>
-          </div>
+      <div class="flex items-center justify-between gap-4 rounded-sm bg-[var(--home-story-tile-bg)] px-4 py-4">
+        <div class="min-w-0 space-y-1">
+          <h3 class="text-sm font-semibold leading-snug text-default">No habits yet</h3>
+          <p class="text-sm leading-relaxed text-toned">Add one habit to start tracking today.</p>
         </div>
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          class="app-soft-primary-action shrink-0"
+          @click="emit('addHabit')"
+        >
+          Add Habit
+        </UButton>
       </div>
     </div>
 
