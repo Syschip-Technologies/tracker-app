@@ -37,7 +37,7 @@ watch(authBootstrapReady, (ready) => {
 const activeTab = ref(0);
 const tabButtonClass = (index: number) => [
   'flex-1 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-all duration-200',
-  activeTab.value === index ? 'app-selected-soft-surface' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
+  activeTab.value === index ? 'login-auth-tab-selected' : 'text-[var(--ui-text-muted)] hover:text-[var(--ui-text)]'
 ];
 
 watchEffect(() => {
