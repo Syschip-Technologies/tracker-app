@@ -1245,26 +1245,72 @@ function handleSaved() {
 
       <div v-else-if="!activeHabits.length">
         <UCard
-          :ui="{ root: 'rounded-3xl border border-dashed border-default/80 bg-default/70', body: 'p-8 sm:p-10' }"
+          :ui="{ root: 'home-dashboard-card overflow-hidden rounded-md border border-transparent ring-0 shadow-none', body: 'p-0' }"
         >
-          <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div class="max-w-xl space-y-3">
-              <h2 class="text-2xl font-semibold tracking-tight text-highlighted">
-                No habits yet
-              </h2>
-              <p class="text-sm text-muted sm:text-base">
-                Add a habit to start tracking period progress and recent history from one place.
-              </p>
+          <div class="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(19rem,0.62fr)]">
+            <div class="space-y-7 px-6 py-7 sm:px-8 sm:py-8">
+              <div class="max-w-xl space-y-3">
+                <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--habit-in-progress-text)]">
+                  <span class="h-2 w-2 rounded-full bg-[var(--home-habit-dot-attention)]" />
+                  Habits
+                </div>
+                <div class="space-y-2">
+                  <h2 class="font-display text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">
+                    Choose the first habit worth seeing every day.
+                  </h2>
+                  <p class="max-w-lg text-sm leading-relaxed text-toned">
+                    Start with one repeatable action. The page will organize what is due, in progress, complete, or behind.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <UButton
+                  label="Create first habit"
+                  icon="i-lucide-plus"
+                  color="neutral"
+                  variant="outline"
+                  class="app-soft-primary-action"
+                  @click="openCreate()"
+                />
+                <span class="text-xs text-muted">You can tune cadence, goal, and tracking style next.</span>
+              </div>
             </div>
 
-            <UButton
-              label="Create your first habit"
-              icon="i-lucide-plus"
-              color="neutral"
-              variant="outline"
-              class="app-soft-primary-action"
-              @click="openCreate()"
-            />
+            <div class="relative min-h-[15rem] overflow-hidden bg-[var(--home-story-tile-bg)] px-6 py-6 sm:px-8">
+              <div class="absolute inset-y-6 left-8 w-px bg-[color:var(--ui-border)]" />
+              <div class="relative space-y-5">
+                <div class="flex items-center gap-3">
+                  <span class="flex size-7 items-center justify-center rounded-full bg-[var(--habit-count-attention-bg)] text-[var(--habit-count-attention-text)]">
+                    <UIcon name="i-lucide-calendar-check" class="size-3.5" />
+                  </span>
+                  <div>
+                    <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Due Today</div>
+                    <div class="text-sm font-medium text-default">Know what needs attention.</div>
+                  </div>
+                </div>
+
+                <div class="ml-3.5 space-y-2 rounded-sm bg-[var(--ui-bg)]/65 p-3">
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="text-sm font-semibold text-default">Example habit</span>
+                    <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Daily</span>
+                  </div>
+                  <div class="h-2 overflow-hidden rounded-full bg-[var(--home-habit-progress-track-bg)]">
+                    <div class="h-full w-2/3 rounded-full bg-[var(--habit-tile-warning-bg)]" />
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                  <span class="flex size-7 items-center justify-center rounded-full bg-[var(--habit-glass-success-bg)] text-[var(--habit-mark-success)]">
+                    <UIcon name="i-lucide-check" class="size-3.5" />
+                  </span>
+                  <div>
+                    <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Completed</div>
+                    <div class="text-sm font-medium text-default">Build a visible streak.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </UCard>
       </div>

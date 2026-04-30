@@ -566,6 +566,14 @@ const openStoryEventComposer = async () => {
   });
 };
 
+const openHabitComposer = async () => {
+  await navigateTo('/app/habits');
+  if (!import.meta.client) return;
+  requestAnimationFrame(() => {
+    window.dispatchEvent(new CustomEvent('habits:add-habit'));
+  });
+};
+
 const openResurfacingSource = async (card: ResurfacingCardPayload) => {
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
@@ -690,12 +698,13 @@ const handleHabitDayOptimistic = () => {
         />
 
         <HomeHabitsCard
-          v-if="hasResurfacing && hasHabits"
+          v-if="hasResurfacing"
           :summary="homePayload.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           page-to="/app/habits"
           wide
           @open-habit-day="openHabitDayForToday"
+          @add-habit="openHabitComposer"
         />
 
         <HomeResurfacingCard
@@ -706,11 +715,12 @@ const handleHabitDayOptimistic = () => {
         />
 
         <HomeHabitsCard
-          v-if="!hasResurfacing && hasHabits"
+          v-if="!hasResurfacing"
           :summary="homePayload.habits"
           :completion-animation-tokens="homeHabitCompletionAnimationTokens"
           page-to="/app/habits"
           @open-habit-day="openHabitDayForToday"
+          @add-habit="openHabitComposer"
         />
 
         <HomeAddMemoryCard
@@ -745,12 +755,13 @@ const handleHabitDayOptimistic = () => {
             />
 
             <HomeHabitsCard
-              v-if="hasResurfacing && hasHabits"
+              v-if="hasResurfacing"
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               page-to="/app/habits"
               wide
               @open-habit-day="openHabitDayForToday"
+              @add-habit="openHabitComposer"
             />
           </div>
 
@@ -763,7 +774,7 @@ const handleHabitDayOptimistic = () => {
         </div>
 
         <div class="space-y-4" :class="hasResurfacing ? 'w-full justify-self-end' : ''">
-          <div v-if="homePayload.resurfacing || hasHabits" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
+	          <div v-if="homePayload.resurfacing || !hasResurfacing" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
             <HomeResurfacingCard
               v-if="homePayload.resurfacing"
               :card="homePayload.resurfacing"
@@ -773,11 +784,12 @@ const handleHabitDayOptimistic = () => {
             />
 
             <HomeHabitsCard
-              v-else-if="hasHabits"
+              v-else
               :summary="homePayload.habits"
               :completion-animation-tokens="homeHabitCompletionAnimationTokens"
               page-to="/app/habits"
               @open-habit-day="openHabitDayForToday"
+              @add-habit="openHabitComposer"
             />
           </div>
 
