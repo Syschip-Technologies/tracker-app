@@ -334,7 +334,7 @@ const handleConfirm = () => {
                     :week-starts-on="weekStartsOn"
                     size="md"
                     trigger-class="!w-36"
-                    overlay-gap-class="gap-1.5"
+                    overlay-gap-class="gap-1.5 -translate-x-1"
                     :min="minBirthDateIso"
                     :max="maxBirthDateIso"
                     :invalid="birthDateInvalid"
