@@ -388,7 +388,7 @@ watch(sidebarWidth, () => {
             :data-active="activeView === 'habits' ? 'true' : 'false'"
             @click="pendingView='habits'"
           >
-            <UIcon name="i-lucide-check-square" class="h-4 w-4 shrink-0" />
+            <UIcon name="i-lucide-check-circle-2" class="h-4 w-4 shrink-0" />
             <span class="text-sm font-medium">Habits</span>
           </UButton>
           <UButton
