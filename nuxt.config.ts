@@ -557,19 +557,29 @@ export default defineNuxtConfig({
     }
   },
   vite: {
+    cacheDir: NUXT_WORKSPACE_DIR ? `${NUXT_WORKSPACE_DIR}/vite` : 'node_modules/.cache/vite',
     server: disableHmr ? { hmr: false } : undefined,
     optimizeDeps: {
       include: [
+        '@internationalized/date',
+        '@sentry/browser',
+        '@sentry/nuxt',
         '@nuxt/ui > prosemirror-state',
         '@nuxt/ui > prosemirror-transform',
         '@nuxt/ui > prosemirror-model',
         '@nuxt/ui > prosemirror-view',
         '@nuxt/ui > prosemirror-gapcursor',
+        '@supabase/supabase-js',
+        '@vueuse/core',
+        'cookie',
+        'html-to-image',
         'prosemirror-state',
         'prosemirror-transform',
         'prosemirror-model',
         'prosemirror-view',
         'prosemirror-gapcursor',
+        'uqr',
+        'zod',
       ]
     },
     plugins: [
