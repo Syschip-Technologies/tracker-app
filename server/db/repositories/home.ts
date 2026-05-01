@@ -569,8 +569,8 @@ function atMostSuccessCountLabel(habit: Habit): string {
 }
 
 function atMostSuccessStreakLabel(habit: Habit): string {
-  if (isSingleCheckAvoidHabit(habit)) return 'clear-day streak';
-  return 'Within-limit streak';
+  if (isSingleCheckAvoidHabit(habit)) return 'clear days in a row';
+  return `${habitCadenceDescriptor(habit).plural} within limit in a row`;
 }
 
 function scalarValueForEntry(habit: Habit, entry: HabitEntry): number {
@@ -805,7 +805,7 @@ function recentHabitLookbacksForSource(sourceDate: string, forDate: string, hasB
 }
 
 function habitAchievementLabel(source: HabitMilestoneSource): string {
-  if (source.milestoneKind === 'streak') return 'Completion streak';
+  if (source.milestoneKind === 'streak') return 'completed days in a row';
   if (source.milestoneKind === 'success-streak' || source.milestoneKind === 'success-count') return source.metricLabel;
   if (source.milestoneKind === 'total') return `${source.metricLabel} logged`;
   return source.metricLabel;

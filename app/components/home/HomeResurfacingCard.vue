@@ -482,9 +482,10 @@ function sentenceCaseLabel(value: string) {
 const habitAchievementDisplayLabel = computed(() => {
   if (!isHabitMetric.value) return '';
   const label = habitAchievementLabel.value.trim().replace(/\s+/g, ' ');
-  if (/^(?:limit|within[-\s]limit(?:\s+day)?)\s+streak$/i.test(label)) return 'Within-limit streak';
-  if (/^clear[-\s]day\s+streak$/i.test(label)) return 'Clear-day streak';
-  if (/^day\s+streak$/i.test(label)) return 'Completion streak';
+  if (/^(?:limit|within[-\s]limit(?:\s+day)?)\s+streak$/i.test(label)) return 'Days within limit in a row';
+  if (/^clear[-\s]day\s+streak$/i.test(label)) return 'Clear days in a row';
+  if (/^day\s+streak$/i.test(label)) return 'Completed days in a row';
+  if (/^completion\s+streak$/i.test(label)) return 'Completed days in a row';
   if (/^check-?in$/i.test(label)) return 'Check-in logged';
   if (/^check-?ins$/i.test(label)) return 'Check-ins logged';
   return sentenceCaseLabel(label);
