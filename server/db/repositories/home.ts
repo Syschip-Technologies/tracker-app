@@ -805,7 +805,7 @@ function recentHabitLookbacksForSource(sourceDate: string, forDate: string, hasB
 }
 
 function habitAchievementLabel(source: HabitMilestoneSource): string {
-  if (source.milestoneKind === 'streak') return 'Day streak';
+  if (source.milestoneKind === 'streak') return 'Completion streak';
   if (source.milestoneKind === 'success-streak' || source.milestoneKind === 'success-count') return source.metricLabel;
   if (source.milestoneKind === 'total') return `${source.metricLabel} logged`;
   return source.metricLabel;
