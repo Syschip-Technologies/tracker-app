@@ -475,7 +475,7 @@ const habitAchievementLabel = computed(() => isHabitMetric.value ? (props.card.s
 const habitAchievementDisplayLabel = computed(() => {
   if (!isHabitMetric.value) return '';
   const label = habitAchievementLabel.value.replace(/\s+logged$/i, '').trim();
-  if (/^within[-\s]limit(?:\s+day)?\s+streak$/i.test(label)) return 'Limit streak';
+  if (/^(?:limit|within[-\s]limit(?:\s+day)?)\s+streak$/i.test(label)) return 'Within-limit streak';
   return label;
 });
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
@@ -1117,7 +1117,7 @@ watch(
                     <div class="max-w-full break-words font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
                       {{ card.headline }}
                     </div>
-                    <div v-if="habitAchievementDisplayLabel" class="line-clamp-2 max-w-full break-words px-1 text-[0.82rem] font-medium leading-tight text-highlighted/92 [text-wrap:pretty]">
+                    <div v-if="habitAchievementDisplayLabel" class="line-clamp-2 max-w-full break-words px-1 text-[0.94rem] font-medium leading-tight text-highlighted/92 [text-wrap:balance]">
                       {{ habitAchievementDisplayLabel }}
                     </div>
                   </div>
