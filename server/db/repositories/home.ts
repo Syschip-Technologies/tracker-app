@@ -569,9 +569,8 @@ function atMostSuccessCountLabel(habit: Habit): string {
 }
 
 function atMostSuccessStreakLabel(habit: Habit): string {
-  const cadence = habitCadenceDescriptor(habit);
   if (isSingleCheckAvoidHabit(habit)) return 'clear-day streak';
-  return cadence.isDaily ? 'within-limit day streak' : 'within-limit streak';
+  return 'Limit streak';
 }
 
 function scalarValueForEntry(habit: Habit, entry: HabitEntry): number {
