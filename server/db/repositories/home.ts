@@ -569,8 +569,8 @@ function atMostSuccessCountLabel(habit: Habit): string {
 }
 
 function atMostSuccessStreakLabel(habit: Habit): string {
-  if (isSingleCheckAvoidHabit(habit)) return 'avoidance goal met in a row';
-  return 'goal met in a row';
+  if (isSingleCheckAvoidHabit(habit)) return 'clear days in a row';
+  return `${habitCadenceDescriptor(habit).plural} on target in a row`;
 }
 
 function scalarValueForEntry(habit: Habit, entry: HabitEntry): number {
