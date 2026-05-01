@@ -482,8 +482,10 @@ function sentenceCaseLabel(value: string) {
 const habitAchievementDisplayLabel = computed(() => {
   if (!isHabitMetric.value) return '';
   const label = habitAchievementLabel.value.trim().replace(/\s+/g, ' ');
-  if (/^(?:limit|within[-\s]limit(?:\s+day)?)\s+streak$/i.test(label)) return 'Days within limit in a row';
-  if (/^clear[-\s]day\s+streak$/i.test(label)) return 'Clear days in a row';
+  if (/^(?:limit|within[-\s]limit(?:\s+day)?)\s+streak$/i.test(label)) return 'Goal met in a row';
+  if (/^(?:days?|weeks?|months?|periods?)\s+within\s+limit\s+in\s+a\s+row$/i.test(label)) return 'Goal met in a row';
+  if (/^clear[-\s]day\s+streak$/i.test(label)) return 'Avoidance goal met in a row';
+  if (/^clear\s+days\s+in\s+a\s+row$/i.test(label)) return 'Avoidance goal met in a row';
   if (/^day\s+streak$/i.test(label)) return 'Completed days in a row';
   if (/^completion\s+streak$/i.test(label)) return 'Completed days in a row';
   if (/^check-?in$/i.test(label)) return 'Check-in logged';
