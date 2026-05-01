@@ -472,11 +472,22 @@ const renderedMediaReady = computed(() => {
 
 const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowIndex.value] ?? null);
 const habitAchievementLabel = computed(() => isHabitMetric.value ? (props.card.snippet || '').trim() : '');
+
+function sentenceCaseLabel(value: string) {
+  const normalised = value.trim().replace(/\s+/g, ' ');
+  if (!normalised) return '';
+  return `${normalised.charAt(0).toUpperCase()}${normalised.slice(1)}`;
+}
+
 const habitAchievementDisplayLabel = computed(() => {
   if (!isHabitMetric.value) return '';
-  const label = habitAchievementLabel.value.replace(/\s+logged$/i, '').trim();
+  const label = habitAchievementLabel.value.trim().replace(/\s+/g, ' ');
   if (/^(?:limit|within[-\s]limit(?:\s+day)?)\s+streak$/i.test(label)) return 'Within-limit streak';
-  return label;
+  if (/^clear[-\s]day\s+streak$/i.test(label)) return 'Clear-day streak';
+  if (/^day\s+streak$/i.test(label)) return 'Completion streak';
+  if (/^check-?in$/i.test(label)) return 'Check-in logged';
+  if (/^check-?ins$/i.test(label)) return 'Check-ins logged';
+  return sentenceCaseLabel(label);
 });
 const habitAchievementMessage = computed(() => isHabitMetric.value ? (props.card.longText || '').trim() : '');
 const habitAchievementContext = computed(() => isHabitMetric.value ? (props.card.supportingText || '').trim() : '');
@@ -1113,24 +1124,26 @@ watch(
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
                 <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="flex h-full w-full max-w-[7rem] flex-col items-center justify-center gap-1.5 overflow-hidden px-2 py-2 text-center">
-                    <div class="max-w-full break-words font-display text-[clamp(2rem,4.3vw,2.85rem)] leading-none tracking-[-0.06em] text-highlighted">
+                  <div class="flex h-full w-full max-w-[7rem] items-center justify-center overflow-hidden px-2 py-2 text-center">
+                    <div class="max-w-full break-words font-display text-[clamp(1.9rem,3.7vw,2.45rem)] leading-none tracking-[-0.05em] text-highlighted">
                       {{ card.headline }}
-                    </div>
-                    <div v-if="habitAchievementDisplayLabel" class="line-clamp-2 max-w-full break-words px-1 text-[0.94rem] font-medium leading-tight text-highlighted/92 [text-wrap:balance]">
-                      {{ habitAchievementDisplayLabel }}
                     </div>
                   </div>
                 </div>
               </div>
 
-              <p v-if="habitAchievementContext" class="mx-auto max-w-[24rem] text-[1.12rem] leading-[1.5] text-toned">
-                in your
-                <span class="font-semibold tracking-[-0.01em] text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
-                  {{ habitAchievementContext }}
-                </span>
-                habit!
-              </p>
+              <div class="mx-auto max-w-[24rem] space-y-1 text-center">
+                <p v-if="habitAchievementDisplayLabel" class="text-[1.05rem] font-semibold leading-snug tracking-[-0.01em] text-highlighted [text-wrap:balance]">
+                  {{ habitAchievementDisplayLabel }}
+                </p>
+                <p v-if="habitAchievementContext" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-toned [text-wrap:balance]">
+                  in your
+                  <span class="font-semibold text-highlighted underline underline-offset-4 decoration-dotted decoration-[color:color-mix(in_srgb,var(--resurface-accent)_46%,transparent)]">
+                    {{ habitAchievementContext }}
+                  </span>
+                  habit!
+                </p>
+              </div>
             </div>
 
             <div v-if="habitAchievementMessage" class="-mx-5 w-auto pb-2 pt-3 sm:-mx-6">
