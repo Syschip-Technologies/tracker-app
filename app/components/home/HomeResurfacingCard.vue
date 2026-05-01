@@ -1124,8 +1124,8 @@ watch(
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
-                <div class="inline-flex max-w-full items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] px-9 py-7 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="flex max-w-[10rem] items-center justify-center overflow-hidden text-center">
+                <div class="inline-grid aspect-square max-w-full place-items-center rounded-full bg-[color:var(--resurface-habit-surface)] p-7 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                  <div class="grid max-w-[10rem] place-items-center overflow-hidden text-center">
                     <div class="max-w-full break-words font-display text-[clamp(1.65rem,3.3vw,2.25rem)] leading-none tracking-[-0.045em] text-highlighted">
                       {{ card.headline }}
                     </div>
