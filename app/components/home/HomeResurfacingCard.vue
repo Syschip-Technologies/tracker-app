@@ -1124,9 +1124,9 @@ watch(
 
             <div class="space-y-3 pt-1">
               <div class="flex justify-center">
-                <div class="inline-flex aspect-square min-h-[9rem] min-w-[9rem] items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] p-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
-                  <div class="flex h-full w-full max-w-[7rem] items-center justify-center overflow-hidden px-2 py-2 text-center">
-                    <div class="max-w-full break-words font-display text-[clamp(1.9rem,3.7vw,2.45rem)] leading-none tracking-[-0.05em] text-highlighted">
+                <div class="inline-flex max-w-full items-center justify-center rounded-full bg-[color:var(--resurface-habit-surface)] px-9 py-7 shadow-[inset_0_1px_0_color-mix(in_srgb,white_14%,transparent)]">
+                  <div class="flex max-w-[10rem] items-center justify-center overflow-hidden text-center">
+                    <div class="max-w-full break-words font-display text-[clamp(1.65rem,3.3vw,2.25rem)] leading-none tracking-[-0.045em] text-highlighted">
                       {{ card.headline }}
                     </div>
                   </div>
@@ -1134,7 +1134,7 @@ watch(
               </div>
 
               <div class="mx-auto max-w-[24rem] space-y-1 text-center">
-                <p v-if="habitAchievementDisplayLabel" class="text-[1.05rem] font-semibold leading-snug tracking-[-0.01em] text-highlighted [text-wrap:balance]">
+                <p v-if="habitAchievementDisplayLabel" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-highlighted [text-wrap:balance]">
                   {{ habitAchievementDisplayLabel }}
                 </p>
                 <p v-if="habitAchievementContext" class="text-[1.05rem] leading-snug tracking-[-0.01em] text-toned [text-wrap:balance]">
