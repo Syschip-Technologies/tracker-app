@@ -570,7 +570,7 @@ function atMostSuccessCountLabel(habit: Habit): string {
 
 function atMostSuccessStreakLabel(habit: Habit): string {
   if (isSingleCheckAvoidHabit(habit)) return 'clear-day streak';
-  return 'Limit streak';
+  return 'Within-limit streak';
 }
 
 function scalarValueForEntry(habit: Habit, entry: HabitEntry): number {
