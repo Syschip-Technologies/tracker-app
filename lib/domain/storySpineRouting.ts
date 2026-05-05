@@ -125,6 +125,13 @@ type PhaseRouteSegment = {
   points: RibbonCenterlinePoint[];
 };
 
+type RenderedPipeSegment = {
+  id: string;
+  phaseId: string;
+  points: RibbonCenterlinePoint[];
+  zIndex: number;
+};
+
 type CenterPoint = {
   x: number;
   y: number;
@@ -1466,6 +1473,8 @@ export function buildStoryRibbonModel(params: {
   }
 
   const segmentsByPhase = new Map<string, PhaseRouteSegment[]>();
+  const renderedPipeSegments: RenderedPipeSegment[] = [];
+  const phaseIndexById = new Map(phases.map((phase, index) => [phase.id, index]));
 
   for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
     const slice = slices[sliceIndex]!;
@@ -1485,10 +1494,15 @@ export function buildStoryRibbonModel(params: {
         ? laneOffset(nextSlice.orderIds, phaseId)
         : null;
 
-      let topTrim = previousSlice && previousOffset != null && Math.abs(previousOffset - baseOffset) > 0.01
+      const entersAtTop = previousSlice && !previousSlice.orderIds.includes(phaseId);
+      const exitsAtBottom = nextSlice && !nextSlice.orderIds.includes(phaseId);
+      const movesAtTop = previousOffset != null && Math.abs(previousOffset - baseOffset) > 0.01;
+      const movesAtBottom = nextOffset != null && Math.abs(nextOffset - baseOffset) > 0.01;
+
+      let topTrim = previousSlice && (entersAtTop || movesAtTop)
         ? boundaryTransitionHalfPx(previousSlice, slice)
         : 0;
-      let bottomTrim = nextSlice && nextOffset != null && Math.abs(nextOffset - baseOffset) > 0.01
+      let bottomTrim = nextSlice && (exitsAtBottom || movesAtBottom)
         ? boundaryTransitionHalfPx(slice, nextSlice)
         : 0;
 
@@ -1505,12 +1519,19 @@ export function buildStoryRibbonModel(params: {
       const endY = slice.endY - bottomTrim;
       if (endY - startY <= 0.01) return;
 
-      appendPhaseRouteSegment(segmentsByPhase, phaseId, samplePipeSpanPoints({
+      const points = samplePipeSpanPoints({
         startY,
         endY,
         offset: baseOffset,
         centerX
-      }));
+      });
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      renderedPipeSegments.push({
+        id: `pipe-stable-${slice.id}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10)
+      });
     });
   }
 
@@ -1526,26 +1547,97 @@ export function buildStoryRibbonModel(params: {
     const endY = Math.min(olderSlice.endY, olderSlice.startY + transitionHalf);
     if (endY - startY <= 0.01) continue;
 
-    newerSlice.orderIds
-      .filter((phaseId) => olderSlice.orderIds.includes(phaseId))
-      .forEach((phaseId) => {
-        const startOffset = laneOffset(newerSlice.orderIds, phaseId);
-        const endOffset = laneOffset(olderSlice.orderIds, phaseId);
-        if (startOffset == null || endOffset == null || Math.abs(startOffset - endOffset) <= 0.01) return;
+    const sharedPhaseIds = newerSlice.orderIds.filter((phaseId) => olderSlice.orderIds.includes(phaseId));
+    const newerOnlyPhaseIds = newerSlice.orderIds.filter((phaseId) => !olderSlice.orderIds.includes(phaseId));
+    const olderOnlyPhaseIds = olderSlice.orderIds.filter((phaseId) => !newerSlice.orderIds.includes(phaseId));
 
-        appendPhaseRouteSegment(segmentsByPhase, phaseId, samplePipeTransitionPoints({
-          startY,
-          endY,
-          startOffset,
-          endOffset,
-          centerX
-        }));
+    sharedPhaseIds.forEach((phaseId) => {
+      const startOffset = laneOffset(newerSlice.orderIds, phaseId);
+      const endOffset = laneOffset(olderSlice.orderIds, phaseId);
+      if (startOffset == null || endOffset == null || Math.abs(startOffset - endOffset) <= 0.01) return;
+
+      const points = samplePipeTransitionPoints({
+        startY,
+        endY,
+        startOffset,
+        endOffset,
+        centerX
       });
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      renderedPipeSegments.push({
+        id: `pipe-transition-cont-${sliceIndex}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 2_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10)
+      });
+    });
+
+    olderOnlyPhaseIds.forEach((phaseId) => {
+      const endOffset = laneOffset(olderSlice.orderIds, phaseId);
+      if (endOffset == null) return;
+      const anchorPhaseId = sharedPhaseIds[sharedPhaseIds.length - 1];
+      const startOffset = anchorPhaseId ? laneOffset(newerSlice.orderIds, anchorPhaseId) : 0;
+      if (startOffset == null || Math.abs(startOffset - endOffset) <= 0.01) return;
+
+      const points = samplePipeTransitionPoints({
+        startY,
+        endY,
+        startOffset,
+        endOffset,
+        centerX
+      });
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      renderedPipeSegments.push({
+        id: `pipe-transition-start-${sliceIndex}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 1_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10)
+      });
+    });
+
+    newerOnlyPhaseIds.forEach((phaseId) => {
+      const startOffset = laneOffset(newerSlice.orderIds, phaseId);
+      if (startOffset == null) return;
+      const anchorPhaseId = sharedPhaseIds[sharedPhaseIds.length - 1];
+      const endOffset = anchorPhaseId ? laneOffset(olderSlice.orderIds, anchorPhaseId) : 0;
+      if (endOffset == null || Math.abs(startOffset - endOffset) <= 0.01) return;
+
+      const points = samplePipeTransitionPoints({
+        startY,
+        endY,
+        startOffset,
+        endOffset,
+        centerX
+      });
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      renderedPipeSegments.push({
+        id: `pipe-transition-end-${sliceIndex}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 1_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10)
+      });
+    });
   }
 
   const fillPaths: StoryRibbonFillPath[] = [];
   const hitPaths: StoryRibbonHitPath[] = [];
-  const phaseIndexById = new Map(phases.map((phase, index) => [phase.id, index]));
+
+  renderedPipeSegments.forEach((segment) => {
+    const points = normalizeCenterlinePoints(segment.points);
+    if (points.length < 2) return;
+    const d = buildTrackPath(points);
+    if (!d) return;
+    fillPaths.push({
+      id: segment.id,
+      phaseId: segment.phaseId,
+      d,
+      zIndex: segment.zIndex,
+      render: 'stroke',
+      strokeWidth: BAND_THICKNESS_PX,
+      linecap: 'round',
+      linejoin: 'round'
+    });
+  });
 
   phases.forEach((phase) => {
     const phaseId = phase.id;
@@ -1553,17 +1645,7 @@ export function buildStoryRibbonModel(params: {
     if (points.length < 2) return;
     const d = buildTrackPath(points);
     if (!d) return;
-    const zIndex = 1_000 + (phaseIndexById.get(phaseId) ?? 0);
-    fillPaths.push({
-      id: `pipe-${phaseId}`,
-      phaseId,
-      d,
-      zIndex,
-      render: 'stroke',
-      strokeWidth: BAND_THICKNESS_PX,
-      linecap: 'round',
-      linejoin: 'round'
-    });
+    const zIndex = 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10);
 
     const extendsToPresent = !phase.endDate || phase.endDate >= todayDate;
     const fade = extendsToPresent
