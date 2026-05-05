@@ -202,6 +202,39 @@ export default defineNuxtConfig({
   ui: {
     fonts: false
   },
+  icon: {
+    clientBundle: {
+      scan: false,
+      icons: [
+        'lucide:arrow-right',
+        'lucide:book-heart',
+        'lucide:calendar',
+        'lucide:calendar-fold',
+        'lucide:check-circle-2',
+        'lucide:chevron-down',
+        'lucide:chevron-left',
+        'lucide:chevron-right',
+        'lucide:flask-conical',
+        'lucide:house',
+        'lucide:layout-panel-top',
+        'lucide:log-out',
+        'lucide:menu',
+        'lucide:moon-star',
+        'lucide:more-vertical',
+        'lucide:notebook-pen',
+        'lucide:palette',
+        'lucide:panel-right-close',
+        'lucide:panel-right-open',
+        'lucide:pin',
+        'lucide:pencil-line',
+        'lucide:plus-circle',
+        'lucide:search',
+        'lucide:settings-2',
+        'lucide:sliders-horizontal',
+        'lucide:sun'
+      ]
+    }
+  },
   colorMode: {
     preference: 'system',
     fallback: 'light',
