@@ -115,6 +115,16 @@ type RibbonEdgePoint = {
   y: number;
 };
 
+type RibbonCenterlinePoint = RibbonEdgePoint & {
+  offset: number;
+};
+
+type PhaseRouteSegment = {
+  startY: number;
+  endY: number;
+  points: RibbonCenterlinePoint[];
+};
+
 type CenterPoint = {
   x: number;
   y: number;
@@ -129,7 +139,7 @@ type EndCapMode = 'none' | 'full';
 
 const MAX_PHASE_PIPES = STORY_PHASE_MAX_SIMULTANEOUS;
 const BAND_THICKNESS_PX = 12;
-const TRACK_GAP_PX = 1.5;
+const TRACK_GAP_PX = 0;
 const TRACK_PITCH_PX = BAND_THICKNESS_PX + TRACK_GAP_PX;
 const BLOCK_HEIGHT_PX = 5;
 const BLOCK_GAP_PX = 1.5;
@@ -144,6 +154,8 @@ const STABLE_CLUSTER_OVERLAP_PX = BAND_THICKNESS_PX * 1.1;
 const PATH_JOIN_OVERLAP_PX = 0.9;
 const STABLE_SEAM_COVER_PX = Math.max(1.25, BAND_THICKNESS_PX * 0.12);
 const PRESENT_FADE_EXTENSION_PX = BAND_THICKNESS_PX * 1.7;
+const LANE_TRANSITION_HALF_PX = BAND_THICKNESS_PX * 0.7;
+const MIN_PHASE_BOUNDARY_GAP_PX = BAND_THICKNESS_PX * 2.25;
 const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_BODY_PX = BAND_THICKNESS_PX * 1.15;
 const SHARED_END_MULTI_PHASE_CAP_RUN_PX = BAND_THICKNESS_PX * 1.35;
@@ -168,17 +180,6 @@ function getLaneCenters(order: string[]) {
   return order.map((_, index) => ((-stackHeight / 2) + (BAND_THICKNESS_PX / 2) + (index * TRACK_PITCH_PX)));
 }
 
-function interleaveStableOrders(left: string[], right: string[]): string[][] {
-  if (left.length === 0) return [right];
-  if (right.length === 0) return [left];
-  const out: string[][] = [];
-  const [leftHead, ...leftTail] = left;
-  const [rightHead, ...rightTail] = right;
-  interleaveStableOrders(leftTail, right).forEach((candidate) => out.push([leftHead!, ...candidate]));
-  interleaveStableOrders(left, rightTail).forEach((candidate) => out.push([rightHead!, ...candidate]));
-  return out;
-}
-
 function clampPhaseIds(ids: string[]) {
   return ids.slice(0, MAX_PHASE_PIPES);
 }
@@ -193,37 +194,7 @@ function resolveStablePhaseOrder(prev: string[], active: StoryPhase[]) {
     .filter((phase) => activeIds.includes(phase.id) && !keptSet.has(phase.id))
     .sort(phaseSort)
     .map((phase) => phase.id);
-
-  const candidates = interleaveStableOrders(kept, added)
-    .map((candidate) => clampPhaseIds(candidate))
-    .filter((candidate, index, arr) => arr.findIndex((other) => other.join('|') === candidate.join('|')) === index);
-
-  const prevCenters = new Map(prev.map((id, index) => [id, getLaneCenters(prev)[index] ?? 0]));
-  let best = candidates[0] ?? activeIds;
-  let bestScore = Number.POSITIVE_INFINITY;
-
-  for (const candidate of candidates) {
-    const centers = new Map(candidate.map((id, index) => [id, getLaneCenters(candidate)[index] ?? 0]));
-    let score = 0;
-
-    for (const id of kept) {
-      const from = prevCenters.get(id) ?? 0;
-      const to = centers.get(id) ?? 0;
-      score += Math.pow(from - to, 2) * 8;
-    }
-
-    for (const id of added) {
-      const to = centers.get(id) ?? 0;
-      score += Math.pow(Math.abs(to), 2);
-    }
-
-    if (score < bestScore - 0.001) {
-      best = candidate;
-      bestScore = score;
-    }
-  }
-
-  return best;
+  return clampPhaseIds([...kept, ...added]);
 }
 
 function getPhaseCenter(
@@ -1042,6 +1013,107 @@ function buildBlockHitPath(points: RibbonEdgePoint[]) {
   return buildTrackPath(points);
 }
 
+function laneOffset(orderIds: string[], phaseId: string) {
+  const index = orderIds.indexOf(phaseId);
+  if (index < 0) return null;
+  return getLaneCenters(orderIds)[index] ?? 0;
+}
+
+function boundaryTransitionHalfPx(newerSlice: RibbonSlice, olderSlice: RibbonSlice) {
+  const newerSpan = Math.max(0, newerSlice.endY - newerSlice.startY);
+  const olderSpan = Math.max(0, olderSlice.endY - olderSlice.startY);
+  return Math.min(
+    LANE_TRANSITION_HALF_PX,
+    Math.max(0, newerSpan * 0.42),
+    Math.max(0, olderSpan * 0.42)
+  );
+}
+
+function appendCenterlinePoint(points: RibbonCenterlinePoint[], point: RibbonCenterlinePoint) {
+  const previous = points[points.length - 1];
+  if (
+    previous
+    && Math.abs(previous.x - point.x) <= 0.01
+    && Math.abs(previous.y - point.y) <= 0.01
+    && Math.abs(previous.offset - point.offset) <= 0.01
+  ) {
+    return;
+  }
+  points.push(point);
+}
+
+function appendCenterlinePoints(points: RibbonCenterlinePoint[], nextPoints: RibbonCenterlinePoint[]) {
+  nextPoints.forEach((point) => appendCenterlinePoint(points, point));
+}
+
+function normalizeCenterlinePoints(points: RibbonCenterlinePoint[]) {
+  const sorted = [...points].sort((left, right) => {
+    if (Math.abs(left.y - right.y) > 0.01) return left.y - right.y;
+    return left.x - right.x;
+  });
+  const normalized: RibbonCenterlinePoint[] = [];
+  sorted.forEach((point) => appendCenterlinePoint(normalized, point));
+  return normalized;
+}
+
+function appendPhaseRouteSegment(
+  segmentsByPhase: Map<string, PhaseRouteSegment[]>,
+  phaseId: string,
+  rawPoints: RibbonCenterlinePoint[]
+) {
+  const points = normalizeCenterlinePoints(rawPoints);
+  if (points.length < 2) return;
+  const existing = segmentsByPhase.get(phaseId) ?? [];
+  existing.push({
+    startY: points[0]!.y,
+    endY: points[points.length - 1]!.y,
+    points
+  });
+  segmentsByPhase.set(phaseId, existing);
+}
+
+function mergePhaseRouteSegments(segments: PhaseRouteSegment[]) {
+  const merged: RibbonCenterlinePoint[] = [];
+  [...segments]
+    .sort((left, right) => {
+      if (Math.abs(left.startY - right.startY) > 0.01) return left.startY - right.startY;
+      return left.endY - right.endY;
+    })
+    .forEach((segment) => appendCenterlinePoints(merged, segment.points));
+  return normalizeCenterlinePoints(merged);
+}
+
+function buildStrokeFadeExtension(args: {
+  points: RibbonCenterlinePoint[];
+  lengthPx: number;
+}) {
+  const points = normalizeCenterlinePoints(args.points);
+  if (points.length < 2) return null;
+  const start = points[0]!;
+  const next = points[1]!;
+  const dx = next.x - start.x;
+  const dy = next.y - start.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const tx = dx / length;
+  const ty = dy / length;
+  const tip = {
+    x: start.x - (tx * args.lengthPx),
+    y: start.y - (ty * args.lengthPx)
+  };
+
+  return {
+    d: `M ${tip.x} ${tip.y} L ${start.x} ${start.y}`,
+    gradient: {
+      x1: tip.x,
+      y1: tip.y,
+      x2: start.x,
+      y2: start.y,
+      startOpacity: 0,
+      endOpacity: 0.42
+    }
+  };
+}
+
 function uniqueAnchors(anchors: StoryRibbonDateAnchor[]) {
   const sorted = [...anchors].sort((left, right) => {
     const byDate = compareDateDesc(left.dateKey, right.dateKey);
@@ -1206,6 +1278,39 @@ function sampleInterpolatedSpanPoints(args: {
   });
 }
 
+function pipePoint(args: { y: number; offset: number; centerX: number }) {
+  return {
+    x: args.centerX + args.offset,
+    y: args.y,
+    offset: args.offset
+  } satisfies RibbonCenterlinePoint;
+}
+
+function samplePipeSpanPoints(args: {
+  startY: number;
+  endY: number;
+  offset: number;
+  centerX: number;
+}) {
+  return [
+    pipePoint({ y: args.startY, offset: args.offset, centerX: args.centerX }),
+    pipePoint({ y: args.endY, offset: args.offset, centerX: args.centerX })
+  ];
+}
+
+function samplePipeTransitionPoints(args: {
+  startY: number;
+  endY: number;
+  startOffset: number;
+  endOffset: number;
+  centerX: number;
+}) {
+  return [
+    pipePoint({ y: args.startY, offset: args.startOffset, centerX: args.centerX }),
+    pipePoint({ y: args.endY, offset: args.endOffset, centerX: args.centerX })
+  ];
+}
+
 function compactBoundaryYs(rawYs: number[]) {
   if (rawYs.length <= 1) return rawYs;
   const compacted = [...rawYs];
@@ -1240,6 +1345,39 @@ function compactBoundaryYs(rawYs: number[]) {
   return compacted;
 }
 
+function enforceMinimumBoundaryGaps(rawYs: number[], routeStartY: number, routeEndY: number) {
+  if (rawYs.length <= 2) return rawYs;
+  const ys = [...rawYs];
+  const availableSpan = Math.max(0, routeEndY - routeStartY);
+  const minGap = Math.min(MIN_PHASE_BOUNDARY_GAP_PX, availableSpan / Math.max(1, rawYs.length - 1));
+  if (minGap <= 0.01) return rawYs;
+
+  ys[0] = routeStartY;
+  for (let index = 1; index < ys.length; index += 1) {
+    ys[index] = Math.max(ys[index]!, ys[index - 1]! + minGap);
+  }
+
+  ys[ys.length - 1] = routeEndY;
+  for (let index = ys.length - 2; index >= 0; index -= 1) {
+    ys[index] = Math.min(ys[index]!, ys[index + 1]! - minGap);
+  }
+
+  ys[0] = routeStartY;
+  for (let index = 1; index < ys.length; index += 1) {
+    ys[index] = Math.max(ys[index]!, ys[index - 1]! + minGap);
+  }
+
+  const overflow = Math.max(0, ys[ys.length - 1]! - routeEndY);
+  if (overflow > 0.01) {
+    for (let index = 1; index < ys.length - 1; index += 1) {
+      ys[index] = Math.max(routeStartY + (index * minGap), ys[index]! - overflow);
+    }
+    ys[ys.length - 1] = routeEndY;
+  }
+
+  return ys.map((value) => clampNumber(value, routeStartY, routeEndY));
+}
+
 export function buildStoryRibbonModel(params: {
   birthDate: string;
   todayDate: string;
@@ -1250,7 +1388,6 @@ export function buildStoryRibbonModel(params: {
   collapseFactor?: number;
 }) {
   const { birthDate, todayDate, phases, centerX } = params;
-  const collapseFactor = params.collapseFactor ?? 0.28;
   const anchors = uniqueAnchors(params.anchors);
   if (!anchors.length) {
     return {
@@ -1286,6 +1423,9 @@ export function buildStoryRibbonModel(params: {
   });
 
   const orderedDatesDesc = [...boundaryKeys].sort(compareDateDesc);
+  const rawBoundaryYs = orderedDatesDesc.map((dateKey) => locateDateY(dateKey, anchors));
+  const boundaryYs = enforceMinimumBoundaryGaps(rawBoundaryYs, routeStartY, routeEndY);
+  const boundaryYByDate = new Map(orderedDatesDesc.map((dateKey, index) => [dateKey, boundaryYs[index] ?? rawBoundaryYs[index] ?? routeStartY]));
   const slices: RibbonSlice[] = [];
 
   for (let index = 0; index < orderedDatesDesc.length - 1; index += 1) {
@@ -1303,8 +1443,8 @@ export function buildStoryRibbonModel(params: {
       .sort(phaseSort)
       .slice(0, MAX_PHASE_PIPES);
 
-    const startY = locateDateY(newerDate, anchors);
-    const endY = locateDateY(olderDate, anchors);
+    const startY = boundaryYByDate.get(newerDate) ?? locateDateY(newerDate, anchors);
+    const endY = boundaryYByDate.get(olderDate) ?? locateDateY(olderDate, anchors);
     slices.push({
       id: `slice-${index}`,
       startDate: newerDate,
@@ -1325,128 +1465,143 @@ export function buildStoryRibbonModel(params: {
     if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
   }
 
-  const blockPartsByPhase = new Map<string, string[]>();
-  const hitPointsByPhase = new Map<string, RibbonEdgePoint[]>();
-  const offsetTotalsByPhase = new Map<string, { sum: number; count: number }>();
-  const firstBlockByPhase = new Map<string, { left: number; top: number; offset: number }>();
+  const segmentsByPhase = new Map<string, PhaseRouteSegment[]>();
 
-  for (const slice of slices) {
+  for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
+    const slice = slices[sliceIndex]!;
     if (!slice.orderIds.length) continue;
-    const rowTops = generateAlignedBlockRowTops({
-      startY: slice.startY,
-      endY: slice.endY,
-      gridStartY: routeStartY
+
+    const previousSlice = slices[sliceIndex - 1];
+    const nextSlice = slices[sliceIndex + 1];
+
+    slice.orderIds.forEach((phaseId) => {
+      const baseOffset = laneOffset(slice.orderIds, phaseId);
+      if (baseOffset == null) return;
+
+      const previousOffset = previousSlice?.orderIds.includes(phaseId)
+        ? laneOffset(previousSlice.orderIds, phaseId)
+        : null;
+      const nextOffset = nextSlice?.orderIds.includes(phaseId)
+        ? laneOffset(nextSlice.orderIds, phaseId)
+        : null;
+
+      let topTrim = previousSlice && previousOffset != null && Math.abs(previousOffset - baseOffset) > 0.01
+        ? boundaryTransitionHalfPx(previousSlice, slice)
+        : 0;
+      let bottomTrim = nextSlice && nextOffset != null && Math.abs(nextOffset - baseOffset) > 0.01
+        ? boundaryTransitionHalfPx(slice, nextSlice)
+        : 0;
+
+      const sliceHeight = Math.max(0, slice.endY - slice.startY);
+      const maxTrim = Math.max(0, sliceHeight - Math.min(MIN_STABLE_BODY_PX, sliceHeight * 0.72));
+      const totalTrim = topTrim + bottomTrim;
+      if (totalTrim > maxTrim && totalTrim > 0.01) {
+        const trimScale = maxTrim / totalTrim;
+        topTrim *= trimScale;
+        bottomTrim *= trimScale;
+      }
+
+      const startY = slice.startY + topTrim;
+      const endY = slice.endY - bottomTrim;
+      if (endY - startY <= 0.01) return;
+
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, samplePipeSpanPoints({
+        startY,
+        endY,
+        offset: baseOffset,
+        centerX
+      }));
     });
-    if (!rowTops.length) continue;
+  }
 
-    const centers = getLaneCenters(slice.orderIds);
-    for (const top of rowTops) {
-      const midY = top + (BLOCK_HEIGHT_PX / 2);
-      const scale = collapseScaleAtY(midY, params.collapseZones, collapseFactor);
+  for (let sliceIndex = 0; sliceIndex < slices.length - 1; sliceIndex += 1) {
+    const newerSlice = slices[sliceIndex]!;
+    const olderSlice = slices[sliceIndex + 1]!;
+    if (!newerSlice.orderIds.length || !olderSlice.orderIds.length) continue;
 
-      slice.orderIds.forEach((phaseId, laneIndex) => {
-        const baseOffset = centers[laneIndex] ?? 0;
-        const offset = baseOffset * scale;
-        const center = centerX + offset;
-        const left = center - (BAND_THICKNESS_PX / 2);
-        const parts = blockPartsByPhase.get(phaseId) ?? [];
-        appendRectSubpath(parts, {
-          left,
-          top,
-          width: BAND_THICKNESS_PX,
-          height: BLOCK_HEIGHT_PX
-        });
-        blockPartsByPhase.set(phaseId, parts);
+    const transitionHalf = boundaryTransitionHalfPx(newerSlice, olderSlice);
+    if (transitionHalf <= 0.01) continue;
 
-        const hitPoints = hitPointsByPhase.get(phaseId) ?? [];
-        hitPoints.push({ x: center, y: midY });
-        hitPointsByPhase.set(phaseId, hitPoints);
+    const startY = Math.max(newerSlice.startY, newerSlice.endY - transitionHalf);
+    const endY = Math.min(olderSlice.endY, olderSlice.startY + transitionHalf);
+    if (endY - startY <= 0.01) continue;
 
-        const totals = offsetTotalsByPhase.get(phaseId) ?? { sum: 0, count: 0 };
-        totals.sum += offset;
-        totals.count += 1;
-        offsetTotalsByPhase.set(phaseId, totals);
+    newerSlice.orderIds
+      .filter((phaseId) => olderSlice.orderIds.includes(phaseId))
+      .forEach((phaseId) => {
+        const startOffset = laneOffset(newerSlice.orderIds, phaseId);
+        const endOffset = laneOffset(olderSlice.orderIds, phaseId);
+        if (startOffset == null || endOffset == null || Math.abs(startOffset - endOffset) <= 0.01) return;
 
-        const firstBlock = firstBlockByPhase.get(phaseId);
-        if (!firstBlock || top < firstBlock.top) {
-          firstBlockByPhase.set(phaseId, { left, top, offset });
-        }
+        appendPhaseRouteSegment(segmentsByPhase, phaseId, samplePipeTransitionPoints({
+          startY,
+          endY,
+          startOffset,
+          endOffset,
+          centerX
+        }));
       });
-    }
   }
 
   const fillPaths: StoryRibbonFillPath[] = [];
   const hitPaths: StoryRibbonHitPath[] = [];
-  const phaseIds = phases.map((phase) => phase.id);
+  const phaseIndexById = new Map(phases.map((phase, index) => [phase.id, index]));
 
-  phaseIds.forEach((phaseId) => {
-    const parts = blockPartsByPhase.get(phaseId);
-    if (!parts?.length) return;
-
-    const totals = offsetTotalsByPhase.get(phaseId) ?? { sum: 0, count: 1 };
-    const zIndex = totals.sum / Math.max(1, totals.count);
+  phases.forEach((phase) => {
+    const phaseId = phase.id;
+    const points = mergePhaseRouteSegments(segmentsByPhase.get(phaseId) ?? []);
+    if (points.length < 2) return;
+    const d = buildTrackPath(points);
+    if (!d) return;
+    const zIndex = 1_000 + (phaseIndexById.get(phaseId) ?? 0);
     fillPaths.push({
-      id: `blocks-${phaseId}`,
+      id: `pipe-${phaseId}`,
       phaseId,
-      d: parts.join(' '),
+      d,
       zIndex,
-      render: 'fill'
+      render: 'stroke',
+      strokeWidth: BAND_THICKNESS_PX,
+      linecap: 'round',
+      linejoin: 'round'
     });
 
-    const phase = phases.find((item) => item.id === phaseId);
-    const extendsToPresent = !phase?.endDate || phase.endDate >= todayDate;
-    const firstBlock = firstBlockByPhase.get(phaseId);
-    if (extendsToPresent && firstBlock) {
-      const fadeOuter: string[] = [];
-      appendRectSubpath(fadeOuter, {
-        left: firstBlock.left,
-        top: firstBlock.top - (BLOCK_ROW_PITCH_PX * 2),
-        width: BAND_THICKNESS_PX,
-        height: BLOCK_HEIGHT_PX
-      });
+    const extendsToPresent = !phase.endDate || phase.endDate >= todayDate;
+    const fade = extendsToPresent
+      ? buildStrokeFadeExtension({
+        points,
+        lengthPx: PRESENT_FADE_EXTENSION_PX
+      })
+      : null;
+    if (fade) {
       fillPaths.push({
-        id: `blocks-${phaseId}-present-fade-outer`,
+        id: `pipe-${phaseId}-present-fade`,
         phaseId,
-        d: fadeOuter.join(' '),
-        zIndex: zIndex + 0.002,
-        render: 'fill',
-        fillOpacity: 0.18
-      });
-
-      const fadeInner: string[] = [];
-      appendRectSubpath(fadeInner, {
-        left: firstBlock.left,
-        top: firstBlock.top - BLOCK_ROW_PITCH_PX,
-        width: BAND_THICKNESS_PX,
-        height: BLOCK_HEIGHT_PX
-      });
-      fillPaths.push({
-        id: `blocks-${phaseId}-present-fade-inner`,
-        phaseId,
-        d: fadeInner.join(' '),
-        zIndex: zIndex + 0.001,
-        render: 'fill',
-        fillOpacity: 0.36
+        d: fade.d,
+        zIndex: zIndex - 0.1,
+        render: 'stroke',
+        strokeWidth: BAND_THICKNESS_PX,
+        linecap: 'butt',
+        linejoin: 'round',
+        gradient: {
+          id: `story-ribbon-present-fade-${phaseId}`,
+          ...fade.gradient
+        }
       });
     }
 
-    const hitPoints = hitPointsByPhase.get(phaseId) ?? [];
-    const hitD = buildBlockHitPath(hitPoints);
-    if (hitD) {
-      hitPaths.push({
-        id: `blocks-${phaseId}-hit`,
-        phaseId,
-        d: hitD,
-        strokeWidth: BAND_THICKNESS_PX + 10
-      });
-    }
+    hitPaths.push({
+      id: `pipe-${phaseId}-hit`,
+      phaseId,
+      d,
+      strokeWidth: BAND_THICKNESS_PX + 10
+    });
   });
 
   const model = {
     bandThickness: BAND_THICKNESS_PX,
     routeStartY,
     routeEndY,
-    fillPaths: [...fillPaths].sort((left, right) => right.zIndex - left.zIndex),
+    fillPaths: [...fillPaths].sort((left, right) => left.zIndex - right.zIndex),
     hitPaths
   } satisfies StoryRibbonModel;
 
