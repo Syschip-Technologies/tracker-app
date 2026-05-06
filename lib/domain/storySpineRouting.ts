@@ -1385,6 +1385,69 @@ function enforceMinimumBoundaryGaps(rawYs: number[], routeStartY: number, routeE
   return ys.map((value) => clampNumber(value, routeStartY, routeEndY));
 }
 
+function enforceMinimumLaneRegionLengths(slices: RibbonSlice[], routeStartY: number, routeEndY: number) {
+  if (slices.length <= 1) return;
+
+  const regions: Array<{
+    startSliceIndex: number;
+    endSliceIndex: number;
+    laneCount: number;
+    startY: number;
+    endY: number;
+  }> = [];
+
+  for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
+    const slice = slices[sliceIndex]!;
+    const laneCount = slice.orderIds.length;
+    const previousRegion = regions[regions.length - 1];
+    if (previousRegion && previousRegion.laneCount === laneCount) {
+      previousRegion.endSliceIndex = sliceIndex;
+      previousRegion.endY = slice.endY;
+      continue;
+    }
+
+    regions.push({
+      startSliceIndex: sliceIndex,
+      endSliceIndex: sliceIndex,
+      laneCount,
+      startY: slice.startY,
+      endY: slice.endY
+    });
+  }
+
+  if (regions.length <= 1) return;
+
+  const rawRegionBoundaries = [
+    regions[0]!.startY,
+    ...regions.map((region) => region.endY)
+  ];
+  const adjustedRegionBoundaries = enforceMinimumBoundaryGaps(rawRegionBoundaries, routeStartY, routeEndY);
+
+  regions.forEach((region, regionIndex) => {
+    const rawStartY = rawRegionBoundaries[regionIndex] ?? region.startY;
+    const rawEndY = rawRegionBoundaries[regionIndex + 1] ?? region.endY;
+    const adjustedStartY = adjustedRegionBoundaries[regionIndex] ?? rawStartY;
+    const adjustedEndY = adjustedRegionBoundaries[regionIndex + 1] ?? rawEndY;
+    const rawSpan = Math.max(0, rawEndY - rawStartY);
+    const sliceCount = Math.max(1, region.endSliceIndex - region.startSliceIndex + 1);
+
+    for (let sliceIndex = region.startSliceIndex; sliceIndex <= region.endSliceIndex; sliceIndex += 1) {
+      const slice = slices[sliceIndex]!;
+      const fallbackStartT = (sliceIndex - region.startSliceIndex) / sliceCount;
+      const fallbackEndT = (sliceIndex - region.startSliceIndex + 1) / sliceCount;
+      const startT = rawSpan > 0.01
+        ? clampNumber((slice.startY - rawStartY) / rawSpan, 0, 1)
+        : fallbackStartT;
+      const endT = rawSpan > 0.01
+        ? clampNumber((slice.endY - rawStartY) / rawSpan, 0, 1)
+        : fallbackEndT;
+
+      slice.startY = adjustedStartY + ((adjustedEndY - adjustedStartY) * startT);
+      slice.endY = adjustedStartY + ((adjustedEndY - adjustedStartY) * endT);
+    }
+  });
+}
+
 export function buildStoryRibbonModel(params: {
   birthDate: string;
   todayDate: string;
@@ -1431,8 +1494,7 @@ export function buildStoryRibbonModel(params: {
 
   const orderedDatesDesc = [...boundaryKeys].sort(compareDateDesc);
   const rawBoundaryYs = orderedDatesDesc.map((dateKey) => locateDateY(dateKey, anchors));
-  const boundaryYs = enforceMinimumBoundaryGaps(rawBoundaryYs, routeStartY, routeEndY);
-  const boundaryYByDate = new Map(orderedDatesDesc.map((dateKey, index) => [dateKey, boundaryYs[index] ?? rawBoundaryYs[index] ?? routeStartY]));
+  const boundaryYByDate = new Map(orderedDatesDesc.map((dateKey, index) => [dateKey, rawBoundaryYs[index] ?? routeStartY]));
   const slices: RibbonSlice[] = [];
 
   for (let index = 0; index < orderedDatesDesc.length - 1; index += 1) {
@@ -1471,6 +1533,7 @@ export function buildStoryRibbonModel(params: {
       : [];
     if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
   }
+  enforceMinimumLaneRegionLengths(slices, routeStartY, routeEndY);
 
   const segmentsByPhase = new Map<string, PhaseRouteSegment[]>();
   const renderedPipeSegments: RenderedPipeSegment[] = [];
