@@ -188,6 +188,9 @@ const MIN_STABLE_SEAM_RUN_PX = BAND_THICKNESS_PX * 1.25;
 const MIN_STABLE_BODY_PX = BAND_THICKNESS_PX * 1.2;
 const SHARED_END_MULTI_PHASE_CAP_RUN_PX = BAND_THICKNESS_PX * 1.35;
 const TRACK_TRANSITION_HALF_PX = BAND_THICKNESS_PX * 0.35;
+// Small vertical overlap between stable and transition overlay strokes to avoid AA seams at the
+// boundary where we switch between slice-local overlays.
+const OVERLAY_SEAM_OVERLAP_PX = Math.max(1.1, BAND_THICKNESS_PX * 0.16);
 const BOUNDARY_CLUSTER_THRESHOLD_PX = BAND_THICKNESS_PX * 12;
 const BOUNDARY_CLUSTER_GAP_PX = BAND_THICKNESS_PX * 0.35;
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -1584,10 +1587,10 @@ export function buildStoryRibbonModel(params: {
       const movesAtBottom = nextOffset != null && Math.abs(nextOffset - baseOffset) > 0.01;
 
       let topTrim = previousSlice && (entersAtTop || movesAtTop)
-        ? boundaryTransitionHalfPx(previousSlice, slice)
+        ? Math.max(0, boundaryTransitionHalfPx(previousSlice, slice) - OVERLAY_SEAM_OVERLAP_PX)
         : 0;
       let bottomTrim = nextSlice && (exitsAtBottom || movesAtBottom)
-        ? boundaryTransitionHalfPx(slice, nextSlice)
+        ? Math.max(0, boundaryTransitionHalfPx(slice, nextSlice) - OVERLAY_SEAM_OVERLAP_PX)
         : 0;
 
       const sliceHeight = Math.max(0, slice.endY - slice.startY);
@@ -1630,8 +1633,8 @@ export function buildStoryRibbonModel(params: {
     const transitionHalf = boundaryTransitionHalfPx(newerSlice, olderSlice);
     if (transitionHalf <= 0.01) continue;
 
-    const startY = Math.max(newerSlice.startY, newerSlice.endY - transitionHalf);
-    const endY = Math.min(olderSlice.endY, olderSlice.startY + transitionHalf);
+    const startY = Math.max(newerSlice.startY, newerSlice.endY - transitionHalf - OVERLAY_SEAM_OVERLAP_PX);
+    const endY = Math.min(olderSlice.endY, olderSlice.startY + transitionHalf + OVERLAY_SEAM_OVERLAP_PX);
     if (endY - startY <= 0.01) continue;
 
     const sharedPhaseIds = newerSlice.orderIds.filter((phaseId) => olderSlice.orderIds.includes(phaseId));
@@ -1794,7 +1797,9 @@ export function buildStoryRibbonModel(params: {
       zIndex: segment.zIndex,
       render: 'stroke',
       strokeWidth: BAND_THICKNESS_PX,
-      linecap: segment.kind === 'stable' ? 'butt' : 'round',
+      // Round caps + vertical overlap eliminate internal seams without reintroducing underpaint
+      // bleed across different phases.
+      linecap: 'round',
       linejoin: 'round'
     });
   });
