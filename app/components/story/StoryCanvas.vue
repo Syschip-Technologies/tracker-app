@@ -710,6 +710,21 @@ const baseRailD = computed(() => {
       />
       <path
         v-for="path in ribbonModel.fillPaths"
+        v-show="path.render === 'stroke' && !path.gradient"
+        :key="`${path.id}-underpaint`"
+        :d="path.d"
+        fill="none"
+        :stroke="phaseColor(phaseById.get(path.phaseId)?.colorKey)"
+        :stroke-width="(path.strokeWidth ?? ribbonModel.bandThickness) + 1.2"
+        :stroke-linecap="path.linecap ?? 'round'"
+        :stroke-linejoin="path.linejoin ?? 'round'"
+        :stroke-opacity="path.fillOpacity ?? 1"
+        shape-rendering="geometricPrecision"
+        class="transition-opacity duration-150"
+        :class="hoveredPhaseId && hoveredPhaseId !== path.phaseId ? 'opacity-50' : 'opacity-100'"
+      />
+      <path
+        v-for="path in ribbonModel.fillPaths"
         :key="path.id"
         :d="path.d"
         :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseColor(phaseById.get(path.phaseId)?.colorKey)) : 'none'"
