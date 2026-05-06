@@ -446,8 +446,14 @@ const cycleTileClass = (marker: HabitPeriodMarker) => {
   return 'text-muted';
 };
 
+const currentTileTextClass = 'text-[color:var(--habit-current-tile-text)]';
+
 const cycleTileLabelClass = (marker: HabitPeriodMarker) => (
-  marker.isInactive || marker.isFuture ? 'text-muted' : 'text-default'
+  marker.isInactive || marker.isFuture
+    ? 'text-muted'
+    : marker.isToday
+      ? currentTileTextClass
+      : 'text-default'
 );
 
 const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
@@ -501,19 +507,23 @@ const activeSingleDayChipClass = computed(() => {
   const tone = activeProgress.value.ring.tone;
 
   if (tone === 'success') {
-    return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-fill)] text-default';
+    return 'border-[color:var(--habit-state-success-border)] bg-[color:var(--habit-state-success-fill)]';
   }
 
   if (tone === 'warning') {
-    return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-fill)] text-default';
+    return 'border-[color:var(--habit-state-warning-border)] bg-[color:var(--habit-state-warning-fill)]';
   }
 
   if (tone === 'error') {
-    return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)] text-default';
+    return 'border-[color:var(--habit-state-error-border)] bg-[color:var(--habit-state-error-fill)]';
   }
 
-  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)] text-default';
+  return 'border-[color:var(--habit-tile-muted-border)] bg-[color:var(--habit-tile-muted-bg)]';
 });
+
+const activeSingleDayTextClass = computed(() => (
+  activeSingleDayIsCurrent.value ? currentTileTextClass : 'text-default'
+));
 
 </script>
 
@@ -682,7 +692,7 @@ const activeSingleDayChipClass = computed(() => {
           <button
             type="button"
             class="inline-flex h-8 min-w-[3.55rem] items-center justify-center overflow-hidden rounded-[0.45rem] border border-[color:var(--habit-tile-active-border)] px-3 text-[11px] font-semibold leading-none tabular-nums transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            :class="[activeSingleDayChipClass, activeSingleDayIsCurrent ? 'border-primary/50' : '']"
+            :class="[activeSingleDayChipClass, activeSingleDayTextClass, activeSingleDayIsCurrent ? 'border-primary/50' : '']"
             @click="openActiveDate"
           >
             {{ activeSingleDayLabel }}
