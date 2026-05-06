@@ -125,6 +125,14 @@ type PhaseRouteSegment = {
   points: RibbonCenterlinePoint[];
 };
 
+type RenderedPipeSegment = {
+  id: string;
+  phaseId: string;
+  points: RibbonCenterlinePoint[];
+  zIndex: number;
+  kind: 'stable' | 'transition';
+};
+
 type CenterPoint = {
   x: number;
   y: number;
@@ -1529,6 +1537,7 @@ export function buildStoryRibbonModel(params: {
   enforceMinimumLaneRegionLengths(slices, routeStartY, routeEndY);
 
   const segmentsByPhase = new Map<string, PhaseRouteSegment[]>();
+  const overlayPipeSegments: RenderedPipeSegment[] = [];
   const phaseIndexById = new Map(phases.map((phase, index) => [phase.id, index]));
 
   for (let sliceIndex = 0; sliceIndex < slices.length; sliceIndex += 1) {
@@ -1581,6 +1590,13 @@ export function buildStoryRibbonModel(params: {
         centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      overlayPipeSegments.push({
+        id: `pipe-stable-${slice.id}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        kind: 'stable'
+      });
     });
   }
 
@@ -1613,6 +1629,13 @@ export function buildStoryRibbonModel(params: {
         centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      overlayPipeSegments.push({
+        id: `pipe-transition-cont-${sliceIndex}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 2_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        kind: 'transition'
+      });
     });
 
     olderOnlyPhaseIds.forEach((phaseId) => {
@@ -1630,6 +1653,13 @@ export function buildStoryRibbonModel(params: {
         centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      overlayPipeSegments.push({
+        id: `pipe-transition-start-${sliceIndex}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 1_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        kind: 'transition'
+      });
     });
 
     newerOnlyPhaseIds.forEach((phaseId) => {
@@ -1647,6 +1677,13 @@ export function buildStoryRibbonModel(params: {
         centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      overlayPipeSegments.push({
+        id: `pipe-transition-end-${sliceIndex}-${phaseId}`,
+        phaseId,
+        points,
+        zIndex: 1_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        kind: 'transition'
+      });
     });
   }
 
@@ -1664,10 +1701,10 @@ export function buildStoryRibbonModel(params: {
     // Render one continuous stroke per phase. This avoids fragment-boundary halos around the
     // rounded lane-change junctions (which were an artifact of stitching many separate segments).
     fillPaths.push({
-      id: `pipe-${phaseId}-stroke`,
+      id: `pipe-${phaseId}-base-stroke`,
       phaseId,
       d,
-      zIndex,
+      zIndex: 100 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
       render: 'stroke',
       strokeWidth: BAND_THICKNESS_PX,
       linecap: 'round',
@@ -1703,6 +1740,23 @@ export function buildStoryRibbonModel(params: {
       phaseId,
       d,
       strokeWidth: BAND_THICKNESS_PX + 10
+    });
+  });
+
+  overlayPipeSegments.forEach((segment) => {
+    const points = normalizeCenterlinePoints(segment.points);
+    if (points.length < 2) return;
+    const d = buildTrackPath(points);
+    if (!d) return;
+    fillPaths.push({
+      id: segment.id,
+      phaseId: segment.phaseId,
+      d,
+      zIndex: segment.zIndex,
+      render: 'stroke',
+      strokeWidth: BAND_THICKNESS_PX,
+      linecap: segment.kind === 'stable' ? 'butt' : 'round',
+      linejoin: 'round'
     });
   });
 
