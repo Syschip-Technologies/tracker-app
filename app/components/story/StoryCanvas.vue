@@ -647,7 +647,10 @@ const baseRailD = computed(() => {
             </template>
 
             <template v-else>
-              <div class="mx-auto flex w-[92px] flex-col items-center py-3 text-center">
+              <div
+                v-if="!entry.phaseStarts.length"
+                class="mx-auto flex w-[92px] flex-col items-center py-3 text-center"
+              >
                 <div class="h-3 w-3 rounded-full border border-white/10 bg-white/5" />
               </div>
             </template>
