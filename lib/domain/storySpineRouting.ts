@@ -133,6 +133,26 @@ type RenderedPipeSegment = {
   kind: 'stable' | 'transition';
 };
 
+function laneIndex(orderIds: string[], phaseId: string): number | null {
+  const index = orderIds.indexOf(phaseId);
+  return index >= 0 ? index : null;
+}
+
+function stableSegmentZIndex(params: { laneIndex: number; phaseIndex: number }) {
+  // Stable segments shouldn't affect transition precedence, but need deterministic stacking to
+  // avoid anti-alias seams. Lane index dominates, phaseIndex breaks ties.
+  return 1_000 + (params.laneIndex * 100) + params.phaseIndex;
+}
+
+function transitionSegmentZIndex(params: { role: 'through' | 'start' | 'end'; laneIndex: number; phaseIndex: number }) {
+  // Contract:
+  // - Through (present on both sides of the boundary) must always paint above start/end segments.
+  // - Lane index dominates within each role so dense clusters are stable (rightmost paints last).
+  // - phaseIndex breaks ties deterministically.
+  const roleBase = params.role === 'through' ? 3_000 : 2_000;
+  return roleBase + (params.laneIndex * 100) + params.phaseIndex;
+}
+
 type CenterPoint = {
   x: number;
   y: number;
@@ -1590,11 +1610,13 @@ export function buildStoryRibbonModel(params: {
         centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      const laneIdx = laneIndex(slice.orderIds, phaseId) ?? 0;
+      const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
       overlayPipeSegments.push({
         id: `pipe-stable-${slice.id}-${phaseId}`,
         phaseId,
         points,
-        zIndex: 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
         kind: 'stable'
       });
     });
@@ -1619,21 +1641,34 @@ export function buildStoryRibbonModel(params: {
     sharedPhaseIds.forEach((phaseId) => {
       const startOffset = laneOffset(newerSlice.orderIds, phaseId);
       const endOffset = laneOffset(olderSlice.orderIds, phaseId);
-      if (startOffset == null || endOffset == null || Math.abs(startOffset - endOffset) <= 0.01) return;
+      if (startOffset == null || endOffset == null) return;
 
-      const points = samplePipeTransitionPoints({
+      const laneIdx = Math.max(
+        laneIndex(newerSlice.orderIds, phaseId) ?? 0,
+        laneIndex(olderSlice.orderIds, phaseId) ?? 0
+      );
+      const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
+
+      const moved = Math.abs(startOffset - endOffset) > 0.01;
+      const points = moved ? samplePipeTransitionPoints({
         startY,
         endY,
         startOffset,
         endOffset,
         centerX
+      }) : samplePipeSpanPoints({
+        startY,
+        endY,
+        offset: startOffset,
+        centerX
       });
+      if (points.length < 2) return;
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
       overlayPipeSegments.push({
-        id: `pipe-transition-cont-${sliceIndex}-${phaseId}`,
+        id: `pipe-transition-through-${sliceIndex}-${phaseId}`,
         phaseId,
         points,
-        zIndex: 2_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        zIndex: transitionSegmentZIndex({ role: 'through', laneIndex: laneIdx, phaseIndex: phaseIdx }),
         kind: 'transition'
       });
     });
@@ -1653,11 +1688,13 @@ export function buildStoryRibbonModel(params: {
         centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      const laneIdx = laneIndex(olderSlice.orderIds, phaseId) ?? 0;
+      const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
       overlayPipeSegments.push({
         id: `pipe-transition-start-${sliceIndex}-${phaseId}`,
         phaseId,
         points,
-        zIndex: 1_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        zIndex: transitionSegmentZIndex({ role: 'start', laneIndex: laneIdx, phaseIndex: phaseIdx }),
         kind: 'transition'
       });
     });
@@ -1677,11 +1714,13 @@ export function buildStoryRibbonModel(params: {
         centerX
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      const laneIdx = laneIndex(newerSlice.orderIds, phaseId) ?? 0;
+      const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
       overlayPipeSegments.push({
         id: `pipe-transition-end-${sliceIndex}-${phaseId}`,
         phaseId,
         points,
-        zIndex: 1_500 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+        zIndex: transitionSegmentZIndex({ role: 'end', laneIndex: laneIdx, phaseIndex: phaseIdx }),
         kind: 'transition'
       });
     });
