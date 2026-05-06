@@ -138,7 +138,6 @@
   --habit-attention-border: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
   --habit-attention-text: color-mix(in srgb, var(--ui-primary) 82%, var(--ui-text));
   --habit-attention-outline: color-mix(in srgb, var(--ui-primary) 38%, var(--ui-border));
-  --habit-current-tile-text: color-mix(in srgb, var(--ui-primary) 92%, var(--ui-text));
   --state-success-surface: color-mix(in srgb, var(--journal-green-bg) 10%, var(--ui-bg));
   --state-success-border: color-mix(in srgb, var(--journal-green-bg) 34%, var(--ui-border));
   --state-success-fill: color-mix(in srgb, var(--habit-tile-success-bg) 58%, var(--ui-bg));
@@ -442,7 +441,6 @@
   --habit-attention-border: color-mix(in srgb, var(--ui-primary) 54%, var(--ui-border));
   --habit-attention-text: color-mix(in srgb, white 92%, var(--ui-primary) 8%);
   --habit-attention-outline: color-mix(in srgb, var(--ui-primary) 66%, var(--ui-border));
-  --habit-current-tile-text: color-mix(in srgb, var(--ui-primary) 88%, white 12%);
   --state-success-surface: color-mix(in srgb, var(--color-green-300) 12%, var(--ui-bg));
   --state-success-border: color-mix(in srgb, var(--color-green-300) 32%, var(--ui-border));
   --state-success-fill: color-mix(in srgb, var(--color-green-300) 42%, var(--ui-bg));
