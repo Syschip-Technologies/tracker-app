@@ -463,10 +463,6 @@ const cycleTileFrameClass = (marker: HabitPeriodMarker) => {
   return 'border-[color:var(--habit-tile-active-border)] bg-transparent';
 };
 
-const cycleTileTodayClass = (marker: HabitPeriodMarker) => (
-  marker.isToday ? 'z-20 border-[1.5px] border-primary/70' : ''
-);
-
 function selectHistory(key: string) {
   selectedHistoryKey.value = selectedHistoryKey.value === key ? null : key;
 }
@@ -735,7 +731,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -744,7 +740,12 @@ const activeSingleDayChipClass = computed(() => {
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
-                    <span class="relative z-10" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-[1.5px] border-primary/70"
+                    />
+                    <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </button>
 
 	                  <div
@@ -755,7 +756,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 rounded-[0.35rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -764,7 +765,12 @@ const activeSingleDayChipClass = computed(() => {
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
                     />
-                    <span class="relative z-10" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.35rem] border-[1.5px] border-primary/70"
+                    />
+                    <span class="relative z-30" :class="cycleTileLabelClass(marker)">{{ marker.label.slice(0, 1) }}</span>
                   </div>
                 </UTooltip>
             </div>
@@ -802,7 +808,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -810,6 +816,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-[1.5px] border-primary/70"
                     />
                   </button>
 
@@ -821,7 +832,7 @@ const activeSingleDayChipClass = computed(() => {
                     <div
                       aria-hidden="true"
                       class="pointer-events-none absolute inset-0 rounded-[0.25rem] border"
-                      :class="[cycleTileFrameClass(marker), cycleTileTodayClass(marker)]"
+                      :class="cycleTileFrameClass(marker)"
                     />
                     <div
                       v-if="!isPassiveSuccessTile(marker)"
@@ -829,6 +840,11 @@ const activeSingleDayChipClass = computed(() => {
                       class="pointer-events-none absolute inset-x-0 bottom-0 rounded-[0.25rem]"
                       :class="cycleTileFillClass(marker)"
                       :style="cycleTileFillStyle(marker)"
+                    />
+                    <div
+                      v-if="marker.isToday"
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-0 z-20 rounded-[0.25rem] border-[1.5px] border-primary/70"
                     />
                   </div>
                 </UTooltip>
