@@ -131,7 +131,6 @@ type RenderedPipeSegment = {
   points: RibbonCenterlinePoint[];
   zIndex: number;
   kind: 'stable' | 'transition';
-  linecap?: 'round' | 'butt' | 'square';
 };
 
 function laneIndex(orderIds: string[], phaseId: string): number | null {
@@ -1621,8 +1620,7 @@ export function buildStoryRibbonModel(params: {
         phaseId,
         points,
         zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
-        kind: 'stable',
-        linecap: 'butt'
+        kind: 'stable'
       });
     });
   }
@@ -1674,8 +1672,7 @@ export function buildStoryRibbonModel(params: {
         phaseId,
         points,
         zIndex: transitionSegmentZIndex({ role: 'through', laneIndex: laneIdx, phaseIndex: phaseIdx }),
-        kind: 'transition',
-        linecap: 'butt'
+        kind: 'transition'
       });
     });
 
@@ -1743,6 +1740,19 @@ export function buildStoryRibbonModel(params: {
     if (!d) return;
     const zIndex = 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10);
 
+    // Render one continuous stroke per phase. This avoids fragment-boundary halos around the
+    // rounded lane-change junctions (which were an artifact of stitching many separate segments).
+    fillPaths.push({
+      id: `pipe-${phaseId}-base-stroke`,
+      phaseId,
+      d,
+      zIndex: 100 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
+      render: 'stroke',
+      strokeWidth: BAND_THICKNESS_PX,
+      linecap: 'round',
+      linejoin: 'round'
+    });
+
     const extendsToPresent = !phase.endDate || phase.endDate >= todayDate;
     const fade = extendsToPresent
       ? buildStrokeFadeExtension({
@@ -1787,8 +1797,9 @@ export function buildStoryRibbonModel(params: {
       zIndex: segment.zIndex,
       render: 'stroke',
       strokeWidth: BAND_THICKNESS_PX,
-      // Continuing covers are internal junction geometry, so flat caps avoid visible circular rims.
-      linecap: segment.linecap ?? (segment.kind === 'stable' ? 'butt' : 'round'),
+      // Round caps + vertical overlap eliminate internal seams without reintroducing underpaint
+      // bleed across different phases.
+      linecap: 'round',
       linejoin: 'round'
     });
   });
