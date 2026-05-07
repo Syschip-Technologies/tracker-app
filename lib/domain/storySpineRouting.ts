@@ -131,6 +131,7 @@ type RenderedPipeSegment = {
   points: RibbonCenterlinePoint[];
   zIndex: number;
   kind: 'stable' | 'transition';
+  role: 'stable' | 'through' | 'start' | 'end';
 };
 
 function laneIndex(orderIds: string[], phaseId: string): number | null {
@@ -191,6 +192,7 @@ const TRACK_TRANSITION_HALF_PX = BAND_THICKNESS_PX * 0.35;
 // Small vertical overlap between stable and transition overlay strokes to avoid AA seams at the
 // boundary where we switch between slice-local overlays.
 const OVERLAY_SEAM_OVERLAP_PX = Math.max(1.1, BAND_THICKNESS_PX * 0.16);
+const THROUGH_SEGMENT_UNDERPAINT_PX = 1.2;
 const BOUNDARY_CLUSTER_THRESHOLD_PX = BAND_THICKNESS_PX * 12;
 const BOUNDARY_CLUSTER_GAP_PX = BAND_THICKNESS_PX * 0.35;
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -1620,7 +1622,8 @@ export function buildStoryRibbonModel(params: {
         phaseId,
         points,
         zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
-        kind: 'stable'
+        kind: 'stable',
+        role: 'stable'
       });
     });
   }
@@ -1672,7 +1675,8 @@ export function buildStoryRibbonModel(params: {
         phaseId,
         points,
         zIndex: transitionSegmentZIndex({ role: 'through', laneIndex: laneIdx, phaseIndex: phaseIdx }),
-        kind: 'transition'
+        kind: 'transition',
+        role: 'through'
       });
     });
 
@@ -1698,7 +1702,8 @@ export function buildStoryRibbonModel(params: {
         phaseId,
         points,
         zIndex: transitionSegmentZIndex({ role: 'start', laneIndex: laneIdx, phaseIndex: phaseIdx }),
-        kind: 'transition'
+        kind: 'transition',
+        role: 'start'
       });
     });
 
@@ -1724,7 +1729,8 @@ export function buildStoryRibbonModel(params: {
         phaseId,
         points,
         zIndex: transitionSegmentZIndex({ role: 'end', laneIndex: laneIdx, phaseIndex: phaseIdx }),
-        kind: 'transition'
+        kind: 'transition',
+        role: 'end'
       });
     });
   }
@@ -1790,6 +1796,18 @@ export function buildStoryRibbonModel(params: {
     if (points.length < 2) return;
     const d = buildTrackPath(points);
     if (!d) return;
+    if (segment.role === 'through') {
+      fillPaths.push({
+        id: `${segment.id}-underpaint`,
+        phaseId: segment.phaseId,
+        d,
+        zIndex: segment.zIndex - 0.05,
+        render: 'stroke',
+        strokeWidth: BAND_THICKNESS_PX + THROUGH_SEGMENT_UNDERPAINT_PX,
+        linecap: 'round',
+        linejoin: 'round'
+      });
+    }
     fillPaths.push({
       id: segment.id,
       phaseId: segment.phaseId,
