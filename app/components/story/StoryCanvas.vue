@@ -719,7 +719,6 @@ const baseRailD = computed(() => {
         :stroke-linejoin="path.render === 'stroke' ? (path.linejoin ?? 'round') : undefined"
         :fill-opacity="path.render === 'fill' ? (path.fillOpacity ?? 1) : undefined"
         :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
-        shape-rendering="geometricPrecision"
         class="transition-opacity duration-150"
         :class="hoveredPhaseId && hoveredPhaseId !== path.phaseId ? 'opacity-50' : 'opacity-100'"
       />
