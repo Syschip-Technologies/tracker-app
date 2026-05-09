@@ -32,7 +32,6 @@ let exportFontEmbedCss: string | null = null;
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
-const LAYOUT_SNAPSHOT_VERSION = 2;
 const VIEWPORT_BOTTOM_GUTTER_PX = 20;
 const MIN_MEDIA_HEIGHT_PX = 288;
 const MIN_DESKTOP_CARD_WIDTH_PX = 440;
@@ -74,46 +73,7 @@ type PhotoLayoutCandidate = {
   mode: PhotoLayoutMode;
   cells: PhotoLayoutCell[];
 };
-type ResurfacingLayoutSnapshot = {
-  version: number;
-  candidateKey: string;
-  mediaHeightPx: number;
-};
-
-const layoutSnapshotCookie = useCookie<string | null>('tracker-home-resurfacing-layout', {
-  default: () => null,
-  watch: false,
-  sameSite: 'lax',
-  maxAge: 60 * 60 * 24 * 30
-});
-
-const parseLayoutSnapshot = (raw: unknown): ResurfacingLayoutSnapshot | null => {
-  if (!raw) return null;
-  try {
-    const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Partial<ResurfacingLayoutSnapshot>;
-    if (parsed.version !== LAYOUT_SNAPSHOT_VERSION) return null;
-    if (typeof parsed.candidateKey !== 'string') return null;
-    if (!Number.isFinite(parsed.mediaHeightPx) || (parsed.mediaHeightPx ?? 0) <= 0) return null;
-    return {
-      version: LAYOUT_SNAPSHOT_VERSION,
-      candidateKey: parsed.candidateKey,
-      mediaHeightPx: Math.round(parsed.mediaHeightPx as number)
-    };
-  } catch {
-    return null;
-  }
-};
-
-const initialLayoutSnapshot = parseLayoutSnapshot(layoutSnapshotCookie.value);
-const hasPersistedLayoutSeed = ref(
-  initialLayoutSnapshot?.candidateKey === props.card.candidateKey
-  && initialLayoutSnapshot.mediaHeightPx > 0
-);
-const mediaHeightPx = ref<number | null>(
-  initialLayoutSnapshot?.candidateKey === props.card.candidateKey
-    ? initialLayoutSnapshot.mediaHeightPx
-    : null
-);
+const mediaHeightPx = ref<number | null>(null);
 
 const bodyText = computed(() => {
   const text = props.card.snippet || props.card.longText || '';
@@ -255,7 +215,7 @@ const mediaFrameStyle = computed(() => {
   if (!hasMedia.value) return undefined;
   if (mediaHeightPx.value == null) {
     return {
-      minHeight: 'clamp(18rem, 44vh, 32rem)'
+      height: 'clamp(18rem, 44svh, 32rem)'
     };
   }
   return {
@@ -591,15 +551,6 @@ const isShellVisibleForMeasurement = () => {
   return window.getComputedStyle(shell).display !== 'none';
 };
 
-const persistLayoutSnapshot = () => {
-  if (!import.meta.client || mediaHeightPx.value == null || mediaHeightPx.value <= 0 || !isShellVisibleForMeasurement()) return;
-  layoutSnapshotCookie.value = JSON.stringify({
-    version: LAYOUT_SNAPSHOT_VERSION,
-    candidateKey: props.card.candidateKey,
-    mediaHeightPx: Math.round(mediaHeightPx.value)
-  } satisfies ResurfacingLayoutSnapshot);
-};
-
 const syncMediaHeight = () => {
   if (!import.meta.client || !hasMedia.value) return;
 
@@ -631,7 +582,6 @@ const syncMediaHeight = () => {
   const remainingHeight = lockedViewportHeightPx.value - lockedShellTopPx.value - VIEWPORT_BOTTOM_GUTTER_PX - nonMediaHeight;
   mediaHeightPx.value = Math.max(MIN_MEDIA_HEIGHT_PX, remainingHeight);
   lockPhotoPresentation();
-  persistLayoutSnapshot();
 };
 
 const syncRenderedMediaLoadStateFromDom = () => {
@@ -676,10 +626,6 @@ const handleMediaLoad = (mediaId: string, event: Event) => {
     ...renderedMediaLoadState.value,
     [mediaId]: true
   };
-
-  if (hasPersistedLayoutSeed.value) {
-    return;
-  }
 
   const target = event.target as HTMLImageElement | null;
   if (!target?.naturalWidth || !target?.naturalHeight) {
@@ -776,9 +722,7 @@ function observeSeenState() {
 
 onMounted(() => {
   resetMediaViewportLock();
-  if (!hasPersistedLayoutSeed.value) {
-    syncMediaHeight();
-  }
+  syncMediaHeight();
   observeSeenState();
   nextTick(() => {
     syncRenderedMediaLoadStateFromDom();
@@ -786,7 +730,6 @@ onMounted(() => {
 
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
-      if (hasPersistedLayoutSeed.value) return;
       syncMediaHeight();
     });
 
@@ -805,7 +748,6 @@ onBeforeUnmount(() => {
 });
 
 function handleViewportResize() {
-  hasPersistedLayoutSeed.value = false;
   lockedPhotoPresentation.value = null;
   resetMediaViewportLock();
   syncMediaHeight();
@@ -821,14 +763,10 @@ watch(
     seenCandidateKey = null;
     lockedPhotoPresentation.value = null;
     seedRenderedMediaStateFromCache();
-    const snapshot = parseLayoutSnapshot(layoutSnapshotCookie.value);
-    hasPersistedLayoutSeed.value = snapshot?.candidateKey === props.card.candidateKey && (snapshot.mediaHeightPx ?? 0) > 0;
-    mediaHeightPx.value = snapshot?.candidateKey === props.card.candidateKey ? snapshot.mediaHeightPx : null;
+    mediaHeightPx.value = null;
     resetMediaViewportLock();
     nextTick(() => {
-      if (!hasPersistedLayoutSeed.value) {
-        syncMediaHeight();
-      }
+      syncMediaHeight();
       observeSeenState();
     });
   },
@@ -1048,14 +986,6 @@ watch(
             v-if="!renderedMediaReady"
             class="pointer-events-none absolute inset-0 z-20 app-skeleton animate-pulse"
           />
-          <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-end gap-2 p-3">
-            <span
-              v-if="isRenderedPhotoDuo"
-              class="inline-flex items-center rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-white/85 backdrop-blur-sm"
-            >
-              2 photos
-            </span>
-          </div>
           <div class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-black/28 via-black/6 to-transparent" />
 
           <div
