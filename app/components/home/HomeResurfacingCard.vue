@@ -175,6 +175,7 @@ const cardToneStyle = computed<Record<string, string>>(() => ({
   '--home-card-accent': props.card.sourceKind === 'habit-milestone'
     ? 'var(--resurface-habit-accent)'
     : sourceTheme.value.accent,
+  '--resurface-photo-surface': 'color-mix(in srgb, var(--resurface-accent) 11%, var(--home-panel-elevated-bg))',
   '--home-card-accent-top-strength': '30%',
   '--home-card-accent-bottom-strength': '21%'
 }));
@@ -210,6 +211,17 @@ const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
 const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed text-toned';
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
+const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
+const photoFrameClass = computed(() => [
+  'relative overflow-hidden rounded-t-sm border border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
+  hasPhotoText.value ? 'rounded-b-none border-b-0' : 'rounded-b-sm'
+].join(' '));
+const photoCellDividerClass = (index: number) => {
+  if (!isRenderedPhotoDuo.value || index !== 0) return '';
+  return activePhotoPresentation.value.mode === 'duo-stack'
+    ? 'border-b border-[color:var(--resurface-photo-surface)]'
+    : 'border-r border-[color:var(--resurface-photo-surface)]';
+};
 
 const mediaFrameStyle = computed(() => {
   if (!hasMedia.value) return undefined;
@@ -979,7 +991,7 @@ watch(
           v-if="hasMedia"
           ref="mediaFrame"
           data-home-resurfacing-media-frame="true"
-          class="relative overflow-hidden rounded-t-sm rounded-b-none border-0 bg-[var(--home-panel-elevated-bg)]"
+          :class="photoFrameClass"
           :style="mediaFrameStyle"
         >
           <div
@@ -994,9 +1006,10 @@ watch(
             :class="duoGridClass"
           >
             <div
-              v-for="item in renderedMediaItems"
+              v-for="(item, index) in renderedMediaItems"
               :key="item.mediaId"
               class="flex min-h-0 items-center justify-center overflow-hidden rounded-none"
+              :class="photoCellDividerClass(index)"
             >
               <button
                 type="button"
@@ -1097,8 +1110,8 @@ watch(
           class="-mt-4 pt-0 text-center"
         >
           <div
-            v-if="photoCaptionText || supportingText"
-            class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,color-mix(in_srgb,var(--resurface-accent)_11%,var(--home-panel-elevated-bg))_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
+            v-if="hasPhotoText"
+            class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,var(--resurface-photo-surface)_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
           >
             <div :class="resurfacingTextSectionClass">
               <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
