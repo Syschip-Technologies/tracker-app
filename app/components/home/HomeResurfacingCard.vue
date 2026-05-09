@@ -213,14 +213,14 @@ const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed te
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [
-  'relative overflow-hidden rounded-t-sm border border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
+  'relative overflow-hidden rounded-t-sm border-[1.5px] border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
   hasPhotoText.value ? 'rounded-b-none border-b-0' : 'rounded-b-sm'
 ].join(' '));
 const photoCellDividerClass = (index: number) => {
   if (!isRenderedPhotoDuo.value || index !== 0) return '';
   return activePhotoPresentation.value.mode === 'duo-stack'
-    ? 'border-b border-[color:var(--resurface-photo-surface)]'
-    : 'border-r border-[color:var(--resurface-photo-surface)]';
+    ? 'border-b-[1.5px] border-[color:var(--resurface-photo-surface)]'
+    : 'border-r-[1.5px] border-[color:var(--resurface-photo-surface)]';
 };
 
 const mediaFrameStyle = computed(() => {
