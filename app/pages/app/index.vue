@@ -59,7 +59,6 @@ const habitDayModalOpen = ref(false);
 const habitDayModalHabit = ref<Habit | null>(null);
 const habitDayModalDate = ref<string | null>(null);
 const homeHabitCompletionAnimationTokens = ref<Record<string, number>>({});
-const resurfacingDesktopWidthPx = ref<number | null>(null);
 const homeStoryColumnCookie = useCookie<string | null>('tracker-home-story-column', {
   default: () => null,
   watch: false,
@@ -257,15 +256,6 @@ const showHomeHabitsCard = computed(() => hasHabits.value || !zeroHabitsPromptDi
 const desktopHomeGridClass = computed(() => (
   hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
 ));
-const desktopHomeGridStyle = computed<Record<string, string>>(() => {
-  const style: Record<string, string> = {};
-  if (!hasResurfacing.value || !resurfacingDesktopWidthPx.value) {
-    return style;
-  }
-
-  style['--home-resurfacing-column-width'] = `${resurfacingDesktopWidthPx.value}px`;
-  return style;
-});
 const homeStoryLayoutKey = computed(() => JSON.stringify({
   hasResurfacing: hasResurfacing.value,
   hasHabits: hasHabits.value,
@@ -296,10 +286,6 @@ function readPersistedStoryDesktopColumn(): 'left' | 'right' | null {
 const myStoryDesktopColumn = computed<'left' | 'right'>(() => (
   readPersistedStoryDesktopColumn() ?? defaultStoryDesktopColumn()
 ));
-
-const handleResurfacingLayoutWidthChange = (widthPx: number | null) => {
-  resurfacingDesktopWidthPx.value = widthPx;
-};
 
 const formatCadenceUnit = (unit: string, interval: number): string => {
   const base = unit === 'week' ? 'week' : unit === 'month' ? 'month' : 'day';
@@ -750,7 +736,6 @@ const handleHabitDayOptimistic = () => {
       <div
         class="hidden items-start gap-4 lg:grid"
         :class="desktopHomeGridClass"
-        :style="desktopHomeGridStyle"
       >
         <div class="space-y-4">
           <div class="space-y-4">
@@ -799,7 +784,6 @@ const handleHabitDayOptimistic = () => {
               :card="homePayload.resurfacing"
               @open-source="openResurfacingSource"
               @seen="handleResurfacingSeen"
-              @layout-width-change="handleResurfacingLayoutWidthChange"
             />
 
             <HomeHabitsCard
@@ -838,7 +822,6 @@ const handleHabitDayOptimistic = () => {
 
 <style scoped>
 .home-dashboard-grid--resurfacing {
-  --home-resurfacing-column-width: 50%;
-  grid-template-columns: minmax(0, 1fr) minmax(27.5rem, min(50%, var(--home-resurfacing-column-width)));
+  grid-template-columns: minmax(0, 1fr) minmax(27.5rem, 50%);
 }
 </style>
