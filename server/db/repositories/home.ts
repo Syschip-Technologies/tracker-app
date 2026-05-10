@@ -24,6 +24,8 @@ import type { StoryEvent, StoryPhase } from '~~/lib/domain/story';
 import { listHabitEntriesBulk, listHabits } from '~~/server/db/repositories/habits';
 import { listEvents, listPhases } from '~~/server/db/repositories/story';
 import { fetchUserPreferences } from '~~/server/db/repositories/userPreferences';
+import { parseImageDimensions } from '~~/server/utils/imageDimensions';
+import { readMediaBlob } from '~~/server/utils/blobMedia';
 import { getDb } from '../client';
 import {
   dayMedia,
@@ -37,7 +39,7 @@ import {
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fullDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 const compactNumberFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const HOME_RESURFACING_CACHE_VERSION = '2026-04-05-seen-aware-v1';
+const HOME_RESURFACING_CACHE_VERSION = '2026-05-10-media-dimensions-v1';
 
 const parseJsonColumn = (value: string | null | undefined): unknown => {
   if (!value) return undefined;
@@ -165,6 +167,23 @@ const HABIT_ACHIEVEMENT_MESSAGES: Record<HabitMessageCategory, string[]> = {
 };
 
 type ResurfacingMediaItem = ResurfacingCardPayload['media'][number];
+type ResurfacingMediaRow = {
+  mediaId: string;
+  originalWidth: number | null;
+  originalHeight: number | null;
+};
+
+function normalizeMediaDimension(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+function classifyMediaAspect(width: number | null, height: number | null): ResurfacingMediaItem['aspect'] {
+  if (!width || !height) return 'landscape';
+  const ratio = width / height;
+  if (ratio > 1.12) return 'landscape';
+  if (ratio < 0.88) return 'portrait';
+  return 'square';
+}
 
 type InternalCandidate = ResurfacingCandidate & {
   exactness: 'exact' | 'non-exact';
@@ -430,12 +449,18 @@ function chooseMilestoneLayout(mediaItems: ResurfacingCardPayload['media']): Res
   return 'story-feature';
 }
 
-function buildResurfacingMediaItem(mediaId: string): ResurfacingMediaItem {
+function buildResurfacingMediaItem(row: ResurfacingMediaRow): ResurfacingMediaItem {
+  const width = normalizeMediaDimension(row.originalWidth);
+  const height = normalizeMediaDimension(row.originalHeight);
+  const aspectRatio = width && height ? width / height : null;
   return {
-    mediaId,
-    originalUrl: `/api/media/${mediaId}`,
-    thumbUrl: `/api/media/${mediaId}/thumb`,
-    aspect: 'landscape'
+    mediaId: row.mediaId,
+    originalUrl: `/api/media/${row.mediaId}`,
+    thumbUrl: `/api/media/${row.mediaId}/thumb`,
+    aspect: classifyMediaAspect(width, height),
+    width,
+    height,
+    aspectRatio
   };
 }
 
@@ -1002,7 +1027,9 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
   const mediaRows = await db
     .select({
       dayDate: dayMedia.dayDate,
-      mediaId: media.id
+      mediaId: media.id,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -1011,11 +1038,13 @@ async function loadPastDaySources(userId: string, forDate: string): Promise<DayM
     .all() as Array<{
       dayDate: string;
       mediaId: string;
+      originalWidth: number | null;
+      originalHeight: number | null;
     }>;
 
   const mediaByDay = new Map<string, ResurfacingCardPayload['media']>();
   for (const row of mediaRows) {
-    appendMediaItem(mediaByDay, row.dayDate, buildResurfacingMediaItem(row.mediaId));
+    appendMediaItem(mediaByDay, row.dayDate, buildResurfacingMediaItem(row));
   }
 
   const sources: DayMemorySource[] = [];
@@ -1053,22 +1082,29 @@ async function loadStoryEventMedia(userId: string, forDate: string): Promise<Map
   const rows = await db.all(sql`
     SELECT
       mem.event_id as eventId,
-      mem.media_id as mediaId
+      mem.media_id as mediaId,
+      m.original_width as originalWidth,
+      m.original_height as originalHeight
     FROM story_event_media mem
     INNER JOIN story_events e
       ON e.user_id = mem.user_id
      AND e.id = mem.event_id
+    LEFT JOIN media m
+      ON m.user_id = mem.user_id
+     AND m.id = mem.media_id
     WHERE mem.user_id = ${userId}
       AND e.event_date < ${forDate}
     ORDER BY e.event_date DESC, mem.sort_order ASC, mem.created_at ASC
   `) as Array<{
     eventId: string;
     mediaId: string;
+    originalWidth: number | null;
+    originalHeight: number | null;
   }>;
 
   const mediaByEventId = new Map<string, ResurfacingCardPayload['media']>();
   for (const row of rows) {
-    appendMediaItem(mediaByEventId, row.eventId, buildResurfacingMediaItem(row.mediaId));
+    appendMediaItem(mediaByEventId, row.eventId, buildResurfacingMediaItem(row));
   }
 
   return mediaByEventId;
@@ -1323,8 +1359,82 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
   // instead of reselecting from mutable history for the rest of the day.
   const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
   if (!cachedPayload) return undefined;
+  if (cachedPayload.media.some((item) => !item.width || !item.height)) return undefined;
 
   return cachedPayload;
+}
+
+async function hydrateCandidateMediaDimensions(userId: string, candidate: InternalCandidate | null): Promise<InternalCandidate | null> {
+  if (!candidate?.card.media.length) return candidate;
+
+  const ids = Array.from(new Set(candidate.card.media.map((item) => item.mediaId)));
+  if (!ids.length) return candidate;
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: media.id,
+      originalPathname: media.originalPathname,
+      originalContentType: media.originalContentType,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight
+    })
+    .from(media)
+    .where(and(eq(media.userId, userId), inArray(media.id, ids)))
+    .all() as Array<{
+      id: string;
+      originalPathname: string;
+      originalContentType: string;
+      originalWidth: number | null;
+      originalHeight: number | null;
+    }>;
+
+  const dimensionsById = new Map<string, { width: number | null; height: number | null }>();
+  for (const row of rows) {
+    let width = normalizeMediaDimension(row.originalWidth);
+    let height = normalizeMediaDimension(row.originalHeight);
+
+    if (!width || !height) {
+      const blobBody = await readMediaBlob(row.originalPathname, row.originalContentType).catch(() => null);
+      const parsed = blobBody ? parseImageDimensions(blobBody.body, blobBody.contentType) : null;
+      width = normalizeMediaDimension(parsed?.width);
+      height = normalizeMediaDimension(parsed?.height);
+
+      if (width && height) {
+        await db.update(media)
+          .set({
+            originalWidth: width,
+            originalHeight: height,
+            updatedAt: new Date().toISOString()
+          })
+          .where(and(eq(media.userId, userId), eq(media.id, row.id)))
+          .run();
+      }
+    }
+
+    dimensionsById.set(row.id, { width, height });
+  }
+
+  const card = resurfacingCardPayloadSchema.parse({
+    ...candidate.card,
+    media: candidate.card.media.map((item) => {
+      const dimensions = dimensionsById.get(item.mediaId);
+      const width = normalizeMediaDimension(dimensions?.width ?? item.width);
+      const height = normalizeMediaDimension(dimensions?.height ?? item.height);
+      return {
+        ...item,
+        width,
+        height,
+        aspect: classifyMediaAspect(width, height),
+        aspectRatio: width && height ? width / height : item.aspectRatio
+      };
+    })
+  });
+
+  return {
+    ...candidate,
+    card
+  };
 }
 
 async function readRecentDailyCaches(userId: string, fromDate: string, toDateExclusive: string): Promise<DailyCacheRow[]> {
@@ -1618,7 +1728,10 @@ async function selectResurfacingCard(
 
   const history = await readResurfacingHistory(userId, addDays(forDate, -HOME_RESURFACING.historyPenaltyDays));
   const scoredCandidates = applyHistoryPenalties(candidates, history, forDate).sort(compareCandidates);
-  const selected = scoredCandidates[0] && scoredCandidates[0].score >= HOME_RESURFACING.scoreThreshold ? scoredCandidates[0] : null;
+  const selected = await hydrateCandidateMediaDimensions(
+    userId,
+    scoredCandidates[0] && scoredCandidates[0].score >= HOME_RESURFACING.scoreThreshold ? scoredCandidates[0] : null
+  );
 
   await writeDailyCache(userId, forDate, sourceHash, selected);
   return selected?.card ?? null;

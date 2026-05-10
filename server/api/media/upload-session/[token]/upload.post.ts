@@ -10,6 +10,19 @@ const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_ORIGINAL_BYTES = 8 * 1024 * 1024;
 const MAX_THUMB_BYTES = 2 * 1024 * 1024;
 
+function formTextPart(parts: Awaited<ReturnType<typeof readMultipartFormData>>, name: string) {
+  const part = parts?.find((p) => p.name === name) ?? null;
+  if (!part) return '';
+  if (typeof part.data === 'string') return part.data;
+  if (Buffer.isBuffer(part.data)) return part.data.toString('utf8');
+  return '';
+}
+
+function formDimension(parts: Awaited<ReturnType<typeof readMultipartFormData>>, name: string) {
+  const value = Number.parseInt(formTextPart(parts, name).trim(), 10);
+  return Number.isFinite(value) && value > 0 && value <= 100_000 ? value : null;
+}
+
 function extForType(type: string) {
   if (type === 'image/png') return 'png';
   if (type === 'image/webp') return 'webp';
@@ -21,7 +34,6 @@ export default defineEventHandler(async (event) => {
   const session = await requireValidMediaUploadToken(token);
 
   const parts = await readMultipartFormData(event);
-  const dayDatePart = parts?.find((p) => p.name === 'dayDate') ?? null;
   const original = parts?.find((p) => p.name === 'original') ?? null;
   const thumb = parts?.find((p) => p.name === 'thumb') ?? null;
 
@@ -29,11 +41,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing files' });
   }
 
-  const requestedDayDateRaw = typeof dayDatePart?.data === 'string'
-    ? dayDatePart.data
-    : Buffer.isBuffer(dayDatePart?.data)
-      ? dayDatePart.data.toString('utf8')
-      : '';
+  const requestedDayDateRaw = formTextPart(parts, 'dayDate');
   const requestedDayDate = requestedDayDateRaw.trim() || session.dayDate;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDayDate)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid upload date' });
@@ -91,6 +99,10 @@ export default defineEventHandler(async (event) => {
     thumbContentType: thumbType,
     originalBytes,
     thumbBytes,
+    originalWidth: formDimension(parts, 'originalWidth'),
+    originalHeight: formDimension(parts, 'originalHeight'),
+    thumbWidth: formDimension(parts, 'thumbWidth'),
+    thumbHeight: formDimension(parts, 'thumbHeight'),
     source: 'phone',
     originalFilename: original.filename ?? null
   });

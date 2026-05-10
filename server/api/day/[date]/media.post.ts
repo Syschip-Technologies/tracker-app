@@ -8,7 +8,11 @@ import { disableCache, requireUserId } from '~~/server/utils/auth';
 const BodySchema = z.object({
   mediaId: z.string().min(1),
   originalPathname: z.string().min(1),
-  thumbPathname: z.string().min(1)
+  thumbPathname: z.string().min(1),
+  originalWidth: z.number().int().positive().max(100_000).nullable().optional(),
+  originalHeight: z.number().int().positive().max(100_000).nullable().optional(),
+  thumbWidth: z.number().int().positive().max(100_000).nullable().optional(),
+  thumbHeight: z.number().int().positive().max(100_000).nullable().optional()
 });
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -62,6 +66,10 @@ export default defineEventHandler(async (event) => {
     thumbContentType: thumbType,
     originalBytes,
     thumbBytes,
+    originalWidth: parsed.originalWidth ?? null,
+    originalHeight: parsed.originalHeight ?? null,
+    thumbWidth: parsed.thumbWidth ?? null,
+    thumbHeight: parsed.thumbHeight ?? null,
     source: 'desktop'
   });
 
@@ -73,4 +81,3 @@ export default defineEventHandler(async (event) => {
   const items = await listMediaForDay(userId, date);
   return { items };
 });
-

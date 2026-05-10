@@ -103,7 +103,10 @@ export const resurfacingMediaSchema = z.object({
   mediaId: z.string().min(1),
   originalUrl: z.string().min(1),
   thumbUrl: z.string().min(1),
-  aspect: z.enum(['portrait', 'landscape', 'square'])
+  aspect: z.enum(['portrait', 'landscape', 'square']),
+  width: z.number().int().positive().nullable().default(null),
+  height: z.number().int().positive().nullable().default(null),
+  aspectRatio: z.number().positive().nullable().default(null)
 });
 
 const resurfacingMediaListSchema = z.union([
