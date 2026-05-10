@@ -653,7 +653,7 @@ watch(
             >
               <button
                 type="button"
-                class="block h-full w-full cursor-zoom-in overflow-hidden"
+                class="home-resurfacing-photo-button block h-full w-full cursor-zoom-in overflow-hidden"
                 :aria-label="`Open photo ${renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId) + 1}`"
                 @click="openSlideshow(renderedMediaItems.findIndex((candidate) => candidate.mediaId === item.mediaId))"
               >
@@ -661,7 +661,7 @@ watch(
                   :src="item.originalUrl"
                   :data-resurfacing-media-id="item.mediaId"
                   alt=""
-                  class="app-image-cover-bleed transition-transform duration-300 group-hover:scale-[1.02]"
+                  class="app-image-cover-bleed"
                   loading="eager"
                   decoding="async"
                   fetchpriority="high"
@@ -673,7 +673,7 @@ watch(
           <button
             v-else-if="primaryMediaItem"
             type="button"
-            class="block h-full w-full cursor-zoom-in overflow-hidden"
+            class="home-resurfacing-photo-button block h-full w-full cursor-zoom-in overflow-hidden"
             aria-label="Open photo slideshow"
             @click="openSlideshow(0)"
           >
@@ -681,7 +681,7 @@ watch(
               :src="primaryMediaItem.originalUrl"
               :data-resurfacing-media-id="primaryMediaItem.mediaId"
               alt=""
-              class="app-image-cover-bleed transition-transform duration-300 group-hover:scale-[1.02]"
+              class="app-image-cover-bleed"
               loading="eager"
               decoding="async"
               fetchpriority="high"
@@ -906,6 +906,31 @@ watch(
   max-height: max(14rem, var(--resurface-media-max-height, 34rem));
   max-width: 100%;
   width: 100%;
+}
+
+.home-resurfacing-photo-button {
+  position: relative;
+}
+
+.home-resurfacing-photo-button::after {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, white 7%, transparent) 0%,
+      transparent 34%,
+      color-mix(in srgb, black 8%, transparent) 100%
+    );
+  content: "";
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity 180ms ease-out;
+}
+
+.home-resurfacing-photo-button:hover::after,
+.home-resurfacing-photo-button:focus-visible::after {
+  opacity: 1;
 }
 
 @media (min-width: 64rem) {
