@@ -21,6 +21,7 @@ SLOTS=(w1 w2 w3 w4 w5)
 SLOT_BASE="${SLOT_BASE:-"$REPO_ROOT/_slots"}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 TICKETS_DIR="${TICKETS_DIR:-"$REPO_ROOT/tickets"}"
+PLAYWRIGHT_ROOT_PROFILE="${PLAYWRIGHT_ROOT_PROFILE:-"$OPS_DIR/auth/pw-mcp-profile/root"}"
 
 SLOT_BASE_BRANCH_PREFIX="${SLOT_BASE_BRANCH_PREFIX:-slot-ws}"
 
@@ -221,7 +222,7 @@ EOF
 {
   "browser": {
     "browserName": "chromium",
-    "isolated": true,
+    "userDataDir": "$PLAYWRIGHT_ROOT_PROFILE",
     "launchOptions": {
       "headless": false,
       "executablePath": "$effective_official_exe",
@@ -235,8 +236,7 @@ EOF
       "viewport": {
         "width": 1536,
         "height": 768
-      },
-      "storageState": "$storage_state_path"
+      }
     }
   },
   "saveSession": true,
@@ -256,7 +256,8 @@ startup_timeout_sec = 180
 DISPLAY = "127.0.0.1:0.0"
 LIBGL_ALWAYS_SOFTWARE = "1"
 $official_output_env_lines
-# Microsoft Playwright MCP uses isolated sessions seeded from storage state.
+# Microsoft Playwright MCP uses the root Playwright profile. Run ./scripts/agent pw-auth to refresh it.
+PLAYWRIGHT_ROOT_PROFILE = "$PLAYWRIGHT_ROOT_PROFILE"
 NPM_CONFIG_CACHE = "$OPS_DIR/npm-cache"
 EOF
 
@@ -455,7 +456,7 @@ You are a Worker agent running inside worktree slot: $slot
 ## Runtime
 - PORT=$port
 - BASE_URL=$base_url
-- Default Playwright MCP storage state (Microsoft): $pw_storage_state_path
+- Default Playwright MCP auth source: root Playwright profile at $PLAYWRIGHT_ROOT_PROFILE
 - Playwright MCP output dir (screenshots / server log home): $pw_out_dir
 
 ## Definition of done
@@ -472,7 +473,7 @@ You are a Worker agent running inside worktree slot: $slot
 - Do NOT run end-process tasks (\`pnpm -s gate\`, \`./scripts/agent sync\`, \`./scripts/agent pr\`) unless the user explicitly asks for end process / landing steps (or explicitly asks you to run gates).
 - For UI tickets OR if you touch UI code (anything under \`app/\`): keep the dev server and a headed Playwright MCP session running.
   - Dev server: \`./scripts/agent dev $slot\` (URL: \`$base_url\`, logs: \`$OPS_DIR/dev_logs/$slot.log\`). Do not close the dev terminal.
-  - Default Playwright MCP (\`playwright\`): Microsoft MCP with isolated sessions seeded from per-slot storage state, headed, start at \`$base_url/app\`, use a 1536×768 desktop-sized viewport before screenshots.
+  - Default Playwright MCP (\`playwright\`): Microsoft MCP uses the root Playwright profile refreshed by \`./scripts/agent pw-auth --sync-only\`, headed, start at \`$base_url/app\`, use a 1536×768 desktop-sized viewport before screenshots.
 - Take screenshots whenever useful while implementing UI changes.
 - Mandatory end-of-turn UI verification (for UI tickets / UI changes): take a fresh screenshot of the relevant route(s), inspect it with impartial “new eyes”, and check Playwright console errors/warnings. If anything looks wrong, fix in code and repeat screenshot + inspection until the UI looks clean and matches the ticket.
   - Save screenshots into: \`$pw_out_dir\`

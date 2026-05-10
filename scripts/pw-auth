@@ -11,6 +11,8 @@ PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-"$OPS_DIR/playwright-brows
 DEFAULT_BASE_URL="${BASE_URL:-http://127.0.0.1:3000}"
 LOGIN_URL="${LOGIN_URL:-$DEFAULT_BASE_URL/login}"
 ROOT_PROFILE="$PROFILE_ROOT/root"
+SHARED_CDP_PORT="${PLAYWRIGHT_SHARED_CDP_PORT:-9331}"
+SHARED_BROWSER_PID_FILE="$OPS_DIR/auth/pw-shared-browser.pid"
 SLOTS=(w1 w2 w3 w4 w5)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -22,19 +24,17 @@ Usage:
   ./scripts/agent pw-auth [--login|--sync-only]
 
 Behavior:
-  - Keeps a seed Chromium profile at: $ROOT_PROFILE
-  - Syncs auth/browser state from the seed profile into per-slot profiles:
-    $PROFILE_ROOT/w1 .. w5
-  - Exports Playwright storage state to:
-    $STATE_ROOT/root.json and $STATE_ROOT/w1.json .. w5.json
+  - Keeps the root Chromium profile at: $ROOT_PROFILE
+  - Slot Playwright MCPs use that root profile, so Supabase auth is never copied.
+  - Clears legacy per-slot storage snapshots so stale copied tokens are not reused.
 
 Defaults:
   BASE_URL=$DEFAULT_BASE_URL
   LOGIN_URL=$LOGIN_URL
 
 Modes:
-  --login      Force a fresh manual login in the root profile before syncing
-  --sync-only  Only sync from an existing authenticated profile; do not open a browser
+  --login      Force a fresh manual login in the root profile
+  --sync-only  Repoint slot configs to the existing root profile and clear stale slot snapshots
 EOF
 }
 
@@ -124,6 +124,24 @@ legacy_shared_profile_has_state() {
 profile_in_use_pids() {
   local profile="${1:-}"
   pgrep -af -- "$profile" 2>/dev/null | awk '{print $1}' || true
+}
+
+shared_browser_pids() {
+  pgrep -af -- "--remote-debugging-port=$SHARED_CDP_PORT" 2>/dev/null | awk '{print $1}' || true
+}
+
+stop_shared_browser() {
+  local pids
+  mapfile -t pids < <(shared_browser_pids)
+  if [[ "${#pids[@]}" -eq 0 ]]; then
+    rm -f "$SHARED_BROWSER_PID_FILE"
+    return 0
+  fi
+
+  kill "${pids[@]}" 2>/dev/null || true
+  sleep 1
+  kill -9 "${pids[@]}" 2>/dev/null || true
+  rm -f "$SHARED_BROWSER_PID_FILE"
 }
 
 assert_profile_not_in_use() {
@@ -236,62 +254,12 @@ seed_root_profile() {
   profile_has_state "$ROOT_PROFILE" || die "Root profile was not created correctly."
 }
 
-sync_root_to_slots() {
-  local slot slot_profile
-  profile_has_state "$ROOT_PROFILE" || die "Root profile has no browser state to sync."
-  for slot in "${SLOTS[@]}"; do
-    slot_profile="$(profile_dir "$slot")"
-    copy_profile "$ROOT_PROFILE" "$slot_profile" "$slot"
-    echo "Synced auth profile -> $slot"
-  done
-}
-
-export_storage_state_from_root_profile() {
-  need node
-  local chromium_exe
-  chromium_exe="$(find_chromium_executable)"
-  [[ -n "$chromium_exe" ]] || die "Chromium not installed. Run ./scripts/agent pw-install chromium"
-
-  local root_state
-  root_state="$(storage_state_path root)"
-
-  assert_profile_not_in_use "$ROOT_PROFILE" "root profile"
-
-  DISPLAY="${DISPLAY:-127.0.0.1:0.0}" \
-  LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" \
-  NPM_CONFIG_CACHE="$NPM_CACHE_DIR" \
-  CHROMIUM_EXE="$chromium_exe" \
-  ROOT_PROFILE="$ROOT_PROFILE" \
-  STORAGE_STATE_PATH="$root_state" \
-  node --input-type=module <<'EOF'
-import { chromium } from '@playwright/test';
-
-const executablePath = process.env.CHROMIUM_EXE;
-const userDataDir = process.env.ROOT_PROFILE;
-const storageStatePath = process.env.STORAGE_STATE_PATH;
-
-let context;
-try {
-  context = await chromium.launchPersistentContext(userDataDir, {
-    executablePath,
-    headless: true,
-    args: ['--disable-gpu', '--no-first-run', '--no-default-browser-check'],
-  });
-  await context.storageState({ path: storageStatePath });
-} finally {
-  await context?.close().catch(() => {});
-}
-EOF
-}
-
-sync_storage_state_to_slots() {
-  local root_state slot target
-  root_state="$(storage_state_path root)"
-  [[ -f "$root_state" ]] || write_empty_storage_state "$root_state"
+clear_slot_storage_state_snapshots() {
+  local slot target
   for slot in "${SLOTS[@]}"; do
     target="$(storage_state_path "$slot")"
-    cp "$root_state" "$target"
-    echo "Synced storage state -> $slot"
+    write_empty_storage_state "$target"
+    echo "Cleared legacy slot storage state -> $slot"
   done
 }
 
@@ -355,40 +323,32 @@ main() {
   ensure_profile_dirs
 
   if [[ "$mode" == "login" ]]; then
+    reset_repo_playwright_sessions
+    stop_shared_browser
     reset_auth_state
     seed_root_profile
-    sync_root_to_slots
-    export_storage_state_from_root_profile
-    sync_storage_state_to_slots
-    reset_repo_playwright_sessions
-    echo "Playwright auth seeded and synced."
+    clear_slot_storage_state_snapshots
+    echo "Playwright auth seeded. Slots now use the root profile."
     exit 0
   fi
 
-  local source=""
-  if source="$(find_sync_source)"; then
-    assert_profile_not_in_use "$source" "seed profile"
-    if [[ "$source" != "$ROOT_PROFILE" ]]; then
-      copy_profile "$source" "$ROOT_PROFILE" "root"
-    fi
-    sync_root_to_slots
-    export_storage_state_from_root_profile
-    sync_storage_state_to_slots
+  if profile_has_state "$ROOT_PROFILE"; then
     reset_repo_playwright_sessions
-    echo "Playwright auth synced."
+    stop_shared_browser
+    clear_slot_storage_state_snapshots
+    echo "Playwright auth synced from the root profile. Slots now use the root profile."
     exit 0
   fi
 
   if [[ "$mode" == "sync-only" ]]; then
-    die "No existing Playwright profile found to sync. Run ./scripts/agent pw-auth --login"
+    die "No existing root Playwright profile found. Run ./scripts/agent pw-auth --login"
   fi
 
-  seed_root_profile
-  sync_root_to_slots
-  export_storage_state_from_root_profile
-  sync_storage_state_to_slots
   reset_repo_playwright_sessions
-  echo "Playwright auth seeded and synced."
+  stop_shared_browser
+  seed_root_profile
+  clear_slot_storage_state_snapshots
+  echo "Playwright auth seeded. Slots now use the root profile."
 }
 
 main "$@"

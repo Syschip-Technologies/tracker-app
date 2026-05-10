@@ -10,7 +10,7 @@ function usage() {
 
 Options:
   --base-url      Base URL for the running dev server (e.g. http://127.0.0.1:3000)
-  --profile-dir   Playwright userDataDir (shared profile) to reuse auth
+  --profile-dir   Playwright userDataDir to reuse auth
   --out-dir       Output directory for failure artifacts
   --headed        Run with a visible browser (default: headless)
 `);
@@ -144,7 +144,7 @@ async function main() {
     if (page.url().includes('/login')) {
       const err = new Error(
         `Not authenticated for UI check (redirected to /login).\n` +
-          `Login once via Playwright MCP using this profile dir, then rerun: pnpm -s gate --ui-check --base-url <url>.\n` +
+          `Login once via ./scripts/agent pw-auth --login, then rerun: pnpm -s gate --ui-check --base-url <url>.\n` +
           `profileDir=${profileDir}`
       );
       err.code = 'AUTH_REQUIRED';
