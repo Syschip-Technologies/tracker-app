@@ -136,10 +136,10 @@ if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
   fi
 fi
 
-if [[ -n "$SLOT_NAME" && -d "$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME" ]]; then
-  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME"
-elif [[ -d "$OPS_DIR/auth/pw-mcp-profile/root" ]]; then
+if [[ -d "$OPS_DIR/auth/pw-mcp-profile/root" ]]; then
   PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile/root"
+elif [[ -n "$SLOT_NAME" && -d "$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME" ]]; then
+  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME"
 else
   PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile"
 fi
