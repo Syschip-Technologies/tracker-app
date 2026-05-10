@@ -198,18 +198,19 @@ const bodySectionLabelRowClass = 'flex items-center justify-center gap-2 text-ce
 const bodySectionLabelOrnamentClass = 'inline-flex items-center text-[color:color-mix(in_srgb,var(--resurface-accent)_42%,var(--ui-text-muted))]';
 const bodySectionLabelLineClass = 'h-px w-3 bg-current/75';
 const resurfacingTextSectionClass = 'space-y-2.5 pt-2 text-center';
+const photoResurfacingTextSectionClass = 'space-y-2.5 text-center';
 const resurfacingBodyTextClass = 'line-clamp-4 text-[0.98rem] leading-relaxed text-toned';
 const resurfacingSupportingTextClass = 'line-clamp-2 text-xs text-muted';
 const hasPhotoText = computed(() => Boolean(photoCaptionText.value || supportingText.value));
 const photoFrameClass = computed(() => [
-  'home-resurfacing-media-frame relative overflow-hidden rounded-t-sm border-[1.5px] border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
+  'home-resurfacing-media-frame relative overflow-hidden rounded-t-sm border-[color:var(--resurface-photo-surface)] bg-[var(--home-panel-elevated-bg)]',
   hasPhotoText.value ? 'rounded-b-none border-b-0' : 'rounded-b-sm'
 ].join(' '));
 const photoCellDividerClass = (index: number) => {
   if (!isRenderedPhotoDuo.value || index !== 0) return '';
   return activePhotoPresentation.value.mode === 'duo-stack'
-    ? 'border-b-[1.5px] border-[color:var(--resurface-photo-surface)]'
-    : 'border-r-[1.5px] border-[color:var(--resurface-photo-surface)]';
+    ? 'border-b-8 border-[color:var(--resurface-photo-surface)]'
+    : 'border-r-8 border-[color:var(--resurface-photo-surface)]';
 };
 
 const bestSinglePhoto = computed(() => {
@@ -748,7 +749,7 @@ watch(
             v-if="hasPhotoText"
             class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,var(--resurface-photo-surface)_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
           >
-            <div :class="resurfacingTextSectionClass">
+            <div :class="photoResurfacingTextSectionClass">
               <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
                 {{ photoCaptionText }}
               </p>
