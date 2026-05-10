@@ -23,6 +23,35 @@ export function extForType(type: string) {
   return 'jpg';
 }
 
+export type ImageDimensions = {
+  width: number;
+  height: number;
+};
+
+export async function measureImageDimensions(file: Blob): Promise<ImageDimensions> {
+  let bitmap: ImageBitmap | null = null;
+  let objectUrl: string | null = null;
+  try {
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
+      return {
+        width: Math.max(1, Math.round(bitmap.width)),
+        height: Math.max(1, Math.round(bitmap.height))
+      };
+    } catch {
+      objectUrl = URL.createObjectURL(file);
+      const imageEl = await loadImageElement(objectUrl);
+      return {
+        width: Math.max(1, Math.round(imageEl.naturalWidth)),
+        height: Math.max(1, Math.round(imageEl.naturalHeight))
+      };
+    }
+  } finally {
+    bitmap?.close();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
 async function convertToJpegViaCanvas(file: File, opts: { quality?: number } = {}) {
   const { quality = 0.92 } = opts;
   let bitmap: ImageBitmap | null = null;

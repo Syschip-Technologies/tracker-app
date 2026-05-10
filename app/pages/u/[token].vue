@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage } from '~~/app/utils/mediaClient';
+import { IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, measureImageDimensions, normalizeOriginalImage } from '~~/app/utils/mediaClient';
 
 definePageMeta({
   layout: false
@@ -25,6 +25,10 @@ type UploadItem = {
   attempts: number;
   preparedOriginal: File | null;
   preparedThumb: File | null;
+  originalWidth: number | null;
+  originalHeight: number | null;
+  thumbWidth: number | null;
+  thumbHeight: number | null;
 };
 
 const PREPARE_CONCURRENCY = 2;
@@ -177,7 +181,11 @@ function onPicked(e: Event) {
         error: null,
         attempts: 0,
         preparedOriginal: null,
-        preparedThumb: null
+        preparedThumb: null,
+        originalWidth: null,
+        originalHeight: null,
+        thumbWidth: null,
+        thumbHeight: null
       });
     }
 
@@ -247,9 +255,17 @@ async function prepareOne(item: UploadItem) {
       throw new Error('Original is larger than 8MB');
     }
     const thumb = await makeJpegThumbnail(original);
+    const [originalDimensions, thumbDimensions] = await Promise.all([
+      measureImageDimensions(original),
+      measureImageDimensions(thumb)
+    ]);
 
     item.preparedOriginal = original;
     item.preparedThumb = thumb;
+    item.originalWidth = originalDimensions.width;
+    item.originalHeight = originalDimensions.height;
+    item.thumbWidth = thumbDimensions.width;
+    item.thumbHeight = thumbDimensions.height;
     item.status = 'ready';
   } catch (err: any) {
     item.status = 'failed';
@@ -285,6 +301,14 @@ async function uploadOne(item: UploadItem) {
       form.append('dayDate', item.targetDayDate);
       form.append('original', original, original.name);
       form.append('thumb', thumb, thumb.name);
+      if (item.originalWidth && item.originalHeight) {
+        form.append('originalWidth', String(item.originalWidth));
+        form.append('originalHeight', String(item.originalHeight));
+      }
+      if (item.thumbWidth && item.thumbHeight) {
+        form.append('thumbWidth', String(item.thumbWidth));
+        form.append('thumbHeight', String(item.thumbHeight));
+      }
 
       const res = await postFormDataWithProgress<{ ok: boolean; error?: string; dayDate?: string }>(url, form, (p) => (item.progress = p));
 

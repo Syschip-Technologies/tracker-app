@@ -10,7 +10,7 @@ import {
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
-import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
+import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, measureImageDimensions, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
 const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
 const PHONE_POLL_INTERVAL_MS = 2500;
@@ -54,6 +54,9 @@ type DayMediaItem = {
   createdAt: string;
   originalUrl: string;
   thumbUrl: string;
+  width: number | null;
+  height: number | null;
+  aspectRatio: number | null;
 };
 
 type CachedDayMedia = {
@@ -77,6 +80,10 @@ type UploadItem = {
   thumbPathname: string | null;
   preparedOriginal: File | null;
   preparedThumb: File | null;
+  originalWidth: number | null;
+  originalHeight: number | null;
+  thumbWidth: number | null;
+  thumbHeight: number | null;
   attemptCount: number;
   maxAttempts: number;
 };
@@ -827,6 +834,10 @@ function enqueueDesktopFiles(files: File[]) {
       thumbPathname: null,
       preparedOriginal: null,
       preparedThumb: null,
+      originalWidth: null,
+      originalHeight: null,
+      thumbWidth: null,
+      thumbHeight: null,
       attemptCount: 0,
       maxAttempts: MAX_UPLOAD_ATTEMPTS
     });
@@ -894,6 +905,10 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
     }
 
     const thumbFile = await makeJpegThumbnail(originalNormalized);
+    const [originalDimensions, thumbDimensions] = await Promise.all([
+      measureImageDimensions(originalNormalized),
+      measureImageDimensions(thumbFile)
+    ]);
 
     const originalExt = extForType(originalNormalized.type || 'image/jpeg');
     item.preparedOriginal = new File([originalNormalized], `original.${originalExt}`, {
@@ -904,6 +919,10 @@ async function prepareUploadItem(item: UploadItem): Promise<boolean> {
       type: 'image/jpeg',
       lastModified: Date.now()
     });
+    item.originalWidth = originalDimensions.width;
+    item.originalHeight = originalDimensions.height;
+    item.thumbWidth = thumbDimensions.width;
+    item.thumbHeight = thumbDimensions.height;
     item.status = 'ready';
     return true;
   } catch (err: any) {
@@ -952,7 +971,11 @@ async function uploadPreparedOnce(item: UploadItem) {
       body: {
         mediaId: item.mediaId,
         originalPathname,
-        thumbPathname
+        thumbPathname,
+        originalWidth: item.originalWidth,
+        originalHeight: item.originalHeight,
+        thumbWidth: item.thumbWidth,
+        thumbHeight: item.thumbHeight
       }
     });
 

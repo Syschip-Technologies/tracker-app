@@ -14,7 +14,18 @@ export type DayMediaItem = {
   thumbContentType: string;
   originalUrl: string;
   thumbUrl: string;
+  width: number | null;
+  height: number | null;
+  aspectRatio: number | null;
 };
+
+const normalizeDimension = (value: number | null | undefined) => (
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null
+);
+
+const normalizeAspectRatio = (width: number | null, height: number | null) => (
+  width && height ? width / height : null
+);
 
 export async function ensureDayExists(userId: string, dayDate: string) {
   const db = getDb();
@@ -42,7 +53,9 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
       source: media.source,
       createdAt: dayMedia.createdAt,
       originalContentType: media.originalContentType,
-      thumbContentType: media.thumbContentType
+      thumbContentType: media.thumbContentType,
+      originalWidth: media.originalWidth,
+      originalHeight: media.originalHeight
     })
     .from(dayMedia)
     .innerJoin(media, and(eq(dayMedia.userId, media.userId), eq(dayMedia.mediaId, media.id)))
@@ -54,17 +67,26 @@ export async function listMediaForDay(userId: string, dayDate: string): Promise<
     createdAt: string;
     originalContentType: string;
     thumbContentType: string;
+    originalWidth: number | null;
+    originalHeight: number | null;
   }>;
 
-  return rows.map((row) => ({
-    id: row.id,
-    source: row.source,
-    createdAt: row.createdAt,
-    originalContentType: row.originalContentType,
-    thumbContentType: row.thumbContentType,
-    originalUrl: `/api/media/${row.id}`,
-    thumbUrl: `/api/media/${row.id}/thumb`
-  }));
+  return rows.map((row) => {
+    const width = normalizeDimension(row.originalWidth);
+    const height = normalizeDimension(row.originalHeight);
+    return {
+      id: row.id,
+      source: row.source,
+      createdAt: row.createdAt,
+      originalContentType: row.originalContentType,
+      thumbContentType: row.thumbContentType,
+      originalUrl: `/api/media/${row.id}`,
+      thumbUrl: `/api/media/${row.id}/thumb`,
+      width,
+      height,
+      aspectRatio: normalizeAspectRatio(width, height)
+    };
+  });
 }
 
 export type AttachDayMediaInput = {
@@ -75,6 +97,10 @@ export type AttachDayMediaInput = {
   thumbContentType: string;
   originalBytes?: number | null;
   thumbBytes?: number | null;
+  originalWidth?: number | null;
+  originalHeight?: number | null;
+  thumbWidth?: number | null;
+  thumbHeight?: number | null;
   source: MediaSource;
   originalFilename?: string | null;
 };
@@ -102,6 +128,10 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
       thumbContentType: input.thumbContentType,
       originalBytes: input.originalBytes ?? null,
       thumbBytes: input.thumbBytes ?? null,
+      originalWidth: normalizeDimension(input.originalWidth),
+      originalHeight: normalizeDimension(input.originalHeight),
+      thumbWidth: normalizeDimension(input.thumbWidth),
+      thumbHeight: normalizeDimension(input.thumbHeight),
       source: input.source,
       originalFilename: input.originalFilename ?? null,
       createdAt: now,
@@ -116,6 +146,10 @@ export async function attachMediaToDay(userId: string, dayDate: string, input: A
         thumbContentType: input.thumbContentType,
         originalBytes: input.originalBytes ?? null,
         thumbBytes: input.thumbBytes ?? null,
+        originalWidth: normalizeDimension(input.originalWidth),
+        originalHeight: normalizeDimension(input.originalHeight),
+        thumbWidth: normalizeDimension(input.thumbWidth),
+        thumbHeight: normalizeDimension(input.thumbHeight),
         source: input.source,
         originalFilename: input.originalFilename ?? null,
         updatedAt: now
