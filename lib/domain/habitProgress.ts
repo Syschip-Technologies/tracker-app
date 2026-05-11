@@ -508,24 +508,23 @@ export function getHabitPeriodVisualState(
     return { start, end, color: 'success' };
   }
 
-  // Don't decide until the period is fully behind today (unless already satisfied above).
+  if (hasReports) {
+    if (actual > 0) {
+      return { start, end, color: 'warning' };
+    }
+    return { start, end, color: 'error' };
+  }
+
+  // Without an explicit report, keep the current period neutral until it is fully behind today.
   if (!isStrictPast) {
     return { start, end, color: 'neutral' };
   }
 
-  if (!hasReports) {
-    // No explicit reports in this period → defer to neutral behavior, but only once it's in the past.
-    if (habit.missedEntryMode === 'not-done') {
-      return { start, end, color: 'error' };
-    }
-    return { start, end, color: 'neutral' };
+  // No explicit reports in this period → defer to neutral behavior, but only once it's in the past.
+  if (habit.missedEntryMode === 'not-done') {
+    return { start, end, color: 'error' };
   }
-
-  if (actual > 0) {
-    return { start, end, color: 'warning' };
-  }
-  // Explicitly reported zero across the period.
-  return { start, end, color: 'error' };
+  return { start, end, color: 'neutral' };
 }
 
 /**
@@ -550,7 +549,11 @@ export function getHabitPeriodStackState(
   let fill = 0;
   if (required != null) {
     if (required <= 0) {
-      fill = actual > 0 ? 1 : 0;
+      fill = direction === 'at-most' && status.hasReports && actual <= required
+        ? 1
+        : actual > 0
+          ? 1
+          : 0;
     } else {
       if (direction === 'at-most') {
         const ratio = actual / required;
@@ -560,6 +563,9 @@ export function getHabitPeriodStackState(
       } else {
         // at-least: show progress toward goal (0–100%).
         fill = clampFill(actual / required) ?? 0;
+        if (status.hasReports && actual <= 0 && visual.color === 'error') {
+          fill = 1;
+        }
       }
     }
   }
