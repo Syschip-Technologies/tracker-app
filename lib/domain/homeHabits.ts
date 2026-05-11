@@ -396,21 +396,31 @@ export function getHomeHabitStatusSummary(
     : Math.max(0, currentStatus.required - currentStatus.actual);
   const remainingIncludingToday = remainingSchedulableDaysInWindow(habit, todayKey, currentBounds.start, currentBounds.end);
   const remainingAfterToday = remainingSchedulableDaysInWindow(habit, addDays(todayKey, 1), currentBounds.start, currentBounds.end);
+  const isBoundedBinaryAtLeast = isBoundedAtLeastBinaryGoal(habit);
+  const hasExplicitNegativeBinaryAtLeastReport = (
+    isBoundedBinaryAtLeast
+    && hasTodayReport
+    && currentStatus.actual <= 0
+    && !decision.successDecided
+    && !decision.failureDecided
+  );
   const dueTodayAtLeastBoundedBinary = (
-    isBoundedAtLeastBinaryGoal(habit)
+    isBoundedBinaryAtLeast
     && isHabitScheduledOnDate(habit, todayKey)
     && remainingNeeded > 0
     && remainingNeeded > remainingAfterToday
+    && !hasTodayReport
     && !decision.successDecided
     && !decision.failureDecided
   );
   const dueTodayAtLeastWindowEnd = (
-    isHabitScheduledOnDate(habit, todayKey)
+    !isBoundedBinaryAtLeast
+    && isHabitScheduledOnDate(habit, todayKey)
     && isLastSchedulableDay
     && !decision.successDecided
     && !decision.failureDecided
   );
-  const dueTodayAtLeast = isBoundedAtLeastBinaryGoal(habit) ? dueTodayAtLeastBoundedBinary : dueTodayAtLeastWindowEnd;
+  const dueTodayAtLeast = isBoundedBinaryAtLeast ? dueTodayAtLeastBoundedBinary : dueTodayAtLeastWindowEnd;
   const dueTodayAtMostBinary = (
     isBoundedAtMostBinaryGoal(habit)
     && isHabitScheduledOnDate(habit, todayKey)
@@ -479,10 +489,10 @@ export function getHomeHabitStatusSummary(
     if (decision.successDecided) {
       return makeSummary('completed', 'Completed', 'success', 'completed');
     }
-    if (currentStatus.actual > 0) {
-      return makeSummary('at-risk', 'In progress', 'neutral', 'in-progress');
+    if (currentStatus.hasReports) {
+      return makeSummary('under-cap', 'Within limit', 'neutral', 'in-progress');
     }
-    return makeSummary('under-cap', 'No entries', 'neutral', 'in-progress');
+    return makeSummary('open-period', 'No entries', 'neutral', 'in-progress');
   }
 
   if (decision.failureDecided) {
@@ -514,6 +524,10 @@ export function getHomeHabitStatusSummary(
 
   if (currentStatus.actual > 0) {
     return makeSummary('at-risk', 'In progress', 'neutral', 'in-progress');
+  }
+
+  if (hasExplicitNegativeBinaryAtLeastReport) {
+    return makeSummary('at-risk', 'Not done', 'neutral', 'in-progress');
   }
 
   if (isDaily && !hasTodayReport) {
