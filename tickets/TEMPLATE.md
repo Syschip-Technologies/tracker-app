@@ -13,7 +13,7 @@ Created: YYYY-MM-DD HH:MM
 
 - [ ] <objective behavior check>
 - [ ] <objective behavior check>
-- [ ] UI: interactivity checks to perform via Playwright MCP (if UI; launch headed at 1536×768)
+- [ ] UI: interactivity checks to perform via Playwright CLI (if UI; launch headed at 1536×768 with `./scripts/agent pw-open <slot>`)
 - [ ] Optional: automated UI quick-check to run (only if explicitly required)
 
 ### Development Plan
@@ -36,6 +36,6 @@ Created: YYYY-MM-DD HH:MM
   - `./scripts/agent sync <slot>`
   - Run/keep slot dev server running (for user review): `./scripts/agent dev <slot>` (do not close dev terminal)
   - Run `pnpm -s gate` (optional quick UI check when needed: `pnpm -s gate T____ --ui-check --base-url http://127.0.0.1:31XX`)
-  - Use Playwright MCP + dev logs/console checks and iterate until resolved/accepted
+  - Use Playwright CLI + dev logs/console checks and iterate until resolved/accepted
   - `./scripts/agent sync <slot>` again, resolve conflicts if any, then `./scripts/agent pr <slot>`
   - Report concise summary + important updates + PR link, and ask user to review/merge

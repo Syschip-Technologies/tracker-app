@@ -4,15 +4,13 @@ set -euo pipefail
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="${REPO_ROOT:-$SCRIPT_ROOT}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
-PROFILE_ROOT="$OPS_DIR/auth/pw-mcp-profile"
-STATE_ROOT="$OPS_DIR/auth/pw-mcp-state"
-NPM_CACHE_DIR="${NPM_CACHE_DIR:-"$OPS_DIR/npm-cache"}"
-PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-"$OPS_DIR/playwright-browsers"}"
+PROFILE_ROOT="$OPS_DIR/auth/pw-cli-profile"
+STATE_ROOT="$OPS_DIR/auth/pw-cli-state"
+LEGACY_PROFILE_ROOT="$OPS_DIR/auth/pw-mcp-profile"
+ROOT_PROFILE="$PROFILE_ROOT/root"
+ROOT_STATE="$STATE_ROOT/root.json"
 DEFAULT_BASE_URL="${BASE_URL:-http://127.0.0.1:3000}"
 LOGIN_URL="${LOGIN_URL:-$DEFAULT_BASE_URL/login}"
-ROOT_PROFILE="$PROFILE_ROOT/root"
-SHARED_CDP_PORT="${PLAYWRIGHT_SHARED_CDP_PORT:-9331}"
-SHARED_BROWSER_PID_FILE="$OPS_DIR/auth/pw-shared-browser.pid"
 SLOTS=(w1 w2 w3 w4 w5)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -24,40 +22,18 @@ Usage:
   ./scripts/agent pw-auth [--login|--sync-only]
 
 Behavior:
-  - Keeps the root Chromium profile at: $ROOT_PROFILE
-  - Slot Playwright MCPs use that root profile, so Supabase auth is never copied.
-  - Clears legacy per-slot storage snapshots so stale copied tokens are not reused.
+  - Root Playwright CLI profile: $ROOT_PROFILE
+  - Shared auth snapshot:       $ROOT_STATE
+  - Slot profiles are persistent and are seeded from the shared auth snapshot on open.
 
 Defaults:
   BASE_URL=$DEFAULT_BASE_URL
   LOGIN_URL=$LOGIN_URL
 
 Modes:
-  --login      Force a fresh manual login in the root profile
-  --sync-only  Repoint slot configs to the existing root profile and clear stale slot snapshots
+  --login      Force a fresh manual login in the root Playwright CLI profile, then refresh the shared auth snapshot
+  --sync-only  Refresh the shared auth snapshot from the existing root profile
 EOF
-}
-
-find_chromium_executable() {
-  for candidate in google-chrome-stable google-chrome chromium chromium-browser; do
-    if command -v "$candidate" >/dev/null 2>&1; then
-      command -v "$candidate"
-      return
-    fi
-  done
-
-  local chromium_exe=""
-  if [[ -d "$PLAYWRIGHT_BROWSERS_PATH" ]]; then
-    chromium_exe="$(
-      find "$PLAYWRIGHT_BROWSERS_PATH" -maxdepth 3 -type f -path '*/chrome-linux*/chrome' 2>/dev/null \
-        | sort -V | tail -n 1
-    )"
-  fi
-
-  if [[ -n "$chromium_exe" ]]; then
-    echo "$chromium_exe"
-    return
-  fi
 }
 
 profile_dir() {
@@ -73,244 +49,95 @@ profile_dir() {
   esac
 }
 
-ensure_profile_dirs() {
-  mkdir -p "$ROOT_PROFILE" "$STATE_ROOT" "$NPM_CACHE_DIR"
-  for slot in "${SLOTS[@]}"; do
-    mkdir -p "$(profile_dir "$slot")"
-  done
-}
-
-reset_auth_state() {
-  rm -rf "$ROOT_PROFILE"
-  mkdir -p "$ROOT_PROFILE"
-  write_empty_storage_state "$(storage_state_path root)"
+ensure_dirs() {
+  mkdir -p "$PROFILE_ROOT" "$STATE_ROOT" >/dev/null 2>&1 || true
+  mkdir -p "$ROOT_PROFILE" >/dev/null 2>&1 || true
   local slot
   for slot in "${SLOTS[@]}"; do
-    rm -rf "$(profile_dir "$slot")"
-    mkdir -p "$(profile_dir "$slot")"
-    write_empty_storage_state "$(storage_state_path "$slot")"
+    mkdir -p "$(profile_dir "$slot")" >/dev/null 2>&1 || true
   done
 }
 
-storage_state_path() {
-  local name="${1:-}"
-  if [[ "$name" == "root" ]]; then
-    echo "$STATE_ROOT/root.json"
-    return
-  fi
-  case "$name" in
-    w1|w2|w3|w4|w5) echo "$STATE_ROOT/$name.json" ;;
-    *) die "Invalid storage state name: $name" ;;
-  esac
-}
-
-write_empty_storage_state() {
-  local target="${1:-}"
-  mkdir -p "$(dirname "$target")"
-  cat > "$target" <<'EOF'
-{"cookies":[],"origins":[]}
-EOF
-}
-
-profile_has_state() {
-  local profile="${1:-}"
-  [[ -f "$profile/Local State" || -d "$profile/Default" || -d "$profile/Profile 1" ]]
-}
-
-legacy_shared_profile_has_state() {
-  [[ -f "$PROFILE_ROOT/Local State" || -d "$PROFILE_ROOT/Default" || -d "$PROFILE_ROOT/Profile 1" ]]
-}
-
-profile_in_use_pids() {
-  local profile="${1:-}"
-  pgrep -af -- "$profile" 2>/dev/null | awk '{print $1}' || true
-}
-
-shared_browser_pids() {
-  pgrep -af -- "--remote-debugging-port=$SHARED_CDP_PORT" 2>/dev/null | awk '{print $1}' || true
-}
-
-stop_shared_browser() {
-  local pids
-  mapfile -t pids < <(shared_browser_pids)
-  if [[ "${#pids[@]}" -eq 0 ]]; then
-    rm -f "$SHARED_BROWSER_PID_FILE"
+migrate_legacy_root_profile_if_needed() {
+  if [[ -d "$ROOT_PROFILE/Default" || -f "$ROOT_PROFILE/Local State" ]]; then
     return 0
   fi
 
-  kill "${pids[@]}" 2>/dev/null || true
-  sleep 1
-  kill -9 "${pids[@]}" 2>/dev/null || true
-  rm -f "$SHARED_BROWSER_PID_FILE"
-}
-
-assert_profile_not_in_use() {
-  local profile="${1:-}"
-  local label="${2:-$profile}"
-  mapfile -t pids < <(profile_in_use_pids "$profile")
-  if [[ "${#pids[@]}" -gt 0 ]]; then
-    printf 'ERROR: Profile is currently in use (%s): %s\n' "$label" "${pids[*]}" >&2
-    exit 1
+  if [[ -d "$LEGACY_PROFILE_ROOT/root/Default" || -f "$LEGACY_PROFILE_ROOT/root/Local State" ]]; then
+    rm -rf "$ROOT_PROFILE"
+    mkdir -p "$PROFILE_ROOT"
+    cp -a "$LEGACY_PROFILE_ROOT/root" "$ROOT_PROFILE"
+    echo "Migrated legacy root Playwright profile -> $ROOT_PROFILE"
   fi
 }
 
-clean_profile_copy() {
-  local target="${1:-}"
-  rm -f "$target/SingletonLock" "$target/SingletonSocket" "$target/SingletonCookie"
-  rm -rf "$target/Crashpad" "$target/BrowserMetrics" "$target/ShaderCache" \
-    "$target/GrShaderCache" "$target/DawnCache" "$target/Default/Code Cache" \
-    "$target/Default/GPUCache"
+close_session_if_running() {
+  local session="${1:-}"
+  [[ -n "$session" ]] || return 0
+  playwright-cli -s="$session" close >/dev/null 2>&1 || true
 }
 
-copy_profile() {
-  local src="${1:-}"
-  local dst="${2:-}"
-  local label="${3:-$dst}"
-
-  [[ -d "$src" ]] || die "Missing source profile: $src"
-  assert_profile_not_in_use "$src" "source $src"
-  assert_profile_not_in_use "$dst" "target $label"
-
-  local tmp_dir
-  tmp_dir="$(mktemp -d "${dst}.tmp.XXXXXX")"
-  cp -a "$src"/. "$tmp_dir"/
-  if [[ "$src" == "$PROFILE_ROOT" ]]; then
-    rm -rf "$tmp_dir/root"
-    local slot_child
-    for slot_child in "${SLOTS[@]}"; do
-      rm -rf "$tmp_dir/$slot_child"
-    done
-  fi
-  clean_profile_copy "$tmp_dir"
-  rm -rf "$dst"
-  mv "$tmp_dir" "$dst"
+reset_root_auth() {
+  rm -rf "$ROOT_PROFILE"
+  mkdir -p "$ROOT_PROFILE"
+  rm -f "$ROOT_STATE"
 }
 
-find_sync_source() {
-  if profile_has_state "$ROOT_PROFILE"; then
-    echo "$ROOT_PROFILE"
-    return
+has_root_profile_state() {
+  [[ -f "$ROOT_PROFILE/Local State" || -d "$ROOT_PROFILE/Default" || -d "$ROOT_PROFILE/Profile 1" ]]
+}
+
+refresh_root_state() {
+  has_root_profile_state || die "No existing root Playwright CLI profile found. Run ./scripts/agent pw-auth --login"
+
+  if playwright-cli -s=root tab-list >/dev/null 2>&1; then
+    playwright-cli -s=root state-save "$ROOT_STATE" >/dev/null || die "Failed to save auth snapshot from the running root session."
+    return 0
   fi
 
-  if legacy_shared_profile_has_state; then
-    echo "$PROFILE_ROOT"
-    return
+  close_session_if_running root-sync
+  playwright-cli -s=root-sync open about:blank --persistent --profile="$ROOT_PROFILE" >/dev/null
+  if ! playwright-cli -s=root-sync state-save "$ROOT_STATE" >/dev/null; then
+    playwright-cli -s=root-sync close >/dev/null 2>&1 || true
+    die "Failed to save auth snapshot from the root profile."
   fi
+  playwright-cli -s=root-sync close >/dev/null 2>&1 || true
+}
 
-  local slot slot_profile
-  for slot in "${SLOTS[@]}"; do
-    slot_profile="$(profile_dir "$slot")"
-    if profile_has_state "$slot_profile"; then
-      echo "$slot_profile"
-      return
-    fi
+push_state_into_live_slot_sessions() {
+  [[ -f "$ROOT_STATE" ]] || return 0
+  local target
+  for target in "${SLOTS[@]}"; do
+    playwright-cli -s="$target" state-load "$ROOT_STATE" >/dev/null 2>&1 || true
   done
-
-  return 1
 }
 
-wait_for_profile_release() {
-  local profile="${1:-}"
-  local deadline=$((SECONDS + 30))
-  while (( SECONDS < deadline )); do
-    if [[ -z "$(profile_in_use_pids "$profile")" ]]; then
-      return 0
-    fi
-    sleep 1
-  done
-  return 1
-}
+manual_login() {
+  close_session_if_running root
+  close_session_if_running root-sync
+  reset_root_auth
 
-seed_root_profile() {
-  need find
-  local chromium_exe
-  chromium_exe="$(find_chromium_executable)"
-  [[ -n "$chromium_exe" ]] || die "Chromium not installed. Run ./scripts/agent pw-install chromium"
-
-  echo "Opening Chromium for manual login:"
+  echo "Opening Playwright CLI for manual login:"
   echo "  profile: $ROOT_PROFILE"
   echo "  login:   $LOGIN_URL"
   echo
-  echo "Complete login in the opened browser, then close that browser window."
+  echo "Complete login in the opened browser, leave it open, then press Enter here."
 
-  DISPLAY="${DISPLAY:-127.0.0.1:0.0}" \
-  LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" \
-  NPM_CONFIG_CACHE="$NPM_CACHE_DIR" \
-  "$chromium_exe" \
-    --user-data-dir="$ROOT_PROFILE" \
-    --disable-gpu \
-    --no-first-run \
-    --no-default-browser-check \
-    --new-window \
-    "$LOGIN_URL" >/dev/null 2>&1 &
+  playwright-cli -s=root open "$LOGIN_URL" --headed --persistent --profile="$ROOT_PROFILE" >/dev/null
+  read -r -p "Press Enter after login is complete... " _
 
-  echo
-  read -r -p "Press Enter once login is complete and the root browser has been closed... " _
-
-  if ! wait_for_profile_release "$ROOT_PROFILE"; then
-    die "Root profile is still in use. Close the Chromium window launched for pw-auth and rerun."
+  if ! playwright-cli -s=root state-save "$ROOT_STATE" >/dev/null; then
+    die "Failed to save auth snapshot after login. Keep the login browser open and rerun."
   fi
 
-  profile_has_state "$ROOT_PROFILE" || die "Root profile was not created correctly."
-}
-
-clear_slot_storage_state_snapshots() {
-  local slot target
-  for slot in "${SLOTS[@]}"; do
-    target="$(storage_state_path "$slot")"
-    write_empty_storage_state "$target"
-    echo "Cleared legacy slot storage state -> $slot"
-  done
-}
-
-collect_descendant_pids() {
-  local parent_pid="${1:-}"
-  local child_pid
-  while read -r child_pid; do
-    [[ -n "$child_pid" ]] || continue
-    echo "$child_pid"
-    collect_descendant_pids "$child_pid"
-  done < <(pgrep -P "$parent_pid" 2>/dev/null || true)
-}
-
-reset_repo_playwright_sessions() {
-  local root_cfg pid descendant
-  root_cfg="$REPO_ROOT/_ops/auth/pw-mcp-root.config.json"
-
-  mapfile -t pids < <(
-    pgrep -f "playwright-official.config.json|${root_cfg}" 2>/dev/null || true
-  )
-
-  if [[ "${#pids[@]}" -eq 0 ]]; then
-    return 0
-  fi
-
-  local kill_list=()
-  local seen=" "
-  for pid in "${pids[@]}"; do
-    [[ -n "$pid" ]] || continue
-    if [[ "$seen" != *" $pid "* ]]; then
-      kill_list+=("$pid")
-      seen+=" $pid "
-    fi
-    while read -r descendant; do
-      [[ -n "$descendant" ]] || continue
-      if [[ "$seen" != *" $descendant "* ]]; then
-        kill_list+=("$descendant")
-        seen+=" $descendant "
-      fi
-    done < <(collect_descendant_pids "$pid")
-  done
-
-  if [[ "${#kill_list[@]}" -gt 0 ]]; then
-    kill "${kill_list[@]}" 2>/dev/null || true
-    sleep 1
-    kill -9 "${kill_list[@]}" 2>/dev/null || true
-    echo "Restarted existing repo Playwright MCP sessions."
-  fi
+  playwright-cli -s=root close >/dev/null 2>&1 || true
+  push_state_into_live_slot_sessions
+  echo "Playwright CLI auth seeded."
 }
 
 main() {
+  need playwright-cli
+
   local mode="auto"
   case "${1:-}" in
     "" ) ;;
@@ -320,35 +147,29 @@ main() {
     *) usage; die "Unknown argument: $1" ;;
   esac
 
-  ensure_profile_dirs
+  ensure_dirs
+  migrate_legacy_root_profile_if_needed
 
   if [[ "$mode" == "login" ]]; then
-    reset_repo_playwright_sessions
-    stop_shared_browser
-    reset_auth_state
-    seed_root_profile
-    clear_slot_storage_state_snapshots
-    echo "Playwright auth seeded. Slots now use the root profile."
-    exit 0
-  fi
-
-  if profile_has_state "$ROOT_PROFILE"; then
-    reset_repo_playwright_sessions
-    stop_shared_browser
-    clear_slot_storage_state_snapshots
-    echo "Playwright auth synced from the root profile. Slots now use the root profile."
+    manual_login
     exit 0
   fi
 
   if [[ "$mode" == "sync-only" ]]; then
-    die "No existing root Playwright profile found. Run ./scripts/agent pw-auth --login"
+    refresh_root_state
+    push_state_into_live_slot_sessions
+    echo "Playwright CLI auth snapshot refreshed from the root profile."
+    exit 0
   fi
 
-  reset_repo_playwright_sessions
-  stop_shared_browser
-  seed_root_profile
-  clear_slot_storage_state_snapshots
-  echo "Playwright auth seeded. Slots now use the root profile."
+  if has_root_profile_state; then
+    refresh_root_state
+    push_state_into_live_slot_sessions
+    echo "Playwright CLI auth snapshot refreshed from the root profile."
+    exit 0
+  fi
+
+  manual_login
 }
 
 main "$@"
