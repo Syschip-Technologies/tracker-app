@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ResurfacingCardPayload, ResurfacingMedia } from '~~/lib/domain/home';
+import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
 const props = defineProps<{
   card: ResurfacingCardPayload;
@@ -152,23 +153,6 @@ const cardToneStyle = computed<Record<string, string>>(() => ({
   '--home-card-accent-bottom-strength': '9%'
 }));
 
-function mediaRatio(item: ResurfacingMedia | null | undefined) {
-  if (!item) return 4 / 3;
-  if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
-    return item.aspectRatio;
-  }
-  if (typeof item.width === 'number' && typeof item.height === 'number' && item.width > 0 && item.height > 0) {
-    return item.width / item.height;
-  }
-  if (item.aspect === 'portrait') return 3 / 4;
-  if (item.aspect === 'square') return 1;
-  return 4 / 3;
-}
-
-function roundedRatio(value: number) {
-  return Math.max(0.45, Math.min(3.4, value));
-}
-
 const captionHeadline = computed(() => {
   const headline = props.card.headline.trim();
   if (!headline) return '';
@@ -288,40 +272,7 @@ const duoGridClass = computed(() => {
   return 'grid-cols-[var(--resurface-duo-col-a)_var(--resurface-duo-col-b)]';
 });
 
-const photoLayoutStyle = computed<Record<string, string>>(() => {
-  if (!hasMedia.value) {
-    const style: Record<string, string> = {
-      '--resurface-card-max-width': '100%'
-    };
-    return style;
-  }
-
-  const chromeRem = hasPhotoText.value ? 18 : 13.5;
-  const items = renderedMediaItems.value;
-  const isDuo = isRenderedPhotoDuo.value && items.length >= 2;
-  const firstRatio = roundedRatio(mediaRatio(items[0]));
-  const secondRatio = roundedRatio(mediaRatio(items[1]));
-  const frameRatio = isDuo
-    ? roundedRatio(firstRatio + secondRatio)
-    : firstRatio;
-  const targetMaxRem = isDuo
-    ? 58
-    : frameRatio < 0.9
-      ? 34
-      : frameRatio > 1.35
-        ? 54
-        : 42;
-
-  return {
-    '--resurface-frame-ratio': String(frameRatio),
-    '--resurface-duo-col-a': `${firstRatio}fr`,
-    '--resurface-duo-col-b': `${secondRatio}fr`,
-    '--resurface-photo-chrome': `${chromeRem}rem`,
-    '--resurface-card-target-max': `${targetMaxRem}rem`,
-    '--resurface-media-max-height': 'calc(100svh - var(--app-header-h, 56px) - var(--resurface-photo-chrome))',
-    '--resurface-card-max-width': `min(100%, var(--resurface-card-target-max), calc((100svh - var(--app-header-h, 56px) - var(--resurface-photo-chrome)) * ${frameRatio}))`
-  };
-});
+const photoLayoutStyle = computed<Record<string, string>>(() => getHomeResurfacingLayoutStyle(props.card));
 
 const cardStyle = computed<Record<string, string>>(() => ({
   ...cardToneStyle.value,

@@ -7,6 +7,7 @@ import { getEnabledJournalStatusSeries, mergeJournalDayMetadata } from '~~/lib/d
 import { toOnThisDayAnalyticsProperties } from '~~/lib/domain/analytics';
 import { getHomeHabitStatusSummary, toHomeHabitSummaryItem } from '~~/lib/domain/homeHabits';
 import { resolveThemeMode } from '~~/lib/utils/themePreferences';
+import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 
 definePageMeta({ appView: 'home' });
 
@@ -255,6 +256,9 @@ const zeroHabitsPromptDismissed = computed(() => !hasHabits.value && homeZeroHab
 const showHomeHabitsCard = computed(() => hasHabits.value || !zeroHabitsPromptDismissed.value);
 const desktopHomeGridClass = computed(() => (
   hasResurfacing.value ? 'home-dashboard-grid--resurfacing' : 'lg:grid-cols-2'
+));
+const resurfacingColumnStyle = computed<Record<string, string>>(() => (
+  hasResurfacing.value ? getHomeResurfacingLayoutStyle(homePayload.value?.resurfacing) : {}
 ));
 const homeStoryLayoutKey = computed(() => JSON.stringify({
   hasResurfacing: hasResurfacing.value,
@@ -736,6 +740,7 @@ const handleHabitDayOptimistic = () => {
       <div
         class="hidden items-start gap-4 lg:grid"
         :class="desktopHomeGridClass"
+        :style="resurfacingColumnStyle"
       >
         <div class="space-y-4">
           <div class="space-y-4">
@@ -777,8 +782,16 @@ const handleHabitDayOptimistic = () => {
           />
         </div>
 
-        <div class="space-y-4" :class="hasResurfacing ? 'w-full justify-self-end' : ''">
-          <div v-if="homePayload.resurfacing || (!hasResurfacing && showHomeHabitsCard)" class="space-y-4" :class="hasResurfacing ? 'w-full' : ''">
+        <div
+          class="space-y-4"
+          :class="hasResurfacing ? 'home-dashboard-resurfacing-column justify-self-end' : ''"
+          :style="resurfacingColumnStyle"
+        >
+          <div
+            v-if="homePayload.resurfacing || (!hasResurfacing && showHomeHabitsCard)"
+            class="space-y-4"
+            :class="hasResurfacing ? 'w-full' : ''"
+          >
             <HomeResurfacingCard
               v-if="homePayload.resurfacing"
               :card="homePayload.resurfacing"
@@ -822,6 +835,11 @@ const handleHabitDayOptimistic = () => {
 
 <style scoped>
 .home-dashboard-grid--resurfacing {
-  grid-template-columns: minmax(18rem, 2fr) minmax(min(100%, 24rem), 3fr);
+  grid-template-columns: minmax(18rem, 1fr) fit-content(var(--resurface-card-max-width, 100%));
+}
+
+.home-dashboard-resurfacing-column {
+  max-width: var(--resurface-card-max-width, 100%);
+  margin-inline: auto 0;
 }
 </style>
