@@ -4,6 +4,7 @@ import { captureHandledError, extractStatusCode } from '~/utils/sentryHandledErr
 import {
   userPreferencesSchema,
   userPreferencesPatchSchema,
+  coerceJournalCardStatusColoringMode,
   habitChartModalPreferenceSchema,
   type UserPreferences,
   type ViewMode,
@@ -931,20 +932,19 @@ export function useUserPreferences() {
 
   const setTintJournalCards = (value: boolean) => {
     const nextMode = value ? 'both' : 'dots';
-    if (state.value.tintJournalCards === value && state.value.journalCardStatusColoringMode === nextMode) return;
+    if (state.value.journalCardStatusColoringMode === nextMode) return;
     state.value = {
       ...state.value,
-      tintJournalCards: value,
       journalCardStatusColoringMode: nextMode
     };
   };
 
   const setJournalCardStatusColoringMode = (value: JournalCardStatusColoringMode) => {
-    if (state.value.journalCardStatusColoringMode === value) return;
+    const next = coerceJournalCardStatusColoringMode(value);
+    if (state.value.journalCardStatusColoringMode === next) return;
     state.value = {
       ...state.value,
-      journalCardStatusColoringMode: value,
-      tintJournalCards: value === 'tint' || value === 'both'
+      journalCardStatusColoringMode: next
     };
   };
 

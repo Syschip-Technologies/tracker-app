@@ -11,6 +11,7 @@ import {
 export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 export const viewModeSchema = z.enum(['recent', 'none']);
 export const journalLayoutSchema = z.enum(['calendar', 'month-flow', 'week-flow']);
+const JOURNAL_CARD_STATUS_COLORING_MODES = ['none', 'dots', 'tint', 'both'] as const;
 const coerceFont = (v: unknown) => (v === 'source-sans-pro' ? 'source-sans-3' : v);
 const CURRENT_YEAR = new Date().getFullYear();
 const CURRENT_MONTH = new Date().getMonth() + 1;
@@ -24,7 +25,7 @@ export const titleFontSchema = z.preprocess(
 );
 export const neutralPaletteSchema = z.enum(['neutral', 'slate', 'gray', 'zinc', 'stone']);
 export const weekStartsOnSchema = z.union([z.literal(0), z.literal(1)]).default(1);
-export const journalCardStatusColoringModeSchema = z.enum(['none', 'dots', 'tint', 'both']);
+export const journalCardStatusColoringModeSchema = z.enum(JOURNAL_CARD_STATUS_COLORING_MODES);
 export const habitChartRangeModeSchema = z.enum(['recent', 'calendar']);
 export const habitChartRecentPresetSchema = z.enum(['1w', '1m', '3m', '6m', '1y', 'all']);
 export const habitChartModalPreferenceSchema = z.object({
@@ -39,6 +40,22 @@ export const displayNameSchema = z.preprocess((value) => {
   const trimmed = value.trim().replace(/\s+/g, ' ');
   return trimmed.length > 0 ? trimmed : null;
 }, z.string().min(1).max(80).nullable().default(null));
+
+export function coerceJournalCardStatusColoringMode(value: unknown): typeof JOURNAL_CARD_STATUS_COLORING_MODES[number] {
+  if (value && typeof value === 'object') {
+    const objectValue = value as Record<string, unknown>;
+    if ('value' in objectValue) return coerceJournalCardStatusColoringMode(objectValue.value);
+    if ('id' in objectValue) return coerceJournalCardStatusColoringMode(objectValue.id);
+    if ('label' in objectValue) return coerceJournalCardStatusColoringMode(objectValue.label);
+  }
+
+  const raw = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (raw === 'none' || raw === 'neither') return 'none';
+  if (raw === 'dots' || raw === 'dot') return 'dots';
+  if (raw === 'tint') return 'tint';
+  if (raw === 'both' || raw === 'dots+tint' || raw === 'dots + tint' || raw === 'dots and tint') return 'both';
+  return 'dots';
+}
 
 const normalizeLegacyStoryPreferences = (raw: unknown) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
@@ -67,11 +84,12 @@ const normalizeLegacyStoryPreferences = (raw: unknown) => {
     }));
   }
 
-  if (typeof value.journalCardStatusColoringMode === 'string') {
-    value.tintJournalCards = value.journalCardStatusColoringMode === 'tint' || value.journalCardStatusColoringMode === 'both';
+  if (value.journalCardStatusColoringMode != null) {
+    value.journalCardStatusColoringMode = coerceJournalCardStatusColoringMode(value.journalCardStatusColoringMode);
   } else if (typeof value.tintJournalCards === 'boolean') {
     value.journalCardStatusColoringMode = value.tintJournalCards ? 'both' : 'dots';
   }
+  delete value.tintJournalCards;
   if (value.journalCardTintStatusSeriesId == null) {
     value.journalCardTintStatusSeriesId = JOURNAL_MOOD_SERIES_ID;
   }
@@ -99,7 +117,6 @@ const userPreferencesShape = z.object({
   bodyFont: bodyFontSchema.default('source-sans-3'),
   titleFont: titleFontSchema.default('outfit'),
   neutralPalette: neutralPaletteSchema.default('neutral'),
-  tintJournalCards: z.boolean().default(false),
   journalCardStatusColoringMode: journalCardStatusColoringModeSchema.default('dots'),
   journalCardTintStatusSeriesId: z.string().min(1).max(48).nullable().default(JOURNAL_MOOD_SERIES_ID),
   journalStatusSeries: z.array(journalStatusSeriesSchema).default(createDefaultJournalStatusSeries()),
