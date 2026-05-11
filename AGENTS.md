@@ -35,9 +35,12 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - serena MCP for semantic code search (symbols/references) to avoid missed renames and reduce unnecessary file reads.
 - desktop_commander MCP for fast partial reads, directory listings, and safe file operations.
 
-- Playwright MCP (UI verification):
-  - Always launch **headed** (`headless: false`) at **1536×768**.
-  - Prefer keeping one browser session open while iterating, and use the Playwright MCP loop for UI changes.
+- Playwright CLI (UI verification):
+  - Always launch **headed** at **1536×768** via `./scripts/agent pw-open <root|wN>`.
+  - Prefer keeping one slot-named session open while iterating, and use the short wrappers for control:
+    - `./scripts/agent pw <target> snapshot`
+    - `./scripts/agent pw <target> console warning`
+    - `./scripts/agent pw <target> screenshot --filename=<artifact>.png`
 
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
@@ -50,7 +53,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 ### CRITICAL LAST STEPS
 
-1. During verification, run checks in parallel where feasible: keep the active dev log visible, run Playwright MCP console/UI checks, and run `pnpm -s gate` concurrently.
+1. During verification, run checks in parallel where feasible: keep the active dev log visible, run Playwright CLI console/UI checks, and run `pnpm -s gate` concurrently.
 2. At the end of every turn, review the active dev log for new errors, warnings, or unexpected output. Repeatedly iterate on root cause and check until resolved, unless the remaining fix requires out-of-codebase or user action.
 3. After completing edits, create an atomic commit:
    `./agent-commit.sh "<concise descriptive summary>"`

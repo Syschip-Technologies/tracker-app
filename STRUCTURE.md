@@ -11,7 +11,7 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
   - Integration checkout dev server: `dev_logs.log`
   - Slot dev servers (written by `./scripts/agent dev <wN>`): `_ops/dev_logs/<wN>.log`
 - Screenshot outputs:
-  - Ticket/slot Playwright artifacts: `_ops/artifacts/<wN>/pw-mcp/<T####>/`
+  - Ticket/slot Playwright artifacts: `_ops/artifacts/<wN>/pw-cli/<T####>/`
   - Root-session screenshot archive: `LLM/screenshots/agent-runs/root-dev/`
 
 ## Views (routes → entry files → key components)
@@ -109,9 +109,12 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 - Gates:
   - `pnpm -s gate` → `scripts/gate` (lint + typecheck + build)
   - Optional quick UI check: `pnpm -s gate T#### --ui-check --base-url http://127.0.0.1:31XX` → `tools/ui-check.mjs`
-- Playwright MCP auth persistence:
-  - Per-slot profile dirs: `_ops/auth/pw-mcp-profile/w1..w5` (seed profile: `_ops/auth/pw-mcp-profile/root`)
+- Playwright CLI auth/session helpers:
+  - Per-slot persistent profiles: `_ops/auth/pw-cli-profile/w1..w5` (root profile: `_ops/auth/pw-cli-profile/root`)
+  - Shared auth snapshot: `_ops/auth/pw-cli-state/root.json`
   - Auth sync helper: `./scripts/agent pw-auth`
+  - Headed slot launcher: `./scripts/agent pw-open <root|wN>`
+  - Short session wrapper: `./scripts/agent pw <root|wN> <playwright-cli command...>`
 
 ## Styling rules (high-level)
 
