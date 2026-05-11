@@ -747,7 +747,7 @@ watch(
         >
           <div
             v-if="hasPhotoText"
-            class="home-resurfacing-photo-text-surface mx-auto w-full rounded-b-sm rounded-t-none px-5 py-4"
+            class="mx-auto w-full rounded-b-sm rounded-t-none bg-[radial-gradient(138%_126%_at_50%_14%,var(--resurface-photo-surface)_0%,color-mix(in_srgb,var(--resurface-accent)_5%,var(--home-panel-elevated-bg))_42%,transparent_88%),linear-gradient(180deg,color-mix(in_srgb,var(--home-panel-elevated-bg)_96%,var(--resurface-accent)_3%)_0%,color-mix(in_srgb,var(--home-panel-elevated-bg)_90%,var(--resurface-accent)_8%)_100%)] px-5 py-4 shadow-[inset_0_1px_0_color-mix(in_srgb,white_12%,transparent)]"
           >
             <div :class="photoResurfacingTextSectionClass">
               <p v-if="photoCaptionText" :class="resurfacingBodyTextClass">
@@ -931,33 +931,6 @@ watch(
 .home-resurfacing-photo-button:hover::after,
 .home-resurfacing-photo-button:focus-visible::after {
   opacity: 1;
-}
-
-.home-resurfacing-photo-text-surface {
-  background:
-    radial-gradient(
-      158% 138% at 50% 32%,
-      color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-top-strength), var(--home-panel-glass-top)) 0%,
-      color-mix(in srgb, var(--home-card-accent, transparent) var(--home-card-accent-bottom-strength), transparent) 44%,
-      transparent 78%
-    ),
-    radial-gradient(
-      136% 124% at 50% 44%,
-      color-mix(in srgb, var(--home-panel-glass-top) 82%, transparent) 0%,
-      color-mix(in srgb, var(--home-panel-glass-mid) 74%, transparent) 42%,
-      transparent 86%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--home-panel-glass-top) 36%, transparent) 0%,
-      color-mix(in srgb, var(--home-panel-glass-mid) 42%, transparent) 22%,
-      transparent 100%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--home-panel-bg) 98%, var(--home-panel-glass-bottom) 2%) 0%,
-      var(--home-panel-bg) 100%
-    );
 }
 
 @media (min-width: 64rem) {
