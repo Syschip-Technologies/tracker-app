@@ -158,9 +158,6 @@ function progressToneForHabit(
   actual: number,
   tone: 'success' | 'warning' | 'error' | 'neutral'
 ): HomeTone {
-  if (normalizeHabitDirection(habit.currentConfig?.direction) === 'at-least' && actual <= 0) {
-    return 'neutral';
-  }
   return tone;
 }
 
