@@ -12,7 +12,6 @@ import {
 import { journalDotStyle, journalSelectedStyle } from '~~/app/utils/journalUi';
 import { extForType, IMAGE_UPLOAD_ACCEPT, makeJpegThumbnail, measureImageDimensions, normalizeOriginalImage, qrDataUrl } from '~~/app/utils/mediaClient';
 
-const MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
 const PHONE_POLL_INTERVAL_MS = 2500;
 const MAX_FILES_PER_BATCH = 12;
 const MAX_UPLOAD_ATTEMPTS = 3;
@@ -233,6 +232,7 @@ const captureTileAspectClass = computed(() => (
 ));
 
 let captureGridMeasureRaf: number | null = null;
+let activeMediaRequestId = 0;
 
 function captureGridVisible() {
   return props.isOpen && activePanel.value === 'memories' && mediaItems.value.length > 0;
@@ -689,9 +689,30 @@ function mediaCacheEntry(date: string): CachedDayMedia | null {
   return mediaCache.value[date] ?? null;
 }
 
-function mediaCacheFresh(entry: CachedDayMedia | null) {
-  if (!entry) return false;
-  return Date.now() - entry.fetchedAt <= MEDIA_CACHE_TTL_MS;
+function expectedMediaSummary() {
+  const count = Math.max(0, props.entry?.mediaCount ?? 0);
+  return {
+    count,
+    firstThumbUrl: count > 0 ? (props.entry?.mediaThumbUrl ?? null) : null
+  };
+}
+
+function mediaCacheMatchesEntry(entry: CachedDayMedia | null, summary = expectedMediaSummary()) {
+  const cachedCount = entry?.items.length ?? 0;
+  if (cachedCount !== summary.count) return false;
+  if (summary.count === 0) return true;
+
+  const cachedThumbUrl = entry?.items[0]?.thumbUrl ?? null;
+  return Boolean(summary.firstThumbUrl) && cachedThumbUrl === summary.firstThumbUrl;
+}
+
+function shouldRefreshMediaOnOpen() {
+  const cached = mediaCacheEntry(props.dateKey);
+  const summary = expectedMediaSummary();
+  if (!cached) {
+    return summary.count > 0;
+  }
+  return !mediaCacheMatchesEntry(cached, summary);
 }
 
 function scheduleUploadItemClear(localId: string, delayMs = UPLOAD_DONE_AUTO_CLEAR_DELAY_MS) {
@@ -731,12 +752,10 @@ function primeMediaStateForOpen() {
   const cached = mediaCacheEntry(props.dateKey);
   if (cached) {
     mediaItems.value = cached.items;
-    mediaLoading.value = false;
-    return;
+  } else {
+    mediaItems.value = [];
   }
-
-  mediaItems.value = [];
-  mediaLoading.value = (props.entry?.mediaCount ?? 0) > 0;
+  mediaLoading.value = shouldRefreshMediaOnOpen();
 }
 
 function withCacheVersion(url: string, version: string) {
@@ -766,12 +785,8 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
   if (!props.isOpen) return;
   const silent = !!opts.silent;
   const force = !!opts.force;
-  const cached = mediaCacheEntry(props.dateKey);
-
-  if (cached) {
-    mediaItems.value = cached.items;
-    if (!force && mediaCacheFresh(cached)) return;
-  }
+  const requestDateKey = props.dateKey;
+  const requestId = ++activeMediaRequestId;
 
   if (!silent) {
     mediaLoading.value = true;
@@ -779,20 +794,27 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
   }
 
   try {
-    const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${props.dateKey}/media`);
+    if (!force && !shouldRefreshMediaOnOpen()) {
+      return;
+    }
+
+    const res = await $fetch<{ items: DayMediaItem[] }>(`/api/day/${requestDateKey}/media`);
+    if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
     const items = res.items ?? [];
     mediaItems.value = items;
-    upsertMediaCache(props.dateKey, items);
+    upsertMediaCache(requestDateKey, items);
     emit('media-count-change', {
       count: items.length,
       firstThumbUrl: items[0]?.thumbUrl ?? null
     });
   } catch (err: any) {
-    if (!silent) {
+    if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
       mediaError.value = err?.statusMessage ?? err?.message ?? 'Failed to load photos';
     }
   } finally {
-    if (!silent) mediaLoading.value = false;
+    if (!silent && requestId === activeMediaRequestId && requestDateKey === props.dateKey) {
+      mediaLoading.value = false;
+    }
   }
 }
 
@@ -1343,20 +1365,14 @@ watch(
 );
 
 watch(
-  [() => props.isOpen, () => props.dateKey, () => props.entry?.mediaCount],
-  ([openNow]) => {
-    if (!openNow) return;
-    primeMediaStateForOpen();
-  },
-  { immediate: true, flush: 'sync' }
-);
-
-watch(
-  [() => props.isOpen, () => props.dateKey],
+  [() => props.isOpen, () => props.dateKey, () => props.entry?.mediaCount, () => props.entry?.mediaThumbUrl],
   async ([openNow]) => {
     if (!openNow) return;
-    await refreshMedia();
-  }
+    primeMediaStateForOpen();
+    if (!shouldRefreshMediaOnOpen()) return;
+    await refreshMedia({ force: true });
+  },
+  { immediate: true, flush: 'sync' }
 );
 
 watch(
