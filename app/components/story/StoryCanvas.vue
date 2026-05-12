@@ -64,8 +64,7 @@ type PhaseStartMarkerLayout = {
   sectionLabel: string;
   cardLeft: number;
   cardTop: number;
-  connectorLeft: number;
-  connectorWidth: number;
+  connectorPath: string;
 };
 
 type EventCardLayout = {
@@ -115,6 +114,10 @@ const PHASE_MARKER_WIDTH_PX = 196;
 const PHASE_MARKER_HEIGHT_PX = 58;
 const PHASE_MARKER_GAP_PX = 16;
 const PHASE_MARKER_STACK_STEP_PX = 30;
+const PHASE_MARKER_BALANCE_ZONE_PX = 18;
+const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
+const PHASE_MARKER_CLEARANCE_PX = 14;
+const PHASE_MARKER_EVENT_CLEARANCE_PX = 18;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const colorFallbackByKey: Record<string, string> = {
   blue: '#3b82f6',
@@ -125,6 +128,10 @@ const colorFallbackByKey: Record<string, string> = {
   neutral: '#64748b'
 };
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const rectsIntersect = (
+  left: { left: number; top: number; right: number; bottom: number },
+  right: { left: number; top: number; right: number; bottom: number }
+) => left.left < right.right && left.right > right.left && left.top < right.bottom && left.bottom > right.top;
 
 const sectionElementByKey = new Map<string, HTMLElement>();
 const quickNavOpen = ref(false);
@@ -484,52 +491,122 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const rightLimit = Math.max(phaseMarkerMinLeftPx.value, canvasWidth.value - PHASE_MARKER_WIDTH_PX - 16);
   const leftCorridorLimit = centerlineX.value - spineCorridorHalfWidthPx.value - PHASE_MARKER_WIDTH_PX;
   const rightCorridorLimit = centerlineX.value + spineCorridorHalfWidthPx.value;
+  const markerGroups = new Map<string, Array<{
+    phase: StoryPhase;
+    anchor: StoryRibbonPhaseStartAnchor;
+    sectionLabel: string;
+  }>>();
+  const eventExclusionRects = eventCardLayouts.value.map((layout) => ({
+    left: layout.cardLeft - PHASE_MARKER_EVENT_CLEARANCE_PX,
+    top: layout.cardTop - PHASE_MARKER_EVENT_CLEARANCE_PX,
+    right: layout.cardLeft + layout.cardWidth + PHASE_MARKER_EVENT_CLEARANCE_PX,
+    bottom: layout.cardTop + (eventCardHeightById[layout.entry.event.id] ?? 212) + PHASE_MARKER_EVENT_CLEARANCE_PX
+  }));
+  const placedMarkerRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
 
   expandedEntries.value.forEach((entry) => {
     if (!entry.phaseStarts.length) return;
-    const sideCounts = { left: 0, right: 0 };
-    const orderedPhases = [...entry.phaseStarts].sort((left, right) => {
-      const leftAnchor = phaseStartAnchorById.value.get(left.id);
-      const rightAnchor = phaseStartAnchorById.value.get(right.id);
-      if (leftAnchor && rightAnchor && Math.abs(leftAnchor.x - rightAnchor.x) > 0.01) return leftAnchor.x - rightAnchor.x;
-      return (phaseStartRankById.value.get(left.id) ?? 0) - (phaseStartRankById.value.get(right.id) ?? 0);
-    });
-
-    orderedPhases.forEach((phase) => {
+    const groupKey = `${entry.sectionKey}:${entry.dateKey}`;
+    const group = markerGroups.get(groupKey) ?? [];
+    entry.phaseStarts.forEach((phase) => {
       const anchor = phaseStartAnchorById.value.get(phase.id);
       if (!anchor) return;
-      let side: 'left' | 'right';
-      if (anchor.x < centerlineX.value - 0.5) side = 'left';
-      else if (anchor.x > centerlineX.value + 0.5) side = 'right';
-      else side = sideCounts.left <= sideCounts.right ? 'left' : 'right';
-      const offsetIndex = sideCounts[side];
-      sideCounts[side] += 1;
-      const stackOffset = offsetIndex * PHASE_MARKER_STACK_STEP_PX;
+      if (group.some((item) => item.phase.id === phase.id)) return;
+      group.push({ phase, anchor, sectionLabel: entry.sectionLabel });
+    });
+    markerGroups.set(groupKey, group);
+  });
 
-      const rawCardLeft = side === 'left'
-        ? anchor.x - PHASE_MARKER_GAP_PX - PHASE_MARKER_WIDTH_PX - stackOffset
-        : anchor.x + PHASE_MARKER_GAP_PX + stackOffset;
-      const cardLeft = side === 'left'
-        ? clampNumber(rawCardLeft, phaseMarkerMinLeftPx.value, Math.max(phaseMarkerMinLeftPx.value, leftCorridorLimit))
-        : clampNumber(rawCardLeft, Math.min(rightLimit, rightCorridorLimit), rightLimit);
-      const cardTop = clampNumber(
-        anchor.y - (PHASE_MARKER_HEIGHT_PX / 2),
-        8,
-        Math.max(8, canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8)
-      );
-      const connectorLeft = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : anchor.x;
-      const connectorRight = side === 'left' ? anchor.x : cardLeft;
-      const connectorWidth = Math.max(12, Math.abs(connectorRight - connectorLeft));
+  const orderedGroups = [...markerGroups.values()].sort((left, right) => {
+    const leftY = Math.min(...left.map((item) => item.anchor.y));
+    const rightY = Math.min(...right.map((item) => item.anchor.y));
+    return leftY - rightY;
+  });
 
+  orderedGroups.forEach((group) => {
+    const orderedItems = [...group].sort((left, right) => {
+      if (Math.abs(left.anchor.x - right.anchor.x) > 0.01) return left.anchor.x - right.anchor.x;
+      return (phaseStartRankById.value.get(left.phase.id) ?? 0) - (phaseStartRankById.value.get(right.phase.id) ?? 0);
+    });
+    const anchorXs = orderedItems.map((item) => item.anchor.x);
+    const anchorSpan = anchorXs.length > 1 ? Math.max(...anchorXs) - Math.min(...anchorXs) : 0;
+    const balanceAcrossSpine = orderedItems.length > 1 && anchorSpan <= PHASE_MARKER_BALANCE_ZONE_PX;
+
+    orderedItems.forEach((item, index) => {
+      const preferredSide: 'left' | 'right' = balanceAcrossSpine
+        ? (index % 2 === 0 ? 'left' : 'right')
+        : item.anchor.x < centerlineX.value - 0.5
+          ? 'left'
+          : item.anchor.x > centerlineX.value + 0.5
+            ? 'right'
+            : (index % 2 === 0 ? 'left' : 'right');
+
+      const verticalOffsets = [0, -PHASE_MARKER_VERTICAL_CLUSTER_PX, PHASE_MARKER_VERTICAL_CLUSTER_PX, -PHASE_MARKER_VERTICAL_CLUSTER_PX * 2, PHASE_MARKER_VERTICAL_CLUSTER_PX * 2];
+      const sideOrder: Array<'left' | 'right'> = [preferredSide, preferredSide === 'left' ? 'right' : 'left'];
+      let bestCandidate: null | {
+        side: 'left' | 'right';
+        cardLeft: number;
+        cardTop: number;
+        connectorPath: string;
+        score: number;
+        rect: { left: number; top: number; right: number; bottom: number };
+        blocked: boolean;
+      } = null;
+
+      sideOrder.forEach((side, sideIndex) => {
+        verticalOffsets.forEach((offset, offsetIndex) => {
+          const cardTop = clampNumber(
+            item.anchor.y - (PHASE_MARKER_HEIGHT_PX / 2) + offset,
+            8,
+            Math.max(8, canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8)
+          );
+          const baseLeft = side === 'left'
+            ? item.anchor.x - PHASE_MARKER_GAP_PX - PHASE_MARKER_WIDTH_PX
+            : item.anchor.x + PHASE_MARKER_GAP_PX;
+          const cardLeft = side === 'left'
+            ? clampNumber(baseLeft, phaseMarkerMinLeftPx.value, Math.max(phaseMarkerMinLeftPx.value, leftCorridorLimit))
+            : clampNumber(baseLeft, Math.min(rightLimit, rightCorridorLimit), rightLimit);
+          const rect = {
+            left: cardLeft - PHASE_MARKER_CLEARANCE_PX,
+            top: cardTop - PHASE_MARKER_CLEARANCE_PX,
+            right: cardLeft + PHASE_MARKER_WIDTH_PX + PHASE_MARKER_CLEARANCE_PX,
+            bottom: cardTop + PHASE_MARKER_HEIGHT_PX + PHASE_MARKER_CLEARANCE_PX
+          };
+          const overlapsEvent = eventExclusionRects.some((eventRect) => rectsIntersect(rect, eventRect));
+          const overlapsMarker = placedMarkerRects.some((markerRect) => rectsIntersect(rect, markerRect));
+          const elbowX = side === 'left'
+            ? Math.max(item.anchor.x - 24, cardLeft + PHASE_MARKER_WIDTH_PX + 14)
+            : Math.min(item.anchor.x + 24, cardLeft - 14);
+          const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
+          const cardEdgeX = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : cardLeft;
+          const connectorPath = [
+            `M ${item.anchor.x} ${item.anchor.y}`,
+            `L ${elbowX} ${item.anchor.y}`,
+            `L ${elbowX} ${cardMidY}`,
+            `L ${cardEdgeX} ${cardMidY}`
+          ].join(' ');
+          const blocked = overlapsEvent || overlapsMarker;
+          const score = (blocked ? 10_000 : 0)
+            + (sideIndex * 300)
+            + (offsetIndex * 40)
+            + Math.abs(offset);
+
+          if (!bestCandidate || score < bestCandidate.score) {
+            bestCandidate = { side, cardLeft, cardTop, connectorPath, score, rect, blocked };
+          }
+        });
+      });
+
+      if (!bestCandidate) return;
+      placedMarkerRects.push(bestCandidate.rect);
       layouts.push({
-        phase,
-        anchor,
-        side,
-        sectionLabel: entry.sectionLabel,
-        cardLeft,
-        cardTop,
-        connectorLeft: Math.min(connectorLeft, connectorRight),
-        connectorWidth
+        phase: item.phase,
+        anchor: item.anchor,
+        side: bestCandidate.side,
+        sectionLabel: item.sectionLabel,
+        cardLeft: bestCandidate.cardLeft,
+        cardTop: bestCandidate.cardTop,
+        connectorPath: bestCandidate.connectorPath
       });
     });
   });
@@ -850,16 +927,21 @@ const baseRailD = computed(() => {
     </div>
 
     <div class="pointer-events-none absolute inset-0 z-30">
+      <svg class="absolute inset-0 h-full w-full overflow-visible">
+        <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-path-${marker.phase.id}`">
+          <path
+            fill="none"
+            stroke-width="1.5"
+            stroke-dasharray="2.5 5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="transition-colors duration-150"
+            :class="highlightedPhaseId === marker.phase.id ? 'stroke-white/55' : 'stroke-white/20'"
+            :d="marker.connectorPath"
+          />
+        </template>
+      </svg>
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
-        <div
-          class="absolute border-t border-dashed transition-colors duration-150"
-          :class="highlightedPhaseId === marker.phase.id ? 'border-white/55' : 'border-white/20'"
-          :style="{
-            left: `${marker.connectorLeft}px`,
-            top: `${marker.anchor.y}px`,
-            width: `${marker.connectorWidth}px`
-          }"
-        />
         <div
           class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-all duration-150"
           :class="highlightedPhaseId === marker.phase.id ? 'border-white/70 shadow-[0_0_0_6px_color-mix(in_srgb,white_10%,transparent)]' : 'border-white/18'"
