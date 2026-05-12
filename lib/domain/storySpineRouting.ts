@@ -1915,16 +1915,10 @@ export function buildStoryRibbonModel(params: {
     });
 
     const startPoint = points[points.length - 1]!;
-    const previousPoint = points[points.length - 2] ?? startPoint;
-    const dx = startPoint.x - previousPoint.x;
-    const dy = startPoint.y - previousPoint.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const tx = dx / length;
-    const ty = dy / length;
     phaseStartAnchors.push({
       phaseId,
-      x: startPoint.x + (tx * (BAND_THICKNESS_PX / 2)),
-      y: startPoint.y + (ty * (BAND_THICKNESS_PX / 2))
+      x: startPoint.x,
+      y: startPoint.y
     });
   });
 

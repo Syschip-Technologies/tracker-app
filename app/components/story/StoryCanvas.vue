@@ -484,7 +484,10 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
     orderedPhases.forEach((phase) => {
       const anchor = phaseStartAnchorById.value.get(phase.id);
       if (!anchor) return;
-      const side = anchor.x <= centerlineX.value ? 'left' : 'right';
+      let side: 'left' | 'right';
+      if (anchor.x < centerlineX.value - 0.5) side = 'left';
+      else if (anchor.x > centerlineX.value + 0.5) side = 'right';
+      else side = sideCounts.left <= sideCounts.right ? 'left' : 'right';
       const offsetIndex = sideCounts[side];
       sideCounts[side] += 1;
       const stackOffset = offsetIndex * PHASE_MARKER_STACK_STEP_PX;
