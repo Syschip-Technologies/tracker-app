@@ -73,9 +73,8 @@ type EventCardLayout = {
   cardLeft: number;
   cardTop: number;
   cardWidth: number;
-  connectorLeft: number;
-  connectorWidth: number;
   connectorY: number;
+  connectorPath: string;
 };
 
 const props = defineProps<{
@@ -132,6 +131,18 @@ const rectsIntersect = (
   left: { left: number; top: number; right: number; bottom: number },
   right: { left: number; top: number; right: number; bottom: number }
 ) => left.left < right.right && left.right > right.left && left.top < right.bottom && left.bottom > right.top;
+const connectorElbowX = (args: {
+  startX: number;
+  cardEdgeX: number;
+  side: 'left' | 'right';
+  minInset?: number;
+  maxInset?: number;
+}) => {
+  const { startX, cardEdgeX, side, minInset = 18, maxInset = 64 } = args;
+  const span = Math.abs(startX - cardEdgeX);
+  const inset = clampNumber(span * 0.38, minInset, maxInset);
+  return side === 'left' ? cardEdgeX + inset : cardEdgeX - inset;
+};
 
 const sectionElementByKey = new Map<string, HTMLElement>();
 const quickNavOpen = ref(false);
@@ -320,6 +331,9 @@ const canvasHeight = computed(() => {
 });
 
 const expandedEntries = computed(() => sectionLayouts.value.flatMap((layout) => layout.rows));
+const sectionLayoutByKey = computed(() => {
+  return new Map(sectionLayouts.value.map((layout) => [layout.section.key, layout]));
+});
 
 const phaseColor = (colorKey: string | null | undefined) => {
   const safe = (colorKey || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
@@ -346,6 +360,7 @@ const SECTION_LABEL_TEXT_START_PX = 44;
 const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
 const spineCorridorHalfWidthPx = computed(() => Math.max(96, Math.min(136, Math.round(canvasWidth.value * 0.082))));
 const eventCardWidthPx = computed(() => Math.max(320, Math.min(640, Math.round(centerlineX.value - spineCorridorHalfWidthPx.value - eventCardMinLeftPx.value))));
+const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
@@ -436,7 +451,10 @@ const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?
 const eventCardTopPx = (entry: EventTimelineEntry) => {
   const measuredHeight = eventCardHeightById[entry.event.id];
   const fallbackHeight = 212;
-  return Math.round(entry.centerY - ((measuredHeight ?? fallbackHeight) / 2));
+  const desiredTop = entry.centerY - ((measuredHeight ?? fallbackHeight) / 2);
+  const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
+  const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_SECTION_CLEARANCE_PX;
+  return Math.round(Math.max(minTop, desiredTop));
 };
 const eventCardLeftPx = (entry: EventTimelineEntry) => {
   const width = eventCardWidthPx.value;
@@ -453,17 +471,31 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const cardLeft = eventCardLeftPx(entry);
       const cardWidth = eventCardWidthPx.value;
       const cardRight = cardLeft + cardWidth;
-      const connectorLeft = side === 'left' ? cardRight : centerlineX.value;
-      const connectorRight = side === 'left' ? centerlineX.value : cardLeft;
+      const measuredHeight = eventCardHeightById[entry.event.id] ?? 212;
+      const cardTop = eventCardTopPx(entry);
+      const cardMidY = cardTop + (measuredHeight / 2);
+      const cardEdgeX = side === 'left' ? cardRight : cardLeft;
+      const elbowX = connectorElbowX({
+        startX: centerlineX.value,
+        cardEdgeX,
+        side,
+        minInset: 18,
+        maxInset: 72
+      });
+      const connectorPath = [
+        `M ${centerlineX.value} ${entry.centerY}`,
+        `L ${elbowX} ${entry.centerY}`,
+        `L ${elbowX} ${cardMidY}`,
+        `L ${cardEdgeX} ${cardMidY}`
+      ].join(' ');
       return {
         entry,
         side,
         cardLeft,
-        cardTop: eventCardTopPx(entry),
+        cardTop,
         cardWidth,
-        connectorLeft: Math.min(connectorLeft, connectorRight),
-        connectorWidth: Math.max(12, Math.abs(connectorRight - connectorLeft)),
-        connectorY: entry.centerY
+        connectorY: entry.centerY,
+        connectorPath
       };
     });
 });
@@ -574,11 +606,23 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           };
           const overlapsEvent = eventExclusionRects.some((eventRect) => rectsIntersect(rect, eventRect));
           const overlapsMarker = placedMarkerRects.some((markerRect) => rectsIntersect(rect, markerRect));
-          const elbowX = side === 'left'
-            ? Math.max(item.anchor.x - 24, cardLeft + PHASE_MARKER_WIDTH_PX + 14)
-            : Math.min(item.anchor.x + 24, cardLeft - 14);
-          const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
           const cardEdgeX = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : cardLeft;
+          const elbowX = side === 'left'
+            ? connectorElbowX({
+                startX: item.anchor.x,
+                cardEdgeX,
+                side,
+                minInset: 14,
+                maxInset: 56
+              })
+            : connectorElbowX({
+                startX: item.anchor.x,
+                cardEdgeX,
+                side,
+                minInset: 14,
+                maxInset: 56
+              });
+          const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
           const connectorPath = [
             `M ${item.anchor.x} ${item.anchor.y}`,
             `L ${elbowX} ${item.anchor.y}`,
@@ -781,7 +825,7 @@ const baseRailD = computed(() => {
       >
         <button
           type="button"
-          class="group flex w-full items-center gap-4 px-2 py-2 text-left"
+          class="group relative z-40 flex w-full items-center gap-4 px-2 py-2 text-left"
           @click="toggleSection(layout.section.key)"
         >
           <div class="flex w-[122px] shrink-0 items-center gap-2.5">
@@ -830,24 +874,29 @@ const baseRailD = computed(() => {
       </div>
     </div>
 
-    <div class="absolute inset-0 z-20">
+    <div class="pointer-events-none absolute inset-0 z-20">
+      <svg class="absolute inset-0 h-full w-full overflow-visible">
+        <template v-for="layout in eventCardLayouts" :key="`event-card-path-${layout.entry.event.id}`">
+          <path
+            fill="none"
+            stroke-width="1.5"
+            stroke-dasharray="2.5 5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="transition-colors duration-150"
+            :style="{ stroke: 'color-mix(in srgb, var(--story-divider) 86%, transparent)' }"
+            :d="layout.connectorPath"
+          />
+        </template>
+      </svg>
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
-        <div
-          class="pointer-events-none absolute h-0 -translate-y-1/2 border-t-2 border-dashed"
-          :style="{
-            left: `${layout.connectorLeft}px`,
-            top: `${layout.connectorY}px`,
-            width: `${layout.connectorWidth}px`,
-            borderColor: 'color-mix(in srgb, var(--story-divider) 78%, transparent)'
-          }"
-        />
         <div
           class="pointer-events-none absolute z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--story-event-card-bg)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--ui-bg)_94%,transparent),0_0_0_1px_color-mix(in_srgb,var(--story-divider)_46%,transparent)]"
           :style="{ left: `${centerlineX}px`, top: `${layout.connectorY}px` }"
         />
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el)"
-          class="absolute overflow-hidden rounded-[16px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
+          class="pointer-events-auto absolute overflow-hidden rounded-[16px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
@@ -936,7 +985,9 @@ const baseRailD = computed(() => {
             stroke-linecap="round"
             stroke-linejoin="round"
             class="transition-colors duration-150"
-            :class="highlightedPhaseId === marker.phase.id ? 'stroke-white/55' : 'stroke-white/20'"
+            :style="{ stroke: highlightedPhaseId === marker.phase.id
+              ? 'color-mix(in srgb, var(--ui-text-highlighted) 66%, transparent)'
+              : 'color-mix(in srgb, var(--story-divider) 86%, transparent)' }"
             :d="marker.connectorPath"
           />
         </template>
