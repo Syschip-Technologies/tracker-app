@@ -322,7 +322,7 @@ const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
 const eventCardGapPx = computed(() => Math.max(34, Math.min(62, Math.round(canvasWidth.value * 0.038))));
-const eventCardWidthPx = computed(() => Math.max(284, Math.min(432, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 118))));
+const eventCardWidthPx = computed(() => Math.max(312, Math.min(560, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 44))));
 
 const sectionAnchorBand = (layout: SectionLayout) => {
   const edgeInset = layout.isExpanded
@@ -689,7 +689,7 @@ const baseRailD = computed(() => {
                 :style="{ left: `${centerlineX}px`, top: `${eventConnectorTopPx(entry)}px` }"
               />
               <div
-                class="absolute overflow-hidden rounded-[28px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
+                class="absolute overflow-hidden rounded-[20px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
                 :style="eventCardStyle(entry)"
                 @mouseenter="monthHoverEnter(entry.event.eventDate)"
                 @mouseleave="monthHoverLeave"
@@ -699,7 +699,7 @@ const baseRailD = computed(() => {
                   :style="{ background: `linear-gradient(180deg, color-mix(in srgb, ${phaseColor(eventColorKey(entry))} 9%, transparent), transparent 82%)` }"
                 />
 
-                <div class="relative flex flex-col gap-5 px-6 pb-6 pt-5">
+                <div class="relative flex flex-col gap-3.5 px-5 pb-5 pt-[18px]">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
                       <div class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
@@ -721,16 +721,16 @@ const baseRailD = computed(() => {
                     </button>
                   </div>
 
-                  <div class="space-y-3">
+                  <div class="space-y-2">
                     <button type="button" class="w-full text-left" @click="emit('edit-event', entry.event.id)">
-                      <h3 class="text-[1.55rem] font-semibold leading-[1.05] tracking-[-0.036em] text-[color:var(--ui-text-highlighted)]">
+                      <h3 class="text-[1.32rem] font-semibold leading-[1.08] tracking-[-0.03em] text-[color:var(--ui-text-highlighted)]">
                         {{ entry.event.title }}
                       </h3>
                     </button>
 
                     <p
                       v-if="eventHasDescription(entry.event)"
-                      class="text-[0.98rem] leading-[1.58] text-[color:var(--story-event-card-muted)]"
+                      class="text-[0.93rem] leading-[1.52] text-[color:var(--story-event-card-muted)]"
                     >
                       {{ entry.event.description }}
                     </p>
@@ -738,7 +738,7 @@ const baseRailD = computed(() => {
 
                   <div
                     v-if="entry.event.media.length"
-                    class="grid gap-3"
+                    class="grid gap-2.5"
                     :class="eventPreviewGridClass(entry.event)"
                   >
                     <button
