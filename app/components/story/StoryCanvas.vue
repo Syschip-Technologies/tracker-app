@@ -407,6 +407,16 @@ const ribbonCollapseZones = computed<StoryRibbonCollapseZone[]>(() => {
     });
 });
 
+const ribbonVisibleDateRanges = computed(() => {
+  return sectionLayouts.value
+    .filter((layout) => layout.isExpanded)
+    .map((layout) => ({
+      id: layout.section.key,
+      startDate: layout.section.startDate,
+      endDate: layout.section.endDate
+    }));
+});
+
 const ribbonModel = computed(() => {
   return buildStoryRibbonModel({
     birthDate: props.birthDate,
@@ -414,6 +424,7 @@ const ribbonModel = computed(() => {
     phases: props.phases ?? [],
     anchors: ribbonAnchors.value,
     collapseZones: ribbonCollapseZones.value,
+    visibleDateRanges: ribbonVisibleDateRanges.value,
     centerX: centerlineX.value,
     collapseFactor: 0.14
   });

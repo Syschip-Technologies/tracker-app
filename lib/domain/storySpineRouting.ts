@@ -15,6 +15,12 @@ export type StoryRibbonCollapseZone = {
   endY: number;
 };
 
+export type StoryRibbonVisibleDateRange = {
+  id: string;
+  startDate: string;
+  endDate: string;
+};
+
 export type StoryRibbonFillPath = {
   id: string;
   phaseId: string;
@@ -61,6 +67,7 @@ export type StoryRibbonModel = {
 
 type RibbonSlice = {
   id: string;
+  rangeId: string;
   startDate: string;
   endDateExclusive: string;
   startY: number;
@@ -1627,6 +1634,7 @@ export function buildStoryRibbonModel(params: {
   phases: StoryPhase[];
   anchors: StoryRibbonDateAnchor[];
   collapseZones: StoryRibbonCollapseZone[];
+  visibleDateRanges: StoryRibbonVisibleDateRange[];
   centerX: number;
   collapseFactor?: number;
 }) {
@@ -1649,6 +1657,9 @@ export function buildStoryRibbonModel(params: {
   const routeEndY = anchors[anchors.length - 1]!.y;
   const rangeMin = birthDate;
   const rangeMax = todayDate;
+  const visibleRanges = [...params.visibleDateRanges]
+    .filter((range) => range.startDate <= range.endDate)
+    .sort((left, right) => compareDateDesc(left.endDate, right.endDate));
 
   const phaseIntervals = phases.map((phase) => ({
     phase,
@@ -1658,65 +1669,81 @@ export function buildStoryRibbonModel(params: {
       : utcDateToDateKey(addDaysUTC(parseDateKeyToUTC(rangeMax), 1))
   }));
 
-  const boundaryKeys = new Set<string>();
-  boundaryKeys.add(rangeMax);
-  boundaryKeys.add(rangeMin);
-  phaseIntervals.forEach(({ startDate, endExclusive }) => {
-    boundaryKeys.add(clampDate(startDate, rangeMin, rangeMax));
-    if (endExclusive <= rangeMax) {
-      boundaryKeys.add(clampDate(endExclusive, rangeMin, rangeMax));
+  const isDateVisible = (dateKey: string) => visibleRanges.some((range) => dateKey >= range.startDate && dateKey <= range.endDate);
+  const slices: RibbonSlice[] = [];
+
+  visibleRanges.forEach((range) => {
+    const boundaryKeys = new Set<string>();
+    boundaryKeys.add(range.endDate);
+    boundaryKeys.add(range.startDate);
+    phaseIntervals.forEach(({ startDate, endExclusive }) => {
+      if (startDate >= range.startDate && startDate <= range.endDate) {
+        boundaryKeys.add(startDate);
+      }
+      if (endExclusive >= range.startDate && endExclusive <= range.endDate) {
+        boundaryKeys.add(endExclusive);
+      }
+    });
+
+    const orderedDatesDesc = [...boundaryKeys].sort(compareDateDesc);
+    const rawBoundaryYs = orderedDatesDesc.map((dateKey) => locateDateY(dateKey, anchors));
+    const boundaryYByDate = new Map(orderedDatesDesc.map((dateKey, index) => [dateKey, rawBoundaryYs[index] ?? routeStartY]));
+    const rangeSlices: RibbonSlice[] = [];
+
+    for (let index = 0; index < orderedDatesDesc.length - 1; index += 1) {
+      const newerDate = orderedDatesDesc[index]!;
+      const olderDate = orderedDatesDesc[index + 1]!;
+      if (newerDate <= olderDate) continue;
+
+      const newerMs = parseDateKeyToUTC(newerDate).getTime();
+      const olderMs = parseDateKeyToUTC(olderDate).getTime();
+      const midMs = Math.floor((newerMs + olderMs) / 2);
+      const midDate = utcDateToDateKey(new Date(midMs));
+      const activePhases = phaseIntervals
+        .filter(({ startDate, endExclusive }) => startDate <= midDate && endExclusive > midDate)
+        .map(({ phase }) => phase)
+        .sort(phaseSort)
+        .slice(0, MAX_PHASE_PIPES);
+
+      const startY = boundaryYByDate.get(newerDate) ?? locateDateY(newerDate, anchors);
+      const endY = boundaryYByDate.get(olderDate) ?? locateDateY(olderDate, anchors);
+      rangeSlices.push({
+        id: `slice-${range.id}-${index}`,
+        rangeId: range.id,
+        startDate: newerDate,
+        endDateExclusive: utcDateToDateKey(addDaysUTC(parseDateKeyToUTC(olderDate), 1)),
+        startY,
+        endY,
+        activePhases,
+        orderIds: []
+      });
+    }
+
+    let previousOrder: string[] = [];
+    for (let index = 0; index < rangeSlices.length; index += 1) {
+      const slice = rangeSlices[index]!;
+      slice.orderIds = slice.activePhases.length > 0
+        ? resolveStablePhaseOrder(previousOrder, slice.activePhases)
+        : [];
+      if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
+    }
+    if (rangeSlices.length) {
+      enforceMinimumLaneRegionLengths(
+        rangeSlices,
+        rangeSlices[0]!.startY,
+        rangeSlices[rangeSlices.length - 1]!.endY
+      );
+      slices.push(...rangeSlices);
     }
   });
 
-  const orderedDatesDesc = [...boundaryKeys].sort(compareDateDesc);
-  const rawBoundaryYs = orderedDatesDesc.map((dateKey) => locateDateY(dateKey, anchors));
-  const boundaryYByDate = new Map(orderedDatesDesc.map((dateKey, index) => [dateKey, rawBoundaryYs[index] ?? routeStartY]));
-  const slices: RibbonSlice[] = [];
-
-  for (let index = 0; index < orderedDatesDesc.length - 1; index += 1) {
-    const newerDate = orderedDatesDesc[index]!;
-    const olderDate = orderedDatesDesc[index + 1]!;
-    if (newerDate <= olderDate) continue;
-
-    const newerMs = parseDateKeyToUTC(newerDate).getTime();
-    const olderMs = parseDateKeyToUTC(olderDate).getTime();
-    const midMs = Math.floor((newerMs + olderMs) / 2);
-    const midDate = utcDateToDateKey(new Date(midMs));
-    const activePhases = phaseIntervals
-      .filter(({ startDate, endExclusive }) => startDate <= midDate && endExclusive > midDate)
-      .map(({ phase }) => phase)
-      .sort(phaseSort)
-      .slice(0, MAX_PHASE_PIPES);
-
-    const startY = boundaryYByDate.get(newerDate) ?? locateDateY(newerDate, anchors);
-    const endY = boundaryYByDate.get(olderDate) ?? locateDateY(olderDate, anchors);
-    slices.push({
-      id: `slice-${index}`,
-      startDate: newerDate,
-      endDateExclusive: utcDateToDateKey(addDaysUTC(parseDateKeyToUTC(olderDate), 1)),
-      startY,
-      endY,
-      activePhases,
-      orderIds: []
-    });
-  }
-
-  let previousOrder: string[] = [];
-  for (let index = 0; index < slices.length; index += 1) {
-    const slice = slices[index]!;
-    slice.orderIds = slice.activePhases.length > 0
-      ? resolveStablePhaseOrder(previousOrder, slice.activePhases)
-      : [];
-    if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
-  }
-  enforceMinimumLaneRegionLengths(slices, routeStartY, routeEndY);
   const phaseDisplayColorKeyById = resolvePhaseDisplayColorKeys({
     phases,
     slices,
     boundaries: slices.slice(0, -1).map((slice, index) => ({
       leftOrder: slice.orderIds,
-      rightOrder: slices[index + 1]?.orderIds ?? []
-    }))
+      rightOrder: slices[index + 1]?.rangeId === slice.rangeId ? (slices[index + 1]?.orderIds ?? []) : []
+    })).filter((boundary) => boundary.leftOrder.length > 0 || boundary.rightOrder.length > 0)
   });
 
   const segmentsByPhase = new Map<string, PhaseRouteSegment[]>();
@@ -1727,8 +1754,8 @@ export function buildStoryRibbonModel(params: {
     const slice = slices[sliceIndex]!;
     if (!slice.orderIds.length) continue;
 
-    const previousSlice = slices[sliceIndex - 1];
-    const nextSlice = slices[sliceIndex + 1];
+    const previousSlice = slices[sliceIndex - 1]?.rangeId === slice.rangeId ? slices[sliceIndex - 1] : undefined;
+    const nextSlice = slices[sliceIndex + 1]?.rangeId === slice.rangeId ? slices[sliceIndex + 1] : undefined;
 
     slice.orderIds.forEach((phaseId) => {
       const baseOffset = laneOffset(slice.orderIds, phaseId);
@@ -1791,6 +1818,7 @@ export function buildStoryRibbonModel(params: {
   for (let sliceIndex = 0; sliceIndex < slices.length - 1; sliceIndex += 1) {
     const newerSlice = slices[sliceIndex]!;
     const olderSlice = slices[sliceIndex + 1]!;
+    if (newerSlice.rangeId !== olderSlice.rangeId) continue;
     if (!newerSlice.orderIds.length || !olderSlice.orderIds.length) continue;
 
     const transitionHalf = boundaryTransitionHalfPx(newerSlice, olderSlice);
@@ -1960,12 +1988,14 @@ export function buildStoryRibbonModel(params: {
       strokeWidth: BAND_THICKNESS_PX + 10
     });
 
-    const startPoint = points[points.length - 1]!;
-    phaseStartAnchors.push({
-      phaseId,
-      x: startPoint.x,
-      y: startPoint.y
-    });
+    if (isDateVisible(phase.startDate)) {
+      const startPoint = points[points.length - 1]!;
+      phaseStartAnchors.push({
+        phaseId,
+        x: startPoint.x,
+        y: startPoint.y
+      });
+    }
   });
 
   overlayPipeSegments.forEach((segment) => {
