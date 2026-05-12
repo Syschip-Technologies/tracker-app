@@ -37,6 +37,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 
 - Playwright CLI (UI verification):
   - Always launch **headed** at **1536×768** via `./scripts/agent pw-open <root|wN>`.
+  - Each target keeps its own persistent profile. For parallel authenticated slot browsers, log in once per slot with `./scripts/agent pw-login <root|wN>`.
   - Prefer keeping one slot-named session open while iterating, and use the short wrappers for control:
     - `./scripts/agent pw <target> snapshot`
     - `./scripts/agent pw <target> console warning`

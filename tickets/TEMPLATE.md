@@ -13,7 +13,7 @@ Created: YYYY-MM-DD HH:MM
 
 - [ ] <objective behavior check>
 - [ ] <objective behavior check>
-- [ ] UI: interactivity checks to perform via Playwright CLI (if UI; launch headed at 1536×768 with `./scripts/agent pw-open <slot>`)
+- [ ] UI: interactivity checks to perform via Playwright CLI (if UI; launch headed at 1536×768 with `./scripts/agent pw-open <slot>`; if the slot lands on `/login`, authenticate it once with `./scripts/agent pw-login <slot>`)
 - [ ] Optional: automated UI quick-check to run (only if explicitly required)
 
 ### Development Plan
