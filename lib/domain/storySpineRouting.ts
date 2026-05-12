@@ -56,6 +56,7 @@ export type StoryRibbonModel = {
   fillPaths: StoryRibbonFillPath[];
   hitPaths: StoryRibbonHitPath[];
   phaseStartAnchors: StoryRibbonPhaseStartAnchor[];
+  phaseDisplayColorKeyById: Record<string, string>;
 };
 
 type RibbonSlice = {
@@ -203,6 +204,7 @@ const OVERLAY_SEAM_OVERLAP_PX = Math.max(1.1, BAND_THICKNESS_PX * 0.16);
 const THROUGH_SEGMENT_UNDERPAINT_PX = 0.6;
 const BOUNDARY_CLUSTER_THRESHOLD_PX = BAND_THICKNESS_PX * 12;
 const BOUNDARY_CLUSTER_GAP_PX = BAND_THICKNESS_PX * 0.35;
+const PHASE_DISPLAY_TONE_ORDER = [500, 400, 600] as const;
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const compareDateAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -214,6 +216,108 @@ const phaseSort = (left: StoryPhase, right: StoryPhase) => {
   if (left.startDate !== right.startDate) return left.startDate.localeCompare(right.startDate);
   return left.title.localeCompare(right.title);
 };
+
+function normalizePhaseColorFamily(colorKey: string | null | undefined) {
+  const safe = (colorKey || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const [family] = safe.split('-');
+  return family || 'violet';
+}
+
+function phaseDisplayColorKey(colorFamily: string, tone: (typeof PHASE_DISPLAY_TONE_ORDER)[number]) {
+  return `${colorFamily}-${tone}`;
+}
+
+function addTouchAdjacencyForOrder(args: {
+  orderIds: string[];
+  phaseById: Map<string, StoryPhase>;
+  adjacencyById: Map<string, Set<string>>;
+}) {
+  const { orderIds, phaseById, adjacencyById } = args;
+  for (let index = 0; index < orderIds.length - 1; index += 1) {
+    const leftId = orderIds[index]!;
+    const rightId = orderIds[index + 1]!;
+    const leftPhase = phaseById.get(leftId);
+    const rightPhase = phaseById.get(rightId);
+    if (!leftPhase || !rightPhase) continue;
+    if (normalizePhaseColorFamily(leftPhase.colorKey) !== normalizePhaseColorFamily(rightPhase.colorKey)) continue;
+    const leftNeighbors = adjacencyById.get(leftId) ?? new Set<string>();
+    const rightNeighbors = adjacencyById.get(rightId) ?? new Set<string>();
+    leftNeighbors.add(rightId);
+    rightNeighbors.add(leftId);
+    adjacencyById.set(leftId, leftNeighbors);
+    adjacencyById.set(rightId, rightNeighbors);
+  }
+}
+
+function resolvePhaseDisplayColorKeys(args: {
+  phases: StoryPhase[];
+  slices: RibbonSlice[];
+  boundaries: Array<{ leftOrder: string[]; rightOrder: string[] }>;
+}) {
+  const { phases, slices, boundaries } = args;
+  const phaseById = new Map(phases.map((phase) => [phase.id, phase]));
+  const adjacencyById = new Map<string, Set<string>>();
+
+  slices.forEach((slice) => {
+    if (slice.orderIds.length > 1) {
+      addTouchAdjacencyForOrder({
+        orderIds: slice.orderIds,
+        phaseById,
+        adjacencyById
+      });
+    }
+  });
+
+  boundaries.forEach((boundary) => {
+    const boundaryOrder = transitionPhaseOrder(boundary.leftOrder, boundary.rightOrder);
+    if (boundaryOrder.length > 1) {
+      addTouchAdjacencyForOrder({
+        orderIds: boundaryOrder,
+        phaseById,
+        adjacencyById
+      });
+    }
+  });
+
+  const phasesByFamily = new Map<string, StoryPhase[]>();
+  phases.forEach((phase) => {
+    const family = normalizePhaseColorFamily(phase.colorKey);
+    const familyPhases = phasesByFamily.get(family) ?? [];
+    familyPhases.push(phase);
+    phasesByFamily.set(family, familyPhases);
+  });
+
+  const resolved: Record<string, string> = {};
+  phasesByFamily.forEach((familyPhases, family) => {
+    const orderedPhases = [...familyPhases].sort((left, right) => {
+      const byCoreSort = phaseSort(left, right);
+      if (byCoreSort !== 0) return byCoreSort;
+      return left.id.localeCompare(right.id);
+    });
+
+    const toneIndexById = new Map<string, number>();
+    orderedPhases.forEach((phase) => {
+      const neighborToneIndexes = new Set(
+        [...(adjacencyById.get(phase.id) ?? new Set<string>())]
+          .map((neighborId) => toneIndexById.get(neighborId))
+          .filter((value): value is number => value != null)
+      );
+
+      let toneIndex = PHASE_DISPLAY_TONE_ORDER.findIndex((_, index) => !neighborToneIndexes.has(index));
+      if (toneIndex === -1) toneIndex = 0;
+      toneIndexById.set(phase.id, toneIndex);
+      resolved[phase.id] = phaseDisplayColorKey(family, PHASE_DISPLAY_TONE_ORDER[toneIndex]!);
+    });
+  });
+
+  phases.forEach((phase) => {
+    if (!resolved[phase.id]) {
+      resolved[phase.id] = phaseDisplayColorKey(normalizePhaseColorFamily(phase.colorKey), PHASE_DISPLAY_TONE_ORDER[0]);
+    }
+  });
+
+  return resolved;
+}
 
 function getLaneCenters(order: string[]) {
   const laneCount = Math.max(1, order.length);
@@ -1500,7 +1604,8 @@ export function buildStoryRibbonModel(params: {
       routeEndY: 0,
       fillPaths: [],
       hitPaths: [],
-      phaseStartAnchors: []
+      phaseStartAnchors: [],
+      phaseDisplayColorKeyById: {}
     } satisfies StoryRibbonModel;
   }
 
@@ -1569,6 +1674,14 @@ export function buildStoryRibbonModel(params: {
     if (slice.orderIds.length > 0) previousOrder = slice.orderIds;
   }
   enforceMinimumLaneRegionLengths(slices, routeStartY, routeEndY);
+  const phaseDisplayColorKeyById = resolvePhaseDisplayColorKeys({
+    phases,
+    slices,
+    boundaries: slices.slice(0, -1).map((slice, index) => ({
+      leftOrder: slice.orderIds,
+      rightOrder: slices[index + 1]?.orderIds ?? []
+    }))
+  });
 
   const segmentsByPhase = new Map<string, PhaseRouteSegment[]>();
   const overlayPipeSegments: RenderedPipeSegment[] = [];
@@ -1852,7 +1965,8 @@ export function buildStoryRibbonModel(params: {
     routeEndY,
     fillPaths: [...fillPaths].sort((left, right) => left.zIndex - right.zIndex),
     hitPaths,
-    phaseStartAnchors
+    phaseStartAnchors,
+    phaseDisplayColorKeyById
   } satisfies StoryRibbonModel;
 
   return model;
