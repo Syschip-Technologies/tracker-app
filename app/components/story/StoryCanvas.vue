@@ -86,6 +86,7 @@ const emit = defineEmits<{
 }>();
 
 const EVENT_ROW_HEIGHT = 248;
+const EVENT_ROW_PADDING_Y = 24;
 const MARKER_ROW_HEIGHT = 92;
 const SECTION_HEADER_HEIGHT = 60;
 const ROW_GAP = 32;
@@ -322,9 +323,9 @@ const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
 const SECTION_LABEL_TEXT_START_PX = 44;
-const eventCardGapPx = computed(() => Math.max(22, Math.min(38, Math.round(canvasWidth.value * 0.026))));
-const eventCardWidthPx = computed(() => Math.max(360, Math.min(672, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 12))));
 const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
+const eventSpineBandHalfWidthPx = computed(() => Math.max(86, Math.min(124, Math.round(canvasWidth.value * 0.074))));
+const eventCardWidthPx = computed(() => Math.max(320, Math.min(640, Math.round(centerlineX.value - eventSpineBandHalfWidthPx.value - eventCardMinLeftPx.value))));
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
@@ -412,24 +413,18 @@ onMounted(() => {
 });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
-const eventCardStaggerPx = (eventId: string) => {
-  const order = eventOrderById.value.get(eventId) ?? 0;
-  const shift = order % 3;
-  if (shift === 0) return -8;
-  if (shift === 1) return 6;
-  return 14;
-};
+const eventRowCenterPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => EVENT_ROW_PADDING_Y + Math.round(entry.height / 2);
 const eventCardTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
-  const base = entry.phaseStarts.length ? 36 : 22;
-  return base + eventCardStaggerPx(entry.event.id);
+  const measuredHeight = eventCardHeightById[entry.event.id];
+  const fallbackHeight = 212;
+  return Math.round(eventRowCenterPx(entry) - ((measuredHeight ?? fallbackHeight) / 2));
 };
 const eventCardLeftPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const width = eventCardWidthPx.value;
-  const gap = eventCardGapPx.value;
   if (eventCardSide(entry.event.id) === 'left') {
-    return Math.max(eventCardMinLeftPx.value, centerlineX.value - gap - width);
+    return eventCardMinLeftPx.value;
   }
-  return centerlineX.value + gap;
+  return centerlineX.value + eventSpineBandHalfWidthPx.value;
 };
 const eventCardStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const width = eventCardWidthPx.value;
@@ -439,12 +434,7 @@ const eventCardStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
     width: `${width}px`
   };
 };
-const eventCardAnchorY = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
-  const measuredHeight = eventCardHeightById[entry.event.id];
-  const fallbackHeight = 212;
-  return eventCardTopPx(entry) + Math.round((measuredHeight ?? fallbackHeight) / 2);
-};
-const eventConnectorTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => eventCardAnchorY(entry);
+const eventConnectorTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => eventRowCenterPx(entry);
 const eventConnectorStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const side = eventCardSide(entry.event.id);
   const cardLeft = eventCardLeftPx(entry);
