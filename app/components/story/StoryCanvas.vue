@@ -489,22 +489,49 @@ const setMarkerHover = (phaseId: string | null) => {
   emit('hover-phase', phaseId);
   if (!phaseId) phaseTooltip.value = null;
 };
-const eventDateMonthDay = (dateKey: string) => {
+const eventDateLabel = (dateKey: string) => {
   const parsed = parseDateKeyToUTC(dateKey);
-  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(parsed);
+  return new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(parsed);
 };
-const eventDateYear = (dateKey: string) => dateKey.slice(0, 4);
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const normalized = normalizeStoryEventCategory(entry.event.category);
   return entry.event.colorKey || storyEventCategoryMeta[normalized].colorKey;
 };
-const eventPreviewMedia = (media: StoryEventMediaItem[]) => media.slice(1, EVENT_MEDIA_VISIBLE_TOTAL);
+const eventHasDescription = (event: StoryEvent) => Boolean(event.description?.trim());
+const eventPreviewMedia = (media: StoryEventMediaItem[]) => media.slice(0, EVENT_MEDIA_VISIBLE_TOTAL);
 const eventHiddenMediaCount = (media: StoryEventMediaItem[]) => Math.max(0, media.length - EVENT_MEDIA_VISIBLE_TOTAL);
-const eventPreviewGridClass = (media: StoryEventMediaItem[]) => {
-  const extraCount = Math.min(media.length - 1, EVENT_MEDIA_VISIBLE_TOTAL - 1);
-  if (extraCount <= 1) return 'grid-cols-1';
-  if (extraCount === 2) return 'grid-cols-2';
-  return 'grid-cols-3';
+const eventCardCase = (event: StoryEvent) => {
+  const hasDescription = eventHasDescription(event);
+  if (hasDescription && event.media.length > 0) return 'text-media';
+  if (hasDescription) return 'text-only';
+  if (event.media.length > 0) return 'media-only';
+  return 'title-only';
+};
+const eventPreviewGridClass = (event: StoryEvent) => {
+  const visibleCount = eventPreviewMedia(event.media).length;
+  if (visibleCount <= 1) return 'grid-cols-1';
+  return 'grid-cols-2';
+};
+const eventPreviewTileClass = (event: StoryEvent, previewIndex: number) => {
+  const visibleCount = eventPreviewMedia(event.media).length;
+  const caseKey = eventCardCase(event);
+
+  if (caseKey === 'media-only') {
+    if (visibleCount === 1) return 'aspect-[1.82/1] rounded-[22px]';
+    if (visibleCount === 2) return 'aspect-[0.94/1] rounded-[22px]';
+    if (visibleCount === 3 && previewIndex === 0) return 'col-span-2 aspect-[1.9/1] rounded-[22px]';
+    return 'aspect-square rounded-[20px]';
+  }
+
+  if (visibleCount === 1) return 'aspect-[1.9/1] rounded-[22px]';
+  if (visibleCount === 2) return 'aspect-square rounded-[20px]';
+  if (visibleCount === 3 && previewIndex === 2) return 'col-span-2 aspect-[2.05/1] rounded-[20px]';
+  return 'aspect-square rounded-[20px]';
 };
 
 const setSectionRef = (key: string, el: Element | null) => {
@@ -662,79 +689,76 @@ const baseRailD = computed(() => {
                 :style="{ left: `${centerlineX}px`, top: `${eventConnectorTopPx(entry)}px` }"
               />
               <div
-                class="absolute overflow-hidden rounded-[26px] border border-[color-mix(in_srgb,white_8%,transparent)] bg-[#06080e] text-white shadow-[0_28px_70px_rgba(0,0,0,0.28)]"
+                class="absolute overflow-hidden rounded-[28px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
                 :style="eventCardStyle(entry)"
                 @mouseenter="monthHoverEnter(entry.event.eventDate)"
                 @mouseleave="monthHoverLeave"
               >
-                <div class="absolute inset-x-0 top-0 h-[2px]" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
-                <div class="flex items-center justify-between gap-3 border-b border-white/6 px-6 pb-4 pt-5">
-                  <div class="flex items-center gap-3">
-                    <div class="h-2 w-2 rounded-full" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
-                    <div class="text-[11px] font-semibold uppercase tracking-[0.26em]" :style="{ color: `color-mix(in_srgb, ${phaseColor(eventColorKey(entry))} 74%, white)` }">
-                      {{ eventDateMonthDay(entry.event.eventDate) }}
+                <div
+                  class="pointer-events-none absolute inset-x-0 top-0 h-20 opacity-75"
+                  :style="{ background: `linear-gradient(180deg, color-mix(in srgb, ${phaseColor(eventColorKey(entry))} 9%, transparent), transparent 82%)` }"
+                />
+
+                <div class="relative flex flex-col gap-5 px-6 pb-6 pt-5">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <div class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
+                      <div
+                        class="truncate text-[11px] font-semibold uppercase tracking-[0.25em]"
+                        :style="{ color: `color-mix(in srgb, ${phaseColor(eventColorKey(entry))} 58%, var(--story-event-card-kicker))` }"
+                      >
+                        {{ eventDateLabel(entry.event.eventDate) }}
+                      </div>
                     </div>
-                  </div>
-                  <div class="flex items-center gap-3">
-                    <div class="text-[11px] font-semibold tracking-[0.18em] text-white/70">
-                      {{ eventDateYear(entry.event.eventDate) }}
-                    </div>
+
                     <button
                       type="button"
-                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/62 transition-colors hover:text-white"
+                      :aria-label="`Edit ${entry.event.title}`"
+                      class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[color:var(--story-event-card-action-border)] bg-[color:var(--story-event-card-action-bg)] text-[color:var(--story-event-card-kicker)] transition-colors hover:bg-[color:var(--story-event-card-action-hover)] hover:text-[color:var(--ui-text-highlighted)]"
                       @click="emit('edit-event', entry.event.id)"
                     >
-                      <UIcon name="i-lucide-pencil" class="h-3.5 w-3.5" />
+                      <UIcon name="i-lucide-ellipsis" class="h-4 w-4" />
                     </button>
                   </div>
-                </div>
 
-                <div v-if="entry.event.media.length" class="px-0">
-                  <button
-                    type="button"
-                    class="block w-full overflow-hidden"
-                    @click="openLightbox(entry.event.title, entry.event.media, 0)"
-                  >
-                    <img
-                      :src="entry.event.media[0]?.originalUrl"
-                      alt=""
-                      class="aspect-[16/10] w-full object-cover"
+                  <div class="space-y-3">
+                    <button type="button" class="w-full text-left" @click="emit('edit-event', entry.event.id)">
+                      <h3 class="text-[1.55rem] font-semibold leading-[1.05] tracking-[-0.036em] text-[color:var(--ui-text-highlighted)]">
+                        {{ entry.event.title }}
+                      </h3>
+                    </button>
+
+                    <p
+                      v-if="eventHasDescription(entry.event)"
+                      class="text-[0.98rem] leading-[1.58] text-[color:var(--story-event-card-muted)]"
                     >
-                  </button>
+                      {{ entry.event.description }}
+                    </p>
+                  </div>
 
                   <div
-                    v-if="entry.event.media.length > 1"
-                    class="grid gap-2 border-t border-white/6 bg-white/[0.02] px-6 py-3"
-                    :class="eventPreviewGridClass(entry.event.media)"
+                    v-if="entry.event.media.length"
+                    class="grid gap-3"
+                    :class="eventPreviewGridClass(entry.event)"
                   >
                     <button
                       v-for="(media, previewIndex) in eventPreviewMedia(entry.event.media)"
                       :key="media.id"
                       type="button"
-                      class="relative overflow-hidden rounded-[16px] border border-white/8 bg-black/20"
-                      @click="openLightbox(entry.event.title, entry.event.media, previewIndex + 1)"
+                      class="group relative overflow-hidden border border-[color:var(--story-event-card-media-ring)] bg-[color:var(--story-event-card-media-bg)]"
+                      :class="eventPreviewTileClass(entry.event, previewIndex)"
+                      @click="openLightbox(entry.event.title, entry.event.media, previewIndex)"
                     >
-                      <img :src="media.thumbUrl" alt="" class="aspect-square w-full object-cover">
+                      <img :src="media.originalUrl || media.thumbUrl" alt="" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]">
                       <div
                         v-if="previewIndex === eventPreviewMedia(entry.event.media).length - 1 && eventHiddenMediaCount(entry.event.media) > 0"
-                        class="absolute inset-0 grid place-items-center bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(6,8,14,0.72))] text-base font-semibold text-white backdrop-blur-[3px]"
+                        class="absolute inset-0 grid place-items-center bg-[linear-gradient(180deg,transparent,rgba(0,0,0,0.08)_35%,rgba(0,0,0,0.34))] text-base font-semibold text-white backdrop-blur-[4px]"
+                        :style="{ backgroundColor: 'var(--story-event-card-overlay)' }"
                       >
                         +{{ eventHiddenMediaCount(entry.event.media) }}
                       </div>
                     </button>
                   </div>
-                </div>
-
-                <div class="bg-[#05070d] px-6 pb-7 pt-5">
-                  <button type="button" class="w-full text-left" @click="emit('edit-event', entry.event.id)">
-                    <h3 class="text-[1.7rem] font-semibold leading-[1.04] tracking-[-0.035em] text-white">
-                      {{ entry.event.title }}
-                    </h3>
-                  </button>
-
-                  <p v-if="entry.event.description" class="mt-3 text-sm leading-relaxed text-white/72">
-                    {{ entry.event.description }}
-                  </p>
                 </div>
               </div>
             </template>

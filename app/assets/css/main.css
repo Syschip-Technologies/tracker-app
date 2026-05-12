@@ -567,6 +567,17 @@
   --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --story-month-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
+  --story-event-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 88%, var(--ui-bg) 12%);
+  --story-event-card-border: color-mix(in srgb, var(--ui-border) 82%, transparent);
+  --story-event-card-muted: color-mix(in srgb, var(--ui-text) 20%, var(--ui-text-muted) 80%);
+  --story-event-card-kicker: color-mix(in srgb, var(--ui-text-muted) 88%, var(--ui-text) 12%);
+  --story-event-card-media-bg: color-mix(in srgb, var(--ui-bg-muted) 86%, var(--ui-bg) 14%);
+  --story-event-card-media-ring: color-mix(in srgb, var(--ui-border) 42%, transparent);
+  --story-event-card-action-bg: color-mix(in srgb, var(--ui-bg) 74%, transparent);
+  --story-event-card-action-border: color-mix(in srgb, var(--ui-border) 66%, transparent);
+  --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-bg));
+  --story-event-card-overlay: color-mix(in srgb, var(--ui-bg) 78%, transparent);
+  --story-event-card-shadow: 0 28px 58px -34px rgb(15 23 42 / 0.28), 0 16px 28px -24px rgb(15 23 42 / 0.18);
 
   /* Journal badge tokens (dark) */
   --journal-amber-badge: rgb(255 137 4 / 0.8); /* orange-500 */
