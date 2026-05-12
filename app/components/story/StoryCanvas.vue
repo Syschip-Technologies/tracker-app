@@ -11,9 +11,9 @@ import {
 import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import {
   buildStoryRibbonModel,
-  type StoryRibbonCollapseZone,
   type StoryRibbonDateAnchor,
-  type StoryRibbonPhaseStartAnchor
+  type StoryRibbonPhaseStartAnchor,
+  type StoryRibbonVisibleDateRange
 } from '~~/lib/domain/storySpineRouting';
 
 type TimelineEntry =
@@ -151,6 +151,43 @@ const collapsedSections = useState<Record<string, boolean>>('story.sections.coll
 const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
 const rightPanelWidthPx = useState<number>('story.rightPanelWidthPx', () => 260);
 
+const normalizeCollapsedSections = (value: unknown) => {
+  const normalized: Record<string, boolean> = {};
+  if (!value || typeof value !== 'object') return normalized;
+
+  const source = value as Record<string, unknown>;
+  const nestedValue = source.value;
+  const entries = [
+    ...Object.entries(source).filter(([key]) => key !== 'value'),
+    ...(nestedValue && typeof nestedValue === 'object'
+      ? Object.entries(nestedValue as Record<string, unknown>)
+      : [])
+  ];
+
+  entries.forEach(([key, entryValue]) => {
+    if (typeof entryValue === 'boolean') normalized[key] = entryValue;
+  });
+
+  return normalized;
+};
+
+const collapsedSectionMap = computed(() => normalizeCollapsedSections(collapsedSections.value));
+
+const collapsedSectionsEqual = (left: Record<string, boolean>, right: Record<string, boolean>) => {
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) return false;
+  return leftKeys.every((key) => left[key] === right[key]);
+};
+
+watchEffect(() => {
+  const normalized = collapsedSectionMap.value;
+  const current = collapsedSections.value;
+  if (!collapsedSectionsEqual(current, normalized)) {
+    collapsedSections.value = normalized;
+  }
+});
+
 const lightboxOpen = ref(false);
 const lightboxItems = ref<StoryEventMediaItem[]>([]);
 const lightboxIndex = ref(0);
@@ -231,7 +268,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
   let cursor = 0;
 
   for (const section of sections.value) {
-    const isExpanded = !collapsedSections.value[section.key];
+    const isExpanded = !collapsedSectionMap.value[section.key];
     const sourceRows = groupedRows.value.get(section.key) ?? [];
     const rows: TimelineEntry[] = [];
     const bodyTop = cursor + SECTION_HEADER_HEIGHT;
@@ -356,6 +393,7 @@ const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(pha
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
+const canvasRenderHeight = ref(0);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
 const SECTION_LABEL_TEXT_START_PX = 44;
 const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
@@ -408,29 +446,52 @@ const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   return anchors;
 });
 
-const ribbonCollapseZones = computed<StoryRibbonCollapseZone[]>(() => {
-  return sectionLayouts.value
-    .filter((layout) => !layout.isExpanded && layout.bodyHeight > 0)
-    .map((layout) => {
-      const index = sectionLayouts.value.findIndex((item) => item.section.key === layout.section.key);
-      const { topY, bottomY } = sectionAnchorBand(layout, index);
-      return {
-        id: `collapse-${layout.section.key}`,
-        startY: topY,
-        centerY: (topY + bottomY) / 2,
-        endY: bottomY
-      };
-    });
-});
+const ribbonVisibleDateRanges = computed<StoryRibbonVisibleDateRange[]>(() => {
+  const ranges: StoryRibbonVisibleDateRange[] = [];
+  let activeRange: StoryRibbonVisibleDateRange | null = null;
+  let activeRangeStartIndex = -1;
 
-const ribbonVisibleDateRanges = computed(() => {
-  return sectionLayouts.value
-    .filter((layout) => layout.isExpanded)
-    .map((layout) => ({
-      id: layout.section.key,
-      startDate: layout.section.startDate,
-      endDate: layout.section.endDate
-    }));
+  sectionLayouts.value.forEach((layout, index) => {
+    if (!layout.isExpanded) {
+      activeRange = null;
+      activeRangeStartIndex = -1;
+      return;
+    }
+
+    const previousLayout = sectionLayouts.value[index - 1];
+    const nextLayout = sectionLayouts.value[index + 1];
+    const startsNewRange = !activeRange;
+
+    if (startsNewRange) {
+      const { topY } = sectionAnchorBand(layout, index);
+      activeRange = {
+        id: `visible-${layout.section.key}`,
+        startDate: layout.section.startDate,
+        endDate: layout.section.endDate,
+        topY,
+        bottomY: topY,
+        collapsedNewerNeighbor: Boolean(previousLayout && !previousLayout.isExpanded),
+        collapsedOlderNeighbor: false
+      };
+      activeRangeStartIndex = index;
+      ranges.push(activeRange);
+    } else {
+      activeRange.startDate = layout.section.startDate;
+    }
+
+    if (!nextLayout || !nextLayout.isExpanded) {
+      const { bottomY } = sectionAnchorBand(layout, index);
+      activeRange.collapsedOlderNeighbor = Boolean(nextLayout && !nextLayout.isExpanded);
+      activeRange.bottomY = bottomY;
+      activeRange = null;
+      activeRangeStartIndex = -1;
+    } else if (activeRangeStartIndex === index) {
+      const { bottomY } = sectionAnchorBand(layout, index);
+      activeRange.bottomY = bottomY;
+    }
+  });
+
+  return ranges;
 });
 
 const ribbonModel = computed(() => {
@@ -439,10 +500,10 @@ const ribbonModel = computed(() => {
     todayDate: nowKey.value,
     phases: props.phases ?? [],
     anchors: ribbonAnchors.value,
-    collapseZones: ribbonCollapseZones.value,
+    collapseZones: [],
     visibleDateRanges: ribbonVisibleDateRanges.value,
     centerX: centerlineX.value,
-    collapseFactor: 0.14
+    collapseFactor: 1
   });
 });
 
@@ -450,7 +511,12 @@ const updateCanvasMetrics = () => {
   const el = canvasEl.value;
   if (!el) return;
   canvasWidth.value = Math.max(320, Math.floor(el.clientWidth));
+  canvasRenderHeight.value = Math.max(0, Math.ceil(el.clientHeight));
 };
+
+const ribbonSvgHeight = computed(() => {
+  return Math.max(canvasHeight.value, canvasRenderHeight.value || 0);
+});
 
 onMounted(() => {
   updateCanvasMetrics();
@@ -745,16 +811,17 @@ const setSectionRef = (key: string, el: Element | null) => {
 };
 
 const toggleSection = (key: string) => {
+  const current = collapsedSectionMap.value;
   collapsedSections.value = {
-    ...collapsedSections.value,
-    [key]: !collapsedSections.value[key]
+    ...current,
+    [key]: !current[key]
   };
 };
 
 const jumpToSection = async (key: string) => {
-  if (collapsedSections.value[key]) {
+  if (collapsedSectionMap.value[key]) {
     collapsedSections.value = {
-      ...collapsedSections.value,
+      ...collapsedSectionMap.value,
       [key]: false
     };
     await nextTick();
@@ -849,17 +916,17 @@ const baseRailD = computed(() => {
   >
     <div class="relative z-20">
       <div
-        v-for="layout in sectionLayouts"
+        v-for="(layout, layoutIndex) in sectionLayouts"
         :key="layout.section.key"
         :ref="(el) => setSectionRef(layout.section.key, el as Element | null)"
         class="relative"
-        :class="layout.isExpanded ? 'mb-8' : 'mb-5'"
+        :style="{ marginBottom: `${layoutIndex === sectionLayouts.length - 1 ? 0 : SECTION_GAP}px` }"
       >
-        <button
-          type="button"
-          class="group relative z-40 flex w-full items-center gap-4 px-2 py-2 text-left"
-          @click="toggleSection(layout.section.key)"
-        >
+          <button
+            type="button"
+            class="group relative z-40 flex h-[60px] w-full items-center gap-4 px-2 text-left"
+            @click="toggleSection(layout.section.key)"
+          >
           <div class="flex w-[122px] shrink-0 items-center gap-2.5">
             <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] border border-primary/20 bg-[color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg))] text-primary shadow-[0_10px_24px_rgba(0,0,0,0.14)] transition-colors group-hover:border-primary/35 group-hover:bg-[color-mix(in_srgb,var(--ui-primary)_18%,var(--ui-bg))]">
               <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="h-3 w-3" />
@@ -873,15 +940,14 @@ const baseRailD = computed(() => {
           </div>
         </button>
 
-        <div v-if="layout.isExpanded" class="mt-1">
+        <div v-if="layout.isExpanded">
           <div
             v-for="entry in layout.rows"
             :key="entry.id"
             class="relative"
-            :class="entry.kind === 'event' ? 'py-6' : 'py-2'"
             :style="{
               marginTop: `${entry.spacerBefore}px`,
-              minHeight: `${entry.height}px`
+              height: `${entry.height}px`
             }"
           >
             <template v-if="entry.kind === 'event'">
@@ -903,6 +969,11 @@ const baseRailD = computed(() => {
             <div class="mt-1 text-sm text-muted/80">No memories in this section yet.</div>
           </div>
         </div>
+        <div
+          v-else
+          aria-hidden="true"
+          :style="{ height: `${layout.bodyHeight}px` }"
+        />
       </div>
     </div>
 
@@ -1071,8 +1142,11 @@ const baseRailD = computed(() => {
     </div>
 
     <svg
-      class="pointer-events-none absolute left-0 top-0 z-10 h-full w-full"
-      :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(canvasHeight, 1)}`"
+      class="pointer-events-none absolute left-0 top-0 z-10 w-full overflow-visible"
+      :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(ribbonSvgHeight, 1)}`"
+      :width="Math.max(canvasWidth, 1)"
+      :height="Math.max(ribbonSvgHeight, 1)"
+      :style="{ height: `${Math.max(ribbonSvgHeight, 1)}px` }"
       preserveAspectRatio="none"
     >
       <defs>
@@ -1172,7 +1246,7 @@ const baseRailD = computed(() => {
           >
             <span>{{ section.label }}</span>
             <UIcon
-              v-if="collapsedSections[section.key]"
+              v-if="collapsedSectionMap[section.key]"
               name="i-lucide-plus"
               class="h-3.5 w-3.5 text-muted"
             />

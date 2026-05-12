@@ -913,7 +913,7 @@ cmd_dev() {
     wt_path="$REPO_ROOT"
     port="3000"
     base_url="http://127.0.0.1:$port"
-    dev_log_file="$REPO_ROOT/dev_logs.log"
+    dev_log_file="$OPS_DIR/dev_logs/root.log"
     title="root-dev"
   else
     [[ " ${SLOTS[*]} " == *" $target "* ]] || die "Invalid dev target. Use: root or ${SLOTS[*]}"

@@ -8,7 +8,7 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
 - Ticket requirements: `tickets/T####__*.md`
 - Slot-specific runtime + end-process checklist (auto-generated when a slot is assigned a ticket): `_ops/codex-home/<wN>/AGENTS.override.md` (refresh via `./scripts/agent init` or `./scripts/agent start <wN> <T####>`)
 - Dev logs:
-  - Integration checkout dev server: `dev_logs.log`
+  - Integration checkout dev server: `_ops/dev_logs/root.log`
   - Slot dev servers (written by `./scripts/agent dev <wN>`): `_ops/dev_logs/<wN>.log`
 - Screenshot outputs:
   - Ticket/slot Playwright artifacts: `_ops/artifacts/<wN>/pw-cli/<T####>/`
