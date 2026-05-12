@@ -19,6 +19,10 @@ export type StoryRibbonVisibleDateRange = {
   id: string;
   startDate: string;
   endDate: string;
+  topY: number;
+  bottomY: number;
+  collapsedNewerNeighbor?: boolean;
+  collapsedOlderNeighbor?: boolean;
 };
 
 export type StoryRibbonFillPath = {
@@ -135,6 +139,7 @@ type RibbonCenterlinePoint = RibbonEdgePoint & {
 };
 
 type PhaseRouteSegment = {
+  rangeId: string;
   startY: number;
   endY: number;
   points: RibbonCenterlinePoint[];
@@ -147,6 +152,8 @@ type RenderedPipeSegment = {
   zIndex: number;
   kind: 'stable' | 'transition';
   role: 'stable' | 'through' | 'start' | 'end';
+  buttStart?: boolean;
+  buttEnd?: boolean;
   underpaintPx?: number;
 };
 
@@ -1211,12 +1218,14 @@ function normalizeCenterlinePoints(points: RibbonCenterlinePoint[]) {
 function appendPhaseRouteSegment(
   segmentsByPhase: Map<string, PhaseRouteSegment[]>,
   phaseId: string,
+  rangeId: string,
   rawPoints: RibbonCenterlinePoint[]
 ) {
   const points = normalizeCenterlinePoints(rawPoints);
   if (points.length < 2) return;
   const existing = segmentsByPhase.get(phaseId) ?? [];
   existing.push({
+    rangeId,
     startY: points[0]!.y,
     endY: points[points.length - 1]!.y,
     points
@@ -1233,6 +1242,28 @@ function mergePhaseRouteSegments(segments: PhaseRouteSegment[]) {
     })
     .forEach((segment) => appendCenterlinePoints(merged, segment.points));
   return normalizeCenterlinePoints(merged);
+}
+
+function mergePhaseRouteSegmentsByRange(segments: PhaseRouteSegment[]) {
+  const byRangeId = new Map<string, PhaseRouteSegment[]>();
+  segments.forEach((segment) => {
+    const existing = byRangeId.get(segment.rangeId) ?? [];
+    existing.push(segment);
+    byRangeId.set(segment.rangeId, existing);
+  });
+
+  return [...byRangeId.entries()]
+    .map(([rangeId, rangeSegments]) => {
+      const points = mergePhaseRouteSegments(rangeSegments);
+      return {
+        rangeId,
+        startY: points[0]?.y ?? 0,
+        endY: points[points.length - 1]?.y ?? 0,
+        points
+      };
+    })
+    .filter((segment) => segment.points.length >= 2)
+    .sort((left, right) => left.startY - right.startY);
 }
 
 function buildStrokeFadeExtension(args: {
@@ -1264,6 +1295,41 @@ function buildStrokeFadeExtension(args: {
       endOpacity: 0.42
     }
   };
+}
+
+function buildEdgeCapStub(args: {
+  points: RibbonCenterlinePoint[];
+  edge: 'start' | 'end';
+  lengthPx: number;
+}) {
+  const points = normalizeCenterlinePoints(args.points);
+  if (points.length < 2) return '';
+
+  if (args.edge === 'start') {
+    const start = points[0]!;
+    const next = points[1]!;
+    const dx = next.x - start.x;
+    const dy = next.y - start.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const t = Math.min(1, args.lengthPx / length);
+    const inner = {
+      x: start.x + (dx * t),
+      y: start.y + (dy * t)
+    };
+    return `M ${inner.x} ${inner.y} L ${start.x} ${start.y}`;
+  }
+
+  const end = points[points.length - 1]!;
+  const prev = points[points.length - 2]!;
+  const dx = prev.x - end.x;
+  const dy = prev.y - end.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const t = Math.min(1, args.lengthPx / length);
+  const inner = {
+    x: end.x + (dx * t),
+    y: end.y + (dy * t)
+  };
+  return `M ${inner.x} ${inner.y} L ${end.x} ${end.y}`;
 }
 
 function uniqueAnchors(anchors: StoryRibbonDateAnchor[]) {
@@ -1639,7 +1705,8 @@ export function buildStoryRibbonModel(params: {
   collapseFactor?: number;
 }) {
   const { birthDate, todayDate, phases, centerX } = params;
-  const collapseFactor = params.collapseFactor ?? 0.14;
+  const collapseFactor = 1;
+  const visibleCollapseZones: StoryRibbonCollapseZone[] = [];
   const anchors = uniqueAnchors(params.anchors);
   if (!anchors.length) {
     return {
@@ -1668,6 +1735,8 @@ export function buildStoryRibbonModel(params: {
       ? clampDate(utcDateToDateKey(addDaysUTC(parseDateKeyToUTC(phase.endDate), 1)), rangeMin, utcDateToDateKey(addDaysUTC(parseDateKeyToUTC(rangeMax), 1)))
       : utcDateToDateKey(addDaysUTC(parseDateKeyToUTC(rangeMax), 1))
   }));
+  const phaseIntervalById = new Map(phaseIntervals.map((interval) => [interval.phase.id, interval]));
+  const visibleRangeById = new Map(visibleRanges.map((range) => [range.id, range]));
 
   const isDateVisible = (dateKey: string) => visibleRanges.some((range) => dateKey >= range.startDate && dateKey <= range.endDate);
   const slices: RibbonSlice[] = [];
@@ -1686,7 +1755,11 @@ export function buildStoryRibbonModel(params: {
     });
 
     const orderedDatesDesc = [...boundaryKeys].sort(compareDateDesc);
-    const rawBoundaryYs = orderedDatesDesc.map((dateKey) => locateDateY(dateKey, anchors));
+    const rawBoundaryYs = orderedDatesDesc.map((dateKey) => {
+      if (dateKey === range.endDate) return range.topY;
+      if (dateKey === range.startDate) return range.bottomY;
+      return locateDateY(dateKey, anchors);
+    });
     const boundaryYByDate = new Map(orderedDatesDesc.map((dateKey, index) => [dateKey, rawBoundaryYs[index] ?? routeStartY]));
     const rangeSlices: RibbonSlice[] = [];
 
@@ -1798,19 +1871,58 @@ export function buildStoryRibbonModel(params: {
         endY,
         offset: baseOffset,
         centerX,
-        collapseZones: params.collapseZones,
+        collapseZones: visibleCollapseZones,
         collapseFactor
       });
-      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
       const laneIdx = laneIndex(slice.orderIds, phaseId) ?? 0;
       const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
+      const visibleRange = visibleRangeById.get(slice.rangeId);
+      const interval = phaseIntervalById.get(phaseId);
+      const buttStart = Boolean(
+        !previousSlice
+        && visibleRange
+        && visibleRange.collapsedNewerNeighbor
+        && interval
+        && interval.endExclusive > visibleRange.endDate
+      );
+      const buttEnd = Boolean(
+        !nextSlice
+        && visibleRange
+        && visibleRange.collapsedOlderNeighbor
+        && interval
+        && interval.startDate < visibleRange.startDate
+      );
+      let extendedPoints = points;
+      if (visibleRange && buttStart) {
+        const boundaryY = visibleRange.topY;
+        const firstPoint = extendedPoints[0];
+        if (firstPoint && firstPoint.y > boundaryY + 0.01) {
+          extendedPoints = normalizeCenterlinePoints([
+            pipePoint({ y: boundaryY, offset: baseOffset, centerX }),
+            ...extendedPoints
+          ]);
+        }
+      }
+      if (visibleRange && buttEnd) {
+        const boundaryY = visibleRange.bottomY;
+        const lastPoint = extendedPoints[extendedPoints.length - 1];
+        if (lastPoint && lastPoint.y < boundaryY - 0.01) {
+          extendedPoints = normalizeCenterlinePoints([
+            ...extendedPoints,
+            pipePoint({ y: boundaryY, offset: baseOffset, centerX })
+          ]);
+        }
+      }
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, slice.rangeId, extendedPoints);
       overlayPipeSegments.push({
         id: `pipe-stable-${slice.id}-${phaseId}`,
         phaseId,
-        points,
+        points: extendedPoints,
         zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
         kind: 'stable',
-        role: 'stable'
+        role: 'stable',
+        buttStart,
+        buttEnd
       });
     });
   }
@@ -1850,18 +1962,18 @@ export function buildStoryRibbonModel(params: {
         startOffset,
         endOffset,
         centerX,
-        collapseZones: params.collapseZones,
+        collapseZones: visibleCollapseZones,
         collapseFactor
       }) : samplePipeSpanPoints({
         startY,
         endY,
         offset: startOffset,
         centerX,
-        collapseZones: params.collapseZones,
+        collapseZones: visibleCollapseZones,
         collapseFactor
       });
       if (points.length < 2) return;
-      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, newerSlice.rangeId, points);
       overlayPipeSegments.push({
         id: `pipe-transition-through-${sliceIndex}-${phaseId}`,
         phaseId,
@@ -1886,10 +1998,10 @@ export function buildStoryRibbonModel(params: {
         startOffset,
         endOffset,
         centerX,
-        collapseZones: params.collapseZones,
+        collapseZones: visibleCollapseZones,
         collapseFactor
       });
-      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, olderSlice.rangeId, points);
       const laneIdx = laneIndex(olderSlice.orderIds, phaseId) ?? 0;
       const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
       overlayPipeSegments.push({
@@ -1915,10 +2027,10 @@ export function buildStoryRibbonModel(params: {
         startOffset,
         endOffset,
         centerX,
-        collapseZones: params.collapseZones,
+        collapseZones: visibleCollapseZones,
         collapseFactor
       });
-      appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
+      appendPhaseRouteSegment(segmentsByPhase, phaseId, newerSlice.rangeId, points);
       const laneIdx = laneIndex(newerSlice.orderIds, phaseId) ?? 0;
       const phaseIdx = phaseIndexById.get(phaseId) ?? 0;
       overlayPipeSegments.push({
@@ -1938,29 +2050,125 @@ export function buildStoryRibbonModel(params: {
 
   phases.forEach((phase) => {
     const phaseId = phase.id;
-    const points = mergePhaseRouteSegments(segmentsByPhase.get(phaseId) ?? []);
-    if (points.length < 2) return;
-    const d = buildTrackPath(points);
-    if (!d) return;
+    const interval = phaseIntervalById.get(phaseId);
+    const mergedSegments = mergePhaseRouteSegmentsByRange(segmentsByPhase.get(phaseId) ?? []).map((segment) => {
+      const visibleRange = visibleRangeById.get(segment.rangeId);
+      if (!visibleRange || !interval) return segment;
+
+      let points = segment.points;
+      if (visibleRange.collapsedNewerNeighbor && interval.endExclusive > visibleRange.endDate) {
+        const boundaryY = visibleRange.topY;
+        const firstPoint = points[0];
+        if (firstPoint && firstPoint.y > boundaryY + 0.01) {
+          points = normalizeCenterlinePoints([
+            pipePoint({ y: boundaryY, offset: firstPoint.offset, centerX }),
+            ...points
+          ]);
+        }
+      }
+
+      if (visibleRange.collapsedOlderNeighbor && interval.startDate < visibleRange.startDate) {
+        const boundaryY = visibleRange.bottomY;
+        const lastPoint = points[points.length - 1];
+        if (lastPoint && lastPoint.y < boundaryY - 0.01) {
+          points = normalizeCenterlinePoints([
+            ...points,
+            pipePoint({ y: boundaryY, offset: lastPoint.offset, centerX })
+          ]);
+        }
+      }
+
+      return {
+        ...segment,
+        startY: points[0]?.y ?? segment.startY,
+        endY: points[points.length - 1]?.y ?? segment.endY,
+        points
+      };
+    });
+    if (!mergedSegments.length) return;
     const zIndex = 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10);
 
-    // Render one continuous stroke per phase. This avoids fragment-boundary halos around the
-    // rounded lane-change junctions (which were an artifact of stitching many separate segments).
-    fillPaths.push({
-      id: `pipe-${phaseId}-base-stroke`,
-      phaseId,
-      d,
-      zIndex: 100 + ((phaseIndexById.get(phaseId) ?? 0) * 10),
-      render: 'stroke',
-      strokeWidth: BAND_THICKNESS_PX,
-      linecap: 'round',
-      linejoin: 'round'
+    mergedSegments.forEach((segment, segmentIndex) => {
+      const d = buildTrackPath(segment.points);
+      if (!d) return;
+      const visibleRange = visibleRangeById.get(segment.rangeId);
+      const buttStart = Boolean(
+        visibleRange
+        && visibleRange.collapsedNewerNeighbor
+        && interval
+        && interval.endExclusive > visibleRange.endDate
+      );
+      const buttEnd = Boolean(
+        visibleRange
+        && visibleRange.collapsedOlderNeighbor
+        && interval
+        && interval.startDate < visibleRange.startDate
+      );
+
+      fillPaths.push({
+        id: `pipe-${phaseId}-base-stroke-${segment.rangeId}`,
+        phaseId,
+        d,
+        zIndex: 100 + ((phaseIndexById.get(phaseId) ?? 0) * 10) + (segmentIndex * 0.001),
+        render: 'stroke',
+        strokeWidth: BAND_THICKNESS_PX,
+        linecap: buttStart || buttEnd ? 'butt' : 'round',
+        linejoin: 'round'
+      });
+
+      if (!buttStart) {
+        const startCapD = buildEdgeCapStub({
+          points: segment.points,
+          edge: 'start',
+          lengthPx: BAND_THICKNESS_PX * 0.72
+        });
+        if (startCapD) {
+          fillPaths.push({
+            id: `pipe-${phaseId}-start-cap-${segment.rangeId}`,
+            phaseId,
+            d: startCapD,
+            zIndex: 100.1 + ((phaseIndexById.get(phaseId) ?? 0) * 10) + (segmentIndex * 0.001),
+            render: 'stroke',
+            strokeWidth: BAND_THICKNESS_PX,
+            linecap: 'round',
+            linejoin: 'round'
+          });
+        }
+      }
+
+      if (!buttEnd) {
+        const endCapD = buildEdgeCapStub({
+          points: segment.points,
+          edge: 'end',
+          lengthPx: BAND_THICKNESS_PX * 0.72
+        });
+        if (endCapD) {
+          fillPaths.push({
+            id: `pipe-${phaseId}-end-cap-${segment.rangeId}`,
+            phaseId,
+            d: endCapD,
+            zIndex: 100.1 + ((phaseIndexById.get(phaseId) ?? 0) * 10) + (segmentIndex * 0.001),
+            render: 'stroke',
+            strokeWidth: BAND_THICKNESS_PX,
+            linecap: 'round',
+            linejoin: 'round'
+          });
+        }
+      }
+
+      hitPaths.push({
+        id: `pipe-${phaseId}-hit-${segment.rangeId}`,
+        phaseId,
+        d,
+        strokeWidth: BAND_THICKNESS_PX + 10
+      });
     });
 
+    const newestVisibleSegment = mergedSegments[0]!;
     const extendsToPresent = !phase.endDate || phase.endDate >= todayDate;
     const fade = extendsToPresent
       ? buildStrokeFadeExtension({
-        points,
+        points: newestVisibleSegment.points,
         lengthPx: PRESENT_FADE_EXTENSION_PX
       })
       : null;
@@ -1981,15 +2189,9 @@ export function buildStoryRibbonModel(params: {
       });
     }
 
-    hitPaths.push({
-      id: `pipe-${phaseId}-hit`,
-      phaseId,
-      d,
-      strokeWidth: BAND_THICKNESS_PX + 10
-    });
-
     if (isDateVisible(phase.startDate)) {
-      const startPoint = points[points.length - 1]!;
+      const oldestVisibleSegment = mergedSegments[mergedSegments.length - 1]!;
+      const startPoint = oldestVisibleSegment.points[oldestVisibleSegment.points.length - 1]!;
       phaseStartAnchors.push({
         phaseId,
         x: startPoint.x,
@@ -2003,6 +2205,7 @@ export function buildStoryRibbonModel(params: {
     if (points.length < 2) return;
     const d = buildTrackPath(points);
     if (!d) return;
+    const shouldUseButtStableCaps = segment.kind === 'stable' && Boolean(segment.buttStart || segment.buttEnd);
     if (segment.underpaintPx != null && segment.underpaintPx > 0.01) {
       fillPaths.push({
         id: `${segment.id}-underpaint`,
@@ -2022,11 +2225,50 @@ export function buildStoryRibbonModel(params: {
       zIndex: segment.zIndex,
       render: 'stroke',
       strokeWidth: BAND_THICKNESS_PX,
-      // Round caps + vertical overlap eliminate internal seams without reintroducing underpaint
-      // bleed across different phases.
-      linecap: 'round',
+      linecap: shouldUseButtStableCaps ? 'butt' : 'round',
       linejoin: 'round'
     });
+    if (shouldUseButtStableCaps) {
+      if (!segment.buttStart) {
+        const startCapD = buildEdgeCapStub({
+          points,
+          edge: 'start',
+          lengthPx: BAND_THICKNESS_PX * 0.72
+        });
+        if (startCapD) {
+          fillPaths.push({
+            id: `${segment.id}-start-cap`,
+            phaseId: segment.phaseId,
+            d: startCapD,
+            zIndex: segment.zIndex + 0.001,
+            render: 'stroke',
+            strokeWidth: BAND_THICKNESS_PX,
+            linecap: 'round',
+            linejoin: 'round'
+          });
+        }
+      }
+
+      if (!segment.buttEnd) {
+        const endCapD = buildEdgeCapStub({
+          points,
+          edge: 'end',
+          lengthPx: BAND_THICKNESS_PX * 0.72
+        });
+        if (endCapD) {
+          fillPaths.push({
+            id: `${segment.id}-end-cap`,
+            phaseId: segment.phaseId,
+            d: endCapD,
+            zIndex: segment.zIndex + 0.001,
+            render: 'stroke',
+            strokeWidth: BAND_THICKNESS_PX,
+            linecap: 'round',
+            linejoin: 'round'
+          });
+        }
+      }
+    }
   });
 
   const model = {
