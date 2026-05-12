@@ -283,6 +283,8 @@
 
   /* My Story canvas (light) */
   --story-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
+  --story-spine-target-ring: rgb(15 23 42 / 0.9);
+  --story-spine-target-core: rgb(15 23 42 / 0.9);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
@@ -559,6 +561,8 @@
 
   /* My Story canvas (dark) */
   --story-divider: color-mix(in srgb, var(--ui-border) 70%, var(--ui-bg));
+  --story-spine-target-ring: rgb(255 255 255 / 0.92);
+  --story-spine-target-core: rgb(255 255 255 / 0.92);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 90%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
