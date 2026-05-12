@@ -406,32 +406,32 @@ let eventCardResizeObserver: ResizeObserver | null = null;
 
 const sectionRuleY = (layout: SectionLayout) => layout.headerTop + (SECTION_HEADER_HEIGHT / 2);
 
-const sectionAnchorBand = (layout: SectionLayout, index: number) => {
-  const previousLayout = sectionLayouts.value[index - 1];
-  const nextLayout = sectionLayouts.value[index + 1];
-  const defaultEdgeInset = layout.isExpanded
+const sectionAnchorBand = (layout: SectionLayout) => {
+  const edgeInset = layout.isExpanded
     ? SECTION_BODY_EDGE_INSET
     : COLLAPSED_SECTION_EDGE_INSET;
-  const topInset = layout.isExpanded && previousLayout && !previousLayout.isExpanded
-    ? 0
-    : defaultEdgeInset;
-  const bottomInset = layout.isExpanded && nextLayout && !nextLayout.isExpanded
-    ? 0
-    : defaultEdgeInset;
-  const topY = layout.isExpanded && previousLayout && !previousLayout.isExpanded
-    ? sectionRuleY(layout)
-    : layout.bodyTop + topInset;
-  const bottomAnchorY = layout.isExpanded && nextLayout && !nextLayout.isExpanded
-    ? sectionRuleY(nextLayout)
-    : layout.end - bottomInset;
-  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, bottomAnchorY);
+  const topY = layout.bodyTop + edgeInset;
+  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - edgeInset);
   return { topY, bottomY };
+};
+
+const sectionCollapsedBoundaryEdges = (layout: SectionLayout, index: number) => {
+  const previousLayout = sectionLayouts.value[index - 1];
+  const nextLayout = sectionLayouts.value[index + 1];
+  return {
+    clipTopY: layout.isExpanded && previousLayout && !previousLayout.isExpanded
+      ? sectionRuleY(layout)
+      : null,
+    clipBottomY: layout.isExpanded && nextLayout && !nextLayout.isExpanded
+      ? sectionRuleY(nextLayout)
+      : null
+  };
 };
 
 const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   const anchors: StoryRibbonDateAnchor[] = [];
   sectionLayouts.value.forEach((layout, index) => {
-    const { topY, bottomY } = sectionAnchorBand(layout, index);
+    const { topY, bottomY } = sectionAnchorBand(layout);
     anchors.push({
       id: `section-top-${layout.section.key}`,
       dateKey: layout.section.endDate,
@@ -463,13 +463,16 @@ const ribbonVisibleDateRanges = computed<StoryRibbonVisibleDateRange[]>(() => {
     const startsNewRange = !activeRange;
 
     if (startsNewRange) {
-      const { topY } = sectionAnchorBand(layout, index);
+      const { topY } = sectionAnchorBand(layout);
+      const { clipTopY } = sectionCollapsedBoundaryEdges(layout, index);
       activeRange = {
         id: `visible-${layout.section.key}`,
         startDate: layout.section.startDate,
         endDate: layout.section.endDate,
         topY,
         bottomY: topY,
+        clipTopY: clipTopY ?? topY,
+        clipBottomY: topY,
         collapsedNewerNeighbor: Boolean(previousLayout && !previousLayout.isExpanded),
         collapsedOlderNeighbor: false
       };
@@ -480,13 +483,15 @@ const ribbonVisibleDateRanges = computed<StoryRibbonVisibleDateRange[]>(() => {
     }
 
     if (!nextLayout || !nextLayout.isExpanded) {
-      const { bottomY } = sectionAnchorBand(layout, index);
+      const { bottomY } = sectionAnchorBand(layout);
+      const { clipBottomY } = sectionCollapsedBoundaryEdges(layout, index);
       activeRange.collapsedOlderNeighbor = Boolean(nextLayout && !nextLayout.isExpanded);
       activeRange.bottomY = bottomY;
+      activeRange.clipBottomY = clipBottomY ?? bottomY;
       activeRange = null;
       activeRangeStartIndex = -1;
     } else if (activeRangeStartIndex === index) {
-      const { bottomY } = sectionAnchorBand(layout, index);
+      const { bottomY } = sectionAnchorBand(layout);
       activeRange.bottomY = bottomY;
     }
   });
