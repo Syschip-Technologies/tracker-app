@@ -15,7 +15,7 @@
 
 ### Product
 
-- {Tracker App} (placeholder name) is a beautiful, easy to use daily tracker and habit building app designed to be successful and popular as a web and mobile app. 
+- {Tracker App} (placeholder name) is a beautiful, easy to use daily tracker and habit building app designed to be successful and popular as a web and mobile app.
 - Build a fast, joyful daily : record mood, tick habits, and jot a one‑liner in under 20 seconds.
 - Maximize canvas and focus, without sacrificing learnability or speed.
 
@@ -31,20 +31,16 @@
 You are expected to use these MCP tools liberally and as an when needed to get the relevant information for any changes or information.
 
 - nuxt/nuxt_ui mcp for general nuxt and nuxt UI relevant documentation.
-
 - deepcon mcp or context7 mcp to look up relevant documentation. Its a tool that allows you to look up docs, details and info for the project.
-
 - serena MCP for semantic code search (symbols/references) to avoid missed renames and reduce unnecessary file reads.
-
 - desktop_commander MCP for fast partial reads, directory listings, and safe file operations.
 
-- Playwright MCP (UI verification):
-  - Always launch **headed** (`headless: false`) at **1536×768**.
-  - Prefer keeping one browser session open while iterating, and use the Playwright MCP loop for UI changes.
-  - Auth persistence: Playwright MCP uses per-slot profiles at `_ops/auth/pw-mcp-profile/w1..w5` (seed profile at `_ops/auth/pw-mcp-profile/root`).
-  - Auth sync helper: `./scripts/agent pw-auth` (finds planner/root authenticated profile and syncs it to all slot profiles).
-  - Browser install: if the Worker says Chromium is missing, install once (shared for all slots):
-    - `./scripts/agent pw-install chromium`
+- Playwright CLI (UI verification):
+  - Always launch **headed** at **1536×768** via `./scripts/agent pw-open <root|wN>`.
+  - Prefer keeping one slot-named session open while iterating, and use the short wrappers for control:
+    - `./scripts/agent pw <target> snapshot`
+    - `./scripts/agent pw <target> console warning`
+    - `./scripts/agent pw <target> screenshot --filename=<artifact>.png`
 
 - To run SQL commands against D1 db dev deployment, (for checks, debugging etc) use commands in this format -
   node tools/sql_helper.mjs "select name from sqlite_master where type='table'" --json
@@ -54,48 +50,49 @@ You are expected to use these MCP tools liberally and as an when needed to get t
   - `./scripts/agent start w2 T0123` then `pnpm -s gate` (optional UI quick-check: `pnpm -s gate T0123 --ui-check --base-url http://127.0.0.1:31XX`)
   - Resume later: `./scripts/agent resume w2`
 
-## Working method
-
-- DO NOT run pnpm dev yourself to run the local server, its already running with hmr. Only instruct me when the dev server needs to be restarted.
-- DO NOT correct linting errors or even check for them. Will be handled separately.
-- DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
-- You may notice changes to working files that you have not made. THAT IS FINE, DO NOT REVERT. There are other agents working in parallel. For the atomic commits, just include a short note on the other changes observed.
-- STRICTLY use the built in File edit tool to make changes.
-- Its extremely important to build a working, robust and efficient approach on the first attempt.
-- Ensure that you lookup only the limited set of files/info to accurately carry out the task.
 
 ### CRITICAL LAST STEPS
 
-0. During verification, run checks in parallel where feasible: keep dev server/log tail active, run Playwright MCP console/UI checks, and run `pnpm -s gate` concurrently (don’t block UI checks on full build completion).
-
-1. Check dev_logs.log (which is the written output of pnpm dev) at the end of every turn. If you see new errors/warning or unexpected output - patiently iterate it on it by 1. Making a plan using to-do list to identifying the root cause of the problem 2. fixing it based on the principles outlined below 3. Checking dev_logs.log again to check if it has been resolved. 
-   Keep iterating on the errors observed in dev_logs.log until all errors are resolved, while being patient to understand the root cause of the problem and building a better understanding with each subsequent error. Keep attempting to resolve unless all viable approaches have been attempted, or out-of-codebase/user changes are needed.
-2. After completing edits, as a last step, create an atomic commit:
-   ./agent-commit.sh "<concise descriptive summary that covers changes made>"
-   Example:
-   ./agent-commit.sh "fix breadcrumbs not resetting on Home"
-3. Never merge to `dev` directly. When the user asks to land the ticket: sync the slot, rerun gates until green, and open a PR.
-   - Follow the Worker override “End process” exactly (it includes slot dev server + log review + gates + PR).
+1. During verification, run checks in parallel where feasible: keep the active dev log visible, run Playwright CLI console/UI checks, and run `pnpm -s gate` concurrently.
+2. At the end of every turn, review the active dev log for new errors, warnings, or unexpected output. Repeatedly iterate on root cause and check until resolved, unless the remaining fix requires out-of-codebase or user action.
+3. After completing edits, create an atomic commit:
+   `./agent-commit.sh "<concise descriptive summary>"`
+4. Never merge directly to `dev`. When the user asks to land a ticket, sync the current worktree, rerun gates until green, and open a PR. Follow any slot-specific override instructions exactly.
 
 -----
 
-## Principles and Approach
+## Principles and Working Method
 
 - Propose and implement the most suitable approach - the one that optimally balances low code complexity and simplicity with meeting user requirements and goals optimally in production (even unstated ones). If the choice is non-obvious, discuss with the user before making a choice.
 - Build up a thorough and clear understanding of the repo before making any changes. Read files extensively whenever needed.
 - Always write precise, concise, efficient code that effectively fulfills requirements.
 - Use libraries/imports where useful over extensive custom code.
 - Modularize code into manageable parts with separation of responsibilities. One clear purpose for each function.
-- Use a simple logging approach. Only log critical errors, a few important checkpoints and progress updates for long running loops (both sync and async) using tqdm.
 - Keep in mind project functionality in both local and cloud (deployed environments). Allow easy switching where possible.
-- If any long-running terminal commands need to be executed, don't do them yourself pass them onto me. 
+
+- DO NOT run pnpm dev yourself to run the local server, its already running with hmr. Only instruct me when the dev server needs to be restarted.
+- DO NOT correct linting errors or even check for them. Will be handled separately.
+- DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
+- STRICTLY use the built in File edit tool to make changes.
+
+### Nuxt usage
+
+- Use `useFetch` / `useAsyncData` for initial page data. Use `$fetch` for user-triggered actions, mutations, and client-only refreshes.
+- Use `NuxtLink` or Nuxt UI `to="..."` props for normal internal navigation. Use `navigateTo()` only for imperative navigation, redirects, or middleware.
+- Avoid hydration mismatches: do not put `window`, `document`, `localStorage`, `navigator`, random values, current-time values, or layout measurement directly in SSR render paths.
+- Move browser-only setup and DOM-dependent side effects into `onMounted`. Do not create timers or DOM listeners in root setup if they need cleanup.
+- Keep shared state SSR-safe: use `useState` / composables / stores, not module-scope `ref()` singletons.
+- Prefer composables and utilities over app plugins unless the concern is truly app-wide infrastructure.
+- Keep `definePageMeta` pure and static. Use route middleware or `validate` for route-level guards and checks.
+- Lazy-load non-critical UI and keep first render paths focused; do not load heavy secondary UI in the initial route payload unless it is needed immediately.
 
 -----
 
 ### Styling
 
-- Design tokens live in `app/assets/css/main.css` `@theme` block only: fonts, colors, radii, spacing values.
+- Design tokens live in `app/assets/css/main.css` `@theme` block only: fonts, colors, radii, spacing values. REUSE existing design tokens from `app/assets/css/main.css` wherever possible. Create new tokens there when a needed value does not already exist.
+- Prefer Tailwind utility classes where they are sufficient and clear.
 - Global component tweaks go in `app.config.ts` under the `ui` key (buttons, cards, tab switch, alerts).
 - For one-off component adjustments, set the `ui` prop directly or extend a slot class rather than adding new CSS.
 - Layouts/components should expose props for state (e.g., save indicator, active tab) and rely on Nuxt UI + tokens for appearance.
-- Keep `main.css` for shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Use strictly only when nuxt ui props, in-line component class are not viable.
+- Keep `main.css` for tokens and shell/layout utilities: sticky header container, grid scaffolding, reusable utility classes. Add CSS there only when Nuxt UI props and inline Tailwind classes are not viable.

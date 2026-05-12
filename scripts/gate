@@ -136,12 +136,12 @@ if [[ "$(basename "$ROOT")" =~ ^w[0-9]+$ ]]; then
   fi
 fi
 
-if [[ -n "$SLOT_NAME" && -d "$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME" ]]; then
-  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile/$SLOT_NAME"
-elif [[ -d "$OPS_DIR/auth/pw-mcp-profile/root" ]]; then
-  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile/root"
+if [[ -f "$OPS_DIR/auth/pw-cli-state/root.json" ]]; then
+  STATE_FILE="$OPS_DIR/auth/pw-cli-state/root.json"
+elif [[ -n "$SLOT_NAME" && -f "$OPS_DIR/auth/pw-cli-state/$SLOT_NAME.json" ]]; then
+  STATE_FILE="$OPS_DIR/auth/pw-cli-state/$SLOT_NAME.json"
 else
-  PROFILE_DIR="$OPS_DIR/auth/pw-mcp-profile"
+  STATE_FILE="$OPS_DIR/auth/pw-cli-state/root.json"
 fi
 
 ARTIFACTS_ROOT="$OPS_DIR/artifacts/local"
@@ -158,9 +158,9 @@ fi
 
 echo "== gate: ui-check =="
 echo "BASE_URL=$BASE_URL"
-echo "PROFILE_DIR=$PROFILE_DIR"
+echo "STATE_FILE=$STATE_FILE"
 echo "OUT_DIR=$OUT_DIR"
 
-node tools/ui-check.mjs --base-url "$BASE_URL" --profile-dir "$PROFILE_DIR" --out-dir "$OUT_DIR" $HEADED_ARG
+node tools/ui-check.mjs --base-url "$BASE_URL" --state-file "$STATE_FILE" --out-dir "$OUT_DIR" $HEADED_ARG
 
 echo "OK: gate passed (with ui-check)"

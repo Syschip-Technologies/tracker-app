@@ -12,7 +12,8 @@ import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import {
   buildStoryRibbonModel,
   type StoryRibbonCollapseZone,
-  type StoryRibbonDateAnchor
+  type StoryRibbonDateAnchor,
+  type StoryRibbonPhaseStartAnchor
 } from '~~/lib/domain/storySpineRouting';
 
 type TimelineEntry =
@@ -54,6 +55,17 @@ type SectionLayout = {
   isExpanded: boolean;
 };
 
+type PhaseStartMarkerLayout = {
+  phase: StoryPhase;
+  anchor: StoryRibbonPhaseStartAnchor;
+  side: 'left' | 'right';
+  sectionLabel: string;
+  cardLeft: number;
+  cardTop: number;
+  connectorLeft: number;
+  connectorWidth: number;
+};
+
 const props = defineProps<{
   birthDate: string;
   timeZone: string | null;
@@ -83,6 +95,12 @@ const MIN_SECTION_BODY_HEIGHT = 168;
 const COLLAPSED_SECTION_BODY_HEIGHT = 30;
 const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
+const SECTION_RAIL_WIDTH_PX = 138;
+const SECTION_RAIL_GAP_PX = 22;
+const PHASE_MARKER_WIDTH_PX = 196;
+const PHASE_MARKER_HEIGHT_PX = 58;
+const PHASE_MARKER_GAP_PX = 16;
+const PHASE_MARKER_STACK_STEP_PX = 30;
 const colorFallbackByKey: Record<string, string> = {
   blue: '#3b82f6',
   rose: '#f43f5e',
@@ -91,6 +109,7 @@ const colorFallbackByKey: Record<string, string> = {
   violet: '#8b5cf6',
   neutral: '#64748b'
 };
+const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const sectionElementByKey = new Map<string, HTMLElement>();
 const quickNavOpen = ref(false);
@@ -370,7 +389,7 @@ const eventCardStaggerPx = (eventId: string) => {
   return 14;
 };
 const eventCardTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
-  const base = entry.phaseStarts.length ? 56 : 22;
+  const base = entry.phaseStarts.length ? 36 : 22;
   return base + eventCardStaggerPx(entry.event.id);
 };
 const eventConnectorTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => eventCardTopPx(entry) + 86;
@@ -395,14 +414,71 @@ const eventConnectorStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) =
     width: `${gap}px`
   };
 };
-const phaseStartChipSide = (phaseId: string) => ((phaseStartRankById.value.get(phaseId) ?? 0) % 2 === 0 ? 'left' : 'right');
-const phaseStartChipStyle = (phaseId: string, index: number) => {
-  const side = phaseStartChipSide(phaseId);
-  return {
-    left: side === 'left' ? `${centerlineX.value - 28}px` : `${centerlineX.value + 28}px`,
-    top: `${8 + (index * 34)}px`,
-    transform: side === 'left' ? 'translateX(-100%)' : undefined
-  };
+const markerHoveredPhaseId = ref<string | null>(null);
+const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? props.hoveredPhaseId);
+const phaseStartAnchorById = computed(() => {
+  return new Map(ribbonModel.value.phaseStartAnchors.map((anchor) => [anchor.phaseId, anchor]));
+});
+const leftRailInsetPx = computed(() => 18);
+const phaseMarkerMinLeftPx = computed(() => leftRailInsetPx.value + SECTION_RAIL_WIDTH_PX + SECTION_RAIL_GAP_PX);
+const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
+  const layouts: PhaseStartMarkerLayout[] = [];
+  const rightLimit = Math.max(phaseMarkerMinLeftPx.value, canvasWidth.value - PHASE_MARKER_WIDTH_PX - 16);
+
+  expandedEntries.value.forEach((entry) => {
+    if (!entry.phaseStarts.length) return;
+    const sideCounts = { left: 0, right: 0 };
+    const orderedPhases = [...entry.phaseStarts].sort((left, right) => {
+      const leftAnchor = phaseStartAnchorById.value.get(left.id);
+      const rightAnchor = phaseStartAnchorById.value.get(right.id);
+      if (leftAnchor && rightAnchor && Math.abs(leftAnchor.x - rightAnchor.x) > 0.01) return leftAnchor.x - rightAnchor.x;
+      return (phaseStartRankById.value.get(left.id) ?? 0) - (phaseStartRankById.value.get(right.id) ?? 0);
+    });
+
+    orderedPhases.forEach((phase) => {
+      const anchor = phaseStartAnchorById.value.get(phase.id);
+      if (!anchor) return;
+      const side = anchor.x <= centerlineX.value ? 'left' : 'right';
+      const offsetIndex = sideCounts[side];
+      sideCounts[side] += 1;
+      const stackOffset = offsetIndex * PHASE_MARKER_STACK_STEP_PX;
+
+      const rawCardLeft = side === 'left'
+        ? anchor.x - PHASE_MARKER_GAP_PX - PHASE_MARKER_WIDTH_PX - stackOffset
+        : anchor.x + PHASE_MARKER_GAP_PX + stackOffset;
+      const cardLeft = clampNumber(rawCardLeft, phaseMarkerMinLeftPx.value, rightLimit);
+      const cardTop = clampNumber(
+        anchor.y - (PHASE_MARKER_HEIGHT_PX / 2),
+        8,
+        Math.max(8, canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8)
+      );
+      const connectorLeft = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : anchor.x;
+      const connectorRight = side === 'left' ? anchor.x : cardLeft;
+      const connectorWidth = Math.max(12, Math.abs(connectorRight - connectorLeft));
+
+      layouts.push({
+        phase,
+        anchor,
+        side,
+        sectionLabel: entry.sectionLabel,
+        cardLeft,
+        cardTop,
+        connectorLeft: Math.min(connectorLeft, connectorRight),
+        connectorWidth
+      });
+    });
+  });
+
+  return layouts;
+});
+const setMarkerHover = (phaseId: string | null) => {
+  markerHoveredPhaseId.value = phaseId;
+  emit('hover-phase', phaseId);
+  if (!phaseId) phaseTooltip.value = null;
+};
+const sectionSpanLabel = (layout: SectionLayout) => {
+  if (layout.section.startYear === layout.section.endYear) return `${layout.section.startYear}`;
+  return `${layout.section.startYear}\u2013${layout.section.endYear}`;
 };
 
 const setSectionRef = (key: string, el: Element | null) => {
@@ -523,15 +599,24 @@ const baseRailD = computed(() => {
       >
         <button
           type="button"
-          class="group flex w-full items-center gap-4 px-2 py-3 text-left"
+          class="group flex w-full items-center gap-6 px-2 py-2 text-left"
           @click="toggleSection(layout.section.key)"
         >
-          <div class="h-px flex-1 bg-white/8" />
-          <div class="inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/4 px-4 py-1.5">
-            <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="h-3.5 w-3.5 text-muted" />
-            <span class="text-[11px] font-semibold uppercase tracking-[0.24em] text-muted">{{ layout.section.label }}</span>
+          <div class="flex w-[138px] shrink-0 items-center gap-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_94%,black)] text-muted shadow-[0_14px_32px_rgba(0,0,0,0.16)] transition-colors group-hover:text-default">
+              <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="h-4 w-4" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold uppercase tracking-[0.28em] text-muted">{{ layout.section.label }}</div>
+              <div class="mt-1 text-[11px] text-muted/75">{{ sectionSpanLabel(layout) }}</div>
+            </div>
           </div>
-          <div class="h-px flex-1 bg-white/8" />
+          <div class="flex min-w-0 flex-1 items-center gap-3">
+            <div class="h-px flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,white_10%,transparent),transparent)]" />
+            <div class="text-[10px] font-medium uppercase tracking-[0.22em] text-muted/70">
+              {{ layout.isExpanded ? 'Collapse' : 'Expand' }}
+            </div>
+          </div>
         </button>
 
         <div v-if="layout.isExpanded" class="mt-1">
@@ -545,35 +630,6 @@ const baseRailD = computed(() => {
               minHeight: `${entry.height}px`
             }"
           >
-            <div
-              v-if="entry.phaseStarts.length"
-              class="pointer-events-none absolute inset-x-0 top-0 z-30"
-            >
-              <div class="relative h-[72px]">
-                <button
-                  v-for="(phase, phaseIndex) in entry.phaseStarts"
-                  :key="`tag-${phase.id}`"
-                  type="button"
-                  class="pointer-events-auto absolute inline-flex items-center gap-2 rounded-full border border-white/8 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-default shadow-[0_16px_36px_rgba(0,0,0,0.18)]"
-                  :style="[
-                    phaseStartChipStyle(phase.id, phaseIndex),
-                    { backgroundColor: `color-mix(in_srgb, ${phaseColor(phase.colorKey)} 14%, color-mix(in_srgb,var(--ui-bg)_90%,black))` }
-                  ]"
-                  @click="emit('edit-phase', phase.id)"
-                >
-                  <span
-                    v-if="phaseStartChipSide(phase.id) === 'right'"
-                    class="h-px w-5 bg-[color-mix(in_srgb,white_18%,transparent)]"
-                  />
-                  Phase Start: {{ phase.title }}
-                  <span
-                    v-if="phaseStartChipSide(phase.id) === 'left'"
-                    class="h-px w-5 bg-[color-mix(in_srgb,white_18%,transparent)]"
-                  />
-                </button>
-              </div>
-            </div>
-
             <template v-if="entry.kind === 'event'">
               <div
                 class="pointer-events-none absolute h-px bg-[color-mix(in_srgb,white_18%,transparent)]"
@@ -664,6 +720,62 @@ const baseRailD = computed(() => {
       </div>
     </div>
 
+    <div class="pointer-events-none absolute inset-0 z-30">
+      <template v-for="marker in phaseStartMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
+        <div
+          class="absolute border-t border-dashed transition-colors duration-150"
+          :class="highlightedPhaseId === marker.phase.id ? 'border-white/55' : 'border-white/20'"
+          :style="{
+            left: `${marker.connectorLeft}px`,
+            top: `${marker.anchor.y}px`,
+            width: `${marker.connectorWidth}px`
+          }"
+        />
+        <div
+          class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-all duration-150"
+          :class="highlightedPhaseId === marker.phase.id ? 'border-white/70 shadow-[0_0_0_6px_color-mix(in_srgb,white_10%,transparent)]' : 'border-white/18'"
+          :style="{
+            left: `${marker.anchor.x}px`,
+            top: `${marker.anchor.y}px`,
+            backgroundColor: phaseColor(marker.phase.colorKey)
+          }"
+        />
+        <button
+          type="button"
+          class="pointer-events-auto absolute rounded-[18px] border px-3 py-2 text-left transition-all duration-150"
+          :class="highlightedPhaseId === marker.phase.id
+            ? 'border-white/18 bg-[color-mix(in_srgb,var(--ui-bg)_92%,black)] shadow-[0_22px_52px_rgba(0,0,0,0.26)]'
+            : 'border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_96%,black)] shadow-[0_14px_36px_rgba(0,0,0,0.18)]'"
+          :style="{
+            left: `${marker.cardLeft}px`,
+            top: `${marker.cardTop}px`,
+            width: `${PHASE_MARKER_WIDTH_PX}px`
+          }"
+          @mouseenter="setMarkerHover(marker.phase.id)"
+          @mouseleave="setMarkerHover(null)"
+          @focus="setMarkerHover(marker.phase.id)"
+          @blur="setMarkerHover(null)"
+          @click="emit('edit-phase', marker.phase.id)"
+        >
+          <div class="flex items-start gap-3">
+            <div
+              class="mt-0.5 h-9 w-1.5 shrink-0 rounded-full"
+              :style="{ backgroundColor: phaseColor(marker.phase.colorKey) }"
+            />
+            <div class="min-w-0">
+              <div class="text-[9px] font-semibold uppercase tracking-[0.26em] text-muted/80">Phase Start</div>
+              <div class="mt-1 truncate text-sm font-semibold text-default">{{ marker.phase.title }}</div>
+              <div class="mt-1 flex items-center gap-2 text-[11px] text-muted/80">
+                <span>{{ marker.phase.startDate }}</span>
+                <span class="h-1 w-1 rounded-full bg-white/18" />
+                <span>{{ marker.sectionLabel }}</span>
+              </div>
+            </div>
+          </div>
+        </button>
+      </template>
+    </div>
+
     <svg
       class="pointer-events-none absolute left-0 top-0 z-10 h-full w-full"
       :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(canvasHeight, 1)}`"
@@ -721,7 +833,7 @@ const baseRailD = computed(() => {
         :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
         shape-rendering="geometricPrecision"
         class="transition-opacity duration-150"
-        :class="hoveredPhaseId && hoveredPhaseId !== path.phaseId ? 'opacity-50' : 'opacity-100'"
+        :class="highlightedPhaseId && highlightedPhaseId !== path.phaseId ? 'opacity-50' : 'opacity-100'"
       />
       <path
         v-for="path in ribbonModel.hitPaths"
