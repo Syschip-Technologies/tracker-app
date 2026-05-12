@@ -117,6 +117,7 @@ const PHASE_MARKER_BALANCE_ZONE_PX = 18;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
 const PHASE_MARKER_EVENT_CLEARANCE_PX = 18;
+const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const colorFallbackByKey: Record<string, string> = {
   blue: '#3b82f6',
@@ -526,6 +527,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const markerGroups = new Map<string, Array<{
     phase: StoryPhase;
     anchor: StoryRibbonPhaseStartAnchor;
+    sectionKey: string;
     sectionLabel: string;
   }>>();
   const eventExclusionRects = eventCardLayouts.value.map((layout) => ({
@@ -544,7 +546,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       const anchor = phaseStartAnchorById.value.get(phase.id);
       if (!anchor) return;
       if (group.some((item) => item.phase.id === phase.id)) return;
-      group.push({ phase, anchor, sectionLabel: entry.sectionLabel });
+      group.push({ phase, anchor, sectionKey: entry.sectionKey, sectionLabel: entry.sectionLabel });
     });
     markerGroups.set(groupKey, group);
   });
@@ -587,9 +589,11 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
 
       sideOrder.forEach((side, sideIndex) => {
         verticalOffsets.forEach((offset, offsetIndex) => {
+          const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
+          const minTop = (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_SECTION_CLEARANCE_PX;
           const cardTop = clampNumber(
             item.anchor.y - (PHASE_MARKER_HEIGHT_PX / 2) + offset,
-            8,
+            minTop,
             Math.max(8, canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8)
           );
           const baseLeft = side === 'left'
@@ -885,16 +889,25 @@ const baseRailD = computed(() => {
             stroke-linecap="round"
             stroke-linejoin="round"
             class="transition-colors duration-150"
-            :style="{ stroke: 'color-mix(in srgb, var(--story-divider) 86%, transparent)' }"
+            :style="{ stroke: 'color-mix(in srgb, var(--story-divider) 68%, var(--ui-text-toned) 32%)' }"
             :d="layout.connectorPath"
           />
         </template>
       </svg>
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
         <div
-          class="pointer-events-none absolute z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--story-event-card-bg)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--ui-bg)_94%,transparent),0_0_0_1px_color-mix(in_srgb,var(--story-divider)_46%,transparent)]"
-          :style="{ left: `${centerlineX}px`, top: `${layout.connectorY}px` }"
-        />
+          class="pointer-events-none absolute z-20 flex h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-bg)_92%,transparent)]"
+          :style="{
+            left: `${centerlineX}px`,
+            top: `${layout.connectorY}px`,
+            borderColor: 'color-mix(in srgb, var(--ui-text-toned) 48%, var(--ui-border) 52%)'
+          }"
+        >
+          <span
+            class="h-1 w-1 rounded-full"
+            :style="{ backgroundColor: 'color-mix(in srgb, var(--ui-text-toned) 62%, var(--ui-border) 38%)' }"
+          />
+        </div>
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el)"
           class="pointer-events-auto absolute overflow-hidden rounded-[16px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
@@ -906,11 +919,6 @@ const baseRailD = computed(() => {
           @mouseenter="monthHoverEnter(layout.entry.event.eventDate)"
           @mouseleave="monthHoverLeave"
         >
-          <div
-            class="pointer-events-none absolute inset-x-0 top-0 h-18 opacity-80"
-            :style="{ background: `linear-gradient(180deg, color-mix(in srgb, ${phaseColor(eventColorKey(layout.entry))} 10%, transparent), transparent 78%)` }"
-          />
-
           <div class="relative flex flex-col gap-3 px-5 pb-5 pt-4">
             <div class="flex items-center justify-between gap-3">
               <div class="flex min-w-0 items-center gap-3">
@@ -987,25 +995,34 @@ const baseRailD = computed(() => {
             stroke-linejoin="round"
             class="transition-colors duration-150"
             :style="{ stroke: highlightedPhaseId === marker.phase.id
-              ? 'color-mix(in srgb, var(--ui-text-highlighted) 52%, var(--ui-border))'
-              : 'color-mix(in srgb, var(--ui-border) 72%, transparent)' }"
+              ? 'color-mix(in srgb, var(--ui-text-highlighted) 46%, var(--ui-text-toned) 54%)'
+              : 'color-mix(in srgb, var(--story-divider) 68%, var(--ui-text-toned) 32%)' }"
             :d="marker.connectorPath"
           />
         </template>
       </svg>
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
         <div
-          class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-all duration-150"
-          :class="highlightedPhaseId === marker.phase.id ? 'shadow-[0_0_0_6px_color-mix(in_srgb,var(--ui-text-highlighted)_8%,transparent)]' : ''"
+          class="absolute flex h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] transition-all duration-150"
+          :class="highlightedPhaseId === marker.phase.id ? 'shadow-[0_0_0_4px_color-mix(in_srgb,var(--ui-text-highlighted)_8%,transparent),0_0_0_2px_color-mix(in_srgb,var(--ui-bg)_92%,transparent)]' : 'shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-bg)_92%,transparent)]'"
           :style="{
             left: `${marker.anchor.x}px`,
             top: `${marker.anchor.y}px`,
             borderColor: highlightedPhaseId === marker.phase.id
-              ? 'color-mix(in srgb, var(--ui-text-highlighted) 34%, var(--ui-border))'
-              : 'color-mix(in srgb, var(--ui-border) 68%, transparent)',
-            backgroundColor: 'color-mix(in srgb, var(--ui-bg-elevated, var(--ui-bg)) 84%, var(--ui-text-highlighted) 16%)'
+              ? 'color-mix(in srgb, var(--ui-text-highlighted) 44%, var(--ui-text-toned) 56%)'
+              : 'color-mix(in srgb, var(--ui-text-toned) 48%, var(--ui-border) 52%)',
+            backgroundColor: 'transparent'
           }"
-        />
+        >
+          <span
+            class="h-1 w-1 rounded-full"
+            :style="{
+              backgroundColor: highlightedPhaseId === marker.phase.id
+                ? 'color-mix(in srgb, var(--ui-text-highlighted) 58%, var(--ui-text-toned) 42%)'
+                : 'color-mix(in srgb, var(--ui-text-toned) 62%, var(--ui-border) 38%)'
+            }"
+          />
+        </div>
         <button
           type="button"
           class="pointer-events-auto absolute rounded-[16px] border px-3 py-2 text-left transition-all duration-150"
