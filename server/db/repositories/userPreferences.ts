@@ -17,6 +17,28 @@ type PreferencesRow = {
   updatedAt: string;
 };
 
+function parseRawPrefsObject(raw: string | null | undefined): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+function toPersistablePrefsPayload(rawExisting: Record<string, unknown>, knownPrefs: UserPreferences): string {
+  const payload: Record<string, unknown> = {
+    ...rawExisting,
+    ...knownPrefs
+  };
+
+  delete payload.tintJournalCards;
+
+  return JSON.stringify(payload);
+}
+
 function safeParsePrefs(raw: string | null | undefined): UserPreferences {
   if (!raw) return { ...DEFAULT_PREFERENCES };
   try {
@@ -60,17 +82,26 @@ export async function upsertUserPreferences(
   updatedAt: string;
 }> {
   const parsedPatch = userPreferencesPatchSchema.parse(patch ?? {});
-  const existing = await fetchUserPreferences(userId);
+  const db = getDb();
+  const row = await db
+    .select()
+    .from(userPreferencesTable)
+    .where(eq(userPreferencesTable.userId, userId))
+    .get() as PreferencesRow | undefined;
+
+  const rawExisting = parseRawPrefsObject(row?.prefs);
+  const existingPrefs = row
+    ? safeParsePrefs(row.prefs)
+    : { ...DEFAULT_PREFERENCES };
 
   const merged = userPreferencesSchema.parse({
-    ...existing.prefs,
+    ...existingPrefs,
     ...parsedPatch
   });
 
   const updatedAt = nowIso();
-  const payload = JSON.stringify(merged);
+  const payload = toPersistablePrefsPayload(rawExisting, merged);
 
-  const db = getDb();
   await db
     .insert(userPreferencesTable)
     .values({
