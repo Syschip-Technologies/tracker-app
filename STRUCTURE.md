@@ -111,8 +111,8 @@ This is a **small, high‑leverage map** of where things live. Read it **once at
   - Optional quick UI check: `pnpm -s gate T#### --ui-check --base-url http://127.0.0.1:31XX` → `tools/ui-check.mjs`
 - Playwright CLI auth/session helpers:
   - Per-slot persistent profiles: `_ops/auth/pw-cli-profile/w1..w5` (root profile: `_ops/auth/pw-cli-profile/root`)
-  - Shared auth snapshot: `_ops/auth/pw-cli-state/root.json`
-  - Auth sync helper: `./scripts/agent pw-auth`
+  - Parallel authenticated windows are profile-isolated; log in once per target with `./scripts/agent pw-login <root|wN>`
+  - Auth/profile repair helper: `./scripts/agent pw-reset <root|wN>`
   - Headed slot launcher: `./scripts/agent pw-open <root|wN>`
   - Short session wrapper: `./scripts/agent pw <root|wN> <playwright-cli command...>`
 

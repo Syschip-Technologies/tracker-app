@@ -5,9 +5,6 @@ SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="${REPO_ROOT:-$SCRIPT_ROOT}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 PROFILE_ROOT="$OPS_DIR/auth/pw-cli-profile"
-STATE_ROOT="$OPS_DIR/auth/pw-cli-state"
-ROOT_PROFILE="$PROFILE_ROOT/root"
-ROOT_STATE="$STATE_ROOT/root.json"
 DEFAULT_PATH="/app"
 SLOTS=(w1 w2 w3 w4 w5)
 
@@ -26,8 +23,8 @@ Examples:
 
 Behavior:
   - Reuses the existing named session when it is already running
-  - Otherwise opens a headed persistent Playwright CLI browser for the target
-  - Slot sessions load auth from $ROOT_STATE when that snapshot exists
+  - Otherwise opens a headed persistent Playwright CLI browser for the target profile
+  - Each target keeps its own auth state in its own persistent profile
 EOF
 }
 
@@ -49,25 +46,12 @@ profile_dir() {
 }
 
 ensure_dirs() {
-  mkdir -p "$PROFILE_ROOT" "$STATE_ROOT" >/dev/null 2>&1 || true
-  mkdir -p "$ROOT_PROFILE" >/dev/null 2>&1 || true
+  mkdir -p "$PROFILE_ROOT" >/dev/null 2>&1 || true
+  mkdir -p "$PROFILE_ROOT/root" >/dev/null 2>&1 || true
   local slot
   for slot in "${SLOTS[@]}"; do
     mkdir -p "$(profile_dir "$slot")" >/dev/null 2>&1 || true
   done
-}
-
-ensure_auth_snapshot() {
-  if [[ -f "$ROOT_STATE" ]]; then
-    return 0
-  fi
-
-  if [[ -f "$ROOT_PROFILE/Local State" || -d "$ROOT_PROFILE/Default" || -d "$ROOT_PROFILE/Profile 1" ]]; then
-    bash "$REPO_ROOT/scripts/pw-auth" --sync-only >/dev/null
-    return 0
-  fi
-
-  return 1
 }
 
 build_url() {
@@ -92,6 +76,89 @@ session_is_running() {
   playwright-cli -s="$session" tab-list >/dev/null 2>&1
 }
 
+browser_names_for_profile() {
+  local profile_path="$1"
+  playwright-cli list --json 2>/dev/null | node -e '
+    let input = "";
+    process.stdin.on("data", chunk => input += chunk);
+    process.stdin.on("end", () => {
+      const profile = process.argv[1];
+      try {
+        const parsed = JSON.parse(input || "{}");
+        for (const browser of parsed.browsers || []) {
+          if ((browser.userDataDir || "") === profile && browser.name) {
+            console.log(browser.name);
+          }
+        }
+      } catch {}
+    });
+  ' "$profile_path"
+}
+
+profile_process_ids() {
+  local profile_path="$1"
+  pgrep -af -- "$profile_path" 2>/dev/null | grep -E 'chrome|chromium|msedge|playwright' | awk '{print $1}' || true
+}
+
+remove_profile_lockfiles() {
+  local profile_path="$1"
+  rm -f \
+    "$profile_path/SingletonCookie" \
+    "$profile_path/SingletonLock" \
+    "$profile_path/SingletonSocket" >/dev/null 2>&1 || true
+}
+
+kill_profile_processes() {
+  local profile_path="$1"
+  local pids
+  pids="$(profile_process_ids "$profile_path" | tr '\n' ' ')"
+  [[ -n "${pids// }" ]] || return 0
+
+  kill $pids >/dev/null 2>&1 || true
+  sleep 0.4 || true
+
+  pids="$(profile_process_ids "$profile_path" | tr '\n' ' ')"
+  [[ -n "${pids// }" ]] || return 0
+
+  kill -9 $pids >/dev/null 2>&1 || true
+  sleep 0.2 || true
+}
+
+recover_locked_profile() {
+  local target="$1"
+  local profile_path="$2"
+  local browser_name
+
+  playwright-cli -s="$target" close >/dev/null 2>&1 || true
+
+  while IFS= read -r browser_name; do
+    [[ -n "$browser_name" ]] || continue
+    playwright-cli -s="$browser_name" close >/dev/null 2>&1 || true
+  done < <(browser_names_for_profile "$profile_path")
+
+  kill_profile_processes "$profile_path"
+  remove_profile_lockfiles "$profile_path"
+}
+
+open_browser() {
+  local target="$1"
+  local profile_path="$2"
+  local output
+
+  if output="$(playwright-cli -s="$target" open about:blank --headed --persistent --profile="$profile_path" 2>&1)"; then
+    return 0
+  fi
+
+  if grep -qiE 'already in use|profile.*in use|lock' <<<"$output"; then
+    recover_locked_profile "$target" "$profile_path"
+    playwright-cli -s="$target" open about:blank --headed --persistent --profile="$profile_path" >/dev/null
+    return 0
+  fi
+
+  printf '%s\n' "$output" >&2
+  return 1
+}
+
 main() {
   need playwright-cli
 
@@ -112,23 +179,13 @@ main() {
   url="$(build_url "$base_url" "$path_arg")"
 
   if session_is_running "$target"; then
-    if [[ "$target" != "root" ]]; then
-      ensure_auth_snapshot && playwright-cli -s="$target" state-load "$ROOT_STATE" >/dev/null 2>&1 || true
-    fi
     playwright-cli -s="$target" goto "$url" >/dev/null
     playwright-cli -s="$target" resize 1536 768 >/dev/null 2>&1 || true
     echo "Reused Playwright CLI session '$target' at $url"
     exit 0
   fi
 
-  playwright-cli -s="$target" open about:blank --headed --persistent --profile="$profile_path" >/dev/null
-  if [[ "$target" != "root" ]]; then
-    if ensure_auth_snapshot; then
-      playwright-cli -s="$target" state-load "$ROOT_STATE" >/dev/null 2>&1 || true
-    else
-      echo "WARN: No shared auth snapshot found. Run ./scripts/agent pw-auth --login if this slot should open authenticated." >&2
-    fi
-  fi
+  open_browser "$target" "$profile_path"
   playwright-cli -s="$target" goto "$url" >/dev/null
   playwright-cli -s="$target" resize 1536 768 >/dev/null 2>&1 || true
 
