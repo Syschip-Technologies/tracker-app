@@ -567,17 +567,21 @@
   --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --story-month-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-right-panel-bg: var(--app-sidebar-shell-frost-bg);
-  --story-event-card-bg: color-mix(in srgb, white 82%, var(--ui-bg-elevated) 18%);
-  --story-event-card-border: color-mix(in srgb, var(--ui-border) 24%, transparent);
+  --story-event-card-bg: color-mix(in srgb, var(--light-palette-50) 78%, white 22%);
+  --story-event-card-border: transparent;
   --story-event-card-muted: color-mix(in srgb, var(--ui-text-muted) 88%, var(--ui-text) 12%);
   --story-event-card-kicker: color-mix(in srgb, var(--ui-text-muted) 78%, var(--ui-text) 22%);
-  --story-event-card-media-bg: color-mix(in srgb, white 62%, var(--ui-bg-muted) 38%);
-  --story-event-card-media-ring: color-mix(in srgb, var(--ui-border) 18%, transparent);
-  --story-event-card-action-bg: color-mix(in srgb, white 78%, var(--ui-bg) 22%);
-  --story-event-card-action-border: color-mix(in srgb, var(--ui-border) 24%, transparent);
-  --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 8%, white 92%);
+  --story-event-card-media-bg: color-mix(in srgb, var(--light-palette-100) 46%, white 54%);
+  --story-event-card-media-ring: transparent;
+  --story-event-card-action-bg: color-mix(in srgb, white 72%, var(--light-palette-100) 28%);
+  --story-event-card-action-border: transparent;
+  --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 10%, white 90%);
   --story-event-card-overlay: color-mix(in srgb, white 18%, transparent);
-  --story-event-card-shadow: 0 22px 44px -30px rgb(15 23 42 / 0.14), 0 10px 20px -16px rgb(15 23 42 / 0.08);
+  --story-event-card-shadow:
+    0 26px 56px -34px rgb(15 23 42 / 0.16),
+    0 14px 24px -18px rgb(15 23 42 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.72),
+    inset 0 -1px 0 rgb(15 23 42 / 0.04);
 
   /* Journal badge tokens (dark) */
   --journal-amber-badge: rgb(255 137 4 / 0.8); /* orange-500 */
@@ -599,17 +603,21 @@
   --app-scrollbar-track: color-mix(in srgb, var(--ui-border) 22%, var(--ui-bg));
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
-  --story-event-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 90%, black 10%);
-  --story-event-card-border: color-mix(in srgb, var(--ui-border) 18%, transparent);
+  --story-event-card-bg: color-mix(in srgb, var(--ui-bg-elevated) 82%, black 18%);
+  --story-event-card-border: transparent;
   --story-event-card-muted: color-mix(in srgb, var(--ui-text-muted) 78%, var(--ui-text) 22%);
   --story-event-card-kicker: color-mix(in srgb, var(--ui-text-muted) 92%, white 8%);
   --story-event-card-media-bg: color-mix(in srgb, var(--ui-bg-muted) 88%, var(--ui-bg) 12%);
-  --story-event-card-media-ring: color-mix(in srgb, var(--ui-border) 12%, transparent);
+  --story-event-card-media-ring: transparent;
   --story-event-card-action-bg: color-mix(in srgb, var(--ui-bg) 74%, transparent);
-  --story-event-card-action-border: color-mix(in srgb, var(--ui-border) 30%, transparent);
+  --story-event-card-action-border: transparent;
   --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-bg));
   --story-event-card-overlay: color-mix(in srgb, var(--ui-bg) 82%, transparent);
-  --story-event-card-shadow: 0 28px 58px -34px rgb(0 0 0 / 0.42), 0 14px 26px -20px rgb(0 0 0 / 0.24);
+  --story-event-card-shadow:
+    0 28px 58px -34px rgb(0 0 0 / 0.42),
+    0 14px 26px -20px rgb(0 0 0 / 0.24),
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    inset 0 -1px 0 rgb(0 0 0 / 0.22);
 }
 
 /* ==========================================================================
