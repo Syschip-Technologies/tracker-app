@@ -72,6 +72,7 @@ You are expected to use these MCP tools liberally and as an when needed to get t
 - Keep in mind project functionality in both local and cloud (deployed environments). Allow easy switching where possible.
 
 - DO NOT run pnpm dev yourself to run the local server, its already running with hmr. Only instruct me when the dev server needs to be restarted.
+- In the dev/root checkout, do not run `pnpm -s typecheck` unless the user explicitly asks for it.
 - DO NOT correct linting errors or even check for them. Will be handled separately.
 - DO NOT git add files or check git status at the end of the turn, our ./agent-commit.sh handles atomic commits.
 - STRICTLY use the built in File edit tool to make changes.

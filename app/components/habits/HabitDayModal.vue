@@ -109,7 +109,7 @@ const isTimePartsFormat = computed(() => {
   return fmt === 'hh:mm:ss' || fmt === 'hh:mm' || fmt === 'mm:ss';
 });
 
-const { map: entriesMap, upsertLocal } = useHabitEntries();
+const { map: entriesMap, upsertLocal, removeLocal } = useHabitEntries();
 const { noteEntry: noteChartEntry } = useHabitChartCache();
 
 const oncePerDayStatus = ref<'done' | 'not-done'>('not-done');
@@ -506,6 +506,64 @@ async function confirm() {
     }
   }
 
+  const shouldClearEntry =
+    !isOncePerDay.value
+    && (
+      (trackingMode.value === 'boolean' && (basePayload.valueCount ?? 0) <= 0)
+      || (
+        trackingMode.value === 'measured'
+        && (
+          (
+            config.measured?.category === 'count'
+            && (basePayload.valueCount ?? 0) <= 0
+          )
+          || (
+            config.measured?.category !== 'count'
+            && (basePayload.valueNumber ?? 0) <= 0
+          )
+        )
+      )
+    );
+
+  const optimisticEntryId = `${habitId}:${dateKey}`;
+  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
+  const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  const key = `${habitId}:${dateKey}`;
+  saveTokens.set(key, token);
+
+  if (shouldClearEntry) {
+    if (existing) {
+      removeLocal(habitId, dateKey);
+      noteChartEntry(habitId, dateKey);
+      emit('optimistic');
+    }
+
+    showAnimation.value = false;
+    emit('update:open', false);
+    saving.value = false;
+
+    void (async () => {
+      try {
+        if (hasPersistedExisting && existing) {
+          await $fetch(`/api/habits/${habitId}/entries/${existing.id}`, { method: 'DELETE' });
+        }
+        if (saveTokens.get(key) !== token) return;
+        emit('saved');
+      } catch (err) {
+        if (saveTokens.get(key) !== token) return;
+        if (existing) {
+          upsertLocal(existing);
+          emit('optimistic');
+        }
+        console.error('[HabitDayModal] failed to clear empty entry', err);
+        toast?.add?.({ title: 'Save failed', description: 'Could not clear this day. Your previous entry was restored.', color: 'error' });
+      } finally {
+        if (saveTokens.get(key) === token) saveTokens.delete(key);
+      }
+    })();
+    return;
+  }
+
   // Build an optimistic entry for immediate UI feedback.
   const optimistic: HabitEntry = {
     id: existing?.id ?? `${habitId}:${dateKey}`,
@@ -521,12 +579,6 @@ async function confirm() {
 
   // Track the latest mutation for this habit/day to avoid stale rollback
   // clobbering a newer save if the modal is reopened quickly.
-  const token = (globalThis.crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-  const key = `${habitId}:${dateKey}`;
-  const optimisticEntryId = `${habitId}:${dateKey}`;
-  const hasPersistedExisting = Boolean(existing?.id && existing.id !== optimisticEntryId);
-  saveTokens.set(key, token);
-
   upsertLocal(optimistic);
   noteChartEntry(habitId, dateKey);
   emit('optimistic');
