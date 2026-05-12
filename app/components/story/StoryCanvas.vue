@@ -321,8 +321,13 @@ const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(pha
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
-const eventCardGapPx = computed(() => Math.max(34, Math.min(62, Math.round(canvasWidth.value * 0.038))));
-const eventCardWidthPx = computed(() => Math.max(312, Math.min(560, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 44))));
+const SECTION_LABEL_TEXT_START_PX = 44;
+const eventCardGapPx = computed(() => Math.max(22, Math.min(38, Math.round(canvasWidth.value * 0.026))));
+const eventCardWidthPx = computed(() => Math.max(360, Math.min(672, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 12))));
+const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
+const eventCardElementById = new Map<string, HTMLElement>();
+const eventCardHeightById = shallowReactive<Record<string, number>>({});
+let eventCardResizeObserver: ResizeObserver | null = null;
 
 const sectionAnchorBand = (layout: SectionLayout) => {
   const edgeInset = layout.isExpanded
@@ -387,10 +392,23 @@ onMounted(() => {
   updateCanvasMetrics();
   if (!import.meta.client || typeof ResizeObserver === 'undefined') return;
   const el = canvasEl.value;
-  if (!el) return;
-  const observer = new ResizeObserver(() => updateCanvasMetrics());
-  observer.observe(el);
-  onBeforeUnmount(() => observer.disconnect());
+  if (el) {
+    const observer = new ResizeObserver(() => updateCanvasMetrics());
+    observer.observe(el);
+    onBeforeUnmount(() => observer.disconnect());
+  }
+
+  eventCardResizeObserver = new ResizeObserver((entries) => {
+    entries.forEach((entry) => {
+      const target = entry.target as HTMLElement;
+      const eventId = target.dataset.storyEventId;
+      if (!eventId) return;
+      eventCardHeightById[eventId] = Math.ceil(entry.contentRect.height);
+    });
+  });
+
+  eventCardElementById.forEach((cardEl) => eventCardResizeObserver?.observe(cardEl));
+  onBeforeUnmount(() => eventCardResizeObserver?.disconnect());
 });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
@@ -405,27 +423,50 @@ const eventCardTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const base = entry.phaseStarts.length ? 36 : 22;
   return base + eventCardStaggerPx(entry.event.id);
 };
-const eventConnectorTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => eventCardTopPx(entry) + 86;
-const eventCardStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
+const eventCardLeftPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const width = eventCardWidthPx.value;
   const gap = eventCardGapPx.value;
-  const left = eventCardSide(entry.event.id) === 'left'
-    ? Math.max(leftRailInsetPx.value + SECTION_RAIL_WIDTH_PX + 14, centerlineX.value - gap - width)
-    : centerlineX.value + gap;
+  if (eventCardSide(entry.event.id) === 'left') {
+    return Math.max(eventCardMinLeftPx.value, centerlineX.value - gap - width);
+  }
+  return centerlineX.value + gap;
+};
+const eventCardStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
+  const width = eventCardWidthPx.value;
   return {
-    left: `${left}px`,
+    left: `${eventCardLeftPx(entry)}px`,
     top: `${eventCardTopPx(entry)}px`,
     width: `${width}px`
   };
 };
+const eventCardAnchorY = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
+  const measuredHeight = eventCardHeightById[entry.event.id];
+  const fallbackHeight = 212;
+  return eventCardTopPx(entry) + Math.round((measuredHeight ?? fallbackHeight) / 2);
+};
+const eventConnectorTopPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => eventCardAnchorY(entry);
 const eventConnectorStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const side = eventCardSide(entry.event.id);
-  const gap = eventCardGapPx.value;
+  const cardLeft = eventCardLeftPx(entry);
+  const cardRight = cardLeft + eventCardWidthPx.value;
   return {
-    left: side === 'left' ? `${centerlineX.value - gap}px` : `${centerlineX.value}px`,
+    left: side === 'left' ? `${cardRight}px` : `${centerlineX.value}px`,
     top: `${eventConnectorTopPx(entry)}px`,
-    width: `${gap}px`
+    width: `${side === 'left' ? centerlineX.value - cardRight : cardLeft - centerlineX.value}px`,
+    borderTop: '2px dashed color-mix(in srgb, var(--story-divider) 78%, transparent)'
   };
+};
+const setEventCardRef = (eventId: string, el: Element | null) => {
+  const existing = eventCardElementById.get(eventId);
+  if (existing && existing !== el) {
+    eventCardResizeObserver?.unobserve(existing);
+    eventCardElementById.delete(eventId);
+  }
+  if (!(el instanceof HTMLElement)) return;
+  el.dataset.storyEventId = eventId;
+  eventCardElementById.set(eventId, el);
+  eventCardHeightById[eventId] = Math.ceil(el.getBoundingClientRect().height);
+  eventCardResizeObserver?.observe(el);
 };
 const markerHoveredPhaseId = ref<string | null>(null);
 const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? props.hoveredPhaseId);
@@ -522,16 +563,16 @@ const eventPreviewTileClass = (event: StoryEvent, previewIndex: number) => {
   const caseKey = eventCardCase(event);
 
   if (caseKey === 'media-only') {
-    if (visibleCount === 1) return 'aspect-[1.82/1] rounded-[22px]';
-    if (visibleCount === 2) return 'aspect-[0.94/1] rounded-[22px]';
-    if (visibleCount === 3 && previewIndex === 0) return 'col-span-2 aspect-[1.9/1] rounded-[22px]';
-    return 'aspect-square rounded-[20px]';
+    if (visibleCount === 1) return 'aspect-[1.82/1] rounded-[14px]';
+    if (visibleCount === 2) return 'aspect-[0.94/1] rounded-[14px]';
+    if (visibleCount === 3 && previewIndex === 0) return 'col-span-2 aspect-[1.9/1] rounded-[14px]';
+    return 'aspect-square rounded-[12px]';
   }
 
-  if (visibleCount === 1) return 'aspect-[1.9/1] rounded-[22px]';
-  if (visibleCount === 2) return 'aspect-square rounded-[20px]';
-  if (visibleCount === 3 && previewIndex === 2) return 'col-span-2 aspect-[2.05/1] rounded-[20px]';
-  return 'aspect-square rounded-[20px]';
+  if (visibleCount === 1) return 'aspect-[1.9/1] rounded-[14px]';
+  if (visibleCount === 2) return 'aspect-square rounded-[12px]';
+  if (visibleCount === 3 && previewIndex === 2) return 'col-span-2 aspect-[2.05/1] rounded-[12px]';
+  return 'aspect-square rounded-[12px]';
 };
 
 const setSectionRef = (key: string, el: Element | null) => {
@@ -681,30 +722,31 @@ const baseRailD = computed(() => {
           >
             <template v-if="entry.kind === 'event'">
               <div
-                class="pointer-events-none absolute h-px bg-[color-mix(in_srgb,white_18%,transparent)]"
+                class="pointer-events-none absolute h-0 -translate-y-1/2"
                 :style="eventConnectorStyle(entry)"
               />
               <div
-                class="pointer-events-none absolute z-20 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/12 bg-[color-mix(in_srgb,var(--ui-bg)_82%,black)] shadow-[0_0_0_5px_color-mix(in_srgb,var(--ui-bg)_94%,transparent)]"
+                class="pointer-events-none absolute z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[color:var(--story-event-card-bg)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--ui-bg)_94%,transparent),0_0_0_1px_color-mix(in_srgb,var(--story-divider)_46%,transparent)]"
                 :style="{ left: `${centerlineX}px`, top: `${eventConnectorTopPx(entry)}px` }"
               />
               <div
-                class="absolute overflow-hidden rounded-[20px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
+                :ref="(el) => setEventCardRef(entry.event.id, el)"
+                class="absolute overflow-hidden rounded-[16px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
                 :style="eventCardStyle(entry)"
                 @mouseenter="monthHoverEnter(entry.event.eventDate)"
                 @mouseleave="monthHoverLeave"
               >
                 <div
-                  class="pointer-events-none absolute inset-x-0 top-0 h-20 opacity-75"
-                  :style="{ background: `linear-gradient(180deg, color-mix(in srgb, ${phaseColor(eventColorKey(entry))} 9%, transparent), transparent 82%)` }"
+                  class="pointer-events-none absolute inset-x-0 top-0 h-18 opacity-80"
+                  :style="{ background: `linear-gradient(180deg, color-mix(in srgb, ${phaseColor(eventColorKey(entry))} 10%, transparent), transparent 78%)` }"
                 />
 
-                <div class="relative flex flex-col gap-3.5 px-5 pb-5 pt-[18px]">
+                <div class="relative flex flex-col gap-3 px-5 pb-5 pt-4">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
                       <div class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
                       <div
-                        class="truncate text-[11px] font-semibold uppercase tracking-[0.25em]"
+                        class="truncate text-[10px] font-semibold uppercase tracking-[0.24em]"
                         :style="{ color: `color-mix(in srgb, ${phaseColor(eventColorKey(entry))} 58%, var(--story-event-card-kicker))` }"
                       >
                         {{ eventDateLabel(entry.event.eventDate) }}
@@ -714,23 +756,23 @@ const baseRailD = computed(() => {
                     <button
                       type="button"
                       :aria-label="`Edit ${entry.event.title}`"
-                      class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[color:var(--story-event-card-action-border)] bg-[color:var(--story-event-card-action-bg)] text-[color:var(--story-event-card-kicker)] transition-colors hover:bg-[color:var(--story-event-card-action-hover)] hover:text-[color:var(--ui-text-highlighted)]"
+                      class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[color:var(--story-event-card-action-border)] bg-[color:var(--story-event-card-action-bg)] text-[color:var(--story-event-card-kicker)] transition-colors hover:bg-[color:var(--story-event-card-action-hover)] hover:text-[color:var(--ui-text-highlighted)]"
                       @click="emit('edit-event', entry.event.id)"
                     >
-                      <UIcon name="i-lucide-ellipsis" class="h-4 w-4" />
+                      <UIcon name="i-lucide-ellipsis" class="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  <div class="space-y-2">
+                  <div class="space-y-1.5">
                     <button type="button" class="w-full text-left" @click="emit('edit-event', entry.event.id)">
-                      <h3 class="text-[1.32rem] font-semibold leading-[1.08] tracking-[-0.03em] text-[color:var(--ui-text-highlighted)]">
+                      <h3 class="text-[1.18rem] font-semibold leading-[1.06] tracking-[-0.028em] text-[color:var(--ui-text-highlighted)]">
                         {{ entry.event.title }}
                       </h3>
                     </button>
 
                     <p
                       v-if="eventHasDescription(entry.event)"
-                      class="text-[0.93rem] leading-[1.52] text-[color:var(--story-event-card-muted)]"
+                      class="text-[0.9rem] leading-[1.48] text-[color:var(--story-event-card-muted)]"
                     >
                       {{ entry.event.description }}
                     </p>
@@ -738,14 +780,14 @@ const baseRailD = computed(() => {
 
                   <div
                     v-if="entry.event.media.length"
-                    class="grid gap-2.5"
+                    class="grid gap-2"
                     :class="eventPreviewGridClass(entry.event)"
                   >
                     <button
                       v-for="(media, previewIndex) in eventPreviewMedia(entry.event.media)"
                       :key="media.id"
                       type="button"
-                      class="group relative overflow-hidden border border-[color:var(--story-event-card-media-ring)] bg-[color:var(--story-event-card-media-bg)]"
+                      class="group relative overflow-hidden border border-[color:var(--story-event-card-media-ring)] bg-[color:var(--story-event-card-media-bg)] shadow-[0_10px_20px_-16px_rgba(15,23,42,0.18)]"
                       :class="eventPreviewTileClass(entry.event, previewIndex)"
                       @click="openLightbox(entry.event.title, entry.event.media, previewIndex)"
                     >
