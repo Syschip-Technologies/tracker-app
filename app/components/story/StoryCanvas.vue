@@ -302,9 +302,21 @@ const expandedEntries = computed(() => sectionLayouts.value.flatMap((layout) => 
 
 const phaseColor = (colorKey: string | null | undefined) => {
   const safe = (colorKey || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  const fallback = colorFallbackByKey[safe] ?? colorFallbackByKey.violet;
-  return `var(--ui-color-${safe}-500, ${fallback})`;
+  const [family, shadePart] = safe.split('-');
+  const fallback = colorFallbackByKey[family || 'violet'] ?? colorFallbackByKey.violet;
+  const shade = /^\d+$/.test(shadePart || '') ? shadePart : '500';
+  return `var(--ui-color-${family || 'violet'}-${shade}, ${fallback})`;
 };
+const resolvedPhaseColorKeyById = computed(() => ribbonModel.value.phaseDisplayColorKeyById ?? {});
+const phaseDisplayColorKey = (phaseId: string | null | undefined) => {
+  if (!phaseId) return 'violet-500';
+  const resolved = resolvedPhaseColorKeyById.value[phaseId];
+  if (resolved) return resolved;
+  const baseKey = (phaseById.value.get(phaseId)?.colorKey ?? 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (/-\d+$/.test(baseKey)) return baseKey;
+  return `${baseKey}-500`;
+};
+const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(phaseDisplayColorKey(phaseId));
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
@@ -770,7 +782,7 @@ const baseRailD = computed(() => {
           :style="{
             left: `${marker.anchor.x}px`,
             top: `${marker.anchor.y}px`,
-            backgroundColor: phaseColor(marker.phase.colorKey)
+            backgroundColor: phaseDisplayColor(marker.phase.id)
           }"
         />
         <button
@@ -793,7 +805,7 @@ const baseRailD = computed(() => {
           <div class="flex items-start gap-3">
             <div
               class="mt-0.5 h-9 w-1.5 shrink-0 rounded-full"
-              :style="{ backgroundColor: phaseColor(marker.phase.colorKey) }"
+              :style="{ backgroundColor: phaseDisplayColor(marker.phase.id) }"
             />
             <div class="min-w-0">
               <div class="text-[9px] font-semibold uppercase tracking-[0.26em] text-muted/80">Phase Start</div>
@@ -827,12 +839,12 @@ const baseRailD = computed(() => {
         >
           <stop
             offset="0%"
-            :stop-color="phaseColor(phaseById.get(path.phaseId)?.colorKey)"
+            :stop-color="phaseDisplayColor(path.phaseId)"
             :stop-opacity="path.gradient!.startOpacity"
           />
           <stop
             offset="100%"
-            :stop-color="phaseColor(phaseById.get(path.phaseId)?.colorKey)"
+            :stop-color="phaseDisplayColor(path.phaseId)"
             :stop-opacity="path.gradient!.endOpacity"
           />
         </linearGradient>
@@ -857,8 +869,8 @@ const baseRailD = computed(() => {
         v-for="path in ribbonModel.fillPaths"
         :key="path.id"
         :d="path.d"
-        :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseColor(phaseById.get(path.phaseId)?.colorKey)) : 'none'"
-        :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${path.gradient.id})` : phaseColor(phaseById.get(path.phaseId)?.colorKey)) : 'none'"
+        :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
+        :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
         :stroke-width="path.render === 'stroke' ? (path.strokeWidth ?? ribbonModel.bandThickness) : undefined"
         :stroke-linecap="path.render === 'stroke' ? (path.linecap ?? 'round') : undefined"
         :stroke-linejoin="path.render === 'stroke' ? (path.linejoin ?? 'round') : undefined"
