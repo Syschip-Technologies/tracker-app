@@ -26,6 +26,10 @@ const entriesParts = ref<Array<{ hh?: number; mm?: number; ss?: number }>>([{ hh
 const showAnimation = ref(false);
 const today = useTodayKeyState();
 
+function handleCloseAutoFocus(event: Event) {
+  event.preventDefault();
+}
+
 const habitTitle = computed(() => (props.habit?.title || 'Habit').trim() || 'Habit');
 
 const formatTimeValueLong = (value: number, unit?: string | null): string => {
@@ -576,6 +580,7 @@ async function confirm() {
     :dismissible="true"
     :title="habitTitle"
     :description="modalDescription"
+    :content="{ onCloseAutoFocus: handleCloseAutoFocus }"
     :ui="{ overlay: 'z-[80]', content: 'max-w-lg z-[90] border-0 ring-0 shadow-none' }"
     @update:open="emit('update:open', $event)"
   >
