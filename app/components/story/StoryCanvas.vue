@@ -100,6 +100,7 @@ const EVENT_ROW_HEIGHT = 248;
 const EVENT_ROW_PADDING_Y = 24;
 const MARKER_ROW_HEIGHT = 92;
 const SECTION_HEADER_HEIGHT = 60;
+const CANVAS_CONTENT_TOP_PX = 32;
 const ROW_GAP = 32;
 const SECTION_GAP = 30;
 const SECTION_BODY_EDGE_INSET = 18;
@@ -393,7 +394,6 @@ const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(pha
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
-const canvasRenderHeight = ref(0);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
 const SECTION_LABEL_TEXT_START_PX = 44;
 const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
@@ -511,12 +511,13 @@ const updateCanvasMetrics = () => {
   const el = canvasEl.value;
   if (!el) return;
   canvasWidth.value = Math.max(320, Math.floor(el.clientWidth));
-  canvasRenderHeight.value = Math.max(0, Math.ceil(el.clientHeight));
 };
 
-const ribbonSvgHeight = computed(() => {
-  return Math.max(canvasHeight.value, canvasRenderHeight.value || 0);
-});
+const ribbonSvgHeight = computed(() => Math.max(canvasHeight.value, 1));
+const canvasCoordinatePlaneStyle = computed(() => ({
+  top: `${CANVAS_CONTENT_TOP_PX}px`,
+  height: `${ribbonSvgHeight.value}px`
+}));
 
 onMounted(() => {
   updateCanvasMetrics();
@@ -977,7 +978,7 @@ const baseRailD = computed(() => {
       </div>
     </div>
 
-    <div class="pointer-events-none absolute inset-0 z-20">
+    <div class="pointer-events-none absolute left-0 right-0 z-20" :style="canvasCoordinatePlaneStyle">
       <svg class="absolute inset-0 h-full w-full overflow-visible">
         <template v-for="layout in eventCardLayouts" :key="`event-card-path-${layout.entry.event.id}`">
           <path
@@ -1079,7 +1080,7 @@ const baseRailD = computed(() => {
       </template>
     </div>
 
-    <div class="pointer-events-none absolute inset-0 z-30">
+    <div class="pointer-events-none absolute left-0 right-0 z-30" :style="canvasCoordinatePlaneStyle">
       <svg class="absolute inset-0 h-full w-full overflow-visible">
         <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-path-${marker.phase.id}`">
           <path
@@ -1142,11 +1143,14 @@ const baseRailD = computed(() => {
     </div>
 
     <svg
-      class="pointer-events-none absolute left-0 top-0 z-10 w-full overflow-visible"
+      class="pointer-events-none absolute left-0 z-10 w-full overflow-visible"
       :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(ribbonSvgHeight, 1)}`"
       :width="Math.max(canvasWidth, 1)"
       :height="Math.max(ribbonSvgHeight, 1)"
-      :style="{ height: `${Math.max(ribbonSvgHeight, 1)}px` }"
+      :style="{
+        top: `${CANVAS_CONTENT_TOP_PX}px`,
+        height: `${Math.max(ribbonSvgHeight, 1)}px`
+      }"
       preserveAspectRatio="none"
     >
       <defs>
