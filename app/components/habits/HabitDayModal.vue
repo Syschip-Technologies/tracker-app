@@ -308,7 +308,7 @@ const recordedDidText = computed(() => {
 
 watch(() => props.open, (v) => {
   if (v) initDefaults();
-});
+}, { immediate: true });
 
 function initDefaults() {
   showAnimation.value = false;
