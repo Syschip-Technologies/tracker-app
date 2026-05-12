@@ -366,19 +366,27 @@ const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
 
-const sectionAnchorBand = (layout: SectionLayout) => {
-  const edgeInset = layout.isExpanded
+const sectionAnchorBand = (layout: SectionLayout, index: number) => {
+  const previousLayout = sectionLayouts.value[index - 1];
+  const nextLayout = sectionLayouts.value[index + 1];
+  const defaultEdgeInset = layout.isExpanded
     ? SECTION_BODY_EDGE_INSET
     : COLLAPSED_SECTION_EDGE_INSET;
-  const topY = layout.bodyTop + edgeInset;
-  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - edgeInset);
+  const topInset = layout.isExpanded && previousLayout && !previousLayout.isExpanded
+    ? 0
+    : defaultEdgeInset;
+  const bottomInset = layout.isExpanded && nextLayout && !nextLayout.isExpanded
+    ? 0
+    : defaultEdgeInset;
+  const topY = layout.bodyTop + topInset;
+  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - bottomInset);
   return { topY, bottomY };
 };
 
 const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   const anchors: StoryRibbonDateAnchor[] = [];
-  sectionLayouts.value.forEach((layout) => {
-    const { topY, bottomY } = sectionAnchorBand(layout);
+  sectionLayouts.value.forEach((layout, index) => {
+    const { topY, bottomY } = sectionAnchorBand(layout, index);
     anchors.push({
       id: `section-top-${layout.section.key}`,
       dateKey: layout.section.endDate,
@@ -397,7 +405,8 @@ const ribbonCollapseZones = computed<StoryRibbonCollapseZone[]>(() => {
   return sectionLayouts.value
     .filter((layout) => !layout.isExpanded && layout.bodyHeight > 0)
     .map((layout) => {
-      const { topY, bottomY } = sectionAnchorBand(layout);
+      const index = sectionLayouts.value.findIndex((item) => item.section.key === layout.section.key);
+      const { topY, bottomY } = sectionAnchorBand(layout, index);
       return {
         id: `collapse-${layout.section.key}`,
         startY: topY,
