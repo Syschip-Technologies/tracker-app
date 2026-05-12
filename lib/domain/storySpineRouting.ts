@@ -43,12 +43,19 @@ export type StoryRibbonHitPath = {
   strokeWidth: number;
 };
 
+export type StoryRibbonPhaseStartAnchor = {
+  phaseId: string;
+  x: number;
+  y: number;
+};
+
 export type StoryRibbonModel = {
   bandThickness: number;
   routeStartY: number;
   routeEndY: number;
   fillPaths: StoryRibbonFillPath[];
   hitPaths: StoryRibbonHitPath[];
+  phaseStartAnchors: StoryRibbonPhaseStartAnchor[];
 };
 
 type RibbonSlice = {
@@ -1492,7 +1499,8 @@ export function buildStoryRibbonModel(params: {
       routeStartY: 0,
       routeEndY: 0,
       fillPaths: [],
-      hitPaths: []
+      hitPaths: [],
+      phaseStartAnchors: []
     } satisfies StoryRibbonModel;
   }
 
@@ -1739,6 +1747,7 @@ export function buildStoryRibbonModel(params: {
 
   const fillPaths: StoryRibbonFillPath[] = [];
   const hitPaths: StoryRibbonHitPath[] = [];
+  const phaseStartAnchors: StoryRibbonPhaseStartAnchor[] = [];
 
   phases.forEach((phase) => {
     const phaseId = phase.id;
@@ -1791,6 +1800,19 @@ export function buildStoryRibbonModel(params: {
       d,
       strokeWidth: BAND_THICKNESS_PX + 10
     });
+
+    const startPoint = points[points.length - 1]!;
+    const previousPoint = points[points.length - 2] ?? startPoint;
+    const dx = startPoint.x - previousPoint.x;
+    const dy = startPoint.y - previousPoint.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const tx = dx / length;
+    const ty = dy / length;
+    phaseStartAnchors.push({
+      phaseId,
+      x: startPoint.x + (tx * (BAND_THICKNESS_PX / 2)),
+      y: startPoint.y + (ty * (BAND_THICKNESS_PX / 2))
+    });
   });
 
   overlayPipeSegments.forEach((segment) => {
@@ -1829,7 +1851,8 @@ export function buildStoryRibbonModel(params: {
     routeStartY,
     routeEndY,
     fillPaths: [...fillPaths].sort((left, right) => left.zIndex - right.zIndex),
-    hitPaths
+    hitPaths,
+    phaseStartAnchors
   } satisfies StoryRibbonModel;
 
   return model;

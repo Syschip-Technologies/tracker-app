@@ -6,11 +6,11 @@ import process from 'node:process';
 
 function usage() {
   console.log(`Usage:
-  node tools/ui-check.mjs --base-url <url> --profile-dir <dir> --out-dir <dir> [--headed]
+  node tools/ui-check.mjs --base-url <url> --state-file <file> --out-dir <dir> [--headed]
 
 Options:
   --base-url      Base URL for the running dev server (e.g. http://127.0.0.1:3000)
-  --profile-dir   Playwright userDataDir (shared profile) to reuse auth
+  --state-file    Playwright storage-state JSON file to reuse auth
   --out-dir       Output directory for failure artifacts
   --headed        Run with a visible browser (default: headless)
 `);
@@ -19,7 +19,7 @@ Options:
 function parseArgs(argv) {
   const out = {
     baseUrl: '',
-    profileDir: '',
+    stateFile: '',
     outDir: '',
     headed: false
   };
@@ -39,8 +39,8 @@ function parseArgs(argv) {
       i += 1;
       continue;
     }
-    if (arg === '--profile-dir') {
-      out.profileDir = argv[i + 1] || '';
+    if (arg === '--state-file') {
+      out.stateFile = argv[i + 1] || '';
       i += 1;
       continue;
     }
@@ -55,7 +55,7 @@ function parseArgs(argv) {
     process.exit(2);
   }
 
-  if (!out.baseUrl || !out.profileDir || !out.outDir) {
+  if (!out.baseUrl || !out.stateFile || !out.outDir) {
     usage();
     process.exit(2);
   }
@@ -115,7 +115,7 @@ async function writeFailureArtifacts(outDir, page, label, error) {
   return { screenshotPath, infoPath };
 }
 async function main() {
-  const { baseUrl, profileDir, outDir, headed } = parseArgs(process.argv.slice(2));
+  const { baseUrl, stateFile, outDir, headed } = parseArgs(process.argv.slice(2));
 
   let chromium;
   try {
@@ -126,12 +126,14 @@ async function main() {
     throw error;
   }
 
-  const context = await chromium.launchPersistentContext(profileDir, {
-    headless: !headed,
+  const browser = await chromium.launch({
+    headless: !headed
+  });
+  const context = await browser.newContext({
+    storageState: stateFile,
     viewport: { width: 1536, height: 768 }
   });
-
-  const page = context.pages()[0] ?? (await context.newPage());
+  const page = await context.newPage();
 
   try {
     // 1) Login page should always load.
@@ -143,9 +145,9 @@ async function main() {
 
     if (page.url().includes('/login')) {
       const err = new Error(
-        `Not authenticated for UI check (redirected to /login).\n` +
-          `Login once via Playwright MCP using this profile dir, then rerun: pnpm -s gate --ui-check --base-url <url>.\n` +
-          `profileDir=${profileDir}`
+          `Not authenticated for UI check (redirected to /login).\n` +
+          `Login once via ./scripts/agent pw-auth --login, then rerun: pnpm -s gate --ui-check --base-url <url>.\n` +
+          `stateFile=${stateFile}`
       );
       err.code = 'AUTH_REQUIRED';
       throw err;
@@ -175,6 +177,7 @@ async function main() {
     throw error;
   } finally {
     await context.close().catch(() => {});
+    await browser.close().catch(() => {});
   }
 }
 
