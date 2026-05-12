@@ -1436,11 +1436,27 @@ function samplePipeSpanPoints(args: {
   endY: number;
   offset: number;
   centerX: number;
+  collapseZones: StoryRibbonCollapseZone[];
+  collapseFactor: number;
 }) {
-  return [
-    pipePoint({ y: args.startY, offset: args.offset, centerX: args.centerX }),
-    pipePoint({ y: args.endY, offset: args.offset, centerX: args.centerX })
-  ];
+  if (!args.collapseZones.length) {
+    return [
+      pipePoint({ y: args.startY, offset: args.offset, centerX: args.centerX }),
+      pipePoint({ y: args.endY, offset: args.offset, centerX: args.centerX })
+    ];
+  }
+
+  const ys = [args.startY, args.endY];
+  args.collapseZones.forEach((zone) => {
+    if (zone.startY > args.startY + 0.01 && zone.startY < args.endY - 0.01) ys.push(zone.startY);
+    if (zone.centerY > args.startY + 0.01 && zone.centerY < args.endY - 0.01) ys.push(zone.centerY);
+    if (zone.endY > args.startY + 0.01 && zone.endY < args.endY - 0.01) ys.push(zone.endY);
+  });
+
+  return uniqueSampleYs(ys).map((y) => {
+    const scale = collapseScaleAtY(y, args.collapseZones, args.collapseFactor);
+    return pipePoint({ y, offset: args.offset * scale, centerX: args.centerX });
+  });
 }
 
 function samplePipeTransitionPoints(args: {
@@ -1449,11 +1465,30 @@ function samplePipeTransitionPoints(args: {
   startOffset: number;
   endOffset: number;
   centerX: number;
+  collapseZones: StoryRibbonCollapseZone[];
+  collapseFactor: number;
 }) {
-  return [
-    pipePoint({ y: args.startY, offset: args.startOffset, centerX: args.centerX }),
-    pipePoint({ y: args.endY, offset: args.endOffset, centerX: args.centerX })
-  ];
+  if (!args.collapseZones.length) {
+    return [
+      pipePoint({ y: args.startY, offset: args.startOffset, centerX: args.centerX }),
+      pipePoint({ y: args.endY, offset: args.endOffset, centerX: args.centerX })
+    ];
+  }
+
+  const ys = [args.startY, args.endY];
+  args.collapseZones.forEach((zone) => {
+    if (zone.startY > args.startY + 0.01 && zone.startY < args.endY - 0.01) ys.push(zone.startY);
+    if (zone.centerY > args.startY + 0.01 && zone.centerY < args.endY - 0.01) ys.push(zone.centerY);
+    if (zone.endY > args.startY + 0.01 && zone.endY < args.endY - 0.01) ys.push(zone.endY);
+  });
+
+  const span = Math.max(1e-6, args.endY - args.startY);
+  return uniqueSampleYs(ys).map((y) => {
+    const t = clampNumber((y - args.startY) / span, 0, 1);
+    const rawOffset = args.startOffset + ((args.endOffset - args.startOffset) * t);
+    const scale = collapseScaleAtY(y, args.collapseZones, args.collapseFactor);
+    return pipePoint({ y, offset: rawOffset * scale, centerX: args.centerX });
+  });
 }
 
 function compactBoundaryYs(rawYs: number[]) {
@@ -1596,6 +1631,7 @@ export function buildStoryRibbonModel(params: {
   collapseFactor?: number;
 }) {
   const { birthDate, todayDate, phases, centerX } = params;
+  const collapseFactor = params.collapseFactor ?? 0.14;
   const anchors = uniqueAnchors(params.anchors);
   if (!anchors.length) {
     return {
@@ -1734,7 +1770,9 @@ export function buildStoryRibbonModel(params: {
         startY,
         endY,
         offset: baseOffset,
-        centerX
+        centerX,
+        collapseZones: params.collapseZones,
+        collapseFactor
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
       const laneIdx = laneIndex(slice.orderIds, phaseId) ?? 0;
@@ -1783,12 +1821,16 @@ export function buildStoryRibbonModel(params: {
         endY,
         startOffset,
         endOffset,
-        centerX
+        centerX,
+        collapseZones: params.collapseZones,
+        collapseFactor
       }) : samplePipeSpanPoints({
         startY,
         endY,
         offset: startOffset,
-        centerX
+        centerX,
+        collapseZones: params.collapseZones,
+        collapseFactor
       });
       if (points.length < 2) return;
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
@@ -1815,7 +1857,9 @@ export function buildStoryRibbonModel(params: {
         endY,
         startOffset,
         endOffset,
-        centerX
+        centerX,
+        collapseZones: params.collapseZones,
+        collapseFactor
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
       const laneIdx = laneIndex(olderSlice.orderIds, phaseId) ?? 0;
@@ -1842,7 +1886,9 @@ export function buildStoryRibbonModel(params: {
         endY,
         startOffset,
         endOffset,
-        centerX
+        centerX,
+        collapseZones: params.collapseZones,
+        collapseFactor
       });
       appendPhaseRouteSegment(segmentsByPhase, phaseId, points);
       const laneIdx = laneIndex(newerSlice.orderIds, phaseId) ?? 0;
