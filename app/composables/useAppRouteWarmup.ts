@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useTodayKeyState } from '~/composables/useTodayState';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
@@ -40,8 +40,8 @@ const resolveAppView = (path: string): AppView | null => {
   return null;
 };
 
-export function useAppRouteWarmup() {
-  const route = useRoute();
+export function useAppRouteWarmup(targetPath?: MaybeRefOrGetter<string | null | undefined>) {
+  const route = targetPath === undefined ? useRoute() : null;
   const { isDemoMode } = useDemoMode();
   const todayKey = useTodayKeyState();
   const {
@@ -58,7 +58,11 @@ export function useAppRouteWarmup() {
   const habitEntries = useHabitEntries();
   const storyData = useStoryData();
 
-  const currentView = computed<AppView | null>(() => resolveAppView(route.path));
+  const currentPath = computed(() => {
+    const explicit = targetPath === undefined ? null : toValue(targetPath);
+    return explicit || route?.path || '/';
+  });
+  const currentView = computed<AppView | null>(() => resolveAppView(currentPath.value));
   const journalRange = computed(() => {
     const { year: todayYear, month: todayMonth } = parseTodayParts(todayKey.value);
     const selectedYear = journalYear.value ?? todayYear;
@@ -85,7 +89,7 @@ export function useAppRouteWarmup() {
   const shouldSkipWarmup = () => {
     if (!import.meta.client) return true;
     if (isDemoMode.value) return true;
-    const path = route.path || '/';
+    const path = currentPath.value || '/';
     if (!path.startsWith('/app')) return true;
     const connection = (navigator as any)?.connection;
     if (connection?.saveData) return true;
