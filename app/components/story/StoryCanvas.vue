@@ -366,6 +366,8 @@ const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
 
+const sectionRuleY = (layout: SectionLayout) => layout.headerTop + (SECTION_HEADER_HEIGHT / 2);
+
 const sectionAnchorBand = (layout: SectionLayout, index: number) => {
   const previousLayout = sectionLayouts.value[index - 1];
   const nextLayout = sectionLayouts.value[index + 1];
@@ -378,8 +380,13 @@ const sectionAnchorBand = (layout: SectionLayout, index: number) => {
   const bottomInset = layout.isExpanded && nextLayout && !nextLayout.isExpanded
     ? 0
     : defaultEdgeInset;
-  const topY = layout.bodyTop + topInset;
-  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - bottomInset);
+  const topY = layout.isExpanded && previousLayout && !previousLayout.isExpanded
+    ? sectionRuleY(layout)
+    : layout.bodyTop + topInset;
+  const bottomAnchorY = layout.isExpanded && nextLayout && !nextLayout.isExpanded
+    ? sectionRuleY(nextLayout)
+    : layout.end - bottomInset;
+  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, bottomAnchorY);
   return { topY, bottomY };
 };
 
