@@ -21,6 +21,8 @@ export type StoryRibbonVisibleDateRange = {
   endDate: string;
   topY: number;
   bottomY: number;
+  clipTopY?: number;
+  clipBottomY?: number;
   collapsedNewerNeighbor?: boolean;
   collapsedOlderNeighbor?: boolean;
 };
@@ -1377,6 +1379,15 @@ function clampDate(dateKey: string, min: string, max: string) {
   return dateKey;
 }
 
+function phaseIsActiveAtDate(args: {
+  interval: { startDate: string; endExclusive: string } | undefined;
+  dateKey: string;
+}) {
+  const { interval, dateKey } = args;
+  if (!interval) return false;
+  return interval.startDate <= dateKey && interval.endExclusive > dateKey;
+}
+
 function normalizeCenterPoints(points: Array<{ x: number; y: number; offset: number }>) {
   return points.map((point, index) => {
     const prev = points[Math.max(0, index - 1)]!;
@@ -1882,19 +1893,17 @@ export function buildStoryRibbonModel(params: {
         !previousSlice
         && visibleRange
         && visibleRange.collapsedNewerNeighbor
-        && interval
-        && interval.endExclusive > visibleRange.endDate
+        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
       );
       const buttEnd = Boolean(
         !nextSlice
         && visibleRange
         && visibleRange.collapsedOlderNeighbor
-        && interval
-        && interval.startDate < visibleRange.startDate
+        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
       );
       let extendedPoints = points;
       if (visibleRange && buttStart) {
-        const boundaryY = visibleRange.topY;
+        const boundaryY = visibleRange.clipTopY ?? visibleRange.topY;
         const firstPoint = extendedPoints[0];
         if (firstPoint && firstPoint.y > boundaryY + 0.01) {
           extendedPoints = normalizeCenterlinePoints([
@@ -1904,7 +1913,7 @@ export function buildStoryRibbonModel(params: {
         }
       }
       if (visibleRange && buttEnd) {
-        const boundaryY = visibleRange.bottomY;
+        const boundaryY = visibleRange.clipBottomY ?? visibleRange.bottomY;
         const lastPoint = extendedPoints[extendedPoints.length - 1];
         if (lastPoint && lastPoint.y < boundaryY - 0.01) {
           extendedPoints = normalizeCenterlinePoints([
@@ -2056,8 +2065,8 @@ export function buildStoryRibbonModel(params: {
       if (!visibleRange || !interval) return segment;
 
       let points = segment.points;
-      if (visibleRange.collapsedNewerNeighbor && interval.endExclusive > visibleRange.endDate) {
-        const boundaryY = visibleRange.topY;
+      if (visibleRange.collapsedNewerNeighbor && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })) {
+        const boundaryY = visibleRange.clipTopY ?? visibleRange.topY;
         const firstPoint = points[0];
         if (firstPoint && firstPoint.y > boundaryY + 0.01) {
           points = normalizeCenterlinePoints([
@@ -2067,8 +2076,8 @@ export function buildStoryRibbonModel(params: {
         }
       }
 
-      if (visibleRange.collapsedOlderNeighbor && interval.startDate < visibleRange.startDate) {
-        const boundaryY = visibleRange.bottomY;
+      if (visibleRange.collapsedOlderNeighbor && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })) {
+        const boundaryY = visibleRange.clipBottomY ?? visibleRange.bottomY;
         const lastPoint = points[points.length - 1];
         if (lastPoint && lastPoint.y < boundaryY - 0.01) {
           points = normalizeCenterlinePoints([
@@ -2095,14 +2104,12 @@ export function buildStoryRibbonModel(params: {
       const buttStart = Boolean(
         visibleRange
         && visibleRange.collapsedNewerNeighbor
-        && interval
-        && interval.endExclusive > visibleRange.endDate
+        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
       );
       const buttEnd = Boolean(
         visibleRange
         && visibleRange.collapsedOlderNeighbor
-        && interval
-        && interval.startDate < visibleRange.startDate
+        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
       );
 
       fillPaths.push({
