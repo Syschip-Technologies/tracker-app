@@ -95,8 +95,8 @@ const MIN_SECTION_BODY_HEIGHT = 168;
 const COLLAPSED_SECTION_BODY_HEIGHT = 30;
 const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
-const SECTION_RAIL_WIDTH_PX = 138;
-const SECTION_RAIL_GAP_PX = 22;
+const SECTION_RAIL_WIDTH_PX = 122;
+const SECTION_RAIL_GAP_PX = 16;
 const PHASE_MARKER_WIDTH_PX = 196;
 const PHASE_MARKER_HEIGHT_PX = 58;
 const PHASE_MARKER_GAP_PX = 16;
@@ -321,8 +321,8 @@ const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(pha
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
-const eventCardGapPx = computed(() => Math.max(52, Math.min(88, Math.round(canvasWidth.value * 0.055))));
-const eventCardWidthPx = computed(() => Math.max(272, Math.min(420, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 132))));
+const eventCardGapPx = computed(() => Math.max(34, Math.min(62, Math.round(canvasWidth.value * 0.038))));
+const eventCardWidthPx = computed(() => Math.max(284, Math.min(432, Math.round((canvasWidth.value / 2) - eventCardGapPx.value - 118))));
 
 const sectionAnchorBand = (layout: SectionLayout) => {
   const edgeInset = layout.isExpanded
@@ -432,7 +432,7 @@ const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? props.ho
 const phaseStartAnchorById = computed(() => {
   return new Map(ribbonModel.value.phaseStartAnchors.map((anchor) => [anchor.phaseId, anchor]));
 });
-const leftRailInsetPx = computed(() => 18);
+const leftRailInsetPx = computed(() => 14);
 const phaseMarkerMinLeftPx = computed(() => leftRailInsetPx.value + SECTION_RAIL_WIDTH_PX + SECTION_RAIL_GAP_PX);
 const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const layouts: PhaseStartMarkerLayout[] = [];
@@ -488,10 +488,6 @@ const setMarkerHover = (phaseId: string | null) => {
   markerHoveredPhaseId.value = phaseId;
   emit('hover-phase', phaseId);
   if (!phaseId) phaseTooltip.value = null;
-};
-const sectionSpanLabel = (layout: SectionLayout) => {
-  if (layout.section.startYear === layout.section.endYear) return `${layout.section.startYear}`;
-  return `${layout.section.startYear}\u2013${layout.section.endYear}`;
 };
 const eventDateMonthDay = (dateKey: string) => {
   const parsed = parseDateKeyToUTC(dateKey);
@@ -629,23 +625,19 @@ const baseRailD = computed(() => {
       >
         <button
           type="button"
-          class="group flex w-full items-center gap-6 px-2 py-2 text-left"
+          class="group flex w-full items-center gap-4 px-2 py-2 text-left"
           @click="toggleSection(layout.section.key)"
         >
-          <div class="flex w-[138px] shrink-0 items-center gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_94%,black)] text-muted shadow-[0_14px_32px_rgba(0,0,0,0.16)] transition-colors group-hover:text-default">
-              <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="h-4 w-4" />
+          <div class="flex w-[122px] shrink-0 items-center gap-2.5">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] border border-primary/20 bg-[color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg))] text-primary shadow-[0_10px_24px_rgba(0,0,0,0.14)] transition-colors group-hover:border-primary/35 group-hover:bg-[color-mix(in_srgb,var(--ui-primary)_18%,var(--ui-bg))]">
+              <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="h-3 w-3" />
             </div>
             <div class="min-w-0">
-              <div class="text-[10px] font-semibold uppercase tracking-[0.28em] text-muted">{{ layout.section.label }}</div>
-              <div class="mt-1 text-[11px] text-muted/75">{{ sectionSpanLabel(layout) }}</div>
+              <div class="text-[1.05rem] font-semibold tracking-[-0.02em] text-default">{{ layout.section.label }}</div>
             </div>
           </div>
-          <div class="flex min-w-0 flex-1 items-center gap-3">
-            <div class="h-px flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,white_10%,transparent),transparent)]" />
-            <div class="text-[10px] font-medium uppercase tracking-[0.22em] text-muted/70">
-              {{ layout.isExpanded ? 'Collapse' : 'Expand' }}
-            </div>
+          <div class="flex min-w-0 flex-1 items-center">
+            <div class="h-px flex-1 bg-white/10" />
           </div>
         </button>
 
