@@ -900,13 +900,10 @@ const baseRailD = computed(() => {
           :style="{
             left: `${centerlineX}px`,
             top: `${layout.connectorY}px`,
-            borderColor: 'color-mix(in srgb, var(--ui-text-toned) 48%, var(--ui-border) 52%)'
+            borderColor: 'var(--story-spine-target-ring)'
           }"
         >
-          <span
-            class="h-1 w-1 rounded-full"
-            :style="{ backgroundColor: 'color-mix(in srgb, var(--ui-text-toned) 62%, var(--ui-border) 38%)' }"
-          />
+          <span class="h-1 w-1 rounded-full" :style="{ backgroundColor: 'var(--story-spine-target-core)' }" />
         </div>
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el)"
@@ -1008,19 +1005,13 @@ const baseRailD = computed(() => {
           :style="{
             left: `${marker.anchor.x}px`,
             top: `${marker.anchor.y}px`,
-            borderColor: highlightedPhaseId === marker.phase.id
-              ? 'color-mix(in srgb, var(--ui-text-highlighted) 44%, var(--ui-text-toned) 56%)'
-              : 'color-mix(in srgb, var(--ui-text-toned) 48%, var(--ui-border) 52%)',
+            borderColor: 'var(--story-spine-target-ring)',
             backgroundColor: 'transparent'
           }"
         >
           <span
             class="h-1 w-1 rounded-full"
-            :style="{
-              backgroundColor: highlightedPhaseId === marker.phase.id
-                ? 'color-mix(in srgb, var(--ui-text-highlighted) 58%, var(--ui-text-toned) 42%)'
-                : 'color-mix(in srgb, var(--ui-text-toned) 62%, var(--ui-border) 38%)'
-            }"
+            :style="{ backgroundColor: 'var(--story-spine-target-core)' }"
           />
         </div>
         <button
