@@ -109,8 +109,8 @@ const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const SECTION_RAIL_WIDTH_PX = 122;
 const SECTION_RAIL_GAP_PX = 16;
-const PHASE_MARKER_WIDTH_PX = 196;
-const PHASE_MARKER_HEIGHT_PX = 58;
+const PHASE_MARKER_WIDTH_PX = 174;
+const PHASE_MARKER_HEIGHT_PX = 48;
 const PHASE_MARKER_GAP_PX = 16;
 const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_BALANCE_ZONE_PX = 18;
@@ -671,6 +671,7 @@ const eventDateLabel = (dateKey: string) => {
     timeZone: 'UTC'
   }).format(parsed);
 };
+const phaseMarkerDateLabel = (dateKey: string) => eventDateLabel(dateKey);
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const normalized = normalizeStoryEventCategory(entry.event.category);
   return entry.event.colorKey || storyEventCategoryMeta[normalized].colorKey;
@@ -986,8 +987,8 @@ const baseRailD = computed(() => {
             stroke-linejoin="round"
             class="transition-colors duration-150"
             :style="{ stroke: highlightedPhaseId === marker.phase.id
-              ? 'color-mix(in srgb, var(--ui-text-highlighted) 66%, transparent)'
-              : 'color-mix(in srgb, var(--story-divider) 86%, transparent)' }"
+              ? 'color-mix(in srgb, var(--ui-text-highlighted) 52%, var(--ui-border))'
+              : 'color-mix(in srgb, var(--ui-border) 72%, transparent)' }"
             :d="marker.connectorPath"
           />
         </template>
@@ -995,16 +996,19 @@ const baseRailD = computed(() => {
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
         <div
           class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border transition-all duration-150"
-          :class="highlightedPhaseId === marker.phase.id ? 'border-white/70 shadow-[0_0_0_6px_color-mix(in_srgb,white_10%,transparent)]' : 'border-white/18'"
+          :class="highlightedPhaseId === marker.phase.id ? 'shadow-[0_0_0_6px_color-mix(in_srgb,var(--ui-text-highlighted)_8%,transparent)]' : ''"
           :style="{
             left: `${marker.anchor.x}px`,
             top: `${marker.anchor.y}px`,
-            backgroundColor: phaseDisplayColor(marker.phase.id)
+            borderColor: highlightedPhaseId === marker.phase.id
+              ? 'color-mix(in srgb, var(--ui-text-highlighted) 34%, var(--ui-border))'
+              : 'color-mix(in srgb, var(--ui-border) 68%, transparent)',
+            backgroundColor: 'color-mix(in srgb, var(--ui-bg-elevated, var(--ui-bg)) 84%, var(--ui-text-highlighted) 16%)'
           }"
         />
         <button
           type="button"
-          class="pointer-events-auto absolute rounded-[18px] border px-3 py-2 text-left transition-all duration-150"
+          class="pointer-events-auto absolute rounded-[16px] border px-3 py-2 text-left transition-all duration-150"
           :class="highlightedPhaseId === marker.phase.id
             ? 'border-white/18 bg-[color-mix(in_srgb,var(--ui-bg)_92%,black)] shadow-[0_22px_52px_rgba(0,0,0,0.26)]'
             : 'border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_96%,black)] shadow-[0_14px_36px_rgba(0,0,0,0.18)]'"
@@ -1019,19 +1023,12 @@ const baseRailD = computed(() => {
           @blur="setMarkerHover(null)"
           @click="emit('edit-phase', marker.phase.id)"
         >
-          <div class="flex items-start gap-3">
-            <div
-              class="mt-0.5 h-9 w-1.5 shrink-0 rounded-full"
-              :style="{ backgroundColor: phaseDisplayColor(marker.phase.id) }"
-            />
-            <div class="min-w-0">
-              <div class="text-[9px] font-semibold uppercase tracking-[0.26em] text-muted/80">Phase Start</div>
-              <div class="mt-1 truncate text-sm font-semibold text-default">{{ marker.phase.title }}</div>
-              <div class="mt-1 flex items-center gap-2 text-[11px] text-muted/80">
-                <span>{{ marker.phase.startDate }}</span>
-                <span class="h-1 w-1 rounded-full bg-white/18" />
-                <span>{{ marker.sectionLabel }}</span>
-              </div>
+          <div class="min-w-0">
+            <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em] text-default">
+              {{ marker.phase.title }}
+            </div>
+            <div class="mt-1 text-[12px] leading-none text-muted/85">
+              {{ phaseMarkerDateLabel(marker.phase.startDate) }}
             </div>
           </div>
         </button>
