@@ -662,26 +662,26 @@ const baseRailD = computed(() => {
                 :style="{ left: `${centerlineX}px`, top: `${eventConnectorTopPx(entry)}px` }"
               />
               <div
-                class="absolute overflow-hidden rounded-[28px] border border-white/8 bg-[color-mix(in_srgb,var(--ui-bg)_94%,black)] shadow-[0_24px_60px_rgba(0,0,0,0.24)]"
+                class="absolute overflow-hidden rounded-[26px] border border-[color-mix(in_srgb,white_8%,transparent)] bg-[#06080e] text-white shadow-[0_28px_70px_rgba(0,0,0,0.28)]"
                 :style="eventCardStyle(entry)"
                 @mouseenter="monthHoverEnter(entry.event.eventDate)"
                 @mouseleave="monthHoverLeave"
               >
-                <div class="absolute inset-x-0 top-0 h-[3px]" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
-                <div class="flex items-center justify-between gap-3 px-6 pb-4 pt-5">
+                <div class="absolute inset-x-0 top-0 h-[2px]" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
+                <div class="flex items-center justify-between gap-3 border-b border-white/6 px-6 pb-4 pt-5">
                   <div class="flex items-center gap-3">
-                    <div class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
-                    <div class="text-[11px] font-semibold uppercase tracking-[0.26em]" :style="{ color: `color-mix(in_srgb, ${phaseColor(eventColorKey(entry))} 68%, white)` }">
+                    <div class="h-2 w-2 rounded-full" :style="{ backgroundColor: phaseColor(eventColorKey(entry)) }" />
+                    <div class="text-[11px] font-semibold uppercase tracking-[0.26em]" :style="{ color: `color-mix(in_srgb, ${phaseColor(eventColorKey(entry))} 74%, white)` }">
                       {{ eventDateMonthDay(entry.event.eventDate) }}
                     </div>
                   </div>
                   <div class="flex items-center gap-3">
-                    <div class="text-[11px] font-semibold tracking-[0.18em] text-muted/90">
+                    <div class="text-[11px] font-semibold tracking-[0.18em] text-white/70">
                       {{ eventDateYear(entry.event.eventDate) }}
                     </div>
                     <button
                       type="button"
-                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/8 bg-[color-mix(in_srgb,var(--ui-bg)_88%,black)] text-muted transition-colors hover:text-default"
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/62 transition-colors hover:text-white"
                       @click="emit('edit-event', entry.event.id)"
                     >
                       <UIcon name="i-lucide-pencil" class="h-3.5 w-3.5" />
@@ -704,7 +704,7 @@ const baseRailD = computed(() => {
 
                   <div
                     v-if="entry.event.media.length > 1"
-                    class="grid gap-2 px-6 pt-3"
+                    class="grid gap-2 border-t border-white/6 bg-white/[0.02] px-6 py-3"
                     :class="eventPreviewGridClass(entry.event.media)"
                   >
                     <button
@@ -717,7 +717,7 @@ const baseRailD = computed(() => {
                       <img :src="media.thumbUrl" alt="" class="aspect-square w-full object-cover">
                       <div
                         v-if="previewIndex === eventPreviewMedia(entry.event.media).length - 1 && eventHiddenMediaCount(entry.event.media) > 0"
-                        class="absolute inset-0 grid place-items-center bg-[linear-gradient(180deg,color-mix(in_srgb,white_10%,transparent),rgba(6,8,14,0.66))] text-base font-semibold text-white backdrop-blur-[2px]"
+                        class="absolute inset-0 grid place-items-center bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(6,8,14,0.72))] text-base font-semibold text-white backdrop-blur-[3px]"
                       >
                         +{{ eventHiddenMediaCount(entry.event.media) }}
                       </div>
@@ -725,14 +725,14 @@ const baseRailD = computed(() => {
                   </div>
                 </div>
 
-                <div class="px-6 pb-6 pt-5">
+                <div class="bg-[#05070d] px-6 pb-7 pt-5">
                   <button type="button" class="w-full text-left" @click="emit('edit-event', entry.event.id)">
-                    <h3 class="text-[1.75rem] font-semibold leading-[1.06] tracking-[-0.03em] text-default">
+                    <h3 class="text-[1.7rem] font-semibold leading-[1.04] tracking-[-0.035em] text-white">
                       {{ entry.event.title }}
                     </h3>
                   </button>
 
-                  <p v-if="entry.event.description" class="mt-3 text-sm leading-relaxed text-muted/90">
+                  <p v-if="entry.event.description" class="mt-3 text-sm leading-relaxed text-white/72">
                     {{ entry.event.description }}
                   </p>
                 </div>
@@ -758,7 +758,7 @@ const baseRailD = computed(() => {
     </div>
 
     <div class="pointer-events-none absolute inset-0 z-30">
-      <template v-for="marker in phaseStartMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
+      <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
         <div
           class="absolute border-t border-dashed transition-colors duration-150"
           :class="highlightedPhaseId === marker.phase.id ? 'border-white/55' : 'border-white/20'"
