@@ -324,8 +324,8 @@ const canvasWidth = ref(1280);
 const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
 const SECTION_LABEL_TEXT_START_PX = 44;
 const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
-const eventSpineBandHalfWidthPx = computed(() => Math.max(86, Math.min(124, Math.round(canvasWidth.value * 0.074))));
-const eventCardWidthPx = computed(() => Math.max(320, Math.min(640, Math.round(centerlineX.value - eventSpineBandHalfWidthPx.value - eventCardMinLeftPx.value))));
+const spineCorridorHalfWidthPx = computed(() => Math.max(96, Math.min(136, Math.round(canvasWidth.value * 0.082))));
+const eventCardWidthPx = computed(() => Math.max(320, Math.min(640, Math.round(centerlineX.value - spineCorridorHalfWidthPx.value - eventCardMinLeftPx.value))));
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
@@ -424,7 +424,7 @@ const eventCardLeftPx = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   if (eventCardSide(entry.event.id) === 'left') {
     return eventCardMinLeftPx.value;
   }
-  return centerlineX.value + eventSpineBandHalfWidthPx.value;
+  return centerlineX.value + spineCorridorHalfWidthPx.value;
 };
 const eventCardStyle = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const width = eventCardWidthPx.value;
@@ -468,6 +468,8 @@ const phaseMarkerMinLeftPx = computed(() => leftRailInsetPx.value + SECTION_RAIL
 const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const layouts: PhaseStartMarkerLayout[] = [];
   const rightLimit = Math.max(phaseMarkerMinLeftPx.value, canvasWidth.value - PHASE_MARKER_WIDTH_PX - 16);
+  const leftCorridorLimit = centerlineX.value - spineCorridorHalfWidthPx.value - PHASE_MARKER_WIDTH_PX;
+  const rightCorridorLimit = centerlineX.value + spineCorridorHalfWidthPx.value;
 
   expandedEntries.value.forEach((entry) => {
     if (!entry.phaseStarts.length) return;
@@ -490,7 +492,9 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       const rawCardLeft = side === 'left'
         ? anchor.x - PHASE_MARKER_GAP_PX - PHASE_MARKER_WIDTH_PX - stackOffset
         : anchor.x + PHASE_MARKER_GAP_PX + stackOffset;
-      const cardLeft = clampNumber(rawCardLeft, phaseMarkerMinLeftPx.value, rightLimit);
+      const cardLeft = side === 'left'
+        ? clampNumber(rawCardLeft, phaseMarkerMinLeftPx.value, Math.max(phaseMarkerMinLeftPx.value, leftCorridorLimit))
+        : clampNumber(rawCardLeft, Math.min(rightLimit, rightCorridorLimit), rightLimit);
       const cardTop = clampNumber(
         anchor.y - (PHASE_MARKER_HEIGHT_PX / 2),
         8,
