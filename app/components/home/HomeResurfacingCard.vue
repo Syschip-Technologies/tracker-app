@@ -12,6 +12,8 @@ const emit = defineEmits<{
 }>();
 
 const cardShell = ref<HTMLElement | null>(null);
+const cardBody = ref<HTMLElement | null>(null);
+const mediaFrame = ref<HTMLElement | null>(null);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 useFullscreenViewportLock(slideshowOpen);
@@ -21,7 +23,7 @@ let exportFontEmbedCss: string | null = null;
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
-const RESURFACING_SEEN_THRESHOLD = 0.5;
+const RESURFACING_SEEN_THRESHOLD = 0.35;
 const RESURFACING_SEEN_DWELL_MS = 750;
 
 const mediaItems = computed(() => props.card.media ?? []);
@@ -330,8 +332,16 @@ function emitSeenOnce() {
   emit('seen', props.card);
 }
 
+function seenObserverTarget() {
+  if (hasMedia.value && mediaFrame.value) return mediaFrame.value;
+  return cardBody.value ?? cardShell.value;
+}
+
 function observeSeenState() {
-  if (!import.meta.client || !cardShell.value) return;
+  if (!import.meta.client) return;
+
+  const target = seenObserverTarget();
+  if (!target) return;
 
   visibilityObserver?.disconnect();
   clearSeenTimer();
@@ -362,7 +372,7 @@ function observeSeenState() {
     { threshold: [0, RESURFACING_SEEN_THRESHOLD, 1] }
   );
 
-  visibilityObserver.observe(cardShell.value);
+  visibilityObserver.observe(target);
 }
 
 onMounted(() => {
@@ -378,7 +388,8 @@ watch(
   () => [
     props.card.candidateKey,
     props.card.layout,
-    mediaItems.value.map((item) => item.mediaId).join('|')
+    mediaItems.value.map((item) => item.mediaId).join('|'),
+    hasMedia.value
   ] as const,
   () => {
     seenCandidateKey = null;
@@ -572,7 +583,7 @@ watch(
         </div>
       </template>
 
-      <article class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
+      <article ref="cardBody" class="space-y-4 transition-[filter] duration-200 ease-out" :class="contentBlurClass">
         <div v-if="hasMedia" class="space-y-1.5 text-center">
           <div :class="bodySectionLabelRowClass">
             <span :class="bodySectionLabelOrnamentClass"><span :class="bodySectionLabelLineClass" /></span>
@@ -586,6 +597,7 @@ watch(
 
         <div
           v-if="hasMedia"
+          ref="mediaFrame"
           data-home-resurfacing-media-frame="true"
           :class="photoFrameClass"
         >
