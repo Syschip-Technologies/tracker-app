@@ -43,6 +43,8 @@ const categoryOptions = [
   { label: 'Learning', value: 'violet' }
 ];
 
+const phaseCategoryColor = (value: string) => `var(--story-phase-${value}-500)`;
+
 const dateKeyToUTC = (key: string) => {
   const [yStr = '0', mStr = '1', dStr = '1'] = key.split('-');
   const y = Number.parseInt(yStr, 10);
@@ -199,25 +201,31 @@ const handleDelete = () => {
     v-model:open="open"
     :title="mode === 'edit' ? 'Edit Phase' : 'New Phase'"
     :description="mode === 'edit' ? 'Update the phase dates, category, and notes.' : 'Create a new phase with start and end dates, a category, and optional notes.'"
+    :close="false"
+    :ui="{ header: 'sr-only', content: '!p-0 overflow-hidden !ring-0 !border-0 sm:max-w-[42rem]', body: '!p-0' }"
   >
-    <template #content>
-      <UCard class="w-full max-w-xl">
-        <template #header>
-          <div class="flex items-center justify-between">
-            <h3 class="text-base font-semibold tracking-tight">{{ mode === 'edit' ? 'Edit Phase' : 'New Phase' }}</h3>
+    <template #body>
+      <div class="max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
+        <div class="border-b border-default pb-3 pt-3">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Phase</div>
+              <h3 class="mt-1 text-xl font-semibold tracking-tight text-default">{{ mode === 'edit' ? 'Edit phase' : 'New phase' }}</h3>
+              <p class="mt-1 text-sm text-muted">Define a structural period in your story. Keep memories as events.</p>
+            </div>
             <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
           </div>
-        </template>
+        </div>
 
-        <div class="space-y-4">
+        <div class="space-y-4 py-3">
           <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Title</div>
-            <UInput v-model="title" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+            <label class="block text-sm font-medium text-default">Title</label>
+            <UInput v-model="title" autofocus class="w-full" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
           </div>
 
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="space-y-2">
-              <div class="text-sm font-medium text-default">Start</div>
+              <label class="block text-sm font-medium text-default">Start</label>
               <DatePopoverPicker
                 v-model="startDate"
                 :week-starts-on="weekStartsOn"
@@ -229,11 +237,11 @@ const handleDelete = () => {
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-3">
-                <div class="text-sm font-medium text-default">End</div>
-                <div class="flex items-center gap-2">
-                  <div class="text-xs text-muted">Ongoing</div>
+                <label class="text-sm font-medium text-default">End</label>
+                <label class="flex items-center gap-2 text-xs text-muted">
+                  Ongoing
                   <UCheckbox v-model="isOngoing" />
-                </div>
+                </label>
               </div>
               <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
                 <DatePopoverPicker
@@ -249,39 +257,37 @@ const handleDelete = () => {
           </div>
 
           <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Category</div>
-            <USelect v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" class="w-fit min-w-0" />
+            <label class="block text-sm font-medium text-default">Category</label>
+            <USelectMenu v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" class="w-full">
+              <template #leading>
+                <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: phaseCategoryColor(colorKey) }" />
+              </template>
+              <template #item-leading="{ item }">
+                <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: phaseCategoryColor(item.value) }" />
+              </template>
+            </USelectMenu>
           </div>
 
           <div class="space-y-2">
-            <div class="text-sm font-medium text-default">Description</div>
-            <UTextarea v-model="description" :rows="4" placeholder="Optional" />
+            <label class="block text-sm font-medium text-default">Description</label>
+            <UTextarea v-model="description" :rows="7" autoresize class="w-full" placeholder="Optional notes about this period." />
           </div>
 
           <UAlert v-if="visibleError" color="error" variant="soft" :title="visibleError" />
           <UAlert v-else-if="durationWarning" color="warning" variant="soft" :title="durationWarning" />
         </div>
 
-        <template #footer>
-          <div class="flex items-center justify-between">
-            <UButton
-              v-if="mode === 'edit'"
-              color="error"
-              variant="ghost"
-              @click="handleDelete"
-            >
-              Delete
+        <div class="flex items-center justify-between border-t border-default bg-default py-3">
+          <UButton v-if="mode === 'edit'" color="error" variant="ghost" @click="handleDelete">Delete</UButton>
+          <div v-else />
+          <div class="flex items-center gap-2">
+            <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
+            <UButton color="neutral" variant="outline" class="app-soft-primary-action" :loading="!!saving" :disabled="!!saving || !!phaseRuleEvaluation.blockingMessage" @click="handleSave">
+              {{ mode === 'edit' ? 'Save' : 'Create' }}
             </UButton>
-            <div v-else />
-            <div class="flex items-center gap-2">
-              <UButton variant="ghost" color="neutral" @click="open = false">Cancel</UButton>
-              <UButton color="neutral" variant="outline" class="app-soft-primary-action" :loading="!!saving" :disabled="!!saving || !!phaseRuleEvaluation.blockingMessage" @click="handleSave">
-                {{ mode === 'edit' ? 'Save' : 'Create' }}
-              </UButton>
-            </div>
           </div>
-        </template>
-      </UCard>
+        </div>
+      </div>
     </template>
   </UModal>
 </template>

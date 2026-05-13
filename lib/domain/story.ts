@@ -50,7 +50,6 @@ export const storyEventSchema = z.object({
   category: storyEventCategorySchema.default('none'),
   colorKey: storyColorKeySchema.optional().default('violet'),
   description: z.string().max(2000).nullable(),
-  phaseId: storyPhaseIdSchema.nullable(),
   media: z.array(storyEventMediaItemSchema).default([]),
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema
@@ -90,8 +89,7 @@ export const storyEventCreateSchema = z.object({
   eventDate: dateKeySchema,
   category: storyEventCategorySchema.optional(),
   colorKey: storyColorKeySchema.optional(),
-  description: z.string().max(2000).nullable().optional(),
-  phaseId: storyPhaseIdSchema.nullable().optional()
+  description: z.string().max(2000).nullable().optional()
 });
 
 export const storyEventUpdateSchema = z.object({
@@ -99,8 +97,7 @@ export const storyEventUpdateSchema = z.object({
   eventDate: dateKeySchema.optional(),
   category: storyEventCategorySchema.optional(),
   colorKey: storyColorKeySchema.optional(),
-  description: z.string().max(2000).nullable().optional(),
-  phaseId: storyPhaseIdSchema.nullable().optional()
+  description: z.string().max(2000).nullable().optional()
 });
 
 export const storyBucketItemCreateSchema = z.object({

@@ -147,7 +147,6 @@ export function useStoryData() {
       category: payload.category ?? 'none',
       colorKey: payload.colorKey ?? 'violet',
       description: payload.description ?? null,
-      phaseId: payload.phaseId ?? null,
       media: [],
       createdAt: nowIso,
       updatedAt: nowIso
@@ -177,7 +176,6 @@ export function useStoryData() {
       ...existing,
       ...patch,
       category: patch.category === undefined ? existing.category : patch.category,
-      phaseId: patch.phaseId === undefined ? existing.phaseId : patch.phaseId,
       colorKey: patch.colorKey === undefined ? existing.colorKey : patch.colorKey,
       description: patch.description === undefined ? existing.description : patch.description,
       updatedAt: new Date().toISOString()
