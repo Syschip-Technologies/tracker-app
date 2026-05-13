@@ -1159,9 +1159,9 @@ const baseRailD = computed(() => {
           >
             <path
               d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z"
-              fill="context-stroke"
+              fill="var(--story-connector-arrow-color)"
               fill-opacity="var(--story-connector-arrow-opacity)"
-              stroke="context-stroke"
+              stroke="var(--story-connector-arrow-color)"
               stroke-opacity="var(--story-connector-arrow-stroke-opacity)"
               stroke-width="1.35"
               stroke-linejoin="round"
@@ -1178,9 +1178,9 @@ const baseRailD = computed(() => {
           >
             <path
               d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z"
-              fill="context-stroke"
+              fill="var(--story-connector-arrow-active-color)"
               fill-opacity="var(--story-connector-arrow-active-opacity)"
-              stroke="context-stroke"
+              stroke="var(--story-connector-arrow-active-color)"
               stroke-opacity="var(--story-connector-arrow-active-stroke-opacity)"
               stroke-width="1.45"
               stroke-linejoin="round"
