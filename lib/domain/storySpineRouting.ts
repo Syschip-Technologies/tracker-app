@@ -1564,9 +1564,9 @@ function phaseStartConnectorAnchor(args: {
       ? inwardPoint.offset
       : startPoint.x - args.centerX;
   const connectorSide: 'left' | 'right' = sideSignal < -0.5
-    ? 'right'
+    ? 'left'
     : sideSignal > 0.5
-      ? 'left'
+      ? 'right'
       : (args.phaseIndex % 2 === 0 ? 'left' : 'right');
   return {
     x: startPoint.x,

@@ -764,8 +764,12 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
           const cardEdgeX = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : cardLeft;
           const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
-          const sideSign = side === 'left' ? -1 : 1;
-          const targetX = item.anchor.connectorTargetX + (sideSign * (ribbonModel.value.bandThickness / 2));
+          const targetSideSign = item.anchor.x < centerlineX.value
+            ? 1
+            : item.anchor.x > centerlineX.value
+              ? -1
+              : (side === 'left' ? -1 : 1);
+          const targetX = item.anchor.connectorTargetX + (targetSideSign * (ribbonModel.value.bandThickness / 2));
           const targetY = item.anchor.connectorTargetY;
           const connectorPath = connectorPathToTarget({
             targetX,
