@@ -220,7 +220,7 @@ const OVERLAY_SEAM_OVERLAP_PX = Math.max(1.1, BAND_THICKNESS_PX * 0.16);
 const THROUGH_SEGMENT_UNDERPAINT_PX = 0.6;
 const BOUNDARY_CLUSTER_THRESHOLD_PX = BAND_THICKNESS_PX * 12;
 const BOUNDARY_CLUSTER_GAP_PX = BAND_THICKNESS_PX * 0.35;
-const PHASE_DISPLAY_TONE_ORDER = [500, 400, 600] as const;
+const PHASE_DISPLAY_TONE_ORDER = [500, 300, 700, 200, 800] as const;
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const compareDateAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
