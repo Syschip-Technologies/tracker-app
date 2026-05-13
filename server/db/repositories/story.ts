@@ -77,7 +77,6 @@ function mapEvent(row: StoryEventRow, mediaItems: StoryEventMediaItem[] = []): S
     category: normalizeStoryEventCategory((row as { category?: string | null }).category ?? null),
     colorKey: row.colorKey ?? 'violet',
     description: row.description ?? null,
-    phaseId: row.phaseId ?? null,
     media: mediaItems,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
@@ -484,7 +483,6 @@ export async function createEvent(userId: string, input: StoryEventCreateInput):
     category: payload.category ?? 'none',
     colorKey: payload.colorKey ?? 'violet',
     description: payload.description ?? null,
-    phaseId: payload.phaseId ?? null,
     createdAt,
     updatedAt
   } satisfies typeof storyEvents.$inferInsert;
@@ -512,7 +510,6 @@ export async function updateEvent(userId: string, eventId: string, patch: StoryE
       category: payload.category,
       colorKey: payload.colorKey === undefined ? undefined : payload.colorKey,
       description: payload.description === undefined ? undefined : (payload.description ?? null),
-      phaseId: payload.phaseId === undefined ? undefined : (payload.phaseId ?? null),
       updatedAt
     })
     .where(and(eq(storyEvents.userId, userId), eq(storyEvents.id, eventId)))

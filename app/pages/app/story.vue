@@ -13,7 +13,6 @@ type EventModalSavePayload = {
     category: StoryEventCategory;
     colorKey: string;
     description: string | null;
-    phaseId: string | null;
   };
   patch?: {
     title?: string;
@@ -21,7 +20,6 @@ type EventModalSavePayload = {
     category?: StoryEventCategory;
     colorKey?: string;
     description?: string | null;
-    phaseId?: string | null;
   };
   addMediaFiles?: File[];
   removeMediaIds?: string[];
@@ -543,7 +541,6 @@ const handleConfirm = () => {
         v-model:open="eventModalOpen"
         :mode="eventModalMode"
         :event="editingEvent"
-        :phases="phases"
         :default-date="eventModalDefaultDate"
         :default-draft="eventModalDraft"
         @save="handleSaveEvent"
