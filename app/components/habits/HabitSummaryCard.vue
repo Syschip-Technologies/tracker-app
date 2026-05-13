@@ -420,15 +420,11 @@ const titleTooltip = computed(() => {
 const titleTooltipContent = {
   side: 'bottom',
   align: 'center',
-  sideOffset: 8,
-  style: {
-    width: 'min(28rem, calc(100vw - 2rem))',
-    maxWidth: 'calc(100vw - 2rem)'
-  }
+  sideOffset: 8
 } as const;
 
 const titleTooltipUi = {
-  content: 'h-auto min-w-0 overflow-visible whitespace-normal break-words rounded-lg px-3 py-2',
+  content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[28rem]',
   text: 'block whitespace-normal break-words leading-4'
 } as const;
 
