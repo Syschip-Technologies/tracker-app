@@ -65,6 +65,8 @@ type PhaseStartMarkerLayout = {
   sectionLabel: string;
   cardLeft: number;
   cardTop: number;
+  targetX: number;
+  targetY: number;
   connectorPath: string;
   isConnected: boolean;
 };
@@ -118,8 +120,8 @@ const PHASE_MARKER_GAP_PX = 8;
 const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
-const PHASE_MARKER_EVENT_CLEARANCE_PX = 18;
 const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
+const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -574,13 +576,34 @@ onMounted(() => {
 });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
-const eventCardTopPx = (entry: EventTimelineEntry) => {
+const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop'>): LayoutRect => ({
+  left: layout.cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
+  top: layout.cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
+  right: layout.cardLeft + PHASE_MARKER_WIDTH_PX + EVENT_CARD_MARKER_CLEARANCE_PX,
+  bottom: layout.cardTop + PHASE_MARKER_HEIGHT_PX + EVENT_CARD_MARKER_CLEARANCE_PX
+});
+const eventCardTopPx = (entry: EventTimelineEntry, cardLeft: number, cardWidth: number) => {
   const measuredHeight = eventCardHeightById[entry.event.id];
-  const fallbackHeight = 212;
-  const desiredTop = entry.centerY - ((measuredHeight ?? fallbackHeight) / 2);
+  const cardHeight = measuredHeight ?? 212;
+  const desiredTop = entry.centerY - (cardHeight / 2);
   const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
   const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_SECTION_CLEARANCE_PX;
-  return Math.round(Math.max(minTop, desiredTop));
+  let resolvedTop = Math.max(minTop, desiredTop);
+  const blockers = phaseMarkerLayouts.value.map(phaseMarkerRect);
+
+  for (let attempt = 0; attempt < blockers.length + 1; attempt += 1) {
+    const rect = {
+      left: cardLeft,
+      top: resolvedTop,
+      right: cardLeft + cardWidth,
+      bottom: resolvedTop + cardHeight
+    };
+    const blocker = blockers.find((item) => rectsIntersect(rect, item));
+    if (!blocker) break;
+    resolvedTop = blocker.bottom + EVENT_CARD_MARKER_CLEARANCE_PX;
+  }
+
+  return Math.round(resolvedTop);
 };
 const eventCardLeftPx = (entry: EventTimelineEntry) => {
   const width = eventCardWidthPx.value;
@@ -596,7 +619,7 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const side = eventCardSide(entry.event.id);
       const cardLeft = eventCardLeftPx(entry);
       const cardWidth = eventCardWidthPx.value;
-      const cardTop = eventCardTopPx(entry);
+      const cardTop = eventCardTopPx(entry, cardLeft, cardWidth);
       return {
         entry,
         side,
@@ -666,12 +689,6 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
     sectionKey: string;
     sectionLabel: string;
   }>>();
-  const eventExclusionRects = eventCardLayouts.value.map((layout) => ({
-    left: layout.cardLeft - PHASE_MARKER_EVENT_CLEARANCE_PX,
-    top: layout.cardTop - PHASE_MARKER_EVENT_CLEARANCE_PX,
-    right: layout.cardLeft + layout.cardWidth + PHASE_MARKER_EVENT_CLEARANCE_PX,
-    bottom: layout.cardTop + (eventCardHeightById[layout.entry.event.id] ?? 212) + PHASE_MARKER_EVENT_CLEARANCE_PX
-  }));
   const placedMarkerRects: LayoutRect[] = [];
 
   expandedEntries.value.forEach((entry) => {
@@ -707,6 +724,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         side: 'left' | 'right';
         cardLeft: number;
         cardTop: number;
+        targetX: number;
+        targetY: number;
         connectorPath: string;
         isConnected: boolean;
         score: number;
@@ -722,7 +741,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           ? sectionLayout.end - PHASE_MARKER_SECTION_CLEARANCE_PX - PHASE_MARKER_HEIGHT_PX
           : canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8;
         const maxTop = Math.max(minTop, sectionMaxTop);
-        const blockers = [...eventExclusionRects, ...placedMarkerRects];
+        const blockers = [...placedMarkerRects];
         const topCandidates = phaseMarkerCandidateTops({ desiredTop, minTop, maxTop, blockers });
 
         for (const [topIndex, cardTop] of topCandidates.entries()) {
@@ -741,9 +760,12 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
           const cardEdgeX = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : cardLeft;
           const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
+          const sideSign = side === 'left' ? -1 : 1;
+          const targetX = item.anchor.connectorTargetX + (sideSign * (ribbonModel.value.bandThickness / 2));
+          const targetY = item.anchor.connectorTargetY;
           const connectorPath = connectorPathToTarget({
-            targetX: item.anchor.connectorTargetX,
-            targetY: item.anchor.connectorTargetY,
+            targetX,
+            targetY,
             cardEdgeX,
             cardMidY,
             side,
@@ -758,7 +780,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
             + Math.abs(cardTop - desiredTop);
 
           if (!bestCandidate || score < bestCandidate.score) {
-            bestCandidate = { side, cardLeft, cardTop, connectorPath, isConnected, score, rect, blocked };
+            bestCandidate = { side, cardLeft, cardTop, targetX, targetY, connectorPath, isConnected, score, rect, blocked };
           }
 
           if (!blocked && sideIndex === 0) break;
@@ -774,6 +796,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         sectionLabel: item.sectionLabel,
         cardLeft: bestCandidate.cardLeft,
         cardTop: bestCandidate.cardTop,
+        targetX: bestCandidate.targetX,
+        targetY: bestCandidate.targetY,
         connectorPath: bestCandidate.connectorPath,
         isConnected: bestCandidate.isConnected
       });
@@ -1107,46 +1131,6 @@ const baseRailD = computed(() => {
 
     <div class="pointer-events-none absolute left-0 right-0 z-30" :style="canvasCoordinatePlaneStyle">
       <svg class="absolute inset-0 h-full w-full overflow-visible">
-        <defs>
-          <marker
-            id="story-phase-connector-arrow"
-            viewBox="0 0 10 10"
-            refX="9.2"
-            refY="5"
-            markerWidth="7"
-            markerHeight="7"
-            orient="auto"
-          >
-            <path
-              d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z"
-              fill="var(--story-connector-arrow-color)"
-              fill-opacity="var(--story-connector-arrow-opacity)"
-              stroke="var(--story-connector-arrow-color)"
-              stroke-opacity="var(--story-connector-arrow-stroke-opacity)"
-              stroke-width="1.35"
-              stroke-linejoin="round"
-            />
-          </marker>
-          <marker
-            id="story-phase-connector-arrow-active"
-            viewBox="0 0 10 10"
-            refX="9.2"
-            refY="5"
-            markerWidth="7.5"
-            markerHeight="7.5"
-            orient="auto"
-          >
-            <path
-              d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z"
-              fill="var(--story-connector-arrow-active-color)"
-              fill-opacity="var(--story-connector-arrow-active-opacity)"
-              stroke="var(--story-connector-arrow-active-color)"
-              stroke-opacity="var(--story-connector-arrow-active-stroke-opacity)"
-              stroke-width="1.45"
-              stroke-linejoin="round"
-            />
-          </marker>
-        </defs>
         <template v-for="marker in phaseMarkerLayouts.filter((item) => item.isConnected)" :key="`phase-start-path-${marker.phase.id}`">
           <path
             fill="none"
@@ -1154,12 +1138,31 @@ const baseRailD = computed(() => {
             stroke-dasharray="2.5 5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            :marker-end="highlightedPhaseId === marker.phase.id ? 'url(#story-phase-connector-arrow-active)' : 'url(#story-phase-connector-arrow)'"
             class="transition-colors duration-150"
             :style="{ stroke: highlightedPhaseId === marker.phase.id
               ? 'var(--story-connector-line-active)'
               : 'var(--story-connector-line)' }"
             :d="marker.connectorPath"
+          />
+          <circle
+            :cx="marker.targetX"
+            :cy="marker.targetY"
+            r="5.5"
+            fill="none"
+            stroke-width="1.35"
+            class="transition-colors duration-150"
+            :style="{ stroke: highlightedPhaseId === marker.phase.id
+              ? 'var(--story-connector-line-active)'
+              : 'var(--story-connector-line)' }"
+          />
+          <circle
+            :cx="marker.targetX"
+            :cy="marker.targetY"
+            r="2"
+            class="transition-colors duration-150"
+            :style="{ fill: highlightedPhaseId === marker.phase.id
+              ? 'var(--story-connector-line-active)'
+              : 'var(--story-connector-line)' }"
           />
         </template>
       </svg>
