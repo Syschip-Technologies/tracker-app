@@ -1195,7 +1195,7 @@ const baseRailD = computed(() => {
           @blur="setMarkerHover(null)"
           @click="emit('edit-phase', marker.phase.id)"
         >
-          <div class="min-w-0">
+          <div class="min-w-0 text-center">
             <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em] text-default">
               {{ marker.phase.title }}
             </div>

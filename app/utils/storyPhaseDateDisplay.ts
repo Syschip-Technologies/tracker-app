@@ -26,7 +26,7 @@ const monthYearLabel = (dateKey: string) => {
   return `${parts.monthLabel} ${parts.year}`;
 };
 
-const phaseRangeLabel = (startDate: string, endDate: string | null) => {
+export const formatStoryPhaseRangeLabel = (startDate: string, endDate: string | null) => {
   if (!endDate) return `${monthYearLabel(startDate)} - Present`;
 
   const start = parseDateKey(startDate);
@@ -41,7 +41,7 @@ const phaseRangeLabel = (startDate: string, endDate: string | null) => {
   return `${start.monthLabel} ${start.year} - ${end.monthLabel} ${end.year}`;
 };
 
-const phaseDurationLabel = (startDate: string, effectiveEndDate: string) => {
+export const formatStoryPhaseDurationLabel = (startDate: string, effectiveEndDate: string) => {
   const start = parseDateKey(startDate);
   const end = parseDateKey(effectiveEndDate);
   let totalMonths = (end.year - start.year) * 12 + (end.monthIndex - start.monthIndex);
@@ -63,5 +63,5 @@ export const formatStoryPhaseDateSummary = (
   todayDate: string
 ) => {
   const endDate = phase.endDate ?? todayDate;
-  return `${phaseRangeLabel(phase.startDate, phase.endDate)} | ${phaseDurationLabel(phase.startDate, endDate)}`;
+  return `${formatStoryPhaseRangeLabel(phase.startDate, phase.endDate)} | ${formatStoryPhaseDurationLabel(phase.startDate, endDate)}`;
 };

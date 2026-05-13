@@ -5,7 +5,10 @@ import {
   monthKeyForDate,
   type StorySectionMode
 } from '~~/lib/domain/storySpineLayout';
-import { formatStoryPhaseDateSummary } from '~~/app/utils/storyPhaseDateDisplay';
+import {
+  formatStoryPhaseDurationLabel,
+  formatStoryPhaseRangeLabel
+} from '~~/app/utils/storyPhaseDateDisplay';
 
 const props = defineProps<{
   phases: StoryPhase[];
@@ -97,7 +100,8 @@ const sectionSummaryLabel = computed(() => {
     : `Age brackets • ${section.label}`;
 });
 
-const formatPhaseSummary = (phase: StoryPhase) => formatStoryPhaseDateSummary(phase, todayDateKey.value);
+const formatPhaseRange = (phase: StoryPhase) => formatStoryPhaseRangeLabel(phase.startDate, phase.endDate);
+const formatPhaseDuration = (phase: StoryPhase) => formatStoryPhaseDurationLabel(phase.startDate, phase.endDate ?? todayDateKey.value);
 
 const storyColorFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const storyPhaseToneOrder = [500, 300, 700, 200, 800] as const;
@@ -327,7 +331,8 @@ const modeInactiveClass = 'text-muted hover:text-default';
                 <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
                 <div class="min-w-0">
                   <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
-                  <div class="mt-0.5 block truncate text-xs tracking-[0.015em] text-muted">{{ formatPhaseSummary(phase) }}</div>
+                  <div class="mt-0.5 block truncate text-xs tracking-[0.015em] text-muted">{{ formatPhaseRange(phase) }}</div>
+                  <div class="mt-0.5 block truncate text-[11px] tracking-[0.02em] text-muted/80">{{ formatPhaseDuration(phase) }}</div>
                 </div>
               </div>
             </button>
@@ -395,7 +400,8 @@ const modeInactiveClass = 'text-muted hover:text-default';
               <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
               <div class="min-w-0">
                 <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
-                <div class="mt-0.5 block truncate text-xs tracking-[0.015em] text-muted">{{ formatPhaseSummary(phase) }}</div>
+                <div class="mt-0.5 block truncate text-xs tracking-[0.015em] text-muted">{{ formatPhaseRange(phase) }}</div>
+                <div class="mt-0.5 block truncate text-[11px] tracking-[0.02em] text-muted/80">{{ formatPhaseDuration(phase) }}</div>
               </div>
             </div>
           </button>
