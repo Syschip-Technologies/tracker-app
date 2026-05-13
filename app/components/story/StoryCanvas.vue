@@ -605,16 +605,19 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const cardTop = eventCardTopPx(entry);
       const cardMidY = cardTop + (measuredHeight / 2);
       const cardEdgeX = side === 'left' ? cardRight : cardLeft;
-      const target = connectorTargetForSpine(entry.centerY, side);
-      const connectorPath = connectorPathToTarget({
-        targetX: target.x,
-        targetY: target.y,
+      const elbowX = connectorElbowX({
+        startX: centerlineX.value,
         cardEdgeX,
-        cardMidY,
         side,
         minInset: 18,
         maxInset: 72
       });
+      const connectorPath = [
+        `M ${cardEdgeX} ${cardMidY}`,
+        `L ${elbowX} ${cardMidY}`,
+        `L ${elbowX} ${entry.centerY}`,
+        `L ${centerlineX.value} ${entry.centerY}`
+      ].join(' ');
       return {
         entry,
         side,
@@ -1026,19 +1029,6 @@ const baseRailD = computed(() => {
 
     <div class="pointer-events-none absolute left-0 right-0 z-20" :style="canvasCoordinatePlaneStyle">
       <svg class="absolute inset-0 h-full w-full overflow-visible">
-        <defs>
-          <marker
-            id="story-event-connector-arrow"
-            viewBox="0 0 10 10"
-            refX="9.2"
-            refY="5"
-            markerWidth="7"
-            markerHeight="7"
-            orient="auto"
-          >
-            <path d="M 1.4 1.2 Q 1 0.95 1.18 1.42 L 3.18 4.82 Q 3.3 5 3.18 5.18 L 1.18 8.58 Q 1 9.05 1.4 8.8 L 9 5.42 Q 9.72 5 9 4.58 Z" fill="context-stroke" />
-          </marker>
-        </defs>
         <template v-for="layout in eventCardLayouts" :key="`event-card-path-${layout.entry.event.id}`">
           <path
             fill="none"
@@ -1046,7 +1036,6 @@ const baseRailD = computed(() => {
             stroke-dasharray="2.5 5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            marker-end="url(#story-event-connector-arrow)"
             class="transition-colors duration-150"
             :style="{ stroke: 'color-mix(in srgb, var(--story-divider) 68%, var(--ui-text-toned) 32%)' }"
             :d="layout.connectorPath"
@@ -1142,7 +1131,7 @@ const baseRailD = computed(() => {
             markerHeight="7"
             orient="auto"
           >
-            <path d="M 1.4 1.2 Q 1 0.95 1.18 1.42 L 3.18 4.82 Q 3.3 5 3.18 5.18 L 1.18 8.58 Q 1 9.05 1.4 8.8 L 9 5.42 Q 9.72 5 9 4.58 Z" fill="context-stroke" />
+            <path d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z" fill="context-stroke" stroke="context-stroke" stroke-width="1.4" stroke-linejoin="round" />
           </marker>
           <marker
             id="story-phase-connector-arrow-active"
@@ -1153,7 +1142,7 @@ const baseRailD = computed(() => {
             markerHeight="7.5"
             orient="auto"
           >
-            <path d="M 1.4 1.2 Q 1 0.95 1.18 1.42 L 3.18 4.82 Q 3.3 5 3.18 5.18 L 1.18 8.58 Q 1 9.05 1.4 8.8 L 9 5.42 Q 9.72 5 9 4.58 Z" fill="context-stroke" />
+            <path d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z" fill="context-stroke" stroke="context-stroke" stroke-width="1.4" stroke-linejoin="round" />
           </marker>
         </defs>
         <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-path-${marker.phase.id}`">
