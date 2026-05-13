@@ -846,8 +846,8 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
       ? `linear-gradient(135deg, color-mix(in srgb, ${color} 32%, var(--story-phase-marker-bg-strong) 68%), color-mix(in srgb, ${color} 18%, var(--story-phase-marker-bg-base) 82%))`
       : `linear-gradient(135deg, color-mix(in srgb, ${color} 22%, var(--story-phase-marker-bg-strong) 78%), color-mix(in srgb, ${color} 12%, var(--story-phase-marker-bg-base) 88%))`,
     boxShadow: active
-      ? `0 22px 52px color-mix(in srgb, ${color} 28%, transparent)`
-      : `0 14px 34px color-mix(in srgb, ${color} 20%, transparent)`,
+      ? `0 0 0 1px color-mix(in srgb, ${color} 18%, transparent), 0 10px 26px color-mix(in srgb, ${color} 14%, transparent)`
+      : 'none',
     color: 'var(--story-phase-marker-text)'
   };
 };
@@ -1196,7 +1196,7 @@ const baseRailD = computed(() => {
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
         <button
           type="button"
-          class="pointer-events-auto absolute overflow-hidden rounded-[15px] border px-3.5 py-2 text-left backdrop-blur-xl transition-all duration-150 hover:-translate-y-0.5"
+          class="pointer-events-auto absolute overflow-hidden rounded-[15px] border px-3.5 py-2 text-left backdrop-blur-xl transition-[background,border-color,box-shadow] duration-150"
           :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
