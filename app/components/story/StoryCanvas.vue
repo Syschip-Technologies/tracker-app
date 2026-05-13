@@ -1063,7 +1063,7 @@ const baseRailD = computed(() => {
             stroke-linecap="round"
             stroke-linejoin="round"
             class="transition-colors duration-150"
-            :style="{ stroke: 'color-mix(in srgb, var(--story-divider) 68%, var(--ui-text-toned) 32%)' }"
+            :style="{ stroke: 'var(--story-connector-line)' }"
             :d="layout.connectorPath"
           />
         </template>
@@ -1150,43 +1150,42 @@ const baseRailD = computed(() => {
         <defs>
           <marker
             id="story-phase-connector-arrow"
-            viewBox="0 0 11 10"
-            refX="9.6"
+            viewBox="0 0 10 10"
+            refX="9.2"
             refY="5"
-            markerWidth="8"
-            markerHeight="8"
+            markerWidth="7"
+            markerHeight="7"
             orient="auto"
           >
             <path
-              d="M 2.2 1.1 Q 1.2 0.7 1.2 1.85 L 8.65 4.45 Q 9.65 5 8.65 5.55 L 1.2 8.15 Q 1.2 9.3 2.2 8.9 Z"
-              fill="var(--story-connector-arrow-fill)"
-              stroke="var(--story-connector-arrow-stroke)"
-              stroke-width="1.3"
+              d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z"
+              fill="context-stroke"
+              fill-opacity="var(--story-connector-arrow-opacity)"
+              stroke="context-stroke"
+              stroke-opacity="var(--story-connector-arrow-stroke-opacity)"
+              stroke-width="1.35"
               stroke-linejoin="round"
-              filter="url(#story-phase-connector-arrow-shadow)"
             />
           </marker>
           <marker
             id="story-phase-connector-arrow-active"
-            viewBox="0 0 11 10"
-            refX="9.6"
+            viewBox="0 0 10 10"
+            refX="9.2"
             refY="5"
-            markerWidth="8.5"
-            markerHeight="8.5"
+            markerWidth="7.5"
+            markerHeight="7.5"
             orient="auto"
           >
             <path
-              d="M 2.2 1.1 Q 1.2 0.7 1.2 1.85 L 8.65 4.45 Q 9.65 5 8.65 5.55 L 1.2 8.15 Q 1.2 9.3 2.2 8.9 Z"
-              fill="var(--story-connector-arrow-fill)"
-              stroke="var(--story-connector-arrow-active-stroke)"
+              d="M 1.2 1.2 L 8.8 5 L 1.2 8.8 Z"
+              fill="context-stroke"
+              fill-opacity="var(--story-connector-arrow-active-opacity)"
+              stroke="context-stroke"
+              stroke-opacity="var(--story-connector-arrow-active-stroke-opacity)"
               stroke-width="1.45"
               stroke-linejoin="round"
-              filter="url(#story-phase-connector-arrow-shadow)"
             />
           </marker>
-          <filter id="story-phase-connector-arrow-shadow" x="-40%" y="-40%" width="180%" height="180%">
-            <feDropShadow dx="0" dy="1" stdDeviation="0.7" flood-color="var(--story-connector-arrow-shadow)" flood-opacity="1" />
-          </filter>
         </defs>
         <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-path-${marker.phase.id}`">
           <path
