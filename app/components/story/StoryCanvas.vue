@@ -836,14 +836,14 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     top: `${marker.cardTop}px`,
     width: `${PHASE_MARKER_WIDTH_PX}px`,
     borderColor: active
-      ? `color-mix(in srgb, ${color} 88%, var(--ui-text-highlighted) 12%)`
-      : `color-mix(in srgb, ${color} 58%, transparent)`,
+      ? `color-mix(in srgb, ${color} 94%, var(--ui-text-highlighted) 6%)`
+      : `color-mix(in srgb, ${color} 78%, transparent)`,
     background: active
-      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 18%, var(--ui-bg) 82%), color-mix(in srgb, var(--ui-bg) 92%, ${color} 8%))`
-      : `linear-gradient(135deg, color-mix(in srgb, ${color} 10%, var(--ui-bg) 90%), color-mix(in srgb, var(--ui-bg) 96%, ${color} 4%))`,
+      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 42%, var(--ui-bg) 58%), color-mix(in srgb, ${color} 28%, var(--ui-bg) 72%))`
+      : `linear-gradient(135deg, color-mix(in srgb, ${color} 34%, var(--ui-bg) 66%), color-mix(in srgb, ${color} 22%, var(--ui-bg) 78%))`,
     boxShadow: active
-      ? `0 22px 52px color-mix(in srgb, ${color} 20%, transparent), 0 1px 0 color-mix(in srgb, white 12%, transparent) inset`
-      : `0 14px 34px color-mix(in srgb, ${color} 12%, transparent), 0 1px 0 color-mix(in srgb, white 8%, transparent) inset`
+      ? `0 22px 52px color-mix(in srgb, ${color} 28%, transparent)`
+      : `0 14px 34px color-mix(in srgb, ${color} 20%, transparent)`
   };
 };
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
@@ -1199,17 +1199,7 @@ const baseRailD = computed(() => {
           @blur="setMarkerHover(null)"
           @click="emit('edit-phase', marker.phase.id)"
         >
-          <div
-            aria-hidden="true"
-            class="absolute inset-x-4 top-0 h-px rounded-full"
-            :style="{ backgroundColor: `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 84%, transparent)` }"
-          />
-          <div
-            aria-hidden="true"
-            class="absolute left-2 top-1/2 h-7 w-1 -translate-y-1/2 rounded-full"
-            :style="{ backgroundColor: `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 92%, var(--ui-bg) 8%)` }"
-          />
-          <div class="min-w-0 pl-1 text-center">
+          <div class="min-w-0 text-center">
             <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em] text-default">
               {{ marker.phase.title }}
             </div>
