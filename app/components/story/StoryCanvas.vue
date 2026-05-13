@@ -112,6 +112,7 @@ const MIN_SECTION_BODY_HEIGHT = 168;
 const COLLAPSED_SECTION_BODY_HEIGHT = 30;
 const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
+const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const SECTION_RAIL_WIDTH_PX = 122;
 const SECTION_RAIL_GAP_PX = 16;
 const PHASE_MARKER_WIDTH_PX = 210;
@@ -320,6 +321,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
         }
 
         row.events.forEach((event, eventIndex) => {
+          const measuredCardHeight = eventCardHeightById[event.id] ?? 212;
           draftRows.push({
             id: `event-${event.id}`,
             kind: 'event',
@@ -328,7 +330,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
             phaseStarts: eventIndex === 0 ? row.phaseStarts : [],
             sectionKey: section.key,
             sectionLabel: section.label,
-            height: EVENT_ROW_HEIGHT
+            height: Math.max(EVENT_ROW_HEIGHT, measuredCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2))
           });
         });
       }
@@ -427,7 +429,6 @@ const SECTION_LABEL_TEXT_START_PX = 44;
 const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
 const spineCorridorHalfWidthPx = computed(() => Math.max(48, Math.min(72, Math.round(canvasWidth.value * 0.042))));
 const eventCardWidthPx = computed(() => Math.max(320, Math.min(640, Math.round(centerlineX.value - spineCorridorHalfWidthPx.value - eventCardMinLeftPx.value))));
-const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
@@ -588,6 +589,9 @@ const eventCardTopPx = (entry: EventTimelineEntry, cardLeft: number, cardWidth: 
   const desiredTop = entry.centerY - (cardHeight / 2);
   const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
   const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_SECTION_CLEARANCE_PX;
+  const maxTop = sectionLayout
+    ? Math.max(minTop, sectionLayout.end - EVENT_CARD_SECTION_CLEARANCE_PX - cardHeight)
+    : Number.POSITIVE_INFINITY;
   let resolvedTop = Math.max(minTop, desiredTop);
   const blockers = phaseMarkerLayouts.value.map(phaseMarkerRect);
 
@@ -603,7 +607,7 @@ const eventCardTopPx = (entry: EventTimelineEntry, cardLeft: number, cardWidth: 
     resolvedTop = blocker.bottom + EVENT_CARD_MARKER_CLEARANCE_PX;
   }
 
-  return Math.round(resolvedTop);
+  return Math.round(clampNumber(resolvedTop, minTop, maxTop));
 };
 const eventCardLeftPx = (entry: EventTimelineEntry) => {
   const width = eventCardWidthPx.value;
@@ -823,6 +827,24 @@ const eventDateLabel = (dateKey: string) => {
 const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   if (typeof phase === 'string') return formatStoryPhaseDateSummary({ startDate: phase, endDate: phase }, nowKey.value);
   return formatStoryPhaseDateSummary(phase, nowKey.value);
+};
+const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
+  const color = phaseDisplayColor(marker.phase.id);
+  const active = highlightedPhaseId.value === marker.phase.id;
+  return {
+    left: `${marker.cardLeft}px`,
+    top: `${marker.cardTop}px`,
+    width: `${PHASE_MARKER_WIDTH_PX}px`,
+    borderColor: active
+      ? `color-mix(in srgb, ${color} 88%, var(--ui-text-highlighted) 12%)`
+      : `color-mix(in srgb, ${color} 58%, transparent)`,
+    background: active
+      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 18%, var(--ui-bg) 82%), color-mix(in srgb, var(--ui-bg) 92%, ${color} 8%))`
+      : `linear-gradient(135deg, color-mix(in srgb, ${color} 10%, var(--ui-bg) 90%), color-mix(in srgb, var(--ui-bg) 96%, ${color} 4%))`,
+    boxShadow: active
+      ? `0 22px 52px color-mix(in srgb, ${color} 20%, transparent), 0 1px 0 color-mix(in srgb, white 12%, transparent) inset`
+      : `0 14px 34px color-mix(in srgb, ${color} 12%, transparent), 0 1px 0 color-mix(in srgb, white 8%, transparent) inset`
+  };
 };
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const normalized = normalizeStoryEventCategory(entry.event.category);
@@ -1169,29 +1191,29 @@ const baseRailD = computed(() => {
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
         <button
           type="button"
-          class="pointer-events-auto absolute rounded-[16px] border px-3 py-2 text-left transition-all duration-150"
-          :class="highlightedPhaseId === marker.phase.id
-            ? 'bg-[color-mix(in_srgb,var(--ui-bg)_92%,black)] shadow-[0_22px_52px_rgba(0,0,0,0.26)]'
-            : 'bg-[color-mix(in_srgb,var(--ui-bg)_96%,black)] shadow-[0_14px_36px_rgba(0,0,0,0.18)]'"
-          :style="{
-            left: `${marker.cardLeft}px`,
-            top: `${marker.cardTop}px`,
-            width: `${PHASE_MARKER_WIDTH_PX}px`,
-            borderColor: highlightedPhaseId === marker.phase.id
-              ? `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 86%, var(--ui-text-highlighted) 14%)`
-              : `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 68%, transparent)`
-          }"
+          class="pointer-events-auto absolute overflow-hidden rounded-[15px] border px-3.5 py-2 text-left backdrop-blur-xl transition-all duration-150 hover:-translate-y-0.5"
+          :style="phaseMarkerCardStyle(marker)"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
           @focus="setMarkerHover(marker.phase.id)"
           @blur="setMarkerHover(null)"
           @click="emit('edit-phase', marker.phase.id)"
         >
-          <div class="min-w-0 text-center">
+          <div
+            aria-hidden="true"
+            class="absolute inset-x-4 top-0 h-px rounded-full"
+            :style="{ backgroundColor: `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 84%, transparent)` }"
+          />
+          <div
+            aria-hidden="true"
+            class="absolute left-2 top-1/2 h-7 w-1 -translate-y-1/2 rounded-full"
+            :style="{ backgroundColor: `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 92%, var(--ui-bg) 8%)` }"
+          />
+          <div class="min-w-0 pl-1 text-center">
             <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em] text-default">
               {{ marker.phase.title }}
             </div>
-            <div class="mt-1 whitespace-nowrap text-[12px] leading-none text-muted/85">
+            <div class="mt-1 whitespace-nowrap text-[12px] font-medium leading-none text-muted/90">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
