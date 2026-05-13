@@ -180,6 +180,7 @@ const journalDayEntry = computed(() => getDay(todayKey));
 const enabledHomeStatusSeries = computed(() => getEnabledJournalStatusSeries(journalStatusSeries.value));
 const visibleHomeStatusSeries = computed(() => enabledHomeStatusSeries.value.slice(0, 3));
 const hiddenHomeStatusSeriesCount = computed(() => Math.max(0, enabledHomeStatusSeries.value.length - visibleHomeStatusSeries.value.length));
+const activePhases = computed(() => homePayload.value?.activePhases ?? []);
 const persistedJournalSummary = computed(() => {
   const day = journalDayEntry.value;
   if (day) return day.text ?? '';
@@ -662,12 +663,21 @@ const handleHabitDayOptimistic = () => {
               {{ greetingPhrase }}, {{ greetingName }}
             </h1>
             <NuxtLink
-              v-if="homePayload.activePhase"
+              v-if="activePhases.length"
               to="/app/story"
-              class="inline-flex h-9 items-center rounded-sm px-3.5 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-opacity hover:opacity-85"
+              class="inline-flex min-h-9 items-center rounded-sm px-3.5 py-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] transition-opacity hover:opacity-85"
               :style="activePhaseHeaderStyle"
             >
-              <span class="line-clamp-1">{{ homePayload.activePhase.title }}</span>
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <template v-for="(phase, index) in activePhases" :key="phase.id">
+                  <span class="leading-none">{{ phase.title }}</span>
+                  <span
+                    v-if="index < activePhases.length - 1"
+                    aria-hidden="true"
+                    class="leading-none opacity-55"
+                  >|</span>
+                </template>
+              </span>
             </NuxtLink>
           </div>
           <div class="hidden min-w-[12.5rem] self-stretch text-right sm:flex">

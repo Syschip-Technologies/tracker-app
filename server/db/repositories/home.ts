@@ -1156,21 +1156,18 @@ async function loadTodayJournalCard(userId: string, forDate: string): Promise<Ho
   });
 }
 
-function activePhaseForDate(phases: StoryPhase[], forDate: string): HomeActivePhase | null {
-  const active = phases
+function activePhasesForDate(phases: StoryPhase[], forDate: string): HomeActivePhase[] {
+  return phases
     .filter((phase) => phase.startDate <= forDate && (!phase.endDate || phase.endDate >= forDate))
-    .sort((left, right) => right.startDate.localeCompare(left.startDate))[0];
-
-  if (!active) return null;
-
-  return homeActivePhaseSchema.parse({
-    id: active.id,
-    title: active.title,
-    startDate: active.startDate,
-    endDate: active.endDate ?? null,
-    colorKey: active.colorKey,
-    label: active.endDate ? `${active.title} · ${formatHomeDateLabel(active.startDate)} - ${formatHomeDateLabel(active.endDate)}` : `${active.title} · since ${formatHomeDateLabel(active.startDate)}`
-  });
+    .sort((left, right) => right.startDate.localeCompare(left.startDate) || left.title.localeCompare(right.title))
+    .map((active) => homeActivePhaseSchema.parse({
+      id: active.id,
+      title: active.title,
+      startDate: active.startDate,
+      endDate: active.endDate ?? null,
+      colorKey: active.colorKey,
+      label: active.endDate ? `${active.title} · ${formatHomeDateLabel(active.startDate)} - ${formatHomeDateLabel(active.endDate)}` : `${active.title} · since ${formatHomeDateLabel(active.startDate)}`
+    }));
 }
 
 function buildHomeHabitsSummary(habits: Habit[], entriesByHabitId: Record<string, HabitEntry[]>, forDate: string): HomeHabitsSummary {
@@ -1758,8 +1755,8 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     return acc;
   }, {});
 
-  const [activePhase, habitsSummary, resurfacing] = await Promise.all([
-    Promise.resolve(activePhaseForDate(phases, forDate)),
+  const [activePhases, habitsSummary, resurfacing] = await Promise.all([
+    Promise.resolve(activePhasesForDate(phases, forDate)),
     Promise.resolve(buildHomeHabitsSummary(habits, entriesByHabitId, forDate)),
     selectResurfacingCard(userId, forDate, daySources, events, phases, habits, entriesByHabitId)
   ]);
@@ -1768,7 +1765,7 @@ export async function fetchHomePayload(userId: string, requestedDate?: string | 
     forDate,
     greetingName: preferences.prefs.displayName,
     journal,
-    activePhase,
+    activePhases,
     habits: habitsSummary,
     resurfacing
   });
