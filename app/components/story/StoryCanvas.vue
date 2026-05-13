@@ -120,14 +120,7 @@ const PHASE_MARKER_CLEARANCE_PX = 14;
 const PHASE_MARKER_EVENT_CLEARANCE_PX = 18;
 const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
-const phaseTokenFamilyByKey: Record<string, string> = {
-  blue: 'info',
-  rose: 'error',
-  emerald: 'success',
-  amber: 'warning',
-  violet: 'primary',
-  neutral: 'neutral'
-};
+const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const rectsIntersect = (
   left: { left: number; top: number; right: number; bottom: number },
@@ -378,8 +371,8 @@ const phaseColor = (colorKey: string | null | undefined) => {
   const safe = (colorKey || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
   const [family, shadePart] = safe.split('-');
   const shade = /^\d+$/.test(shadePart || '') ? shadePart : '500';
-  const tokenFamily = phaseTokenFamilyByKey[family || 'violet'] ?? phaseTokenFamilyByKey.violet;
-  return `var(--ui-color-${tokenFamily}-${shade})`;
+  const tokenFamily = phaseTokenFamilies.has(family || '') ? family : 'violet';
+  return `var(--story-phase-${tokenFamily}-${shade})`;
 };
 const resolvedPhaseColorKeyById = computed(() => ribbonModel.value.phaseDisplayColorKeyById ?? {});
 const phaseDisplayColorKey = (phaseId: string | null | undefined) => {

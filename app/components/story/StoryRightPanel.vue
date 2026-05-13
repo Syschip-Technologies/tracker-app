@@ -102,23 +102,59 @@ const formatRange = (start: string, end: string | null) => {
   return `${start} → ${end}`;
 };
 
-const colorFallbackByKey: Record<string, string> = {
-  blue: '#3b82f6',
-  rose: '#f43f5e',
-  emerald: '#10b981',
-  amber: '#f59e0b',
-  violet: '#8b5cf6',
-  neutral: '#64748b'
+const storyColorFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
+const storyPhaseToneOrder = [500, 300, 700, 200, 800] as const;
+
+const normalizeStoryColorFamily = (key: string | null | undefined) => {
+  const safe = (key || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const [family] = safe.split('-');
+  return storyColorFamilies.has(family || '') ? family : 'violet';
 };
 
 const storyColorValue = (key: string | null | undefined) => {
   const safe = (key || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  const fallback = colorFallbackByKey[safe] ?? colorFallbackByKey.violet;
-  return `var(--ui-color-${safe}-500, ${fallback})`;
+  const [family, shadePart] = safe.split('-');
+  const tokenFamily = normalizeStoryColorFamily(family);
+  const shade = /^\d+$/.test(shadePart || '') ? shadePart : '500';
+  return `var(--story-phase-${tokenFamily}-${shade})`;
 };
 
+const phaseDisplayColorKeyById = computed(() => {
+  const orderedPhases = [...(props.phases ?? [])].sort((left, right) => {
+    if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
+    if (left.startDate !== right.startDate) return left.startDate.localeCompare(right.startDate);
+    return left.title.localeCompare(right.title);
+  });
+  const toneIndexById = new Map<string, number>();
+  const resolved: Record<string, string> = {};
+
+  orderedPhases.forEach((phase) => {
+    const family = normalizeStoryColorFamily(phase.colorKey);
+    const phaseEnd = phase.endDate ?? todayDateKey.value;
+    const usedToneIndexes = new Set<number>();
+
+    orderedPhases.forEach((other) => {
+      if (other.id === phase.id) return;
+      if (normalizeStoryColorFamily(other.colorKey) !== family) return;
+      const otherToneIndex = toneIndexById.get(other.id);
+      if (otherToneIndex == null) return;
+      const otherEnd = other.endDate ?? todayDateKey.value;
+      if (phase.startDate <= otherEnd && other.startDate <= phaseEnd) {
+        usedToneIndexes.add(otherToneIndex);
+      }
+    });
+
+    let toneIndex = storyPhaseToneOrder.findIndex((_, index) => !usedToneIndexes.has(index));
+    if (toneIndex === -1) toneIndex = 0;
+    toneIndexById.set(phase.id, toneIndex);
+    resolved[phase.id] = `${family}-${storyPhaseToneOrder[toneIndex]}`;
+  });
+
+  return resolved;
+});
+
 const phaseChipStyle = (phase: StoryPhase) => ({
-  backgroundColor: storyColorValue(phase.colorKey)
+  backgroundColor: storyColorValue(phaseDisplayColorKeyById.value[phase.id] ?? phase.colorKey)
 });
 
 const tabsEl = ref<HTMLElement | null>(null);
