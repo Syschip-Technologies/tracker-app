@@ -58,6 +58,23 @@ export const formatStoryPhaseDurationLabel = (startDate: string, effectiveEndDat
   return parts.length ? parts.join(' ') : '<1M';
 };
 
+export const formatStoryPhaseDurationLongLabel = (startDate: string, effectiveEndDate: string) => {
+  const start = parseDateKey(startDate);
+  const end = parseDateKey(effectiveEndDate);
+  let totalMonths = (end.year - start.year) * 12 + (end.monthIndex - start.monthIndex);
+
+  if (end.day < start.day) totalMonths -= 1;
+  totalMonths = Math.max(0, totalMonths);
+
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+  const parts: string[] = [];
+
+  if (years > 0) parts.push(`${years} year${years === 1 ? '' : 's'}`);
+  if (months > 0) parts.push(`${months} month${months === 1 ? '' : 's'}`);
+  return parts.length ? parts.join(', ') : 'Less than 1 month';
+};
+
 export const formatStoryPhaseDateSummary = (
   phase: { startDate: string; endDate: string | null },
   todayDate: string
