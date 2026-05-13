@@ -417,6 +417,21 @@ const titleTooltip = computed(() => {
   };
 });
 
+const titleTooltipContent = {
+  side: 'bottom',
+  align: 'center',
+  sideOffset: 8,
+  style: {
+    width: 'min(28rem, calc(100vw - 2rem))',
+    maxWidth: 'calc(100vw - 2rem)'
+  }
+} as const;
+
+const titleTooltipUi = {
+  content: 'h-auto min-w-0 overflow-visible whitespace-normal break-words rounded-lg px-3 py-2',
+  text: 'block whitespace-normal break-words leading-4'
+} as const;
+
 const tileTooltipUi = {
   content: 'h-auto w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-visible whitespace-normal break-words rounded-lg px-3 py-2 sm:max-w-[22rem]',
   text: 'block whitespace-normal break-words leading-4'
@@ -433,6 +448,7 @@ function markerTooltipTitle(marker: HabitPeriodMarker) {
 }
 
 function markerTooltipDetail(marker: HabitPeriodMarker) {
+  if (marker.isFuture) return '';
   return marker.tooltip || '';
 }
 
@@ -565,15 +581,15 @@ const activeSingleDayChipClass = computed(() => {
               v-if="titleTooltip"
               class="inline-flex min-w-0 max-w-full"
               :delay-duration="0"
-              :content="{ side: 'bottom', align: 'center', sideOffset: 8 }"
-              :ui="{ content: 'max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal break-words rounded-lg px-3 py-2' }"
+              :content="titleTooltipContent"
+              :ui="titleTooltipUi"
             >
               <template #content>
-                <div class="flex flex-col gap-1 text-xs">
-                  <p v-if="titleTooltip.goal" class="font-medium text-highlighted">
+                <div class="flex min-w-0 max-w-full flex-col gap-1 text-xs">
+                  <p v-if="titleTooltip.goal" class="break-words font-medium text-highlighted">
                     {{ titleTooltip.goal }}
                   </p>
-                  <p v-if="titleTooltip.description" class="text-muted">
+                  <p v-if="titleTooltip.description" class="break-words text-muted">
                     {{ titleTooltip.description }}
                   </p>
                 </div>
@@ -792,7 +808,7 @@ const activeSingleDayChipClass = computed(() => {
                       <p class="font-medium text-highlighted">
                         {{ markerTooltipTitle(marker) }}
                       </p>
-                      <p class="text-muted">
+                      <p v-if="markerTooltipDetail(marker)" class="text-muted">
                         {{ markerTooltipDetail(marker) }}
                       </p>
                     </div>
