@@ -15,7 +15,7 @@ import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
-import { formatTimeSecondsSmart, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
+import { formatTimeProgressDuration, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
@@ -281,13 +281,7 @@ function formatScalarForHabit(habit: Habit, scalar: number): string {
     }
 
     if (measured.category === 'time') {
-      const format = String(measured.timeFormat || '').toLowerCase();
-      if (format === 'minutes' || format === 'hours') {
-        const unit = formatTimeUnitShort(measured.goalUnit || measured.unit || (format === 'minutes' ? 'min' : 'hr'));
-        const divisor = format === 'minutes' ? 60 : 3600;
-        return `${formatNumberCompact(scalar / divisor)} ${unit}`;
-      }
-      return formatTimeSecondsSmart(scalar, measured.timeFormat);
+      return formatTimeProgressDuration(scalar, measured.timeFormat, measured.goalUnit || measured.unit);
     }
 
     const unit = measured.goalUnit || measured.unit || '';
@@ -507,17 +501,8 @@ function compactValueTokenForHabit(habit: Habit, value: number): { text: string;
     const measured = config.measured;
 
     if (measured.category === 'time') {
-      const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || null);
-      if (preferredUnit === 'm' || preferredUnit === 'h') {
-        const divisor = preferredUnit === 'm' ? 60 : 3600;
-        return {
-          text: formatNumberCompact(value / divisor),
-          hint: preferredUnit
-        };
-      }
-
       return {
-        text: formatTimeSecondsSmart(value, measured.timeFormat),
+        text: formatTimeProgressDuration(value, measured.timeFormat, measured.goalUnit || measured.unit),
         hint: null
       };
     }
