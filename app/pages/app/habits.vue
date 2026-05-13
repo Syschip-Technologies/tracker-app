@@ -77,8 +77,9 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
   return next;
 });
 
+const habitsPageResolved = computed(() => habitsPageStatus.value === 'success' || habitsPageStatus.value === 'error');
 const loading = computed(() => {
-  if (habitsPageStatus.value === 'pending' && activeHabits.value.length === 0) return true;
+  if (!habitsPageResolved.value && activeHabits.value.length === 0) return true;
   if (!activeHabits.value.length) return false;
   if (isDemoMode.value) return false;
   return !entriesReadyForView.value;
