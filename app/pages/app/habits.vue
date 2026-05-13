@@ -26,6 +26,9 @@ const DeleteHabitConfirmModal = defineAsyncComponent(() => import('~/components/
 
 const habitsApi = useHabitsApi();
 const { items: habits } = habitsApi;
+const { ready: authBootstrapReady } = useAuthBootstrap();
+const supabaseUser = useSupabaseUser();
+const supabaseSession = useSupabaseSession();
 const { map: entriesMap, byDate, fetchEntries, areRangesLoaded } = useHabitEntries();
 const { openCreate, openEdit: openEditHabit } = useAddHabit();
 const { removeHabit } = useHabitsManager();
@@ -78,8 +81,12 @@ const entriesByHabit = computed<Record<string, HabitEntry[]>>(() => {
 });
 
 const habitsPageResolved = computed(() => habitsPageStatus.value === 'success' || habitsPageStatus.value === 'error');
+const hasAuthenticatedSession = computed(() => !!supabaseUser.value || !!supabaseSession.value);
 const loading = computed(() => {
+  if (!authBootstrapReady.value && activeHabits.value.length === 0) return true;
+  if (!habitsApi.hasLoaded.value && activeHabits.value.length === 0) return true;
   if (!habitsPageResolved.value && activeHabits.value.length === 0) return true;
+  if (habitsApi.loading.value && activeHabits.value.length === 0) return true;
   if (!activeHabits.value.length) return false;
   if (isDemoMode.value) return false;
   return !entriesReadyForView.value;
@@ -1107,6 +1114,22 @@ watch(
   },
   { immediate: true }
 );
+
+if (import.meta.client) {
+  watch(
+    [authBootstrapReady, hasAuthenticatedSession, () => habitsApi.hasLoaded.value, () => habitsPageStatus.value],
+    async ([ready, authenticated, loaded, status]) => {
+      if (!ready || !authenticated || loaded || isDemoMode.value) return;
+      if (status === 'pending') return;
+      try {
+        await habitsApi.refresh({ force: true });
+      } catch (error) {
+        console.warn('[Habits] auth-ready refresh failed', error);
+      }
+    },
+    { immediate: true }
+  );
+}
 
 function sectionRefFor(key: HabitSectionKey) {
   if (key === 'due-today') return dueTodaySectionEl;
