@@ -774,13 +774,28 @@ const eventDateLabel = (dateKey: string) => {
     timeZone: 'UTC'
   }).format(parsed);
 };
-const phaseMarkerDatePart = (dateKey: string) => {
+const phaseMarkerMonthPart = (dateKey: string) => {
   const parsed = parseDateKeyToUTC(dateKey);
-  return new Intl.DateTimeFormat('en', {
+  const month = new Intl.DateTimeFormat('en', {
     month: 'short',
-    year: 'numeric',
     timeZone: 'UTC'
   }).format(parsed);
+  return month === 'Sep' ? 'Sept' : month;
+};
+const phaseMarkerYearPart = (dateKey: string) => parseDateKeyToUTC(dateKey).getUTCFullYear();
+const phaseMarkerDatePart = (dateKey: string) => {
+  const parsed = parseDateKeyToUTC(dateKey);
+  return `${phaseMarkerMonthPart(dateKey)} ${parsed.getUTCFullYear()}`;
+};
+const phaseMarkerRangeLabel = (start: string, end: string) => {
+  const startYear = phaseMarkerYearPart(start);
+  const endYear = phaseMarkerYearPart(end);
+  if (startYear === endYear) {
+    const startMonth = phaseMarkerMonthPart(start);
+    const endMonth = phaseMarkerMonthPart(end);
+    return startMonth === endMonth ? `${startMonth} ${startYear}` : `${startMonth} - ${endMonth} ${startYear}`;
+  }
+  return `${phaseMarkerDatePart(start)} - ${phaseMarkerDatePart(end)}`;
 };
 const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   if (typeof phase === 'string') return phaseMarkerDatePart(phase);
@@ -788,7 +803,7 @@ const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
   const end = phase.endDate;
   if (!end) return `${phaseMarkerDatePart(start)} - Present`;
   if (end === start) return phaseMarkerDatePart(start);
-  return `${phaseMarkerDatePart(start)} - ${phaseMarkerDatePart(end)}`;
+  return phaseMarkerRangeLabel(start, end);
 };
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const normalized = normalizeStoryEventCategory(entry.event.category);
