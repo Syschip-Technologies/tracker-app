@@ -843,11 +843,12 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
       ? `color-mix(in srgb, ${color} 94%, var(--ui-text-highlighted) 6%)`
       : `color-mix(in srgb, ${color} 78%, transparent)`,
     background: active
-      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 42%, var(--ui-bg) 58%), color-mix(in srgb, ${color} 28%, var(--ui-bg) 72%))`
-      : `linear-gradient(135deg, color-mix(in srgb, ${color} 34%, var(--ui-bg) 66%), color-mix(in srgb, ${color} 22%, var(--ui-bg) 78%))`,
+      ? `linear-gradient(135deg, color-mix(in srgb, ${color} 32%, var(--story-phase-marker-bg-strong) 68%), color-mix(in srgb, ${color} 18%, var(--story-phase-marker-bg-base) 82%))`
+      : `linear-gradient(135deg, color-mix(in srgb, ${color} 22%, var(--story-phase-marker-bg-strong) 78%), color-mix(in srgb, ${color} 12%, var(--story-phase-marker-bg-base) 88%))`,
     boxShadow: active
       ? `0 22px 52px color-mix(in srgb, ${color} 28%, transparent)`
-      : `0 14px 34px color-mix(in srgb, ${color} 20%, transparent)`
+      : `0 14px 34px color-mix(in srgb, ${color} 20%, transparent)`,
+    color: 'var(--story-phase-marker-text)'
   };
 };
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
@@ -1204,10 +1205,10 @@ const baseRailD = computed(() => {
           @click="emit('edit-phase', marker.phase.id)"
         >
           <div class="min-w-0 text-center">
-            <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em] text-default">
+            <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
               {{ marker.phase.title }}
             </div>
-            <div class="mt-1 whitespace-nowrap text-[12px] font-medium leading-none text-muted/90">
+            <div class="mt-1 whitespace-nowrap text-[12px] font-medium leading-none text-[color:var(--story-phase-marker-muted)]">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
