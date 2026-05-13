@@ -70,6 +70,7 @@ export function useHabitsApi() {
   const items = useState<Habit[]>('habits.api.items', () => []);
   const loading = useState<boolean>('habits.api.loading', () => false);
   const error = useState<string | null>('habits.api.error', () => null);
+  const hasLoaded = useState<boolean>('habits.api.hasLoaded', () => false);
   const lastFetchedAt = useState<number | null>('habits.api.lastFetched', () => null);
   const lastAuthUid = useState<string | null>('habits.api.lastAuthUid', () => null);
   // Guards against in-flight refreshes overwriting newer optimistic/local changes.
@@ -160,6 +161,7 @@ export function useHabitsApi() {
 
   const resetLocal = (uidOverride?: string | null) => {
     items.value = [];
+    hasLoaded.value = false;
     lastFetchedAt.value = null;
     hydratedForUid.value = null;
     if (isClient && !isDemoMode.value) {
@@ -187,6 +189,7 @@ export function useHabitsApi() {
 
   const setItems = (nextItems: Habit[], options: { fetchedAt?: number; persistCache?: boolean } = {}) => {
     items.value = nextItems;
+    hasLoaded.value = true;
     loading.value = false;
     error.value = null;
     lastFetchedAt.value = options.fetchedAt ?? Date.now();
@@ -217,6 +220,7 @@ export function useHabitsApi() {
         return;
       }
       items.value = cached.items;
+      hasLoaded.value = true;
       lastFetchedAt.value = cached.lastFetchedAt;
     }
   };
@@ -266,6 +270,7 @@ export function useHabitsApi() {
         }
 
         items.value = res;
+        hasLoaded.value = true;
         lastFetchedAt.value = Date.now();
         persist();
       } catch (e) {
@@ -623,6 +628,7 @@ export function useHabitsApi() {
       };
 
       items.value = [...(items.value || []), optimistic];
+      hasLoaded.value = true;
       lastFetchedAt.value = Date.now();
       markEntryPreloadWarmForNewHabit(optimistic);
       persist();
@@ -686,6 +692,7 @@ export function useHabitsApi() {
 
     beginMutation();
     items.value = nextItems;
+    hasLoaded.value = true;
     lastFetchedAt.value = Date.now();
     persist();
 
@@ -778,6 +785,7 @@ export function useHabitsApi() {
   return {
     items,
     loading,
+    hasLoaded,
     error,
     refresh,
     setItems,
