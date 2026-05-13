@@ -151,7 +151,7 @@ export const homePayloadSchema = z.object({
   forDate: dateKeySchema,
   greetingName: z.string().nullable(),
   journal: homeJournalCardSchema,
-  activePhase: homeActivePhaseSchema.nullable(),
+  activePhases: z.array(homeActivePhaseSchema).default([]),
   habits: homeHabitsSummarySchema,
   resurfacing: resurfacingCardPayloadSchema.nullable()
 });
