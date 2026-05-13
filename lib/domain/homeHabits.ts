@@ -1,7 +1,7 @@
 import type { Habit, HabitEntry } from './habits';
 import { getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState } from './habitProgress';
 import type { HomeHabitBucket, HomeHabitSummaryItem, HomeTone } from './home';
-import { formatNumberTrim, formatTimeSecondsSmart, formatTimeUnitShort } from './timeDisplay';
+import { formatNumberTrim, formatTimeProgressDuration } from './timeDisplay';
 
 type PeriodOptions = {
   weekStartsOn?: number;
@@ -95,17 +95,8 @@ function compactValueTokenForHabit(habit: Habit, value: number): CompactValueTok
     const measured = config.measured;
 
     if (measured.category === 'time') {
-      const preferredUnit = formatTimeUnitShort(measured.goalUnit || measured.unit || measured.timeFormat || null);
-      if (preferredUnit === 'm' || preferredUnit === 'h') {
-        const divisor = preferredUnit === 'm' ? 60 : 3600;
-        return {
-          text: formatCompactNumber(value / divisor),
-          hint: preferredUnit
-        };
-      }
-
       return {
-        text: formatTimeSecondsSmart(value, measured.timeFormat),
+        text: formatTimeProgressDuration(value, measured.timeFormat, measured.goalUnit || measured.unit),
         hint: null
       };
     }
