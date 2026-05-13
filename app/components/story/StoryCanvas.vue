@@ -15,6 +15,7 @@ import {
   type StoryRibbonPhaseStartAnchor,
   type StoryRibbonVisibleDateRange
 } from '~~/lib/domain/storySpineRouting';
+import { formatStoryPhaseDateSummary } from '~~/app/utils/storyPhaseDateDisplay';
 
 type TimelineEntry =
   | {
@@ -111,7 +112,7 @@ const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const SECTION_RAIL_WIDTH_PX = 122;
 const SECTION_RAIL_GAP_PX = 16;
-const PHASE_MARKER_WIDTH_PX = 174;
+const PHASE_MARKER_WIDTH_PX = 210;
 const PHASE_MARKER_HEIGHT_PX = 48;
 const PHASE_MARKER_GAP_PX = 16;
 const PHASE_MARKER_STACK_STEP_PX = 30;
@@ -810,36 +811,9 @@ const eventDateLabel = (dateKey: string) => {
     timeZone: 'UTC'
   }).format(parsed);
 };
-const phaseMarkerMonthPart = (dateKey: string) => {
-  const parsed = parseDateKeyToUTC(dateKey);
-  const month = new Intl.DateTimeFormat('en', {
-    month: 'short',
-    timeZone: 'UTC'
-  }).format(parsed);
-  return month === 'Sep' ? 'Sept' : month;
-};
-const phaseMarkerYearPart = (dateKey: string) => parseDateKeyToUTC(dateKey).getUTCFullYear();
-const phaseMarkerDatePart = (dateKey: string) => {
-  const parsed = parseDateKeyToUTC(dateKey);
-  return `${phaseMarkerMonthPart(dateKey)} ${parsed.getUTCFullYear()}`;
-};
-const phaseMarkerRangeLabel = (start: string, end: string) => {
-  const startYear = phaseMarkerYearPart(start);
-  const endYear = phaseMarkerYearPart(end);
-  if (startYear === endYear) {
-    const startMonth = phaseMarkerMonthPart(start);
-    const endMonth = phaseMarkerMonthPart(end);
-    return startMonth === endMonth ? `${startMonth} ${startYear}` : `${startMonth} - ${endMonth} ${startYear}`;
-  }
-  return `${phaseMarkerDatePart(start)} - ${phaseMarkerDatePart(end)}`;
-};
 const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
-  if (typeof phase === 'string') return phaseMarkerDatePart(phase);
-  const start = phase.startDate;
-  const end = phase.endDate;
-  if (!end) return `${phaseMarkerDatePart(start)} - Present`;
-  if (end === start) return phaseMarkerDatePart(start);
-  return phaseMarkerRangeLabel(start, end);
+  if (typeof phase === 'string') return formatStoryPhaseDateSummary({ startDate: phase, endDate: phase }, nowKey.value);
+  return formatStoryPhaseDateSummary(phase, nowKey.value);
 };
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const normalized = normalizeStoryEventCategory(entry.event.category);
@@ -1225,7 +1199,7 @@ const baseRailD = computed(() => {
             <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em] text-default">
               {{ marker.phase.title }}
             </div>
-            <div class="mt-1 text-[12px] leading-none text-muted/85">
+            <div class="mt-1 whitespace-nowrap text-[12px] leading-none text-muted/85">
               {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>

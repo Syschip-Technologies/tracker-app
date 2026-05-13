@@ -5,6 +5,7 @@ import {
   monthKeyForDate,
   type StorySectionMode
 } from '~~/lib/domain/storySpineLayout';
+import { formatStoryPhaseDateSummary } from '~~/app/utils/storyPhaseDateDisplay';
 
 const props = defineProps<{
   phases: StoryPhase[];
@@ -96,29 +97,7 @@ const sectionSummaryLabel = computed(() => {
     : `Age brackets • ${section.label}`;
 });
 
-const monthAbbreviation = (dateKey: string) => {
-  const parsed = new Date(`${dateKey}T00:00:00.000Z`);
-  const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(parsed);
-  return month === 'Sep' ? 'Sept' : month;
-};
-
-const formatDatePart = (dateKey: string, includeYear: boolean) => {
-  const parsed = new Date(`${dateKey}T00:00:00.000Z`);
-  const day = parsed.getUTCDate();
-  const month = monthAbbreviation(dateKey);
-  return includeYear ? `${day} ${month} ${parsed.getUTCFullYear()}` : `${day} ${month}`;
-};
-
-const yearForDate = (dateKey: string) => new Date(`${dateKey}T00:00:00.000Z`).getUTCFullYear();
-
-const formatRange = (start: string, end: string | null) => {
-  if (!end) return `${formatDatePart(start, true)} - Present`;
-  if (end === start) return formatDatePart(start, true);
-  if (yearForDate(start) === yearForDate(end)) {
-    return `${formatDatePart(start, false)} - ${formatDatePart(end, true)}`;
-  }
-  return `${formatDatePart(start, true)} - ${formatDatePart(end, true)}`;
-};
+const formatPhaseSummary = (phase: StoryPhase) => formatStoryPhaseDateSummary(phase, todayDateKey.value);
 
 const storyColorFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const storyPhaseToneOrder = [500, 300, 700, 200, 800] as const;
@@ -348,7 +327,7 @@ const modeInactiveClass = 'text-muted hover:text-default';
                 <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
                 <div class="min-w-0">
                   <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
-                  <div class="truncate text-xs tracking-[0.015em] text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
+                  <div class="mt-0.5 block truncate text-xs tracking-[0.015em] text-muted">{{ formatPhaseSummary(phase) }}</div>
                 </div>
               </div>
             </button>
@@ -416,7 +395,7 @@ const modeInactiveClass = 'text-muted hover:text-default';
               <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
               <div class="min-w-0">
                 <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
-                <div class="truncate text-xs tracking-[0.015em] text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
+                <div class="mt-0.5 block truncate text-xs tracking-[0.015em] text-muted">{{ formatPhaseSummary(phase) }}</div>
               </div>
             </div>
           </button>
