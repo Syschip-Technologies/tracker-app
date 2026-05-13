@@ -790,7 +790,28 @@ const eventDateLabel = (dateKey: string) => {
     timeZone: 'UTC'
   }).format(parsed);
 };
-const phaseMarkerDateLabel = (dateKey: string) => eventDateLabel(dateKey);
+const phaseMarkerDatePart = (dateKey: string, includeYear: boolean) => {
+  const parsed = parseDateKeyToUTC(dateKey);
+  const formatted = new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    ...(includeYear ? { year: 'numeric' } : {}),
+    timeZone: 'UTC'
+  }).format(parsed);
+  return formatted.replace(',', '');
+};
+const dateYear = (dateKey: string) => parseDateKeyToUTC(dateKey).getUTCFullYear();
+const phaseMarkerDateLabel = (phase: StoryPhase | string) => {
+  if (typeof phase === 'string') return phaseMarkerDatePart(phase, true);
+  const start = phase.startDate;
+  const end = phase.endDate;
+  if (!end) return `${phaseMarkerDatePart(start, true)} - Present`;
+  if (end === start) return phaseMarkerDatePart(start, true);
+  if (dateYear(start) === dateYear(end)) {
+    return `${phaseMarkerDatePart(start, false)} - ${phaseMarkerDatePart(end, true)}`;
+  }
+  return `${phaseMarkerDatePart(start, true)} - ${phaseMarkerDatePart(end, true)}`;
+};
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
   const normalized = normalizeStoryEventCategory(entry.event.category);
   return entry.event.colorKey || storyEventCategoryMeta[normalized].colorKey;
@@ -1008,14 +1029,14 @@ const baseRailD = computed(() => {
         <defs>
           <marker
             id="story-event-connector-arrow"
-            viewBox="0 0 8 8"
-            refX="8"
-            refY="4"
-            markerWidth="6"
-            markerHeight="6"
+            viewBox="0 0 10 10"
+            refX="9.2"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
             orient="auto"
           >
-            <path d="M 0 0 L 8 4 L 0 8 Z" fill="context-stroke" />
+            <path d="M 1.4 1.2 Q 1 0.95 1.18 1.42 L 3.18 4.82 Q 3.3 5 3.18 5.18 L 1.18 8.58 Q 1 9.05 1.4 8.8 L 9 5.42 Q 9.72 5 9 4.58 Z" fill="context-stroke" />
           </marker>
         </defs>
         <template v-for="layout in eventCardLayouts" :key="`event-card-path-${layout.entry.event.id}`">
@@ -1114,25 +1135,25 @@ const baseRailD = computed(() => {
         <defs>
           <marker
             id="story-phase-connector-arrow"
-            viewBox="0 0 8 8"
-            refX="8"
-            refY="4"
-            markerWidth="6"
-            markerHeight="6"
+            viewBox="0 0 10 10"
+            refX="9.2"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
             orient="auto"
           >
-            <path d="M 0 0 L 8 4 L 0 8 Z" fill="context-stroke" />
+            <path d="M 1.4 1.2 Q 1 0.95 1.18 1.42 L 3.18 4.82 Q 3.3 5 3.18 5.18 L 1.18 8.58 Q 1 9.05 1.4 8.8 L 9 5.42 Q 9.72 5 9 4.58 Z" fill="context-stroke" />
           </marker>
           <marker
             id="story-phase-connector-arrow-active"
-            viewBox="0 0 8 8"
-            refX="8"
-            refY="4"
-            markerWidth="6.5"
-            markerHeight="6.5"
+            viewBox="0 0 10 10"
+            refX="9.2"
+            refY="5"
+            markerWidth="7.5"
+            markerHeight="7.5"
             orient="auto"
           >
-            <path d="M 0 0 L 8 4 L 0 8 Z" fill="context-stroke" />
+            <path d="M 1.4 1.2 Q 1 0.95 1.18 1.42 L 3.18 4.82 Q 3.3 5 3.18 5.18 L 1.18 8.58 Q 1 9.05 1.4 8.8 L 9 5.42 Q 9.72 5 9 4.58 Z" fill="context-stroke" />
           </marker>
         </defs>
         <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-path-${marker.phase.id}`">
@@ -1174,7 +1195,7 @@ const baseRailD = computed(() => {
               {{ marker.phase.title }}
             </div>
             <div class="mt-1 text-[12px] leading-none text-muted/85">
-              {{ phaseMarkerDateLabel(marker.phase.startDate) }}
+              {{ phaseMarkerDateLabel(marker.phase) }}
             </div>
           </div>
         </button>
