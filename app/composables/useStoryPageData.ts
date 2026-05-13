@@ -2,24 +2,18 @@ import type { Ref } from 'vue';
 import { storyPayloadSchema } from '~~/lib/domain/story';
 
 export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
+  const requestFetch = useRequestFetch();
   const storyData = useStoryData();
 
   const result = useAsyncData(
     computed(() => storyBirthDate.value ? `page:story:${storyBirthDate.value}` : 'page:story:setup'),
-    async (_nuxtApp) => {
+    async (_nuxtApp, { signal }) => {
       if (!storyBirthDate.value) {
         return null;
       }
 
-      await storyData.load({
-        silent: _nuxtApp.isHydrating || import.meta.client
-      });
-
-      return storyPayloadSchema.parse({
-        phases: storyData.phases.value,
-        events: storyData.events.value,
-        plans: storyData.plans.value
-      });
+      const payload = await requestFetch('/api/story', { signal });
+      return storyPayloadSchema.parse(payload ?? {});
     },
     {
       dedupe: 'defer',
@@ -27,6 +21,11 @@ export function useStoryPageData(storyBirthDate: Readonly<Ref<string | null>>) {
       watch: [storyBirthDate]
     }
   );
+
+  watchEffect(() => {
+    if (!result.data.value) return;
+    storyData.setPayload(result.data.value);
+  });
 
   return result;
 }

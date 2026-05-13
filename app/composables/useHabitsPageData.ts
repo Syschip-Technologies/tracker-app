@@ -5,6 +5,11 @@ import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 const habitsListSchema = z.array(habitSchema);
 const habitEntriesResponseSchema = z.record(z.string(), z.array(habitEntrySchema));
+type HabitEntryPreloadRequest = { ids: string[]; from: string; to: string };
+type HabitEntryPreloadResponse = {
+  request: HabitEntryPreloadRequest;
+  payload: Record<string, z.infer<typeof habitEntrySchema>[]>;
+};
 
 export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<number>>) {
   const requestFetch = useRequestFetch();
@@ -23,14 +28,11 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
         : habitsListSchema.parse(
             await requestFetch('/api/habits', { signal })
           );
-      const appliedHabits = habitsApi.setItemsFromSnapshot(habits, {
-        persistCache: false,
-        requestStartedAt
-      });
-      const habitsForEntries = appliedHabits ? habits : (habitsApi.items.value ?? habits);
+      const habitsForEntries = canUseWarmCache && cachedHabits.length > 0 ? cachedHabits : habits;
 
       const requests = buildHabitEntryPreloadRequests(habitsForEntries, todayKey, weekStartsOn.value);
       const entriesWarm = requests.length === 0 || habitEntries.areRangesLoaded(requests);
+      const entryResponses: HabitEntryPreloadResponse[] = [];
 
       if (!entriesWarm) {
         const responses = await Promise.all(
@@ -49,20 +51,34 @@ export function useHabitsPageData(todayKey: string, weekStartsOn: Readonly<Ref<n
             return { request, payload };
           })
         );
-
-        for (const response of responses) {
-          habitEntries.setEntries(response.payload, {
-            requests: [response.request]
-          });
-        }
+        entryResponses.push(...responses);
       }
 
-      return { habits: habitsForEntries };
+      return { habits, requestStartedAt, entryResponses };
     },
     {
       dedupe: 'defer',
       watch: [weekStartsOn]
     }
+  );
+
+  watch(
+    () => result.data.value,
+    (next) => {
+      if (!next) return;
+
+      habitsApi.setItemsFromSnapshot(next.habits, {
+        persistCache: false,
+        requestStartedAt: next.requestStartedAt
+      });
+
+      for (const response of next.entryResponses) {
+        habitEntries.setEntries(response.payload, {
+          requests: [response.request]
+        });
+      }
+    },
+    { immediate: true }
   );
 
   return result;
