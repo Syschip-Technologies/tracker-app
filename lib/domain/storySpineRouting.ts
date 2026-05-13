@@ -59,6 +59,9 @@ export type StoryRibbonPhaseStartAnchor = {
   phaseId: string;
   x: number;
   y: number;
+  connectorSide: 'left' | 'right';
+  connectorTargetX: number;
+  connectorTargetY: number;
 };
 
 export type StoryRibbonModel = {
@@ -1515,6 +1518,65 @@ function pipePoint(args: { y: number; offset: number; centerX: number }) {
   } satisfies RibbonCenterlinePoint;
 }
 
+function pointInwardFromPhaseStart(points: RibbonCenterlinePoint[], runPx: number) {
+  const startPoint = points[points.length - 1]!;
+  let cursor = startPoint;
+  let remaining = Math.max(0, runPx);
+
+  for (let index = points.length - 2; index >= 0; index -= 1) {
+    const next = points[index]!;
+    const dx = next.x - cursor.x;
+    const dy = next.y - cursor.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= 0.01) {
+      cursor = next;
+      continue;
+    }
+    if (remaining <= distance) {
+      const t = remaining / distance;
+      return {
+        x: cursor.x + (dx * t),
+        y: cursor.y + (dy * t)
+      };
+    }
+    remaining -= distance;
+    cursor = next;
+  }
+
+  return {
+    x: cursor.x,
+    y: cursor.y
+  };
+}
+
+function phaseStartConnectorAnchor(args: {
+  points: RibbonCenterlinePoint[];
+  centerX: number;
+  phaseIndex: number;
+}) {
+  const startPoint = args.points[args.points.length - 1]!;
+  const inwardPoint = args.points[Math.max(0, args.points.length - 2)] ?? startPoint;
+  const targetPoint = pointInwardFromPhaseStart(args.points, BAND_THICKNESS_PX * 1.1);
+  const offsetThreshold = BAND_THICKNESS_PX * 0.16;
+  const sideSignal = Math.abs(startPoint.offset) > offsetThreshold
+    ? startPoint.offset
+    : Math.abs(inwardPoint.offset) > offsetThreshold
+      ? inwardPoint.offset
+      : startPoint.x - args.centerX;
+  const connectorSide: 'left' | 'right' = sideSignal < -0.5
+    ? 'left'
+    : sideSignal > 0.5
+      ? 'right'
+      : (args.phaseIndex % 2 === 0 ? 'left' : 'right');
+  return {
+    x: startPoint.x,
+    y: startPoint.y,
+    connectorSide,
+    connectorTargetX: targetPoint.x,
+    connectorTargetY: targetPoint.y
+  };
+}
+
 function samplePipeSpanPoints(args: {
   startY: number;
   endY: number;
@@ -2198,11 +2260,14 @@ export function buildStoryRibbonModel(params: {
 
     if (isDateVisible(phase.startDate)) {
       const oldestVisibleSegment = mergedSegments[mergedSegments.length - 1]!;
-      const startPoint = oldestVisibleSegment.points[oldestVisibleSegment.points.length - 1]!;
+      const anchor = phaseStartConnectorAnchor({
+        points: oldestVisibleSegment.points,
+        centerX,
+        phaseIndex: phaseIndexById.get(phaseId) ?? 0
+      });
       phaseStartAnchors.push({
         phaseId,
-        x: startPoint.x,
-        y: startPoint.y
+        ...anchor
       });
     }
   });

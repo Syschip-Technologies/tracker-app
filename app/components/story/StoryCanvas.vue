@@ -113,7 +113,6 @@ const PHASE_MARKER_WIDTH_PX = 174;
 const PHASE_MARKER_HEIGHT_PX = 48;
 const PHASE_MARKER_GAP_PX = 16;
 const PHASE_MARKER_STACK_STEP_PX = 30;
-const PHASE_MARKER_BALANCE_ZONE_PX = 18;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
 const PHASE_MARKER_EVENT_CLEARANCE_PX = 18;
@@ -137,21 +136,6 @@ const connectorElbowX = (args: {
   const inset = clampNumber(span * 0.38, minInset, maxInset);
   return side === 'left' ? cardEdgeX + inset : cardEdgeX - inset;
 };
-const connectorTargetInsetPx = computed(() => (ribbonModel.value.bandThickness / 2) + 1);
-const connectorSideSign = (side: 'left' | 'right') => (side === 'left' ? -1 : 1);
-const connectorTargetForSpine = (y: number, side: 'left' | 'right') => ({
-  x: centerlineX.value + (connectorSideSign(side) * connectorTargetInsetPx.value),
-  y
-});
-const connectorOriginSideForPhaseAnchor = (anchor: StoryRibbonPhaseStartAnchor): 'left' | 'right' | null => {
-  if (anchor.x < centerlineX.value - 0.5) return 'left';
-  if (anchor.x > centerlineX.value + 0.5) return 'right';
-  return null;
-};
-const connectorTargetForPhaseAnchor = (anchor: StoryRibbonPhaseStartAnchor, side: 'left' | 'right') => ({
-  x: anchor.x + (connectorSideSign(side) * connectorTargetInsetPx.value),
-  y: anchor.y
-});
 const connectorPathToTarget = (args: {
   targetX: number;
   targetY: number;
@@ -690,22 +674,20 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       if (Math.abs(left.anchor.x - right.anchor.x) > 0.01) return left.anchor.x - right.anchor.x;
       return (phaseStartRankById.value.get(left.phase.id) ?? 0) - (phaseStartRankById.value.get(right.phase.id) ?? 0);
     });
-    const anchorXs = orderedItems.map((item) => item.anchor.x);
-    const anchorSpan = anchorXs.length > 1 ? Math.max(...anchorXs) - Math.min(...anchorXs) : 0;
-    const balanceAcrossSpine = orderedItems.length > 1 && anchorSpan <= PHASE_MARKER_BALANCE_ZONE_PX;
 
-    orderedItems.forEach((item, index) => {
-      const originSide = connectorOriginSideForPhaseAnchor(item.anchor);
-      const preferredSide: 'left' | 'right' = balanceAcrossSpine
-        ? (originSide ?? (index % 2 === 0 ? 'left' : 'right'))
-        : item.anchor.x < centerlineX.value - 0.5
-          ? 'left'
-          : item.anchor.x > centerlineX.value + 0.5
-            ? 'right'
-            : (index % 2 === 0 ? 'left' : 'right');
+    orderedItems.forEach((item) => {
+      const preferredSide = item.anchor.connectorSide;
 
-      const verticalOffsets = [0, -PHASE_MARKER_VERTICAL_CLUSTER_PX, PHASE_MARKER_VERTICAL_CLUSTER_PX, -PHASE_MARKER_VERTICAL_CLUSTER_PX * 2, PHASE_MARKER_VERTICAL_CLUSTER_PX * 2];
-      const sideOrder: Array<'left' | 'right'> = [preferredSide, preferredSide === 'left' ? 'right' : 'left'];
+      const verticalOffsets = [
+        0,
+        -PHASE_MARKER_VERTICAL_CLUSTER_PX,
+        PHASE_MARKER_VERTICAL_CLUSTER_PX,
+        -PHASE_MARKER_VERTICAL_CLUSTER_PX * 2,
+        PHASE_MARKER_VERTICAL_CLUSTER_PX * 2,
+        -PHASE_MARKER_VERTICAL_CLUSTER_PX * 3,
+        PHASE_MARKER_VERTICAL_CLUSTER_PX * 3
+      ];
+      const sideOrder: Array<'left' | 'right'> = [preferredSide];
       let bestCandidate: null | {
         side: 'left' | 'right';
         cardLeft: number;
@@ -716,8 +698,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         blocked: boolean;
       } = null;
 
-      sideOrder.forEach((side, sideIndex) => {
-        verticalOffsets.forEach((offset, offsetIndex) => {
+      for (const [sideIndex, side] of sideOrder.entries()) {
+        for (const [offsetIndex, offset] of verticalOffsets.entries()) {
           const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
           const minTop = (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_SECTION_CLEARANCE_PX;
           const cardTop = clampNumber(
@@ -741,10 +723,9 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           const overlapsMarker = placedMarkerRects.some((markerRect) => rectsIntersect(rect, markerRect));
           const cardEdgeX = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : cardLeft;
           const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
-          const target = connectorTargetForPhaseAnchor(item.anchor, side);
           const connectorPath = connectorPathToTarget({
-            targetX: target.x,
-            targetY: target.y,
+            targetX: item.anchor.connectorTargetX,
+            targetY: item.anchor.connectorTargetY,
             cardEdgeX,
             cardMidY,
             side,
@@ -760,8 +741,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           if (!bestCandidate || score < bestCandidate.score) {
             bestCandidate = { side, cardLeft, cardTop, connectorPath, score, rect, blocked };
           }
-        });
-      });
+        }
+      }
 
       if (!bestCandidate) return;
       placedMarkerRects.push(bestCandidate.rect);
