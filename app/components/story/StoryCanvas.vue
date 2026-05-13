@@ -66,6 +66,7 @@ type PhaseStartMarkerLayout = {
   cardLeft: number;
   cardTop: number;
   connectorPath: string;
+  isConnected: boolean;
 };
 
 type EventCardLayout = {
@@ -74,7 +75,6 @@ type EventCardLayout = {
   cardLeft: number;
   cardTop: number;
   cardWidth: number;
-  connectorPath: string;
 };
 
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
@@ -596,31 +596,13 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const side = eventCardSide(entry.event.id);
       const cardLeft = eventCardLeftPx(entry);
       const cardWidth = eventCardWidthPx.value;
-      const cardRight = cardLeft + cardWidth;
-      const measuredHeight = eventCardHeightById[entry.event.id] ?? 212;
       const cardTop = eventCardTopPx(entry);
-      const cardMidY = cardTop + (measuredHeight / 2);
-      const cardEdgeX = side === 'left' ? cardRight : cardLeft;
-      const elbowX = connectorElbowX({
-        startX: centerlineX.value,
-        cardEdgeX,
-        side,
-        minInset: 18,
-        maxInset: 72
-      });
-      const connectorPath = [
-        `M ${cardEdgeX} ${cardMidY}`,
-        `L ${elbowX} ${cardMidY}`,
-        `L ${elbowX} ${entry.centerY}`,
-        `L ${centerlineX.value} ${entry.centerY}`
-      ].join(' ');
       return {
         entry,
         side,
         cardLeft,
         cardTop,
-        cardWidth,
-        connectorPath
+        cardWidth
       };
     });
 });
@@ -726,6 +708,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         cardLeft: number;
         cardTop: number;
         connectorPath: string;
+        isConnected: boolean;
         score: number;
         rect: LayoutRect;
         blocked: boolean;
@@ -768,13 +751,14 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
             maxInset: 56
           });
           const blocked = overlapArea > 0.01;
+          const isConnected = blocked || sideIndex > 0 || topIndex > 0;
           const score = (blocked ? 100_000 + overlapArea : 0)
             + (sideIndex * 1_200)
             + (topIndex * 18)
             + Math.abs(cardTop - desiredTop);
 
           if (!bestCandidate || score < bestCandidate.score) {
-            bestCandidate = { side, cardLeft, cardTop, connectorPath, score, rect, blocked };
+            bestCandidate = { side, cardLeft, cardTop, connectorPath, isConnected, score, rect, blocked };
           }
 
           if (!blocked && sideIndex === 0) break;
@@ -790,7 +774,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         sectionLabel: item.sectionLabel,
         cardLeft: bestCandidate.cardLeft,
         cardTop: bestCandidate.cardTop,
-        connectorPath: bestCandidate.connectorPath
+        connectorPath: bestCandidate.connectorPath,
+        isConnected: bestCandidate.isConnected
       });
     });
   });
@@ -1029,16 +1014,17 @@ const baseRailD = computed(() => {
 
     <div class="pointer-events-none absolute left-0 right-0 z-20" :style="canvasCoordinatePlaneStyle">
       <svg class="absolute inset-0 h-full w-full overflow-visible">
-        <template v-for="layout in eventCardLayouts" :key="`event-card-path-${layout.entry.event.id}`">
-          <path
+        <template v-for="layout in eventCardLayouts" :key="`event-spine-ring-${layout.entry.event.id}`">
+          <circle
+            :cx="centerlineX"
+            :cy="layout.entry.centerY"
+            r="5.5"
             fill="none"
-            stroke-width="1.5"
-            stroke-dasharray="2.5 5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+            stroke-width="1.35"
             class="transition-colors duration-150"
-            :style="{ stroke: 'var(--story-connector-line)' }"
-            :d="layout.connectorPath"
+            :style="{ stroke: hoveredMonthKey === monthKeyForDate(layout.entry.event.eventDate)
+              ? 'var(--story-connector-line-active)'
+              : 'var(--story-connector-line)' }"
           />
         </template>
       </svg>
@@ -1161,7 +1147,7 @@ const baseRailD = computed(() => {
             />
           </marker>
         </defs>
-        <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-path-${marker.phase.id}`">
+        <template v-for="marker in phaseMarkerLayouts.filter((item) => item.isConnected)" :key="`phase-start-path-${marker.phase.id}`">
           <path
             fill="none"
             stroke-width="1.5"
@@ -1182,12 +1168,15 @@ const baseRailD = computed(() => {
           type="button"
           class="pointer-events-auto absolute rounded-[16px] border px-3 py-2 text-left transition-all duration-150"
           :class="highlightedPhaseId === marker.phase.id
-            ? 'border-white/18 bg-[color-mix(in_srgb,var(--ui-bg)_92%,black)] shadow-[0_22px_52px_rgba(0,0,0,0.26)]'
-            : 'border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_96%,black)] shadow-[0_14px_36px_rgba(0,0,0,0.18)]'"
+            ? 'bg-[color-mix(in_srgb,var(--ui-bg)_92%,black)] shadow-[0_22px_52px_rgba(0,0,0,0.26)]'
+            : 'bg-[color-mix(in_srgb,var(--ui-bg)_96%,black)] shadow-[0_14px_36px_rgba(0,0,0,0.18)]'"
           :style="{
             left: `${marker.cardLeft}px`,
             top: `${marker.cardTop}px`,
-            width: `${PHASE_MARKER_WIDTH_PX}px`
+            width: `${PHASE_MARKER_WIDTH_PX}px`,
+            borderColor: highlightedPhaseId === marker.phase.id
+              ? `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 86%, var(--ui-text-highlighted) 14%)`
+              : `color-mix(in srgb, ${phaseDisplayColor(marker.phase.id)} 68%, transparent)`
           }"
           @mouseenter="setMarkerHover(marker.phase.id)"
           @mouseleave="setMarkerHover(null)"
