@@ -116,6 +116,7 @@ const greetingName = computed(() => {
 
 const greetingPhrase = computed(() => {
   const h = currentHour.value;
+  if (h == null) return 'Hello';
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
