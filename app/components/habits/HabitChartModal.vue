@@ -2361,7 +2361,12 @@ function formatTimeScalarForChart(valueSeconds: number, cfg: NonNullable<HabitCo
   const fmt = String(cfg.timeFormat ?? '').toLowerCase();
   const unit = cfg.goalUnit || cfg.unit || '';
   if (fmt === 'minutes') return formatTimeValueShort(valueSeconds / 60, unit || 'm');
-  if (fmt === 'hours') return formatTimeValueShort(valueSeconds / 3600, unit || 'h');
+  if (fmt === 'hours') {
+    if (Math.round(valueSeconds) % 3600 === 0) {
+      return formatTimeValueShort(valueSeconds / 3600, unit || 'h');
+    }
+    return formatTimeSecondsSmart(valueSeconds, Math.round(valueSeconds) % 60 === 0 ? 'hh:mm' : 'hh:mm:ss');
+  }
   return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
 }
 
@@ -2373,8 +2378,11 @@ function formatTimeSummaryScalarForChart(valueSeconds: number, cfg: NonNullable<
     return unit ? `${value}${unit}` : value;
   }
   if (fmt === 'hours') {
-    const value = formatNumberTrim(valueSeconds / 3600, 1);
-    return unit ? `${value}${unit}` : value;
+    if (Math.round(valueSeconds) % 3600 === 0) {
+      const value = formatNumberTrim(valueSeconds / 3600, 1);
+      return unit ? `${value}${unit}` : value;
+    }
+    return formatTimeSecondsSmart(valueSeconds, Math.round(valueSeconds) % 60 === 0 ? 'hh:mm' : 'hh:mm:ss');
   }
   return formatTimeSecondsSmart(valueSeconds, cfg.timeFormat);
 }

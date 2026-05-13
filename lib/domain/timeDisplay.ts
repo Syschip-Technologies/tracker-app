@@ -59,14 +59,14 @@ export const formatTimePartsSmart = (parts?: TimeParts | null, fmt?: string | nu
     const out: string[] = [];
     if (hh > 0) out.push(`${hh}h`);
     if (mm > 0 || hh === 0) out.push(`${mm}m`);
-    return out.length ? out.join(' ') : '0m';
+    return out.length ? out.join('') : '0m';
   }
 
   if (f === 'mm:ss') {
     const out: string[] = [];
     if (mm > 0) out.push(`${mm}m`);
     if (ss > 0 || mm === 0) out.push(`${ss}s`);
-    return out.length ? out.join(' ') : '0s';
+    return out.length ? out.join('') : '0s';
   }
 
   // hh:mm:ss (or unknown parts format)
@@ -74,7 +74,7 @@ export const formatTimePartsSmart = (parts?: TimeParts | null, fmt?: string | nu
   if (hh > 0) out.push(`${hh}h`);
   if (mm > 0) out.push(`${mm}m`);
   if (ss > 0) out.push(`${ss}s`);
-  return out.length ? out.join(' ') : '0s';
+  return out.length ? out.join('') : '0s';
 };
 
 export const formatTimeSecondsSmart = (totalSeconds: number, fmt?: string | null): string => {
