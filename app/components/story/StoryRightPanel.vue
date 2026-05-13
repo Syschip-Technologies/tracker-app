@@ -65,8 +65,7 @@ const sectionPhases = computed(() => {
 
 const phasesSorted = computed(() => {
   return [...(props.phases ?? [])].sort((a, b) => {
-    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-    if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
+    if (a.startDate !== b.startDate) return b.startDate.localeCompare(a.startDate);
     return a.title.localeCompare(b.title);
   });
 });
@@ -97,9 +96,28 @@ const sectionSummaryLabel = computed(() => {
     : `Age brackets • ${section.label}`;
 });
 
+const monthAbbreviation = (dateKey: string) => {
+  const parsed = new Date(`${dateKey}T00:00:00.000Z`);
+  const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(parsed);
+  return month === 'Sep' ? 'Sept' : month;
+};
+
+const formatDatePart = (dateKey: string, includeYear: boolean) => {
+  const parsed = new Date(`${dateKey}T00:00:00.000Z`);
+  const day = parsed.getUTCDate();
+  const month = monthAbbreviation(dateKey);
+  return includeYear ? `${day} ${month} ${parsed.getUTCFullYear()}` : `${day} ${month}`;
+};
+
+const yearForDate = (dateKey: string) => new Date(`${dateKey}T00:00:00.000Z`).getUTCFullYear();
+
 const formatRange = (start: string, end: string | null) => {
-  if (!end || end === start) return start;
-  return `${start} → ${end}`;
+  if (!end) return `${formatDatePart(start, true)} - Present`;
+  if (end === start) return formatDatePart(start, true);
+  if (yearForDate(start) === yearForDate(end)) {
+    return `${formatDatePart(start, false)} - ${formatDatePart(end, true)}`;
+  }
+  return `${formatDatePart(start, true)} - ${formatDatePart(end, true)}`;
 };
 
 const storyColorFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
@@ -330,7 +348,7 @@ const modeInactiveClass = 'text-muted hover:text-default';
                 <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
                 <div class="min-w-0">
                   <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
-                  <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
+                  <div class="truncate text-xs tracking-[0.015em] text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
                 </div>
               </div>
             </button>
@@ -398,7 +416,7 @@ const modeInactiveClass = 'text-muted hover:text-default';
               <span class="mt-1 h-2 w-2 rounded-sm shrink-0" :style="phaseChipStyle(phase)" />
               <div class="min-w-0">
                 <div class="truncate text-sm font-medium text-default">{{ phase.title }}</div>
-                <div class="truncate text-xs text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
+                <div class="truncate text-xs tracking-[0.015em] text-muted">{{ formatRange(phase.startDate, phase.endDate) }}</div>
               </div>
             </div>
           </button>
