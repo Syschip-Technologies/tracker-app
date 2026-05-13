@@ -12,9 +12,7 @@ export function useHomePageData(forDate: string) {
         signal
       });
 
-      const resolved = homePayloadSchema.parse(homeResponse);
-      homeData.setPayload(resolved);
-      return resolved;
+      return homePayloadSchema.parse(homeResponse);
     },
     {
       dedupe: 'defer'
