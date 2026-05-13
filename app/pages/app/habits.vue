@@ -15,7 +15,7 @@ import type { Habit, HabitEntry } from '~~/lib/domain/habits';
 import { getHabitDayTileState, getHabitPeriodBounds, getHabitPeriodStatus, getHabitPeriodStackState, getHabitPeriodVisualState } from '~~/lib/domain/habitProgress';
 import { getHomeHabitStatusSummary } from '~~/lib/domain/homeHabits';
 import { resolveHabitIcon } from '~~/lib/domain/habitIcons';
-import { formatTimeProgressDuration, formatTimeUnitShort } from '~~/lib/domain/timeDisplay';
+import { formatTimeProgressDuration } from '~~/lib/domain/timeDisplay';
 import { buildHabitEntryPreloadRequests } from '~/utils/habitEntryPreload';
 
 definePageMeta({ appView: 'habits' });
@@ -304,17 +304,6 @@ function formatProgressSummary(habit: Habit, actual: number, required: number | 
   return `${formatScalarForHabit(habit, Math.max(required - actual, 0))} to go`;
 }
 
-function preferredTimeProgressUnit(
-  measured: NonNullable<Habit['currentConfig']>['measured'],
-  requiredSeconds: number
-): 'h' | 'm' | null {
-  const explicit = formatTimeUnitShort(measured?.goalUnit || measured?.unit || measured?.timeFormat || null);
-  if (explicit === 'h' || explicit === 'm') return explicit;
-  if (requiredSeconds >= 3600) return 'h';
-  if (requiredSeconds >= 60) return 'm';
-  return null;
-}
-
 function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null): { actual: number; required: number | null } {
   const config = habit.currentConfig;
   if (!config) return { actual: 0, required: null };
@@ -382,15 +371,6 @@ function dayActualAndRequired(habit: Habit, entry: HabitEntry | undefined | null
 }
 
 function compactProgressSummaryForHabit(habit: Habit, actual: number, required: number | null): string {
-  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
-  if (measured?.category === 'time' && required != null) {
-    const preferredUnit = preferredTimeProgressUnit(measured, required);
-    if (preferredUnit) {
-      const divisor = preferredUnit === 'm' ? 60 : 3600;
-      return `${formatNumberCompact(actual / divisor)}/${formatNumberCompact(required / divisor)}${preferredUnit}`;
-    }
-  }
-
   const actualToken = compactValueTokenForHabit(habit, actual);
   const actualLabel = `${actualToken.text}${required == null && actualToken.hint ? actualToken.hint : ''}`;
   if (required == null) return actualLabel;
@@ -568,20 +548,6 @@ function ringDisplayForHabit(
       showCheck: false,
       textTone
     };
-  }
-
-  const measured = habit.currentConfig?.trackingMode === 'measured' ? habit.currentConfig.measured : null;
-  if (measured?.category === 'time') {
-    const preferredUnit = preferredTimeProgressUnit(measured, required);
-    if (preferredUnit) {
-      const divisor = preferredUnit === 'm' ? 60 : 3600;
-      return {
-        centerText: `${formatNumberCompact(actual / divisor)}/`,
-        centerHint: `${formatNumberCompact(required / divisor)}${preferredUnit}`,
-        showCheck: false,
-        textTone
-      };
-    }
   }
 
   const actualToken = compactValueTokenForHabit(habit, actual);
