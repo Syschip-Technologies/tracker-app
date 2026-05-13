@@ -43,6 +43,7 @@ const categoryOptions = [
   { label: 'Learning', value: 'violet' }
 ];
 
+const dropdownContent = { align: 'start' as const, style: { width: 'var(--reka-combobox-trigger-width)', minWidth: 'var(--reka-combobox-trigger-width)' } };
 const phaseCategoryColor = (value: string) => `var(--story-phase-${value}-500)`;
 
 const dateKeyToUTC = (key: string) => {
@@ -199,28 +200,38 @@ const handleDelete = () => {
 <template>
   <UModal
     v-model:open="open"
-    :title="mode === 'edit' ? 'Edit Phase' : 'New Phase'"
-    :description="mode === 'edit' ? 'Update the phase dates, category, and notes.' : 'Create a new phase with start and end dates, a category, and optional notes.'"
+    title="Phase"
+    description="Create or edit a structural story phase."
     :close="false"
-    :ui="{ header: 'sr-only', content: '!p-0 overflow-hidden !ring-0 !border-0 sm:max-w-[42rem]', body: '!p-0' }"
+    :ui="{ header: 'sr-only', content: '!p-0 overflow-hidden !ring-0 !border-0 sm:max-w-[36rem]', body: '!p-0' }"
   >
     <template #body>
       <div class="max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
         <div class="border-b border-default pb-3 pt-3">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <div class="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Phase</div>
-              <h3 class="mt-1 text-xl font-semibold tracking-tight text-default">{{ mode === 'edit' ? 'Edit phase' : 'New phase' }}</h3>
-              <p class="mt-1 text-sm text-muted">Define a structural period in your story. Keep memories as events.</p>
-            </div>
+          <div class="flex items-center justify-between gap-4">
+            <h3 class="text-xl font-semibold tracking-tight text-default">Phase</h3>
             <UButton icon="i-lucide-x" variant="ghost" color="neutral" size="sm" @click="open = false" />
           </div>
         </div>
 
         <div class="space-y-4 py-3">
-          <div class="space-y-2">
-            <label class="block text-sm font-medium text-default">Title</label>
-            <UInput v-model="title" autofocus class="w-full" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="space-y-2">
+              <label class="block text-sm font-medium text-default">Title</label>
+              <UInput v-model="title" autofocus class="w-full" :ui="titleInvalid ? { base: 'ring-2 ring-error' } : undefined" />
+            </div>
+
+            <div class="space-y-2">
+              <label class="block text-sm font-medium text-default">Category</label>
+              <USelectMenu v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" :content="dropdownContent" class="w-full">
+                <template #leading>
+                  <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: phaseCategoryColor(colorKey) }" />
+                </template>
+                <template #item-leading="{ item }">
+                  <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: phaseCategoryColor(item.value) }" />
+                </template>
+              </USelectMenu>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -254,18 +265,6 @@ const handleDelete = () => {
                 />
               </div>
             </div>
-          </div>
-
-          <div class="space-y-2">
-            <label class="block text-sm font-medium text-default">Category</label>
-            <USelectMenu v-model="colorKey" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" class="w-full">
-              <template #leading>
-                <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: phaseCategoryColor(colorKey) }" />
-              </template>
-              <template #item-leading="{ item }">
-                <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: phaseCategoryColor(item.value) }" />
-              </template>
-            </USelectMenu>
           </div>
 
           <div class="space-y-2">
