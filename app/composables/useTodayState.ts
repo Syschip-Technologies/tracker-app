@@ -35,5 +35,5 @@ export function useTodayDateParts() {
 }
 
 export function useCurrentHourState() {
-  return useState<number>('app.current-hour', () => new Date().getHours());
+  return useState<number | null>('app.current-hour', () => null);
 }

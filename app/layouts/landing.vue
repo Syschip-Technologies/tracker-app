@@ -2,6 +2,7 @@
 // Use global color mode so theme toggles behave consistently
 const colorMode = useColorMode()
 const isDark = computed(() => colorMode.value === 'dark')
+const currentYear = useState<number>('landing.current-year', () => new Date().getFullYear())
 const toggleTheme = () => {
   colorMode.preference = isDark.value ? 'light' : 'dark'
 }
@@ -79,7 +80,7 @@ const footerLinks = {
           </div>
         </div>
       </div>
-      <div class="text-center text-xs text-muted pb-6">© {{ new Date().getFullYear() }} Tracker</div>
+      <div class="text-center text-xs text-muted pb-6">© {{ currentYear }} Tracker</div>
     </footer>
   </div>
   
