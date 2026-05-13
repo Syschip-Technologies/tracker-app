@@ -946,7 +946,11 @@ const baseRailD = computed(() => {
           </div>
         </button>
 
-        <div v-if="layout.isExpanded">
+        <div
+          v-if="layout.isExpanded"
+          class="flow-root"
+          :style="{ height: `${layout.bodyHeight}px` }"
+        >
           <div
             v-for="entry in layout.rows"
             :key="entry.id"
