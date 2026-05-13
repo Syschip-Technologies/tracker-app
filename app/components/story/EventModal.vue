@@ -72,13 +72,14 @@ const categoryOptions = [
   { label: storyEventCategoryMeta.none.label, value: 'none' as const }
 ];
 
+const dropdownContent = { align: 'start' as const, style: { width: 'var(--reka-combobox-trigger-width)', minWidth: 'var(--reka-combobox-trigger-width)' } };
 const existingMedia = computed(() => props.event?.media ?? []);
 const visibleExistingMedia = computed(() => existingMedia.value.filter((item) => !mediaMarkedForRemoval(item.id)));
 const mediaPreviewCount = computed(() => visibleExistingMedia.value.length + draftFiles.value.length);
 const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0);
 const modalContentClass = computed(() => [
   '!p-0 overflow-hidden !ring-0 !border-0',
-  hasMediaRail.value ? 'sm:max-w-[58rem]' : 'sm:max-w-[42rem]'
+  hasMediaRail.value ? 'sm:max-w-[48rem]' : 'sm:max-w-[36rem]'
 ].join(' '));
 const eventCategoryColor = (value: StoryEventCategory) => `var(--story-phase-${storyEventCategoryMeta[value].colorKey}-500)`;
 
@@ -233,7 +234,7 @@ const handleDelete = () => {
   >
     <template #body>
       <div class="max-h-[85vh] overflow-y-auto bg-default px-3 py-2" style="scrollbar-gutter: stable both-edges">
-        <div class="p-0 pb-3" :class="hasMediaRail ? 'md:grid md:grid-cols-[minmax(0,1fr)_18rem] md:gap-3' : ''">
+        <div class="p-0 pb-3" :class="hasMediaRail ? 'md:grid md:grid-cols-2 md:gap-3' : ''">
           <div class="min-w-0">
             <div class="border-b border-default pb-3 pt-3">
               <div class="flex items-start justify-between gap-4">
@@ -288,7 +289,7 @@ const handleDelete = () => {
                 </div>
                 <div class="space-y-2">
                   <label class="block text-sm font-medium text-default">Category</label>
-                  <USelectMenu v-model="category" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" class="w-full">
+                  <USelectMenu v-model="category" :items="categoryOptions" value-key="value" label-key="label" :search-input="false" :content="dropdownContent" class="w-full">
                     <template #leading>
                       <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: eventCategoryColor(category) }" />
                     </template>
@@ -306,16 +307,13 @@ const handleDelete = () => {
 
               <div class="rounded-xl bg-muted/20 p-3">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div class="text-sm font-medium text-default">Photos</div>
-                    <div class="text-xs text-muted">{{ mode === 'create' ? 'Photos upload after the memory is created.' : 'Add new photos or remove existing ones.' }}</div>
-                  </div>
+                  <div class="text-sm font-medium text-default">Add Photos</div>
                   <div class="flex flex-wrap gap-2">
-                    <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-upload" class="app-soft-primary-action" @click="uploadInputEl?.click()">
-                      Upload photos
+                    <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
+                      From Computer
                     </UButton>
-                    <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-camera" @click="captureInputEl?.click()">
-                      Take photo
+                    <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-smartphone" @click="captureInputEl?.click()">
+                      From Phone
                     </UButton>
                   </div>
                 </div>
@@ -326,7 +324,7 @@ const handleDelete = () => {
           </div>
 
           <aside v-if="hasMediaRail" class="pt-0">
-            <div class="space-y-3 rounded-xl bg-muted/15 p-3 md:sticky md:top-0">
+            <div class="space-y-3 rounded-xl border border-default bg-muted/10 p-3 md:sticky md:top-0">
               <div class="flex items-center justify-between">
                 <div class="text-sm font-medium text-default">Photos</div>
                 <div class="text-xs text-muted">{{ mediaPreviewCount }}</div>
