@@ -65,6 +65,7 @@ type PhaseStartMarkerLayout = {
   sectionLabel: string;
   cardLeft: number;
   cardTop: number;
+  cardWidth: number;
   targetX: number;
   targetY: number;
   connectorPath: string;
@@ -113,10 +114,12 @@ const COLLAPSED_SECTION_BODY_HEIGHT = 16;
 const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
-const SECTION_RAIL_WIDTH_PX = 122;
-const SECTION_RAIL_GAP_PX = 16;
+const SECTION_RAIL_WIDTH_PX = 84;
+const SECTION_RAIL_GAP_PX = 12;
+const STORY_FIELD_RIGHT_INSET_PX = 9;
 const CARD_SPINE_MIN_GAP_PX = 42;
 const PHASE_MARKER_WIDTH_PX = 210;
+const PHASE_MARKER_MIN_WIDTH_PX = 172;
 const PHASE_MARKER_HEIGHT_PX = 48;
 const PHASE_MARKER_GAP_PX = 8;
 const PHASE_MARKER_STACK_STEP_PX = 30;
@@ -429,17 +432,31 @@ const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(pha
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
-const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
-const SECTION_LABEL_TEXT_START_PX = 44;
-const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
-const spineCorridorHalfWidthPx = computed(() => Math.max(48, Math.min(72, Math.round(canvasWidth.value * 0.042))));
+const canvasPaddingLeftPx = ref(0);
+const canvasPaddingRightPx = ref(0);
+const leftRailInsetPx = computed(() => 8);
+const storyFieldLeftPx = computed(() => leftRailInsetPx.value + SECTION_RAIL_WIDTH_PX + SECTION_RAIL_GAP_PX);
+const storyFieldRightPx = computed(() => Math.max(storyFieldLeftPx.value, canvasWidth.value - STORY_FIELD_RIGHT_INSET_PX));
+const storyFieldWidthPx = computed(() => Math.max(1, storyFieldRightPx.value - storyFieldLeftPx.value));
+const centerlineX = computed(() => Math.round(storyFieldLeftPx.value + (storyFieldWidthPx.value / 2)));
+const eventCardMinLeftPx = computed(() => storyFieldLeftPx.value);
+const spineCorridorHalfWidthPx = computed(() => Math.max(48, Math.min(72, Math.round(storyFieldWidthPx.value * 0.046))));
 const spineOuterGapPx = computed(() => CARD_SPINE_MIN_GAP_PX + Math.ceil(ribbonModel.value.bandThickness / 2));
 const eventCardWidthPx = computed(() => {
-  const availableWidth = Math.round(centerlineX.value - spineOuterGapPx.value - eventCardMinLeftPx.value);
+  const leftAvailableWidth = centerlineX.value - spineOuterGapPx.value - eventCardMinLeftPx.value;
+  const rightAvailableWidth = storyFieldRightPx.value - rightCardMinLeftPx();
+  const availableWidth = Math.round(Math.min(leftAvailableWidth, rightAvailableWidth));
   return Math.max(220, Math.min(640, availableWidth));
 });
 const leftCardMaxLeftPx = (width: number) => centerlineX.value - spineOuterGapPx.value - width;
 const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
+const phaseMarkerAvailableWidth = (side: 'left' | 'right') => side === 'left'
+  ? leftCardMaxLeftPx(0) - phaseMarkerMinLeftPx.value
+  : storyFieldRightPx.value - rightCardMinLeftPx();
+const phaseMarkerWidthForSide = (side: 'left' | 'right') => Math.max(
+  PHASE_MARKER_MIN_WIDTH_PX,
+  Math.min(PHASE_MARKER_WIDTH_PX, Math.floor(phaseMarkerAvailableWidth(side)))
+);
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
@@ -555,11 +572,18 @@ const ribbonModel = computed(() => {
 const updateCanvasMetrics = () => {
   const el = canvasEl.value;
   if (!el) return;
-  canvasWidth.value = Math.max(320, Math.floor(el.clientWidth));
+  const styles = window.getComputedStyle(el);
+  const paddingLeft = Number.parseFloat(styles.paddingLeft) || 0;
+  const paddingRight = Number.parseFloat(styles.paddingRight) || 0;
+  canvasPaddingLeftPx.value = Math.round(paddingLeft);
+  canvasPaddingRightPx.value = Math.round(paddingRight);
+  canvasWidth.value = Math.max(320, Math.floor(el.clientWidth - paddingLeft - paddingRight));
 };
 
 const ribbonSvgHeight = computed(() => Math.max(canvasHeight.value, 1));
 const canvasCoordinatePlaneStyle = computed(() => ({
+  left: `${canvasPaddingLeftPx.value}px`,
+  right: `${canvasPaddingRightPx.value}px`,
   top: `${CANVAS_CONTENT_TOP_PX}px`,
   height: `${ribbonSvgHeight.value}px`
 }));
@@ -588,10 +612,10 @@ onMounted(() => {
 });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
-const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop'>): LayoutRect => ({
+const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop' | 'cardWidth'>): LayoutRect => ({
   left: layout.cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
   top: layout.cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
-  right: layout.cardLeft + PHASE_MARKER_WIDTH_PX + EVENT_CARD_MARKER_CLEARANCE_PX,
+  right: layout.cardLeft + layout.cardWidth + EVENT_CARD_MARKER_CLEARANCE_PX,
   bottom: layout.cardTop + PHASE_MARKER_HEIGHT_PX + EVENT_CARD_MARKER_CLEARANCE_PX
 });
 const eventCardTopPx = (entry: EventTimelineEntry, cardLeft: number, cardWidth: number) => {
@@ -661,8 +685,7 @@ const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? props.ho
 const phaseStartAnchorById = computed(() => {
   return new Map(ribbonModel.value.phaseStartAnchors.map((anchor) => [anchor.phaseId, anchor]));
 });
-const leftRailInsetPx = computed(() => 14);
-const phaseMarkerMinLeftPx = computed(() => leftRailInsetPx.value + SECTION_RAIL_WIDTH_PX + SECTION_RAIL_GAP_PX);
+const phaseMarkerMinLeftPx = computed(() => storyFieldLeftPx.value);
 const phaseMarkerCandidateTops = (args: {
   desiredTop: number;
   minTop: number;
@@ -695,8 +718,6 @@ const phaseMarkerCandidateTops = (args: {
 };
 const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const layouts: PhaseStartMarkerLayout[] = [];
-  const rightLimit = Math.max(phaseMarkerMinLeftPx.value, canvasWidth.value - PHASE_MARKER_WIDTH_PX - 16);
-  const leftCorridorLimit = leftCardMaxLeftPx(PHASE_MARKER_WIDTH_PX);
   const rightCorridorLimit = rightCardMinLeftPx();
   const markerGroups = new Map<string, Array<{
     phase: StoryPhase;
@@ -746,9 +767,14 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         score: number;
         rect: LayoutRect;
         blocked: boolean;
+        cardWidth: number;
       } = null;
 
       for (const [sideIndex, side] of sideOrder.entries()) {
+        const markerWidth = phaseMarkerWidthForSide(side);
+        const rightLimit = Math.max(phaseMarkerMinLeftPx.value, storyFieldRightPx.value - markerWidth);
+        const leftCorridorLimit = leftCardMaxLeftPx(markerWidth);
+        const sideGapViolation = Math.max(0, PHASE_MARKER_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
         const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
         const desiredTop = item.anchor.y - (PHASE_MARKER_HEIGHT_PX / 2);
         const minTop = (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_SECTION_CLEARANCE_PX;
@@ -761,7 +787,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
 
         for (const [topIndex, cardTop] of topCandidates.entries()) {
           const baseLeft = side === 'left'
-            ? item.anchor.x - PHASE_MARKER_GAP_PX - PHASE_MARKER_WIDTH_PX
+            ? item.anchor.x - PHASE_MARKER_GAP_PX - markerWidth
             : item.anchor.x + PHASE_MARKER_GAP_PX;
           const cardLeft = side === 'left'
             ? clampNumber(baseLeft, phaseMarkerMinLeftPx.value, Math.max(phaseMarkerMinLeftPx.value, leftCorridorLimit))
@@ -769,11 +795,11 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           const rect = {
             left: cardLeft - PHASE_MARKER_CLEARANCE_PX,
             top: cardTop - PHASE_MARKER_CLEARANCE_PX,
-            right: cardLeft + PHASE_MARKER_WIDTH_PX + PHASE_MARKER_CLEARANCE_PX,
+            right: cardLeft + markerWidth + PHASE_MARKER_CLEARANCE_PX,
             bottom: cardTop + PHASE_MARKER_HEIGHT_PX + PHASE_MARKER_CLEARANCE_PX
           };
           const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
-          const cardEdgeX = side === 'left' ? cardLeft + PHASE_MARKER_WIDTH_PX : cardLeft;
+          const cardEdgeX = side === 'left' ? cardLeft + markerWidth : cardLeft;
           const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
           const targetSideSign = item.anchor.x < centerlineX.value
             ? 1
@@ -797,12 +823,13 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           const blocked = overlapArea > 0.01;
           const isConnected = blocked || sideIndex > 0 || topIndex > 0;
           const score = (blocked ? 100_000 + overlapArea : 0)
+            + (sideGapViolation * 3_000)
             + (sideIndex * 1_200)
             + (topIndex * 18)
             + Math.abs(cardTop - desiredTop);
 
           if (!bestCandidate || score < bestCandidate.score) {
-            bestCandidate = { side, cardLeft, cardTop, targetX, targetY, connectorPath, isConnected, score, rect, blocked };
+            bestCandidate = { side, cardLeft, cardTop, cardWidth: markerWidth, targetX, targetY, connectorPath, isConnected, score, rect, blocked };
           }
 
           if (!blocked && sideIndex === 0) break;
@@ -818,6 +845,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         sectionLabel: item.sectionLabel,
         cardLeft: bestCandidate.cardLeft,
         cardTop: bestCandidate.cardTop,
+        cardWidth: bestCandidate.cardWidth,
         targetX: bestCandidate.targetX,
         targetY: bestCandidate.targetY,
         connectorPath: bestCandidate.connectorPath,
@@ -852,7 +880,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
   return {
     left: `${marker.cardLeft}px`,
     top: `${marker.cardTop}px`,
-    width: `${PHASE_MARKER_WIDTH_PX}px`,
+    width: `${marker.cardWidth}px`,
     borderColor: 'transparent',
     background: active
       ? `linear-gradient(135deg, color-mix(in srgb, ${color} 32%, var(--story-phase-marker-bg-strong) 68%), color-mix(in srgb, ${color} 18%, var(--story-phase-marker-bg-base) 82%))`
@@ -1006,7 +1034,7 @@ const baseRailD = computed(() => {
 <template>
   <div
     ref="canvasEl"
-    class="relative mx-auto w-full max-w-[1320px] px-5 pb-12 pt-8 text-default"
+    class="relative mx-auto w-full max-w-[1320px] px-3 pb-12 pt-8 text-default"
   >
     <div class="relative z-20">
       <div
@@ -1018,10 +1046,10 @@ const baseRailD = computed(() => {
       >
           <button
             type="button"
-            class="group relative z-40 flex h-[60px] w-full items-center gap-4 px-2 text-left"
+            class="group relative z-40 flex h-[60px] w-full items-center gap-3 px-2 text-left"
             @click="toggleSection(layout.section.key)"
           >
-          <div class="flex w-[122px] shrink-0 items-center gap-2.5">
+          <div class="flex shrink-0 items-center gap-2.5" :style="{ width: `${SECTION_RAIL_WIDTH_PX}px` }">
             <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] border border-primary/20 bg-[color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg))] text-primary shadow-[0_10px_24px_rgba(0,0,0,0.14)] transition-colors group-hover:border-primary/35 group-hover:bg-[color-mix(in_srgb,var(--ui-primary)_18%,var(--ui-bg))]">
               <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3 w-3" />
             </div>
@@ -1239,12 +1267,14 @@ const baseRailD = computed(() => {
     </div>
 
     <svg
-      class="pointer-events-none absolute left-0 z-10 w-full overflow-visible"
+      class="pointer-events-none absolute z-10 overflow-visible"
       :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(ribbonSvgHeight, 1)}`"
       :width="Math.max(canvasWidth, 1)"
       :height="Math.max(ribbonSvgHeight, 1)"
       :style="{
+        left: `${canvasPaddingLeftPx}px`,
         top: `${CANVAS_CONTENT_TOP_PX}px`,
+        width: `${Math.max(canvasWidth, 1)}px`,
         height: `${Math.max(ribbonSvgHeight, 1)}px`
       }"
       preserveAspectRatio="none"
