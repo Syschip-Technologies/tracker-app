@@ -434,7 +434,7 @@ const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
 const canvasPaddingLeftPx = ref(0);
 const canvasPaddingRightPx = ref(0);
-const leftRailInsetPx = computed(() => 8);
+const leftRailInsetPx = computed(() => 4);
 const storyFieldLeftPx = computed(() => leftRailInsetPx.value + SECTION_RAIL_WIDTH_PX + SECTION_RAIL_GAP_PX);
 const storyFieldRightPx = computed(() => Math.max(storyFieldLeftPx.value, canvasWidth.value - STORY_FIELD_RIGHT_INSET_PX));
 const storyFieldWidthPx = computed(() => Math.max(1, storyFieldRightPx.value - storyFieldLeftPx.value));
@@ -1034,7 +1034,7 @@ const baseRailD = computed(() => {
 <template>
   <div
     ref="canvasEl"
-    class="relative mx-auto w-full max-w-[1320px] px-3 pb-12 pt-8 text-default"
+    class="relative w-full py-8 text-default"
   >
     <div class="relative z-20">
       <div
