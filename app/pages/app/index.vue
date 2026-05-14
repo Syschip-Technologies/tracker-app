@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCurrentHourState, useTodayKeyState } from '~/composables/useTodayState';
+import { useTodayKeyState } from '~/composables/useTodayState';
 import type { Habit } from '~~/lib/domain/habits';
 import type { HomeHabitSummaryItem, HomeHabitsSummary, ResurfacingCardPayload } from '~~/lib/domain/home';
 import type { JournalStatusSelections } from '~~/lib/domain/journal';
@@ -12,7 +12,6 @@ import { getHomeResurfacingLayoutStyle } from '~/utils/homeResurfacingLayout';
 definePageMeta({ appView: 'home' });
 
 const todayKey = useTodayKeyState().value;
-const currentHour = useCurrentHourState();
 const ssrModeCookie = import.meta.server ? useCookie<string | null>('nuxt-color-mode').value : null;
 const ssrResolvedThemeCookie = import.meta.server ? useCookie<string | null>('tracker-theme-resolved').value : null;
 const ssrTheme = import.meta.server
@@ -79,10 +78,6 @@ const activeHabitsById = computed<Record<string, Habit>>(() =>
     .map((habit) => [habit.id, habit])) as Record<string, Habit>
 );
 
-onMounted(() => {
-  currentHour.value = new Date().getHours();
-});
-
 watch(
   () => initialHomeData.value ?? null,
   (next) => {
@@ -114,12 +109,26 @@ const greetingName = computed(() => {
   return 'there';
 });
 
+const greetingMessages = [
+  'Good to see you',
+  'Nice to have you here',
+  'Let’s keep things moving',
+  'A small step counts',
+  'Today is a good day to begin',
+  'Keep it simple today'
+] as const;
+
+function stableMessageIndex(seed: string): number {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = Math.imul(hash ^ seed.charCodeAt(index), 0x45d9f3b);
+  }
+  return Math.abs(hash) % greetingMessages.length;
+}
+
 const greetingPhrase = computed(() => {
-  const h = currentHour.value;
-  if (h == null) return 'Hello';
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  const seed = `${todayKey}:${homePayload.value?.greetingName ?? greetingName.value}`;
+  return greetingMessages[stableMessageIndex(seed)] ?? greetingMessages[0];
 });
 
 const headerDate = computed(() => new Date(`${todayKey}T00:00:00`));
