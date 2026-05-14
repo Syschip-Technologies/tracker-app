@@ -291,10 +291,10 @@
   --story-connector-arrow-stroke-opacity: 0.78;
   --story-connector-arrow-active-opacity: 0.72;
   --story-connector-arrow-active-stroke-opacity: 0.92;
-  --story-phase-marker-bg-base: var(--ui-color-neutral-700);
-  --story-phase-marker-bg-strong: var(--ui-color-neutral-600);
-  --story-phase-marker-text: var(--color-white);
-  --story-phase-marker-muted: color-mix(in srgb, white 72%, var(--ui-color-neutral-300) 28%);
+  --story-phase-marker-bg-base: color-mix(in srgb, white 24%, var(--light-palette-100) 76%);
+  --story-phase-marker-bg-strong: color-mix(in srgb, white 16%, var(--light-palette-200) 84%);
+  --story-phase-marker-text: var(--ui-text-highlighted);
+  --story-phase-marker-muted: color-mix(in srgb, var(--ui-text-muted) 88%, var(--ui-text) 12%);
   --story-spine-target-ring: rgb(15 23 42 / 0.9);
   --story-spine-target-core: rgb(15 23 42 / 0.9);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
