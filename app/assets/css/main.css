@@ -282,7 +282,7 @@
   --resurface-accent-highlight: color-mix(in srgb, white 14%, transparent);
 
   /* My Story canvas (light) */
-  --story-divider: color-mix(in srgb, var(--ui-border) 35%, var(--ui-bg));
+  --story-divider: color-mix(in srgb, var(--ui-border) 86%, var(--ui-text-muted) 14%);
   --story-connector-line: color-mix(in srgb, var(--ui-text-muted) 50%, var(--ui-bg) 50%);
   --story-connector-line-active: color-mix(in srgb, var(--ui-text-highlighted) 58%, var(--ui-primary) 42%);
   --story-connector-arrow-color: var(--story-connector-line);
@@ -655,7 +655,7 @@
   --story-phase-neutral-500: oklch(66% 0.045 255);
   --story-phase-neutral-700: oklch(54% 0.035 255);
   --story-phase-neutral-800: oklch(46% 0.035 255);
-  --story-event-card-bg: color-mix(in srgb, var(--light-palette-50) 78%, white 22%);
+  --story-event-card-bg: color-mix(in srgb, var(--light-palette-100) 42%, var(--light-palette-200) 58%);
   --story-event-card-border: transparent;
   --story-event-card-muted: color-mix(in srgb, var(--ui-text-muted) 88%, var(--ui-text) 12%);
   --story-event-card-kicker: color-mix(in srgb, var(--ui-text-muted) 78%, var(--ui-text) 22%);
@@ -666,10 +666,10 @@
   --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 10%, white 90%);
   --story-event-card-overlay: color-mix(in srgb, white 18%, transparent);
   --story-event-card-shadow:
-    0 26px 56px -34px rgb(15 23 42 / 0.16),
-    0 14px 24px -18px rgb(15 23 42 / 0.08),
-    inset 0 1px 0 rgb(255 255 255 / 0.72),
-    inset 0 -1px 0 rgb(15 23 42 / 0.04);
+    0 30px 64px -34px rgb(15 23 42 / 0.22),
+    0 16px 30px -22px rgb(15 23 42 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.62),
+    inset 0 -1px 0 rgb(15 23 42 / 0.06);
 
   /* Journal badge tokens (dark) */
   --journal-amber-badge: rgb(255 137 4 / 0.8); /* orange-500 */

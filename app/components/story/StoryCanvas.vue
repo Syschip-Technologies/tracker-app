@@ -109,7 +109,7 @@ const ROW_GAP = 32;
 const SECTION_GAP = 30;
 const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
-const COLLAPSED_SECTION_BODY_HEIGHT = 30;
+const COLLAPSED_SECTION_BODY_HEIGHT = 16;
 const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
@@ -1013,14 +1013,14 @@ const baseRailD = computed(() => {
           >
           <div class="flex w-[122px] shrink-0 items-center gap-2.5">
             <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] border border-primary/20 bg-[color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg))] text-primary shadow-[0_10px_24px_rgba(0,0,0,0.14)] transition-colors group-hover:border-primary/35 group-hover:bg-[color-mix(in_srgb,var(--ui-primary)_18%,var(--ui-bg))]">
-              <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="h-3 w-3" />
+              <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3 w-3" />
             </div>
             <div class="min-w-0">
               <div class="text-[1.05rem] font-semibold tracking-[-0.02em] text-default">{{ layout.section.label }}</div>
             </div>
           </div>
           <div class="flex min-w-0 flex-1 items-center">
-            <div class="h-px flex-1 bg-white/10" />
+            <div class="h-px flex-1 bg-[color:var(--story-divider)]" />
           </div>
         </button>
 
@@ -1059,9 +1059,22 @@ const baseRailD = computed(() => {
         </div>
         <div
           v-else
-          aria-hidden="true"
+          class="relative"
           :style="{ height: `${layout.bodyHeight}px` }"
-        />
+        >
+          <button
+            type="button"
+            :aria-label="`Expand ${layout.section.label}`"
+            class="absolute z-40 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full border border-[color:var(--story-divider)] bg-[color:var(--ui-bg-elevated)] text-[color:var(--ui-text-muted)] shadow-[0_10px_24px_-18px_rgba(15,23,42,0.45)] transition-colors hover:bg-[color:var(--ui-bg-muted)] hover:text-[color:var(--ui-text-highlighted)]"
+            :style="{
+              left: `${centerlineX}px`,
+              top: `${Math.max(-2, (layout.bodyHeight - 20) / 2)}px`
+            }"
+            @click="toggleSection(layout.section.key)"
+          >
+            <UIcon name="i-lucide-plus" class="h-3 w-3" />
+          </button>
+        </div>
       </div>
     </div>
 
@@ -1084,7 +1097,7 @@ const baseRailD = computed(() => {
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el)"
-          class="pointer-events-auto absolute overflow-hidden rounded-[16px] border border-[color:var(--story-event-card-border)] bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
+          class="pointer-events-auto absolute overflow-hidden rounded-[16px] border-0 bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
