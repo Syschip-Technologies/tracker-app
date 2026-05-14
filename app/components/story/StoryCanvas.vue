@@ -55,7 +55,6 @@ type SectionLayout = {
   bodyTop: number;
   bodyHeight: number;
   end: number;
-  isExpanded: boolean;
 };
 
 type PhaseStartMarkerLayout = {
@@ -78,6 +77,8 @@ type EventCardLayout = {
   cardLeft: number;
   cardTop: number;
   cardWidth: number;
+  cardHeight: number;
+  targetY: number;
 };
 
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
@@ -110,8 +111,6 @@ const ROW_GAP = 32;
 const SECTION_GAP = 30;
 const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
-const COLLAPSED_SECTION_BODY_HEIGHT = 16;
-const COLLAPSED_SECTION_EDGE_INSET = 4;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const SECTION_RAIL_WIDTH_PX = 84;
@@ -126,7 +125,8 @@ const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
 const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
-const PHASE_MARKER_TARGET_RING_RADIUS_PX = 5.5;
+const SPINE_TARGET_RING_RADIUS_PX = 6.25;
+const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
@@ -183,46 +183,8 @@ const connectorPathToTarget = (args: {
 
 const sectionElementByKey = new Map<string, HTMLElement>();
 const quickNavOpen = ref(false);
-const collapsedSections = useState<Record<string, boolean>>('story.sections.collapsed', () => ({}));
 const rightPanelOpen = useState<boolean>('story.rightPanelOpen', () => true);
 const rightPanelWidthPx = useState<number>('story.rightPanelWidthPx', () => 260);
-
-const normalizeCollapsedSections = (value: unknown) => {
-  const normalized: Record<string, boolean> = {};
-  if (!value || typeof value !== 'object') return normalized;
-
-  const source = value as Record<string, unknown>;
-  const nestedValue = source.value;
-  const entries = [
-    ...Object.entries(source).filter(([key]) => key !== 'value'),
-    ...(nestedValue && typeof nestedValue === 'object'
-      ? Object.entries(nestedValue as Record<string, unknown>)
-      : [])
-  ];
-
-  entries.forEach(([key, entryValue]) => {
-    if (typeof entryValue === 'boolean') normalized[key] = entryValue;
-  });
-
-  return normalized;
-};
-
-const collapsedSectionMap = computed(() => normalizeCollapsedSections(collapsedSections.value));
-
-const collapsedSectionsEqual = (left: Record<string, boolean>, right: Record<string, boolean>) => {
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-  if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every((key) => left[key] === right[key]);
-};
-
-watchEffect(() => {
-  const normalized = collapsedSectionMap.value;
-  const current = collapsedSections.value;
-  if (!collapsedSectionsEqual(current, normalized)) {
-    collapsedSections.value = normalized;
-  }
-});
 
 const lightboxOpen = ref(false);
 const lightboxItems = ref<StoryEventMediaItem[]>([]);
@@ -304,81 +266,74 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
   let cursor = 0;
 
   for (const section of sections.value) {
-    const isExpanded = !collapsedSectionMap.value[section.key];
     const sourceRows = groupedRows.value.get(section.key) ?? [];
     const rows: TimelineEntry[] = [];
     const bodyTop = cursor + SECTION_HEADER_HEIGHT;
 
-    if (isExpanded) {
-      const draftRows: Array<Omit<TimelineEntry, 'top' | 'centerY'>> = [];
+    const draftRows: Array<Omit<TimelineEntry, 'top' | 'centerY'>> = [];
 
-      for (const row of sourceRows) {
-        if (row.events.length === 0) {
-          draftRows.push({
-            id: `marker-${section.key}-${row.dateKey}`,
-            kind: 'marker',
-            dateKey: row.dateKey,
-            phaseStarts: row.phaseStarts,
-            sectionKey: section.key,
-            sectionLabel: section.label,
-            height: MARKER_ROW_HEIGHT
-          });
-          continue;
-        }
-
-        row.events.forEach((event, eventIndex) => {
-          const measuredCardHeight = eventCardHeightById[event.id] ?? 212;
-          draftRows.push({
-            id: `event-${event.id}`,
-            kind: 'event',
-            dateKey: row.dateKey,
-            event,
-            phaseStarts: eventIndex === 0 ? row.phaseStarts : [],
-            sectionKey: section.key,
-            sectionLabel: section.label,
-            height: Math.max(EVENT_ROW_HEIGHT, measuredCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2))
-          });
+    for (const row of sourceRows) {
+      if (row.events.length === 0) {
+        draftRows.push({
+          id: `marker-${section.key}-${row.dateKey}`,
+          kind: 'marker',
+          dateKey: row.dateKey,
+          phaseStarts: row.phaseStarts,
+          sectionKey: section.key,
+          sectionLabel: section.label,
+          height: MARKER_ROW_HEIGHT
         });
+        continue;
       }
 
-      const packedHeight = draftRows.reduce((sum, row, index) => sum + row.height + (index === 0 ? 0 : ROW_GAP), 0);
-      const bodyHeight = draftRows.length ? Math.max(MIN_SECTION_BODY_HEIGHT, packedHeight) : 0;
-      const bodyBottom = bodyTop + bodyHeight;
-      const axisSpan = Math.max(16, bodyHeight - (SECTION_BODY_EDGE_INSET * 2));
-      const remainingHeights = draftRows.map((_, index) => {
-        return draftRows.slice(index).reduce((sum, row, remainingIndex) => {
-          return sum + row.height + (remainingIndex === 0 ? 0 : ROW_GAP);
-        }, 0);
-      });
-
-      let minTop = bodyTop;
-      let flowCursor = bodyTop;
-      draftRows.forEach((row, index) => {
-        const desiredCenterY = bodyTop + SECTION_BODY_EDGE_INSET + (dateFractionWithinSection(section, row.dateKey) * axisSpan);
-        const desiredTop = desiredCenterY - (row.height / 2);
-        const maxTop = bodyBottom - remainingHeights[index]!;
-        const top = Math.max(minTop, Math.min(desiredTop, maxTop));
-        rows.push({
-          ...row,
-          spacerBefore: Math.max(0, top - flowCursor),
-          top,
-          centerY: top + (row.height / 2)
+      row.events.forEach((event, eventIndex) => {
+        const measuredCardHeight = eventCardHeightById[event.id] ?? 212;
+        draftRows.push({
+          id: `event-${event.id}`,
+          kind: 'event',
+          dateKey: row.dateKey,
+          event,
+          phaseStarts: eventIndex === 0 ? row.phaseStarts : [],
+          sectionKey: section.key,
+          sectionLabel: section.label,
+          height: Math.max(EVENT_ROW_HEIGHT, measuredCardHeight + (EVENT_CARD_SECTION_CLEARANCE_PX * 2))
         });
-        minTop = top + row.height + ROW_GAP;
-        flowCursor = top + row.height;
       });
     }
 
-    const bodyHeight = isExpanded
-      ? (
-          rows.length === 0
-            ? 0
-            : Math.max(
-              MIN_SECTION_BODY_HEIGHT,
-              rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop
-            )
-        )
-      : COLLAPSED_SECTION_BODY_HEIGHT;
+    const packedHeight = draftRows.reduce((sum, row, index) => sum + row.height + (index === 0 ? 0 : ROW_GAP), 0);
+    const draftBodyHeight = draftRows.length ? Math.max(MIN_SECTION_BODY_HEIGHT, packedHeight) : 0;
+    const bodyBottom = bodyTop + draftBodyHeight;
+    const axisSpan = Math.max(16, draftBodyHeight - (SECTION_BODY_EDGE_INSET * 2));
+    const remainingHeights = draftRows.map((_, index) => {
+      return draftRows.slice(index).reduce((sum, row, remainingIndex) => {
+        return sum + row.height + (remainingIndex === 0 ? 0 : ROW_GAP);
+      }, 0);
+    });
+
+    let minTop = bodyTop;
+    let flowCursor = bodyTop;
+    draftRows.forEach((row, index) => {
+      const desiredCenterY = bodyTop + SECTION_BODY_EDGE_INSET + (dateFractionWithinSection(section, row.dateKey) * axisSpan);
+      const desiredTop = desiredCenterY - (row.height / 2);
+      const maxTop = bodyBottom - remainingHeights[index]!;
+      const top = Math.max(minTop, Math.min(desiredTop, maxTop));
+      rows.push({
+        ...row,
+        spacerBefore: Math.max(0, top - flowCursor),
+        top,
+        centerY: top + (row.height / 2)
+      });
+      minTop = top + row.height + ROW_GAP;
+      flowCursor = top + row.height;
+    });
+
+    const bodyHeight = rows.length === 0
+      ? 0
+      : Math.max(
+          MIN_SECTION_BODY_HEIGHT,
+          rows[rows.length - 1]!.top + rows[rows.length - 1]!.height - bodyTop
+        );
     const end = bodyTop + bodyHeight;
 
     layouts.push({
@@ -389,8 +344,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       headerHeight: SECTION_HEADER_HEIGHT,
       bodyTop,
       bodyHeight,
-      end,
-      isExpanded
+      end
     });
 
     cursor = end + SECTION_GAP;
@@ -461,33 +415,15 @@ const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
 
-const sectionRuleY = (layout: SectionLayout) => layout.headerTop + (SECTION_HEADER_HEIGHT / 2);
-
 const sectionAnchorBand = (layout: SectionLayout) => {
-  const edgeInset = layout.isExpanded
-    ? SECTION_BODY_EDGE_INSET
-    : COLLAPSED_SECTION_EDGE_INSET;
-  const topY = layout.bodyTop + edgeInset;
-  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - edgeInset);
+  const topY = layout.bodyTop + SECTION_BODY_EDGE_INSET;
+  const bottomY = Math.max(topY + MIN_SECTION_ANCHOR_SPAN, layout.end - SECTION_BODY_EDGE_INSET);
   return { topY, bottomY };
-};
-
-const sectionCollapsedBoundaryEdges = (layout: SectionLayout, index: number) => {
-  const previousLayout = sectionLayouts.value[index - 1];
-  const nextLayout = sectionLayouts.value[index + 1];
-  return {
-    clipTopY: layout.isExpanded && previousLayout && !previousLayout.isExpanded
-      ? sectionRuleY(layout)
-      : null,
-    clipBottomY: layout.isExpanded && nextLayout && !nextLayout.isExpanded
-      ? sectionRuleY(nextLayout)
-      : null
-  };
 };
 
 const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   const anchors: StoryRibbonDateAnchor[] = [];
-  sectionLayouts.value.forEach((layout, index) => {
+  sectionLayouts.value.forEach((layout) => {
     const { topY, bottomY } = sectionAnchorBand(layout);
     anchors.push({
       id: `section-top-${layout.section.key}`,
@@ -504,56 +440,24 @@ const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
 });
 
 const ribbonVisibleDateRanges = computed<StoryRibbonVisibleDateRange[]>(() => {
-  const ranges: StoryRibbonVisibleDateRange[] = [];
-  let activeRange: StoryRibbonVisibleDateRange | null = null;
-  let activeRangeStartIndex = -1;
+  const firstLayout = sectionLayouts.value[0];
+  const lastLayout = sectionLayouts.value.at(-1);
+  if (!firstLayout || !lastLayout) return [];
 
-  sectionLayouts.value.forEach((layout, index) => {
-    if (!layout.isExpanded) {
-      activeRange = null;
-      activeRangeStartIndex = -1;
-      return;
-    }
+  const { topY } = sectionAnchorBand(firstLayout);
+  const { bottomY } = sectionAnchorBand(lastLayout);
 
-    const previousLayout = sectionLayouts.value[index - 1];
-    const nextLayout = sectionLayouts.value[index + 1];
-    const startsNewRange = !activeRange;
-
-    if (startsNewRange) {
-      const { topY } = sectionAnchorBand(layout);
-      const { clipTopY } = sectionCollapsedBoundaryEdges(layout, index);
-      activeRange = {
-        id: `visible-${layout.section.key}`,
-        startDate: layout.section.startDate,
-        endDate: layout.section.endDate,
-        topY,
-        bottomY: topY,
-        clipTopY: clipTopY ?? topY,
-        clipBottomY: topY,
-        collapsedNewerNeighbor: Boolean(previousLayout && !previousLayout.isExpanded),
-        collapsedOlderNeighbor: false
-      };
-      activeRangeStartIndex = index;
-      ranges.push(activeRange);
-    } else {
-      activeRange.startDate = layout.section.startDate;
-    }
-
-    if (!nextLayout || !nextLayout.isExpanded) {
-      const { bottomY } = sectionAnchorBand(layout);
-      const { clipBottomY } = sectionCollapsedBoundaryEdges(layout, index);
-      activeRange.collapsedOlderNeighbor = Boolean(nextLayout && !nextLayout.isExpanded);
-      activeRange.bottomY = bottomY;
-      activeRange.clipBottomY = clipBottomY ?? bottomY;
-      activeRange = null;
-      activeRangeStartIndex = -1;
-    } else if (activeRangeStartIndex === index) {
-      const { bottomY } = sectionAnchorBand(layout);
-      activeRange.bottomY = bottomY;
-    }
-  });
-
-  return ranges;
+  return [{
+    id: 'visible-story-spine',
+    startDate: lastLayout.section.startDate,
+    endDate: firstLayout.section.endDate,
+    topY,
+    bottomY,
+    clipTopY: topY,
+    clipBottomY: bottomY,
+    collapsedNewerNeighbor: false,
+    collapsedOlderNeighbor: false
+  }];
 });
 
 const ribbonModel = computed(() => {
@@ -612,6 +516,7 @@ onMounted(() => {
 });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
+const eventCardHeightPx = (eventId: string) => eventCardHeightById[eventId] ?? 212;
 const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop' | 'cardWidth'>): LayoutRect => ({
   left: layout.cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
   top: layout.cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
@@ -619,8 +524,7 @@ const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'card
   bottom: layout.cardTop + PHASE_MARKER_HEIGHT_PX + EVENT_CARD_MARKER_CLEARANCE_PX
 });
 const eventCardTopPx = (entry: EventTimelineEntry, cardLeft: number, cardWidth: number) => {
-  const measuredHeight = eventCardHeightById[entry.event.id];
-  const cardHeight = measuredHeight ?? 212;
+  const cardHeight = eventCardHeightPx(entry.event.id);
   const desiredTop = entry.centerY - (cardHeight / 2);
   const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
   const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_SECTION_CLEARANCE_PX;
@@ -658,13 +562,16 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const side = eventCardSide(entry.event.id);
       const cardLeft = eventCardLeftPx(entry);
       const cardWidth = eventCardWidthPx.value;
+      const cardHeight = eventCardHeightPx(entry.event.id);
       const cardTop = eventCardTopPx(entry, cardLeft, cardWidth);
       return {
         entry,
         side,
         cardLeft,
         cardTop,
-        cardWidth
+        cardWidth,
+        cardHeight,
+        targetY: cardTop + (cardHeight / 2)
       };
     });
 });
@@ -808,8 +715,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
               : (side === 'left' ? -1 : 1);
           const ribbonContactX = item.anchor.connectorTargetX + (targetSideSign * (ribbonModel.value.bandThickness / 2));
           const ringOffsetSign = side === 'left' ? -1 : 1;
-          const targetX = ribbonContactX + (ringOffsetSign * PHASE_MARKER_TARGET_RING_RADIUS_PX);
-          const connectorEndX = targetX + (ringOffsetSign * PHASE_MARKER_TARGET_RING_RADIUS_PX);
+          const targetX = ribbonContactX + (ringOffsetSign * SPINE_TARGET_RING_RADIUS_PX);
+          const connectorEndX = targetX + (ringOffsetSign * SPINE_TARGET_RING_RADIUS_PX);
           const targetY = item.anchor.connectorTargetY;
           const connectorPath = connectorPathToTarget({
             targetX: connectorEndX,
@@ -932,22 +839,7 @@ const setSectionRef = (key: string, el: Element | null) => {
   else sectionElementByKey.delete(key);
 };
 
-const toggleSection = (key: string) => {
-  const current = collapsedSectionMap.value;
-  collapsedSections.value = {
-    ...current,
-    [key]: !current[key]
-  };
-};
-
-const jumpToSection = async (key: string) => {
-  if (collapsedSectionMap.value[key]) {
-    collapsedSections.value = {
-      ...collapsedSectionMap.value,
-      [key]: false
-    };
-    await nextTick();
-  }
+const jumpToSection = (key: string) => {
   const el = sectionElementByKey.get(key);
   if (el) {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1044,26 +936,15 @@ const baseRailD = computed(() => {
         class="relative"
         :style="{ marginBottom: `${layoutIndex === sectionLayouts.length - 1 ? 0 : SECTION_GAP}px` }"
       >
-          <button
-            type="button"
-            class="group relative z-40 flex h-[60px] w-full items-center gap-3 px-2 text-left"
-            @click="toggleSection(layout.section.key)"
-          >
-          <div class="flex shrink-0 items-center gap-2.5" :style="{ width: `${SECTION_RAIL_WIDTH_PX}px` }">
-            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] border border-primary/20 bg-[color-mix(in_srgb,var(--ui-primary)_12%,var(--ui-bg))] text-primary shadow-[0_10px_24px_rgba(0,0,0,0.14)] transition-colors group-hover:border-primary/35 group-hover:bg-[color-mix(in_srgb,var(--ui-primary)_18%,var(--ui-bg))]">
-              <UIcon :name="layout.isExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="h-3 w-3" />
-            </div>
+        <div class="relative z-40 flex h-[60px] w-full items-center gap-3 px-2">
+          <div class="flex shrink-0 items-center" :style="{ width: `${SECTION_RAIL_WIDTH_PX}px` }">
             <div class="min-w-0">
               <div class="text-[1.05rem] font-semibold tracking-[-0.02em] text-default">{{ layout.section.label }}</div>
             </div>
           </div>
-          <div class="flex min-w-0 flex-1 items-center">
-            <div class="h-px flex-1 bg-[color:var(--story-divider)]" />
-          </div>
-        </button>
+        </div>
 
         <div
-          v-if="layout.isExpanded"
           class="flow-root"
           :style="{ height: `${layout.bodyHeight}px` }"
         >
@@ -1095,24 +976,6 @@ const baseRailD = computed(() => {
             <div class="mt-1 text-sm text-muted/80">No memories in this section yet.</div>
           </div>
         </div>
-        <div
-          v-else
-          class="relative"
-          :style="{ height: `${layout.bodyHeight}px` }"
-        >
-          <button
-            type="button"
-            :aria-label="`Expand ${layout.section.label}`"
-            class="absolute z-40 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full border border-[color:var(--story-divider)] bg-[color:var(--ui-bg-elevated)] text-[color:var(--ui-text-muted)] shadow-[0_10px_24px_-18px_rgba(15,23,42,0.45)] transition-colors hover:bg-[color:var(--ui-bg-muted)] hover:text-[color:var(--ui-text-highlighted)]"
-            :style="{
-              left: `${centerlineX}px`,
-              top: `${Math.max(-2, (layout.bodyHeight - 20) / 2)}px`
-            }"
-            @click="toggleSection(layout.section.key)"
-          >
-            <UIcon name="i-lucide-plus" class="h-3 w-3" />
-          </button>
-        </div>
       </div>
     </div>
 
@@ -1121,10 +984,10 @@ const baseRailD = computed(() => {
         <template v-for="layout in eventCardLayouts" :key="`event-spine-ring-${layout.entry.event.id}`">
           <circle
             :cx="centerlineX"
-            :cy="layout.entry.centerY"
-            r="5.5"
+            :cy="layout.targetY"
+            :r="SPINE_TARGET_RING_RADIUS_PX"
             fill="none"
-            stroke-width="1.35"
+            :stroke-width="SPINE_TARGET_RING_STROKE_PX"
             class="transition-colors duration-150"
             :style="{ stroke: hoveredMonthKey === monthKeyForDate(layout.entry.event.eventDate)
               ? 'var(--story-connector-line-active)'
@@ -1227,9 +1090,9 @@ const baseRailD = computed(() => {
           <circle
             :cx="marker.targetX"
             :cy="marker.targetY"
-            :r="PHASE_MARKER_TARGET_RING_RADIUS_PX"
+            :r="SPINE_TARGET_RING_RADIUS_PX"
             fill="none"
-            stroke-width="1.35"
+            :stroke-width="SPINE_TARGET_RING_STROKE_PX"
             class="transition-colors duration-150"
             :style="{ stroke: highlightedPhaseId === marker.phase.id
               ? 'var(--story-connector-line-active)'
@@ -1375,11 +1238,6 @@ const baseRailD = computed(() => {
             @click="jumpToSection(section.key)"
           >
             <span>{{ section.label }}</span>
-            <UIcon
-              v-if="collapsedSectionMap[section.key]"
-              name="i-lucide-plus"
-              class="h-3.5 w-3.5 text-muted"
-            />
           </button>
         </div>
       </div>
