@@ -1184,15 +1184,6 @@ const baseRailD = computed(() => {
               ? 'var(--story-connector-line-active)'
               : 'var(--story-connector-line)' }"
           />
-          <circle
-            :cx="marker.targetX"
-            :cy="marker.targetY"
-            r="2"
-            class="transition-colors duration-150"
-            :style="{ fill: highlightedPhaseId === marker.phase.id
-              ? 'var(--story-connector-line-active)'
-              : 'var(--story-connector-line)' }"
-          />
         </template>
       </svg>
       <template v-for="marker in phaseMarkerLayouts" :key="`phase-start-${marker.phase.id}`">
@@ -1209,7 +1200,7 @@ const baseRailD = computed(() => {
           <div class="min-w-0 text-center">
             <div class="flex min-w-0 items-center justify-center gap-1.5">
               <span
-                class="h-1.5 w-1.5 shrink-0 rounded-full"
+                class="h-2 w-2 shrink-0 rounded-full"
                 :style="{ backgroundColor: phaseDisplayColor(marker.phase.id) }"
               />
               <span class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
