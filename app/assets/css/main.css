@@ -291,8 +291,8 @@
   --story-connector-arrow-stroke-opacity: 0.78;
   --story-connector-arrow-active-opacity: 0.72;
   --story-connector-arrow-active-stroke-opacity: 0.92;
-  --story-phase-marker-bg-base: var(--ui-color-neutral-600);
-  --story-phase-marker-bg-strong: var(--ui-color-neutral-500);
+  --story-phase-marker-bg-base: var(--ui-color-neutral-700);
+  --story-phase-marker-bg-strong: var(--ui-color-neutral-600);
   --story-phase-marker-text: var(--color-white);
   --story-phase-marker-muted: color-mix(in srgb, white 72%, var(--ui-color-neutral-300) 28%);
   --story-spine-target-ring: rgb(15 23 42 / 0.9);
@@ -611,8 +611,8 @@
   --story-connector-arrow-stroke-opacity: 0.8;
   --story-connector-arrow-active-opacity: 0.76;
   --story-connector-arrow-active-stroke-opacity: 0.94;
-  --story-phase-marker-bg-base: color-mix(in srgb, var(--ui-bg-elevated) 96%, white 4%);
-  --story-phase-marker-bg-strong: color-mix(in srgb, var(--ui-bg-muted) 94%, white 6%);
+  --story-phase-marker-bg-base: color-mix(in srgb, var(--ui-bg-elevated) 88%, black 12%);
+  --story-phase-marker-bg-strong: color-mix(in srgb, var(--ui-bg-muted) 84%, black 16%);
   --story-phase-marker-text: var(--color-white);
   --story-phase-marker-muted: color-mix(in srgb, var(--ui-text-muted) 86%, white 14%);
   --story-spine-target-ring: rgb(255 255 255 / 0.92);

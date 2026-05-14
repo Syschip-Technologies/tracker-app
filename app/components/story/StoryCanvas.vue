@@ -122,6 +122,7 @@ const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
 const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
+const PHASE_MARKER_TARGET_RING_RADIUS_PX = 5.5;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
@@ -769,10 +770,13 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
             : item.anchor.x > centerlineX.value
               ? -1
               : (side === 'left' ? -1 : 1);
-          const targetX = item.anchor.connectorTargetX + (targetSideSign * (ribbonModel.value.bandThickness / 2));
+          const ribbonContactX = item.anchor.connectorTargetX + (targetSideSign * (ribbonModel.value.bandThickness / 2));
+          const ringOffsetSign = side === 'left' ? -1 : 1;
+          const targetX = ribbonContactX + (ringOffsetSign * PHASE_MARKER_TARGET_RING_RADIUS_PX);
+          const connectorEndX = targetX + (ringOffsetSign * PHASE_MARKER_TARGET_RING_RADIUS_PX);
           const targetY = item.anchor.connectorTargetY;
           const connectorPath = connectorPathToTarget({
-            targetX,
+            targetX: connectorEndX,
             targetY,
             cardEdgeX,
             cardMidY,
@@ -839,9 +843,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
     left: `${marker.cardLeft}px`,
     top: `${marker.cardTop}px`,
     width: `${PHASE_MARKER_WIDTH_PX}px`,
-    borderColor: active
-      ? `color-mix(in srgb, ${color} 94%, var(--ui-text-highlighted) 6%)`
-      : `color-mix(in srgb, ${color} 78%, transparent)`,
+    borderColor: 'transparent',
     background: active
       ? `linear-gradient(135deg, color-mix(in srgb, ${color} 32%, var(--story-phase-marker-bg-strong) 68%), color-mix(in srgb, ${color} 18%, var(--story-phase-marker-bg-base) 82%))`
       : `linear-gradient(135deg, color-mix(in srgb, ${color} 22%, var(--story-phase-marker-bg-strong) 78%), color-mix(in srgb, ${color} 12%, var(--story-phase-marker-bg-base) 88%))`,
@@ -1174,7 +1176,7 @@ const baseRailD = computed(() => {
           <circle
             :cx="marker.targetX"
             :cy="marker.targetY"
-            r="5.5"
+            :r="PHASE_MARKER_TARGET_RING_RADIUS_PX"
             fill="none"
             stroke-width="1.35"
             class="transition-colors duration-150"
@@ -1205,8 +1207,14 @@ const baseRailD = computed(() => {
           @click="emit('edit-phase', marker.phase.id)"
         >
           <div class="min-w-0 text-center">
-            <div class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
-              {{ marker.phase.title }}
+            <div class="flex min-w-0 items-center justify-center gap-1.5">
+              <span
+                class="h-1.5 w-1.5 shrink-0 rounded-full"
+                :style="{ backgroundColor: phaseDisplayColor(marker.phase.id) }"
+              />
+              <span class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
+                {{ marker.phase.title }}
+              </span>
             </div>
             <div class="mt-1 whitespace-nowrap text-[12px] font-medium leading-none text-[color:var(--story-phase-marker-muted)]">
               {{ phaseMarkerDateLabel(marker.phase) }}
