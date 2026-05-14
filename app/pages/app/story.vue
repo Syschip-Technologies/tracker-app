@@ -401,7 +401,7 @@ const handleConfirm = () => {
         </div>
       </div>
 
-      <div :class="birthDateReady ? 'px-2 sm:px-4 lg:px-6 py-4' : 'px-2 sm:px-4 lg:px-6'">
+      <div>
         <div
           v-if="!birthDateReady"
           class="flex items-center justify-center"
