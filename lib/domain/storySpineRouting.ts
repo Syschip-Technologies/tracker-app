@@ -195,6 +195,7 @@ type CenterPoint = {
 type EndCapMode = 'none' | 'full';
 
 const MAX_PHASE_PIPES = STORY_PHASE_MAX_SIMULTANEOUS;
+const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const BAND_THICKNESS_PX = 12;
 const TRACK_GAP_PX = 0;
 const TRACK_PITCH_PX = BAND_THICKNESS_PX + TRACK_GAP_PX;
@@ -2119,6 +2120,69 @@ export function buildStoryRibbonModel(params: {
   const hitPaths: StoryRibbonHitPath[] = [];
   const phaseStartAnchors: StoryRibbonPhaseStartAnchor[] = [];
 
+  slices.forEach((slice) => {
+    if (slice.orderIds.length) return;
+
+    const points = samplePipeSpanPoints({
+      startY: slice.startY,
+      endY: slice.endY,
+      offset: 0,
+      centerX,
+      collapseZones: visibleCollapseZones,
+      collapseFactor
+    });
+    const d = buildTrackPath(points);
+    if (!d) return;
+    fillPaths.push({
+      id: `pipe-default-time-${slice.id}`,
+      phaseId: DEFAULT_TIME_PHASE_ID,
+      d,
+      zIndex: 50,
+      render: 'stroke',
+      strokeWidth: BAND_THICKNESS_PX,
+      linecap: 'round',
+      linejoin: 'round',
+      fillOpacity: 1
+    });
+  });
+
+  for (let sliceIndex = 0; sliceIndex < slices.length - 1; sliceIndex += 1) {
+    const newerSlice = slices[sliceIndex]!;
+    const olderSlice = slices[sliceIndex + 1]!;
+    if (newerSlice.rangeId !== olderSlice.rangeId) continue;
+    if (newerSlice.orderIds.length === olderSlice.orderIds.length) continue;
+    if (newerSlice.orderIds.length > 0 && olderSlice.orderIds.length > 0) continue;
+
+    const transitionHalf = boundaryTransitionHalfPx(newerSlice, olderSlice);
+    if (transitionHalf <= 0.01) continue;
+
+    const startY = Math.max(newerSlice.startY, newerSlice.endY - transitionHalf - OVERLAY_SEAM_OVERLAP_PX);
+    const endY = Math.min(olderSlice.endY, olderSlice.startY + transitionHalf + OVERLAY_SEAM_OVERLAP_PX);
+    if (endY - startY <= 0.01) continue;
+
+    const points = samplePipeSpanPoints({
+      startY,
+      endY,
+      offset: 0,
+      centerX,
+      collapseZones: visibleCollapseZones,
+      collapseFactor
+    });
+    const d = buildTrackPath(points);
+    if (!d) continue;
+    fillPaths.push({
+      id: `pipe-default-time-transition-${sliceIndex}`,
+      phaseId: DEFAULT_TIME_PHASE_ID,
+      d,
+      zIndex: 49.5,
+      render: 'stroke',
+      strokeWidth: BAND_THICKNESS_PX,
+      linecap: 'round',
+      linejoin: 'round',
+      fillOpacity: 1
+    });
+  }
+
   phases.forEach((phase) => {
     const phaseId = phase.id;
     const interval = phaseIntervalById.get(phaseId);
@@ -2350,7 +2414,10 @@ export function buildStoryRibbonModel(params: {
     fillPaths: [...fillPaths].sort((left, right) => left.zIndex - right.zIndex),
     hitPaths,
     phaseStartAnchors,
-    phaseDisplayColorKeyById
+    phaseDisplayColorKeyById: {
+      ...phaseDisplayColorKeyById,
+      [DEFAULT_TIME_PHASE_ID]: 'default-time'
+    }
   } satisfies StoryRibbonModel;
 
   return model;
