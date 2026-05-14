@@ -433,10 +433,13 @@ const centerlineX = computed(() => Math.round(canvasWidth.value / 2));
 const SECTION_LABEL_TEXT_START_PX = 44;
 const eventCardMinLeftPx = computed(() => SECTION_LABEL_TEXT_START_PX);
 const spineCorridorHalfWidthPx = computed(() => Math.max(48, Math.min(72, Math.round(canvasWidth.value * 0.042))));
+const spineOuterGapPx = computed(() => CARD_SPINE_MIN_GAP_PX + Math.ceil(ribbonModel.value.bandThickness / 2));
 const eventCardWidthPx = computed(() => {
-  const availableWidth = Math.round(centerlineX.value - CARD_SPINE_MIN_GAP_PX - eventCardMinLeftPx.value);
+  const availableWidth = Math.round(centerlineX.value - spineOuterGapPx.value - eventCardMinLeftPx.value);
   return Math.max(220, Math.min(640, availableWidth));
 });
+const leftCardMaxLeftPx = (width: number) => centerlineX.value - spineOuterGapPx.value - width;
+const rightCardMinLeftPx = () => centerlineX.value + spineOuterGapPx.value;
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
@@ -620,9 +623,9 @@ const eventCardTopPx = (entry: EventTimelineEntry, cardLeft: number, cardWidth: 
 const eventCardLeftPx = (entry: EventTimelineEntry) => {
   const width = eventCardWidthPx.value;
   if (eventCardSide(entry.event.id) === 'left') {
-    return Math.max(eventCardMinLeftPx.value, centerlineX.value - CARD_SPINE_MIN_GAP_PX - width);
+    return Math.max(eventCardMinLeftPx.value, leftCardMaxLeftPx(width));
   }
-  return centerlineX.value + CARD_SPINE_MIN_GAP_PX;
+  return rightCardMinLeftPx();
 };
 const eventCardLayouts = computed<EventCardLayout[]>(() => {
   return expandedEntries.value
@@ -693,8 +696,8 @@ const phaseMarkerCandidateTops = (args: {
 const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const layouts: PhaseStartMarkerLayout[] = [];
   const rightLimit = Math.max(phaseMarkerMinLeftPx.value, canvasWidth.value - PHASE_MARKER_WIDTH_PX - 16);
-  const leftCorridorLimit = centerlineX.value - CARD_SPINE_MIN_GAP_PX - PHASE_MARKER_WIDTH_PX;
-  const rightCorridorLimit = centerlineX.value + CARD_SPINE_MIN_GAP_PX;
+  const leftCorridorLimit = leftCardMaxLeftPx(PHASE_MARKER_WIDTH_PX);
+  const rightCorridorLimit = rightCardMinLeftPx();
   const markerGroups = new Map<string, Array<{
     phase: StoryPhase;
     anchor: StoryRibbonPhaseStartAnchor;
