@@ -125,7 +125,6 @@ const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
 const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
-const SPINE_TARGET_RING_RADIUS_PX = 6.25;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
@@ -383,6 +382,8 @@ const phaseDisplayColorKey = (phaseId: string | null | undefined) => {
   return `${baseKey}-500`;
 };
 const phaseDisplayColor = (phaseId: string | null | undefined) => phaseColor(phaseDisplayColorKey(phaseId));
+const spineTargetRingOuterRadiusPx = computed(() => ribbonModel.value.bandThickness / 2);
+const spineTargetRingRadiusPx = computed(() => Math.max(1, spineTargetRingOuterRadiusPx.value - (SPINE_TARGET_RING_STROKE_PX / 2)));
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
@@ -715,8 +716,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
               : (side === 'left' ? -1 : 1);
           const ribbonContactX = item.anchor.connectorTargetX + (targetSideSign * (ribbonModel.value.bandThickness / 2));
           const ringOffsetSign = side === 'left' ? -1 : 1;
-          const targetX = ribbonContactX + (ringOffsetSign * SPINE_TARGET_RING_RADIUS_PX);
-          const connectorEndX = targetX + (ringOffsetSign * SPINE_TARGET_RING_RADIUS_PX);
+          const targetX = ribbonContactX + (ringOffsetSign * spineTargetRingOuterRadiusPx.value);
+          const connectorEndX = targetX + (ringOffsetSign * spineTargetRingOuterRadiusPx.value);
           const targetY = item.anchor.connectorTargetY;
           const connectorPath = connectorPathToTarget({
             targetX: connectorEndX,
@@ -985,7 +986,7 @@ const baseRailD = computed(() => {
           <circle
             :cx="centerlineX"
             :cy="layout.targetY"
-            :r="SPINE_TARGET_RING_RADIUS_PX"
+            :r="spineTargetRingRadiusPx"
             fill="none"
             :stroke-width="SPINE_TARGET_RING_STROKE_PX"
             class="transition-colors duration-150"
@@ -1090,7 +1091,7 @@ const baseRailD = computed(() => {
           <circle
             :cx="marker.targetX"
             :cy="marker.targetY"
-            :r="SPINE_TARGET_RING_RADIUS_PX"
+            :r="spineTargetRingRadiusPx"
             fill="none"
             :stroke-width="SPINE_TARGET_RING_STROKE_PX"
             class="transition-colors duration-150"
