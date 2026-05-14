@@ -126,6 +126,7 @@ const PHASE_MARKER_TARGET_RING_RADIUS_PX = 5.5;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
+const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const rectsIntersect = (
   left: LayoutRect,
@@ -407,6 +408,7 @@ const sectionLayoutByKey = computed(() => {
 
 const phaseColor = (colorKey: string | null | undefined) => {
   const safe = (colorKey || 'violet').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (safe === 'default-time') return 'var(--story-default-time-phase)';
   const [family, shadePart] = safe.split('-');
   const shade = /^\d+$/.test(shadePart || '') ? shadePart : '500';
   const tokenFamily = phaseTokenFamilies.has(family || '') ? family : 'violet';
@@ -414,6 +416,7 @@ const phaseColor = (colorKey: string | null | undefined) => {
 };
 const resolvedPhaseColorKeyById = computed(() => ribbonModel.value.phaseDisplayColorKeyById ?? {});
 const phaseDisplayColorKey = (phaseId: string | null | undefined) => {
+  if (phaseId === DEFAULT_TIME_PHASE_ID) return 'default-time';
   if (!phaseId) return 'violet-500';
   const resolved = resolvedPhaseColorKeyById.value[phaseId];
   if (resolved) return resolved;
