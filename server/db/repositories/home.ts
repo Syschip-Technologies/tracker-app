@@ -1298,6 +1298,9 @@ function buildCarryForwardCandidates(recentCaches: DailyCacheRow[], forDate: str
     if (row.empty) continue;
     const payload = parseCachedResurfacingPayload(row.payloadJson);
     if (!payload || payload.sourceKind === 'habit-milestone') continue;
+    // Carry-forward is a short missed-card grace window, not a rolling resurfacing loop.
+    // Only carry the original selected card; never carry a card that was itself carried.
+    if (payload.candidateKey.includes(':carry:')) continue;
     if (!payload.resurfacingKey || seenKeys.has(payload.resurfacingKey)) continue;
     if (seenCandidateKeys.has(payload.resurfacingKey)) continue;
 
@@ -1356,6 +1359,9 @@ function readFrozenDailyResurfacingSnapshot(cached: DailyCacheRow | null): Resur
   // instead of reselecting from mutable history for the rest of the day.
   const cachedPayload = parseCachedResurfacingPayload(cached.payloadJson);
   if (!cachedPayload) return undefined;
+  // Carry-forward cards are derived from recent daily cache and must remain
+  // eligible for re-evaluation so stale carried cards cannot stay frozen.
+  if (cachedPayload.candidateKey.includes(':carry:')) return undefined;
   if (cachedPayload.media.some((item) => !item.width || !item.height)) return undefined;
 
   return cachedPayload;
