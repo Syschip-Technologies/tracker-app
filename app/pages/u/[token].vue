@@ -6,9 +6,10 @@ definePageMeta({
 });
 
 type SessionInfo = {
-  scope: 'journal';
-  dayDate: string;
-  maxDayDate: string;
+  scope: 'journal' | 'story-event-draft';
+  dayDate: string | null;
+  maxDayDate: string | null;
+  draftId: string | null;
   expiresAt: number;
 };
 
@@ -282,7 +283,9 @@ async function uploadOne(item: UploadItem) {
 
     try {
       const form = new FormData();
-      form.append('dayDate', item.targetDayDate);
+      if (session.value?.scope === 'journal') {
+        form.append('dayDate', item.targetDayDate);
+      }
       form.append('original', original, original.name);
       form.append('thumb', thumb, thumb.name);
 
@@ -382,12 +385,16 @@ const expiresLabel = computed(() => {
 });
 
 const selectedDateLabel = computed(() => selectedDayDate.value ? formatLongDate(selectedDayDate.value) : '');
+const uploadTargetLabel = computed(() => {
+  if (session.value?.scope === 'story-event-draft') return 'Memory upload';
+  return selectedDateLabel.value;
+});
 
 watch(
   () => session.value,
   (value) => {
     if (!value) return;
-    selectedDayDate.value = value.dayDate;
+    selectedDayDate.value = value.dayDate ?? '';
   },
   { immediate: true }
 );
@@ -406,8 +413,8 @@ onBeforeUnmount(() => {
     <div class="max-w-xl mx-auto px-4 py-6">
       <div class="space-y-1">
         <div class="text-xl font-semibold">Upload photos</div>
-        <div v-if="session?.dayDate" class="text-sm text-muted">
-          Journal upload • Link expires at {{ expiresLabel }}
+        <div v-if="session" class="text-sm text-muted">
+          {{ session.scope === 'story-event-draft' ? 'Memory upload' : 'Journal upload' }} • Link expires at {{ expiresLabel }}
         </div>
       </div>
 
@@ -425,15 +432,15 @@ onBeforeUnmount(() => {
           <div class="rounded-xl border border-default bg-muted/10 p-3 space-y-3">
             <div class="space-y-1">
               <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Uploading to</div>
-              <div class="text-sm font-medium text-default">{{ selectedDateLabel }}</div>
+              <div class="text-sm font-medium text-default">{{ uploadTargetLabel }}</div>
             </div>
 
             <DatePopoverPicker
-              v-if="session"
+              v-if="session?.scope === 'journal'"
               v-model="selectedDayDate"
               size="md"
               trigger-class="w-full"
-              :max="session.maxDayDate"
+              :max="session.maxDayDate ?? undefined"
               aria-label="Select upload date"
             />
           </div>
@@ -478,7 +485,7 @@ onBeforeUnmount(() => {
                     <span v-else-if="u.status === 'uploading'">Uploading…</span>
                     <span v-else-if="u.status === 'done'">Done</span>
                     <span v-else>Failed</span>
-                    <span> • {{ formatLongDate(u.targetDayDate) }}</span>
+                    <span v-if="session?.scope === 'journal'"> • {{ formatLongDate(u.targetDayDate) }}</span>
                   </div>
                 </div>
                 <div class="flex h-7 w-7 shrink-0 items-center justify-center">

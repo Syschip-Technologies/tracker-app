@@ -5,7 +5,7 @@ const MEDIA_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const MEDIA_UPLOAD_VERSION = 1;
 const textEncoder = new TextEncoder();
 
-export type MediaUploadSession = {
+export type JournalMediaUploadSession = {
   userId: string;
   scope: 'journal';
   dayDate: string; // YYYY-MM-DD
@@ -13,6 +13,16 @@ export type MediaUploadSession = {
   expiresAt: number; // epoch ms
   version: number;
 };
+
+export type StoryEventDraftMediaUploadSession = {
+  userId: string;
+  scope: 'story-event-draft';
+  draftId: string;
+  expiresAt: number; // epoch ms
+  version: number;
+};
+
+export type MediaUploadSession = JournalMediaUploadSession | StoryEventDraftMediaUploadSession;
 
 function encodeBase64UrlUtf8(value: string) {
   return Buffer.from(value, 'utf8').toString('base64url');
@@ -44,12 +54,26 @@ function safeEqual(a: string, b: string) {
   return mismatch === 0;
 }
 
-export async function createMediaUploadSession(userId: string, dayDate: string, maxDayDate: string, now = Date.now()) {
-  const session: MediaUploadSession = {
+export async function createJournalMediaUploadSession(userId: string, dayDate: string, maxDayDate: string, now = Date.now()) {
+  const session: JournalMediaUploadSession = {
     userId,
     scope: 'journal',
     dayDate,
     maxDayDate,
+    expiresAt: now + MEDIA_UPLOAD_TTL_MS,
+    version: MEDIA_UPLOAD_VERSION
+  };
+
+  const payload = encodeBase64UrlUtf8(JSON.stringify(session));
+  const sig = await signPayload(payload);
+  return { token: `${payload}.${sig}`, expiresAt: session.expiresAt };
+}
+
+export async function createStoryEventDraftMediaUploadSession(userId: string, draftId: string, now = Date.now()) {
+  const session: StoryEventDraftMediaUploadSession = {
+    userId,
+    scope: 'story-event-draft',
+    draftId,
     expiresAt: now + MEDIA_UPLOAD_TTL_MS,
     version: MEDIA_UPLOAD_VERSION
   };
@@ -68,16 +92,23 @@ export async function verifyMediaUploadToken(token: string | null | undefined, n
   if (!safeEqual(expected, sig)) return null;
 
   try {
-    const decoded = JSON.parse(decodeBase64UrlUtf8(payload)) as MediaUploadSession;
+    const decoded = JSON.parse(decodeBase64UrlUtf8(payload)) as Partial<MediaUploadSession>;
     if (!decoded?.userId || typeof decoded.userId !== 'string') return null;
-    if (decoded.scope !== 'journal') return null;
-    if (!decoded?.dayDate || typeof decoded.dayDate !== 'string') return null;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(decoded.dayDate)) return null;
-    if (!decoded?.maxDayDate || typeof decoded.maxDayDate !== 'string') return null;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(decoded.maxDayDate)) return null;
     if (decoded.version !== MEDIA_UPLOAD_VERSION) return null;
     if (typeof decoded.expiresAt !== 'number' || decoded.expiresAt <= now) return null;
-    return decoded;
+    if (decoded.scope === 'journal') {
+      if (!decoded.dayDate || typeof decoded.dayDate !== 'string') return null;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(decoded.dayDate)) return null;
+      if (!decoded.maxDayDate || typeof decoded.maxDayDate !== 'string') return null;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(decoded.maxDayDate)) return null;
+      return decoded as JournalMediaUploadSession;
+    }
+    if (decoded.scope === 'story-event-draft') {
+      if (!decoded.draftId || typeof decoded.draftId !== 'string') return null;
+      if (!/^[A-Za-z0-9_-]{8,96}$/.test(decoded.draftId)) return null;
+      return decoded as StoryEventDraftMediaUploadSession;
+    }
+    return null;
   } catch {
     return null;
   }

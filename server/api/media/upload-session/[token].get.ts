@@ -8,8 +8,9 @@ export default defineEventHandler(async (event) => {
   disableCache(event);
   return {
     scope: session.scope,
-    dayDate: session.dayDate,
-    maxDayDate: session.maxDayDate,
+    dayDate: session.scope === 'journal' ? session.dayDate : null,
+    maxDayDate: session.scope === 'journal' ? session.maxDayDate : null,
+    draftId: session.scope === 'story-event-draft' ? session.draftId : null,
     expiresAt: session.expiresAt
   };
 });
