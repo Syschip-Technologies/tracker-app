@@ -106,6 +106,24 @@ export const expectedSchema = {
       FOREIGN KEY (user_id, media_id) REFERENCES media(user_id, id) ON DELETE CASCADE
     )`
   },
+  story_event_media_drafts: {
+    columns: [
+      'user_id',
+      'draft_id',
+      'media_id',
+      'sort_order',
+      'created_at'
+    ],
+    createSql: `CREATE TABLE story_event_media_drafts (
+      user_id TEXT NOT NULL,
+      draft_id TEXT NOT NULL,
+      media_id TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, draft_id, media_id),
+      FOREIGN KEY (user_id, media_id) REFERENCES media(user_id, id) ON DELETE CASCADE
+    )`
+  },
   story_plans: {
     columns: [
       'id',
@@ -295,6 +313,7 @@ export const dropStatements = [
   'DROP TABLE IF EXISTS home_resurfacing_history',
   'DROP TABLE IF EXISTS home_resurfacing_daily_cache',
   'DROP TABLE IF EXISTS story_plans',
+  'DROP TABLE IF EXISTS story_event_media_drafts',
   'DROP TABLE IF EXISTS story_event_media',
   'DROP TABLE IF EXISTS story_events',
   'DROP TABLE IF EXISTS story_phases',

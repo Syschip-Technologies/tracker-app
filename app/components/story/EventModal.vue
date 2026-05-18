@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { z } from 'zod';
-import type { StoryEvent } from '~~/lib/domain/story';
+import type { StoryEvent, StoryEventMediaItem } from '~~/lib/domain/story';
 import { storyEventCategoryMeta, type StoryEventCategory } from '~~/lib/domain/story';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import { IMAGE_UPLOAD_ACCEPT } from '~~/app/utils/mediaClient';
+import { IMAGE_UPLOAD_ACCEPT, qrDataUrl } from '~~/app/utils/mediaClient';
 
 type DraftMediaFile = {
   id: string;
@@ -42,6 +42,7 @@ const emit = defineEmits<{
       description?: string | null;
     };
     addMediaFiles?: File[];
+    phoneDraftId?: string | null;
     removeMediaIds?: string[];
   }];
   delete: [id: string];
@@ -62,7 +63,25 @@ const error = ref<string | null>(null);
 const draftFiles = ref<DraftMediaFile[]>([]);
 const removeMediaIds = ref<string[]>([]);
 const uploadInputEl = ref<HTMLInputElement | null>(null);
-const captureInputEl = ref<HTMLInputElement | null>(null);
+const toast = useToast();
+
+type PhoneSession = {
+  token: string;
+  uploadUrl: string;
+  absoluteUrl: string;
+  expiresAt: number;
+};
+
+const phoneDraftId = ref<string | null>(null);
+const phoneDraftMedia = ref<StoryEventMediaItem[]>([]);
+const phoneSession = ref<PhoneSession | null>(null);
+const phoneQr = ref<string | null>(null);
+const phoneDialogOpen = ref(false);
+const phoneSessionCreating = ref(false);
+const phoneNowTick = ref(Date.now());
+const completedSave = ref(false);
+let phonePollTimer: ReturnType<typeof setInterval> | null = null;
+let phoneLocalhostHintShown = false;
 
 const categoryOptions = [
   { label: storyEventCategoryMeta.career.label, value: 'career' as const },
@@ -75,13 +94,23 @@ const categoryOptions = [
 const dropdownContent = { align: 'start' as const, style: { width: 'var(--reka-combobox-trigger-width)', minWidth: 'var(--reka-combobox-trigger-width)' } };
 const existingMedia = computed(() => props.event?.media ?? []);
 const visibleExistingMedia = computed(() => existingMedia.value.filter((item) => !mediaMarkedForRemoval(item.id)));
-const mediaPreviewCount = computed(() => visibleExistingMedia.value.length + draftFiles.value.length);
-const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0);
+const mediaPreviewCount = computed(() => visibleExistingMedia.value.length + draftFiles.value.length + phoneDraftMedia.value.length);
+const hasMediaRail = computed(() => existingMedia.value.length > 0 || draftFiles.value.length > 0 || phoneDraftMedia.value.length > 0);
 const modalContentClass = computed(() => [
   '!p-0 overflow-hidden !ring-0 !border-0',
   hasMediaRail.value ? 'sm:max-w-[48rem]' : 'sm:max-w-[36rem]'
 ].join(' '));
 const eventCategoryColor = (value: StoryEventCategory) => `var(--story-phase-${storyEventCategoryMeta[value].colorKey}-500)`;
+
+function normalizePhoneBaseUrl(base: string) {
+  try {
+    const url = new URL(base);
+    if (url.hostname === '0.0.0.0') url.hostname = '127.0.0.1';
+    return url.toString();
+  } catch {
+    return base;
+  }
+}
 
 const clearDraftFiles = () => {
   for (const item of draftFiles.value) {
@@ -90,8 +119,11 @@ const clearDraftFiles = () => {
   draftFiles.value = [];
 };
 
+const encodeFileId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
+
 onBeforeUnmount(() => {
   clearDraftFiles();
+  stopPhonePolling();
 });
 
 watch(
@@ -108,8 +140,14 @@ watch(
     if (!isOpen) return;
     didAttemptSubmit.value = false;
     error.value = null;
+    completedSave.value = false;
     clearDraftFiles();
     removeMediaIds.value = [];
+    phoneDraftId.value = encodeFileId();
+    phoneDraftMedia.value = [];
+    phoneSession.value = null;
+    phoneQr.value = null;
+    phoneDialogOpen.value = false;
 
     if (props.mode === 'edit' && props.event) {
       title.value = props.event.title;
@@ -134,8 +172,6 @@ const schema = z.object({
 
 const titleInvalid = computed(() => didAttemptSubmit.value && title.value.trim().length === 0);
 const dateInvalid = computed(() => didAttemptSubmit.value && !dateKeySchema.safeParse(eventDate.value).success);
-
-const encodeFileId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(16).slice(2);
 
 const onFilesPicked = (event: Event) => {
   const input = event.target as HTMLInputElement;
@@ -174,6 +210,133 @@ const mediaMarkedForRemoval = (mediaId: string) => removeMediaIds.value.includes
 
 const resolveColorKey = (value: StoryEventCategory) => storyEventCategoryMeta[value].colorKey;
 
+const phoneSessionExpired = computed(() => {
+  const s = phoneSession.value;
+  if (!s) return false;
+  return phoneNowTick.value >= s.expiresAt;
+});
+
+const refreshPhoneDraftMedia = async () => {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  try {
+    const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`);
+    phoneDraftMedia.value = res.items ?? [];
+  } catch {
+    // Draft refresh is best-effort while the phone upload page is active.
+  }
+};
+
+function startPhonePolling() {
+  if (phonePollTimer) clearInterval(phonePollTimer);
+  void refreshPhoneDraftMedia();
+  phonePollTimer = setInterval(() => {
+    phoneNowTick.value = Date.now();
+    const s = phoneSession.value;
+    if (!s || !open.value) return;
+    if (Date.now() >= s.expiresAt) {
+      stopPhonePolling();
+      return;
+    }
+    void refreshPhoneDraftMedia();
+  }, 2500);
+}
+
+function stopPhonePolling() {
+  if (phonePollTimer) {
+    clearInterval(phonePollTimer);
+    phonePollTimer = null;
+  }
+}
+
+async function startPhoneUpload(opts: { force?: boolean } = {}) {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  const force = !!opts.force;
+  if (!force && phoneSession.value && Date.now() < phoneSession.value.expiresAt - 10_000) return;
+
+  phoneSessionCreating.value = true;
+  try {
+    const res = await $fetch<{ token: string; uploadUrl: string; expiresAt: number }>('/api/media/upload-session', {
+      method: 'POST',
+      body: {
+        scope: 'story-event-draft',
+        draftId
+      }
+    });
+
+    const cfg = useRuntimeConfig();
+    const configuredBase =
+      (typeof cfg.public?.phoneUploadBaseUrl === 'string' && cfg.public.phoneUploadBaseUrl.trim())
+        ? cfg.public.phoneUploadBaseUrl.trim()
+        : '';
+
+    if (!configuredBase && !phoneLocalhostHintShown) {
+      const host = window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1') {
+        phoneLocalhostHintShown = true;
+        toast.add({
+          title: 'Tip: localhost will not open on your phone',
+          description: 'Use your LAN IP with the same port, or set NUXT_PUBLIC_PHONE_UPLOAD_BASE_URL.'
+        });
+      }
+    }
+
+    const base = normalizePhoneBaseUrl(configuredBase || window.location.origin);
+    const abs = new URL(res.uploadUrl, base).toString();
+    phoneSession.value = { token: res.token, uploadUrl: res.uploadUrl, expiresAt: res.expiresAt, absoluteUrl: abs };
+    phoneQr.value = null;
+    phoneNowTick.value = Date.now();
+    try {
+      phoneQr.value = await qrDataUrl(abs, { width: 256 });
+    } catch (err: any) {
+      toast.add({ title: 'QR code unavailable', description: err?.message ?? '' });
+    }
+    startPhonePolling();
+  } catch (err: any) {
+    toast.add({ title: 'Failed to create phone upload link', description: err?.statusMessage ?? err?.message ?? '' });
+  } finally {
+    phoneSessionCreating.value = false;
+  }
+}
+
+function openPhoneUploadDialog() {
+  phoneDialogOpen.value = true;
+  void startPhoneUpload();
+}
+
+async function regeneratePhoneUploadLink() {
+  await startPhoneUpload({ force: true });
+}
+
+async function copyPhoneLink() {
+  const link = phoneSession.value?.absoluteUrl;
+  if (!link) return;
+  try {
+    await navigator.clipboard.writeText(link);
+    toast.add({ title: 'Link copied' });
+  } catch {
+    toast.add({ title: 'Copy failed' });
+  }
+}
+
+const removePhoneDraftMedia = async (mediaId: string) => {
+  const draftId = phoneDraftId.value;
+  if (!draftId) return;
+  const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}/media/${encodeURIComponent(mediaId)}`, {
+    method: 'DELETE'
+  });
+  phoneDraftMedia.value = res.items ?? [];
+};
+
+const discardPhoneDraft = async () => {
+  const draftId = phoneDraftId.value;
+  if (!draftId || completedSave.value) return;
+  if (!phoneDraftMedia.value.length && !phoneSession.value) return;
+  await $fetch(`/api/story/event-media-drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' }).catch(() => {});
+  phoneDraftMedia.value = [];
+};
+
 const handleSave = () => {
   didAttemptSubmit.value = true;
   error.value = null;
@@ -197,18 +360,22 @@ const handleSave = () => {
 
   const addMediaFiles = draftFiles.value.map((item) => item.file);
   const removeIds = [...removeMediaIds.value];
+  const draftId = phoneDraftMedia.value.length ? phoneDraftId.value : null;
+  completedSave.value = true;
 
   if (props.mode === 'edit' && props.event) {
     emit('save', {
       id: props.event.id,
       patch: payload,
       addMediaFiles,
+      phoneDraftId: draftId,
       removeMediaIds: removeIds
     });
   } else {
     emit('save', {
       create: payload,
       addMediaFiles,
+      phoneDraftId: draftId,
       removeMediaIds: []
     });
   }
@@ -222,6 +389,35 @@ const handleDelete = () => {
   emit('delete', props.event.id);
   emit('update:open', false);
 };
+
+watch(
+  () => phoneDialogOpen.value,
+  (isOpen) => {
+    if (isOpen && phoneSession.value && !phoneSessionExpired.value) startPhonePolling();
+  }
+);
+
+watch(
+  [() => open.value, () => phoneSession.value?.token ?? null, () => phoneSessionExpired.value],
+  ([isOpen, token, expired]) => {
+    if (isOpen && token && !expired) {
+      startPhonePolling();
+      return;
+    }
+    stopPhonePolling();
+  },
+  { immediate: true }
+);
+
+watch(
+  () => open.value,
+  (isOpen, wasOpen) => {
+    if (!isOpen && wasOpen) {
+      stopPhonePolling();
+      void discardPhoneDraft();
+    }
+  }
+);
 </script>
 
 <template>
@@ -257,18 +453,6 @@ const handleDelete = () => {
               aria-hidden="true"
               @change="onFilesPicked"
             >
-            <input
-              ref="captureInputEl"
-              type="file"
-              class="absolute pointer-events-none h-px w-px opacity-0 -z-10"
-              :accept="IMAGE_UPLOAD_ACCEPT"
-              capture="environment"
-              multiple
-              tabindex="-1"
-              aria-hidden="true"
-              @change="onFilesPicked"
-            >
-
             <div class="space-y-4 py-3">
               <div class="space-y-2">
                 <label class="block text-sm font-medium text-default">Title</label>
@@ -312,7 +496,7 @@ const handleDelete = () => {
                     <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-computer" class="app-soft-primary-action" @click="uploadInputEl?.click()">
                       From Computer
                     </UButton>
-                    <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-smartphone" @click="captureInputEl?.click()">
+                    <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-smartphone" @click="openPhoneUploadDialog">
                       From Phone
                     </UButton>
                   </div>
@@ -358,6 +542,20 @@ const handleDelete = () => {
                     <UIcon name="i-lucide-x" class="h-3.5 w-3.5" />
                   </button>
                 </div>
+
+                <div v-for="item in phoneDraftMedia" :key="item.id" class="group relative">
+                  <div class="aspect-square overflow-hidden rounded-lg bg-muted/20 ring-1 ring-primary/25">
+                    <img :src="item.thumbUrl" alt="" class="h-full w-full object-cover" loading="lazy" decoding="async">
+                  </div>
+                  <button
+                    type="button"
+                    class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black"
+                    aria-label="Remove pending phone photo"
+                    @click="removePhoneDraftMedia(item.id)"
+                  >
+                    <UIcon name="i-lucide-x" class="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           </aside>
@@ -372,6 +570,56 @@ const handleDelete = () => {
               {{ mode === 'edit' ? 'Save' : 'Create' }}
             </UButton>
           </div>
+        </div>
+      </div>
+    </template>
+  </UModal>
+
+  <UModal
+    v-model:open="phoneDialogOpen"
+    title="Upload from phone"
+    description="Scan the QR code or open the link on your phone. Keep this memory modal open for live updates."
+    :ui="{ content: 'sm:max-w-lg' }"
+  >
+    <template #body>
+      <div class="space-y-4">
+        <div v-if="phoneSessionCreating" class="flex items-center gap-2 text-sm text-muted">
+          <UIcon name="i-lucide-loader-2" class="h-4 w-4 animate-spin" />
+          Creating secure upload link…
+        </div>
+
+        <template v-else-if="phoneSession">
+          <div class="text-xs text-muted">
+            <span v-if="phoneSessionExpired">This link has expired.</span>
+            <span v-else>
+              Expires at
+              {{ new Date(phoneSession.expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) }}
+            </span>
+          </div>
+
+          <div class="flex items-start gap-3">
+            <img v-if="phoneQr" :src="phoneQr" alt="QR code" class="h-28 w-28 rounded border border-default bg-white p-1">
+            <div class="min-w-0 flex-1 space-y-2">
+              <UInput :model-value="phoneSession.absoluteUrl" readonly size="sm" />
+              <div class="flex flex-wrap gap-2">
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-copy" @click="copyPhoneLink">
+                  Copy
+                </UButton>
+                <UButton size="xs" color="neutral" variant="soft" icon="i-lucide-external-link" :to="phoneSession.absoluteUrl" target="_blank">
+                  Open
+                </UButton>
+                <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" @click="regeneratePhoneUploadLink">
+                  Regenerate
+                </UButton>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <div class="flex justify-end">
+          <UButton color="neutral" variant="soft" @click="phoneDialogOpen = false">
+            Close
+          </UButton>
         </div>
       </div>
     </template>

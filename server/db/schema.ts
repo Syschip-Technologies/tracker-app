@@ -193,6 +193,23 @@ export const storyEventMedia = sqliteTable('story_event_media', {
   mediaIdx: index('idx_story_event_media_media').on(table.userId, table.mediaId)
 }));
 
+export const storyEventMediaDrafts = sqliteTable('story_event_media_drafts', {
+  userId: text('user_id').notNull(),
+  draftId: text('draft_id').notNull(),
+  mediaId: text('media_id').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.draftId, table.mediaId] }),
+  fkMedia: foreignKey(() => ({
+    columns: [table.userId, table.mediaId],
+    foreignColumns: [media.userId, media.id],
+    name: 'fk_story_event_media_drafts_media'
+  })).onDelete('cascade'),
+  draftSortIdx: index('idx_story_event_media_drafts_sort').on(table.userId, table.draftId, table.sortOrder, table.createdAt),
+  mediaIdx: index('idx_story_event_media_drafts_media').on(table.userId, table.mediaId)
+}));
+
 export const storyPlans = sqliteTable('story_plans', {
   id: text('id').notNull(),
   userId: text('user_id').notNull(),

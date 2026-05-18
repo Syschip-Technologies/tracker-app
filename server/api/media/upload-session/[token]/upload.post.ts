@@ -2,6 +2,7 @@ import { createError } from 'h3';
 import { blob } from 'hub:blob';
 import { randomUUID } from 'node:crypto';
 import { attachMediaToDay } from '~~/server/db/repositories/media';
+import { attachMediaToEventDraft } from '~~/server/db/repositories/story';
 import { invalidateAppDataCache, invalidateJournalMetaCache } from '~~/server/db/repositories/appData';
 import { disableCache } from '~~/server/utils/auth';
 import { requireValidMediaUploadToken } from '~~/server/utils/mediaUploadSession';
@@ -34,12 +35,16 @@ export default defineEventHandler(async (event) => {
     : Buffer.isBuffer(dayDatePart?.data)
       ? dayDatePart.data.toString('utf8')
       : '';
-  const requestedDayDate = requestedDayDateRaw.trim() || session.dayDate;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDayDate)) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid upload date' });
-  }
-  if (requestedDayDate > session.maxDayDate) {
-    throw createError({ statusCode: 400, statusMessage: 'Future dates are not allowed' });
+  const requestedDayDate = session.scope === 'journal'
+    ? requestedDayDateRaw.trim() || session.dayDate
+    : '';
+  if (session.scope === 'journal') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDayDate)) {
+      throw createError({ statusCode: 400, statusMessage: 'Invalid upload date' });
+    }
+    if (requestedDayDate > session.maxDayDate) {
+      throw createError({ statusCode: 400, statusMessage: 'Future dates are not allowed' });
+    }
   }
 
   const originalType = original.type ?? '';
@@ -83,7 +88,7 @@ export default defineEventHandler(async (event) => {
     return { ok: false, error: 'Upload failed' };
   }
 
-  await attachMediaToDay(session.userId, requestedDayDate, {
+  const attachInput = {
     mediaId,
     originalPathname,
     thumbPathname,
@@ -93,11 +98,19 @@ export default defineEventHandler(async (event) => {
     thumbBytes,
     source: 'phone',
     originalFilename: original.filename ?? null
-  });
+  } as const;
 
-  invalidateAppDataCache(session.userId);
-  invalidateJournalMetaCache(session.userId);
+  if (session.scope === 'story-event-draft') {
+    await attachMediaToEventDraft(session.userId, session.draftId, attachInput);
+  } else {
+    await attachMediaToDay(session.userId, requestedDayDate, attachInput);
+    invalidateAppDataCache(session.userId);
+    invalidateJournalMetaCache(session.userId);
+  }
+
   disableCache(event);
   event.node.res.statusCode = 201;
-  return { ok: true, mediaId, dayDate: requestedDayDate };
+  return session.scope === 'story-event-draft'
+    ? { ok: true, mediaId }
+    : { ok: true, mediaId, dayDate: requestedDayDate };
 });

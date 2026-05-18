@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { z } from 'zod';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import type { StoryEventCategory } from '~~/lib/domain/story';
+import type { StoryEventCategory, StoryEventMediaItem } from '~~/lib/domain/story';
 import type { StorySectionMode } from '~~/lib/domain/storySpineLayout';
 import { extForType, makeJpegThumbnail, normalizeOriginalImage } from '~~/app/utils/mediaClient';
 
@@ -22,6 +22,7 @@ type EventModalSavePayload = {
     description?: string | null;
   };
   addMediaFiles?: File[];
+  phoneDraftId?: string | null;
   removeMediaIds?: string[];
 };
 
@@ -301,6 +302,21 @@ const handleSaveEvent = async (payload: EventModalSavePayload) => {
     const files = (payload.addMediaFiles ?? []).filter((candidate): candidate is File => candidate instanceof File);
     for (const file of files) {
       await uploadAndAttachEventMedia(savedEventId, file);
+    }
+
+    if (payload.phoneDraftId) {
+      const res = await $fetch<{ items: StoryEventMediaItem[] }>(`/api/story/event-media-drafts/${encodeURIComponent(payload.phoneDraftId)}/attach`, {
+        method: 'POST',
+        body: { eventId: savedEventId }
+      });
+      const mediaItems = res.items ?? [];
+      const idx = events.value.findIndex((event) => event.id === savedEventId);
+      if (idx !== -1) {
+        const next = [...events.value];
+        const existing = next[idx];
+        if (existing) next.splice(idx, 1, { ...existing, media: mediaItems });
+        events.value = next;
+      }
     }
 
     clearMemoryDetailsDraft();

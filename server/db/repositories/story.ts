@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createError } from 'h3';
 import { getDb } from '../client';
-import { dayMedia, media, storyBucketItems, storyEventMedia, storyEvents, storyPhases } from '../schema';
+import { dayMedia, media, storyBucketItems, storyEventMedia, storyEventMediaDrafts, storyEvents, storyPhases } from '../schema';
 import {
   normalizeStoryEventCategory,
   storyBucketItemCreateSchema,
@@ -163,6 +163,15 @@ async function maybeDeleteOrphanMedia(userId: string, mediaId: string): Promise<
 
   if (stillReferencedByStoryEvent?.id) return null;
 
+  const stillReferencedByStoryDraft = await db
+    .select({ id: storyEventMediaDrafts.mediaId })
+    .from(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.mediaId, mediaId)))
+    .limit(1)
+    .get() as { id: string } | undefined;
+
+  if (stillReferencedByStoryDraft?.id) return null;
+
   const existing = await db
     .select({
       originalPathname: media.originalPathname,
@@ -299,6 +308,9 @@ export async function updatePhase(userId: string, phaseId: string, patch: StoryP
     .where(and(eq(storyPhases.userId, userId), eq(storyPhases.id, phaseId)))
     .get()) as StoryPhaseRow | undefined;
 
+  if (!row) {
+    throw createError({ statusCode: 404, statusMessage: 'Phase not found' });
+  }
   return mapPhase(row);
 }
 
@@ -395,6 +407,175 @@ export async function attachMediaToEvent(
     .run();
 
   return await listMediaForEvent(userId, eventId);
+}
+
+async function nextSortOrderForDraft(userId: string, draftId: string) {
+  const db = getDb();
+  const [row] = await db
+    .select({ maxOrder: sql<number | null>`max(${storyEventMediaDrafts.sortOrder})` })
+    .from(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)));
+
+  return (row?.maxOrder ?? -1) + 1;
+}
+
+export async function listMediaForEventDraft(userId: string, draftId: string): Promise<StoryEventMediaItem[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: media.id,
+      source: media.source,
+      createdAt: storyEventMediaDrafts.createdAt,
+      updatedAt: media.updatedAt,
+      originalContentType: media.originalContentType,
+      thumbContentType: media.thumbContentType,
+      originalFilename: media.originalFilename
+    })
+    .from(storyEventMediaDrafts)
+    .innerJoin(media, and(eq(storyEventMediaDrafts.userId, media.userId), eq(storyEventMediaDrafts.mediaId, media.id)))
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+    .orderBy(asc(storyEventMediaDrafts.sortOrder), asc(storyEventMediaDrafts.createdAt))
+    .all() as Array<{
+    id: string;
+    source: 'desktop' | 'phone';
+    createdAt: string;
+    updatedAt: string;
+    originalContentType: string;
+    thumbContentType: string;
+    originalFilename: string | null;
+  }>;
+
+  return rows.map(mapEventMediaRow);
+}
+
+export async function attachMediaToEventDraft(
+  userId: string,
+  draftId: string,
+  input: AttachStoryEventMediaInput
+): Promise<StoryEventMediaItem[]> {
+  const db = getDb();
+  const now = nowIso();
+  const sortOrder = await nextSortOrderForDraft(userId, draftId);
+
+  await db.insert(media)
+    .values({
+      userId,
+      id: input.mediaId,
+      originalPathname: input.originalPathname,
+      thumbPathname: input.thumbPathname,
+      originalContentType: input.originalContentType,
+      thumbContentType: input.thumbContentType,
+      originalBytes: input.originalBytes ?? null,
+      thumbBytes: input.thumbBytes ?? null,
+      source: input.source,
+      originalFilename: input.originalFilename ?? null,
+      createdAt: now,
+      updatedAt: now
+    })
+    .onConflictDoUpdate({
+      target: [media.userId, media.id],
+      set: {
+        originalPathname: input.originalPathname,
+        thumbPathname: input.thumbPathname,
+        originalContentType: input.originalContentType,
+        thumbContentType: input.thumbContentType,
+        originalBytes: input.originalBytes ?? null,
+        thumbBytes: input.thumbBytes ?? null,
+        source: input.source,
+        originalFilename: input.originalFilename ?? null,
+        updatedAt: now
+      }
+    })
+    .run();
+
+  await db.insert(storyEventMediaDrafts)
+    .values({
+      userId,
+      draftId,
+      mediaId: input.mediaId,
+      sortOrder,
+      createdAt: now
+    })
+    .onConflictDoNothing({ target: [storyEventMediaDrafts.userId, storyEventMediaDrafts.draftId, storyEventMediaDrafts.mediaId] })
+    .run();
+
+  return await listMediaForEventDraft(userId, draftId);
+}
+
+export async function attachEventDraftMediaToEvent(
+  userId: string,
+  draftId: string,
+  eventId: string
+): Promise<StoryEventMediaItem[]> {
+  await ensureEventExists(userId, eventId);
+  const db = getDb();
+  const rows = await db
+    .select({ mediaId: storyEventMediaDrafts.mediaId })
+    .from(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+    .orderBy(asc(storyEventMediaDrafts.sortOrder), asc(storyEventMediaDrafts.createdAt))
+    .all() as Array<{ mediaId: string }>;
+
+  for (const row of rows) {
+    const sortOrder = await nextSortOrderForEvent(userId, eventId);
+    await db.insert(storyEventMedia)
+      .values({
+        userId,
+        eventId,
+        mediaId: row.mediaId,
+        sortOrder,
+        createdAt: nowIso()
+      })
+      .onConflictDoNothing({ target: [storyEventMedia.userId, storyEventMedia.eventId, storyEventMedia.mediaId] })
+      .run();
+  }
+
+  await db
+    .delete(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+    .run();
+
+  return await listMediaForEvent(userId, eventId);
+}
+
+export async function detachMediaFromEventDraft(
+  userId: string,
+  draftId: string,
+  mediaId: string
+): Promise<{ items: StoryEventMediaItem[]; deleted: DeletedMediaPaths }> {
+  const db = getDb();
+  await db
+    .delete(storyEventMediaDrafts)
+    .where(and(
+      eq(storyEventMediaDrafts.userId, userId),
+      eq(storyEventMediaDrafts.draftId, draftId),
+      eq(storyEventMediaDrafts.mediaId, mediaId)
+    ))
+    .run();
+
+  const deleted = await maybeDeleteOrphanMedia(userId, mediaId);
+  const items = await listMediaForEventDraft(userId, draftId);
+  return { items, deleted };
+}
+
+export async function discardEventMediaDraft(userId: string, draftId: string): Promise<DeletedMediaPaths[]> {
+  const db = getDb();
+  const rows = await db
+    .select({ mediaId: storyEventMediaDrafts.mediaId })
+    .from(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+    .all() as Array<{ mediaId: string }>;
+
+  await db
+    .delete(storyEventMediaDrafts)
+    .where(and(eq(storyEventMediaDrafts.userId, userId), eq(storyEventMediaDrafts.draftId, draftId)))
+    .run();
+
+  const deleted: DeletedMediaPaths[] = [];
+  for (const row of rows) {
+    deleted.push(await maybeDeleteOrphanMedia(userId, row.mediaId));
+  }
+  return deleted;
 }
 
 export async function detachMediaFromEvent(
