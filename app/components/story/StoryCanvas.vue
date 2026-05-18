@@ -79,6 +79,9 @@ type EventCardLayout = {
   cardWidth: number;
   cardHeight: number;
   targetY: number;
+  cardCenterY: number;
+  connectorPath: string;
+  isDisplaced: boolean;
 };
 
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
@@ -485,6 +488,13 @@ const sectionAnchorBand = (layout: SectionLayout) => {
   return { topY, bottomY };
 };
 
+const eventTargetYOnSpine = (entry: EventTimelineEntry) => {
+  const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
+  if (!sectionLayout) return entry.centerY;
+  const { topY, bottomY } = sectionAnchorBand(sectionLayout);
+  return Math.round(topY + (dateFractionWithinSection(sectionLayout.section, entry.dateKey) * (bottomY - topY)));
+};
+
 const ribbonAnchors = computed<StoryRibbonDateAnchor[]>(() => {
   const anchors: StoryRibbonDateAnchor[] = [];
   sectionLayouts.value.forEach((layout) => {
@@ -587,30 +597,51 @@ const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'card
   right: layout.cardLeft + layout.cardWidth + EVENT_CARD_MARKER_CLEARANCE_PX,
   bottom: layout.cardTop + PHASE_MARKER_HEIGHT_PX + EVENT_CARD_MARKER_CLEARANCE_PX
 });
-const eventCardTopPx = (entry: EventTimelineEntry, cardLeft: number, cardWidth: number) => {
+const eventCardTopPx = (
+  entry: EventTimelineEntry,
+  cardLeft: number,
+  cardWidth: number,
+  targetY: number,
+  extraBlockers: LayoutRect[] = []
+) => {
   const cardHeight = eventCardHeightPx(entry.event.id);
-  const desiredTop = entry.centerY - (cardHeight / 2);
+  const desiredTop = targetY - (cardHeight / 2);
   const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
   const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_SECTION_CLEARANCE_PX;
   const maxTop = sectionLayout
     ? Math.max(minTop, sectionLayout.end - EVENT_CARD_SECTION_CLEARANCE_PX - cardHeight)
     : Number.POSITIVE_INFINITY;
-  let resolvedTop = Math.max(minTop, desiredTop);
-  const blockers = phaseMarkerLayouts.value.map(phaseMarkerRect);
+  const blockers = [...phaseMarkerLayouts.value.map(phaseMarkerRect), ...extraBlockers];
+  const candidates = new Set<number>();
+  const addCandidate = (value: number) => {
+    candidates.add(Math.round(clampNumber(value, minTop, maxTop)));
+  };
 
-  for (let attempt = 0; attempt < blockers.length + 1; attempt += 1) {
+  addCandidate(desiredTop);
+  blockers.forEach((blocker) => {
+    addCandidate(blocker.top - EVENT_CARD_MARKER_CLEARANCE_PX - cardHeight);
+    addCandidate(blocker.bottom + EVENT_CARD_MARKER_CLEARANCE_PX);
+  });
+
+  let bestTop = Math.round(clampNumber(desiredTop, minTop, maxTop));
+  let bestScore = Number.POSITIVE_INFINITY;
+  [...candidates].forEach((candidateTop) => {
     const rect = {
       left: cardLeft,
-      top: resolvedTop,
+      top: candidateTop,
       right: cardLeft + cardWidth,
-      bottom: resolvedTop + cardHeight
+      bottom: candidateTop + cardHeight
     };
-    const blocker = blockers.find((item) => rectsIntersect(rect, item));
-    if (!blocker) break;
-    resolvedTop = blocker.bottom + EVENT_CARD_MARKER_CLEARANCE_PX;
-  }
+    const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
+    const displacement = Math.abs(candidateTop - desiredTop);
+    const score = (overlapArea * 1_000) + displacement;
+    if (score < bestScore) {
+      bestScore = score;
+      bestTop = candidateTop;
+    }
+  });
 
-  return Math.round(clampNumber(resolvedTop, minTop, maxTop));
+  return bestTop;
 };
 const eventCardLeftPx = (entry: EventTimelineEntry) => {
   const width = eventCardWidthPx.value;
@@ -620,6 +651,7 @@ const eventCardLeftPx = (entry: EventTimelineEntry) => {
   return rightCardMinLeftPx();
 };
 const eventCardLayouts = computed<EventCardLayout[]>(() => {
+  const placedEventRects: LayoutRect[] = [];
   return expandedEntries.value
     .filter((entry): entry is EventTimelineEntry => entry.kind === 'event')
     .map((entry) => {
@@ -627,7 +659,26 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const cardLeft = eventCardLeftPx(entry);
       const cardWidth = eventCardWidthPx.value;
       const cardHeight = eventCardHeightPx(entry.event.id);
-      const cardTop = eventCardTopPx(entry, cardLeft, cardWidth);
+      const targetY = eventTargetYOnSpine(entry);
+      const cardTop = eventCardTopPx(entry, cardLeft, cardWidth, targetY, placedEventRects);
+      const cardCenterY = cardTop + (cardHeight / 2);
+      const cardEdgeX = side === 'left' ? cardLeft + cardWidth : cardLeft;
+      const connectorPath = connectorPathToTarget({
+        targetX: centerlineX.value,
+        targetY,
+        cardEdgeX,
+        cardMidY: cardCenterY,
+        side,
+        minInset: 16,
+        maxInset: 64
+      });
+      placedEventRects.push({
+        left: cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
+        top: cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
+        right: cardLeft + cardWidth + EVENT_CARD_MARKER_CLEARANCE_PX,
+        bottom: cardTop + cardHeight + EVENT_CARD_MARKER_CLEARANCE_PX
+      });
+
       return {
         entry,
         side,
@@ -635,7 +686,10 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
         cardTop,
         cardWidth,
         cardHeight,
-        targetY: cardTop + (cardHeight / 2)
+        targetY,
+        cardCenterY,
+        connectorPath,
+        isDisplaced: Math.abs(cardCenterY - targetY) > 4
       };
     });
 });
@@ -1055,6 +1109,19 @@ const baseRailD = computed(() => {
     <div class="pointer-events-none absolute left-0 right-0 z-20" :style="canvasCoordinatePlaneStyle">
       <svg class="absolute inset-0 h-full w-full overflow-visible">
         <template v-for="layout in eventCardLayouts" :key="`event-spine-ring-${layout.entry.event.id}`">
+          <path
+            v-if="layout.isDisplaced || hoveredEventId === layout.entry.event.id"
+            :d="layout.connectorPath"
+            fill="none"
+            stroke-width="1.5"
+            stroke-dasharray="2.5 5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="transition-colors duration-150"
+            :style="{ stroke: hoveredEventId === layout.entry.event.id
+              ? 'var(--story-connector-line-active)'
+              : 'var(--story-connector-line)' }"
+          />
           <circle
             :cx="centerlineX"
             :cy="layout.targetY"
