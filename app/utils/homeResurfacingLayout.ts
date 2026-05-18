@@ -25,7 +25,7 @@ export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | nul
   }
 
   const hasPhotoText = Boolean((card.snippet || '').trim()) || Boolean((card.longText || '').trim());
-  const chromeRem = hasPhotoText ? 18 : 13.5;
+  const chromeRem = hasPhotoText ? 16.5 : 12.5;
   const items = card.media.slice(0, 2);
   const isDuo = (card.layout === 'photo-duo' || items.length > 1) && items.length >= 2;
   const firstRatio = roundedRatio(mediaRatio(items[0]));
