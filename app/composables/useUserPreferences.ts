@@ -421,6 +421,21 @@ export function useUserPreferences() {
     });
   };
 
+  const applyStorySetupCache = (userId: string | null | undefined) => {
+    const storySetup = readStorySetupCache(userId ?? null);
+    if (!storySetup || state.value.storyBirthDate) return;
+
+    isApplying.value = true;
+    state.value = {
+      ...state.value,
+      storyBirthDate: storySetup.storyBirthDate,
+      storyTimeZone: storySetup.storyTimeZone
+    };
+    queueMicrotask(() => {
+      isApplying.value = false;
+    });
+  };
+
   if (import.meta.client && !isHydrated.value) {
     if (!isDemoMode.value) {
       const cached = readLocalCache(authUserId.value);
@@ -430,14 +445,7 @@ export function useUserPreferences() {
     }
     // Always rehydrate story setup from local cache (demo mode + pre-auth),
     // so refreshing the story view doesn't lose DOB/lifespan.
-    const storySetup = readStorySetupCache(authUserId.value ?? null);
-    if (storySetup && !state.value.storyBirthDate) {
-      state.value = {
-        ...state.value,
-        storyBirthDate: storySetup.storyBirthDate,
-        storyTimeZone: storySetup.storyTimeZone
-      };
-    }
+    applyStorySetupCache(authUserId.value ?? null);
     // Apply neutral palette immediately so tokens reflect the user's selection on first load,
     // even before theme toggles or any settings interaction.
     applyNeutralPalette(state.value.neutralPalette);
@@ -659,6 +667,7 @@ export function useUserPreferences() {
           if (cached) {
             applyPreferences(cached.prefs, { updatedAt: cached.updatedAt });
           }
+          applyStorySetupCache(uid);
         }
 
         await loadFromServer();
