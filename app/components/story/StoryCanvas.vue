@@ -624,6 +624,13 @@ const phaseMarkerCandidateTops = (args: {
 
   return [...values].sort((left, right) => Math.abs(left - args.desiredTop) - Math.abs(right - args.desiredTop));
 };
+const phaseConnectorSide = (anchor: StoryRibbonPhaseStartAnchor): 'left' | 'right' => {
+  // The inward connector point can pass through a transition curve, so it may
+  // sit on the opposite side of the lane start. The routing model's
+  // connectorSide is derived from the actual phase start offset and is the
+  // invariant we need for no-crossing marker connectors.
+  return anchor.connectorSide;
+};
 const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
   const layouts: PhaseStartMarkerLayout[] = [];
   const rightCorridorLimit = rightCardMinLeftPx();
@@ -661,9 +668,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
     });
 
     orderedItems.forEach((item) => {
-      const preferredSide = item.anchor.connectorSide;
-
-      const sideOrder: Array<'left' | 'right'> = [preferredSide, preferredSide === 'left' ? 'right' : 'left'];
+      const phaseSide = phaseConnectorSide(item.anchor);
+      const sideOrder: Array<'left' | 'right'> = [phaseSide];
       let bestCandidate: null | {
         side: 'left' | 'right';
         cardLeft: number;
@@ -709,13 +715,9 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
           const cardEdgeX = side === 'left' ? cardLeft + markerWidth : cardLeft;
           const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
-          const targetSideSign = item.anchor.x < centerlineX.value
-            ? 1
-            : item.anchor.x > centerlineX.value
-              ? -1
-              : (side === 'left' ? -1 : 1);
-          const ribbonContactX = item.anchor.connectorTargetX + (targetSideSign * (ribbonModel.value.bandThickness / 2));
-          const ringOffsetSign = side === 'left' ? -1 : 1;
+          const phaseSideSign = phaseSide === 'left' ? -1 : 1;
+          const ribbonContactX = item.anchor.connectorTargetX + (phaseSideSign * (ribbonModel.value.bandThickness / 2));
+          const ringOffsetSign = phaseSideSign;
           const targetX = ribbonContactX + (ringOffsetSign * spineTargetRingOuterRadiusPx.value);
           const connectorEndX = targetX + (ringOffsetSign * spineTargetRingOuterRadiusPx.value);
           const targetY = item.anchor.connectorTargetY;
