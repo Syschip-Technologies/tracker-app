@@ -139,18 +139,18 @@ const headerWeekdayLabel = computed(() => {
 });
 
 const headerDateLabel = computed(() => {
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'long',
+  return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
+    month: 'long',
     year: 'numeric'
   }).format(headerDate.value);
 });
 
 const mobileHeaderDateLabel = computed(() => {
   const date = new Date(`${todayKey}T00:00:00`);
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'long',
+  return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
+    month: 'long',
     year: 'numeric'
   }).format(date);
 });

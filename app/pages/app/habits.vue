@@ -56,7 +56,7 @@ const inProgressExpanded = useState('habits.section.in-progress.expanded', () =>
 const completedExpanded = useState('habits.section.completed.expanded', () => true);
 const behindExpanded = useState('habits.section.behind.expanded', () => true);
 
-const dayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const dayFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const shortMonthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const compactNumberFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const shortWeekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
@@ -150,9 +150,9 @@ function formatRangeLabel(startKey: string, endKey: string): string {
   const end = parseDateKey(endKey);
   const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
   if (sameMonth) {
-    return `${shortMonthFormatter.format(end)} ${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)}`;
+    return `${formatShortDate(startKey, false)}-${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
   }
-  return `${shortMonthFormatter.format(start)} ${formatShortDate(startKey, false)} - ${shortMonthFormatter.format(end)} ${formatShortDate(endKey, false)}`;
+  return `${formatShortDate(startKey, false)} ${shortMonthFormatter.format(start)} - ${formatShortDate(endKey, false)} ${shortMonthFormatter.format(end)}`;
 }
 
 function formatNumberCompact(value: number): string {

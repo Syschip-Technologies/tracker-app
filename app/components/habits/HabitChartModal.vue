@@ -2349,7 +2349,7 @@ function cadenceTitle(cfg: HabitConfigVersion | null, habit: Habit): string {
 
 function formatDateCompact(key: DateKey): string {
   const [y = 1970, m = 1, d = 1] = key.split('-').map((p) => parseInt(p, 10));
-  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 function formatMonthShort(key: DateKey): string {

@@ -55,7 +55,7 @@ const addYearsUTC = (dateKey: string, years: number) => {
 
 const formatMonthDay = (dateKey: string) => {
   const dt = parseDateKeyToUTC(dateKey);
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(dt);
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(dt);
 };
 
 const monthLabel = (year: number, month1: number) => {
