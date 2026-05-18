@@ -179,6 +179,69 @@ const connectorPathToTarget = (args: {
     `L ${args.targetX} ${args.targetY}`
   ].join(' ');
 };
+type HorizontalConnectorDirection = 'left' | 'right';
+const roundedConnectorTrianglePath = (args: {
+  cx: number;
+  cy: number;
+  radius: number;
+  direction: HorizontalConnectorDirection;
+}) => {
+  const r = Math.max(3, args.radius);
+  const orientation = args.direction === 'right' ? 0 : Math.PI;
+  const vertices = [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((angle) => ({
+    x: args.cx + Math.cos(orientation + angle) * r,
+    y: args.cy + Math.sin(orientation + angle) * r
+  }));
+  const roundness = 0.46;
+  const pointBetween = (from: { x: number; y: number }, to: { x: number; y: number }) => ({
+    x: from.x + ((to.x - from.x) * roundness),
+    y: from.y + ((to.y - from.y) * roundness)
+  });
+  const fmt = (value: number) => Number(value.toFixed(3));
+  const cornerPoints = vertices.map((vertex, index) => {
+    const previous = vertices[(index + vertices.length - 1) % vertices.length];
+    const next = vertices[(index + 1) % vertices.length];
+    return {
+      in: pointBetween(vertex, previous),
+      out: pointBetween(vertex, next),
+      vertex
+    };
+  });
+
+  const commands = [
+    `M ${fmt(cornerPoints[0].out.x)} ${fmt(cornerPoints[0].out.y)}`
+  ];
+  for (let index = 1; index < cornerPoints.length; index += 1) {
+    const corner = cornerPoints[index];
+    commands.push(`L ${fmt(corner.in.x)} ${fmt(corner.in.y)}`);
+    commands.push(`Q ${fmt(corner.vertex.x)} ${fmt(corner.vertex.y)} ${fmt(corner.out.x)} ${fmt(corner.out.y)}`);
+  }
+  const firstCorner = cornerPoints[0];
+  commands.push(`L ${fmt(firstCorner.in.x)} ${fmt(firstCorner.in.y)}`);
+  commands.push(`Q ${fmt(firstCorner.vertex.x)} ${fmt(firstCorner.vertex.y)} ${fmt(firstCorner.out.x)} ${fmt(firstCorner.out.y)}`);
+  commands.push('Z');
+  return commands.join(' ');
+};
+const phaseConnectorTrianglePath = (marker: PhaseStartMarkerLayout) => {
+  const direction: HorizontalConnectorDirection = marker.side === 'left' ? 'right' : 'left';
+  return roundedConnectorTrianglePath({
+    cx: marker.targetX,
+    cy: marker.targetY,
+    radius: spineTargetRingOuterRadiusPx.value * 1.35,
+    direction
+  });
+};
+const eventConnectorTrianglePath = (layout: EventCardLayout) => {
+  const cardEdgeX = layout.side === 'left'
+    ? layout.cardLeft + layout.cardWidth
+    : layout.cardLeft;
+  return roundedConnectorTrianglePath({
+    cx: (centerlineX.value + cardEdgeX) / 2,
+    cy: layout.targetY,
+    radius: spineTargetRingOuterRadiusPx.value * 1.35,
+    direction: layout.side
+  });
+};
 
 const sectionElementByKey = new Map<string, HTMLElement>();
 const quickNavOpen = ref(false);
@@ -590,6 +653,7 @@ const setEventCardRef = (eventId: string, el: Element | null) => {
 };
 const markerHoveredPhaseId = ref<string | null>(null);
 const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? props.hoveredPhaseId);
+const hoveredEventId = ref<string | null>(null);
 const phaseStartAnchorById = computed(() => {
   return new Map(ribbonModel.value.phaseStartAnchors.map((anchor) => [anchor.phaseId, anchor]));
 });
@@ -912,6 +976,14 @@ const monthHoverEnter = (dateKey: string) => {
 const monthHoverLeave = () => {
   emit('hover-month', null);
 };
+const eventHoverEnter = (event: StoryEvent) => {
+  hoveredEventId.value = event.id;
+  monthHoverEnter(event.eventDate);
+};
+const eventHoverLeave = () => {
+  hoveredEventId.value = null;
+  monthHoverLeave();
+};
 
 const quickNavRightOffset = computed(() => {
   if (!rightPanelOpen.value) return '1rem';
@@ -987,10 +1059,18 @@ const baseRailD = computed(() => {
             :cx="centerlineX"
             :cy="layout.targetY"
             :r="spineTargetRingRadiusPx"
-            class="transition-colors duration-150"
-            :style="{ fill: hoveredMonthKey === monthKeyForDate(layout.entry.event.eventDate)
+            class="pointer-events-auto transition-colors duration-150"
+            :style="{ fill: hoveredEventId === layout.entry.event.id
               ? 'var(--story-event-target-fill-active)'
               : 'var(--story-event-target-fill)' }"
+            @mouseenter="eventHoverEnter(layout.entry.event)"
+            @mouseleave="eventHoverLeave"
+          />
+          <path
+            v-if="hoveredEventId === layout.entry.event.id"
+            :d="eventConnectorTrianglePath(layout)"
+            class="transition-colors duration-150"
+            :style="{ fill: 'var(--story-event-target-fill-active)' }"
           />
         </template>
       </svg>
@@ -1003,8 +1083,8 @@ const baseRailD = computed(() => {
             top: `${layout.cardTop}px`,
             width: `${layout.cardWidth}px`
           }"
-          @mouseenter="monthHoverEnter(layout.entry.event.eventDate)"
-          @mouseleave="monthHoverLeave"
+          @mouseenter="eventHoverEnter(layout.entry.event)"
+          @mouseleave="eventHoverLeave"
         >
           <div class="relative flex flex-col gap-3 px-5 pb-5 pt-4">
             <div class="flex items-center justify-between gap-3">
@@ -1086,10 +1166,8 @@ const baseRailD = computed(() => {
               : 'var(--story-connector-line)' }"
             :d="marker.connectorPath"
           />
-          <circle
-            :cx="marker.targetX"
-            :cy="marker.targetY"
-            :r="spineTargetRingRadiusPx"
+          <path
+            :d="phaseConnectorTrianglePath(marker)"
             class="transition-colors duration-150"
             :style="{ fill: highlightedPhaseId === marker.phase.id
               ? 'var(--story-phase-target-fill-active)'
