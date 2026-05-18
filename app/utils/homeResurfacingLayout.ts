@@ -46,6 +46,7 @@ export function getHomeResurfacingLayoutStyle(card: ResurfacingCardPayload | nul
     '--resurface-duo-col-a': `${firstRatio}fr`,
     '--resurface-duo-col-b': `${secondRatio}fr`,
     '--resurface-photo-chrome': `${chromeRem}rem`,
+    '--resurface-card-min-width': 'min(100%, 22rem)',
     '--resurface-card-target-max': `${targetMaxRem}rem`,
     '--resurface-media-max-height': 'calc(100svh - var(--app-header-h, 56px) - var(--resurface-photo-chrome))',
     '--resurface-card-max-width': `min(100%, var(--resurface-card-target-max), calc((100svh - var(--app-header-h, 56px) - var(--resurface-photo-chrome)) * ${frameRatio}))`
