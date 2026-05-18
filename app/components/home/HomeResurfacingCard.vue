@@ -538,19 +538,21 @@ watch(
       data-resurface-export-root="true"
     >
       <template #header>
-        <div class="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap">
-          <div class="min-w-0 lg:min-w-fit lg:shrink-0">
-            <div class="flex min-h-6 items-center gap-1.5 self-center">
+        <div class="flex min-w-0 flex-nowrap items-center justify-between gap-x-2 gap-y-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex min-h-6 min-w-0 items-center gap-1.5 self-center">
               <button
                 type="button"
-                class="home-section-link min-w-0 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                class="home-section-link min-w-0 flex-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 aria-label="Open resurfacing source"
                 @click="emit('openSource', card)"
               >
-                <UIcon name="game-icons:journey" class="mr-1 size-5" />
-                <h2 class="text-xs font-semibold pt-0.5 uppercase tracking-[0.12em] text-default">From Your Journey</h2>
+                <UIcon name="game-icons:journey" class="mr-1 size-5 shrink-0" />
+                <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.25] tracking-[0.12em] text-default">
+                  From Your Journey
+                </h2>
               </button>
-              <div class="ml-1 flex items-center gap-0.5">
+              <div class="ml-0 flex shrink-0 items-center gap-0.5 sm:ml-1">
                 <UButton
                   :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                   color="neutral"
@@ -576,7 +578,7 @@ watch(
             </div>
           </div>
 
-          <div class="flex min-w-[8.75rem] shrink-0 flex-col items-end justify-center gap-1 text-right">
+          <div class="ml-auto flex min-w-fit shrink-0 flex-col items-end justify-center gap-1 text-right">
             <span class="text-sm italic tracking-[0.03em] text-toned">{{ card.badge }}</span>
             <span class="text-base font-semibold leading-tight text-highlighted md:text-lg">{{ shortDateLabel }}</span>
           </div>
