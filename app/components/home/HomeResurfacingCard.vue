@@ -69,7 +69,7 @@ const supportingText = computed(() => {
 const shortDateLabel = computed(() => {
   const [year, month, day] = props.card.sourceDate.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat('en-GB', {
     month: 'short',
     day: 'numeric',
     year: 'numeric'
@@ -538,7 +538,7 @@ watch(
       data-resurface-export-root="true"
     >
       <template #header>
-        <div class="grid min-w-0 grid-cols-[auto_minmax(0,max-content)_auto_minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-1.5 gap-y-0">
+        <div class="grid min-w-0 grid-cols-[auto_minmax(0,max-content)_auto_minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-4 gap-y-0.5">
           <button
             type="button"
             class="relative z-0 col-[1/3] row-[1/3] -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
@@ -580,7 +580,7 @@ watch(
             />
           </div>
           <span class="col-start-5 row-start-1 self-center justify-self-end text-right text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
-          <span class="col-start-5 row-start-2 self-center justify-self-end text-right text-base font-semibold leading-[1.08] text-highlighted md:text-lg">{{ shortDateLabel }}</span>
+          <span class="col-start-5 row-start-2 self-center justify-self-end text-right text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
         </div>
       </template>
 

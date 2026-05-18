@@ -51,9 +51,9 @@ watch(open, async (value) => {
   }
 });
 
-const formatter = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
+const formatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
+  month: 'short',
   year: 'numeric'
 });
 

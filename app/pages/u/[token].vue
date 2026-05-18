@@ -60,7 +60,7 @@ const dismissTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function formatLongDate(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map((value) => Number.parseInt(value, 10));
   const date = new Date(year || 1970, (month || 1) - 1, day || 1);
-  return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
 function makeId() {
