@@ -34,6 +34,8 @@ const colorKey = ref('violet');
 const description = ref<string>('');
 const didAttemptSubmit = ref(false);
 const error = ref<string | null>(null);
+const lastAutoEndDate = ref<string | null>(null);
+let isApplyingAutoEndDate = false;
 
 const categoryOptions = [
   { label: 'Work', value: 'blue' },
@@ -65,12 +67,21 @@ const addYearsToKey = (key: string, years: number) => {
   next.setUTCFullYear(next.getUTCFullYear() + years);
   return utcDateToKey(next);
 };
-const shouldDefaultOngoing = (startKey: string) => {
+const defaultEndDateForStart = (startKey: string) => {
+  if (!dateKeySchema.safeParse(startKey).success) return '';
+  const oneYearOnward = addYearsToKey(startKey, 1);
   const today = todayKey();
-  if (!startKey || startKey > today) return false;
-  const msPerDay = 86400000;
-  const deltaDays = Math.floor((dateKeyToUTC(today).getTime() - dateKeyToUTC(startKey).getTime()) / msPerDay);
-  return deltaDays >= 0 && deltaDays < 365;
+  return oneYearOnward > today ? oneYearOnward : today;
+};
+const setAutoEndDateForStart = (startKey: string) => {
+  const nextEndDate = defaultEndDateForStart(startKey);
+  if (!nextEndDate) return;
+  isApplyingAutoEndDate = true;
+  endDate.value = nextEndDate;
+  lastAutoEndDate.value = nextEndDate;
+  queueMicrotask(() => {
+    isApplyingAutoEndDate = false;
+  });
 };
 
 watch(
@@ -84,14 +95,20 @@ watch(
       title.value = props.phase.title;
       startDate.value = props.phase.startDate;
       endDate.value = props.phase.endDate ?? '';
+      lastAutoEndDate.value = null;
       isOngoing.value = !props.phase.endDate;
       colorKey.value = props.phase.colorKey || 'violet';
       description.value = props.phase.description ?? '';
     } else {
       title.value = '';
       startDate.value = props.defaultStartDate ?? '';
-      isOngoing.value = !!startDate.value && shouldDefaultOngoing(startDate.value);
-      endDate.value = isOngoing.value || !startDate.value ? '' : addYearsToKey(startDate.value, 1);
+      isOngoing.value = false;
+      if (startDate.value) {
+        setAutoEndDateForStart(startDate.value);
+      } else {
+        endDate.value = '';
+        lastAutoEndDate.value = null;
+      }
       colorKey.value = 'violet';
       description.value = '';
     }
@@ -147,11 +164,29 @@ const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage
 
 watch(isOngoing, (v) => {
   if (v) {
+    lastAutoEndDate.value = null;
     endDate.value = '';
     return;
   }
   if (!endDate.value && dateKeySchema.safeParse(startDate.value).success) {
-    endDate.value = addYearsToKey(startDate.value, 1);
+    setAutoEndDateForStart(startDate.value);
+  }
+});
+
+watch(startDate, (value, previousValue) => {
+  if (!dateKeySchema.safeParse(value).success || isOngoing.value) return;
+  const shouldApplyDefault = !endDate.value
+    || endDate.value === lastAutoEndDate.value
+    || (previousValue && endDate.value === defaultEndDateForStart(previousValue));
+  if (shouldApplyDefault) {
+    setAutoEndDateForStart(value);
+  }
+});
+
+watch(endDate, (value) => {
+  if (isApplyingAutoEndDate) return;
+  if (value !== lastAutoEndDate.value) {
+    lastAutoEndDate.value = null;
   }
 });
 
