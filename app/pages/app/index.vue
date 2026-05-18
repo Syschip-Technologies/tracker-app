@@ -112,10 +112,10 @@ const greetingName = computed(() => {
 const greetingMessages = [
   'Good to see you',
   'Nice to have you here',
-  'Let’s keep things moving',
-  'A small step counts',
-  'Today is a good day to begin',
-  'Keep it simple today'
+  'Glad you’re here',
+  'Hope today feels light',
+  'Welcome back',
+  'Here’s to a calm day'
 ] as const;
 
 function stableMessageIndex(seed: string): number {
