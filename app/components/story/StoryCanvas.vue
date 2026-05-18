@@ -68,6 +68,7 @@ type PhaseStartMarkerLayout = {
   targetX: number;
   targetY: number;
   connectorPath: string;
+  connectorEndX: number;
   isConnected: boolean;
 };
 
@@ -184,21 +185,28 @@ const connectorPathToTarget = (args: {
 };
 type HorizontalConnectorDirection = 'left' | 'right';
 const roundedConnectorTrianglePath = (args: {
-  cx: number;
+  tipX: number;
   cy: number;
-  radius: number;
+  width: number;
+  height: number;
   direction: HorizontalConnectorDirection;
 }) => {
-  const r = Math.max(3, args.radius);
-  const orientation = args.direction === 'right' ? 0 : Math.PI;
-  const vertices = [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((angle) => ({
-    x: args.cx + Math.cos(orientation + angle) * r,
-    y: args.cy + Math.sin(orientation + angle) * r
-  }));
-  const roundness = 0.46;
-  const pointBetween = (from: { x: number; y: number }, to: { x: number; y: number }) => ({
-    x: from.x + ((to.x - from.x) * roundness),
-    y: from.y + ((to.y - from.y) * roundness)
+  const width = Math.max(8, args.width);
+  const height = Math.max(8, args.height);
+  const baseX = args.direction === 'right' ? args.tipX - width : args.tipX + width;
+  const vertices = [
+    { x: args.tipX, y: args.cy },
+    { x: baseX, y: args.cy - (height / 2) },
+    { x: baseX, y: args.cy + (height / 2) }
+  ];
+  const roundness = 0.34;
+  const pointBetween = (
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    amount = roundness
+  ) => ({
+    x: from.x + ((to.x - from.x) * amount),
+    y: from.y + ((to.y - from.y) * amount)
   });
   const fmt = (value: number) => Number(value.toFixed(3));
   const cornerPoints = vertices.map((vertex, index) => {
@@ -227,22 +235,26 @@ const roundedConnectorTrianglePath = (args: {
 };
 const phaseConnectorTrianglePath = (marker: PhaseStartMarkerLayout) => {
   const direction: HorizontalConnectorDirection = marker.side === 'left' ? 'right' : 'left';
+  const width = spineTargetRingOuterRadiusPx.value * 2.25;
+  const height = spineTargetRingOuterRadiusPx.value * 2.1;
   return roundedConnectorTrianglePath({
-    cx: marker.targetX,
+    tipX: marker.connectorEndX,
     cy: marker.targetY,
-    radius: spineTargetRingOuterRadiusPx.value * 1.35,
+    width,
+    height,
     direction
   });
 };
 const eventConnectorTrianglePath = (layout: EventCardLayout) => {
-  const cardEdgeX = layout.side === 'left'
-    ? layout.cardLeft + layout.cardWidth
-    : layout.cardLeft;
+  const direction: HorizontalConnectorDirection = layout.side === 'left' ? 'right' : 'left';
+  const width = spineTargetRingOuterRadiusPx.value * 2.25;
+  const height = spineTargetRingOuterRadiusPx.value * 2.1;
   return roundedConnectorTrianglePath({
-    cx: (centerlineX.value + cardEdgeX) / 2,
+    tipX: centerlineX.value,
     cy: layout.targetY,
-    radius: spineTargetRingOuterRadiusPx.value * 1.35,
-    direction: layout.side
+    width,
+    height,
+    direction
   });
 };
 
@@ -790,6 +802,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       targetX: number;
       targetY: number;
       connectorPath: string;
+      connectorEndX: number;
       isConnected: boolean;
       score: number;
       rect: LayoutRect;
@@ -855,7 +868,20 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
           + Math.abs(cardTop - desiredTop);
 
         if (!bestCandidate || score < bestCandidate.score) {
-          bestCandidate = { side, cardLeft, cardTop, cardWidth: markerWidth, targetX, targetY, connectorPath, isConnected, score, rect, blocked };
+          bestCandidate = {
+            side,
+            cardLeft,
+            cardTop,
+            cardWidth: markerWidth,
+            targetX,
+            targetY,
+            connectorPath,
+            connectorEndX,
+            isConnected,
+            score,
+            rect,
+            blocked
+          };
         }
 
         if (!blocked && sideIndex === 0) break;
@@ -876,6 +902,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       targetX: bestCandidate.targetX,
       targetY: bestCandidate.targetY,
       connectorPath: bestCandidate.connectorPath,
+      connectorEndX: bestCandidate.connectorEndX,
       isConnected: bestCandidate.isConnected
     });
   });
