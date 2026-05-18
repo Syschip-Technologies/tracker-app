@@ -666,6 +666,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       if (Math.abs(left.anchor.x - right.anchor.x) > 0.01) return left.anchor.x - right.anchor.x;
       return (phaseStartRankById.value.get(left.phase.id) ?? 0) - (phaseStartRankById.value.get(right.phase.id) ?? 0);
     });
+    let nextGroupMarkerTop = -Infinity;
 
     orderedItems.forEach((item) => {
       const phaseSide = phaseConnectorSide(item.anchor);
@@ -691,7 +692,10 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         const sideGapViolation = Math.max(0, PHASE_MARKER_MIN_WIDTH_PX - phaseMarkerAvailableWidth(side));
         const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
         const desiredTop = item.anchor.y - (PHASE_MARKER_HEIGHT_PX / 2);
-        const minTop = (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_SECTION_CLEARANCE_PX;
+        const minTop = Math.max(
+          (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_SECTION_CLEARANCE_PX,
+          nextGroupMarkerTop
+        );
         const sectionMaxTop = sectionLayout
           ? sectionLayout.end - PHASE_MARKER_SECTION_CLEARANCE_PX - PHASE_MARKER_HEIGHT_PX
           : canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8;
@@ -748,6 +752,7 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
 
       if (!bestCandidate) return;
       placedMarkerRects.push(bestCandidate.rect);
+      nextGroupMarkerTop = bestCandidate.cardTop + PHASE_MARKER_HEIGHT_PX + PHASE_MARKER_CLEARANCE_PX;
       layouts.push({
         phase: item.phase,
         anchor: item.anchor,
