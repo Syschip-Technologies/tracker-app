@@ -987,12 +987,10 @@ const baseRailD = computed(() => {
             :cx="centerlineX"
             :cy="layout.targetY"
             :r="spineTargetRingRadiusPx"
-            fill="none"
-            :stroke-width="SPINE_TARGET_RING_STROKE_PX"
             class="transition-colors duration-150"
-            :style="{ stroke: hoveredMonthKey === monthKeyForDate(layout.entry.event.eventDate)
-              ? 'var(--story-connector-line-active)'
-              : 'var(--story-connector-line)' }"
+            :style="{ fill: hoveredMonthKey === monthKeyForDate(layout.entry.event.eventDate)
+              ? 'var(--story-event-target-fill-active)'
+              : 'var(--story-event-target-fill)' }"
           />
         </template>
       </svg>
@@ -1092,12 +1090,10 @@ const baseRailD = computed(() => {
             :cx="marker.targetX"
             :cy="marker.targetY"
             :r="spineTargetRingRadiusPx"
-            fill="none"
-            :stroke-width="SPINE_TARGET_RING_STROKE_PX"
             class="transition-colors duration-150"
-            :style="{ stroke: highlightedPhaseId === marker.phase.id
-              ? 'var(--story-connector-line-active)'
-              : 'var(--story-connector-line)' }"
+            :style="{ fill: highlightedPhaseId === marker.phase.id
+              ? 'var(--story-phase-target-fill-active)'
+              : 'var(--story-phase-target-fill)' }"
           />
         </template>
       </svg>
