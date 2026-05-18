@@ -303,7 +303,7 @@
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 74%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 26%, var(--ui-border));
   --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
-  --story-default-time-phase: color-mix(in srgb, var(--ui-bg) 54%, var(--light-palette-300) 46%);
+  --story-default-time-phase: color-mix(in srgb, var(--ui-bg) 24%, var(--light-palette-300));
   --story-month-past: color-mix(in srgb, var(--ui-border) 10%, transparent);
   --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --story-month-future: color-mix(in srgb, var(--ui-border) 6%, transparent);
@@ -626,7 +626,7 @@
   --story-pipe-past: color-mix(in srgb, var(--ui-border) 90%, transparent);
   --story-pipe-current: color-mix(in srgb, var(--ui-primary) 24%, var(--ui-border));
   --story-pipe-hover: color-mix(in srgb, var(--ui-primary) 45%, var(--ui-border));
-  --story-default-time-phase: color-mix(in srgb, var(--ui-bg) 46%, var(--ui-bg-muted) 54%);
+  --story-default-time-phase: var(--ui-color-neutral-700);
   --story-month-past: color-mix(in srgb, var(--ui-border) 22%, transparent);
   --story-month-current: color-mix(in srgb, var(--ui-primary) 18%, transparent);
   --story-month-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
