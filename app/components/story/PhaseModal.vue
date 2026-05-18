@@ -162,6 +162,16 @@ const phaseRuleEvaluation = computed(() => {
 const visibleError = computed(() => error.value ?? props.submitError ?? phaseRuleEvaluation.value.blockingMessage);
 const durationWarning = computed(() => phaseRuleEvaluation.value.blockingMessage ? null : phaseRuleEvaluation.value.advisoryMessage);
 
+const handleStartDateUpdate = (value: string) => {
+  startDate.value = value;
+  if (!isOngoing.value && dateKeySchema.safeParse(value).success) {
+    setAutoEndDateForStart(value);
+  }
+};
+const handleEndDateUpdate = (value: string) => {
+  endDate.value = value;
+};
+
 watch(isOngoing, (v) => {
   if (v) {
     lastAutoEndDate.value = null;
@@ -273,12 +283,13 @@ const handleDelete = () => {
             <div class="space-y-2">
               <label class="block text-sm font-medium text-default">Start</label>
               <DatePopoverPicker
-                v-model="startDate"
+                :model-value="startDate"
                 :week-starts-on="weekStartsOn"
                 size="md"
                 trigger-class="w-full"
                 :invalid="startInvalid"
                 aria-label="Select start date"
+                @update:model-value="handleStartDateUpdate"
               />
             </div>
             <div class="space-y-2">
@@ -291,12 +302,13 @@ const handleDelete = () => {
               </div>
               <div :class="isOngoing ? 'opacity-50 pointer-events-none' : ''">
                 <DatePopoverPicker
-                  v-model="endDate"
+                  :model-value="endDate"
                   :week-starts-on="weekStartsOn"
                   size="md"
                   trigger-class="w-full"
                   :invalid="endInvalid"
                   aria-label="Select end date"
+                  @update:model-value="handleEndDateUpdate"
                 />
               </div>
             </div>
