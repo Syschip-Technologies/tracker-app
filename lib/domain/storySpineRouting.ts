@@ -1550,20 +1550,29 @@ function pointInwardFromPhaseStart(points: RibbonCenterlinePoint[], runPx: numbe
   };
 }
 
+function phaseStartSideSignal(points: RibbonCenterlinePoint[], centerX: number) {
+  const sampleRuns = [0, 0.8, 1.6, 2.4, 3.2].map((multiplier) => BAND_THICKNESS_PX * multiplier);
+  return sampleRuns.reduce((bestSignal, runPx) => {
+    const point = runPx <= 0
+      ? points[points.length - 1]!
+      : pointInwardFromPhaseStart(points, runPx);
+    const signal = point.x - centerX;
+    return Math.abs(signal) > Math.abs(bestSignal) ? signal : bestSignal;
+  }, 0);
+}
+
 function phaseStartConnectorAnchor(args: {
   points: RibbonCenterlinePoint[];
   centerX: number;
   phaseIndex: number;
 }) {
   const startPoint = args.points[args.points.length - 1]!;
-  const inwardPoint = args.points[Math.max(0, args.points.length - 2)] ?? startPoint;
   const targetPoint = pointInwardFromPhaseStart(args.points, BAND_THICKNESS_PX * 1.1);
   const offsetThreshold = BAND_THICKNESS_PX * 0.16;
-  const sideSignal = Math.abs(startPoint.offset) > offsetThreshold
-    ? startPoint.offset
-    : Math.abs(inwardPoint.offset) > offsetThreshold
-      ? inwardPoint.offset
-      : startPoint.x - args.centerX;
+  const sampledSideSignal = phaseStartSideSignal(args.points, args.centerX);
+  const sideSignal = Math.abs(sampledSideSignal) > offsetThreshold
+    ? sampledSideSignal
+    : startPoint.x - args.centerX;
   const connectorSide: 'left' | 'right' = sideSignal < -0.5
     ? 'left'
     : sideSignal > 0.5
