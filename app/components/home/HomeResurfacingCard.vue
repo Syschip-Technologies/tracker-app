@@ -538,21 +538,21 @@ watch(
       data-resurface-export-root="true"
     >
       <template #header>
-        <div class="flex min-w-0 flex-nowrap items-center justify-between gap-x-2 gap-y-3">
+        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3">
           <div class="min-w-0 flex-1">
-            <div class="grid min-h-6 min-w-0 grid-cols-[minmax(0,max-content)_auto] items-center gap-x-1.5 self-center">
+            <div class="grid w-fit max-w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
               <button
                 type="button"
-                class="home-section-link min-w-0 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                class="home-section-link min-w-0 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 aria-label="Open resurfacing source"
                 @click="emit('openSource', card)"
               >
                 <UIcon name="game-icons:journey" class="mr-1 size-5 shrink-0" />
-                <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.38] tracking-[0.12em] text-default">
+                <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.22] tracking-[0.12em] text-default">
                   From Your Journey
                 </h2>
               </button>
-              <div class="ml-0 flex shrink-0 items-center gap-0.5 sm:ml-1">
+              <div class="flex shrink-0 items-center gap-0.5">
                 <UButton
                   :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
                   color="neutral"
@@ -578,8 +578,8 @@ watch(
             </div>
           </div>
 
-          <div class="ml-auto flex min-w-fit shrink-0 flex-col items-end justify-center gap-0.5 text-right">
-            <span class="text-sm italic leading-tight tracking-[0.03em] text-toned">{{ card.badge }}</span>
+          <div class="ml-auto grid min-w-fit shrink-0 grid-rows-2 items-center justify-items-end gap-0 text-right">
+            <span class="text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
             <span class="text-base font-semibold leading-[1.08] text-highlighted md:text-lg">{{ shortDateLabel }}</span>
           </div>
         </div>
@@ -862,6 +862,7 @@ watch(
 <style scoped>
 .home-resurfacing-card-shell {
   max-width: var(--resurface-card-max-width, 100%);
+  min-width: var(--resurface-card-min-width, 0);
   margin-inline: auto;
 }
 
