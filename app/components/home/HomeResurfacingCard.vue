@@ -538,49 +538,48 @@ watch(
       data-resurface-export-root="true"
     >
       <template #header>
-        <div class="grid min-w-0 grid-cols-[auto_minmax(0,max-content)_auto_minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-4 gap-y-0.5">
+        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5">
           <button
             type="button"
-            class="relative z-0 col-[1/3] row-[1/3] -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            class="relative z-0 col-start-1 row-start-1 -m-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             aria-label="Open resurfacing source"
             @click="emit('openSource', card)"
           >
             <span class="sr-only">Open resurfacing source</span>
           </button>
-          <UIcon name="game-icons:journey" class="pointer-events-none relative z-10 col-start-1 row-[1/3] size-5 shrink-0 text-default" />
-          <h2 class="contents">
-            <span class="pointer-events-none relative z-10 col-start-2 row-start-1 self-center text-xs font-semibold uppercase leading-[1.08] tracking-[0.12em] text-default">
-              From Your
-            </span>
-            <span class="pointer-events-none relative z-10 col-start-2 row-start-2 self-center text-xs font-semibold uppercase leading-[1.08] tracking-[0.12em] text-default">
-              Journey
-            </span>
-          </h2>
-          <div class="col-start-3 row-[1/3] flex shrink-0 items-center gap-0.5">
-            <UButton
-              :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              class="rounded-full"
-              :aria-label="resurfacingContentHidden ? 'Show From Your Journey content' : 'Hide From Your Journey content'"
-              @click="toggleResurfacingContentVisibility"
-            />
-            <UButton
-              :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              class="rounded-full"
-              :class="exportingCard ? 'animate-spin' : ''"
-              :disabled="exportingCard"
-              aria-label="Download From Your Journey card"
-              data-export-ignore="true"
-              @click="downloadCardImage"
-            />
+          <div class="relative z-10 col-start-1 row-start-1 grid min-w-0 w-fit max-w-full grid-cols-[auto_minmax(0,max-content)_auto] items-center gap-x-2">
+            <UIcon name="game-icons:journey" class="pointer-events-none size-5 shrink-0 text-default" />
+            <h2 class="min-w-0 text-xs font-semibold uppercase leading-[1.18] tracking-[0.12em] text-default">
+              From Your Journey
+            </h2>
+            <div class="flex shrink-0 items-center gap-0.5">
+              <UButton
+                :icon="resurfacingContentHidden ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="rounded-full"
+                :aria-label="resurfacingContentHidden ? 'Show From Your Journey content' : 'Hide From Your Journey content'"
+                @click="toggleResurfacingContentVisibility"
+              />
+              <UButton
+                :icon="exportingCard ? 'i-lucide-loader-circle' : 'i-lucide-download'"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="rounded-full"
+                :class="exportingCard ? 'animate-spin' : ''"
+                :disabled="exportingCard"
+                aria-label="Download From Your Journey card"
+                data-export-ignore="true"
+                @click="downloadCardImage"
+              />
+            </div>
           </div>
-          <span class="col-start-5 row-start-1 self-center justify-self-end text-right text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
-          <span class="col-start-5 row-start-2 self-center justify-self-end text-right text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
+          <div class="col-start-2 row-start-1 grid grid-rows-2 items-center justify-items-end gap-0 text-right">
+            <span class="self-center text-sm italic leading-[1.08] tracking-[0.03em] text-toned">{{ card.badge }}</span>
+            <span class="self-center text-base font-semibold leading-[1.08] text-highlighted text-md">{{ shortDateLabel }}</span>
+          </div>
         </div>
       </template>
 
