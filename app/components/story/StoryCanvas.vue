@@ -110,13 +110,14 @@ const EVENT_ROW_HEIGHT = 248;
 const EVENT_ROW_PADDING_Y = 24;
 const MARKER_ROW_HEIGHT = 92;
 const SECTION_HEADER_HEIGHT = 0;
-const CANVAS_CONTENT_TOP_PX = 32;
+const CANVAS_CONTENT_TOP_PX = 0;
 const ROW_GAP = 32;
 const SECTION_GAP = 30;
 const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
+const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
 const CARD_SPINE_MIN_GAP_PX = 42;
 const PHASE_MARKER_WIDTH_PX = 210;
@@ -127,6 +128,7 @@ const PHASE_MARKER_STACK_STEP_PX = 30;
 const PHASE_MARKER_VERTICAL_CLUSTER_PX = 72;
 const PHASE_MARKER_CLEARANCE_PX = 14;
 const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
+const PHASE_MARKER_BOUNDARY_CLEARANCE_PX = 0;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
@@ -617,9 +619,9 @@ const eventCardTopPx = (
   const cardHeight = eventCardHeightPx(entry.event.id);
   const desiredTop = targetY - (cardHeight / 2);
   const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
-  const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_SECTION_CLEARANCE_PX;
+  const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_BOUNDARY_CLEARANCE_PX;
   const maxTop = sectionLayout
-    ? Math.max(minTop, sectionLayout.end - EVENT_CARD_SECTION_CLEARANCE_PX - cardHeight)
+    ? Math.max(minTop, sectionLayout.end - EVENT_CARD_BOUNDARY_CLEARANCE_PX - cardHeight)
     : Number.POSITIVE_INFINITY;
   const blockers = [...phaseMarkerLayouts.value.map(phaseMarkerRect), ...extraBlockers];
   const candidates = new Set<number>();
@@ -819,11 +821,11 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
       const sectionLayout = sectionLayoutByKey.value.get(item.sectionKey);
       const desiredTop = item.anchor.y - (PHASE_MARKER_HEIGHT_PX / 2);
       const minTop = Math.max(
-        (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_SECTION_CLEARANCE_PX,
+        (sectionLayout?.bodyTop ?? 0) + PHASE_MARKER_BOUNDARY_CLEARANCE_PX,
         nextChronologicalMarkerTop
       );
       const sectionMaxTop = sectionLayout
-        ? sectionLayout.end - PHASE_MARKER_SECTION_CLEARANCE_PX - PHASE_MARKER_HEIGHT_PX
+        ? sectionLayout.end - PHASE_MARKER_BOUNDARY_CLEARANCE_PX - PHASE_MARKER_HEIGHT_PX
         : canvasHeight.value - PHASE_MARKER_HEIGHT_PX - 8;
       const maxTop = Math.max(minTop, sectionMaxTop);
       const blockers = [...placedMarkerRects];
@@ -1081,7 +1083,7 @@ const baseRailD = computed(() => {
 <template>
   <div
     ref="canvasEl"
-    class="relative w-full py-8 text-default"
+    class="relative w-full py-8 pt-12 border text-default"
   >
     <div class="relative z-20">
       <div
