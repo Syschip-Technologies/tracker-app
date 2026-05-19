@@ -1031,6 +1031,19 @@ const handlePhasePathEnter = (event: MouseEvent, phaseId: string) => {
   onPhaseHover(event, phase);
 };
 
+const phasePathHoverStyle = (phaseId: string) => {
+  if (highlightedPhaseId.value !== phaseId) return { filter: 'none' };
+  const color = phaseDisplayColor(phaseId);
+  return {
+    filter: [
+      'brightness(1.08)',
+      'saturate(1.14)',
+      `drop-shadow(0 0 4px color-mix(in srgb, ${color} 42%, transparent))`,
+      `drop-shadow(0 0 12px color-mix(in srgb, ${color} 22%, transparent))`
+    ].join(' ')
+  };
+};
+
 const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
   if (!items.length) return;
   lightboxItems.value = items;
@@ -1364,8 +1377,8 @@ const baseRailD = computed(() => {
         :fill-opacity="path.render === 'fill' ? (path.fillOpacity ?? 1) : undefined"
         :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
         shape-rendering="geometricPrecision"
-        class="transition-opacity duration-150"
-        :class="highlightedPhaseId && highlightedPhaseId !== path.phaseId ? 'opacity-50' : 'opacity-100'"
+        class="transition-[filter] duration-150"
+        :style="phasePathHoverStyle(path.phaseId)"
       />
       <path
         v-for="path in ribbonModel.hitPaths"
