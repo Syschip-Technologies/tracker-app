@@ -16,7 +16,6 @@ const cardBody = ref<HTMLElement | null>(null);
 const mediaFrame = ref<HTMLElement | null>(null);
 const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
-useFullscreenViewportLock(slideshowOpen);
 const resurfacingContentHidden = ref(false);
 const exportingCard = ref(false);
 let exportFontEmbedCss: string | null = null;
@@ -237,7 +236,11 @@ const renderedMediaItems = computed(() => {
   return primaryMediaItem.value ? [primaryMediaItem.value] : [];
 });
 
-const slideshowActiveItem = computed(() => renderedMediaItems.value[slideshowIndex.value] ?? null);
+const slideshowItems = computed(() => renderedMediaItems.value.map((item) => ({
+  id: item.mediaId,
+  url: item.originalUrl,
+  alt: ''
+})));
 const habitAchievementLabel = computed(() => isHabitMetric.value ? (props.card.snippet || '').trim() : '');
 
 function sentenceCaseLabel(value: string) {
@@ -296,22 +299,6 @@ const openSlideshow = (index: number) => {
   const maxIndex = renderedMediaItems.value.length - 1;
   slideshowIndex.value = Math.min(maxIndex, Math.max(0, index));
   slideshowOpen.value = true;
-};
-
-const closeSlideshow = () => {
-  slideshowOpen.value = false;
-};
-
-const slideshowPrev = () => {
-  const total = renderedMediaItems.value.length;
-  if (total <= 1) return;
-  slideshowIndex.value = (slideshowIndex.value - 1 + total) % total;
-};
-
-const slideshowNext = () => {
-  const total = renderedMediaItems.value.length;
-  if (total <= 1) return;
-  slideshowIndex.value = (slideshowIndex.value + 1) % total;
 };
 
 let visibilityObserver: IntersectionObserver | null = null;
@@ -789,71 +776,13 @@ watch(
       </article>
     </UCard>
 
-    <UModal
+    <AppPhotoSlideshowModal
       v-model:open="slideshowOpen"
-      :close="false"
+      v-model:index="slideshowIndex"
+      :items="slideshowItems"
       title="Resurfacing photos"
       description="Browse the photos shown on this From Your Journey card."
-      fullscreen
-      :ui="{ content: 'fixed inset-0 m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black p-0 shadow-none ring-0 overflow-hidden sm:rounded-none', body: 'h-full p-0 overflow-hidden', header: 'hidden' }"
-    >
-      <template #body>
-        <div class="relative h-full max-h-dvh w-full overflow-hidden bg-black text-white [--slideshow-inset:18px] sm:[--slideshow-inset:22px]">
-          <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
-
-          <div class="absolute inset-[var(--slideshow-inset)] z-20 pointer-events-none flex flex-col">
-            <div class="flex items-start justify-between">
-              <div class="pointer-events-auto flex h-10 items-center rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm">
-                {{ slideshowIndex + 1 }} / {{ renderedMediaItems.length }}
-              </div>
-
-              <button
-                type="button"
-                class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-                aria-label="Close slideshow"
-                @click="closeSlideshow"
-              >
-                <UIcon name="i-lucide-x" class="h-5 w-5" />
-              </button>
-            </div>
-
-            <div class="flex flex-1 items-center justify-between">
-              <button
-                v-if="renderedMediaItems.length > 1"
-                type="button"
-                class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-                aria-label="Previous photo"
-                @click="slideshowPrev"
-              >
-                <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
-              </button>
-              <span v-else />
-
-              <button
-                v-if="renderedMediaItems.length > 1"
-                type="button"
-                class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-                aria-label="Next photo"
-                @click="slideshowNext"
-              >
-                <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-
-          <div class="flex h-full w-full items-center justify-center overflow-hidden px-5 py-14 sm:px-8 sm:py-16">
-            <img
-              v-if="slideshowActiveItem"
-              :src="slideshowActiveItem.originalUrl"
-              alt=""
-              class="max-h-full max-w-full object-contain"
-              loading="eager"
-              decoding="async"
-            >
-          </div>
-        </div>
-      </template>
-    </UModal>
+    />
   </div>
 </template>
 

@@ -126,7 +126,6 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
-useFullscreenViewportLock(slideshowOpen);
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -178,12 +177,11 @@ const panelShellActive = computed(() => panelShellOpen.value || panelLeaving.val
 const footerActivePanel = computed(() => (panelShellOpen.value ? activePanel.value : null));
 const hasStatusSeries = computed(() => enabledStatusSeries.value.length > 0);
 const photoSkeletonCount = computed(() => Math.max(3, Math.min(8, expectedMediaCount.value || 3)));
-const slideshowActiveItem = computed(() => mediaItems.value[slideshowIndex.value] ?? null);
-const slideshowActiveUrl = computed(() => {
-  const item = slideshowActiveItem.value;
-  if (!item) return '';
-  return withCacheVersion(item.originalUrl, item.createdAt);
-});
+const slideshowItems = computed(() => mediaItems.value.map((item) => ({
+  id: item.id,
+  url: withCacheVersion(item.originalUrl, item.createdAt),
+  alt: ''
+})));
 const modalContentClass = computed(() => (
   `w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] !top-[11dvh] !-translate-y-0 !p-0 !overflow-visible !rounded-none border-0 bg-transparent shadow-none ring-0 transition-[width] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] sm:max-w-none ${
     panelShellOpen.value
@@ -1286,24 +1284,6 @@ function openSlideshow(index: number) {
   primeSlideshowAround(slideshowIndex.value);
 }
 
-function closeSlideshow() {
-  slideshowOpen.value = false;
-}
-
-function slideshowPrev() {
-  const total = mediaItems.value.length;
-  if (!total) return;
-  slideshowIndex.value = (slideshowIndex.value - 1 + total) % total;
-  primeSlideshowAround(slideshowIndex.value);
-}
-
-function slideshowNext() {
-  const total = mediaItems.value.length;
-  if (!total) return;
-  slideshowIndex.value = (slideshowIndex.value + 1) % total;
-  primeSlideshowAround(slideshowIndex.value);
-}
-
 const handleClose = () => {
   flushAutosave();
   emit('update:isOpen', false);
@@ -2025,68 +2005,11 @@ onBeforeUnmount(() => {
     </template>
   </UModal>
 
-  <UModal
+  <AppPhotoSlideshowModal
     v-model:open="slideshowOpen"
+    v-model:index="slideshowIndex"
+    :items="slideshowItems"
     title="Photo slideshow"
     description="Review attached photos for the selected day."
-    :close="false"
-    :transition="false"
-    fullscreen
-    :ui="{ overlay: 'z-[90] p-0', content: 'fixed inset-0 z-[95] m-0 h-dvh min-h-dvh max-h-dvh w-auto min-w-0 max-w-none rounded-none border-0 bg-black/95 p-0 shadow-none ring-0 overflow-hidden', header: 'hidden', body: 'h-full p-0 overflow-hidden' }"
-  >
-    <template #content>
-      <div class="relative h-full w-full overflow-hidden bg-black text-white [--slideshow-safe-x:12px] [--slideshow-safe-y:12px] sm:[--slideshow-safe-x:18px] sm:[--slideshow-safe-y:18px]">
-        <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
-
-        <div class="pointer-events-none absolute left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] top-[var(--slideshow-safe-y)] z-20 flex items-start justify-between gap-3">
-          <div class="pointer-events-auto flex h-10 items-center rounded-full border border-white/20 bg-black/35 px-3 text-xs font-medium text-white/90 backdrop-blur-sm">
-            {{ slideshowIndex + 1 }} / {{ mediaItems.length }}
-          </div>
-
-          <button
-            type="button"
-            class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-            aria-label="Close slideshow"
-            @click="closeSlideshow"
-          >
-            <UIcon name="i-lucide-x" class="h-5 w-5" />
-          </button>
-        </div>
-
-        <div
-          v-if="mediaItems.length > 1"
-          class="pointer-events-none absolute inset-y-0 left-[var(--slideshow-safe-x)] right-[var(--slideshow-safe-x)] z-20 flex items-center justify-between"
-        >
-          <button
-            type="button"
-            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-            aria-label="Previous photo"
-            @click="slideshowPrev"
-          >
-            <UIcon name="i-lucide-chevron-left" class="h-5 w-5" />
-          </button>
-
-          <button
-            type="button"
-            class="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-sm hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/70"
-            aria-label="Next photo"
-            @click="slideshowNext"
-          >
-            <UIcon name="i-lucide-chevron-right" class="h-5 w-5" />
-          </button>
-        </div>
-
-        <div class="flex h-full w-full items-center justify-center overflow-hidden">
-          <img
-            v-if="slideshowActiveItem"
-            :src="slideshowActiveUrl"
-            alt=""
-            class="h-full w-full object-contain"
-            loading="eager"
-            decoding="async"
-          >
-        </div>
-      </div>
-    </template>
-  </UModal>
+  />
 </template>
