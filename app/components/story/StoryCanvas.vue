@@ -87,6 +87,18 @@ type EventCardLayout = {
   isDisplaced: boolean;
 };
 
+type PhaseHoverOutlineRecord = {
+  path: StoryRibbonFillPath;
+  maskId: string;
+  occluders: Array<{
+    id: string;
+    d: string;
+    strokeWidth: number;
+    linecap: StoryRibbonFillPath['linecap'];
+    linejoin: StoryRibbonFillPath['linejoin'];
+  }>;
+};
+
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
 
 const props = defineProps<{
@@ -135,6 +147,8 @@ const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
+const PHASE_HOVER_OUTLINE_EXTRA_PX = 6;
+const PHASE_HOVER_OCCLUSION_PAD_PX = 1.25;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -730,7 +744,8 @@ const setEventCardRef = (eventId: string, el: Element | null) => {
   eventCardResizeObserver?.observe(el);
 };
 const markerHoveredPhaseId = ref<string | null>(null);
-const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? props.hoveredPhaseId);
+const pathHoveredPhaseId = ref<string | null>(null);
+const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? pathHoveredPhaseId.value ?? props.hoveredPhaseId);
 const hoveredEventId = ref<string | null>(null);
 const phaseStartAnchorById = computed(() => {
   return new Map(ribbonModel.value.phaseStartAnchors.map((anchor) => [anchor.phaseId, anchor]));
@@ -1008,6 +1023,7 @@ const jumpToSection = (key: string) => {
 const phaseTooltip = ref<{ title: string; range: string; description: string | null; x: number; y: number } | null>(null);
 
 const onPhaseHover = (event: MouseEvent, phase: StoryPhase) => {
+  pathHoveredPhaseId.value = phase.id;
   emit('hover-phase', phase.id);
   const host = canvasEl.value;
   if (!host) return;
@@ -1022,6 +1038,7 @@ const onPhaseHover = (event: MouseEvent, phase: StoryPhase) => {
 };
 
 const clearPhaseHover = () => {
+  pathHoveredPhaseId.value = null;
   emit('hover-phase', null);
   phaseTooltip.value = null;
 };
@@ -1032,15 +1049,49 @@ const handlePhasePathEnter = (event: MouseEvent, phaseId: string) => {
   onPhaseHover(event, phase);
 };
 
-const isPhaseHoverLiftPath = (path: StoryRibbonFillPath) => {
-  if (path.phaseId !== highlightedPhaseId.value) return false;
+const isVisiblePhaseStrokePath = (path: StoryRibbonFillPath) => {
   if (path.phaseId === DEFAULT_TIME_PHASE_ID) return false;
   if (path.id.endsWith('-underpaint')) return false;
   if (path.gradient) return false;
   return path.render === 'stroke';
 };
-const phaseHoverLiftColor = (phaseId: string) => {
-  return `color-mix(in srgb, ${phaseDisplayColor(phaseId)} 86%, white 14%)`;
+const phaseHoverOutlineColor = (phaseId: string) => {
+  return `color-mix(in srgb, ${phaseDisplayColor(phaseId)} 88%, white 12%)`;
+};
+const phaseHoverMaskId = (pathId: string) => {
+  return `story-phase-hover-mask-${pathId.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+};
+const phaseHoverOutlineRecords = computed<PhaseHoverOutlineRecord[]>(() => {
+  const activePhaseId = highlightedPhaseId.value;
+  if (!activePhaseId || activePhaseId === DEFAULT_TIME_PHASE_ID) return [];
+
+  const paths = ribbonModel.value.fillPaths;
+  return paths.flatMap((path, index) => {
+    if (path.phaseId !== activePhaseId || !isVisiblePhaseStrokePath(path)) return [];
+    const occluders = paths
+      .slice(index + 1)
+      .filter(isVisiblePhaseStrokePath)
+      .map((occluder) => ({
+        id: occluder.id,
+        d: occluder.d,
+        strokeWidth: (occluder.strokeWidth ?? ribbonModel.value.bandThickness) + PHASE_HOVER_OUTLINE_EXTRA_PX + PHASE_HOVER_OCCLUSION_PAD_PX,
+        linecap: occluder.linecap,
+        linejoin: occluder.linejoin
+      }));
+
+    return [{
+      path,
+      maskId: phaseHoverMaskId(path.id),
+      occluders
+    }];
+  });
+});
+const phaseHoverOutlineRecordByPathId = computed(() => {
+  return new Map(phaseHoverOutlineRecords.value.map((record) => [record.path.id, record]));
+});
+const phaseHoverOutlineMaskUrl = (pathId: string) => {
+  const record = phaseHoverOutlineRecordByPathId.value.get(pathId);
+  return record ? `url(#${record.maskId})` : undefined;
 };
 
 const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
@@ -1347,6 +1398,34 @@ const baseRailD = computed(() => {
             :stop-opacity="path.gradient!.endOpacity"
           />
         </linearGradient>
+        <mask
+          v-for="record in phaseHoverOutlineRecords"
+          :id="record.maskId"
+          :key="record.maskId"
+          maskUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          :width="Math.max(canvasWidth, 1)"
+          :height="Math.max(ribbonSvgHeight, 1)"
+        >
+          <rect
+            x="0"
+            y="0"
+            :width="Math.max(canvasWidth, 1)"
+            :height="Math.max(ribbonSvgHeight, 1)"
+            fill="white"
+          />
+          <path
+            v-for="occluder in record.occluders"
+            :key="occluder.id"
+            :d="occluder.d"
+            fill="none"
+            stroke="black"
+            :stroke-width="occluder.strokeWidth"
+            :stroke-linecap="occluder.linecap ?? 'round'"
+            :stroke-linejoin="occluder.linejoin ?? 'round'"
+          />
+        </mask>
       </defs>
       <path
         v-if="baseRailD"
@@ -1369,6 +1448,18 @@ const baseRailD = computed(() => {
         :key="path.id"
       >
         <path
+          v-if="phaseHoverOutlineMaskUrl(path.id)"
+          :d="path.d"
+          fill="none"
+          :stroke="phaseHoverOutlineColor(path.phaseId)"
+          :stroke-width="(path.strokeWidth ?? ribbonModel.bandThickness) + PHASE_HOVER_OUTLINE_EXTRA_PX"
+          :stroke-linecap="path.linecap ?? 'round'"
+          :stroke-linejoin="path.linejoin ?? 'round'"
+          stroke-opacity="0.42"
+          :mask="phaseHoverOutlineMaskUrl(path.id)"
+          shape-rendering="geometricPrecision"
+        />
+        <path
           :d="path.d"
           :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
           :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
@@ -1380,14 +1471,14 @@ const baseRailD = computed(() => {
           shape-rendering="geometricPrecision"
         />
         <path
-          v-if="isPhaseHoverLiftPath(path)"
+          v-if="phaseHoverOutlineMaskUrl(path.id)"
           :d="path.d"
           fill="none"
-          :stroke="phaseHoverLiftColor(path.phaseId)"
+          :stroke="phaseHoverOutlineColor(path.phaseId)"
           :stroke-width="path.strokeWidth ?? ribbonModel.bandThickness"
           :stroke-linecap="path.linecap ?? 'round'"
           :stroke-linejoin="path.linejoin ?? 'round'"
-          stroke-opacity="0.44"
+          stroke-opacity="0.2"
           shape-rendering="geometricPrecision"
         />
       </template>
