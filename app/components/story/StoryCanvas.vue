@@ -12,6 +12,7 @@ import { parseDateKeyToUTC } from '~~/lib/domain/storyLayout';
 import {
   buildStoryRibbonModel,
   type StoryRibbonDateAnchor,
+  type StoryRibbonFillPath,
   type StoryRibbonPhaseStartAnchor,
   type StoryRibbonVisibleDateRange
 } from '~~/lib/domain/storySpineRouting';
@@ -1031,17 +1032,15 @@ const handlePhasePathEnter = (event: MouseEvent, phaseId: string) => {
   onPhaseHover(event, phase);
 };
 
-const phasePathHoverStyle = (phaseId: string) => {
-  if (highlightedPhaseId.value !== phaseId) return { filter: 'none' };
-  const color = phaseDisplayColor(phaseId);
-  return {
-    filter: [
-      'brightness(1.08)',
-      'saturate(1.14)',
-      `drop-shadow(0 0 4px color-mix(in srgb, ${color} 42%, transparent))`,
-      `drop-shadow(0 0 12px color-mix(in srgb, ${color} 22%, transparent))`
-    ].join(' ')
-  };
+const isPhaseHoverLiftPath = (path: StoryRibbonFillPath) => {
+  if (path.phaseId !== highlightedPhaseId.value) return false;
+  if (path.phaseId === DEFAULT_TIME_PHASE_ID) return false;
+  if (path.id.endsWith('-underpaint')) return false;
+  if (path.gradient) return false;
+  return path.render === 'stroke';
+};
+const phaseHoverLiftColor = (phaseId: string) => {
+  return `color-mix(in srgb, ${phaseDisplayColor(phaseId)} 86%, white 14%)`;
 };
 
 const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
@@ -1365,21 +1364,33 @@ const baseRailD = computed(() => {
         stroke-linecap="butt"
         stroke-width="1"
       />
-      <path
+      <template
         v-for="path in ribbonModel.fillPaths"
         :key="path.id"
-        :d="path.d"
-        :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
-        :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
-        :stroke-width="path.render === 'stroke' ? (path.strokeWidth ?? ribbonModel.bandThickness) : undefined"
-        :stroke-linecap="path.render === 'stroke' ? (path.linecap ?? 'round') : undefined"
-        :stroke-linejoin="path.render === 'stroke' ? (path.linejoin ?? 'round') : undefined"
-        :fill-opacity="path.render === 'fill' ? (path.fillOpacity ?? 1) : undefined"
-        :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
-        shape-rendering="geometricPrecision"
-        class="transition-[filter] duration-150"
-        :style="phasePathHoverStyle(path.phaseId)"
-      />
+      >
+        <path
+          :d="path.d"
+          :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
+          :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
+          :stroke-width="path.render === 'stroke' ? (path.strokeWidth ?? ribbonModel.bandThickness) : undefined"
+          :stroke-linecap="path.render === 'stroke' ? (path.linecap ?? 'round') : undefined"
+          :stroke-linejoin="path.render === 'stroke' ? (path.linejoin ?? 'round') : undefined"
+          :fill-opacity="path.render === 'fill' ? (path.fillOpacity ?? 1) : undefined"
+          :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
+          shape-rendering="geometricPrecision"
+        />
+        <path
+          v-if="isPhaseHoverLiftPath(path)"
+          :d="path.d"
+          fill="none"
+          :stroke="phaseHoverLiftColor(path.phaseId)"
+          :stroke-width="path.strokeWidth ?? ribbonModel.bandThickness"
+          :stroke-linecap="path.linecap ?? 'round'"
+          :stroke-linejoin="path.linejoin ?? 'round'"
+          stroke-opacity="0.44"
+          shape-rendering="geometricPrecision"
+        />
+      </template>
       <path
         v-for="path in ribbonModel.hitPaths"
         :key="path.id"
