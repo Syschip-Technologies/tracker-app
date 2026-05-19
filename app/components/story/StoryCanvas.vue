@@ -82,6 +82,7 @@ type EventCardLayout = {
   targetY: number;
   cardCenterY: number;
   connectorPath: string;
+  connectorEndX: number;
   isDisplaced: boolean;
 };
 
@@ -131,6 +132,7 @@ const PHASE_MARKER_SECTION_CLEARANCE_PX = 18;
 const PHASE_MARKER_BOUNDARY_CLEARANCE_PX = 0;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
+const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
 const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
@@ -250,7 +252,7 @@ const eventConnectorTrianglePath = (layout: EventCardLayout) => {
   const width = spineTargetRingOuterRadiusPx.value * 2.25;
   const height = spineTargetRingOuterRadiusPx.value * 2.1;
   return roundedConnectorTrianglePath({
-    tipX: centerlineX.value,
+    tipX: layout.connectorEndX,
     cy: layout.targetY,
     width,
     height,
@@ -677,8 +679,14 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const cardTop = eventCardTopPx(entry, cardLeft, cardWidth, targetY, placedEventRects);
       const cardCenterY = cardTop + (cardHeight / 2);
       const cardEdgeX = side === 'left' ? cardLeft + cardWidth : cardLeft;
+      const connectorEndX = centerlineX.value + (
+        (side === 'left' ? -1 : 1) * (spineTargetRingRadiusPx.value + EVENT_CONNECTOR_ARROW_GAP_PX)
+      );
+      const connectorLineEndX = connectorEndX + (
+        (side === 'left' ? -1 : 1) * (spineTargetRingOuterRadiusPx.value * 2.25)
+      );
       const connectorPath = connectorPathToTarget({
-        targetX: centerlineX.value,
+        targetX: connectorLineEndX,
         targetY,
         cardEdgeX,
         cardMidY: cardCenterY,
@@ -703,6 +711,7 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
         targetY,
         cardCenterY,
         connectorPath,
+        connectorEndX,
         isDisplaced: Math.abs(cardCenterY - targetY) > 4
       };
     });
@@ -849,9 +858,8 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
         const cardMidY = cardTop + (PHASE_MARKER_HEIGHT_PX / 2);
         const phaseSideSign = phaseSide === 'left' ? -1 : 1;
         const ribbonContactX = item.anchor.connectorTargetX + (phaseSideSign * (ribbonModel.value.bandThickness / 2));
-        const ringOffsetSign = phaseSideSign;
-        const targetX = ribbonContactX + (ringOffsetSign * spineTargetRingOuterRadiusPx.value);
-        const connectorEndX = targetX + (ringOffsetSign * spineTargetRingOuterRadiusPx.value);
+        const targetX = ribbonContactX;
+        const connectorEndX = ribbonContactX;
         const targetY = item.anchor.connectorTargetY;
         const connectorPath = connectorPathToTarget({
           targetX: connectorEndX,
@@ -1083,7 +1091,7 @@ const baseRailD = computed(() => {
 <template>
   <div
     ref="canvasEl"
-    class="relative w-full py-8 pt-12 border text-default"
+    class="relative w-full my-6 text-default"
   >
     <div class="relative z-20">
       <div
@@ -1131,7 +1139,7 @@ const baseRailD = computed(() => {
       <svg class="absolute inset-0 h-full w-full overflow-visible">
         <template v-for="layout in eventCardLayouts" :key="`event-spine-ring-${layout.entry.event.id}`">
           <path
-            v-if="layout.isDisplaced || hoveredEventId === layout.entry.event.id"
+            v-if="hoveredEventId === layout.entry.event.id"
             :d="layout.connectorPath"
             fill="none"
             stroke-width="1.5"
@@ -1241,7 +1249,7 @@ const baseRailD = computed(() => {
 
     <div class="pointer-events-none absolute left-0 right-0 z-30" :style="canvasCoordinatePlaneStyle">
       <svg class="absolute inset-0 h-full w-full overflow-visible">
-        <template v-for="marker in phaseMarkerLayouts.filter((item) => item.isConnected)" :key="`phase-start-path-${marker.phase.id}`">
+        <template v-for="marker in phaseMarkerLayouts.filter((item) => item.isConnected && highlightedPhaseId === item.phase.id)" :key="`phase-start-path-${marker.phase.id}`">
           <path
             fill="none"
             stroke-width="1.5"
