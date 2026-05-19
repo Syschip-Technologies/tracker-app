@@ -109,7 +109,7 @@ const emit = defineEmits<{
 const EVENT_ROW_HEIGHT = 248;
 const EVENT_ROW_PADDING_Y = 24;
 const MARKER_ROW_HEIGHT = 92;
-const SECTION_HEADER_HEIGHT = 60;
+const SECTION_HEADER_HEIGHT = 0;
 const CANVAS_CONTENT_TOP_PX = 32;
 const ROW_GAP = 32;
 const SECTION_GAP = 30;
@@ -117,8 +117,6 @@ const SECTION_BODY_EDGE_INSET = 18;
 const MIN_SECTION_BODY_HEIGHT = 168;
 const MIN_SECTION_ANCHOR_SPAN = 14;
 const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
-const SECTION_RAIL_WIDTH_PX = 84;
-const SECTION_RAIL_GAP_PX = 12;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
 const CARD_SPINE_MIN_GAP_PX = 42;
 const PHASE_MARKER_WIDTH_PX = 210;
@@ -468,7 +466,7 @@ const canvasWidth = ref(1280);
 const canvasPaddingLeftPx = ref(0);
 const canvasPaddingRightPx = ref(0);
 const leftRailInsetPx = computed(() => 4);
-const storyFieldLeftPx = computed(() => leftRailInsetPx.value + SECTION_RAIL_WIDTH_PX + SECTION_RAIL_GAP_PX);
+const storyFieldLeftPx = computed(() => leftRailInsetPx.value);
 const storyFieldRightPx = computed(() => Math.max(storyFieldLeftPx.value, canvasWidth.value - STORY_FIELD_RIGHT_INSET_PX));
 const storyFieldWidthPx = computed(() => Math.max(1, storyFieldRightPx.value - storyFieldLeftPx.value));
 const centerlineX = computed(() => Math.round(storyFieldLeftPx.value + (storyFieldWidthPx.value / 2)));
@@ -637,6 +635,7 @@ const eventCardTopPx = (
 
   let bestTop = Math.round(clampNumber(desiredTop, minTop, maxTop));
   let bestScore = Number.POSITIVE_INFINITY;
+  const topConstrained = desiredTop < minTop;
   [...candidates].forEach((candidateTop) => {
     const rect = {
       left: cardLeft,
@@ -646,7 +645,8 @@ const eventCardTopPx = (
     };
     const overlapArea = blockers.reduce((sum, blocker) => sum + rectOverlapArea(rect, blocker), 0);
     const displacement = Math.abs(candidateTop - desiredTop);
-    const score = (overlapArea * 1_000) + displacement;
+    const score = (overlapArea * 100_000)
+      + (topConstrained ? candidateTop : displacement);
     if (score < bestScore) {
       bestScore = score;
       bestTop = candidateTop;
@@ -752,6 +752,7 @@ const phaseMarkerCandidateTops = (args: {
     add(blocker.bottom + PHASE_MARKER_CLEARANCE_PX);
   });
 
+  if (args.desiredTop < args.minTop) return [...values].sort((left, right) => left - right);
   return [...values].sort((left, right) => Math.abs(left - args.desiredTop) - Math.abs(right - args.desiredTop));
 };
 const phaseConnectorSide = (anchor: StoryRibbonPhaseStartAnchor): 'left' | 'right' => {
@@ -1090,14 +1091,6 @@ const baseRailD = computed(() => {
         class="relative"
         :style="{ marginBottom: `${layoutIndex === sectionLayouts.length - 1 ? 0 : SECTION_GAP}px` }"
       >
-        <div class="relative z-40 flex h-[60px] w-full items-center gap-3 px-2">
-          <div class="flex shrink-0 items-center" :style="{ width: `${SECTION_RAIL_WIDTH_PX}px` }">
-            <div class="min-w-0">
-              <div class="text-[1.05rem] font-semibold tracking-[-0.02em] text-default">{{ layout.section.label }}</div>
-            </div>
-          </div>
-        </div>
-
         <div
           class="flow-root"
           :style="{ height: `${layout.bodyHeight}px` }"
@@ -1126,8 +1119,7 @@ const baseRailD = computed(() => {
           </div>
 
           <div v-if="layout.rows.length === 0" class="py-2 text-center">
-            <div class="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted/75">{{ layout.section.label }}</div>
-            <div class="mt-1 text-sm text-muted/80">No memories in this section yet.</div>
+            <div class="text-sm text-muted/80">No memories in this section yet.</div>
           </div>
         </div>
       </div>
