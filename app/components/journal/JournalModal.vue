@@ -1899,8 +1899,7 @@ onBeforeUnmount(() => {
                                       <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
                                     </button>
                                   </div>
-                                  <div class="my-2 h-px bg-[color:var(--ui-border)]" />
-                                  <div class="flex justify-start px-1 py-1.5">
+                                  <div class="mt-2 flex justify-start border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
                                     <UButton
                                       color="primary"
                                       variant="soft"
@@ -2032,8 +2031,7 @@ onBeforeUnmount(() => {
                                   <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">Add “{{ normalizedTagSearch }}”</span>
                                 </button>
                               </div>
-                              <div class="my-2 h-px bg-[color:var(--ui-border)]" />
-                              <div class="flex justify-start px-1 py-1.5">
+                              <div class="mt-2 flex justify-start border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
                                 <UButton
                                   color="primary"
                                   variant="soft"
