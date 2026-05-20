@@ -1962,22 +1962,16 @@ export function buildStoryRibbonModel(params: {
       const visibleRange = visibleRangeById.get(slice.rangeId);
       const interval = phaseIntervalById.get(phaseId);
       const buttStart = Boolean(
-        (previousSlice && (entersAtTop || movesAtTop))
-        || (
         !previousSlice
         && visibleRange
         && visibleRange.collapsedNewerNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
-        )
       );
       const buttEnd = Boolean(
-        (nextSlice && (exitsAtBottom || movesAtBottom))
-        || (
         !nextSlice
         && visibleRange
         && visibleRange.collapsedOlderNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
-        )
       );
       let extendedPoints = points;
       if (visibleRange && buttStart) {
