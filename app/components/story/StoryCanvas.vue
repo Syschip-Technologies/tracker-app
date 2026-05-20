@@ -1044,9 +1044,6 @@ const isVisiblePhaseStrokePath = (path: StoryRibbonFillPath) => {
 const isPhaseHoverLiftPath = (path: StoryRibbonFillPath) => {
   return path.phaseId === highlightedPhaseId.value && isVisiblePhaseStrokePath(path);
 };
-const phaseHoverLiftColor = (phaseId: string) => {
-  return `color-mix(in srgb, ${phaseDisplayColor(phaseId)} 58%, var(--story-phase-hover-wash) 42%)`;
-};
 
 const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
   if (!items.length) return;
@@ -1374,6 +1371,17 @@ const baseRailD = computed(() => {
         :key="path.id"
       >
         <path
+          v-if="isPhaseHoverLiftPath(path)"
+          :d="path.d"
+          fill="none"
+          stroke="var(--story-phase-hover-outline)"
+          :stroke-width="(path.strokeWidth ?? ribbonModel.bandThickness) + 3"
+          :stroke-linecap="path.linecap ?? 'round'"
+          :stroke-linejoin="path.linejoin ?? 'round'"
+          stroke-opacity="var(--story-phase-hover-outline-opacity)"
+          shape-rendering="geometricPrecision"
+        />
+        <path
           :d="path.d"
           :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
           :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
@@ -1386,17 +1394,6 @@ const baseRailD = computed(() => {
           shape-rendering="geometricPrecision"
           @mouseenter="path.phaseId !== DEFAULT_TIME_PHASE_ID && handlePhasePathEnter($event, path.phaseId)"
           @mouseleave="path.phaseId !== DEFAULT_TIME_PHASE_ID && clearPhaseHover()"
-        />
-        <path
-          v-if="isPhaseHoverLiftPath(path)"
-          :d="path.d"
-          fill="none"
-          :stroke="phaseHoverLiftColor(path.phaseId)"
-          :stroke-width="path.strokeWidth ?? ribbonModel.bandThickness"
-          :stroke-linecap="path.linecap ?? 'round'"
-          :stroke-linejoin="path.linejoin ?? 'round'"
-          stroke-opacity="0.72"
-          shape-rendering="geometricPrecision"
         />
       </template>
       <path
