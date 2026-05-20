@@ -1194,6 +1194,15 @@ function boundaryTransitionHalfPx(newerSlice: RibbonSlice, olderSlice: RibbonSli
   );
 }
 
+function boundarySharedPhaseIds(newerSlice: RibbonSlice, olderSlice: RibbonSlice) {
+  return newerSlice.orderIds.filter((phaseId) => olderSlice.orderIds.includes(phaseId));
+}
+
+function boundaryAnchorOffset(orderIds: string[], sharedPhaseIds: string[]) {
+  const anchorPhaseId = sharedPhaseIds[sharedPhaseIds.length - 1];
+  return anchorPhaseId ? laneOffset(orderIds, anchorPhaseId) : 0;
+}
+
 function appendCenterlinePoint(points: RibbonCenterlinePoint[], point: RibbonCenterlinePoint) {
   const previous = points[points.length - 1];
   if (
@@ -1929,11 +1938,30 @@ export function buildStoryRibbonModel(params: {
       const movesAtTop = previousOffset != null && Math.abs(previousOffset - baseOffset) > 0.01;
       const movesAtBottom = nextOffset != null && Math.abs(nextOffset - baseOffset) > 0.01;
 
-      let topTrim = previousSlice && (entersAtTop || movesAtTop)
-        ? Math.max(0, boundaryTransitionHalfPx(previousSlice, slice) - OVERLAY_SEAM_OVERLAP_PX)
+      const topSharedPhaseIds = previousSlice ? boundarySharedPhaseIds(previousSlice, slice) : [];
+      const topAnchorOffset = previousSlice ? boundaryAnchorOffset(previousSlice.orderIds, topSharedPhaseIds) : null;
+      const topHasTransitionPill = Boolean(
+        previousSlice
+        && (
+          movesAtTop
+          || (entersAtTop && topAnchorOffset != null && Math.abs(topAnchorOffset - baseOffset) > 0.01)
+        )
+      );
+      const bottomSharedPhaseIds = nextSlice ? boundarySharedPhaseIds(slice, nextSlice) : [];
+      const bottomAnchorOffset = nextSlice ? boundaryAnchorOffset(nextSlice.orderIds, bottomSharedPhaseIds) : null;
+      const bottomHasTransitionPill = Boolean(
+        nextSlice
+        && (
+          movesAtBottom
+          || (exitsAtBottom && bottomAnchorOffset != null && Math.abs(baseOffset - bottomAnchorOffset) > 0.01)
+        )
+      );
+
+      let topTrim = topHasTransitionPill && previousSlice
+        ? Math.max(0, boundaryTransitionHalfPx(previousSlice, slice) + OVERLAY_SEAM_OVERLAP_PX)
         : 0;
-      let bottomTrim = nextSlice && (exitsAtBottom || movesAtBottom)
-        ? Math.max(0, boundaryTransitionHalfPx(slice, nextSlice) - OVERLAY_SEAM_OVERLAP_PX)
+      let bottomTrim = bottomHasTransitionPill && nextSlice
+        ? Math.max(0, boundaryTransitionHalfPx(slice, nextSlice) + OVERLAY_SEAM_OVERLAP_PX)
         : 0;
 
       const sliceHeight = Math.max(0, slice.endY - slice.startY);
@@ -1962,16 +1990,22 @@ export function buildStoryRibbonModel(params: {
       const visibleRange = visibleRangeById.get(slice.rangeId);
       const interval = phaseIntervalById.get(phaseId);
       const buttStart = Boolean(
+        topHasTransitionPill
+        || (
         !previousSlice
         && visibleRange
         && visibleRange.collapsedNewerNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
+        )
       );
       const buttEnd = Boolean(
+        bottomHasTransitionPill
+        || (
         !nextSlice
         && visibleRange
         && visibleRange.collapsedOlderNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
+        )
       );
       let extendedPoints = points;
       if (visibleRange && buttStart) {
