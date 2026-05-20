@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { DayEntry } from '../../../lib/domain/appData';
-import type { JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
+import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
+  cloneJournalStatusSeries,
+  cloneJournalTags,
   findJournalStatusOption,
   getEnabledJournalStatusSeries,
   mergeJournalDayMetadata,
@@ -45,7 +47,8 @@ const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
-const { journalStatusSeries, journalTags, setJournalTags, persistNow } = useUserPreferences();
+const { journalStatusSeries, journalTags, setJournalStatusSeries, setJournalTags, persistNow } = useUserPreferences();
+const { removeMetadataReferences } = useJournalData();
 
 type DayMediaItem = {
   id: string;
@@ -165,12 +168,12 @@ const hasExactTagMatch = computed(() => {
     || normalizeTagId(tag.id) === normalizedId
   ));
 });
+const filteredTagMenuItems = computed(() => {
+  const search = normalizedTagSearch.value;
+  if (!search) return tagMenuItems.value;
+  return tagMenuItems.value.filter((tag) => normalizeTagLabel(tag.label).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+});
 const canCreateTagFromSearch = computed(() => normalizedTagSearch.value.length > 0 && !hasExactTagMatch.value);
-const tagCreateItemConfig = computed(() => (
-  canCreateTagFromSearch.value
-    ? { when: 'always' as const, position: 'bottom' as const }
-    : false
-));
 const panelShellOpen = ref(false);
 const panelLeaving = ref(false);
 const panelShellActive = computed(() => panelShellOpen.value || panelLeaving.value);
@@ -570,20 +573,6 @@ const createOrSelectTagFromSearch = async (searchValue = tagSearch.value) => {
   return true;
 };
 
-const handleTagCreate = async (value: string) => {
-  await createOrSelectTagFromSearch(value);
-  tagPickerOpen.value = false;
-  tagSearch.value = '';
-};
-
-const handleTagIdsChange = (value: unknown) => {
-  tagIds.value = Array.isArray(value)
-    ? value.map((item) => String(item)).filter(Boolean)
-    : [];
-  tagPickerOpen.value = false;
-  tagSearch.value = '';
-};
-
 const open = computed({
   get: () => props.isOpen,
   set: (value) => emit('update:isOpen', value)
@@ -601,30 +590,309 @@ const dateInfo = computed(() => {
 });
 
 const STATUS_NONE_VALUE = '__journal-status-none__';
+const INLINE_STATUS_MAX_OPTIONS = 8;
 
-const statusOptionsForSeries = (series: JournalStatusSeries) => {
-  const hasSelection = Boolean(statusSelections.value[series.id]);
-  return [
-  ...series.options.map((option) => ({
-    label: option.label,
-    value: option.id,
-    swatch: option.swatch
-  })),
-    ...(hasSelection ? [
-      { type: 'separator' as const },
-      { label: 'None', value: STATUS_NONE_VALUE }
-    ] : [])
-  ];
+type InlineDeleteTarget =
+  | { kind: 'status'; seriesId: string; optionId: string; label: string }
+  | { kind: 'tag'; tagId: string; label: string };
+
+const statusPickerOpenSeriesId = ref<string | null>(null);
+const statusEditSeriesId = ref<string | null>(null);
+const statusSeriesDraft = ref<JournalStatusSeries | null>(null);
+const tagEditMode = ref(false);
+const tagDraft = ref<JournalTag[]>([]);
+const inlineEditorError = ref<string | null>(null);
+const inlineEditorSaving = ref(false);
+const deletedStatusOptions = ref<Array<{ seriesId: string; optionId: string }>>([]);
+const deletedTagIds = ref<string[]>([]);
+const pendingMetadataDelete = ref<InlineDeleteTarget | null>(null);
+const draftDrag = ref<{ kind: 'status' | 'tag'; index: number } | null>(null);
+
+const makeInlineId = (prefix: string) => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`.slice(0, 48);
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.round(Math.random() * 1000)}`.slice(0, 48);
 };
 
-const statusItemSwatch = (item: unknown): JournalSwatch | undefined => {
-  if (!item || typeof item !== 'object' || !('swatch' in item)) return undefined;
-  return (item as { swatch?: JournalSwatch }).swatch;
+const normalizeInlineLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+
+const uniqueLabel = (base: string, existingLabels: string[]) => {
+  const existing = new Set(existingLabels.map((label) => normalizeInlineLabel(label).toLocaleLowerCase()).filter(Boolean));
+  let index = existingLabels.length + 1;
+  let candidate = `${base} ${index}`;
+  while (existing.has(candidate.toLocaleLowerCase())) {
+    index += 1;
+    candidate = `${base} ${index}`;
+  }
+  return candidate;
 };
 
-const isStatusSeparator = (item: unknown): item is { type: 'separator' } => {
-  if (!item || typeof item !== 'object' || !('type' in item)) return false;
-  return (item as { type?: unknown }).type === 'separator';
+const autoSwatchForItems = (items: Array<Pick<JournalTag, 'id' | 'swatch'>>, seed: string): JournalSwatch =>
+  pickAutoJournalTagSwatch(items, seed);
+
+const resetInlineStatusEdit = () => {
+  statusEditSeriesId.value = null;
+  statusSeriesDraft.value = null;
+  inlineEditorError.value = null;
+  deletedStatusOptions.value = [];
+  draftDrag.value = null;
+};
+
+const resetInlineTagEdit = () => {
+  tagEditMode.value = false;
+  tagDraft.value = [];
+  inlineEditorError.value = null;
+  deletedTagIds.value = [];
+  draftDrag.value = null;
+};
+
+const setStatusPickerOpen = (seriesId: string, value: boolean) => {
+  statusPickerOpenSeriesId.value = value ? seriesId : null;
+  if (!value && statusEditSeriesId.value === seriesId) {
+    resetInlineStatusEdit();
+  }
+};
+
+const setTagPickerOpen = (value: boolean) => {
+  tagPickerOpen.value = value;
+  if (!value) {
+    tagSearch.value = '';
+    resetInlineTagEdit();
+  }
+};
+
+const beginStatusEdit = (series: JournalStatusSeries) => {
+  statusEditSeriesId.value = series.id;
+  statusSeriesDraft.value = cloneJournalStatusSeries([series])[0] ?? null;
+  inlineEditorError.value = null;
+  deletedStatusOptions.value = [];
+};
+
+const beginTagEdit = () => {
+  tagEditMode.value = true;
+  tagDraft.value = cloneJournalTags(journalTags.value);
+  inlineEditorError.value = null;
+  deletedTagIds.value = [];
+};
+
+const addStatusDraftOption = () => {
+  const draft = statusSeriesDraft.value;
+  if (!draft) return;
+  if (draft.options.length >= INLINE_STATUS_MAX_OPTIONS) {
+    inlineEditorError.value = `A status group can have at most ${INLINE_STATUS_MAX_OPTIONS} options.`;
+    return;
+  }
+  const label = uniqueLabel('Status', draft.options.map((option) => option.label));
+  const option: JournalStatusOption = {
+    id: makeInlineId('option'),
+    label,
+    swatch: autoSwatchForItems(draft.options, label),
+    sortOrder: draft.options.length
+  };
+  draft.options = [...draft.options, option];
+  inlineEditorError.value = null;
+};
+
+const addTagDraft = () => {
+  const label = uniqueLabel('Tag', tagDraft.value.map((tag) => tag.label));
+  const tag: JournalTag = {
+    id: makeInlineId('tag'),
+    label,
+    swatch: autoSwatchForItems(tagDraft.value, label),
+    enabled: true,
+    sortOrder: tagDraft.value.length
+  };
+  tagDraft.value = [...tagDraft.value, tag];
+  inlineEditorError.value = null;
+};
+
+const requestDeleteStatusOption = (option: JournalStatusOption) => {
+  const draft = statusSeriesDraft.value;
+  if (!draft) return;
+  if (draft.options.length <= 2) {
+    inlineEditorError.value = 'A status group needs at least two options.';
+    return;
+  }
+  pendingMetadataDelete.value = {
+    kind: 'status',
+    seriesId: draft.id,
+    optionId: option.id,
+    label: option.label
+  };
+};
+
+const requestDeleteTag = (tag: JournalTag) => {
+  pendingMetadataDelete.value = {
+    kind: 'tag',
+    tagId: tag.id,
+    label: tag.label
+  };
+};
+
+const confirmDeleteMetadata = () => {
+  const target = pendingMetadataDelete.value;
+  if (!target) return;
+
+  if (target.kind === 'status' && statusSeriesDraft.value?.id === target.seriesId) {
+    statusSeriesDraft.value.options = statusSeriesDraft.value.options.filter((option) => option.id !== target.optionId);
+    if (!deletedStatusOptions.value.some((item) => item.seriesId === target.seriesId && item.optionId === target.optionId)) {
+      deletedStatusOptions.value = [...deletedStatusOptions.value, { seriesId: target.seriesId, optionId: target.optionId }];
+    }
+  }
+
+  if (target.kind === 'tag') {
+    tagDraft.value = tagDraft.value.filter((tag) => tag.id !== target.tagId);
+    if (!deletedTagIds.value.includes(target.tagId)) {
+      deletedTagIds.value = [...deletedTagIds.value, target.tagId];
+    }
+  }
+
+  pendingMetadataDelete.value = null;
+  inlineEditorError.value = null;
+};
+
+const startDraftDrag = (kind: 'status' | 'tag', index: number, event: DragEvent) => {
+  draftDrag.value = { kind, index };
+  event.dataTransfer?.setData('text/plain', `${kind}:${index}`);
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+  }
+};
+
+const reorderList = <T,>(items: T[], from: number, to: number) => {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items;
+  const next = items.slice();
+  const [moved] = next.splice(from, 1);
+  if (!moved) return items;
+  next.splice(to, 0, moved);
+  return next;
+};
+
+const dropDraftItem = (kind: 'status' | 'tag', to: number) => {
+  const drag = draftDrag.value;
+  draftDrag.value = null;
+  if (!drag || drag.kind !== kind) return;
+
+  if (kind === 'status' && statusSeriesDraft.value) {
+    statusSeriesDraft.value.options = reorderList(statusSeriesDraft.value.options, drag.index, to)
+      .map((option, index) => ({ ...option, sortOrder: index }));
+  }
+
+  if (kind === 'tag') {
+    tagDraft.value = reorderList(tagDraft.value, drag.index, to)
+      .map((tag, index) => ({ ...tag, sortOrder: index }));
+  }
+};
+
+const validateStatusDraft = () => {
+  const draft = statusSeriesDraft.value;
+  if (!draft) throw new Error('No status group is being edited.');
+  const labels = new Set<string>();
+  const options = draft.options.map((option, index) => {
+    const label = normalizeInlineLabel(option.label);
+    if (!label) throw new Error('Every status needs a name.');
+    const key = label.toLocaleLowerCase();
+    if (labels.has(key)) throw new Error(`Duplicate status name: ${label}.`);
+    labels.add(key);
+    return { ...option, label, sortOrder: index };
+  });
+  if (options.length < 2) throw new Error('A status group needs at least two options.');
+  return { ...draft, options };
+};
+
+const validateTagDraft = () => {
+  const labels = new Set<string>();
+  return tagDraft.value.map((tag, index) => {
+    const label = normalizeInlineLabel(tag.label);
+    if (!label) throw new Error('Every tag needs a name.');
+    const key = label.toLocaleLowerCase();
+    if (labels.has(key)) throw new Error(`Duplicate tag name: ${label}.`);
+    labels.add(key);
+    return { ...tag, label, enabled: true, sortOrder: index };
+  });
+};
+
+const applyDeletedMetadataToCurrentDraft = (payload: {
+  statusOptions?: Array<{ seriesId: string; optionId: string }>;
+  tagIds?: string[];
+}) => {
+  const statusOptions = payload.statusOptions ?? [];
+  if (statusOptions.length > 0) {
+    let nextSelections = { ...statusSelections.value };
+    for (const item of statusOptions) {
+      if (nextSelections[item.seriesId] === item.optionId) {
+        const { [item.seriesId]: _removed, ...rest } = nextSelections;
+        nextSelections = rest;
+      }
+    }
+    statusSelections.value = nextSelections;
+  }
+
+  const tagIdsToRemove = new Set(payload.tagIds ?? []);
+  if (tagIdsToRemove.size > 0) {
+    tagIds.value = tagIds.value.filter((tagId) => !tagIdsToRemove.has(tagId));
+  }
+};
+
+const cleanupDeletedMetadata = async (payload: {
+  statusOptions?: Array<{ seriesId: string; optionId: string }>;
+  tagIds?: string[];
+}) => {
+  const statusOptions = payload.statusOptions ?? [];
+  const tags = payload.tagIds ?? [];
+  if (statusOptions.length === 0 && tags.length === 0) return;
+
+  await $fetch('/api/journal/metadata-cleanup', {
+    method: 'POST',
+    body: { statusOptions, tagIds: tags }
+  });
+  removeMetadataReferences({ statusOptions, tagIds: tags });
+  applyDeletedMetadataToCurrentDraft({ statusOptions, tagIds: tags });
+};
+
+const saveStatusEditor = async () => {
+  inlineEditorError.value = null;
+  inlineEditorSaving.value = true;
+  try {
+    const nextSeries = validateStatusDraft();
+    const cleanupPayload = { statusOptions: deletedStatusOptions.value };
+    await cleanupDeletedMetadata(cleanupPayload);
+    setJournalStatusSeries(journalStatusSeries.value.map((series) => (
+      series.id === nextSeries.id ? nextSeries : series
+    )));
+    await persistNow();
+    setStatusPickerOpen(nextSeries.id, false);
+  } catch (error) {
+    inlineEditorError.value = error instanceof Error ? error.message : 'Could not save statuses.';
+  } finally {
+    inlineEditorSaving.value = false;
+  }
+};
+
+const saveTagEditor = async () => {
+  inlineEditorError.value = null;
+  inlineEditorSaving.value = true;
+  try {
+    const nextTags = validateTagDraft();
+    const cleanupPayload = { tagIds: deletedTagIds.value };
+    await cleanupDeletedMetadata(cleanupPayload);
+    setJournalTags(nextTags);
+    await persistNow();
+    setTagPickerOpen(false);
+  } catch (error) {
+    inlineEditorError.value = error instanceof Error ? error.message : 'Could not save tags.';
+  } finally {
+    inlineEditorSaving.value = false;
+  }
+};
+
+const toggleTagSelection = (tagId: string) => {
+  if (tagIds.value.includes(tagId)) {
+    tagIds.value = tagIds.value.filter((value) => value !== tagId);
+    return;
+  }
+  tagIds.value = [...tagIds.value, tagId];
 };
 
 function mediaStorageKey(uid: string) {
@@ -1547,27 +1815,16 @@ onBeforeUnmount(() => {
                           :key="series.id"
                           class="min-w-0"
                         >
-                          <USelect
-                            :model-value="statusSelections[series.id] ?? undefined"
-                            :items="statusOptionsForSeries(series)"
-                            value-key="value"
-                            label-key="label"
-                            :placeholder="series.label"
-                            size="sm"
-                            variant="outline"
-                            color="neutral"
-                            class="w-full min-w-[8.5rem]"
-                            :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
-                            :ui="{
-                              base: 'h-10 min-h-10 w-full rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
-                              value: 'truncate text-sm font-medium',
-                              item: 'min-h-8',
-                              itemLabel: 'flex items-center gap-2 text-sm'
-                            }"
-                            :content="{ side: 'bottom', align: 'start', sideOffset: 4 }"
-                            @update:model-value="selectStatus(series.id, $event)"
+                          <UPopover
+                            :open="statusPickerOpenSeriesId === series.id"
+                            :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12 }"
+                            @update:open="setStatusPickerOpen(series.id, $event)"
                           >
-                            <template #default>
+                            <button
+                              type="button"
+                              class="flex h-10 min-h-10 w-full min-w-[8.5rem] items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm font-medium shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                              :style="statusOptionForSeries(series.id) ? journalSelectedStyle(statusOptionForSeries(series.id)!.swatch) : undefined"
+                            >
                               <span class="flex min-w-0 items-center gap-2 truncate">
                                 <template v-if="statusOptionForSeries(series.id)">
                                   <span
@@ -1578,18 +1835,107 @@ onBeforeUnmount(() => {
                                 </template>
                                 <span v-else class="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ series.label }}</span>
                               </span>
+                              <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                            </button>
+
+                            <template #content>
+                              <div
+                                class="w-max max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
+                                :class="statusEditSeriesId === series.id ? 'min-w-[20rem]' : 'min-w-[12rem]'"
+                              >
+                                <template v-if="statusEditSeriesId !== series.id">
+                                  <div class="max-h-72 overflow-y-auto overscroll-contain">
+                                    <button
+                                      v-for="option in series.options"
+                                      :key="option.id"
+                                      type="button"
+                                      class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+                                      @click="selectStatus(series.id, option.id); setStatusPickerOpen(series.id, false)"
+                                    >
+                                      <span
+                                        class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                        :style="journalDotStyle(option.swatch)"
+                                      />
+                                      <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ option.label }}</span>
+                                      <UIcon v-if="statusSelections[series.id] === option.id" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
+                                    </button>
+                                    <button
+                                      v-if="statusSelections[series.id]"
+                                      type="button"
+                                      class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted transition-colors hover:bg-muted/25 hover:text-default"
+                                      @click="selectStatus(series.id, STATUS_NONE_VALUE); setStatusPickerOpen(series.id, false)"
+                                    >
+                                      <span class="h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-default" />
+                                      <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
+                                    </button>
+                                  </div>
+                                  <div class="my-2 h-px bg-[color:var(--ui-border)]" />
+                                  <div class="flex justify-start p-1">
+                                    <UButton
+                                      color="primary"
+                                      variant="soft"
+                                      size="sm"
+                                      class="justify-start"
+                                      @click.stop="beginStatusEdit(series)"
+                                    >
+                                      Edit statuses
+                                    </UButton>
+                                  </div>
+                                </template>
+
+                                <template v-else>
+                                  <div class="max-h-80 space-y-2 overflow-y-auto overscroll-contain p-1">
+                                    <div
+                                      v-for="(option, optionIndex) in statusSeriesDraft?.options ?? []"
+                                      :key="option.id"
+                                      class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
+                                      draggable="true"
+                                      @dragstart="startDraftDrag('status', optionIndex, $event)"
+                                      @dragover.prevent
+                                      @drop.prevent="dropDraftItem('status', optionIndex)"
+                                    >
+                                      <JournalSwatchPicker v-model="option.swatch" />
+                                      <UInput
+                                        v-model="option.label"
+                                        placeholder="Status name"
+                                        class="w-[12rem] min-w-0 flex-1"
+                                        :ui="{ base: 'h-9' }"
+                                      />
+                                      <UButton
+                                        color="error"
+                                        variant="ghost"
+                                        size="xs"
+                                        icon="i-lucide-x"
+                                        aria-label="Delete status"
+                                        @click.stop="requestDeleteStatusOption(option)"
+                                      />
+                                      <button
+                                        type="button"
+                                        class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted hover:bg-muted/25 hover:text-default"
+                                        aria-label="Drag to reorder status"
+                                      >
+                                        <UIcon name="i-lucide-grip-vertical" class="size-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
+                                  <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] pt-2">
+                                    <UButton color="primary" variant="soft" size="sm" @click.stop="addStatusDraftOption">
+                                      Add status
+                                    </UButton>
+                                    <div class="flex items-center gap-1.5">
+                                      <UButton color="neutral" variant="outline" size="sm" @click.stop="resetInlineStatusEdit">
+                                        Cancel
+                                      </UButton>
+                                      <UButton color="primary" variant="solid" size="sm" :loading="inlineEditorSaving" @click.stop="saveStatusEditor">
+                                        Save
+                                      </UButton>
+                                    </div>
+                                  </div>
+                                </template>
+                              </div>
                             </template>
-                            <template #item-label="{ item }">
-                              <span v-if="!isStatusSeparator(item)" class="flex items-center gap-2">
-                                <span
-                                  v-if="statusItemSwatch(item)"
-                                  class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                                  :style="journalDotStyle(statusItemSwatch(item)!)"
-                                />
-                                <span>{{ item.label }}</span>
-                              </span>
-                            </template>
-                          </USelect>
+                          </UPopover>
                         </div>
                       </div>
                     </div>
@@ -1597,66 +1943,132 @@ onBeforeUnmount(() => {
                     <div class="space-y-2">
                       <div class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Tags</div>
 
-                      <UInputMenu
-                        v-model:open="tagPickerOpen"
-                        v-model:search-term="tagSearch"
-                        :model-value="tagIds"
-                        :items="tagMenuItems"
-                        :placeholder="tagMenuItems.length > 0 ? 'Find or create tags' : 'Type to add a tag'"
-                        :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12, position: 'popper' }"
-                        :create-item="tagCreateItemConfig"
-                        value-key="id"
-                        label-key="label"
-                        multiple
-                        color="neutral"
-                        variant="outline"
-                        size="sm"
-                        class="w-full"
-                        :ui="{
-                          base: 'h-10 min-h-10 rounded-md border-default/70 bg-[color:var(--habit-modal-flat-bg)] shadow-none focus:ring-0 focus-visible:ring-0',
-                          tagsInput: 'h-full w-full px-0 text-sm',
-                          tagsItem: 'hidden',
-                          tagsItemText: 'text-[11px] font-medium',
-                          tagsItemDelete: 'text-muted hover:text-default',
-                          content: 'max-h-72 overflow-y-auto overscroll-contain rounded-md bg-default shadow-lg ring ring-default',
-                          item: 'min-h-8 rounded-md border border-transparent px-2.5 py-2 text-sm hover:bg-muted/25',
-                          itemLabel: 'flex items-center gap-2 text-sm'
-                        }"
-                        @update:search-term="updateTagSearch(String($event ?? ''))"
-                        @update:model-value="handleTagIdsChange"
-                        @create="handleTagCreate"
+                      <UPopover
+                        :open="tagPickerOpen"
+                        :content="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 12 }"
+                        @update:open="setTagPickerOpen"
                       >
-                        <template #tags-item-text="{ item }">
-                          <span class="flex items-center gap-1.5">
-                            <span
-                              v-if="selectedTagItemById(String(item))"
-                              class="h-2.5 w-2.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                              :style="journalDotStyle(selectedTagItemById(String(item))!.swatch)"
-                            />
-                            <span>{{ selectedTagItemById(String(item))?.label ?? item }}</span>
+                        <button
+                          type="button"
+                          class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                        >
+                          <span class="min-w-0 truncate text-muted">
+                            {{ selectedTagItems.length > 0 ? `${selectedTagItems.length} tag${selectedTagItems.length === 1 ? '' : 's'} selected` : (tagMenuItems.length > 0 ? 'Find or create tags' : 'Type to add a tag') }}
                           </span>
-                        </template>
+                          <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
+                        </button>
 
-                        <template #item-label="{ item }">
-                          <span class="flex items-center gap-2">
-                            <span
-                              class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                              :style="journalDotStyle(item.swatch)"
-                            />
-                            <span class="truncate">{{ item.label }}</span>
-                          </span>
-                        </template>
+                        <template #content>
+                          <div
+                            class="w-max max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
+                            :class="tagEditMode ? 'min-w-[20rem]' : 'min-w-[16rem]'"
+                          >
+                            <template v-if="!tagEditMode">
+                              <div class="p-1">
+                                <UInput
+                                  :model-value="tagSearch"
+                                  placeholder="Find or create tags"
+                                  icon="i-lucide-search"
+                                  autofocus
+                                  :ui="{ base: 'h-9' }"
+                                  @update:model-value="updateTagSearch(String($event ?? ''))"
+                                />
+                              </div>
+                              <div class="max-h-72 overflow-y-auto overscroll-contain">
+                                <button
+                                  v-for="tag in filteredTagMenuItems"
+                                  :key="tag.id"
+                                  type="button"
+                                  class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
+                                  @click="toggleTagSelection(tag.id)"
+                                >
+                                  <span
+                                    class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                    :style="journalDotStyle(tag.swatch)"
+                                  />
+                                  <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ tag.label }}</span>
+                                  <UIcon v-if="tagIds.includes(tag.id)" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
+                                </button>
+                                <button
+                                  v-if="canCreateTagFromSearch"
+                                  type="button"
+                                  class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm font-medium transition-colors hover:bg-muted/25"
+                                  @click="createOrSelectTagFromSearch()"
+                                >
+                                  <span
+                                    class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                    :style="journalDotStyle(pickAutoTagSwatch(tagSearch))"
+                                  />
+                                  <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">Add “{{ normalizedTagSearch }}”</span>
+                                </button>
+                              </div>
+                              <div class="my-2 h-px bg-[color:var(--ui-border)]" />
+                              <div class="flex justify-start p-1">
+                                <UButton
+                                  color="primary"
+                                  variant="soft"
+                                  size="sm"
+                                  class="justify-start"
+                                  @click.stop="beginTagEdit"
+                                >
+                                  Edit tags
+                                </UButton>
+                              </div>
+                            </template>
 
-                        <template #create-item-label="{ item }">
-                          <span class="flex items-center gap-2">
-                            <span
-                              class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                              :style="journalDotStyle(pickAutoTagSwatch(String(item)))"
-                            />
-                            <span class="truncate">Add “{{ item }}”</span>
-                          </span>
+                            <template v-else>
+                              <div class="max-h-80 space-y-2 overflow-y-auto overscroll-contain p-1">
+                                <div
+                                  v-for="(tag, tagIndex) in tagDraft"
+                                  :key="tag.id"
+                                  class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
+                                  draggable="true"
+                                  @dragstart="startDraftDrag('tag', tagIndex, $event)"
+                                  @dragover.prevent
+                                  @drop.prevent="dropDraftItem('tag', tagIndex)"
+                                >
+                                  <JournalSwatchPicker v-model="tag.swatch" />
+                                  <UInput
+                                    v-model="tag.label"
+                                    placeholder="Tag name"
+                                    class="w-[12rem] min-w-0 flex-1"
+                                    :ui="{ base: 'h-9' }"
+                                  />
+                                  <UButton
+                                    color="error"
+                                    variant="ghost"
+                                    size="xs"
+                                    icon="i-lucide-x"
+                                    aria-label="Delete tag"
+                                    @click.stop="requestDeleteTag(tag)"
+                                  />
+                                  <button
+                                    type="button"
+                                    class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted hover:bg-muted/25 hover:text-default"
+                                    aria-label="Drag to reorder tag"
+                                  >
+                                    <UIcon name="i-lucide-grip-vertical" class="size-4" />
+                                  </button>
+                                </div>
+                              </div>
+                              <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
+                              <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] pt-2">
+                                <UButton color="primary" variant="soft" size="sm" @click.stop="addTagDraft">
+                                  Add tag
+                                </UButton>
+                                <div class="flex items-center gap-1.5">
+                                  <UButton color="neutral" variant="outline" size="sm" @click.stop="resetInlineTagEdit">
+                                    Cancel
+                                  </UButton>
+                                  <UButton color="primary" variant="solid" size="sm" :loading="inlineEditorSaving" @click.stop="saveTagEditor">
+                                    Save
+                                  </UButton>
+                                </div>
+                              </div>
+                            </template>
+                          </div>
                         </template>
-                      </UInputMenu>
+                      </UPopover>
 
                       <div v-if="selectedTagItems.length > 0" class="flex flex-wrap gap-1.5">
                         <button
@@ -2012,4 +2424,39 @@ onBeforeUnmount(() => {
     title="Photo slideshow"
     description="Review attached photos for the selected day."
   />
+
+  <UModal
+    :open="!!pendingMetadataDelete"
+    title="Delete journal metadata"
+    description="Confirm journal metadata deletion."
+    :ui="{ content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg' }"
+    @update:open="(value) => { if (!value) pendingMetadataDelete = null }"
+  >
+    <template #content>
+      <UCard :ui="{ root: 'border-0 ring-0 shadow-none', header: 'p-4', body: 'p-4', footer: 'p-4' }">
+        <template #header>
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="text-sm font-semibold text-default">Delete {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }}?</h3>
+            <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-x" @click="pendingMetadataDelete = null" />
+          </div>
+        </template>
+
+        <p class="text-sm leading-6 text-muted">
+          This {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }} may have been used in previous entries.
+          Deleting it will remove it from all those entries. Do you wish to continue?
+        </p>
+
+        <template #footer>
+          <div class="flex items-center justify-end gap-2">
+            <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="pendingMetadataDelete = null">
+              Cancel
+            </UButton>
+            <UButton color="error" variant="soft" icon="i-lucide-trash-2" @click="confirmDeleteMetadata">
+              Delete
+            </UButton>
+          </div>
+        </template>
+      </UCard>
+    </template>
+  </UModal>
 </template>
