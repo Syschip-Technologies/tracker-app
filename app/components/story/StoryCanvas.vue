@@ -952,7 +952,7 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
       ? `linear-gradient(135deg, color-mix(in srgb, ${color} 32%, var(--story-phase-marker-bg-strong) 68%), color-mix(in srgb, ${color} 18%, var(--story-phase-marker-bg-base) 82%))`
       : `linear-gradient(135deg, color-mix(in srgb, ${color} 22%, var(--story-phase-marker-bg-strong) 78%), color-mix(in srgb, ${color} 12%, var(--story-phase-marker-bg-base) 88%))`,
     boxShadow: active
-      ? `0 0 0 1px color-mix(in srgb, ${color} 18%, transparent), 0 10px 26px color-mix(in srgb, ${color} 14%, transparent)`
+      ? `0 0 0 1px color-mix(in srgb, ${color} 22%, transparent), 0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
       : 'none',
     color: 'var(--story-phase-marker-text)'
   };
@@ -1042,8 +1042,15 @@ const isVisiblePhaseStrokePath = (path: StoryRibbonFillPath) => {
   if (path.gradient) return false;
   return path.render === 'stroke';
 };
-const isPhaseHoverLiftPath = (path: StoryRibbonFillPath) => {
-  return path.phaseId === highlightedPhaseId.value && isVisiblePhaseStrokePath(path);
+const phasePathStyle = (path: StoryRibbonFillPath) => {
+  const styles: Record<string, string> = {};
+  if (path.render === 'stroke' && path.phaseId !== DEFAULT_TIME_PHASE_ID) {
+    styles.pointerEvents = 'stroke';
+  }
+  if (path.phaseId === highlightedPhaseId.value && isVisiblePhaseStrokePath(path)) {
+    styles.filter = 'var(--story-phase-hover-filter)';
+  }
+  return styles;
 };
 
 const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
@@ -1372,17 +1379,6 @@ const baseRailD = computed(() => {
         :key="path.id"
       >
         <path
-          v-if="isPhaseHoverLiftPath(path)"
-          :d="path.d"
-          fill="none"
-          stroke="var(--story-phase-hover-outline)"
-          :stroke-width="(path.strokeWidth ?? ribbonModel.bandThickness) + 3"
-          :stroke-linecap="path.linecap ?? 'round'"
-          :stroke-linejoin="path.linejoin ?? 'round'"
-          stroke-opacity="var(--story-phase-hover-outline-opacity)"
-          shape-rendering="geometricPrecision"
-        />
-        <path
           :d="path.d"
           :fill="path.render === 'fill' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
           :stroke="path.render === 'stroke' ? (path.gradient ? `url(#${path.gradient.id})` : phaseDisplayColor(path.phaseId)) : 'none'"
@@ -1391,7 +1387,7 @@ const baseRailD = computed(() => {
           :stroke-linejoin="path.render === 'stroke' ? (path.linejoin ?? 'round') : undefined"
           :fill-opacity="path.render === 'fill' ? (path.fillOpacity ?? 1) : undefined"
           :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
-          :style="path.render === 'stroke' && path.phaseId !== DEFAULT_TIME_PHASE_ID ? 'pointer-events: stroke' : undefined"
+          :style="phasePathStyle(path)"
           shape-rendering="geometricPrecision"
           @mouseenter="path.phaseId !== DEFAULT_TIME_PHASE_ID && handlePhasePathEnter($event, path.phaseId)"
           @mouseleave="path.phaseId !== DEFAULT_TIME_PHASE_ID && clearPhaseHover()"
