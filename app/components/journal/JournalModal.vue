@@ -42,7 +42,6 @@ const tagIds = ref<string[]>([]);
 const DEFAULT_WORKSPACE_PANEL = 'journal' as const;
 const activePanel = ref<'journal' | 'memories' | null>(null);
 const lastPanel = ref<'journal' | 'memories'>(DEFAULT_WORKSPACE_PANEL);
-const tagSearch = ref('');
 const tagPickerOpen = ref(false);
 const suppressCloseSave = ref(false);
 const toast = useToast();
@@ -158,22 +157,6 @@ const selectedTagItemById = (tagId: string) => (
   ?? visibleTagLibrary.value.find((tag) => tag.id === tagId)
   ?? null
 );
-const normalizedTagSearch = computed(() => normalizeTagLabel(tagSearch.value));
-const hasExactTagMatch = computed(() => {
-  const search = normalizedTagSearch.value;
-  if (!search) return false;
-  const normalizedId = normalizeTagId(search);
-  return journalTags.value.some((tag) => (
-    normalizeTagLabel(tag.label) === search
-    || normalizeTagId(tag.id) === normalizedId
-  ));
-});
-const filteredTagMenuItems = computed(() => {
-  const search = normalizedTagSearch.value;
-  if (!search) return tagMenuItems.value;
-  return tagMenuItems.value.filter((tag) => normalizeTagLabel(tag.label).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
-});
-const canCreateTagFromSearch = computed(() => normalizedTagSearch.value.length > 0 && !hasExactTagMatch.value);
 const panelShellOpen = ref(false);
 const panelLeaving = ref(false);
 const panelShellActive = computed(() => panelShellOpen.value || panelLeaving.value);
@@ -499,80 +482,6 @@ const handlePanelAfterLeave = () => {
   panelLeaving.value = false;
 };
 
-const updateTagSearch = (value: string) => {
-  tagSearch.value = value;
-  if (value.trim()) {
-    tagPickerOpen.value = true;
-  }
-};
-
-const normalizeTagLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
-
-const normalizeTagId = (value: string) => (
-  value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48)
-);
-
-const buildUniqueTagId = (label: string) => {
-  const existingIds = new Set(journalTags.value.map((tag) => tag.id));
-  const base = normalizeTagId(label) || 'tag';
-  if (!existingIds.has(base)) return base;
-
-  let suffix = 2;
-  while (suffix < 1000) {
-    const candidate = `${base.slice(0, Math.max(1, 48 - String(suffix).length - 1))}-${suffix}`;
-    if (!existingIds.has(candidate)) return candidate;
-    suffix += 1;
-  }
-
-  return `${base.slice(0, 42)}-${Date.now().toString(36).slice(-5)}`.slice(0, 48);
-};
-
-const pickAutoTagSwatch = (label: string): JournalSwatch => pickAutoJournalTagSwatch(journalTags.value, label);
-
-const createOrSelectTagFromSearch = async (searchValue = tagSearch.value) => {
-  const label = normalizeTagLabel(searchValue);
-  if (!label) return false;
-
-  const normalizedId = normalizeTagId(label);
-  const existing = journalTags.value.find((tag) => (
-    normalizeTagLabel(tag.label) === label
-    || normalizeTagId(tag.id) === normalizedId
-  ));
-
-  if (existing) {
-    if (!existing.enabled) {
-      setJournalTags(journalTags.value.map((tag) => (
-        tag.id === existing.id ? { ...tag, enabled: true } : tag
-      )));
-      void persistNow();
-    }
-    if (!tagIds.value.includes(existing.id)) {
-      tagIds.value = [...tagIds.value, existing.id];
-    }
-    tagSearch.value = '';
-    return true;
-  }
-
-  const sortOrder = journalTags.value.reduce((max, tag) => Math.max(max, tag.sortOrder), -1) + 1;
-  const nextTag: JournalTag = {
-    id: buildUniqueTagId(label),
-    label,
-    swatch: pickAutoTagSwatch(label),
-    enabled: true,
-    sortOrder
-  };
-
-  setJournalTags([...journalTags.value, nextTag]);
-  void persistNow();
-  tagIds.value = [...tagIds.value, nextTag.id];
-  tagSearch.value = '';
-  return true;
-};
-
 const open = computed({
   get: () => props.isOpen,
   set: (value) => emit('update:isOpen', value)
@@ -657,7 +566,6 @@ const setStatusPickerOpen = (seriesId: string, value: boolean) => {
 const setTagPickerOpen = (value: boolean) => {
   tagPickerOpen.value = value;
   if (!value) {
-    tagSearch.value = '';
     resetInlineTagEdit();
   }
 };
@@ -1637,7 +1545,6 @@ watch(
   () => props.isOpen,
   (isOpen) => {
     if (isOpen) return;
-    tagSearch.value = '';
     tagPickerOpen.value = false;
   }
 );
@@ -1948,11 +1855,11 @@ onBeforeUnmount(() => {
                                   </div>
                                   <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
                                   <div class="mt-2 flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
-                                    <UButton color="primary" variant="soft" size="sm" class="text-sm" @click.stop="addStatusDraftOption">
+                                    <UButton color="primary" variant="subtle" size="sm" class="text-sm" @click.stop="addStatusDraftOption">
                                       Add status
                                     </UButton>
                                     <div class="flex items-center gap-1.5">
-                                      <UButton color="neutral" variant="outline" size="sm" class="text-sm" @click.stop="resetInlineStatusEdit">
+                                      <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click.stop="resetInlineStatusEdit">
                                         Cancel
                                       </UButton>
                                       <UButton color="primary" variant="solid" size="sm" class="text-sm" :loading="inlineEditorSaving" @click.stop="saveStatusEditor">
@@ -1981,7 +1888,7 @@ onBeforeUnmount(() => {
                           class="flex h-10 min-h-10 w-full items-center justify-between gap-2 rounded-md border border-default/70 bg-[color:var(--habit-modal-flat-bg)] px-3 text-left text-sm shadow-none transition-colors hover:bg-muted/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                         >
                           <span class="min-w-0 truncate text-muted">
-                            {{ selectedTagItems.length > 0 ? `${selectedTagItems.length} tag${selectedTagItems.length === 1 ? '' : 's'} selected` : (tagMenuItems.length > 0 ? 'Find or create tags' : 'Type to add a tag') }}
+                            {{ selectedTagItems.length > 0 ? `${selectedTagItems.length} tag${selectedTagItems.length === 1 ? '' : 's'} selected` : (tagMenuItems.length > 0 ? 'Select tags' : 'No tags yet') }}
                           </span>
                           <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
                         </button>
@@ -1991,20 +1898,9 @@ onBeforeUnmount(() => {
                             class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
                           >
                             <template v-if="!tagEditMode">
-                              <div class="w-[calc(var(--reka-popover-trigger-width)-1.25rem)] min-w-0 p-1">
-                                <UInput
-                                  :model-value="tagSearch"
-                                  placeholder="Find or create tags"
-                                  icon="i-lucide-search"
-                                  autofocus
-                                  class="w-full min-w-0"
-                                  :ui="{ base: 'h-9' }"
-                                  @update:model-value="updateTagSearch(String($event ?? ''))"
-                                />
-                              </div>
                               <div class="max-h-72 overflow-y-auto overscroll-contain">
                                 <button
-                                  v-for="tag in filteredTagMenuItems"
+                                  v-for="tag in tagMenuItems"
                                   :key="tag.id"
                                   type="button"
                                   class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/25"
@@ -2017,18 +1913,9 @@ onBeforeUnmount(() => {
                                   <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">{{ tag.label }}</span>
                                   <UIcon v-if="tagIds.includes(tag.id)" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
                                 </button>
-                                <button
-                                  v-if="canCreateTagFromSearch"
-                                  type="button"
-                                  class="flex min-h-9 w-max min-w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm font-medium transition-colors hover:bg-muted/25"
-                                  @click="createOrSelectTagFromSearch()"
-                                >
-                                  <span
-                                    class="h-3.5 w-3.5 shrink-0 rounded-full border border-black/8 dark:border-white/15"
-                                    :style="journalDotStyle(pickAutoTagSwatch(tagSearch))"
-                                  />
-                                  <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">Add “{{ normalizedTagSearch }}”</span>
-                                </button>
+                                <div v-if="tagMenuItems.length === 0" class="px-2.5 py-2 text-sm text-muted">
+                                  No tags yet.
+                                </div>
                               </div>
                               <div class="mt-2 flex justify-center border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
                                 <UButton
@@ -2080,11 +1967,11 @@ onBeforeUnmount(() => {
                               </div>
                               <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
                               <div class="mt-2 flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
-                                <UButton color="primary" variant="soft" size="sm" class="text-sm" @click.stop="addTagDraft">
+                                <UButton color="primary" variant="subtle" size="sm" class="text-sm" @click.stop="addTagDraft">
                                   Add tag
                                 </UButton>
                                 <div class="flex items-center gap-1.5">
-                                  <UButton color="neutral" variant="outline" size="sm" class="text-sm" @click.stop="resetInlineTagEdit">
+                                  <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click.stop="resetInlineTagEdit">
                                     Cancel
                                   </UButton>
                                   <UButton color="primary" variant="solid" size="sm" class="text-sm" :loading="inlineEditorSaving" @click.stop="saveTagEditor">
@@ -2475,7 +2362,7 @@ onBeforeUnmount(() => {
 
         <template #footer>
           <div class="flex items-center justify-end gap-2">
-            <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="pendingMetadataDelete = null">
+            <UButton color="neutral" variant="ghost" class="app-soft-secondary-action" @click="pendingMetadataDelete = null">
               Cancel
             </UButton>
             <UButton color="error" variant="soft" icon="i-lucide-trash-2" @click="confirmDeleteMetadata">
