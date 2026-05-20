@@ -22,9 +22,6 @@ let exportFontEmbedCss: string | null = null;
 const supabaseUser = useSupabaseUser();
 const toast = useToast();
 
-const RESURFACING_SEEN_THRESHOLD = 0.35;
-const RESURFACING_SEEN_DWELL_MS = 750;
-
 const mediaItems = computed(() => props.card.media ?? []);
 const hasMedia = computed(() => mediaItems.value.length > 0);
 const isTextFeature = computed(() => props.card.layout === 'text-feature');
@@ -299,93 +296,8 @@ const openSlideshow = (index: number) => {
   const maxIndex = renderedMediaItems.value.length - 1;
   slideshowIndex.value = Math.min(maxIndex, Math.max(0, index));
   slideshowOpen.value = true;
-};
-
-let visibilityObserver: IntersectionObserver | null = null;
-let visibilitySeenTimer: ReturnType<typeof setTimeout> | null = null;
-let seenCandidateKey: string | null = null;
-
-function clearSeenTimer() {
-  if (visibilitySeenTimer) {
-    clearTimeout(visibilitySeenTimer);
-    visibilitySeenTimer = null;
-  }
-}
-
-function emitSeenOnce() {
-  if (seenCandidateKey === props.card.candidateKey) return;
-  seenCandidateKey = props.card.candidateKey;
-  clearSeenTimer();
   emit('seen', props.card);
-}
-
-function seenObserverTarget() {
-  if (hasMedia.value && mediaFrame.value) return mediaFrame.value;
-  return cardBody.value ?? cardShell.value;
-}
-
-function observeSeenState() {
-  if (!import.meta.client) return;
-
-  const target = seenObserverTarget();
-  if (!target) return;
-
-  visibilityObserver?.disconnect();
-  clearSeenTimer();
-
-  if (typeof IntersectionObserver === 'undefined') {
-    visibilitySeenTimer = setTimeout(() => {
-      emitSeenOnce();
-    }, RESURFACING_SEEN_DWELL_MS);
-    return;
-  }
-
-  visibilityObserver = new IntersectionObserver(
-    (entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-
-      if (entry.isIntersecting && entry.intersectionRatio >= RESURFACING_SEEN_THRESHOLD) {
-        if (!visibilitySeenTimer && seenCandidateKey !== props.card.candidateKey) {
-          visibilitySeenTimer = setTimeout(() => {
-            emitSeenOnce();
-          }, RESURFACING_SEEN_DWELL_MS);
-        }
-        return;
-      }
-
-      clearSeenTimer();
-    },
-    { threshold: [0, RESURFACING_SEEN_THRESHOLD, 1] }
-  );
-
-  visibilityObserver.observe(target);
-}
-
-onMounted(() => {
-  observeSeenState();
-});
-
-onBeforeUnmount(() => {
-  visibilityObserver?.disconnect();
-  clearSeenTimer();
-});
-
-watch(
-  () => [
-    props.card.candidateKey,
-    props.card.layout,
-    mediaItems.value.map((item) => item.mediaId).join('|'),
-    hasMedia.value
-  ] as const,
-  () => {
-    seenCandidateKey = null;
-    nextTick(() => {
-      observeSeenState();
-    });
-  },
-  { immediate: true }
-);
+};
 
 watch(renderedMediaItems, (items) => {
   if (!items.length) {
@@ -448,10 +360,12 @@ function syncResurfacingVisibilityPreference() {
 function toggleResurfacingContentVisibility() {
   resurfacingContentHidden.value = !resurfacingContentHidden.value;
   writeResurfacingVisibilityPreference(resurfacingContentHidden.value);
+  emit('seen', props.card);
 }
 
 async function downloadCardImage() {
   if (!import.meta.client || exportingCard.value) return;
+  emit('seen', props.card);
 
   const exportRoot = cardShell.value?.querySelector('[data-resurface-export-root="true"]') as HTMLElement | null;
   if (!exportRoot) return;
