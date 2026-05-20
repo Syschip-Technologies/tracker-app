@@ -2,7 +2,13 @@
 import { useTodayKeyState } from '~/composables/useTodayState';
 import type { ViewMode, ThemePreference, BodyFont, TitleFont, WeekStartsOn, JournalCardStatusColoringMode } from '~~/lib/domain/userPreferences';
 import { dateKeySchema } from '~~/lib/domain/appData';
-import { JOURNAL_MOOD_SERIES_ID, getEnabledJournalStatusSeries } from '~~/lib/domain/journal';
+import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
+import {
+  JOURNAL_MOOD_SERIES_ID,
+  createDefaultJournalStatusSeries,
+  createDefaultJournalTags,
+  getEnabledJournalStatusSeries,
+} from '~~/lib/domain/journal';
 
 const props = defineProps<{
   open: boolean;
@@ -67,11 +73,15 @@ const {
   journalCardTintStatusSeriesId,
   setJournalCardTintStatusSeriesId,
   journalStatusSeries,
+  setJournalStatusSeries,
+  setJournalTags,
   setNeutralPalette,
   persistNow
 } = useUserPreferences();
 
-const journalMetadataManagerOpen = ref(false);
+const newStatusGroupLabel = ref('');
+const resetJournalMetadataOpen = ref(false);
+const statusGroupError = ref<string | null>(null);
 
 const colorMode = import.meta.client ? (useColorMode() as any) : ({ value: 'light' } as any);
 const effectiveTheme = computed<'light' | 'dark'>(() => (
@@ -179,6 +189,96 @@ const journalTintStatusSeriesModel = computed<string>({
   get: () => effectiveJournalTintStatusSeriesId.value,
   set: (value) => commitOption(() => setJournalCardTintStatusSeriesId(value))
 });
+
+const makeJournalMetadataId = (prefix: string) => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`.slice(0, 48);
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.round(Math.random() * 1000)}`.slice(0, 48);
+};
+
+const normalizeStatusGroupLabel = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+
+const buildDefaultStatusOption = (
+  label: string,
+  swatch: JournalStatusOption['swatch'],
+  sortOrder: number
+): JournalStatusOption => ({
+  id: makeJournalMetadataId('option'),
+  label,
+  swatch,
+  sortOrder
+});
+
+const commitJournalStatusSeries = (nextSeries: JournalStatusSeries[]) => {
+  setJournalStatusSeries(nextSeries.map((series) => ({
+    ...series,
+    options: series.options.map((option, optionIndex) => ({ ...option, sortOrder: optionIndex }))
+  })));
+  void persistNow();
+};
+
+const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
+  commitJournalStatusSeries(journalStatusSeries.value.map((series) => (
+    series.id === seriesId ? { ...series, enabled } : series
+  )));
+};
+
+const commitCustomStatusGroupLabel = (seriesId: string, value: string) => {
+  const label = normalizeStatusGroupLabel(value);
+  if (!label) return;
+  commitJournalStatusSeries(journalStatusSeries.value.map((series) => (
+    series.id === seriesId ? { ...series, label } : series
+  )));
+};
+
+const handleStatusGroupLabelChange = (seriesId: string, event: Event) => {
+  const target = event.target instanceof HTMLInputElement ? event.target : null;
+  commitCustomStatusGroupLabel(seriesId, target?.value ?? '');
+};
+
+const addStatusGroup = () => {
+  const label = normalizeStatusGroupLabel(newStatusGroupLabel.value);
+  if (!label) {
+    statusGroupError.value = 'Add a status group name first.';
+    return;
+  }
+  const duplicate = journalStatusSeries.value.some((series) => series.label.trim().toLocaleLowerCase() === label.toLocaleLowerCase());
+  if (duplicate) {
+    statusGroupError.value = `A status group named ${label} already exists.`;
+    return;
+  }
+
+  const nextGroup: JournalStatusSeries = {
+    id: makeJournalMetadataId('series'),
+    label,
+    source: 'custom',
+    enabled: true,
+    options: [
+      buildDefaultStatusOption('Option 1', 'blue', 0),
+      buildDefaultStatusOption('Option 2', 'amber', 1)
+    ]
+  };
+
+  commitJournalStatusSeries([...journalStatusSeries.value, nextGroup]);
+  newStatusGroupLabel.value = '';
+  statusGroupError.value = null;
+};
+
+const deleteCustomStatusGroup = (seriesId: string) => {
+  const target = journalStatusSeries.value.find((series) => series.id === seriesId);
+  if (!target || target.source !== 'custom') return;
+  commitJournalStatusSeries(journalStatusSeries.value.filter((series) => series.id !== seriesId));
+};
+
+const resetJournalMetadataDefaults = () => {
+  setJournalStatusSeries(createDefaultJournalStatusSeries());
+  setJournalTags(createDefaultJournalTags());
+  void persistNow();
+  resetJournalMetadataOpen.value = false;
+  newStatusGroupLabel.value = '';
+  statusGroupError.value = null;
+};
 
 const commitTheme = (value: ThemePreference) => commitOption(() => setTheme(value));
 const commitMode = (value: ViewMode) => commitOption(() => setMode(value));
@@ -552,19 +652,70 @@ const open = computed({
                   />
                   <span v-else class="text-sm text-muted">Enable a journal status to use card tinting.</span>
                 </div>
-                <div class="grid grid-cols-[160px_1fr] items-center gap-4">
-                  <label class="text-sm font-medium">Statuses &amp; Tags</label>
-                  <div class="flex items-center justify-start">
-                    <UButton
-                      color="neutral"
-                      variant="outline"
-                      size="sm"
-                      class="app-soft-primary-action"
-                      trailing-icon="i-lucide-arrow-up-right"
-                      @click="journalMetadataManagerOpen = true"
-                    >
-                      Manage Statuses &amp; Tags
-                    </UButton>
+                <div class="grid grid-cols-[160px_1fr] items-start gap-4">
+                  <div class="flex items-center gap-1.5 pt-2">
+                    <label class="text-sm font-medium">Status Groups</label>
+                    <UTooltip text="Enable groups here. Edit each group's options from the Journal status dropdown." :content="{ side: 'top' }">
+                      <UIcon name="i-lucide-info" class="size-4 text-muted hover:text-default" />
+                    </UTooltip>
+                  </div>
+                  <div class="space-y-3">
+                    <div class="space-y-2">
+                      <div
+                        v-for="series in journalStatusSeries"
+                        :key="series.id"
+                        class="flex items-center gap-2 rounded-md border border-default/60 bg-default/45 px-2.5 py-2"
+                      >
+                        <USwitch
+                          :model-value="series.enabled"
+                          :ui="{ base: 'data-[state=unchecked]:bg-[var(--app-sidebar-toggle-bg)] data-[state=checked]:bg-[var(--app-toggle-active-bg)]' }"
+                          @update:model-value="(value) => commitStatusGroupEnabled(series.id, Boolean(value))"
+                        />
+                        <UInput
+                          v-if="series.source === 'custom'"
+                          :model-value="series.label"
+                          placeholder="Status group"
+                          class="min-w-0 flex-1"
+                          :ui="{ base: 'h-8' }"
+                          @change="handleStatusGroupLabelChange(series.id, $event)"
+                        />
+                        <div v-else class="min-w-0 flex-1">
+                          <div class="truncate text-sm font-medium text-default">{{ series.label }}</div>
+                          <div class="text-xs text-muted">Preset group</div>
+                        </div>
+                        <UBadge v-if="series.enabled" color="primary" variant="soft">On</UBadge>
+                        <UBadge v-else color="neutral" variant="soft">Off</UBadge>
+                        <UButton
+                          v-if="series.source === 'custom'"
+                          color="error"
+                          variant="ghost"
+                          size="xs"
+                          icon="i-lucide-x"
+                          aria-label="Delete status group"
+                          @click="deleteCustomStatusGroup(series.id)"
+                        />
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 border-t border-[color:var(--ui-border)] pt-3">
+                      <UInput
+                        v-model="newStatusGroupLabel"
+                        placeholder="New status group"
+                        class="min-w-[12rem]"
+                        :ui="{ base: 'h-9' }"
+                        @keydown.enter.prevent="addStatusGroup"
+                      />
+                      <UButton color="primary" variant="soft" size="sm" @click="addStatusGroup">
+                        Add group
+                      </UButton>
+                      <UButton color="neutral" variant="outline" size="sm" @click="resetJournalMetadataOpen = true">
+                        Reset metadata defaults
+                      </UButton>
+                    </div>
+                    <p class="text-xs leading-5 text-muted">
+                      Manage status options and tags directly from the Journal entry dropdowns.
+                    </p>
+                    <UAlert v-if="statusGroupError" color="error" variant="soft" :title="statusGroupError" />
                   </div>
                 </div>
               </div>
@@ -765,5 +916,32 @@ const open = computed({
     </template>
   </UModal>
 
-  <JournalMetadataManagerModal v-model:open="journalMetadataManagerOpen" />
+  <UModal
+    v-model:open="resetJournalMetadataOpen"
+    title="Reset journal metadata?"
+    description="Reset status groups and tags to the default set."
+    :ui="{
+      content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg',
+      header: 'p-4',
+      body: 'p-4',
+      footer: 'p-4'
+    }"
+  >
+    <template #body>
+      <p class="text-sm leading-6 text-muted">
+        This resets status groups and tags to the default set. Existing journal entries are not deleted.
+      </p>
+    </template>
+
+    <template #footer>
+      <div class="flex w-full items-center justify-end gap-2">
+        <UButton color="neutral" variant="outline" @click="resetJournalMetadataOpen = false">
+          Cancel
+        </UButton>
+        <UButton color="primary" variant="solid" @click="resetJournalMetadataDefaults">
+          Reset defaults
+        </UButton>
+      </div>
+    </template>
+  </UModal>
 </template>

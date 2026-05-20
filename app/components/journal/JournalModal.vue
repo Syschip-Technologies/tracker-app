@@ -1805,7 +1805,7 @@ onBeforeUnmount(() => {
                                       <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
                                     </button>
                                   </div>
-                                  <div class="mt-2 flex justify-center border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
+                                  <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
                                     <UButton
                                       color="primary"
                                       variant="soft"
@@ -1917,7 +1917,7 @@ onBeforeUnmount(() => {
                                   No tags yet.
                                 </div>
                               </div>
-                              <div class="mt-2 flex justify-center border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
+                              <div class="mt-2 flex justify-end border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
                                 <UButton
                                   color="primary"
                                   variant="soft"
