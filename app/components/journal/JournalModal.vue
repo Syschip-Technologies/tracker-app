@@ -1905,7 +1905,7 @@ onBeforeUnmount(() => {
                                       color="primary"
                                       variant="soft"
                                       size="sm"
-                                      class="justify-start px-2.5 py-2 text-sm"
+                                      class="justify-start text-sm"
                                       @click.stop="beginStatusEdit(series)"
                                     >
                                       Edit
@@ -2038,7 +2038,7 @@ onBeforeUnmount(() => {
                                   color="primary"
                                   variant="soft"
                                   size="sm"
-                                  class="justify-start px-2.5 py-2 text-sm"
+                                  class="justify-start text-sm"
                                   @click.stop="beginTagEdit"
                                 >
                                   Edit
