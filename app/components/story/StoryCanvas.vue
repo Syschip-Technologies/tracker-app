@@ -1038,7 +1038,6 @@ const handlePhasePathEnter = (event: MouseEvent, phaseId: string) => {
 const isVisiblePhaseStrokePath = (path: StoryRibbonFillPath) => {
   if (path.phaseId === DEFAULT_TIME_PHASE_ID) return false;
   if (path.id.endsWith('-underpaint')) return false;
-  if (path.id.includes('-base-stroke-')) return false;
   if (path.gradient) return false;
   return path.render === 'stroke';
 };
