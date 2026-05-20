@@ -925,7 +925,6 @@ const phaseMarkerLayouts = computed<PhaseStartMarkerLayout[]>(() => {
 const setMarkerHover = (phaseId: string | null) => {
   markerHoveredPhaseId.value = phaseId;
   emit('hover-phase', phaseId);
-  if (!phaseId) phaseTooltip.value = null;
 };
 const eventDateLabel = (dateKey: string) => {
   const parsed = parseDateKeyToUTC(dateKey);
@@ -955,6 +954,13 @@ const phaseMarkerCardStyle = (marker: PhaseStartMarkerLayout) => {
       ? `0 0 0 1px color-mix(in srgb, ${color} 22%, transparent), 0 8px 18px color-mix(in srgb, ${color} 8%, transparent)`
       : 'none',
     color: 'var(--story-phase-marker-text)'
+  };
+};
+const phaseMarkerDotStyle = (marker: PhaseStartMarkerLayout) => {
+  const active = highlightedPhaseId.value === marker.phase.id;
+  return {
+    backgroundColor: phaseDisplayColor(marker.phase.id),
+    filter: active ? 'var(--story-phase-hover-filter)' : undefined
   };
 };
 const eventColorKey = (entry: Extract<TimelineEntry, { kind: 'event' }>) => {
@@ -1006,33 +1012,16 @@ const jumpToSection = (key: string) => {
   quickNavOpen.value = false;
 };
 
-const phaseTooltip = ref<{ title: string; range: string; description: string | null; x: number; y: number } | null>(null);
-
-const onPhaseHover = (event: MouseEvent, phase: StoryPhase) => {
-  pathHoveredPhaseId.value = phase.id;
-  emit('hover-phase', phase.id);
-  const host = canvasEl.value;
-  if (!host) return;
-  const rect = host.getBoundingClientRect();
-  phaseTooltip.value = {
-    title: phase.title,
-    range: phase.endDate ? `${phase.startDate} to ${phase.endDate}` : `${phase.startDate} to Ongoing`,
-    description: phase.description ?? null,
-    x: event.clientX - rect.left,
-    y: event.clientY - rect.top
-  };
-};
-
 const clearPhaseHover = () => {
   pathHoveredPhaseId.value = null;
   emit('hover-phase', null);
-  phaseTooltip.value = null;
 };
 
-const handlePhasePathEnter = (event: MouseEvent, phaseId: string) => {
+const handlePhasePathEnter = (phaseId: string) => {
   const phase = phaseById.value.get(phaseId);
   if (!phase) return;
-  onPhaseHover(event, phase);
+  pathHoveredPhaseId.value = phase.id;
+  emit('hover-phase', phase.id);
 };
 
 const isVisiblePhaseStrokePath = (path: StoryRibbonFillPath) => {
@@ -1308,7 +1297,7 @@ const baseRailD = computed(() => {
             <div class="flex min-w-0 items-center justify-center gap-1.5">
               <span
                 class="h-2 w-2 shrink-0 rounded-full"
-                :style="{ backgroundColor: phaseDisplayColor(marker.phase.id) }"
+                :style="phaseMarkerDotStyle(marker)"
               />
               <span class="truncate text-[0.94rem] font-semibold leading-[1.1] tracking-[-0.02em]">
                 {{ marker.phase.title }}
@@ -1391,7 +1380,7 @@ const baseRailD = computed(() => {
           :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
           :style="phasePathStyle(path)"
           shape-rendering="geometricPrecision"
-          @mouseenter="path.phaseId !== DEFAULT_TIME_PHASE_ID && handlePhasePathEnter($event, path.phaseId)"
+          @mouseenter="path.phaseId !== DEFAULT_TIME_PHASE_ID && handlePhasePathEnter(path.phaseId)"
           @mouseleave="path.phaseId !== DEFAULT_TIME_PHASE_ID && clearPhaseHover()"
         />
       </template>
@@ -1421,18 +1410,10 @@ const baseRailD = computed(() => {
         stroke-linecap="round"
         stroke-linejoin="round"
         class="pointer-events-auto"
-        @mouseenter="handlePhasePathEnter($event, path.phaseId)"
+        @mouseenter="handlePhasePathEnter(path.phaseId)"
         @mouseleave="clearPhaseHover"
       />
     </svg>
-
-    <div v-if="phaseTooltip" class="pointer-events-none absolute z-50" :style="{ left: `${phaseTooltip.x + 10}px`, top: `${phaseTooltip.y + 10}px` }">
-      <div class="max-w-[260px] rounded-2xl border border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_86%,black)] px-3 py-2 shadow-[0_24px_60px_rgba(0,0,0,0.35)]">
-        <div class="text-sm font-semibold text-default">{{ phaseTooltip.title }}</div>
-        <div class="text-xs text-muted">{{ phaseTooltip.range }}</div>
-        <div v-if="phaseTooltip.description" class="mt-1 text-xs text-muted">{{ phaseTooltip.description }}</div>
-      </div>
-    </div>
 
     <div class="fixed top-1/2 z-50 -translate-y-1/2" :style="{ right: quickNavRightOffset }">
       <div class="relative">
