@@ -197,7 +197,11 @@ type EndCapMode = 'none' | 'full';
 const MAX_PHASE_PIPES = STORY_PHASE_MAX_SIMULTANEOUS;
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const BAND_THICKNESS_PX = 12;
-const TRACK_GAP_PX = 0;
+// Independent SVG strokes that touch exactly edge-to-edge can reveal a subpixel
+// background seam. Use a tiny geometric overlap while keeping the visual lane
+// width constant.
+const TRACK_EDGE_OVERLAP_PX = 0.35;
+const TRACK_GAP_PX = -TRACK_EDGE_OVERLAP_PX;
 const TRACK_PITCH_PX = BAND_THICKNESS_PX + TRACK_GAP_PX;
 const BLOCK_HEIGHT_PX = 5;
 const BLOCK_GAP_PX = 1.5;
@@ -399,8 +403,8 @@ function getPhaseCenter(
   }
 
   if (beforeCenter != null && afterCenter != null) return (beforeCenter + afterCenter) / 2;
-  if (beforeCenter != null) return beforeCenter + BAND_THICKNESS_PX;
-  if (afterCenter != null) return afterCenter - BAND_THICKNESS_PX;
+  if (beforeCenter != null) return beforeCenter + TRACK_PITCH_PX;
+  if (afterCenter != null) return afterCenter - TRACK_PITCH_PX;
   return boundaryAnchor;
 }
 
@@ -629,11 +633,14 @@ function evalSplineInterp(xs: number[], ys: number[], tangents: number[], x: num
 function stateOffsetsForOrder(clusterOrder: string[], actualOrder: string[]) {
   const activeSet = new Set(actualOrder);
   const activeCount = activeSet.size;
-  let cursor = -(activeCount * BAND_THICKNESS_PX) / 2;
+  const stackHeight = activeCount > 0
+    ? BAND_THICKNESS_PX + ((activeCount - 1) * TRACK_PITCH_PX)
+    : 0;
+  let cursor = -stackHeight / 2;
   const offsets = [cursor];
 
   clusterOrder.forEach((phaseId) => {
-    if (activeSet.has(phaseId)) cursor += BAND_THICKNESS_PX;
+    if (activeSet.has(phaseId)) cursor += TRACK_PITCH_PX;
     offsets.push(cursor);
   });
 
