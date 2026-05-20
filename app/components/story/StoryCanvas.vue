@@ -1323,7 +1323,7 @@ const baseRailD = computed(() => {
     </div>
 
     <svg
-      class="absolute z-10 overflow-visible"
+      class="pointer-events-none absolute z-10 overflow-visible"
       :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(ribbonSvgHeight, 1)}`"
       :width="Math.max(canvasWidth, 1)"
       :height="Math.max(ribbonSvgHeight, 1)"
@@ -1395,23 +1395,38 @@ const baseRailD = computed(() => {
           @mouseleave="path.phaseId !== DEFAULT_TIME_PHASE_ID && clearPhaseHover()"
         />
       </template>
+    </svg>
+
+    <svg
+      class="pointer-events-none absolute z-40 overflow-visible"
+      :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(ribbonSvgHeight, 1)}`"
+      :width="Math.max(canvasWidth, 1)"
+      :height="Math.max(ribbonSvgHeight, 1)"
+      :style="{
+        left: `${canvasPaddingLeftPx}px`,
+        top: `${CANVAS_CONTENT_TOP_PX}px`,
+        width: `${Math.max(canvasWidth, 1)}px`,
+        height: `${Math.max(ribbonSvgHeight, 1)}px`
+      }"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       <path
         v-for="path in ribbonModel.hitPaths"
-        :key="path.id"
+        :key="`phase-hover-${path.id}`"
         :d="path.d"
         fill="none"
         stroke="transparent"
         :stroke-width="path.strokeWidth"
         stroke-linecap="round"
         stroke-linejoin="round"
-        pointer-events="all"
-        style="pointer-events: all"
+        class="pointer-events-auto"
         @mouseenter="handlePhasePathEnter($event, path.phaseId)"
         @mouseleave="clearPhaseHover"
       />
     </svg>
 
-    <div v-if="phaseTooltip" class="pointer-events-none absolute z-40" :style="{ left: `${phaseTooltip.x + 10}px`, top: `${phaseTooltip.y + 10}px` }">
+    <div v-if="phaseTooltip" class="pointer-events-none absolute z-50" :style="{ left: `${phaseTooltip.x + 10}px`, top: `${phaseTooltip.y + 10}px` }">
       <div class="max-w-[260px] rounded-2xl border border-white/10 bg-[color-mix(in_srgb,var(--ui-bg)_86%,black)] px-3 py-2 shadow-[0_24px_60px_rgba(0,0,0,0.35)]">
         <div class="text-sm font-semibold text-default">{{ phaseTooltip.title }}</div>
         <div class="text-xs text-muted">{{ phaseTooltip.range }}</div>
