@@ -1323,7 +1323,7 @@ const baseRailD = computed(() => {
     </div>
 
     <svg
-      class="pointer-events-none absolute z-10 overflow-visible"
+      class="absolute z-10 overflow-visible"
       :viewBox="`0 0 ${Math.max(canvasWidth, 1)} ${Math.max(ribbonSvgHeight, 1)}`"
       :width="Math.max(canvasWidth, 1)"
       :height="Math.max(ribbonSvgHeight, 1)"
@@ -1365,6 +1365,7 @@ const baseRailD = computed(() => {
         stroke="color-mix(in_srgb,var(--ui-bg)_72%,black)"
         stroke-linecap="butt"
         :stroke-width="baseRailStrokeWidth"
+        pointer-events="none"
       />
       <path
         v-if="baseRailD"
@@ -1373,6 +1374,7 @@ const baseRailD = computed(() => {
         stroke="color-mix(in_srgb,white_10%,transparent)"
         stroke-linecap="butt"
         stroke-width="1"
+        pointer-events="none"
       />
       <template
         v-for="path in ribbonModel.fillPaths"
