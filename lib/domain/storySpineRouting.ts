@@ -221,7 +221,7 @@ const TRACK_TRANSITION_HALF_PX = BAND_THICKNESS_PX * 0.35;
 // Small vertical overlap between stable and transition overlay strokes to avoid AA seams at the
 // boundary where we switch between slice-local overlays.
 const OVERLAY_SEAM_OVERLAP_PX = Math.max(1.1, BAND_THICKNESS_PX * 0.16);
-const THROUGH_SEGMENT_UNDERPAINT_PX = 0.6;
+const THROUGH_SEGMENT_UNDERPAINT_PX = 0;
 const BOUNDARY_CLUSTER_THRESHOLD_PX = BAND_THICKNESS_PX * 12;
 const BOUNDARY_CLUSTER_GAP_PX = BAND_THICKNESS_PX * 0.35;
 const PHASE_DISPLAY_TONE_ORDER = [500, 300, 700, 200, 800] as const;
@@ -1987,8 +1987,6 @@ export function buildStoryRibbonModel(params: {
       const startY = slice.startY + topTrim;
       const endY = slice.endY - bottomTrim;
       if (endY - startY <= 0.01) return;
-      const overlayStartY = slice.startY + overlayTopTrim;
-      const overlayEndY = slice.endY - overlayBottomTrim;
 
       const points = samplePipeSpanPoints({
         startY,
@@ -2014,6 +2012,12 @@ export function buildStoryRibbonModel(params: {
         && visibleRange.collapsedOlderNeighbor
         && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
       );
+      // At a topology-changing boundary the transition stroke owns the junction pill.
+      // Keep the stable overlay rounded, but move its endpoint inward by one cap radius
+      // so the cap's outer edge lands on the transition join instead of protruding past it.
+      const overlayCapInsetPx = BAND_THICKNESS_PX / 2;
+      const overlayStartY = slice.startY + overlayTopTrim + (cutsAtTop && !buttStart ? overlayCapInsetPx : 0);
+      const overlayEndY = slice.endY - overlayBottomTrim - (cutsAtBottom && !buttEnd ? overlayCapInsetPx : 0);
       let extendedPoints = points;
       if (visibleRange && buttStart) {
         const boundaryY = visibleRange.clipTopY ?? visibleRange.topY;
@@ -2072,8 +2076,8 @@ export function buildStoryRibbonModel(params: {
           zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
           kind: 'stable',
           role: 'stable',
-          buttStart: buttStart || cutsAtTop,
-          buttEnd: buttEnd || cutsAtBottom
+          buttStart,
+          buttEnd
         });
       }
     });
