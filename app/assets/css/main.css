@@ -298,6 +298,8 @@
   --story-phase-target-fill: color-mix(in srgb, var(--ui-text-muted) 34%, var(--ui-bg) 66%);
   --story-phase-target-fill-active: color-mix(in srgb, var(--ui-primary) 44%, var(--ui-text-highlighted) 56%);
   --story-phase-hover-wash: color-mix(in srgb, var(--ui-text-highlighted) 82%, var(--ui-bg) 18%);
+  --story-phase-hover-outline: color-mix(in srgb, var(--ui-text-highlighted) 70%, var(--ui-bg) 30%);
+  --story-phase-hover-outline-opacity: 0.68;
   --story-event-target-fill: color-mix(in srgb, var(--ui-text-highlighted) 62%, var(--ui-primary) 38%);
   --story-event-target-fill-active: color-mix(in srgb, var(--ui-primary) 58%, var(--ui-text-highlighted) 42%);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 10%, transparent);
@@ -622,6 +624,8 @@
   --story-phase-target-fill: color-mix(in srgb, var(--ui-text-muted) 42%, var(--ui-bg) 58%);
   --story-phase-target-fill-active: color-mix(in srgb, white 62%, var(--ui-primary) 38%);
   --story-phase-hover-wash: color-mix(in srgb, white 86%, var(--ui-primary) 14%);
+  --story-phase-hover-outline: color-mix(in srgb, white 84%, var(--ui-primary) 16%);
+  --story-phase-hover-outline-opacity: 0.74;
   --story-event-target-fill: color-mix(in srgb, white 74%, var(--ui-primary) 26%);
   --story-event-target-fill-active: color-mix(in srgb, white 84%, var(--ui-primary) 16%);
   --story-pipe-future: color-mix(in srgb, var(--ui-border) 14%, transparent);
