@@ -730,8 +730,7 @@ const setEventCardRef = (eventId: string, el: Element | null) => {
   eventCardResizeObserver?.observe(el);
 };
 const markerHoveredPhaseId = ref<string | null>(null);
-const pathHoveredPhaseId = ref<string | null>(null);
-const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? pathHoveredPhaseId.value ?? props.hoveredPhaseId);
+const highlightedPhaseId = computed(() => markerHoveredPhaseId.value ?? props.hoveredPhaseId);
 const hoveredEventId = ref<string | null>(null);
 const phaseStartAnchorById = computed(() => {
   return new Map(ribbonModel.value.phaseStartAnchors.map((anchor) => [anchor.phaseId, anchor]));
@@ -1009,7 +1008,6 @@ const jumpToSection = (key: string) => {
 const phaseTooltip = ref<{ title: string; range: string; description: string | null; x: number; y: number } | null>(null);
 
 const onPhaseHover = (event: MouseEvent, phase: StoryPhase) => {
-  pathHoveredPhaseId.value = phase.id;
   emit('hover-phase', phase.id);
   const host = canvasEl.value;
   if (!host) return;
@@ -1024,7 +1022,6 @@ const onPhaseHover = (event: MouseEvent, phase: StoryPhase) => {
 };
 
 const clearPhaseHover = () => {
-  pathHoveredPhaseId.value = null;
   emit('hover-phase', null);
   phaseTooltip.value = null;
 };
@@ -1035,17 +1032,15 @@ const handlePhasePathEnter = (event: MouseEvent, phaseId: string) => {
   onPhaseHover(event, phase);
 };
 
-const isVisiblePhaseStrokePath = (path: StoryRibbonFillPath) => {
+const isPhaseHoverLiftPath = (path: StoryRibbonFillPath) => {
+  if (path.phaseId !== highlightedPhaseId.value) return false;
   if (path.phaseId === DEFAULT_TIME_PHASE_ID) return false;
   if (path.id.endsWith('-underpaint')) return false;
   if (path.gradient) return false;
   return path.render === 'stroke';
 };
-const isPhaseHoverLiftPath = (path: StoryRibbonFillPath) => {
-  return path.phaseId === highlightedPhaseId.value && isVisiblePhaseStrokePath(path);
-};
 const phaseHoverLiftColor = (phaseId: string) => {
-  return `color-mix(in srgb, ${phaseDisplayColor(phaseId)} 58%, var(--story-phase-hover-wash) 42%)`;
+  return `color-mix(in srgb, ${phaseDisplayColor(phaseId)} 86%, white 14%)`;
 };
 
 const openLightbox = (eventTitle: string, items: StoryEventMediaItem[], index: number) => {
@@ -1382,10 +1377,7 @@ const baseRailD = computed(() => {
           :stroke-linejoin="path.render === 'stroke' ? (path.linejoin ?? 'round') : undefined"
           :fill-opacity="path.render === 'fill' ? (path.fillOpacity ?? 1) : undefined"
           :stroke-opacity="path.render === 'stroke' ? (path.fillOpacity ?? 1) : undefined"
-          :style="path.render === 'stroke' && path.phaseId !== DEFAULT_TIME_PHASE_ID ? 'pointer-events: stroke' : undefined"
           shape-rendering="geometricPrecision"
-          @mouseenter="path.phaseId !== DEFAULT_TIME_PHASE_ID && handlePhasePathEnter($event, path.phaseId)"
-          @mouseleave="path.phaseId !== DEFAULT_TIME_PHASE_ID && clearPhaseHover()"
         />
         <path
           v-if="isPhaseHoverLiftPath(path)"
@@ -1395,7 +1387,7 @@ const baseRailD = computed(() => {
           :stroke-width="path.strokeWidth ?? ribbonModel.bandThickness"
           :stroke-linecap="path.linecap ?? 'round'"
           :stroke-linejoin="path.linejoin ?? 'round'"
-          stroke-opacity="0.72"
+          stroke-opacity="0.44"
           shape-rendering="geometricPrecision"
         />
       </template>
@@ -1408,8 +1400,7 @@ const baseRailD = computed(() => {
         :stroke-width="path.strokeWidth"
         stroke-linecap="round"
         stroke-linejoin="round"
-        pointer-events="all"
-        style="pointer-events: all"
+        class="pointer-events-auto"
         @mouseenter="handlePhasePathEnter($event, path.phaseId)"
         @mouseleave="clearPhaseHover"
       />
