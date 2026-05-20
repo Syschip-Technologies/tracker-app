@@ -1184,6 +1184,23 @@ function laneOffset(orderIds: string[], phaseId: string) {
   return getLaneCenters(orderIds)[index] ?? 0;
 }
 
+function ordersMatch(left: string[], right: string[]) {
+  if (left.length !== right.length) return false;
+  return left.every((phaseId, index) => phaseId === right[index]);
+}
+
+function shouldCutStableAtBoundary(args: {
+  newerSlice: RibbonSlice;
+  olderSlice: RibbonSlice;
+  phaseId: string;
+}) {
+  const { newerSlice, olderSlice, phaseId } = args;
+  if (newerSlice.rangeId !== olderSlice.rangeId) return false;
+  if (!newerSlice.orderIds.length || !olderSlice.orderIds.length) return false;
+  if (ordersMatch(newerSlice.orderIds, olderSlice.orderIds)) return false;
+  return newerSlice.orderIds.includes(phaseId) || olderSlice.orderIds.includes(phaseId);
+}
+
 function boundaryTransitionHalfPx(newerSlice: RibbonSlice, olderSlice: RibbonSlice) {
   const newerSpan = Math.max(0, newerSlice.endY - newerSlice.startY);
   const olderSpan = Math.max(0, olderSlice.endY - olderSlice.startY);
@@ -1917,13 +1934,23 @@ export function buildStoryRibbonModel(params: {
       const baseOffset = laneOffset(slice.orderIds, phaseId);
       if (baseOffset == null) return;
 
+      const cutsAtTop = Boolean(previousSlice && shouldCutStableAtBoundary({
+        newerSlice: previousSlice,
+        olderSlice: slice,
+        phaseId
+      }));
+      const cutsAtBottom = Boolean(nextSlice && shouldCutStableAtBoundary({
+        newerSlice: slice,
+        olderSlice: nextSlice,
+        phaseId
+      }));
+
       const previousOffset = previousSlice?.orderIds.includes(phaseId)
         ? laneOffset(previousSlice.orderIds, phaseId)
         : null;
       const nextOffset = nextSlice?.orderIds.includes(phaseId)
         ? laneOffset(nextSlice.orderIds, phaseId)
         : null;
-
       const entersAtTop = previousSlice && !previousSlice.orderIds.includes(phaseId);
       const exitsAtBottom = nextSlice && !nextSlice.orderIds.includes(phaseId);
       const movesAtTop = previousOffset != null && Math.abs(previousOffset - baseOffset) > 0.01;
@@ -1935,6 +1962,12 @@ export function buildStoryRibbonModel(params: {
       let bottomTrim = nextSlice && (exitsAtBottom || movesAtBottom)
         ? Math.max(0, boundaryTransitionHalfPx(slice, nextSlice) - OVERLAY_SEAM_OVERLAP_PX)
         : 0;
+      let overlayTopTrim = previousSlice && cutsAtTop
+        ? Math.max(0, boundaryTransitionHalfPx(previousSlice, slice) - OVERLAY_SEAM_OVERLAP_PX)
+        : topTrim;
+      let overlayBottomTrim = nextSlice && cutsAtBottom
+        ? Math.max(0, boundaryTransitionHalfPx(slice, nextSlice) - OVERLAY_SEAM_OVERLAP_PX)
+        : bottomTrim;
 
       const sliceHeight = Math.max(0, slice.endY - slice.startY);
       const maxTrim = Math.max(0, sliceHeight - Math.min(MIN_STABLE_BODY_PX, sliceHeight * 0.72));
@@ -1944,10 +1977,18 @@ export function buildStoryRibbonModel(params: {
         topTrim *= trimScale;
         bottomTrim *= trimScale;
       }
+      const overlayTotalTrim = overlayTopTrim + overlayBottomTrim;
+      if (overlayTotalTrim > maxTrim && overlayTotalTrim > 0.01) {
+        const trimScale = maxTrim / overlayTotalTrim;
+        overlayTopTrim *= trimScale;
+        overlayBottomTrim *= trimScale;
+      }
 
       const startY = slice.startY + topTrim;
       const endY = slice.endY - bottomTrim;
       if (endY - startY <= 0.01) return;
+      const overlayStartY = slice.startY + overlayTopTrim;
+      const overlayEndY = slice.endY - overlayBottomTrim;
 
       const points = samplePipeSpanPoints({
         startY,
@@ -1995,16 +2036,46 @@ export function buildStoryRibbonModel(params: {
         }
       }
       appendPhaseRouteSegment(segmentsByPhase, phaseId, slice.rangeId, extendedPoints);
-      overlayPipeSegments.push({
-        id: `pipe-stable-${slice.id}-${phaseId}`,
-        phaseId,
-        points: extendedPoints,
-        zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
-        kind: 'stable',
-        role: 'stable',
-        buttStart,
-        buttEnd
-      });
+      if (overlayEndY - overlayStartY > 0.01) {
+        let overlayPoints = samplePipeSpanPoints({
+          startY: overlayStartY,
+          endY: overlayEndY,
+          offset: baseOffset,
+          centerX,
+          collapseZones: visibleCollapseZones,
+          collapseFactor
+        });
+        if (visibleRange && buttStart) {
+          const boundaryY = visibleRange.clipTopY ?? visibleRange.topY;
+          const firstPoint = overlayPoints[0];
+          if (firstPoint && firstPoint.y > boundaryY + 0.01) {
+            overlayPoints = normalizeCenterlinePoints([
+              pipePoint({ y: boundaryY, offset: baseOffset, centerX }),
+              ...overlayPoints
+            ]);
+          }
+        }
+        if (visibleRange && buttEnd) {
+          const boundaryY = visibleRange.clipBottomY ?? visibleRange.bottomY;
+          const lastPoint = overlayPoints[overlayPoints.length - 1];
+          if (lastPoint && lastPoint.y < boundaryY - 0.01) {
+            overlayPoints = normalizeCenterlinePoints([
+              ...overlayPoints,
+              pipePoint({ y: boundaryY, offset: baseOffset, centerX })
+            ]);
+          }
+        }
+        overlayPipeSegments.push({
+          id: `pipe-stable-${slice.id}-${phaseId}`,
+          phaseId,
+          points: overlayPoints,
+          zIndex: stableSegmentZIndex({ laneIndex: laneIdx, phaseIndex: phaseIdx }),
+          kind: 'stable',
+          role: 'stable',
+          buttStart: buttStart || cutsAtTop,
+          buttEnd: buttEnd || cutsAtBottom
+        });
+      }
     });
   }
 
@@ -2232,71 +2303,9 @@ export function buildStoryRibbonModel(params: {
     if (!mergedSegments.length) return;
     const zIndex = 1_000 + ((phaseIndexById.get(phaseId) ?? 0) * 10);
 
-    mergedSegments.forEach((segment, segmentIndex) => {
+    mergedSegments.forEach((segment) => {
       const d = buildTrackPath(segment.points);
       if (!d) return;
-      const visibleRange = visibleRangeById.get(segment.rangeId);
-      const buttStart = Boolean(
-        visibleRange
-        && visibleRange.collapsedNewerNeighbor
-        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.endDate })
-      );
-      const buttEnd = Boolean(
-        visibleRange
-        && visibleRange.collapsedOlderNeighbor
-        && phaseIsActiveAtDate({ interval, dateKey: visibleRange.startDate })
-      );
-
-      fillPaths.push({
-        id: `pipe-${phaseId}-base-stroke-${segment.rangeId}`,
-        phaseId,
-        d,
-        zIndex: 100 + ((phaseIndexById.get(phaseId) ?? 0) * 10) + (segmentIndex * 0.001),
-        render: 'stroke',
-        strokeWidth: BAND_THICKNESS_PX,
-        linecap: buttStart || buttEnd ? 'butt' : 'round',
-        linejoin: 'round'
-      });
-
-      if (!buttStart) {
-        const startCapD = buildEdgeCapStub({
-          points: segment.points,
-          edge: 'start',
-          lengthPx: BAND_THICKNESS_PX * 0.72
-        });
-        if (startCapD) {
-          fillPaths.push({
-            id: `pipe-${phaseId}-start-cap-${segment.rangeId}`,
-            phaseId,
-            d: startCapD,
-            zIndex: 100.1 + ((phaseIndexById.get(phaseId) ?? 0) * 10) + (segmentIndex * 0.001),
-            render: 'stroke',
-            strokeWidth: BAND_THICKNESS_PX,
-            linecap: 'round',
-            linejoin: 'round'
-          });
-        }
-      }
-
-      if (!buttEnd) {
-        const endCapD = buildEdgeCapStub({
-          points: segment.points,
-          edge: 'end',
-          lengthPx: BAND_THICKNESS_PX * 0.72
-        });
-        if (endCapD) {
-          fillPaths.push({
-            id: `pipe-${phaseId}-end-cap-${segment.rangeId}`,
-            phaseId,
-            d: endCapD,
-            zIndex: 100.1 + ((phaseIndexById.get(phaseId) ?? 0) * 10) + (segmentIndex * 0.001),
-            render: 'stroke',
-            strokeWidth: BAND_THICKNESS_PX,
-            linecap: 'round',
-            linejoin: 'round'
-          });
-        }
-      }
 
       hitPaths.push({
         id: `pipe-${phaseId}-hit-${segment.rangeId}`,
