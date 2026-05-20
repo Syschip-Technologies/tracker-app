@@ -1870,8 +1870,7 @@ onBeforeUnmount(() => {
 
                             <template #content>
                               <div
-                                class="w-max max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
-                                :class="statusEditSeriesId === series.id ? 'min-w-[20rem]' : 'min-w-[12rem]'"
+                                class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
                               >
                                 <template v-if="statusEditSeriesId !== series.id">
                                   <div class="max-h-72 overflow-y-auto overscroll-contain">
@@ -1917,7 +1916,7 @@ onBeforeUnmount(() => {
                                     <div
                                       v-for="(option, optionIndex) in statusSeriesDraft?.options ?? []"
                                       :key="option.id"
-                                      class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
+                                      class="flex w-max min-w-full items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
                                       draggable="true"
                                       @dragstart="startDraftDrag('status', optionIndex, $event)"
                                       @dragover.prevent
@@ -1948,7 +1947,7 @@ onBeforeUnmount(() => {
                                     </div>
                                   </div>
                                   <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
-                                  <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
+                                  <div class="mt-2 flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
                                     <UButton color="primary" variant="soft" size="sm" class="text-sm" @click.stop="addStatusDraftOption">
                                       Add status
                                     </UButton>
@@ -1989,16 +1988,16 @@ onBeforeUnmount(() => {
 
                         <template #content>
                           <div
-                            class="w-max max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
-                            :class="tagEditMode ? 'min-w-[20rem]' : 'min-w-[16rem]'"
+                            class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
                           >
                             <template v-if="!tagEditMode">
-                              <div class="p-1">
+                              <div class="w-[calc(var(--reka-popover-trigger-width)-1.25rem)] min-w-0 p-1">
                                 <UInput
                                   :model-value="tagSearch"
                                   placeholder="Find or create tags"
                                   icon="i-lucide-search"
                                   autofocus
+                                  class="w-full min-w-0"
                                   :ui="{ base: 'h-9' }"
                                   @update:model-value="updateTagSearch(String($event ?? ''))"
                                 />
@@ -2049,7 +2048,7 @@ onBeforeUnmount(() => {
                                 <div
                                   v-for="(tag, tagIndex) in tagDraft"
                                   :key="tag.id"
-                                  class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
+                                  class="flex w-max min-w-full items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
                                   draggable="true"
                                   @dragstart="startDraftDrag('tag', tagIndex, $event)"
                                   @dragover.prevent
@@ -2080,7 +2079,7 @@ onBeforeUnmount(() => {
                                 </div>
                               </div>
                               <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
-                              <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
+                              <div class="mt-2 flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
                                 <UButton color="primary" variant="soft" size="sm" class="text-sm" @click.stop="addTagDraft">
                                   Add tag
                                 </UButton>
