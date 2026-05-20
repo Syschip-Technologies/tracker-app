@@ -1899,12 +1899,12 @@ onBeforeUnmount(() => {
                                       <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">None</span>
                                     </button>
                                   </div>
-                                  <div class="mt-2 flex justify-start border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
+                                  <div class="mt-2 flex justify-center border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
                                     <UButton
                                       color="primary"
                                       variant="soft"
-                                      size="sm"
-                                      class="justify-start text-sm"
+                                      size="xs"
+                                      class="justify-start text-sm px-3"
                                       @click.stop="beginStatusEdit(series)"
                                     >
                                       Edit
@@ -2031,12 +2031,12 @@ onBeforeUnmount(() => {
                                   <span class="max-w-[18rem] flex-1 truncate whitespace-nowrap">Add “{{ normalizedTagSearch }}”</span>
                                 </button>
                               </div>
-                              <div class="mt-2 flex justify-start border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
+                              <div class="mt-2 flex justify-center border-t border-[color:var(--ui-border)] px-1 pt-2 pb-1">
                                 <UButton
                                   color="primary"
                                   variant="soft"
-                                  size="sm"
-                                  class="justify-start text-sm"
+                                  size="xs"
+                                  class="justify-start text-sm px-3"
                                   @click.stop="beginTagEdit"
                                 >
                                   Edit
