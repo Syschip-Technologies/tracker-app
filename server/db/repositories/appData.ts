@@ -694,3 +694,41 @@ export async function removeJournalMetadataReferences(
 
   return { updatedDays };
 }
+
+export async function countJournalMetadataReferences(
+  userId: string,
+  target:
+    | { kind: 'status'; seriesId: string; optionId: string }
+    | { kind: 'tag'; tagId: string }
+) {
+  const db = getDb();
+  const rows = await db
+    .select({
+      statusSelectionsJson: days.statusSelectionsJson,
+      tagIdsJson: days.tagIdsJson
+    })
+    .from(days)
+    .where(eq(days.userId, userId))
+    .all() as Array<{
+      statusSelectionsJson: string | null;
+      tagIdsJson: string | null;
+    }>;
+
+  let usedDays = 0;
+  for (const row of rows) {
+    if (target.kind === 'status') {
+      const statusSelections = normalizeJournalStatusSelections(parseJsonColumn(row.statusSelectionsJson));
+      if (statusSelections[target.seriesId] === target.optionId) {
+        usedDays += 1;
+      }
+      continue;
+    }
+
+    const tagIds = normalizeJournalTagIds(parseJsonColumn(row.tagIdsJson));
+    if (tagIds.includes(target.tagId)) {
+      usedDays += 1;
+    }
+  }
+
+  return { usedDays };
+}

@@ -48,7 +48,7 @@ const suppressCloseSave = ref(false);
 const toast = useToast();
 const supabaseUser = useSupabaseUser();
 const { journalStatusSeries, journalTags, setJournalStatusSeries, setJournalTags, persistNow } = useUserPreferences();
-const { removeMetadataReferences } = useJournalData();
+const { data: journalData, removeMetadataReferences } = useJournalData();
 
 type DayMediaItem = {
   id: string;
@@ -707,33 +707,7 @@ const addTagDraft = () => {
   inlineEditorError.value = null;
 };
 
-const requestDeleteStatusOption = (option: JournalStatusOption) => {
-  const draft = statusSeriesDraft.value;
-  if (!draft) return;
-  if (draft.options.length <= 2) {
-    inlineEditorError.value = 'A status group needs at least two options.';
-    return;
-  }
-  pendingMetadataDelete.value = {
-    kind: 'status',
-    seriesId: draft.id,
-    optionId: option.id,
-    label: option.label
-  };
-};
-
-const requestDeleteTag = (tag: JournalTag) => {
-  pendingMetadataDelete.value = {
-    kind: 'tag',
-    tagId: tag.id,
-    label: tag.label
-  };
-};
-
-const confirmDeleteMetadata = () => {
-  const target = pendingMetadataDelete.value;
-  if (!target) return;
-
+const applyMetadataDraftDeletion = (target: InlineDeleteTarget) => {
   if (target.kind === 'status' && statusSeriesDraft.value?.id === target.seriesId) {
     statusSeriesDraft.value.options = statusSeriesDraft.value.options.filter((option) => option.id !== target.optionId);
     if (!deletedStatusOptions.value.some((item) => item.seriesId === target.seriesId && item.optionId === target.optionId)) {
@@ -748,8 +722,64 @@ const confirmDeleteMetadata = () => {
     }
   }
 
-  pendingMetadataDelete.value = null;
   inlineEditorError.value = null;
+};
+
+const hasLoadedMetadataUsage = (target: InlineDeleteTarget) => journalData.value.days.some((day) => {
+  if (target.kind === 'status') {
+    return day.statusSelections?.[target.seriesId] === target.optionId;
+  }
+  return Array.isArray(day.tagIds) && day.tagIds.includes(target.tagId);
+});
+
+const hasConfirmedMetadataUsage = async (target: InlineDeleteTarget) => {
+  try {
+    const query = target.kind === 'status'
+      ? { kind: target.kind, seriesId: target.seriesId, optionId: target.optionId }
+      : { kind: target.kind, tagId: target.tagId };
+    const result = await $fetch<{ usedDays: number }>('/api/journal/metadata-usage', { query });
+    return Number(result.usedDays) > 0;
+  } catch {
+    return hasLoadedMetadataUsage(target);
+  }
+};
+
+const requestMetadataDelete = async (target: InlineDeleteTarget) => {
+  if (await hasConfirmedMetadataUsage(target)) {
+    pendingMetadataDelete.value = target;
+    return;
+  }
+  applyMetadataDraftDeletion(target);
+};
+
+const requestDeleteStatusOption = async (option: JournalStatusOption) => {
+  const draft = statusSeriesDraft.value;
+  if (!draft) return;
+  if (draft.options.length <= 2) {
+    inlineEditorError.value = 'A status group needs at least two options.';
+    return;
+  }
+  await requestMetadataDelete({
+    kind: 'status',
+    seriesId: draft.id,
+    optionId: option.id,
+    label: option.label
+  });
+};
+
+const requestDeleteTag = async (tag: JournalTag) => {
+  await requestMetadataDelete({
+    kind: 'tag',
+    tagId: tag.id,
+    label: tag.label
+  });
+};
+
+const confirmDeleteMetadata = () => {
+  const target = pendingMetadataDelete.value;
+  if (!target) return;
+  applyMetadataDraftDeletion(target);
+  pendingMetadataDelete.value = null;
 };
 
 const startDraftDrag = (kind: 'status' | 'tag', index: number, event: DragEvent) => {
@@ -1870,15 +1900,15 @@ onBeforeUnmount(() => {
                                     </button>
                                   </div>
                                   <div class="my-2 h-px bg-[color:var(--ui-border)]" />
-                                  <div class="flex justify-start p-1">
+                                  <div class="flex justify-start px-1 py-1.5">
                                     <UButton
                                       color="primary"
                                       variant="soft"
                                       size="sm"
-                                      class="justify-start"
+                                      class="justify-start px-2.5 py-2 text-sm"
                                       @click.stop="beginStatusEdit(series)"
                                     >
-                                      Edit statuses
+                                      Edit
                                     </UButton>
                                   </div>
                                 </template>
@@ -1919,15 +1949,15 @@ onBeforeUnmount(() => {
                                     </div>
                                   </div>
                                   <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
-                                  <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] pt-2">
-                                    <UButton color="primary" variant="soft" size="sm" @click.stop="addStatusDraftOption">
+                                  <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
+                                    <UButton color="primary" variant="soft" size="sm" class="text-sm" @click.stop="addStatusDraftOption">
                                       Add status
                                     </UButton>
                                     <div class="flex items-center gap-1.5">
-                                      <UButton color="neutral" variant="outline" size="sm" @click.stop="resetInlineStatusEdit">
+                                      <UButton color="neutral" variant="outline" size="sm" class="text-sm" @click.stop="resetInlineStatusEdit">
                                         Cancel
                                       </UButton>
-                                      <UButton color="primary" variant="solid" size="sm" :loading="inlineEditorSaving" @click.stop="saveStatusEditor">
+                                      <UButton color="primary" variant="solid" size="sm" class="text-sm" :loading="inlineEditorSaving" @click.stop="saveStatusEditor">
                                         Save
                                       </UButton>
                                     </div>
@@ -2003,15 +2033,15 @@ onBeforeUnmount(() => {
                                 </button>
                               </div>
                               <div class="my-2 h-px bg-[color:var(--ui-border)]" />
-                              <div class="flex justify-start p-1">
+                              <div class="flex justify-start px-1 py-1.5">
                                 <UButton
                                   color="primary"
                                   variant="soft"
                                   size="sm"
-                                  class="justify-start"
+                                  class="justify-start px-2.5 py-2 text-sm"
                                   @click.stop="beginTagEdit"
                                 >
-                                  Edit tags
+                                  Edit
                                 </UButton>
                               </div>
                             </template>
@@ -2052,15 +2082,15 @@ onBeforeUnmount(() => {
                                 </div>
                               </div>
                               <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
-                              <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] pt-2">
-                                <UButton color="primary" variant="soft" size="sm" @click.stop="addTagDraft">
+                              <div class="mt-2 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
+                                <UButton color="primary" variant="soft" size="sm" class="text-sm" @click.stop="addTagDraft">
                                   Add tag
                                 </UButton>
                                 <div class="flex items-center gap-1.5">
-                                  <UButton color="neutral" variant="outline" size="sm" @click.stop="resetInlineTagEdit">
+                                  <UButton color="neutral" variant="outline" size="sm" class="text-sm" @click.stop="resetInlineTagEdit">
                                     Cancel
                                   </UButton>
-                                  <UButton color="primary" variant="solid" size="sm" :loading="inlineEditorSaving" @click.stop="saveTagEditor">
+                                  <UButton color="primary" variant="solid" size="sm" class="text-sm" :loading="inlineEditorSaving" @click.stop="saveTagEditor">
                                     Save
                                   </UButton>
                                 </div>
@@ -2442,7 +2472,7 @@ onBeforeUnmount(() => {
         </template>
 
         <p class="text-sm leading-6 text-muted">
-          This {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }} may have been used in previous entries.
+          This {{ pendingMetadataDelete?.kind === 'tag' ? 'tag' : 'status' }} has been used in previous entries.
           Deleting it will remove it from all those entries. Do you wish to continue?
         </p>
 
