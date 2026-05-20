@@ -70,3 +70,6 @@ _slots/w2/.data
 _slots/w3/.data
 # Sentry Config File
 .env.sentry-build-plugin
+
+# Extras
+hpmp.text
