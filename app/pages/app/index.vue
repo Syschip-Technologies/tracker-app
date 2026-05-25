@@ -881,7 +881,10 @@ const handleHabitDayOptimistic = () => {
 
 <style scoped>
 .home-dashboard-grid--resurfacing {
-  grid-template-columns: minmax(33vw, 1fr) fit-content(var(--resurface-card-max-width, 100%));
+  grid-template-columns: var(
+    --home-resurfacing-grid-template,
+    minmax(33vw, 1fr) fit-content(var(--resurface-card-max-width, 100%))
+  );
 }
 
 .home-dashboard-resurfacing-column {
