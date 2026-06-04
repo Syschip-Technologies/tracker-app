@@ -214,15 +214,12 @@ const CAPTURE_GRID_GAP_PX = 12;
 const CAPTURE_MODAL_EXPANDED_WIDTH_REM = 76;
 const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
 const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
-const CAPTURE_PORTRAIT_ASPECT_RATIO = 4 / 5;
-const CAPTURE_SQUARE_ASPECT_RATIO = 1;
-const CAPTURE_LANDSCAPE_ASPECT_RATIO = 4 / 3;
+const CAPTURE_FALLBACK_ASPECT_RATIO = 1;
+const CAPTURE_MIN_ASPECT_RATIO = 0.68;
+const CAPTURE_MAX_ASPECT_RATIO = 1.55;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
 const captureGridColumns = ref<2 | 3>(2);
 const captureGridLayoutReady = ref(false);
-const captureGridClass = computed(() => (
-  captureGridColumns.value === 3 ? 'grid-cols-3' : 'grid-cols-2'
-));
 const captureGridWrapClass = computed(() => (
   captureGridColumns.value === 3 ? 'overflow-y-auto pr-1' : 'overflow-hidden'
 ));
@@ -232,8 +229,6 @@ const captureGridContentClass = computed(() => (
 
 let captureGridMeasureRaf: number | null = null;
 let activeMediaRequestId = 0;
-
-type CaptureTileShape = 'portrait' | 'square' | 'landscape';
 
 function originalMediaUrl(item: DayMediaItem) {
   return withCacheVersion(item.originalUrl, item.createdAt);
@@ -301,34 +296,56 @@ function shouldShowMemoryGallerySkeletons() {
 }
 
 function normalizedCaptureAspectRatio(item: DayMediaItem) {
+  let ratio = CAPTURE_FALLBACK_ASPECT_RATIO;
   if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
-    return item.aspectRatio;
+    ratio = item.aspectRatio;
+  } else if (typeof item.width === 'number' && typeof item.height === 'number' && item.width > 0 && item.height > 0) {
+    ratio = item.width / item.height;
   }
-  if (typeof item.width === 'number' && typeof item.height === 'number' && item.width > 0 && item.height > 0) {
-    return item.width / item.height;
+  return Math.min(CAPTURE_MAX_ASPECT_RATIO, Math.max(CAPTURE_MIN_ASPECT_RATIO, ratio));
+}
+
+function captureTileAspectStyle(item: DayMediaItem) {
+  return {
+    aspectRatio: String(normalizedCaptureAspectRatio(item))
+  };
+}
+
+type CaptureMasonryItem = { item: DayMediaItem; index: number };
+
+function buildCaptureMasonryColumns(items: DayMediaItem[], columnCount: number) {
+  const columns: CaptureMasonryItem[][] = Array.from({ length: columnCount }, () => []);
+  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
+
+  items.forEach((item, index) => {
+    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+    columns[nextColumn].push({ item, index });
+    estimatedHeights[nextColumn] += 1 / normalizedCaptureAspectRatio(item);
+  });
+
+  return columns;
+}
+
+const captureMasonryColumns = computed(() => (
+  buildCaptureMasonryColumns(mediaItems.value, captureGridColumns.value)
+));
+
+function estimateCaptureMasonryHeight(width: number, columnCount: number) {
+  if (!mediaItems.value.length) return 0;
+
+  const columnWidth = (width - CAPTURE_GRID_GAP_PX * (columnCount - 1)) / columnCount;
+  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
+
+  for (const item of mediaItems.value) {
+    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+    const itemHeight = columnWidth / normalizedCaptureAspectRatio(item);
+    estimatedHeights[nextColumn] += itemHeight;
+    if (estimatedHeights[nextColumn] > itemHeight) {
+      estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
+    }
   }
-  return CAPTURE_SQUARE_ASPECT_RATIO;
-}
 
-function captureTileShape(item: DayMediaItem): CaptureTileShape {
-  const ratio = normalizedCaptureAspectRatio(item);
-  if (ratio < 0.85) return 'portrait';
-  if (ratio > 1.2) return 'landscape';
-  return 'square';
-}
-
-function captureTileAspectRatioValue(item: DayMediaItem) {
-  const shape = captureTileShape(item);
-  if (shape === 'portrait') return CAPTURE_PORTRAIT_ASPECT_RATIO;
-  if (shape === 'landscape') return CAPTURE_LANDSCAPE_ASPECT_RATIO;
-  return CAPTURE_SQUARE_ASPECT_RATIO;
-}
-
-function captureTileAspectClass(item: DayMediaItem) {
-  const shape = captureTileShape(item);
-  if (shape === 'portrait') return 'aspect-[4/5]';
-  if (shape === 'landscape') return 'aspect-[4/3]';
-  return 'aspect-square';
+  return Math.max(...estimatedHeights);
 }
 
 function captureGridVisible() {
@@ -375,22 +392,7 @@ function measureCaptureGridColumns() {
     return;
   }
 
-  const columns = 2;
-  const cellWidth = (width - CAPTURE_GRID_GAP_PX * (columns - 1)) / columns;
-  let twoColumnHeight = 0;
-
-  for (let index = 0; index < mediaItems.value.length; index += columns) {
-    const rowItems = mediaItems.value.slice(index, index + columns);
-    const rowHeight = rowItems.reduce((maxHeight, item) => {
-      const itemHeight = cellWidth / captureTileAspectRatioValue(item);
-      return Math.max(maxHeight, itemHeight);
-    }, 0);
-    twoColumnHeight += rowHeight;
-  }
-
-  if (mediaItems.value.length > columns) {
-    twoColumnHeight += CAPTURE_GRID_GAP_PX * (Math.ceil(mediaItems.value.length / columns) - 1);
-  }
+  const twoColumnHeight = estimateCaptureMasonryHeight(width, 2);
   captureGridColumns.value = twoColumnHeight > height + 1 ? 3 : 2;
   captureGridLayoutReady.value = true;
 }
@@ -2046,7 +2048,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div v-if="shouldShowMemoryGallerySkeletons()" class="space-y-2">
-                  <div class="grid gap-3" :class="captureGridClass">
+                  <div class="grid gap-3" :class="captureGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'">
                     <div
                       v-for="index in photoSkeletonCount"
                       :key="`photo-skeleton-${index}`"
@@ -2063,12 +2065,17 @@ onBeforeUnmount(() => {
                   class="min-h-0 flex-1"
                   :class="captureGridWrapClass"
                 >
-                  <div class="grid gap-3" :class="[captureGridClass, captureGridContentClass]">
-                    <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
+                  <div class="flex items-start gap-3" :class="captureGridContentClass">
+                    <div
+                      v-for="(columnItems, columnIndex) in captureMasonryColumns"
+                      :key="`capture-column-${columnIndex}`"
+                      class="flex min-w-0 flex-1 flex-col gap-3"
+                    >
+                      <div v-for="{ item: m, index } in columnItems" :key="m.id" class="group relative">
                       <button
                         type="button"
                         class="relative w-full overflow-hidden rounded-md border border-default bg-default"
-                        :class="captureTileAspectClass(m)"
+                        :style="captureTileAspectStyle(m)"
                         @click="openSlideshow(index)"
                       >
                         <img
@@ -2089,6 +2096,7 @@ onBeforeUnmount(() => {
                       >
                         <UIcon name="i-lucide-x" class="h-4 w-4" />
                       </button>
+                    </div>
                     </div>
                   </div>
                 </div>
