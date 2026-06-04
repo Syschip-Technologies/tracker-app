@@ -14,6 +14,8 @@ export const JOURNAL_PRESET_SWATCH_VALUES = [
   'pink'
 ] as const;
 
+export const JOURNAL_STATUS_MAX_OPTIONS = 10;
+
 export const journalPresetSwatchSchema = z.enum(JOURNAL_PRESET_SWATCH_VALUES);
 const journalCustomSwatchSchema = z.string().regex(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);
 export const journalSwatchSchema = z.union([journalPresetSwatchSchema, journalCustomSwatchSchema]);
@@ -32,7 +34,7 @@ export const journalStatusSeriesSchema = z.object({
   label: z.string().min(1).max(40),
   source: journalStatusSeriesSourceSchema,
   enabled: z.boolean(),
-  options: z.array(journalStatusOptionSchema).min(2).max(8)
+  options: z.array(journalStatusOptionSchema).min(2).max(JOURNAL_STATUS_MAX_OPTIONS)
 });
 
 export const journalTagSchema = z.object({

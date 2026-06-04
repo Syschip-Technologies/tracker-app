@@ -1,7 +1,9 @@
 import type { AppData, DayEntry } from '../../lib/domain/appData';
 import {
   cloneJournalTags,
+  deriveLegacyColorFromStatusSelections,
   mergeJournalDayMetadata,
+  normalizeJournalStatusSelections,
   normalizeJournalTagIds,
   pickAutoJournalTagSwatch
 } from '~~/lib/domain/journal';
@@ -671,6 +673,55 @@ export function useJournalData() {
     ensureKnownJournalTags(next.days);
   };
 
+  const removeMetadataReferences = (payload: {
+    statusOptions?: Array<{ seriesId: string; optionId: string }>;
+    tagIds?: string[];
+  }) => {
+    const statusOptions = (payload.statusOptions ?? [])
+      .map((item) => ({
+        seriesId: item.seriesId.trim(),
+        optionId: item.optionId.trim()
+      }))
+      .filter((item) => item.seriesId && item.optionId);
+    const tagIdsToRemove = new Set(normalizeJournalTagIds(payload.tagIds ?? []));
+
+    if (statusOptions.length === 0 && tagIdsToRemove.size === 0) return;
+
+    let changed = false;
+    const nextDays = data.value.days.map((day) => {
+      let statusSelections = normalizeJournalStatusSelections(day.statusSelections);
+      const tagIds = normalizeJournalTagIds(day.tagIds);
+      let dayChanged = false;
+
+      for (const item of statusOptions) {
+        if (statusSelections[item.seriesId] === item.optionId) {
+          const { [item.seriesId]: _removed, ...rest } = statusSelections;
+          statusSelections = rest;
+          dayChanged = true;
+        }
+      }
+
+      const nextTagIds = tagIds.filter((tagId) => !tagIdsToRemove.has(tagId));
+      if (nextTagIds.length !== tagIds.length) {
+        dayChanged = true;
+      }
+
+      if (!dayChanged) return day;
+
+      changed = true;
+      return {
+        ...day,
+        color: deriveLegacyColorFromStatusSelections(statusSelections),
+        statusSelections,
+        tagIds: nextTagIds
+      };
+    });
+
+    if (!changed) return;
+    data.value = { ...data.value, days: nextDays };
+    persist();
+  };
+
   return {
     data: computed(() => data.value),
     meta: computed(() => meta.value),
@@ -682,6 +733,7 @@ export function useJournalData() {
     applyFetchedData,
     getDay,
     upsertDay,
-    setData
+    setData,
+    removeMetadataReferences
   };
 }

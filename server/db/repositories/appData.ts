@@ -7,6 +7,7 @@ import { appDataUpsertSchema, dayEntrySchema, appDataHabitSchema } from '~~/lib/
 import type { AppData } from '~~/lib/domain/appData';
 import {
   dayColorSchema,
+  deriveLegacyColorFromStatusSelections,
   mergeJournalDayMetadata,
   normalizeJournalDayMetadata,
   normalizeJournalStatusSelections,
@@ -612,4 +613,123 @@ export async function upsertDayEntry(userId: string, dateKey: string, patch: Par
     createdAt: createdAtValue,
     updatedAt: updatedAtValue
   });
+}
+
+export async function removeJournalMetadataReferences(
+  userId: string,
+  payload: {
+    statusOptions?: Array<{ seriesId: string; optionId: string }>;
+    tagIds?: string[];
+  }
+) {
+  const statusOptions = (payload.statusOptions ?? [])
+    .map((item) => ({
+      seriesId: typeof item.seriesId === 'string' ? item.seriesId.trim() : '',
+      optionId: typeof item.optionId === 'string' ? item.optionId.trim() : ''
+    }))
+    .filter((item) => item.seriesId && item.optionId);
+  const tagIdsToRemove = new Set(normalizeJournalTagIds(payload.tagIds ?? []));
+
+  if (statusOptions.length === 0 && tagIdsToRemove.size === 0) {
+    return { updatedDays: 0 };
+  }
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      date: days.date,
+      color: days.color,
+      statusSelectionsJson: days.statusSelectionsJson,
+      tagIdsJson: days.tagIdsJson
+    })
+    .from(days)
+    .where(eq(days.userId, userId))
+    .all() as Array<{
+      date: string;
+      color: string;
+      statusSelectionsJson: string | null;
+      tagIdsJson: string | null;
+    }>;
+
+  const now = nowIso();
+  let updatedDays = 0;
+
+  for (const row of rows) {
+    let statusSelections = normalizeJournalStatusSelections(parseJsonColumn(row.statusSelectionsJson));
+    const tagIds = normalizeJournalTagIds(parseJsonColumn(row.tagIdsJson));
+    let changed = false;
+
+    for (const item of statusOptions) {
+      if (statusSelections[item.seriesId] === item.optionId) {
+        const { [item.seriesId]: _removed, ...rest } = statusSelections;
+        statusSelections = rest;
+        changed = true;
+      }
+    }
+
+    const nextTagIds = tagIds.filter((tagId) => !tagIdsToRemove.has(tagId));
+    if (nextTagIds.length !== tagIds.length) {
+      changed = true;
+    }
+
+    if (!changed) continue;
+
+    await db
+      .update(days)
+      .set({
+        color: deriveLegacyColorFromStatusSelections(statusSelections),
+        statusSelectionsJson: serializeStatusSelections(statusSelections),
+        tagIdsJson: serializeTagIds(nextTagIds),
+        updatedAt: now
+      })
+      .where(and(eq(days.userId, userId), eq(days.date, row.date)))
+      .run();
+
+    updatedDays += 1;
+  }
+
+  if (updatedDays > 0) {
+    invalidateAppDataCache(userId);
+    invalidateJournalMetaCache(userId);
+  }
+
+  return { updatedDays };
+}
+
+export async function countJournalMetadataReferences(
+  userId: string,
+  target:
+    | { kind: 'status'; seriesId: string; optionId: string }
+    | { kind: 'tag'; tagId: string }
+) {
+  const db = getDb();
+  const rows = await db
+    .select({
+      statusSelectionsJson: days.statusSelectionsJson,
+      tagIdsJson: days.tagIdsJson
+    })
+    .from(days)
+    .where(eq(days.userId, userId))
+    .all() as Array<{
+      statusSelectionsJson: string | null;
+      tagIdsJson: string | null;
+    }>;
+
+  let usedDays = 0;
+  for (const row of rows) {
+    if (target.kind === 'status') {
+      const statusSelections = normalizeJournalStatusSelections(parseJsonColumn(row.statusSelectionsJson));
+      if (statusSelections[target.seriesId] === target.optionId) {
+        usedDays += 1;
+      }
+      continue;
+    }
+
+    const tagIds = normalizeJournalTagIds(parseJsonColumn(row.tagIdsJson));
+    if (tagIds.includes(target.tagId)) {
+      usedDays += 1;
+    }
+  }
+
+  return { usedDays };
 }
