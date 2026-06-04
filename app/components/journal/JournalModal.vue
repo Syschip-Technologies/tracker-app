@@ -281,7 +281,7 @@ function memoryGalleryTilePriority(index: number) {
 }
 
 function shouldShowMemoryGallerySkeletons() {
-  return mediaLoading.value && mediaItems.value.length === 0 && expectedMediaCount.value > 0;
+  return mediaItems.value.length === 0 && expectedMediaCount.value > 0 && !mediaError.value;
 }
 
 function normalizedCaptureAspectRatio(item: DayMediaItem) {
