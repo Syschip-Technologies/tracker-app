@@ -214,7 +214,9 @@ const CAPTURE_GRID_GAP_PX = 12;
 const CAPTURE_MODAL_EXPANDED_WIDTH_REM = 76;
 const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
 const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
-const CAPTURE_TWO_COLUMN_ASPECT_RATIO = 0.95;
+const CAPTURE_PORTRAIT_ASPECT_RATIO = 4 / 5;
+const CAPTURE_SQUARE_ASPECT_RATIO = 1;
+const CAPTURE_LANDSCAPE_ASPECT_RATIO = 4 / 3;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
 const captureGridColumns = ref<2 | 3>(2);
 const captureGridLayoutReady = ref(false);
@@ -227,12 +229,11 @@ const captureGridWrapClass = computed(() => (
 const captureGridContentClass = computed(() => (
   captureGridLayoutReady.value ? 'opacity-100' : 'pointer-events-none opacity-0'
 ));
-const captureTileAspectClass = computed(() => (
-  captureGridColumns.value === 3 ? 'aspect-square' : 'aspect-[0.95]'
-));
 
 let captureGridMeasureRaf: number | null = null;
 let activeMediaRequestId = 0;
+
+type CaptureTileShape = 'portrait' | 'square' | 'landscape';
 
 function originalMediaUrl(item: DayMediaItem) {
   return withCacheVersion(item.originalUrl, item.createdAt);
@@ -299,6 +300,37 @@ function shouldShowMemoryGallerySkeletons() {
   return mediaLoading.value && mediaItems.value.length === 0 && expectedMediaCount.value > 0;
 }
 
+function normalizedCaptureAspectRatio(item: DayMediaItem) {
+  if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
+    return item.aspectRatio;
+  }
+  if (typeof item.width === 'number' && typeof item.height === 'number' && item.width > 0 && item.height > 0) {
+    return item.width / item.height;
+  }
+  return CAPTURE_SQUARE_ASPECT_RATIO;
+}
+
+function captureTileShape(item: DayMediaItem): CaptureTileShape {
+  const ratio = normalizedCaptureAspectRatio(item);
+  if (ratio < 0.85) return 'portrait';
+  if (ratio > 1.2) return 'landscape';
+  return 'square';
+}
+
+function captureTileAspectRatioValue(item: DayMediaItem) {
+  const shape = captureTileShape(item);
+  if (shape === 'portrait') return CAPTURE_PORTRAIT_ASPECT_RATIO;
+  if (shape === 'landscape') return CAPTURE_LANDSCAPE_ASPECT_RATIO;
+  return CAPTURE_SQUARE_ASPECT_RATIO;
+}
+
+function captureTileAspectClass(item: DayMediaItem) {
+  const shape = captureTileShape(item);
+  if (shape === 'portrait') return 'aspect-[4/5]';
+  if (shape === 'landscape') return 'aspect-[4/3]';
+  return 'aspect-square';
+}
+
 function captureGridVisible() {
   return props.isOpen && activePanel.value === 'memories' && mediaItems.value.length > 0;
 }
@@ -343,10 +375,22 @@ function measureCaptureGridColumns() {
     return;
   }
 
-  const rows = Math.ceil(mediaItems.value.length / 2);
-  const cellWidth = (width - CAPTURE_GRID_GAP_PX) / 2;
-  const cellHeight = cellWidth / CAPTURE_TWO_COLUMN_ASPECT_RATIO;
-  const twoColumnHeight = rows * cellHeight + Math.max(0, rows - 1) * CAPTURE_GRID_GAP_PX;
+  const columns = 2;
+  const cellWidth = (width - CAPTURE_GRID_GAP_PX * (columns - 1)) / columns;
+  let twoColumnHeight = 0;
+
+  for (let index = 0; index < mediaItems.value.length; index += columns) {
+    const rowItems = mediaItems.value.slice(index, index + columns);
+    const rowHeight = rowItems.reduce((maxHeight, item) => {
+      const itemHeight = cellWidth / captureTileAspectRatioValue(item);
+      return Math.max(maxHeight, itemHeight);
+    }, 0);
+    twoColumnHeight += rowHeight;
+  }
+
+  if (mediaItems.value.length > columns) {
+    twoColumnHeight += CAPTURE_GRID_GAP_PX * (Math.ceil(mediaItems.value.length / columns) - 1);
+  }
   captureGridColumns.value = twoColumnHeight > height + 1 ? 3 : 2;
   captureGridLayoutReady.value = true;
 }
@@ -1794,8 +1838,8 @@ onBeforeUnmount(() => {
                     <span>Journal</span>
                     <span
                       v-if="hasJournalContent"
-                      class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
-                      :class="footerActivePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
+                      class="inline-flex items-center justify-center"
+                      :class="footerActivePanel === 'journal' ? 'text-primary' : 'text-muted'"
                     >
                       <UIcon name="bi:journals" class="h-3 w-3" />
                     </span>
@@ -1848,7 +1892,7 @@ onBeforeUnmount(() => {
                   <span>{{ selectedPanelLabel }}</span>
                   <span
                     v-if="hasJournalContent"
-                    class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
+                    class="inline-flex items-center justify-center text-primary"
                   >
                     <UIcon name="bi:journals" class="h-3 w-3" />
                   </span>
@@ -2007,7 +2051,7 @@ onBeforeUnmount(() => {
                       v-for="index in photoSkeletonCount"
                       :key="`photo-skeleton-${index}`"
                       class="app-skeleton app-skeleton-card rounded-md"
-                      :class="captureTileAspectClass"
+                      :class="captureGridColumns === 3 ? 'aspect-square' : 'aspect-[4/5]'"
                     />
                   </div>
                 </div>
@@ -2024,7 +2068,7 @@ onBeforeUnmount(() => {
                       <button
                         type="button"
                         class="relative w-full overflow-hidden rounded-md border border-default bg-default"
-                        :class="captureTileAspectClass"
+                        :class="captureTileAspectClass(m)"
                         @click="openSlideshow(index)"
                       >
                         <img
