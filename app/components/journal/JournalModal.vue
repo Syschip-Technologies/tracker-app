@@ -1757,12 +1757,12 @@ onBeforeUnmount(() => {
           </div>
 
           <Transition
-            enter-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            enter-from-class="translate-x-6"
-            enter-to-class="translate-x-0"
-            leave-active-class="transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
-            leave-from-class="translate-x-0"
-            leave-to-class="translate-x-6"
+            enter-active-class="origin-left transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            enter-from-class="scale-x-[0.97] opacity-0"
+            enter-to-class="scale-x-100 opacity-100"
+            leave-active-class="origin-left transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform"
+            leave-from-class="scale-x-100 opacity-100"
+            leave-to-class="scale-x-[0.97] opacity-0"
             @after-leave="handlePanelAfterLeave"
           >
             <div v-if="panelShellOpen" :class="extensionPaneClass">
