@@ -130,6 +130,7 @@ const slideshowIndex = ref(0);
 const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
 const memoryOriginalImageStatus = ref<Record<string, 'loading' | 'ready' | 'failed'>>({});
+const memoryRenderedImageStatus = ref<Record<string, 'ready' | 'failed'>>({});
 const memoryOriginalPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
@@ -216,6 +217,7 @@ function originalMediaUrl(item: DayMediaItem) {
 
 function resetMemoryOriginalPreloadState() {
   memoryOriginalImageStatus.value = {};
+  memoryRenderedImageStatus.value = {};
   memoryOriginalPreloadImages.clear();
 }
 
@@ -255,12 +257,15 @@ function primeMemoryOriginalPreload(items: DayMediaItem[] = mediaItems.value) {
   }
 }
 
-function isMemoryOriginalReady(item: DayMediaItem) {
-  return memoryOriginalImageStatus.value[originalMediaUrl(item)] === 'ready';
+function rememberMemoryRenderedStatus(url: string, status: 'ready' | 'failed') {
+  memoryRenderedImageStatus.value = {
+    ...memoryRenderedImageStatus.value,
+    [url]: status
+  };
 }
 
 function isMemoryOriginalResolved(item: DayMediaItem) {
-  const status = memoryOriginalImageStatus.value[originalMediaUrl(item)];
+  const status = memoryRenderedImageStatus.value[originalMediaUrl(item)];
   return status === 'ready' || status === 'failed';
 }
 
@@ -269,11 +274,15 @@ function memoryGalleryTileSrc(item: DayMediaItem) {
 }
 
 function handleMemoryGalleryTileLoad(item: DayMediaItem) {
-  rememberMemoryOriginalStatus(originalMediaUrl(item), 'ready');
+  const url = originalMediaUrl(item);
+  rememberMemoryOriginalStatus(url, 'ready');
+  rememberMemoryRenderedStatus(url, 'ready');
 }
 
 function handleMemoryGalleryTileError(item: DayMediaItem) {
-  rememberMemoryOriginalStatus(originalMediaUrl(item), 'failed');
+  const url = originalMediaUrl(item);
+  rememberMemoryOriginalStatus(url, 'failed');
+  rememberMemoryRenderedStatus(url, 'failed');
 }
 
 function memoryGalleryTilePriority(index: number) {
@@ -2430,7 +2439,7 @@ onBeforeUnmount(() => {
                           <img
                             :src="memoryGalleryTileSrc(m)"
                             alt=""
-                            class="h-full w-full object-cover transition-opacity duration-200"
+                            class="absolute inset-0 block h-full w-full object-cover transition-opacity duration-200"
                             :class="isMemoryOriginalResolved(m) ? 'opacity-100' : 'opacity-0'"
                             loading="lazy"
                             decoding="async"
