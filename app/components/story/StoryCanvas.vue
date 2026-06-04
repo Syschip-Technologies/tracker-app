@@ -986,17 +986,18 @@ const eventPreviewTileClass = (event: StoryEvent, previewIndex: number) => {
   const visibleCount = eventPreviewMedia(event.media).length;
   const caseKey = eventCardCase(event);
 
+  // Media is now full-bleed at the top of the card — no individual rounding needed.
   if (caseKey === 'media-only') {
-    if (visibleCount === 1) return 'aspect-[1.82/1] rounded-[14px]';
-    if (visibleCount === 2) return 'aspect-[0.94/1] rounded-[14px]';
-    if (visibleCount === 3 && previewIndex === 0) return 'col-span-2 aspect-[1.9/1] rounded-[14px]';
-    return 'aspect-square rounded-[12px]';
+    if (visibleCount === 1) return 'aspect-[1.78/1]';
+    if (visibleCount === 2) return 'aspect-[0.94/1]';
+    if (visibleCount === 3 && previewIndex === 0) return 'col-span-2 aspect-[1.9/1]';
+    return 'aspect-square';
   }
 
-  if (visibleCount === 1) return 'aspect-[1.9/1] rounded-[14px]';
-  if (visibleCount === 2) return 'aspect-square rounded-[12px]';
-  if (visibleCount === 3 && previewIndex === 2) return 'col-span-2 aspect-[2.05/1] rounded-[12px]';
-  return 'aspect-square rounded-[12px]';
+  if (visibleCount === 1) return 'aspect-[1.78/1]';
+  if (visibleCount === 2) return 'aspect-[0.9/1]';
+  if (visibleCount === 3 && previewIndex === 2) return 'col-span-2 aspect-[2.0/1]';
+  return 'aspect-square';
 };
 
 const setSectionRef = (key: string, el: Element | null) => {
@@ -1184,75 +1185,97 @@ const baseRailD = computed(() => {
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
         <div
           :ref="(el) => setEventCardRef(layout.entry.event.id, el)"
-          class="pointer-events-auto absolute overflow-hidden rounded-[16px] border-0 bg-[color:var(--story-event-card-bg)] text-[color:var(--ui-text-highlighted)] shadow-[var(--story-event-card-shadow)]"
+          class="group/card pointer-events-auto absolute overflow-hidden rounded-[20px] backdrop-blur-xl"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
-            width: `${layout.cardWidth}px`
+            width: `${layout.cardWidth}px`,
+            background: `color-mix(in srgb, ${phaseColor(eventColorKey(layout.entry))} 4%, var(--story-event-card-bg))`,
+            border: '1px solid var(--story-event-card-border)',
+            boxShadow: 'var(--story-event-card-shadow)'
           }"
           @mouseenter="eventHoverEnter(layout.entry.event)"
           @mouseleave="eventHoverLeave"
         >
-          <div class="relative flex flex-col gap-3 px-5 pb-5 pt-4">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex min-w-0 items-center gap-3">
-                <div class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: phaseColor(eventColorKey(layout.entry)) }" />
-                <div
-                  class="truncate text-[10px] font-semibold uppercase tracking-[0.24em]"
-                  :style="{ color: `color-mix(in srgb, ${phaseColor(eventColorKey(layout.entry))} 58%, var(--story-event-card-kicker))` }"
+          <!-- Media first (full-bleed) when available -->
+          <div
+            v-if="layout.entry.event.media.length"
+            class="grid gap-0"
+            :class="eventPreviewGridClass(layout.entry.event)"
+            :style="{ borderRadius: '20px 20px 0 0', overflow: 'hidden' }"
+          >
+            <button
+              v-for="(media, previewIndex) in eventPreviewMedia(layout.entry.event.media)"
+              :key="media.id"
+              type="button"
+              class="group/img relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
+              :class="eventPreviewTileClass(layout.entry.event, previewIndex)"
+              @click="openLightbox(layout.entry.event.title, layout.entry.event.media, previewIndex)"
+            >
+              <img :src="media.thumbUrl || media.originalUrl" alt="" class="h-full w-full object-cover transition-transform duration-500 group-hover/img:scale-[1.04]">
+              <div
+                v-if="previewIndex === eventPreviewMedia(layout.entry.event.media).length - 1 && eventHiddenMediaCount(layout.entry.event.media) > 0"
+                class="absolute inset-0 grid place-items-center text-sm font-semibold text-white backdrop-blur-[3px]"
+                style="background: linear-gradient(180deg, transparent 20%, rgba(0,0,0,0.46) 100%)"
+              >
+                +{{ eventHiddenMediaCount(layout.entry.event.media) }}
+              </div>
+            </button>
+          </div>
+
+          <!-- Text body -->
+          <div class="relative px-4 pb-4 pt-3.5">
+            <!-- Date pill + edit button row -->
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5"
+                :style="{
+                  background: `color-mix(in srgb, ${phaseColor(eventColorKey(layout.entry))} 14%, var(--story-event-card-date-pill-bg))`,
+                  border: '1px solid var(--story-event-card-date-pill-border)',
+                  boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.18)`
+                }"
+              >
+                <span
+                  class="h-1.5 w-1.5 shrink-0 rounded-full"
+                  :style="{ backgroundColor: phaseColor(eventColorKey(layout.entry)) }"
+                />
+                <span
+                  class="text-[10.5px] font-semibold tracking-[0.16em] uppercase"
+                  :style="{ color: `color-mix(in srgb, ${phaseColor(eventColorKey(layout.entry))} 72%, var(--story-event-card-kicker))` }"
                 >
                   {{ eventDateLabel(layout.entry.event.eventDate) }}
-                </div>
+                </span>
               </div>
 
               <button
                 type="button"
                 :aria-label="`Edit ${layout.entry.event.title}`"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[color:var(--story-event-card-action-border)] bg-[color:var(--story-event-card-action-bg)] text-[color:var(--story-event-card-kicker)] transition-colors hover:bg-[color:var(--story-event-card-action-hover)] hover:text-[color:var(--ui-text-highlighted)]"
+                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full opacity-0 transition-all duration-150 group-hover/card:opacity-100"
+                :style="{
+                  background: 'var(--story-event-card-action-bg)',
+                  border: '1px solid var(--story-event-card-action-border)',
+                  color: 'var(--story-event-card-kicker)'
+                }"
                 @click="emit('edit-event', layout.entry.event.id)"
               >
-                <UIcon name="i-lucide-ellipsis" class="h-3.5 w-3.5" />
+                <UIcon name="i-lucide-pencil" class="h-3 w-3" />
               </button>
             </div>
 
-            <div class="space-y-1.5">
-              <button type="button" class="w-full text-left" @click="emit('edit-event', layout.entry.event.id)">
-                <h3 class="text-[1.18rem] font-semibold leading-[1.06] tracking-[-0.028em] text-[color:var(--ui-text-highlighted)]">
-                  {{ layout.entry.event.title }}
-                </h3>
-              </button>
+            <!-- Title -->
+            <button type="button" class="w-full text-left" @click="emit('edit-event', layout.entry.event.id)">
+              <h3 class="text-[1.12rem] font-semibold leading-[1.18] tracking-[-0.022em] text-[color:var(--ui-text-highlighted)]">
+                {{ layout.entry.event.title }}
+              </h3>
+            </button>
 
-              <p
-                v-if="eventHasDescription(layout.entry.event)"
-                class="text-[0.9rem] leading-[1.48] text-[color:var(--story-event-card-muted)]"
-              >
-                {{ layout.entry.event.description }}
-              </p>
-            </div>
-
-            <div
-              v-if="layout.entry.event.media.length"
-              class="grid gap-2"
-              :class="eventPreviewGridClass(layout.entry.event)"
+            <!-- Description -->
+            <p
+              v-if="eventHasDescription(layout.entry.event)"
+              class="mt-1.5 text-[0.875rem] leading-[1.52] text-[color:var(--story-event-card-muted)]"
             >
-              <button
-                v-for="(media, previewIndex) in eventPreviewMedia(layout.entry.event.media)"
-                :key="media.id"
-                type="button"
-                class="group relative overflow-hidden border border-[color:var(--story-event-card-media-ring)] bg-[color:var(--story-event-card-media-bg)] shadow-[0_10px_20px_-16px_rgba(15,23,42,0.18)]"
-                :class="eventPreviewTileClass(layout.entry.event, previewIndex)"
-                @click="openLightbox(layout.entry.event.title, layout.entry.event.media, previewIndex)"
-              >
-                <img :src="media.originalUrl || media.thumbUrl" alt="" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]">
-                <div
-                  v-if="previewIndex === eventPreviewMedia(layout.entry.event.media).length - 1 && eventHiddenMediaCount(layout.entry.event.media) > 0"
-                  class="absolute inset-0 grid place-items-center bg-[linear-gradient(180deg,transparent,rgba(0,0,0,0.08)_35%,rgba(0,0,0,0.34))] text-base font-semibold text-white backdrop-blur-[4px]"
-                  :style="{ backgroundColor: 'var(--story-event-card-overlay)' }"
-                >
-                  +{{ eventHiddenMediaCount(layout.entry.event.media) }}
-                </div>
-              </button>
-            </div>
+              {{ layout.entry.event.description }}
+            </p>
           </div>
         </div>
       </template>
