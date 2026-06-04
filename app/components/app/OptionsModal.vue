@@ -993,12 +993,12 @@ const open = computed({
                           </button>
                           <UButton
                             color="error"
-                            variant="ghost"
-                            size="xs"
-                            icon="i-lucide-x"
-                            aria-label="Delete status group"
+                            variant="soft"
+                            size="sm"
                             @click="deleteStatusGroup(series.id)"
-                          />
+                          >
+                            Delete
+                          </UButton>
                           <UPopover
                             :open="expandedStatusGroupId === series.id"
                             :reference="statusGroupRowRefs[series.id] ?? undefined"
@@ -1011,13 +1011,14 @@ const open = computed({
                             }"
                             @update:open="setStatusGroupEditorOpen(series.id, $event)"
                           >
-                            <button
-                              type="button"
-                              class="inline-flex h-7 items-center justify-center rounded-md px-2.5 text-xs font-medium text-default transition-colors hover:bg-muted/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                            <UButton
+                              color="primary"
+                              variant="soft"
+                              size="sm"
                               :aria-label="expandedStatusGroupId === series.id ? 'Close status group editor' : 'Open status group editor'"
                             >
                               Edit
-                            </button>
+                            </UButton>
 
                             <template #content>
                               <div class="w-[min(28rem,calc(100vw-2rem))] space-y-3 rounded-md bg-default p-3 shadow-lg ring ring-default">
