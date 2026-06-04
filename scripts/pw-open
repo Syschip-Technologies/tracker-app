@@ -6,7 +6,7 @@ REPO_ROOT="${REPO_ROOT:-$SCRIPT_ROOT}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 PROFILE_ROOT="$OPS_DIR/auth/pw-cli-profile"
 PW_CLI_CONFIG="${PW_CLI_CONFIG:-"$REPO_ROOT/.playwright/cli.config.json"}"
-PW_CLI_DEVICE_SCALE_FACTOR="${PW_CLI_DEVICE_SCALE_FACTOR:-1.25}"
+PW_CLI_PAGE_SCALE_FACTOR="${PW_CLI_PAGE_SCALE_FACTOR:-1.25}"
 DEFAULT_PATH="/app"
 SLOTS=(w1 w2 w3 w4 w5)
 
@@ -78,22 +78,18 @@ session_is_running() {
   playwright-cli -s="$session" tab-list >/dev/null 2>&1
 }
 
-apply_device_metrics() {
+apply_browser_view() {
   local target="$1"
-  [[ -n "$PW_CLI_DEVICE_SCALE_FACTOR" ]] || return 0
+  [[ -n "$PW_CLI_PAGE_SCALE_FACTOR" ]] || return 0
 
   playwright-cli -s="$target" run-code "async page => {
     const session = await page.context().newCDPSession(page);
-    const size = await page.evaluate(() => ({
-      width: Math.round(window.innerWidth),
-      height: Math.round(window.innerHeight)
-    }));
-    await session.send('Emulation.setDeviceMetricsOverride', {
-      width: size.width,
-      height: size.height,
-      deviceScaleFactor: $PW_CLI_DEVICE_SCALE_FACTOR,
-      mobile: false
-    });
+    try {
+      const { windowId } = await session.send('Browser.getWindowForTarget');
+      await session.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
+    } catch {}
+    await session.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
+    await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: $PW_CLI_PAGE_SCALE_FACTOR });
   }" >/dev/null 2>&1 || true
 }
 
@@ -205,14 +201,14 @@ main() {
 
   if session_is_running "$target"; then
     playwright-cli -s="$target" goto "$url" >/dev/null
-    apply_device_metrics "$target"
+    apply_browser_view "$target"
     echo "Reused Playwright CLI session '$target' at $url"
     exit 0
   fi
 
   open_browser "$target" "$profile_path"
   playwright-cli -s="$target" goto "$url" >/dev/null
-  apply_device_metrics "$target"
+  apply_browser_view "$target"
 
   echo "Opened Playwright CLI session '$target' at $url"
 }
