@@ -655,13 +655,14 @@ export async function removeJournalMetadataReferences(
   let updatedDays = 0;
 
   for (const row of rows) {
-    const statusSelections = normalizeJournalStatusSelections(parseJsonColumn(row.statusSelectionsJson));
+    let statusSelections = normalizeJournalStatusSelections(parseJsonColumn(row.statusSelectionsJson));
     const tagIds = normalizeJournalTagIds(parseJsonColumn(row.tagIdsJson));
     let changed = false;
 
     for (const item of statusOptions) {
       if (statusSelections[item.seriesId] === item.optionId) {
-        delete statusSelections[item.seriesId];
+        const { [item.seriesId]: _removed, ...rest } = statusSelections;
+        statusSelections = rest;
         changed = true;
       }
     }
