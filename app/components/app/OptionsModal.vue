@@ -327,8 +327,8 @@ const updateStatusGroup = (
   series.id === seriesId ? transform(series) : series
 )));
 
-const toggleStatusGroupExpanded = (seriesId: string) => {
-  expandedStatusGroupId.value = expandedStatusGroupId.value === seriesId ? null : seriesId;
+const setStatusGroupEditorOpen = (seriesId: string, open: boolean) => {
+  expandedStatusGroupId.value = open ? seriesId : expandedStatusGroupId.value === seriesId ? null : expandedStatusGroupId.value;
 };
 
 const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
@@ -933,7 +933,6 @@ const open = computed({
                           <button
                             type="button"
                             class="min-w-0 flex-1 pl-2 text-left"
-                            @click="toggleStatusGroupExpanded(series.id)"
                           >
                             <span class="block truncate text-sm font-medium text-default">{{ series.label }}</span>
                           </button>
@@ -945,88 +944,90 @@ const open = computed({
                             aria-label="Delete status group"
                             @click="deleteStatusGroup(series.id)"
                           />
-                          <UButton
-                            color="neutral"
-                            variant="ghost"
-                            size="xs"
-                            :icon="expandedStatusGroupId === series.id ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-                            :aria-label="expandedStatusGroupId === series.id ? 'Collapse status group' : 'Expand status group'"
-                            @click="toggleStatusGroupExpanded(series.id)"
+                          <UPopover
+                            :open="expandedStatusGroupId === series.id"
+                            :content="{ side: 'bottom', align: 'end', sideOffset: 6, collisionPadding: 12 }"
+                            @update:open="setStatusGroupEditorOpen(series.id, $event)"
                           >
-                            Edit
-                          </UButton>
-                        </div>
-
-                        <div
-                          v-if="expandedStatusGroupId === series.id"
-                          class="space-y-3 border-t border-[color:var(--ui-border)] px-3 py-3"
-                        >
-                          <div class="flex justify-center">
-                            <UInput
-                              :model-value="series.label"
-                              placeholder="Status group"
-                              class="w-[14rem] max-w-full"
-                              :ui="{ base: 'h-9 text-center font-medium' }"
-                              @change="handleStatusGroupLabelChange(series.id, $event)"
-                            />
-                          </div>
-
-                          <div class="space-y-2">
-                            <div class="flex items-center justify-between gap-3">
-                              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Options</div>
-                              <div class="text-xs text-muted">2-8 options</div>
-                            </div>
-                            <div
-                              v-for="(option, optionIndex) in series.options"
-                              :key="option.id"
-                              class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
-                              @dragover.prevent
-                              @drop.prevent="dropStatusOption(series.id, optionIndex)"
+                            <button
+                              type="button"
+                              class="inline-flex h-7 items-center justify-center rounded-md px-2.5 text-xs font-medium text-default transition-colors hover:bg-muted/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                              :aria-label="expandedStatusGroupId === series.id ? 'Close status group editor' : 'Open status group editor'"
                             >
-                              <JournalSwatchPicker
-                                :model-value="option.swatch"
-                                @update:model-value="(swatch) => commitStatusOptionSwatch(series.id, option.id, swatch)"
-                              />
-                              <UInput
-                                :model-value="option.label"
-                                placeholder="Option name"
-                                class="min-w-0 flex-1"
-                                :ui="{ base: 'h-9' }"
-                                @change="handleStatusOptionLabelChange(series.id, option.id, $event)"
-                              />
-                              <UButton
-                                color="error"
-                                variant="ghost"
-                                size="xs"
-                                icon="i-lucide-x"
-                                aria-label="Delete option"
-                                :disabled="series.options.length <= 2"
-                                @click="deleteStatusOption(series.id, option.id)"
-                              />
-                              <button
-                                type="button"
-                                draggable="true"
-                                class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-muted/25 hover:text-default"
-                                aria-label="Drag to reorder option"
-                                @dragstart="startStatusOptionDrag(series.id, optionIndex, $event)"
-                                @dragend="statusOptionDrag = null"
-                              >
-                                <UIcon name="i-lucide-grip-vertical" class="size-4" />
-                              </button>
-                            </div>
-                          </div>
+                              Edit
+                            </button>
 
-                          <div class="flex items-center justify-end border-t border-[color:var(--ui-border)] pt-2">
-                            <UButton
-                              color="primary"
-                              variant="soft"
-                              size="sm"
-                              :disabled="series.options.length >= 8"
-                              @click="addStatusOption(series.id)"
-                            >
-                              Add Option
-                            </UButton>
-                          </div>
+                            <template #content>
+                              <div class="w-[min(28rem,calc(100vw-2rem))] space-y-3 rounded-md bg-default p-3 shadow-lg ring ring-default">
+                                <div class="flex justify-center">
+                                  <UInput
+                                    :model-value="series.label"
+                                    placeholder="Status group"
+                                    class="w-[14rem] max-w-full"
+                                    :ui="{ base: 'h-9 text-center font-medium' }"
+                                    @change="handleStatusGroupLabelChange(series.id, $event)"
+                                  />
+                                </div>
+
+                                <div class="space-y-2">
+                                  <div class="flex items-center justify-between gap-3">
+                                    <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Options</div>
+                                    <div class="text-xs text-muted">2-8 options</div>
+                                  </div>
+                                  <div
+                                    v-for="(option, optionIndex) in series.options"
+                                    :key="option.id"
+                                    class="flex items-center gap-2 rounded-md border border-default/70 bg-[color:var(--home-panel-elevated-bg)] px-2 py-2"
+                                    @dragover.prevent
+                                    @drop.prevent="dropStatusOption(series.id, optionIndex)"
+                                  >
+                                    <JournalSwatchPicker
+                                      :model-value="option.swatch"
+                                      @update:model-value="(swatch) => commitStatusOptionSwatch(series.id, option.id, swatch)"
+                                    />
+                                    <UInput
+                                      :model-value="option.label"
+                                      placeholder="Option name"
+                                      class="min-w-0 flex-1"
+                                      :ui="{ base: 'h-9' }"
+                                      @change="handleStatusOptionLabelChange(series.id, option.id, $event)"
+                                    />
+                                    <UButton
+                                      color="error"
+                                      variant="ghost"
+                                      size="xs"
+                                      icon="i-lucide-x"
+                                      aria-label="Delete option"
+                                      :disabled="series.options.length <= 2"
+                                      @click="deleteStatusOption(series.id, option.id)"
+                                    />
+                                    <button
+                                      type="button"
+                                      draggable="true"
+                                      class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-muted/25 hover:text-default"
+                                      aria-label="Drag to reorder option"
+                                      @dragstart="startStatusOptionDrag(series.id, optionIndex, $event)"
+                                      @dragend="statusOptionDrag = null"
+                                    >
+                                      <UIcon name="i-lucide-grip-vertical" class="size-4" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div class="flex items-center justify-end border-t border-[color:var(--ui-border)] pt-2">
+                                  <UButton
+                                    color="primary"
+                                    variant="soft"
+                                    size="sm"
+                                    :disabled="series.options.length >= 8"
+                                    @click="addStatusOption(series.id)"
+                                  >
+                                    Add Option
+                                  </UButton>
+                                </div>
+                              </div>
+                            </template>
+                          </UPopover>
                         </div>
                       </div>
                     </div>
