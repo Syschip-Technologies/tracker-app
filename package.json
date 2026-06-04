@@ -48,6 +48,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@iconify-json/bi": "^1.2.7",
     "@iconify-json/game-icons": "^1.2.4",
     "@iconify-json/lucide": "^1.2.70",
     "@iconify-json/noto": "^1.2.7",
