@@ -129,6 +129,8 @@ const slideshowOpen = ref(false);
 const slideshowIndex = ref(0);
 const slideshowPreloadedUrls = new Set<string>();
 const slideshowPreloadImages = new Map<string, HTMLImageElement>();
+const memoryOriginalImageStatus = ref<Record<string, 'loading' | 'ready' | 'failed'>>({});
+const memoryOriginalPreloadImages = new Map<string, HTMLImageElement>();
 
 const desktopPicker = ref<HTMLInputElement | null>(null);
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -153,11 +155,6 @@ const selectedTagItems = computed<JournalTag[]>(() => (
     .map((tagId) => visibleTagLibrary.value.find((tag) => tag.id === tagId) ?? null)
     .filter((tag): tag is JournalTag => Boolean(tag))
 ));
-const selectedTagItemById = (tagId: string) => (
-  selectedTagItems.value.find((tag) => tag.id === tagId)
-  ?? visibleTagLibrary.value.find((tag) => tag.id === tagId)
-  ?? null
-);
 const panelShellOpen = ref(false);
 const panelLeaving = ref(false);
 const panelShellActive = computed(() => panelShellOpen.value || panelLeaving.value);
@@ -199,25 +196,137 @@ const CAPTURE_GRID_GAP_PX = 12;
 const CAPTURE_MODAL_EXPANDED_WIDTH_REM = 76;
 const CAPTURE_MODAL_CORE_WIDTH_REM = 26.5;
 const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
-const CAPTURE_TWO_COLUMN_ASPECT_RATIO = 0.95;
+const CAPTURE_FALLBACK_ASPECT_RATIO = 1;
+const CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT = 5;
+const CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
 const captureGridColumns = ref<2 | 3>(2);
 const captureGridLayoutReady = ref(false);
-const captureGridClass = computed(() => (
-  captureGridColumns.value === 3 ? 'grid-cols-3' : 'grid-cols-2'
-));
-const captureGridWrapClass = computed(() => (
-  captureGridColumns.value === 3 ? 'overflow-y-auto pr-1' : 'overflow-hidden'
-));
+const captureGridWrapClass = computed(() => 'overflow-y-auto pr-1');
 const captureGridContentClass = computed(() => (
   captureGridLayoutReady.value ? 'opacity-100' : 'pointer-events-none opacity-0'
-));
-const captureTileAspectClass = computed(() => (
-  captureGridColumns.value === 3 ? 'aspect-square' : 'aspect-[0.95]'
 ));
 
 let captureGridMeasureRaf: number | null = null;
 let activeMediaRequestId = 0;
+
+function originalMediaUrl(item: DayMediaItem) {
+  return withCacheVersion(item.originalUrl, item.createdAt);
+}
+
+function thumbMediaUrl(item: DayMediaItem) {
+  return withCacheVersion(item.thumbUrl, item.createdAt);
+}
+
+function resetMemoryOriginalPreloadState() {
+  memoryOriginalImageStatus.value = {};
+  memoryOriginalPreloadImages.clear();
+}
+
+function rememberMemoryOriginalStatus(url: string, status: 'loading' | 'ready' | 'failed') {
+  memoryOriginalImageStatus.value = {
+    ...memoryOriginalImageStatus.value,
+    [url]: status
+  };
+}
+
+function preloadMemoryOriginal(item: DayMediaItem) {
+  if (!import.meta.client) return;
+  const url = originalMediaUrl(item);
+  const current = memoryOriginalImageStatus.value[url];
+  if (current === 'loading' || current === 'ready') return;
+
+  rememberMemoryOriginalStatus(url, 'loading');
+  const image = new Image();
+  image.decoding = 'async';
+  image.loading = 'eager';
+  image.src = url;
+  image.onload = () => {
+    if (memoryOriginalPreloadImages.get(url) !== image) return;
+    rememberMemoryOriginalStatus(url, 'ready');
+  };
+  image.onerror = () => {
+    if (memoryOriginalPreloadImages.get(url) !== image) return;
+    rememberMemoryOriginalStatus(url, 'failed');
+  };
+  memoryOriginalPreloadImages.set(url, image);
+}
+
+function primeMemoryOriginalPreload(items: DayMediaItem[] = mediaItems.value) {
+  if (!import.meta.client || !items.length) return;
+  for (const item of items) {
+    preloadMemoryOriginal(item);
+  }
+}
+
+function isMemoryOriginalReady(item: DayMediaItem) {
+  return memoryOriginalImageStatus.value[originalMediaUrl(item)] === 'ready';
+}
+
+function memoryGalleryTileSrc(item: DayMediaItem) {
+  return isMemoryOriginalReady(item) ? originalMediaUrl(item) : thumbMediaUrl(item);
+}
+
+function memoryGalleryTilePriority(index: number) {
+  return index < 4 ? 'high' : 'auto';
+}
+
+function shouldShowMemoryGallerySkeletons() {
+  return mediaLoading.value && mediaItems.value.length === 0 && expectedMediaCount.value > 0;
+}
+
+function normalizedCaptureAspectRatio(item: DayMediaItem) {
+  if (typeof item.aspectRatio === 'number' && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0) {
+    return item.aspectRatio;
+  }
+  if (typeof item.width === 'number' && typeof item.height === 'number' && item.width > 0 && item.height > 0) {
+    return item.width / item.height;
+  }
+  return CAPTURE_FALLBACK_ASPECT_RATIO;
+}
+
+function captureTileAspectStyle(item: DayMediaItem) {
+  return {
+    aspectRatio: String(normalizedCaptureAspectRatio(item))
+  };
+}
+
+type CaptureMasonryItem = { item: DayMediaItem; index: number };
+
+function buildCaptureMasonryColumns(items: DayMediaItem[], columnCount: number) {
+  const columns: CaptureMasonryItem[][] = Array.from({ length: columnCount }, () => []);
+  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
+
+  items.forEach((item, index) => {
+    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+    columns[nextColumn].push({ item, index });
+    estimatedHeights[nextColumn] += 1 / normalizedCaptureAspectRatio(item);
+  });
+
+  return columns;
+}
+
+const captureMasonryColumns = computed(() => (
+  buildCaptureMasonryColumns(mediaItems.value, captureGridColumns.value)
+));
+
+function estimateCaptureMasonryHeight(width: number, columnCount: number) {
+  if (!mediaItems.value.length) return 0;
+
+  const columnWidth = (width - CAPTURE_GRID_GAP_PX * (columnCount - 1)) / columnCount;
+  const estimatedHeights = Array.from({ length: columnCount }, () => 0);
+
+  for (const item of mediaItems.value) {
+    const nextColumn = estimatedHeights.indexOf(Math.min(...estimatedHeights));
+    const itemHeight = columnWidth / normalizedCaptureAspectRatio(item);
+    estimatedHeights[nextColumn] += itemHeight;
+    if (estimatedHeights[nextColumn] > itemHeight) {
+      estimatedHeights[nextColumn] += CAPTURE_GRID_GAP_PX;
+    }
+  }
+
+  return Math.max(...estimatedHeights);
+}
 
 function captureGridVisible() {
   return props.isOpen && activePanel.value === 'memories' && mediaItems.value.length > 0;
@@ -263,11 +372,11 @@ function measureCaptureGridColumns() {
     return;
   }
 
-  const rows = Math.ceil(mediaItems.value.length / 2);
-  const cellWidth = (width - CAPTURE_GRID_GAP_PX) / 2;
-  const cellHeight = cellWidth / CAPTURE_TWO_COLUMN_ASPECT_RATIO;
-  const twoColumnHeight = rows * cellHeight + Math.max(0, rows - 1) * CAPTURE_GRID_GAP_PX;
-  captureGridColumns.value = twoColumnHeight > height + 1 ? 3 : 2;
+  const twoColumnHeight = estimateCaptureMasonryHeight(width, 2);
+  const shouldUseThreeColumns = mediaItems.value.length > CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT
+    && twoColumnHeight > height * CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER;
+
+  captureGridColumns.value = shouldUseThreeColumns ? 3 : 2;
   captureGridLayoutReady.value = true;
 }
 
@@ -967,6 +1076,9 @@ function primeMediaStateForOpen() {
     mediaItems.value = [];
   }
   mediaLoading.value = shouldRefreshMediaOnOpen();
+  if (mediaItems.value.length > 0) {
+    primeMemoryOriginalPreload(mediaItems.value);
+  }
 }
 
 function withCacheVersion(url: string, version: string) {
@@ -1013,6 +1125,7 @@ async function refreshMedia(opts: { silent?: boolean; force?: boolean } = {}) {
     if (requestId !== activeMediaRequestId || requestDateKey !== props.dateKey) return;
     const items = res.items ?? [];
     mediaItems.value = items;
+    primeMemoryOriginalPreload(items);
     upsertMediaCache(requestDateKey, items);
     emit('media-count-change', {
       count: items.length,
@@ -1214,6 +1327,7 @@ async function uploadPreparedOnce(item: UploadItem) {
 
     const nextItems = res.items ?? [];
     mediaItems.value = nextItems;
+    primeMemoryOriginalPreload(nextItems);
     upsertMediaCache(props.dateKey, nextItems);
     item.progressOriginal = 100;
     item.progressThumb = 100;
@@ -1521,6 +1635,9 @@ watch(
     if (!openNow) return;
     const [previousOpen, previousDateKey] = previous ?? [false, ''];
     if (!previousOpen || previousDateKey !== dateKey) {
+      if (previousDateKey !== dateKey) {
+        resetMemoryOriginalPreloadState();
+      }
       syncDraftFromEntry(props.entry, { resetPanelShell: true });
     }
   },
@@ -1616,6 +1733,7 @@ watch(
 watch(
   () => mediaItems.value.map((item) => item.id).join('|'),
   () => {
+    primeMemoryOriginalPreload(mediaItems.value);
     clearSlideshowPreloadCache();
     if (slideshowOpen.value) primeSlideshowAround(slideshowIndex.value);
     scheduleCaptureGridMeasure(true);
@@ -1668,6 +1786,7 @@ watch(
     stopPhonePolling();
     clearAllUploadItemTimers();
     clearSlideshowPreloadCache();
+    resetMemoryOriginalPreloadState();
   }
 );
 
@@ -1680,6 +1799,7 @@ onBeforeUnmount(() => {
   stopPhonePolling();
   clearAllUploadItemTimers();
   clearSlideshowPreloadCache();
+  resetMemoryOriginalPreloadState();
 });
 
 </script>
@@ -2263,14 +2383,13 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <div v-if="mediaLoading && mediaItems.length === 0" class="space-y-2">
-                  <div class="text-xs text-muted">Loading photos…</div>
-                  <div class="grid gap-3" :class="captureGridClass">
+                <div v-if="shouldShowMemoryGallerySkeletons()" class="space-y-2">
+                  <div class="grid gap-3" :class="captureGridColumns === 3 ? 'grid-cols-3' : 'grid-cols-2'">
                     <div
                       v-for="index in photoSkeletonCount"
                       :key="`photo-skeleton-${index}`"
                       class="app-skeleton app-skeleton-card rounded-md"
-                      :class="captureTileAspectClass"
+                      :class="captureGridColumns === 3 ? 'aspect-square' : 'aspect-[4/5]'"
                     />
                   </div>
                 </div>
@@ -2282,32 +2401,38 @@ onBeforeUnmount(() => {
                   class="min-h-0 flex-1"
                   :class="captureGridWrapClass"
                 >
-                  <div class="grid gap-3" :class="[captureGridClass, captureGridContentClass]">
-                    <div v-for="(m, index) in mediaItems" :key="m.id" class="group relative">
-                      <button
-                        type="button"
-                        class="relative w-full overflow-hidden rounded-md border border-default bg-default"
-                        :class="captureTileAspectClass"
-                        @click="openSlideshow(index)"
-                      >
-                        <img
-                          :src="withCacheVersion(m.thumbUrl, m.createdAt)"
-                          alt=""
-                          class="h-full w-full object-cover"
-                          loading="lazy"
-                          decoding="async"
-                          :fetchpriority="index < 4 ? 'high' : 'auto'"
+                  <div class="flex items-start gap-3" :class="captureGridContentClass">
+                    <div
+                      v-for="(columnItems, columnIndex) in captureMasonryColumns"
+                      :key="`capture-column-${columnIndex}`"
+                      class="flex min-w-0 flex-1 flex-col gap-3"
+                    >
+                      <div v-for="{ item: m, index } in columnItems" :key="m.id" class="group relative">
+                        <button
+                          type="button"
+                          class="relative w-full overflow-hidden rounded-md border border-default bg-default"
+                          :style="captureTileAspectStyle(m)"
+                          @click="openSlideshow(index)"
                         >
-                      </button>
+                          <img
+                            :src="memoryGalleryTileSrc(m)"
+                            alt=""
+                            class="h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                            :fetchpriority="memoryGalleryTilePriority(index)"
+                          >
+                        </button>
 
-                      <button
-                        type="button"
-                        class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
-                        :aria-label="`Remove photo ${index + 1}`"
-                        @click.stop="removeMedia(m.id)"
-                      >
-                        <UIcon name="i-lucide-x" class="h-4 w-4" />
-                      </button>
+                        <button
+                          type="button"
+                          class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-primary"
+                          :aria-label="`Remove photo ${index + 1}`"
+                          @click.stop="removeMedia(m.id)"
+                        >
+                          <UIcon name="i-lucide-x" class="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

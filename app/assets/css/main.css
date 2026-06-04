@@ -203,7 +203,7 @@
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
   --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-border) 24%, transparent);
   --habit-center-success: color-mix(in srgb, var(--color-green-800) 84%, var(--ui-text));
-  --habit-center-warning: color-mix(in srgb, var(--journal-amber-fg) 84%, var(--ui-text));
+  --habit-center-warning: color-mix(in srgb, var(--color-orange-700) 82%, var(--journal-amber-badge) 18%);
   --habit-center-error: color-mix(in srgb, var(--color-red-800) 84%, var(--ui-text));
   --habit-card-fill-success: color-mix(in srgb, var(--habit-fill-success-edge) 18%, var(--home-panel-bg));
   --habit-card-fill-warning: color-mix(in srgb, var(--habit-fill-warning-edge) 26%, var(--home-panel-bg));
@@ -216,7 +216,7 @@
   --habit-tile-active-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
   --habit-ring-track: color-mix(in srgb, var(--ui-border) 55%, transparent);
   --habit-history-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
-  --habit-chart-neutral-bar: color-mix(in srgb, var(--habit-tile-neutral-bg) 82%, var(--ui-text) 18%);
+  --habit-chart-neutral-bar: color-mix(in srgb, var(--ui-color-neutral-500) 62%, var(--habit-tile-neutral-bg) 38%);
   --habit-action-bg: color-mix(in srgb, var(--ui-primary) 92%, black 6%);
   --habit-action-hover-bg: color-mix(in srgb, var(--ui-primary) 42%, black 10%);
   --habit-action-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 20%, transparent);
