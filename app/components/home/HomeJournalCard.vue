@@ -175,7 +175,7 @@ const journalOptionStyle = (swatch: JournalSwatch) => ({
             variant="ghost"
             size="sm"
             class="home-secondary-action inline-flex h-9 min-w-[6.3rem] items-center justify-center rounded-lg px-4 text-xs font-semibold leading-none whitespace-nowrap sm:min-w-[6.9rem]"
-            icon="i-lucide-rotate-ccw"
+            trailing-icon="i-lucide-rotate-ccw"
             :disabled="isSaving"
             @click="emit('reset')"
           >
