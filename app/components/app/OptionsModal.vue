@@ -5,6 +5,7 @@ import { dateKeySchema } from '~~/lib/domain/appData';
 import type { JournalStatusOption, JournalStatusSeries } from '~~/lib/domain/journal';
 import {
   JOURNAL_PRESET_SWATCH_VALUES,
+  JOURNAL_STATUS_MAX_OPTIONS,
   JOURNAL_MOOD_SERIES_ID,
   createDefaultJournalStatusSeries,
   getEnabledJournalStatusSeries,
@@ -83,6 +84,7 @@ const statusGroupError = ref<string | null>(null);
 const expandedStatusGroupId = ref<string | null>(null);
 const statusGroupDragIndex = ref<number | null>(null);
 const statusOptionDrag = ref<{ seriesId: string; index: number } | null>(null);
+const statusGroupRowRefs = ref<Record<string, HTMLElement | null>>({});
 
 type StatusDeleteTarget =
   | { kind: 'option'; seriesId: string; optionId: string; label: string }
@@ -253,7 +255,9 @@ const validateStatusSeries = (nextSeries: JournalStatusSeries[]) => {
     groupLabels.add(groupKey);
 
     if (series.options.length < 2) return `${groupLabel} needs at least two options.`;
-    if (series.options.length > 8) return `${groupLabel} can have at most eight options.`;
+    if (series.options.length > JOURNAL_STATUS_MAX_OPTIONS) {
+      return `${groupLabel} can have at most ${JOURNAL_STATUS_MAX_OPTIONS} options.`;
+    }
 
     const optionLabels = new Set<string>();
     for (const option of series.options) {
@@ -331,6 +335,15 @@ const setStatusGroupEditorOpen = (seriesId: string, open: boolean) => {
   expandedStatusGroupId.value = open ? seriesId : expandedStatusGroupId.value === seriesId ? null : expandedStatusGroupId.value;
 };
 
+const setStatusGroupRowRef = (seriesId: string, element: Element | { $el?: Element } | null) => {
+  const resolved = element instanceof HTMLElement
+    ? element
+    : element?.$el instanceof HTMLElement
+      ? element.$el
+      : null;
+  statusGroupRowRefs.value[seriesId] = resolved;
+};
+
 const commitStatusGroupEnabled = (seriesId: string, enabled: boolean) => {
   updateStatusGroup(seriesId, (series) => ({ ...series, enabled }));
 };
@@ -397,8 +410,7 @@ const deleteStatusGroup = async (seriesId: string) => {
 const addStatusOption = (seriesId: string) => {
   const target = journalStatusSeries.value.find((series) => series.id === seriesId);
   if (!target) return;
-  if (target.options.length >= 8) {
-    statusGroupError.value = `${target.label} can have at most eight options.`;
+  if (target.options.length >= JOURNAL_STATUS_MAX_OPTIONS) {
     return;
   }
   const nextIndex = target.options.length;
@@ -914,7 +926,10 @@ const open = computed({
                         @dragover.prevent
                         @drop.prevent="dropStatusGroup(seriesIndex)"
                       >
-                        <div class="flex min-h-12 items-center gap-2 px-2.5 py-2">
+                        <div
+                          :ref="(element) => setStatusGroupRowRef(series.id, element)"
+                          class="flex min-h-12 items-center gap-2 px-2.5 py-2"
+                        >
                           <button
                             type="button"
                             draggable="true"
@@ -946,7 +961,14 @@ const open = computed({
                           />
                           <UPopover
                             :open="expandedStatusGroupId === series.id"
-                            :content="{ side: 'bottom', align: 'end', sideOffset: 6, collisionPadding: 12 }"
+                            :reference="statusGroupRowRefs[series.id] ?? undefined"
+                            :content="{
+                              side: 'bottom',
+                              align: 'end',
+                              sideOffset: 0,
+                              collisionPadding: 12,
+                              onOpenAutoFocus: (event: Event) => event.preventDefault()
+                            }"
                             @update:open="setStatusGroupEditorOpen(series.id, $event)"
                           >
                             <button
@@ -972,7 +994,6 @@ const open = computed({
                                 <div class="space-y-2">
                                   <div class="flex items-center justify-between gap-3">
                                     <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Options</div>
-                                    <div class="text-xs text-muted">2-8 options</div>
                                   </div>
                                   <div
                                     v-for="(option, optionIndex) in series.options"
@@ -1015,15 +1036,23 @@ const open = computed({
                                 </div>
 
                                 <div class="flex items-center justify-end border-t border-[color:var(--ui-border)] pt-2">
-                                  <UButton
-                                    color="primary"
-                                    variant="soft"
-                                    size="sm"
-                                    :disabled="series.options.length >= 8"
-                                    @click="addStatusOption(series.id)"
+                                  <UTooltip
+                                    text="Only 10 options allowed per status group"
+                                    :disabled="series.options.length < JOURNAL_STATUS_MAX_OPTIONS"
+                                    :content="{ side: 'top' }"
                                   >
-                                    Add Option
-                                  </UButton>
+                                    <span class="inline-flex">
+                                      <UButton
+                                        color="primary"
+                                        variant="soft"
+                                        size="sm"
+                                        :disabled="series.options.length >= JOURNAL_STATUS_MAX_OPTIONS"
+                                        @click="addStatusOption(series.id)"
+                                      >
+                                        Add Option
+                                      </UButton>
+                                    </span>
+                                  </UTooltip>
                                 </div>
                               </div>
                             </template>
