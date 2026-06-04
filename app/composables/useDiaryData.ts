@@ -689,13 +689,14 @@ export function useJournalData() {
 
     let changed = false;
     const nextDays = data.value.days.map((day) => {
-      const statusSelections = normalizeJournalStatusSelections(day.statusSelections);
+      let statusSelections = normalizeJournalStatusSelections(day.statusSelections);
       const tagIds = normalizeJournalTagIds(day.tagIds);
       let dayChanged = false;
 
       for (const item of statusOptions) {
         if (statusSelections[item.seriesId] === item.optionId) {
-          delete statusSelections[item.seriesId];
+          const { [item.seriesId]: _removed, ...rest } = statusSelections;
+          statusSelections = rest;
           dayChanged = true;
         }
       }

@@ -367,7 +367,7 @@ const setStatusGroupEditorOpen = (seriesId: string, open: boolean) => {
 const setStatusGroupRowRef = (seriesId: string, element: Element | { $el?: Element } | null) => {
   const resolved = element instanceof HTMLElement
     ? element
-    : element?.$el instanceof HTMLElement
+    : element && '$el' in element && element.$el instanceof HTMLElement
       ? element.$el
       : null;
   statusGroupRowRefs.value[seriesId] = resolved;
