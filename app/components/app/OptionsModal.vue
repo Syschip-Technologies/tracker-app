@@ -7,7 +7,6 @@ import {
   JOURNAL_PRESET_SWATCH_VALUES,
   JOURNAL_MOOD_SERIES_ID,
   createDefaultJournalStatusSeries,
-  createDefaultJournalTags,
   getEnabledJournalStatusSeries,
 } from '~~/lib/domain/journal';
 
@@ -75,12 +74,10 @@ const {
   setJournalCardTintStatusSeriesId,
   journalStatusSeries,
   setJournalStatusSeries,
-  setJournalTags,
   setNeutralPalette,
   persistNow
 } = useUserPreferences();
 
-const newStatusGroupLabel = ref('');
 const resetJournalMetadataOpen = ref(false);
 const statusGroupError = ref<string | null>(null);
 const expandedStatusGroupId = ref<string | null>(null);
@@ -221,16 +218,13 @@ const reorderList = <T,>(items: T[], fromIndex: number, toIndex: number): T[] =>
   return next;
 };
 
-const uniqueStatusGroupLabel = (base = 'Status group') => {
+const uniqueStatusGroupLabel = () => {
   const existing = new Set(journalStatusSeries.value.map((series) => normalizeStatusGroupLabel(series.label).toLocaleLowerCase()));
   let index = journalStatusSeries.value.length + 1;
-  let candidate = normalizeStatusGroupLabel(base);
-  if (!candidate || existing.has(candidate.toLocaleLowerCase())) {
-    candidate = `${base} ${index}`;
-  }
+  let candidate = `Status Group #${index}`;
   while (existing.has(candidate.toLocaleLowerCase())) {
     index += 1;
-    candidate = `${base} ${index}`;
+    candidate = `Status Group #${index}`;
   }
   return candidate;
 };
@@ -258,8 +252,8 @@ const validateStatusSeries = (nextSeries: JournalStatusSeries[]) => {
     if (groupLabels.has(groupKey)) return `A status group named ${groupLabel} already exists.`;
     groupLabels.add(groupKey);
 
-    if (series.options.length < 2) return `${groupLabel} needs at least two status options.`;
-    if (series.options.length > 8) return `${groupLabel} can have at most eight status options.`;
+    if (series.options.length < 2) return `${groupLabel} needs at least two options.`;
+    if (series.options.length > 8) return `${groupLabel} can have at most eight options.`;
 
     const optionLabels = new Set<string>();
     for (const option of series.options) {
@@ -356,12 +350,7 @@ const handleStatusGroupLabelChange = (seriesId: string, event: Event) => {
 };
 
 const addStatusGroup = () => {
-  const requestedLabel = normalizeStatusGroupLabel(newStatusGroupLabel.value);
-  if (requestedLabel && journalStatusSeries.value.some((series) => series.label.trim().toLocaleLowerCase() === requestedLabel.toLocaleLowerCase())) {
-    statusGroupError.value = `A status group named ${requestedLabel} already exists.`;
-    return;
-  }
-  const label = requestedLabel || uniqueStatusGroupLabel();
+  const label = uniqueStatusGroupLabel();
 
   const nextGroup: JournalStatusSeries = {
     id: makeJournalMetadataId('series'),
@@ -375,13 +364,12 @@ const addStatusGroup = () => {
   };
 
   if (!commitJournalStatusSeries([...journalStatusSeries.value, nextGroup])) return;
-  newStatusGroupLabel.value = '';
   expandedStatusGroupId.value = nextGroup.id;
 };
 
-const applyDeleteCustomStatusGroup = async (seriesId: string, cleanupExistingEntries = false) => {
+const applyDeleteStatusGroup = async (seriesId: string, cleanupExistingEntries = false) => {
   const target = journalStatusSeries.value.find((series) => series.id === seriesId);
-  if (!target || target.source !== 'custom') return;
+  if (!target) return;
   if (cleanupExistingEntries) {
     const cleanupItems = target.options.map((option) => ({ seriesId: target.id, optionId: option.id }));
     if (!await cleanupDeletedStatusOptions(cleanupItems)) return;
@@ -391,9 +379,9 @@ const applyDeleteCustomStatusGroup = async (seriesId: string, cleanupExistingEnt
   }
 };
 
-const deleteCustomStatusGroup = async (seriesId: string) => {
+const deleteStatusGroup = async (seriesId: string) => {
   const target = journalStatusSeries.value.find((series) => series.id === seriesId);
-  if (!target || target.source !== 'custom') return;
+  if (!target) return;
   if (await hasConfirmedStatusGroupUsage(target)) {
     pendingStatusDelete.value = {
       kind: 'group',
@@ -403,23 +391,23 @@ const deleteCustomStatusGroup = async (seriesId: string) => {
     };
     return;
   }
-  await applyDeleteCustomStatusGroup(seriesId);
+  await applyDeleteStatusGroup(seriesId);
 };
 
 const addStatusOption = (seriesId: string) => {
   const target = journalStatusSeries.value.find((series) => series.id === seriesId);
   if (!target) return;
   if (target.options.length >= 8) {
-    statusGroupError.value = `${target.label} can have at most eight status options.`;
+    statusGroupError.value = `${target.label} can have at most eight options.`;
     return;
   }
   const nextIndex = target.options.length;
   const existingLabels = new Set(target.options.map((option) => option.label.toLocaleLowerCase()));
   let optionIndex = nextIndex + 1;
-  let label = `Status ${optionIndex}`;
+  let label = `Option ${optionIndex}`;
   while (existingLabels.has(label.toLocaleLowerCase())) {
     optionIndex += 1;
-    label = `Status ${optionIndex}`;
+    label = `Option ${optionIndex}`;
   }
   updateStatusGroup(seriesId, (series) => ({
     ...series,
@@ -442,7 +430,7 @@ const deleteStatusOption = async (seriesId: string, optionId: string) => {
   const target = journalStatusSeries.value.find((series) => series.id === seriesId);
   if (!target) return;
   if (target.options.length <= 2) {
-    statusGroupError.value = `${target.label} needs at least two status options.`;
+    statusGroupError.value = `${target.label} needs at least two options.`;
     return;
   }
   const option = target.options.find((item) => item.id === optionId);
@@ -459,7 +447,7 @@ const confirmDeleteStatusTarget = async () => {
   if (!target) return;
   pendingStatusDelete.value = null;
   if (target.kind === 'group') {
-    await applyDeleteCustomStatusGroup(target.seriesId, true);
+    await applyDeleteStatusGroup(target.seriesId, true);
     return;
   }
   await applyDeleteStatusOption(target.seriesId, target.optionId, true);
@@ -468,7 +456,7 @@ const confirmDeleteStatusTarget = async () => {
 const commitStatusOptionLabel = (seriesId: string, optionId: string, value: string) => {
   const label = normalizeStatusOptionLabel(value);
   if (!label) {
-    statusGroupError.value = 'Status option names cannot be empty.';
+    statusGroupError.value = 'Option names cannot be empty.';
     return;
   }
   updateStatusGroup(seriesId, (series) => ({
@@ -532,10 +520,8 @@ const dropStatusOption = (seriesId: string, toIndex: number) => {
 
 const resetJournalMetadataDefaults = () => {
   setJournalStatusSeries(createDefaultJournalStatusSeries());
-  setJournalTags(createDefaultJournalTags());
   void persistNow();
   resetJournalMetadataOpen.value = false;
-  newStatusGroupLabel.value = '';
   expandedStatusGroupId.value = null;
   statusGroupError.value = null;
 };
@@ -946,30 +932,18 @@ const open = computed({
                           />
                           <button
                             type="button"
-                            class="min-w-0 flex-1 text-left"
+                            class="min-w-0 flex-1 pl-2 text-left"
                             @click="toggleStatusGroupExpanded(series.id)"
                           >
-                            <div class="flex min-w-0 items-center gap-2">
-                              <span class="truncate text-sm font-medium text-default">{{ series.label }}</span>
-                              <UBadge :color="series.source === 'custom' ? 'primary' : 'neutral'" variant="soft" size="xs">
-                                {{ series.source === 'custom' ? 'Custom' : 'Preset' }}
-                              </UBadge>
-                              <UBadge :color="series.enabled ? 'primary' : 'neutral'" variant="soft" size="xs">
-                                {{ series.enabled ? 'On' : 'Off' }}
-                              </UBadge>
-                            </div>
-                            <div class="mt-0.5 text-xs text-muted">
-                              {{ series.options.length }} status options
-                            </div>
+                            <span class="block truncate text-sm font-medium text-default">{{ series.label }}</span>
                           </button>
                           <UButton
-                            v-if="series.source === 'custom'"
                             color="error"
                             variant="ghost"
                             size="xs"
                             icon="i-lucide-x"
                             aria-label="Delete status group"
-                            @click="deleteCustomStatusGroup(series.id)"
+                            @click="deleteStatusGroup(series.id)"
                           />
                           <UButton
                             color="neutral"
@@ -978,31 +952,28 @@ const open = computed({
                             :icon="expandedStatusGroupId === series.id ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
                             :aria-label="expandedStatusGroupId === series.id ? 'Collapse status group' : 'Expand status group'"
                             @click="toggleStatusGroupExpanded(series.id)"
-                          />
+                          >
+                            Edit
+                          </UButton>
                         </div>
 
                         <div
                           v-if="expandedStatusGroupId === series.id"
                           class="space-y-3 border-t border-[color:var(--ui-border)] px-3 py-3"
                         >
-                          <div class="grid grid-cols-[6.5rem_1fr] items-center gap-3">
-                            <label class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Group</label>
+                          <div class="flex justify-center">
                             <UInput
-                              v-if="series.source === 'custom'"
                               :model-value="series.label"
                               placeholder="Status group"
-                              class="min-w-0"
-                              :ui="{ base: 'h-9' }"
+                              class="w-[14rem] max-w-full"
+                              :ui="{ base: 'h-9 text-center font-medium' }"
                               @change="handleStatusGroupLabelChange(series.id, $event)"
                             />
-                            <div v-else class="rounded-md border border-default/60 bg-muted/20 px-2.5 py-2 text-sm text-muted">
-                              {{ series.label }} is a preset group. Its statuses can still be edited.
-                            </div>
                           </div>
 
                           <div class="space-y-2">
                             <div class="flex items-center justify-between gap-3">
-                              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Statuses</div>
+                              <div class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Options</div>
                               <div class="text-xs text-muted">2-8 options</div>
                             </div>
                             <div
@@ -1018,7 +989,7 @@ const open = computed({
                               />
                               <UInput
                                 :model-value="option.label"
-                                placeholder="Status name"
+                                placeholder="Option name"
                                 class="min-w-0 flex-1"
                                 :ui="{ base: 'h-9' }"
                                 @change="handleStatusOptionLabelChange(series.id, option.id, $event)"
@@ -1028,7 +999,7 @@ const open = computed({
                                 variant="ghost"
                                 size="xs"
                                 icon="i-lucide-x"
-                                aria-label="Delete status"
+                                aria-label="Delete option"
                                 :disabled="series.options.length <= 2"
                                 @click="deleteStatusOption(series.id, option.id)"
                               />
@@ -1036,7 +1007,7 @@ const open = computed({
                                 type="button"
                                 draggable="true"
                                 class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-muted/25 hover:text-default"
-                                aria-label="Drag to reorder status"
+                                aria-label="Drag to reorder option"
                                 @dragstart="startStatusOptionDrag(series.id, optionIndex, $event)"
                                 @dragend="statusOptionDrag = null"
                               >
@@ -1053,7 +1024,7 @@ const open = computed({
                               :disabled="series.options.length >= 8"
                               @click="addStatusOption(series.id)"
                             >
-                              Add status
+                              Add Option
                             </UButton>
                           </div>
                         </div>
@@ -1061,23 +1032,13 @@ const open = computed({
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2 border-t border-[color:var(--ui-border)] pt-3">
-                      <UInput
-                        v-model="newStatusGroupLabel"
-                        placeholder="New status group (optional)"
-                        class="min-w-[12rem]"
-                        :ui="{ base: 'h-9' }"
-                        @keydown.enter.prevent="addStatusGroup"
-                      />
                       <UButton color="primary" variant="soft" size="sm" @click="addStatusGroup">
-                        Add group
+                        Add Status Group
                       </UButton>
                       <UButton color="neutral" variant="outline" size="sm" @click="resetJournalMetadataOpen = true">
-                        Reset metadata defaults
+                        Reset to Defaults
                       </UButton>
                     </div>
-                    <p class="text-xs leading-5 text-muted">
-                      Changes here update the Journal modal, Journal cards, and Home journal tint source immediately.
-                    </p>
                     <UAlert v-if="statusGroupError" color="error" variant="soft" :title="statusGroupError" />
                   </div>
                 </div>
@@ -1281,8 +1242,8 @@ const open = computed({
 
   <UModal
     :open="!!pendingStatusDelete"
-    title="Delete journal status?"
-    description="Confirm journal status deletion."
+    :title="pendingStatusDelete?.kind === 'group' ? 'Delete status group?' : 'Delete journal option?'"
+    :description="pendingStatusDelete?.kind === 'group' ? 'Confirm status group deletion.' : 'Confirm journal option deletion.'"
     :ui="{
       content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg',
       header: 'p-4',
@@ -1295,10 +1256,10 @@ const open = computed({
       <p class="text-sm leading-6 text-muted">
         <template v-if="pendingStatusDelete?.kind === 'group'">
           The {{ pendingStatusDelete.label }} status group has been used in previous entries.
-          Deleting it will remove its statuses from those entries.
+          Deleting it will remove its options from those entries.
         </template>
         <template v-else>
-          The {{ pendingStatusDelete?.label }} status has been used in previous entries.
+          The {{ pendingStatusDelete?.label }} option has been used in previous entries.
           Deleting it will remove it from those entries.
         </template>
       </p>
@@ -1318,8 +1279,8 @@ const open = computed({
 
   <UModal
     v-model:open="resetJournalMetadataOpen"
-    title="Reset journal metadata?"
-    description="Reset status groups and tags to the default set."
+    title="Reset status groups?"
+    description="Restore the default status groups."
     :ui="{
       content: 'w-[calc(100vw-2rem)] max-w-sm border-0 ring-0 shadow-none rounded-lg',
       header: 'p-4',
@@ -1329,7 +1290,7 @@ const open = computed({
   >
     <template #body>
       <p class="text-sm leading-6 text-muted">
-        This resets status groups and tags to the default set. Existing journal entries are not deleted.
+        This restores the preset status groups and enables only Mood. Existing journal entries are not deleted.
       </p>
     </template>
 
@@ -1339,7 +1300,7 @@ const open = computed({
           Cancel
         </UButton>
         <UButton color="primary" variant="solid" @click="resetJournalMetadataDefaults">
-          Reset defaults
+          Reset to Defaults
         </UButton>
       </div>
     </template>
