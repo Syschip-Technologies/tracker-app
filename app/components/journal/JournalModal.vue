@@ -2,6 +2,7 @@
 import type { DayEntry } from '../../../lib/domain/appData';
 import type { JournalStatusOption, JournalStatusSelections, JournalStatusSeries, JournalSwatch, JournalTag } from '~~/lib/domain/journal';
 import {
+  JOURNAL_STATUS_MAX_OPTIONS,
   cloneJournalStatusSeries,
   cloneJournalTags,
   findJournalStatusOption,
@@ -499,7 +500,7 @@ const dateInfo = computed(() => {
 });
 
 const STATUS_NONE_VALUE = '__journal-status-none__';
-const INLINE_STATUS_MAX_OPTIONS = 8;
+const INLINE_STATUS_MAX_OPTIONS = JOURNAL_STATUS_MAX_OPTIONS;
 
 type InlineDeleteTarget =
   | { kind: 'status'; seriesId: string; optionId: string; label: string }
@@ -1881,9 +1882,24 @@ onBeforeUnmount(() => {
                                   </div>
                                   <UAlert v-if="inlineEditorError" color="error" variant="soft" :title="inlineEditorError" class="mt-2" />
                                   <div class="mt-2 flex min-w-full items-center justify-between gap-2 border-t border-[color:var(--ui-border)] px-1 pb-1 pt-2">
-                                    <UButton color="primary" variant="subtle" size="sm" class="text-sm" @click.stop="addStatusDraftOption">
-                                      Add option
-                                    </UButton>
+                                    <UTooltip
+                                      text="Only 10 options allowed per status group"
+                                      :disabled="(statusSeriesDraft?.options.length ?? 0) < INLINE_STATUS_MAX_OPTIONS"
+                                      :content="{ side: 'top' }"
+                                    >
+                                      <span class="inline-flex">
+                                        <UButton
+                                          color="primary"
+                                          variant="subtle"
+                                          size="sm"
+                                          class="text-sm"
+                                          :disabled="(statusSeriesDraft?.options.length ?? 0) >= INLINE_STATUS_MAX_OPTIONS"
+                                          @click.stop="addStatusDraftOption"
+                                        >
+                                          Add option
+                                        </UButton>
+                                      </span>
+                                    </UTooltip>
                                     <div class="flex items-center gap-1.5">
                                       <UButton color="neutral" variant="ghost" size="sm" class="text-sm" @click.stop="resetInlineStatusEdit">
                                         Cancel
