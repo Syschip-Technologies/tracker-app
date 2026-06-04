@@ -254,11 +254,9 @@ const handleClick = () => {
         <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{{ headerLabel }}</span>
         <div class="flex items-center gap-1.5">
           <JournalMetadataDots v-if="visibleMetadataItems.length > 0" :items="visibleMetadataItems" />
-          <UTooltip v-if="hasJournalEntry" text="Detailed journal entry added" :content="{ side: 'top', align: 'end' }">
-            <span class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
-              <UIcon name="i-ion-journal" class="h-3 w-3" />
-            </span>
-          </UTooltip>
+          <span v-if="hasJournalEntry" class="inline-flex h-4.5 min-w-4.5 items-center justify-center px-1 text-[color:var(--journal-card-entry-icon)]">
+            <UIcon name="bi:journals" class="flex h-full" />
+          </span>
         </div>
       </div>
 

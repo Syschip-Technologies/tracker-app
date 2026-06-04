@@ -1691,7 +1691,7 @@ onBeforeUnmount(() => {
                       class="inline-flex size-5 items-center justify-center rounded-full border text-[11px] font-semibold"
                       :class="footerActivePanel === 'journal' ? 'border-primary/20 bg-primary/10 text-primary' : 'border-default/70 text-muted'"
                     >
-                      <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+                      <UIcon name="bi:journals" class="h-3 w-3" />
                     </span>
                   </button>
 
@@ -1744,7 +1744,7 @@ onBeforeUnmount(() => {
                     v-if="hasJournalContent"
                     class="inline-flex size-5 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[11px] font-semibold text-primary"
                   >
-                    <UIcon name="i-lucide-file-text" class="h-3 w-3" />
+                    <UIcon name="bi:journals" class="h-3 w-3" />
                   </span>
                 </div>
               </div>
