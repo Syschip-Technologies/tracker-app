@@ -726,6 +726,12 @@ const dropDraftItem = (kind: 'status' | 'tag', to: number) => {
 const validateStatusDraft = () => {
   const draft = statusSeriesDraft.value;
   if (!draft) throw new Error('No status group is being edited.');
+  const nextLabel = normalizeInlineLabel(draft.label);
+  if (!nextLabel) throw new Error('Status title cannot be empty.');
+  const duplicateSeriesLabel = journalStatusSeries.value.some((series) => (
+    series.id !== draft.id && normalizeInlineLabel(series.label).toLocaleLowerCase() === nextLabel.toLocaleLowerCase()
+  ));
+  if (duplicateSeriesLabel) throw new Error(`A status titled ${nextLabel} already exists.`);
   const labels = new Set<string>();
   const options = draft.options.map((option, index) => {
     const label = normalizeInlineLabel(option.label);
@@ -736,7 +742,7 @@ const validateStatusDraft = () => {
     return { ...option, label, sortOrder: index };
   });
   if (options.length < 2) throw new Error('A status group needs at least two options.');
-  return { ...draft, options };
+  return { ...draft, label: nextLabel, options };
 };
 
 const validateTagDraft = () => {
@@ -1770,7 +1776,7 @@ onBeforeUnmount(() => {
                                   />
                                   <span class="truncate">{{ statusOptionForSeries(series.id)?.label }}</span>
                                 </template>
-                                <span v-else class="truncate text-sm text-muted">{{ series.label }}</span>
+                                <span v-else class="truncate text-sm text-muted">{{ `Select ${series.label}` }}</span>
                               </span>
                               <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted" />
                             </button>
@@ -1779,13 +1785,22 @@ onBeforeUnmount(() => {
                               <div
                                 class="w-max min-w-[var(--reka-popover-trigger-width)] max-w-[calc(100vw-2rem)] rounded-md bg-default p-1.5 shadow-lg ring ring-default"
                               >
-                                <div class="px-2.5 pb-2 pt-1">
-                                  <div class="text-sm font-medium text-default">{{ series.label }}</div>
-                                  <div v-if="statusEditSeriesId === series.id" class="mt-0.5 text-xs text-muted">
-                                    Edit the options for this status.
-                                  </div>
+                                <div class="px-2.5 pb-1 pt-1">
+                                  <template v-if="statusEditSeriesId === series.id">
+                                    <UInput
+                                      v-if="statusSeriesDraft"
+                                      v-model="statusSeriesDraft.label"
+                                      placeholder="Status title"
+                                      class="mx-auto w-full max-w-[14rem]"
+                                      :ui="{
+                                        base: 'h-9 text-center font-medium',
+                                        trailing: 'hidden'
+                                      }"
+                                    />
+                                  </template>
+                                  <div v-else class="text-center text-sm font-medium text-default">{{ series.label }}</div>
                                 </div>
-                                <div class="mb-2 h-px bg-default/70" />
+                                <div class="mb-1 border-t border-dotted border-default/70" />
                                 <template v-if="statusEditSeriesId !== series.id">
                                   <div class="max-h-72 overflow-y-auto overscroll-contain">
                                     <button
@@ -1826,7 +1841,7 @@ onBeforeUnmount(() => {
                                 </template>
 
                                 <template v-else>
-                                  <div class="max-h-80 space-y-2 overflow-y-auto overscroll-contain p-1">
+                                  <div class="max-h-80 space-y-2 overflow-y-auto overscroll-contain p-1 pt-0.5">
                                     <div
                                       v-for="(option, optionIndex) in statusSeriesDraft?.options ?? []"
                                       :key="option.id"
