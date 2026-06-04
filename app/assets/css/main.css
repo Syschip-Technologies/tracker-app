@@ -663,24 +663,22 @@
   --story-phase-neutral-500: oklch(66% 0.045 255);
   --story-phase-neutral-700: oklch(54% 0.035 255);
   --story-phase-neutral-800: oklch(46% 0.035 255);
-  /* Event card — light mode: rich slate surface so the card reads against the white canvas bg */
-  --story-event-card-body-bg: color-mix(in srgb, var(--light-palette-100) 72%, var(--light-palette-200) 28%);
-  --story-event-card-border: color-mix(in srgb, var(--light-palette-300) 62%, white 38%);
+  /* Event card — light mode */
+  --story-event-card-body-bg: color-mix(in srgb, var(--light-palette-200) 68%, var(--light-palette-300) 32%);
+  --story-event-card-border: var(--light-palette-300);
+  --story-event-card-border-hover: color-mix(in srgb, var(--light-palette-400) 72%, var(--ui-primary) 28%);
   --story-event-card-title: var(--ui-text-highlighted);
-  --story-event-card-muted: var(--ui-text-muted);
+  --story-event-card-muted: var(--ui-text-toned);
   --story-event-card-kicker: var(--ui-text-muted);
-  --story-event-card-divider: color-mix(in srgb, var(--light-palette-300) 58%, white 42%);
-  --story-event-card-media-bg: var(--light-palette-200);
-  --story-event-card-action-bg: color-mix(in srgb, white 72%, var(--light-palette-100) 28%);
-  --story-event-card-action-border: color-mix(in srgb, var(--light-palette-300) 52%, white 48%);
-  --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 10%, white 90%);
-  --story-event-card-overlay: rgba(0 0 0 / 0.36);
-  --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-200) 80%, white 20%);
-  --story-event-card-pill-border: color-mix(in srgb, var(--light-palette-300) 48%, white 52%);
+  --story-event-card-divider: var(--light-palette-300);
+  --story-event-card-media-bg: var(--light-palette-300);
+  --story-event-card-overlay: rgba(0 0 0 / 0.38);
+  --story-event-card-pill-bg: color-mix(in srgb, var(--light-palette-100) 60%, white 40%);
+  --story-event-card-pill-border: var(--light-palette-300);
   --story-event-card-shadow:
-    0 28px 60px -28px rgb(15 23 42 / 0.22),
-    0 12px 28px -16px rgb(15 23 42 / 0.13),
-    inset 0 1px 0 rgb(255 255 255 / 0.68);
+    0 28px 60px -28px rgb(15 23 42 / 0.26),
+    0 12px 28px -16px rgb(15 23 42 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.72);
 
   /* Journal badge tokens (dark) */
   --journal-amber-badge: rgb(255 137 4 / 0.8); /* orange-500 */
@@ -703,24 +701,22 @@
   --app-scrollbar-thumb: color-mix(in srgb, var(--ui-text-muted) 22%, var(--ui-bg));
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--ui-text-muted) 35%, var(--ui-bg));
   /* Event card — dark mode: near-black surface, mirrors the reference card's deep look */
-  --story-event-card-body-bg: color-mix(in srgb, var(--ui-color-neutral-900) 88%, black 12%);
-  --story-event-card-border: rgb(255 255 255 / 0.07);
+  --story-event-card-body-bg: var(--ui-color-neutral-900);
+  --story-event-card-border: rgb(255 255 255 / 0.14);
+  --story-event-card-border-hover: rgb(255 255 255 / 0.30);
   --story-event-card-title: var(--color-white);
   --story-event-card-muted: var(--ui-color-neutral-400);
   --story-event-card-kicker: var(--ui-color-neutral-500);
-  --story-event-card-divider: rgb(255 255 255 / 0.08);
+  --story-event-card-divider: rgb(255 255 255 / 0.10);
   --story-event-card-media-bg: var(--ui-color-neutral-800);
-  --story-event-card-action-bg: rgb(255 255 255 / 0.08);
-  --story-event-card-action-border: rgb(255 255 255 / 0.12);
-  --story-event-card-action-hover: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-bg));
   --story-event-card-overlay: rgba(0 0 0 / 0.52);
   --story-event-card-pill-bg: rgb(255 255 255 / 0.08);
-  --story-event-card-pill-border: rgb(255 255 255 / 0.12);
+  --story-event-card-pill-border: rgb(255 255 255 / 0.14);
   --story-event-card-shadow:
-    0 28px 60px -28px rgb(0 0 0 / 0.64),
-    0 12px 28px -16px rgb(0 0 0 / 0.36),
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    inset 0 -1px 0 rgb(0 0 0 / 0.32);
+    0 28px 60px -28px rgb(0 0 0 / 0.72),
+    0 12px 28px -16px rgb(0 0 0 / 0.44),
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    inset 0 -1px 0 rgb(0 0 0 / 0.36);
 }
 
 /* ==========================================================================
