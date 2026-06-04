@@ -214,10 +214,6 @@ function originalMediaUrl(item: DayMediaItem) {
   return withCacheVersion(item.originalUrl, item.createdAt);
 }
 
-function thumbMediaUrl(item: DayMediaItem) {
-  return withCacheVersion(item.thumbUrl, item.createdAt);
-}
-
 function resetMemoryOriginalPreloadState() {
   memoryOriginalImageStatus.value = {};
   memoryOriginalPreloadImages.clear();
@@ -263,8 +259,21 @@ function isMemoryOriginalReady(item: DayMediaItem) {
   return memoryOriginalImageStatus.value[originalMediaUrl(item)] === 'ready';
 }
 
+function isMemoryOriginalResolved(item: DayMediaItem) {
+  const status = memoryOriginalImageStatus.value[originalMediaUrl(item)];
+  return status === 'ready' || status === 'failed';
+}
+
 function memoryGalleryTileSrc(item: DayMediaItem) {
-  return isMemoryOriginalReady(item) ? originalMediaUrl(item) : thumbMediaUrl(item);
+  return originalMediaUrl(item);
+}
+
+function handleMemoryGalleryTileLoad(item: DayMediaItem) {
+  rememberMemoryOriginalStatus(originalMediaUrl(item), 'ready');
+}
+
+function handleMemoryGalleryTileError(item: DayMediaItem) {
+  rememberMemoryOriginalStatus(originalMediaUrl(item), 'failed');
 }
 
 function memoryGalleryTilePriority(index: number) {
@@ -2414,13 +2423,20 @@ onBeforeUnmount(() => {
                           :style="captureTileAspectStyle(m)"
                           @click="openSlideshow(index)"
                         >
+                          <div
+                            v-if="!isMemoryOriginalResolved(m)"
+                            class="app-skeleton app-skeleton-card absolute inset-0 rounded-md"
+                          />
                           <img
                             :src="memoryGalleryTileSrc(m)"
                             alt=""
-                            class="h-full w-full object-cover"
+                            class="h-full w-full object-cover transition-opacity duration-200"
+                            :class="isMemoryOriginalResolved(m) ? 'opacity-100' : 'opacity-0'"
                             loading="lazy"
                             decoding="async"
                             :fetchpriority="memoryGalleryTilePriority(index)"
+                            @load="handleMemoryGalleryTileLoad(m)"
+                            @error="handleMemoryGalleryTileError(m)"
                           >
                         </button>
 
