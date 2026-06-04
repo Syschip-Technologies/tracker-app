@@ -10,7 +10,6 @@ import {
   mergeJournalDayMetadata,
   normalizeJournalDayMetadata,
   pickAutoJournalTagSwatch,
-  resolveJournalStatusOptionSwatch,
   resolveJournalTags
 } from '~~/lib/domain/journal';
 import { journalDotStyle, journalModalSelectedStyle } from '~~/app/utils/journalUi';
@@ -589,7 +588,10 @@ const selectStatus = (seriesId: string, rawValue: unknown) => {
 const statusOptionForSeries = (seriesId: string) => (
   findJournalStatusOption(enabledStatusSeries.value, seriesId, statusSelections.value[seriesId])
 );
-
+const statusOptionSwatchForSeries = (seriesId: string) => {
+  const option = statusOptionForSeries(seriesId);
+  return option?.swatch ?? null;
+};
 const togglePanel = (panel: 'journal' | 'memories') => {
   if (panelShellOpen.value && activePanel.value === panel) {
     panelLeaving.value = true;
@@ -882,6 +884,11 @@ const validateStatusDraft = () => {
   });
   if (options.length < 2) throw new Error('A status group needs at least two options.');
   return { ...draft, label: nextLabel, options };
+};
+
+const statusItemSwatch = (item: unknown): JournalSwatch | undefined => {
+  if (!item || typeof item !== 'object' || !('swatch' in item)) return undefined;
+  return (item as { swatch?: JournalSwatch }).swatch;
 };
 
 const validateTagDraft = () => {
@@ -2076,7 +2083,17 @@ onBeforeUnmount(() => {
                                 </template>
                               </div>
                             </template>
-                          </UPopover>
+                            <template #item-label="{ item }">
+                              <span v-if="!isStatusSeparator(item)" class="flex items-center gap-2">
+                                <span
+                                  v-if="statusItemSwatch(item)"
+                                  class="h-3 w-3 shrink-0 rounded-full border border-black/8 dark:border-white/15"
+                                  :style="journalDotStyle(statusItemSwatch(item)!)"
+                                />
+                                <span>{{ item.label }}</span>
+                              </span>
+                            </template>
+                          </USelect>
                         </div>
                       </div>
                     </div>
