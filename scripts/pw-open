@@ -6,8 +6,8 @@ REPO_ROOT="${REPO_ROOT:-$SCRIPT_ROOT}"
 OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 PROFILE_ROOT="$OPS_DIR/auth/pw-cli-profile"
 PW_CLI_CONFIG="${PW_CLI_CONFIG:-"$REPO_ROOT/.playwright/cli.config.json"}"
-PW_CLI_PAGE_SCALE_FACTOR="${PW_CLI_PAGE_SCALE_FACTOR:-1.25}"
-PW_CLI_PAGE_SCALE_DELAY_MS="${PW_CLI_PAGE_SCALE_DELAY_MS:-700}"
+PW_CLI_WINDOW_WIDTH="${PW_CLI_WINDOW_WIDTH:-1536}"
+PW_CLI_WINDOW_HEIGHT="${PW_CLI_WINDOW_HEIGHT:-768}"
 DEFAULT_PATH="/app"
 SLOTS=(w1 w2 w3 w4 w5)
 
@@ -81,18 +81,22 @@ session_is_running() {
 
 apply_browser_view() {
   local target="$1"
-  [[ -n "$PW_CLI_PAGE_SCALE_FACTOR" ]] || return 0
 
   playwright-cli -s="$target" run-code "async page => {
     await page.waitForLoadState('domcontentloaded').catch(() => {});
-    await page.waitForTimeout($PW_CLI_PAGE_SCALE_DELAY_MS);
     const session = await page.context().newCDPSession(page);
     try {
       const { windowId } = await session.send('Browser.getWindowForTarget');
-      await session.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
+      await session.send('Browser.setWindowBounds', {
+        windowId,
+        bounds: {
+          windowState: 'normal',
+          width: $PW_CLI_WINDOW_WIDTH,
+          height: $PW_CLI_WINDOW_HEIGHT
+        }
+      });
     } catch {}
     await session.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
-    await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: $PW_CLI_PAGE_SCALE_FACTOR });
   }" >/dev/null 2>&1 || true
 }
 
@@ -101,10 +105,16 @@ reset_browser_view() {
   playwright-cli -s="$target" run-code "async page => {
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
-    await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 }).catch(() => {});
     try {
       const { windowId } = await session.send('Browser.getWindowForTarget');
-      await session.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
+      await session.send('Browser.setWindowBounds', {
+        windowId,
+        bounds: {
+          windowState: 'normal',
+          width: $PW_CLI_WINDOW_WIDTH,
+          height: $PW_CLI_WINDOW_HEIGHT
+        }
+      });
     } catch {}
   }" >/dev/null 2>&1 || true
 }
