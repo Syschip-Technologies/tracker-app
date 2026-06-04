@@ -483,6 +483,32 @@ const openDefaultPanel = () => {
   activePanel.value = lastPanel.value;
 };
 
+const selectInitialPanel = () => {
+  const hasExtendedJournal = journalEntry.value.trim().length > 0;
+  const hasExtendedMemories = expectedMediaCount.value > 0;
+
+  if (hasExtendedJournal) {
+    lastPanel.value = 'journal';
+    activePanel.value = 'journal';
+    panelShellOpen.value = true;
+    panelLeaving.value = false;
+    return;
+  }
+
+  if (hasExtendedMemories) {
+    lastPanel.value = 'memories';
+    activePanel.value = 'memories';
+    panelShellOpen.value = true;
+    panelLeaving.value = false;
+    return;
+  }
+
+  lastPanel.value = DEFAULT_WORKSPACE_PANEL;
+  activePanel.value = null;
+  panelShellOpen.value = false;
+  panelLeaving.value = false;
+};
+
 const toggleWorkspacePanel = () => {
   if (panelShellOpen.value) {
     panelLeaving.value = true;
@@ -1309,6 +1335,7 @@ watch(
     const [previousOpen, previousDateKey] = previous ?? [false, ''];
     if (!previousOpen || previousDateKey !== dateKey) {
       syncDraftFromEntry(props.entry, { resetPanelShell: true });
+      selectInitialPanel();
     }
   },
   { immediate: true }
@@ -1321,6 +1348,9 @@ watch(
     if (!previous && entry) {
       // Late entry hydration should not collapse an already opened side panel.
       syncDraftFromEntry(entry, { resetPanelShell: false });
+      if (!panelShellOpen.value && activePanel.value === null) {
+        selectInitialPanel();
+      }
     }
   }
 );
