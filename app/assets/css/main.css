@@ -216,7 +216,7 @@
   --habit-tile-active-border: color-mix(in srgb, var(--ui-border) 84%, transparent);
   --habit-ring-track: color-mix(in srgb, var(--ui-border) 55%, transparent);
   --habit-history-divider: color-mix(in srgb, var(--ui-border) 72%, transparent);
-  --habit-chart-neutral-bar: color-mix(in srgb, var(--ui-color-neutral-300) 56%, var(--habit-tile-neutral-bg) 44%);
+  --habit-chart-neutral-bar: color-mix(in srgb, var(--ui-color-neutral-500) 62%, var(--habit-tile-neutral-bg) 38%);
   --habit-action-bg: color-mix(in srgb, var(--ui-primary) 92%, black 6%);
   --habit-action-hover-bg: color-mix(in srgb, var(--ui-primary) 42%, black 10%);
   --habit-action-shadow: 0 10px 24px color-mix(in srgb, var(--ui-primary) 20%, transparent);
