@@ -203,7 +203,7 @@
   --habit-fill-neutral-bg: color-mix(in srgb, var(--ui-border) 11%, transparent);
   --habit-fill-neutral-edge: color-mix(in srgb, var(--ui-border) 24%, transparent);
   --habit-center-success: color-mix(in srgb, var(--color-green-800) 84%, var(--ui-text));
-  --habit-center-warning: color-mix(in srgb, var(--journal-amber-fg) 84%, var(--ui-text));
+  --habit-center-warning: color-mix(in srgb, var(--journal-amber-fg) 68%, var(--ui-text));
   --habit-center-error: color-mix(in srgb, var(--color-red-800) 84%, var(--ui-text));
   --habit-card-fill-success: color-mix(in srgb, var(--habit-fill-success-edge) 18%, var(--home-panel-bg));
   --habit-card-fill-warning: color-mix(in srgb, var(--habit-fill-warning-edge) 26%, var(--home-panel-bg));
