@@ -7,6 +7,7 @@ OPS_DIR="${OPS_DIR:-"$REPO_ROOT/_ops"}"
 PROFILE_ROOT="$OPS_DIR/auth/pw-cli-profile"
 PW_CLI_CONFIG="${PW_CLI_CONFIG:-"$REPO_ROOT/.playwright/cli.config.json"}"
 PW_CLI_PAGE_SCALE_FACTOR="${PW_CLI_PAGE_SCALE_FACTOR:-1.25}"
+PW_CLI_PAGE_SCALE_DELAY_MS="${PW_CLI_PAGE_SCALE_DELAY_MS:-700}"
 DEFAULT_PATH="/app"
 SLOTS=(w1 w2 w3 w4 w5)
 
@@ -83,6 +84,8 @@ apply_browser_view() {
   [[ -n "$PW_CLI_PAGE_SCALE_FACTOR" ]] || return 0
 
   playwright-cli -s="$target" run-code "async page => {
+    await page.waitForLoadState('domcontentloaded').catch(() => {});
+    await page.waitForTimeout($PW_CLI_PAGE_SCALE_DELAY_MS);
     const session = await page.context().newCDPSession(page);
     try {
       const { windowId } = await session.send('Browser.getWindowForTarget');
@@ -90,6 +93,19 @@ apply_browser_view() {
     } catch {}
     await session.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
     await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: $PW_CLI_PAGE_SCALE_FACTOR });
+  }" >/dev/null 2>&1 || true
+}
+
+reset_browser_view() {
+  local target="$1"
+  playwright-cli -s="$target" run-code "async page => {
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
+    await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 }).catch(() => {});
+    try {
+      const { windowId } = await session.send('Browser.getWindowForTarget');
+      await session.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'maximized' } });
+    } catch {}
   }" >/dev/null 2>&1 || true
 }
 
@@ -200,6 +216,7 @@ main() {
   url="$(build_url "$base_url" "$path_arg")"
 
   if session_is_running "$target"; then
+    reset_browser_view "$target"
     playwright-cli -s="$target" goto "$url" >/dev/null
     apply_browser_view "$target"
     echo "Reused Playwright CLI session '$target' at $url"
@@ -207,6 +224,7 @@ main() {
   fi
 
   open_browser "$target" "$profile_path"
+  reset_browser_view "$target"
   playwright-cli -s="$target" goto "$url" >/dev/null
   apply_browser_view "$target"
 
