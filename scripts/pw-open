@@ -129,26 +129,6 @@ remove_profile_lockfiles() {
     "$profile_path/SingletonSocket" >/dev/null 2>&1 || true
 }
 
-clear_profile_window_placement() {
-  local profile_path="$1"
-  local prefs_file
-  for prefs_file in "$profile_path"/Default/Preferences "$profile_path"/Profile\ */Preferences; do
-    [[ -f "$prefs_file" ]] || continue
-    node - "$prefs_file" <<'NODE'
-const fs = require('fs');
-const prefsPath = process.argv[2];
-try {
-  const prefs = JSON.parse(fs.readFileSync(prefsPath, 'utf8'));
-  if (prefs.browser && typeof prefs.browser === 'object') {
-    delete prefs.browser.window_placement;
-    delete prefs.browser.window_placement_popup;
-  }
-  fs.writeFileSync(prefsPath, JSON.stringify(prefs));
-} catch {}
-NODE
-  done
-}
-
 kill_profile_processes() {
   local profile_path="$1"
   local pids
@@ -230,7 +210,6 @@ main() {
     exit 0
   fi
 
-  clear_profile_window_placement "$profile_path"
   open_browser "$target" "$profile_path"
   playwright-cli -s="$target" goto "$url" >/dev/null
   apply_device_metrics "$target"
