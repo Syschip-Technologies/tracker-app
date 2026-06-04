@@ -7,7 +7,7 @@
         "--disable-blink-features=AutomationControlled",
         "--force-device-scale-factor=1",
         "--high-dpi-support=1",
-        "--start-maximized"
+        "--window-size=1536,768"
       ]
     },
     "contextOptions": {
