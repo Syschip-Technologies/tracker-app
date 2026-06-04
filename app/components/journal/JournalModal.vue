@@ -217,6 +217,8 @@ const CAPTURE_MODAL_SIDE_MARGIN_PX = 24;
 const CAPTURE_FALLBACK_ASPECT_RATIO = 1;
 const CAPTURE_MIN_ASPECT_RATIO = 0.68;
 const CAPTURE_MAX_ASPECT_RATIO = 1.55;
+const CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT = 5;
+const CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER = 1.55;
 const captureGridViewportRef = ref<HTMLElement | null>(null);
 const captureGridColumns = ref<2 | 3>(2);
 const captureGridLayoutReady = ref(false);
@@ -393,7 +395,10 @@ function measureCaptureGridColumns() {
   }
 
   const twoColumnHeight = estimateCaptureMasonryHeight(width, 2);
-  captureGridColumns.value = twoColumnHeight > height + 1 ? 3 : 2;
+  const shouldUseThreeColumns = mediaItems.value.length > CAPTURE_PREFER_TWO_COLUMN_UNTIL_COUNT
+    && twoColumnHeight > height * CAPTURE_TWO_COLUMN_MAX_HEIGHT_MULTIPLIER;
+
+  captureGridColumns.value = shouldUseThreeColumns ? 3 : 2;
   captureGridLayoutReady.value = true;
 }
 
