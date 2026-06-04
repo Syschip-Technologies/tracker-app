@@ -298,7 +298,9 @@ function memoryGalleryTilePriority(index: number) {
 }
 
 function shouldShowMemoryGallerySkeletons() {
-  return mediaItems.value.length === 0 && expectedMediaCount.value > 0 && !mediaError.value;
+  return mediaItems.value.length === 0
+    && !mediaError.value
+    && (mediaLoading.value || expectedMediaCount.value > 0);
 }
 
 function normalizedCaptureAspectRatio(item: DayMediaItem) {
@@ -1056,7 +1058,7 @@ function shouldRefreshMediaOnOpen() {
   const cached = mediaCacheEntry(props.dateKey);
   const summary = expectedMediaSummary();
   if (!cached) {
-    return summary.count > 0;
+    return true;
   }
   return !mediaCacheMatchesEntry(cached, summary);
 }
@@ -2443,8 +2445,10 @@ onBeforeUnmount(() => {
                         >
                           <div
                             v-if="!isMemoryOriginalResolved(m)"
-                            class="app-skeleton app-skeleton-card absolute inset-0 rounded-md"
-                          />
+                            class="absolute inset-0 overflow-hidden rounded-md"
+                          >
+                            <div class="app-skeleton app-skeleton-card h-full w-full rounded-md" />
+                          </div>
                           <img
                             :src="memoryGalleryTileSrc(m)"
                             alt=""
