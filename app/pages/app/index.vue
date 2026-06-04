@@ -277,6 +277,9 @@ const homeStoryLayoutKey = computed(() => JSON.stringify({
 }));
 const viewedResurfacingCandidateKeys = new Set<string>();
 const markedSeenResurfacingCandidateKeys = new Set<string>();
+let resurfacingSeenTimer: ReturnType<typeof setTimeout> | null = null;
+
+const HOME_RESURFACING_SEEN_DELAY_MS = 1800;
 
 function defaultStoryDesktopColumn(): 'left' | 'right' {
   if (hasResurfacing.value) {
@@ -522,9 +525,10 @@ const openJournalDetails = async () => {
   });
 };
 
-async function handleResurfacingSeen(card: ResurfacingCardPayload) {
-  if (markedSeenResurfacingCandidateKeys.has(card.candidateKey)) return;
-  markedSeenResurfacingCandidateKeys.add(card.candidateKey);
+async function handleResurfacingSeen(card: ResurfacingCardPayload | null | undefined) {
+  if (!card?.resurfacingKey) return;
+  if (markedSeenResurfacingCandidateKeys.has(card.resurfacingKey)) return;
+  markedSeenResurfacingCandidateKeys.add(card.resurfacingKey);
 
   if (!viewedResurfacingCandidateKeys.has(card.candidateKey)) {
     viewedResurfacingCandidateKeys.add(card.candidateKey);
@@ -546,11 +550,33 @@ async function handleResurfacingSeen(card: ResurfacingCardPayload) {
       }
     });
   } catch {
-    markedSeenResurfacingCandidateKeys.delete(card.candidateKey);
+    console.warn('[home] failed to mark resurfacing card seen', card.resurfacingKey);
+    markedSeenResurfacingCandidateKeys.delete(card.resurfacingKey);
   }
 }
 
+function clearResurfacingSeenTimer() {
+  if (!resurfacingSeenTimer) return;
+  clearTimeout(resurfacingSeenTimer);
+  resurfacingSeenTimer = null;
+}
+
+watch(
+  () => homePayload.value?.resurfacing?.resurfacingKey ?? null,
+  (resurfacingKey) => {
+    clearResurfacingSeenTimer();
+    if (!import.meta.client || !resurfacingKey) return;
+
+    resurfacingSeenTimer = setTimeout(() => {
+      resurfacingSeenTimer = null;
+      void handleResurfacingSeen(homePayload.value?.resurfacing);
+    }, HOME_RESURFACING_SEEN_DELAY_MS);
+  },
+  { immediate: true }
+);
+
 onBeforeUnmount(() => {
+  clearResurfacingSeenTimer();
   resetQuickJournalAutosave();
 });
 
@@ -588,6 +614,7 @@ const dismissZeroHabitsPrompt = () => {
 };
 
 const openResurfacingSource = async (card: ResurfacingCardPayload) => {
+  await handleResurfacingSeen(card);
   captureAnalytics('on_this_day_clicked', toOnThisDayAnalyticsProperties(card));
 
   if (card.sourceKind === 'habit-milestone') {
@@ -854,7 +881,10 @@ const handleHabitDayOptimistic = () => {
 
 <style scoped>
 .home-dashboard-grid--resurfacing {
-  grid-template-columns: minmax(33vw, 1fr) fit-content(var(--resurface-card-max-width, 100%));
+  grid-template-columns: var(
+    --home-resurfacing-grid-template,
+    minmax(33vw, 1fr) fit-content(var(--resurface-card-max-width, 100%))
+  );
 }
 
 .home-dashboard-resurfacing-column {
