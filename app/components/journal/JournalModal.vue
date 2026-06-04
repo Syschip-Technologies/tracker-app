@@ -2436,7 +2436,8 @@ onBeforeUnmount(() => {
                       <div v-for="{ item: m, index } in columnItems" :key="m.id" class="group relative">
                         <button
                           type="button"
-                          class="relative w-full overflow-hidden rounded-md border border-default bg-default"
+                          class="relative block w-full overflow-hidden rounded-md border"
+                          :class="isMemoryOriginalResolved(m) ? 'border-default bg-default' : 'border-transparent bg-transparent'"
                           :style="captureTileAspectStyle(m)"
                           @click="openSlideshow(index)"
                         >
