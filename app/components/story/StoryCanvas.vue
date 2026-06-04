@@ -80,6 +80,7 @@ type EventCardLayout = {
   cardTop: number;
   cardWidth: number;
   cardHeight: number;
+  previewPlan: EventMediaPreviewPlan;
   targetY: number;
   cardCenterY: number;
   connectorPath: string;
@@ -87,7 +88,29 @@ type EventCardLayout = {
   isDisplaced: boolean;
 };
 
+type EventMediaFitMode = 'cover' | 'contain';
+
+type EventMediaPreviewTile = {
+  media: StoryEventMediaItem;
+  originalIndex: number;
+  className: string;
+  fit: EventMediaFitMode;
+};
+
+type EventMediaPreviewPlan = {
+  maxCardHeight: number;
+  estimatedCardHeight: number;
+  mediaHeight: number;
+  gridClass: string;
+  gridStyle: Record<string, string>;
+  tiles: EventMediaPreviewTile[];
+  hiddenCount: number;
+  descriptionLines: number;
+};
+
 type LayoutRect = { left: number; top: number; right: number; bottom: number };
+type DistributiveOmit<T, K extends keyof any> = T extends unknown ? Omit<T, K> : never;
+type DraftTimelineEntry = DistributiveOmit<TimelineEntry, 'spacerBefore' | 'top' | 'centerY'>;
 
 const props = defineProps<{
   birthDate: string;
@@ -122,6 +145,14 @@ const EVENT_CARD_SECTION_CLEARANCE_PX = 40;
 const EVENT_CARD_BOUNDARY_CLEARANCE_PX = 0;
 const STORY_FIELD_RIGHT_INSET_PX = 9;
 const CARD_SPINE_MIN_GAP_PX = 42;
+const EVENT_CARD_MAX_HEIGHT_RATIO = 0.56;
+const EVENT_CARD_MAX_HEIGHT_PX = 560;
+const EVENT_CARD_MIN_MEDIA_HEIGHT_PX = 160;
+const EVENT_CARD_DESC_LINE_HEIGHT_PX = 22;
+const EVENT_CARD_TEXT_CHROME_HEIGHT_PX = 90;
+const EVENT_CARD_DESC_DIVIDER_HEIGHT_PX = 22;
+const EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES = 2;
+const EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES = 0;
 const PHASE_MARKER_WIDTH_PX = 210;
 const PHASE_MARKER_MIN_WIDTH_PX = 172;
 const PHASE_MARKER_HEIGHT_PX = 48;
@@ -134,7 +165,6 @@ const PHASE_MARKER_BOUNDARY_CLEARANCE_PX = 0;
 const SPINE_TARGET_RING_STROKE_PX = 2.15;
 const EVENT_CARD_MARKER_CLEARANCE_PX = 22;
 const EVENT_CONNECTOR_ARROW_GAP_PX = 3;
-const EVENT_MEDIA_VISIBLE_TOTAL = 4;
 const phaseTokenFamilies = new Set(['blue', 'rose', 'emerald', 'amber', 'violet', 'neutral']);
 const DEFAULT_TIME_PHASE_ID = '__story-default-time__';
 const clampNumber = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -350,7 +380,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
     const rows: TimelineEntry[] = [];
     const bodyTop = cursor + SECTION_HEADER_HEIGHT;
 
-    const draftRows: Array<Omit<TimelineEntry, 'top' | 'centerY'>> = [];
+    const draftRows: DraftTimelineEntry[] = [];
 
     for (const row of sourceRows) {
       if (row.events.length === 0) {
@@ -367,7 +397,7 @@ const sectionLayouts = computed<SectionLayout[]>(() => {
       }
 
       row.events.forEach((event, eventIndex) => {
-        const measuredCardHeight = eventCardHeightById[event.id] ?? 212;
+        const measuredCardHeight = eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
         draftRows.push({
           id: `event-${event.id}`,
           kind: 'event',
@@ -452,7 +482,7 @@ const phaseColor = (colorKey: string | null | undefined) => {
   const tokenFamily = phaseTokenFamilies.has(family || '') ? family : 'violet';
   return `var(--story-phase-${tokenFamily}-${shade})`;
 };
-const resolvedPhaseColorKeyById = computed(() => ribbonModel.value.phaseDisplayColorKeyById ?? {});
+const resolvedPhaseColorKeyById = computed<Record<string, string>>(() => ribbonModel.value.phaseDisplayColorKeyById ?? {});
 const phaseDisplayColorKey = (phaseId: string | null | undefined) => {
   if (phaseId === DEFAULT_TIME_PHASE_ID) return 'default-time';
   if (!phaseId) return 'violet-500';
@@ -468,6 +498,7 @@ const spineTargetRingRadiusPx = computed(() => Math.max(1, spineTargetRingOuterR
 
 const canvasEl = ref<HTMLElement | null>(null);
 const canvasWidth = ref(1280);
+const viewportHeightPx = ref(900);
 const canvasPaddingLeftPx = ref(0);
 const canvasPaddingRightPx = ref(0);
 const leftRailInsetPx = computed(() => 4);
@@ -495,6 +526,7 @@ const phaseMarkerWidthForSide = (side: 'left' | 'right') => Math.max(
 );
 const eventCardElementById = new Map<string, HTMLElement>();
 const eventCardHeightById = shallowReactive<Record<string, number>>({});
+const eventMediaAspectRatioById = shallowReactive<Record<string, number>>({});
 let eventCardResizeObserver: ResizeObserver | null = null;
 
 const sectionAnchorBand = (layout: SectionLayout) => {
@@ -565,6 +597,9 @@ const ribbonModel = computed(() => {
 const updateCanvasMetrics = () => {
   const el = canvasEl.value;
   if (!el) return;
+  if (import.meta.client) {
+    viewportHeightPx.value = Math.max(640, window.innerHeight || viewportHeightPx.value);
+  }
   const styles = window.getComputedStyle(el);
   const paddingLeft = Number.parseFloat(styles.paddingLeft) || 0;
   const paddingRight = Number.parseFloat(styles.paddingRight) || 0;
@@ -584,11 +619,16 @@ const canvasCoordinatePlaneStyle = computed(() => ({
 onMounted(() => {
   updateCanvasMetrics();
   if (!import.meta.client || typeof ResizeObserver === 'undefined') return;
+  const handleWindowResize = () => updateCanvasMetrics();
+  window.addEventListener('resize', handleWindowResize);
   const el = canvasEl.value;
   if (el) {
     const observer = new ResizeObserver(() => updateCanvasMetrics());
     observer.observe(el);
-    onBeforeUnmount(() => observer.disconnect());
+    onBeforeUnmount(() => {
+      observer.disconnect();
+      window.removeEventListener('resize', handleWindowResize);
+    });
   }
 
   eventCardResizeObserver = new ResizeObserver((entries) => {
@@ -605,7 +645,7 @@ onMounted(() => {
 });
 
 const eventCardSide = (eventId: string) => ((eventOrderById.value.get(eventId) ?? 0) % 2 === 0 ? 'left' : 'right');
-const eventCardHeightPx = (eventId: string) => eventCardHeightById[eventId] ?? 212;
+const eventCardHeightPx = (event: StoryEvent) => eventCardHeightById[event.id] ?? eventPreviewPlan(event).estimatedCardHeight;
 const phaseMarkerRect = (layout: Pick<PhaseStartMarkerLayout, 'cardLeft' | 'cardTop' | 'cardWidth'>): LayoutRect => ({
   left: layout.cardLeft - EVENT_CARD_MARKER_CLEARANCE_PX,
   top: layout.cardTop - EVENT_CARD_MARKER_CLEARANCE_PX,
@@ -619,7 +659,7 @@ const eventCardTopPx = (
   targetY: number,
   extraBlockers: LayoutRect[] = []
 ) => {
-  const cardHeight = eventCardHeightPx(entry.event.id);
+  const cardHeight = eventCardHeightPx(entry.event);
   const desiredTop = targetY - (cardHeight / 2);
   const sectionLayout = sectionLayoutByKey.value.get(entry.sectionKey);
   const minTop = (sectionLayout?.bodyTop ?? 0) + EVENT_CARD_BOUNDARY_CLEARANCE_PX;
@@ -675,7 +715,8 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
       const side = eventCardSide(entry.event.id);
       const cardLeft = eventCardLeftPx(entry);
       const cardWidth = eventCardWidthPx.value;
-      const cardHeight = eventCardHeightPx(entry.event.id);
+      const previewPlan = eventPreviewPlan(entry.event);
+      const cardHeight = eventCardHeightPx(entry.event);
       const targetY = eventTargetYOnSpine(entry);
       const cardTop = eventCardTopPx(entry, cardLeft, cardWidth, targetY, placedEventRects);
       const cardCenterY = cardTop + (cardHeight / 2);
@@ -709,6 +750,7 @@ const eventCardLayouts = computed<EventCardLayout[]>(() => {
         cardTop,
         cardWidth,
         cardHeight,
+        previewPlan,
         targetY,
         cardCenterY,
         connectorPath,
@@ -728,6 +770,11 @@ const setEventCardRef = (eventId: string, el: Element | null) => {
   eventCardElementById.set(eventId, el);
   eventCardHeightById[eventId] = Math.ceil(el.getBoundingClientRect().height);
   eventCardResizeObserver?.observe(el);
+};
+const setEventMediaAspectRatio = (mediaId: string, event: Event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLImageElement) || target.naturalWidth <= 0 || target.naturalHeight <= 0) return;
+  eventMediaAspectRatioById[mediaId] = target.naturalWidth / target.naturalHeight;
 };
 const markerHoveredPhaseId = ref<string | null>(null);
 const pathHoveredPhaseId = ref<string | null>(null);
@@ -973,30 +1020,123 @@ const eventCategoryLabel = (event: StoryEvent) => {
   return label === 'No category' ? null : label;
 };
 const eventHasDescription = (event: StoryEvent) => Boolean(event.description?.trim());
-const eventPreviewMedia = (media: StoryEventMediaItem[]) => media.slice(0, EVENT_MEDIA_VISIBLE_TOTAL);
-const eventHiddenMediaCount = (media: StoryEventMediaItem[]) => Math.max(0, media.length - EVENT_MEDIA_VISIBLE_TOTAL);
-const eventCardCase = (event: StoryEvent) => {
-  const hasDescription = eventHasDescription(event);
-  if (hasDescription && event.media.length > 0) return 'text-media';
-  if (hasDescription) return 'text-only';
-  if (event.media.length > 0) return 'media-only';
-  return 'title-only';
+const eventCardMaxHeightPx = () => Math.min(
+  EVENT_CARD_MAX_HEIGHT_PX,
+  Math.max(320, Math.floor(viewportHeightPx.value * EVENT_CARD_MAX_HEIGHT_RATIO))
+);
+const eventMediaAspectRatio = (media: StoryEventMediaItem) => eventMediaAspectRatioById[media.id] ?? 1.18;
+const eventMediaFitMode = (media: StoryEventMediaItem): EventMediaFitMode => {
+  const ratio = eventMediaAspectRatio(media);
+  return ratio < 0.72 || ratio > 2.1 ? 'contain' : 'cover';
 };
-const eventPreviewGridClass = (event: StoryEvent) => {
-  const visibleCount = eventPreviewMedia(event.media).length;
-  if (visibleCount <= 1) return 'grid-cols-1';
-  return 'grid-cols-2';
+const eventDescriptionLinesForPlan = (event: StoryEvent, mediaHeight: number, maxCardHeight: number) => {
+  if (!eventHasDescription(event)) return 0;
+  const available = maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - mediaHeight - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX;
+  const maxLines = event.media.length ? 3 : 5;
+  const minLines = event.media.length ? EVENT_CARD_MEDIA_MIN_DESCRIPTION_LINES : EVENT_CARD_TEXT_ONLY_MIN_DESCRIPTION_LINES;
+  return clampNumber(Math.floor(available / EVENT_CARD_DESC_LINE_HEIGHT_PX), minLines, maxLines);
 };
-const eventPreviewTileClass = (event: StoryEvent, previewIndex: number) => {
-  const visibleCount = eventPreviewMedia(event.media).length;
+const buildEventPreviewPlan = (event: StoryEvent, cardWidth: number): EventMediaPreviewPlan => {
+  const maxCardHeight = eventCardMaxHeightPx();
+  if (!event.media.length) {
+    const descriptionLines = eventDescriptionLinesForPlan(event, 0, maxCardHeight);
+    return {
+      maxCardHeight,
+      estimatedCardHeight: EVENT_CARD_TEXT_CHROME_HEIGHT_PX + (descriptionLines > 0
+        ? EVENT_CARD_DESC_DIVIDER_HEIGHT_PX + (descriptionLines * EVENT_CARD_DESC_LINE_HEIGHT_PX)
+        : 0),
+      mediaHeight: 0,
+      gridClass: '',
+      gridStyle: {},
+      tiles: [],
+      hiddenCount: 0,
+      descriptionLines
+    };
+  }
 
-  // Full-bleed top grid — no rounding on individual tiles (card handles it).
-  // 1 photo: wide landscape. 2 photos: equal halves (portrait-ish). 3+: 2×2 grid of squares.
-  if (visibleCount === 1) return 'aspect-[16/9]';
-  if (visibleCount === 2) return 'aspect-[4/5]';
-  if (visibleCount === 3 && previewIndex === 0) return 'col-span-2 aspect-[16/7]';
-  return 'aspect-square';
+  const mediaBudget = Math.max(
+    EVENT_CARD_MIN_MEDIA_HEIGHT_PX,
+    maxCardHeight - EVENT_CARD_TEXT_CHROME_HEIGHT_PX - EVENT_CARD_DESC_DIVIDER_HEIGHT_PX
+  );
+  const visibleTarget = mediaBudget >= 300 ? 6 : mediaBudget >= 220 ? 4 : mediaBudget >= 170 ? 2 : 1;
+  const visibleCount = Math.max(1, Math.min(event.media.length, visibleTarget));
+  const hiddenCount = Math.max(0, event.media.length - visibleCount);
+  const visibleMedia = event.media.slice(0, visibleCount);
+  const portraitWeight = visibleMedia.filter((media) => eventMediaAspectRatio(media) < 0.9).length;
+  const panoramaWeight = visibleMedia.filter((media) => eventMediaAspectRatio(media) > 1.9).length;
+
+  let gridClass = 'grid-cols-1';
+  let baseRowHeight = clampNumber(cardWidth * 0.52, 190, 320);
+  const tiles: EventMediaPreviewTile[] = visibleMedia.map((media, index) => ({
+    media,
+    originalIndex: index,
+    className: '',
+    fit: eventMediaFitMode(media)
+  }));
+
+  if (visibleCount === 1) {
+    gridClass = 'grid-cols-1';
+    const ratio = eventMediaAspectRatio(visibleMedia[0]!);
+    baseRowHeight = ratio < 0.9
+      ? clampNumber(cardWidth * 0.66, 220, mediaBudget)
+      : ratio > 1.9
+        ? clampNumber(cardWidth * 0.34, 180, mediaBudget)
+        : clampNumber(cardWidth * 0.52, 190, mediaBudget);
+    tiles[0]!.className = 'col-span-1 row-span-1';
+  } else if (visibleCount === 2) {
+    gridClass = 'grid-cols-2';
+    baseRowHeight = portraitWeight >= 1
+      ? clampNumber((cardWidth / 2) * 1.02, 160, 240)
+      : clampNumber((cardWidth / 2) * 0.8, 138, 210);
+    tiles.forEach((tile) => { tile.className = 'col-span-1 row-span-1'; });
+  } else if (visibleCount <= 4) {
+    gridClass = 'grid-cols-2';
+    baseRowHeight = portraitWeight >= 2
+      ? clampNumber((cardWidth / 2) * 0.92, 124, 190)
+      : clampNumber((cardWidth / 2) * 0.76, 110, 176);
+    if (visibleCount === 3) {
+      tiles[0]!.className = 'col-span-2 row-span-1';
+      tiles[1]!.className = 'col-span-1 row-span-1';
+      tiles[2]!.className = 'col-span-1 row-span-1';
+    } else {
+      tiles.forEach((tile) => { tile.className = 'col-span-1 row-span-1'; });
+    }
+  } else {
+    gridClass = 'grid-cols-3';
+    baseRowHeight = panoramaWeight >= 2
+      ? clampNumber((cardWidth / 3) * 0.7, 94, 146)
+      : clampNumber((cardWidth / 3) * 0.88, 102, 154);
+    tiles.forEach((tile) => { tile.className = 'col-span-1 row-span-1'; });
+  }
+
+  const rowCount = visibleCount === 1 ? 1 : visibleCount === 2 ? 1 : visibleCount <= 4 ? 2 : 2;
+  const mediaHeight = clampNumber(baseRowHeight * rowCount, EVENT_CARD_MIN_MEDIA_HEIGHT_PX, mediaBudget);
+  const descriptionLines = eventDescriptionLinesForPlan(event, mediaHeight, maxCardHeight);
+
+  return {
+    maxCardHeight,
+    estimatedCardHeight: mediaHeight
+      + EVENT_CARD_TEXT_CHROME_HEIGHT_PX
+      + (descriptionLines > 0 ? EVENT_CARD_DESC_DIVIDER_HEIGHT_PX + (descriptionLines * EVENT_CARD_DESC_LINE_HEIGHT_PX) : 0),
+    mediaHeight,
+    gridClass,
+    gridStyle: {
+      gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))`,
+      height: `${Math.round(mediaHeight)}px`
+    },
+    tiles,
+    hiddenCount,
+    descriptionLines
+  };
 };
+const eventPreviewPlanById = computed(() => {
+  const map = new Map<string, EventMediaPreviewPlan>();
+  for (const event of props.events ?? []) {
+    map.set(event.id, buildEventPreviewPlan(event, eventCardWidthPx.value));
+  }
+  return map;
+});
+const eventPreviewPlan = (event: StoryEvent) => eventPreviewPlanById.value.get(event.id) ?? buildEventPreviewPlan(event, eventCardWidthPx.value);
 
 const setSectionRef = (key: string, el: Element | null) => {
   if (el instanceof HTMLElement) sectionElementByKey.set(key, el);
@@ -1182,12 +1322,13 @@ const baseRailD = computed(() => {
       </svg>
       <template v-for="layout in eventCardLayouts" :key="`event-card-${layout.entry.event.id}`">
         <div
-          :ref="(el) => setEventCardRef(layout.entry.event.id, el)"
-          class="group/card pointer-events-auto absolute overflow-hidden rounded-[18px]"
+          :ref="(el) => setEventCardRef(layout.entry.event.id, el as Element | null)"
+          class="group/card pointer-events-auto absolute overflow-hidden rounded-[14px]"
           :style="{
             left: `${layout.cardLeft}px`,
             top: `${layout.cardTop}px`,
             width: `${layout.cardWidth}px`,
+            maxHeight: `${layout.previewPlan.maxCardHeight}px`,
             border: `1px solid ${hoveredEventId === layout.entry.event.id ? 'var(--story-event-card-border-hover)' : 'var(--story-event-card-border)'}`,
             boxShadow: 'var(--story-event-card-shadow)',
             transition: 'border-color 180ms ease',
@@ -1199,25 +1340,32 @@ const baseRailD = computed(() => {
         >
           <!-- Photos: full-bleed top, 2×2 grid, zero gap -->
           <div
-            v-if="layout.entry.event.media.length"
+            v-if="layout.previewPlan.tiles.length"
             class="grid gap-0"
-            :class="eventPreviewGridClass(layout.entry.event)"
+            :class="layout.previewPlan.gridClass"
+            :style="layout.previewPlan.gridStyle"
           >
             <button
-              v-for="(media, previewIndex) in eventPreviewMedia(layout.entry.event.media)"
-              :key="media.id"
+              v-for="(tile, previewIndex) in layout.previewPlan.tiles"
+              :key="tile.media.id"
               type="button"
               class="group/img relative overflow-hidden bg-[color:var(--story-event-card-media-bg)]"
-              :class="eventPreviewTileClass(layout.entry.event, previewIndex)"
-              @click.stop="openLightbox(layout.entry.event.title, layout.entry.event.media, previewIndex)"
+              :class="tile.className"
+              @click.stop="openLightbox(layout.entry.event.title, layout.entry.event.media, tile.originalIndex)"
             >
-              <img :src="media.thumbUrl || media.originalUrl" alt="" class="h-full w-full object-cover transition-transform duration-500 group-hover/img:scale-[1.05]">
+              <img
+                :src="tile.media.thumbUrl || tile.media.originalUrl"
+                alt=""
+                class="h-full w-full"
+                :class="tile.fit === 'contain' ? 'object-contain p-1.5' : 'object-cover'"
+                @load="setEventMediaAspectRatio(tile.media.id, $event)"
+              >
               <div
-                v-if="previewIndex === eventPreviewMedia(layout.entry.event.media).length - 1 && eventHiddenMediaCount(layout.entry.event.media) > 0"
+                v-if="previewIndex === layout.previewPlan.tiles.length - 1 && layout.previewPlan.hiddenCount > 0"
                 class="absolute inset-0 grid place-items-center text-sm font-semibold text-white"
                 :style="{ background: 'var(--story-event-card-overlay)' }"
               >
-                +{{ eventHiddenMediaCount(layout.entry.event.media) }}
+                +{{ layout.previewPlan.hiddenCount }}
               </div>
             </button>
           </div>
@@ -1260,15 +1408,21 @@ const baseRailD = computed(() => {
 
             <!-- Divider -->
             <div
-              v-if="eventHasDescription(layout.entry.event)"
+              v-if="layout.previewPlan.descriptionLines > 0"
               class="my-3 h-px w-full"
               :style="{ background: 'var(--story-event-card-divider)' }"
             />
 
             <!-- Description -->
             <p
-              v-if="eventHasDescription(layout.entry.event)"
+              v-if="layout.previewPlan.descriptionLines > 0"
               class="text-[0.875rem] leading-[1.56] text-[color:var(--story-event-card-muted)]"
+              :style="{
+                display: '-webkit-box',
+                WebkitLineClamp: String(layout.previewPlan.descriptionLines),
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden'
+              }"
             >
               {{ layout.entry.event.description }}
             </p>
