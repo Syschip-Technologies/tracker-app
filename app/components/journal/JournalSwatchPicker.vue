@@ -14,6 +14,8 @@ const emit = defineEmits<{
 const pickerOpen = ref(false);
 const customModalOpen = ref(false);
 const customColor = ref('#3B82F6');
+const draftCustomColor = ref('#3B82F6');
+const customColorBaseline = ref('#3B82F6');
 const tooltipArmed = ref(false);
 
 const HEX_SWATCH_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -74,32 +76,48 @@ const selectPreset = (value: JournalSwatch) => {
 
 const openCustomPicker = () => {
   if (props.disabled) return;
+  const baseline = HEX_SWATCH_PATTERN.test(props.modelValue)
+    ? (normalizeHex(props.modelValue) ?? customColor.value)
+    : customColor.value;
+  customColorBaseline.value = baseline;
+  draftCustomColor.value = baseline;
+  pickerOpen.value = false;
   customModalOpen.value = true;
-  setTimeout(() => {
-    pickerOpen.value = true;
-  }, 0);
 };
 
-watch(customModalOpen, (isOpen) => {
-  if (!isOpen || props.disabled) return;
-  if (pickerOpen.value) return;
-  setTimeout(() => {
-    pickerOpen.value = true;
-  }, 0);
-});
-
-const onCustomColorUpdate = (value: string | undefined) => {
-  if (props.disabled || !value) return;
+const onCustomColorDraftUpdate = (value: string | undefined) => {
+  if (!value) return;
   const next = normalizeHex(value);
   if (!next) return;
-  customColor.value = next;
-  updateValue(next);
+  draftCustomColor.value = next;
+};
+
+const resetCustomColorDraft = () => {
+  draftCustomColor.value = customColorBaseline.value;
+};
+
+const closeCustomPicker = () => {
+  draftCustomColor.value = customColorBaseline.value;
+  customModalOpen.value = false;
+};
+
+const saveCustomColor = () => {
+  if (props.disabled) return;
+  customColor.value = draftCustomColor.value;
+  customColorBaseline.value = draftCustomColor.value;
+  updateValue(draftCustomColor.value);
+  customModalOpen.value = false;
 };
 
 watch(pickerOpen, (isOpen) => {
   if (!isOpen) {
     tooltipArmed.value = false;
   }
+});
+
+watch(customModalOpen, (isOpen) => {
+  if (isOpen) return;
+  draftCustomColor.value = customColorBaseline.value;
 });
 
 const armTooltips = () => {
@@ -178,28 +196,38 @@ const armTooltips = () => {
     <template #content>
       <UCard :ui="{ root: 'w-full', header: 'p-3', body: 'space-y-3 p-3', footer: 'p-3' }">
         <template #header>
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-semibold">Custom color</h3>
-            <UButton color="neutral" variant="ghost" icon="i-lucide-x" size="xs" @click="customModalOpen = false" />
+          <div class="relative flex items-center justify-center">
+            <h3 class="text-base font-semibold">Custom color</h3>
+            <UButton color="neutral" variant="ghost" icon="i-lucide-x" size="xs" class="absolute right-0 top-1/2 -translate-y-1/2" @click="closeCustomPicker" />
           </div>
         </template>
 
-        <UColorPicker
-          format="hex"
-          size="sm"
-          :model-value="customColor"
-          @update:model-value="onCustomColorUpdate"
-        />
-        <div class="inline-flex items-center gap-2 rounded-md border border-default/70 bg-muted/15 px-2 py-1 text-xs text-muted">
-          <span class="h-2.5 w-2.5 rounded-full border border-black/10 dark:border-white/15 aspect-square" :style="{ backgroundColor: customColor }" />
-          <span>{{ customColor }}</span>
+        <div class="flex items-center justify-center gap-3">
+          <UColorPicker
+            format="hex"
+            size="sm"
+            :model-value="draftCustomColor"
+            @update:model-value="onCustomColorDraftUpdate"
+          />
+          <div class="inline-flex h-10 min-w-[8.75rem] items-center justify-center gap-2 rounded-md border border-default/70 bg-muted/15 px-3 text-sm text-muted">
+            <span class="h-2.5 w-2.5 rounded-full border border-black/10 dark:border-white/15 aspect-square" :style="{ backgroundColor: draftCustomColor }" />
+            <span>{{ draftCustomColor }}</span>
+          </div>
         </div>
 
         <template #footer>
-          <div class="flex justify-end">
-            <UButton color="neutral" variant="outline" class="app-soft-primary-action" @click="customModalOpen = false">
-              Done
+          <div class="flex items-center justify-between gap-2">
+            <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="resetCustomColorDraft">
+              Reset
             </UButton>
+            <div class="flex items-center gap-2">
+              <UButton color="neutral" variant="outline" class="app-soft-secondary-action" @click="closeCustomPicker">
+                Cancel
+              </UButton>
+              <UButton color="primary" variant="solid" class="app-soft-primary-action" @click="saveCustomColor">
+                Save
+              </UButton>
+            </div>
           </div>
         </template>
       </UCard>
